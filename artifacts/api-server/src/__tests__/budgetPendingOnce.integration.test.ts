@@ -803,6 +803,8 @@ describe("(PR-D) the allowance card counts a pending purchase once", () => {
 
 describe("(PR-D) MUST NOT CHANGE — the plan", () => {
   it("⭐ plannedTotal and every planned figure in planBySource are the same before and after pending and posted rows land", async () => {
+    // The rows are dated 11/10–11/12: run on a day the pending ones are still fresh (a hold counts for 7 days).
+    onDay("2026-11-13");
     const utilities = await addCategory("Utilities PR-D");
     await db.insert(recurringItemsTable).values({
       userId: TEST_USER,

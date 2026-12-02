@@ -195,6 +195,10 @@ beforeAll(async () => {
   if (MONTH.start < MONTH.end && TODAY < MONTH.end) {
     fixed.push(one({ description: "GREEN GROCER", amount: "-40.00", categoryId: groceries, occurredOn: MONTH.end, createdAt: createdAtStartOfHouseholdDay(MONTH.end) }));
   }
+  // A split purchase dated the 1st with one part outside the lines, so that term
+  // never depends on which random rows fall on or before today (early in a month, none may).
+  const splitRow = one({ description: "FARM MARKET", amount: "-80.00", categoryId: groceries });
+  fixed.push(splitRow);
   rows.push(...fixed);
   await db.insert(transactionsTable).values(rows);
 
@@ -207,6 +211,8 @@ beforeAll(async () => {
     splits.push({ householdId: HH, transactionId: r.id!, categoryId: pick(categoryIds), amount: (first / 100).toFixed(2) });
     splits.push({ householdId: HH, transactionId: r.id!, categoryId: pick(categoryIds), amount: ((cents - first) / 100).toFixed(2) });
   }
+  splits.push({ householdId: HH, transactionId: splitRow.id!, categoryId: groceries!, amount: "-50.00" });
+  splits.push({ householdId: HH, transactionId: splitRow.id!, categoryId: uncat!, amount: "-30.00" });
   await db.insert(transactionSplitsTable).values(splits);
 
   server = createServer(app);
