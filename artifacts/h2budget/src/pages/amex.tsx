@@ -111,7 +111,7 @@ import {
   summaryTitle,
   type AmexFigure,
 } from "@/lib/amexSummaryView";
-import { categoryProvenance, spendingWords } from "@/lib/amexRowWords";
+import { categoryProvenance, spendingWords, NOT_FILED_YET } from "@/lib/amexRowWords";
 import { shellScrollerOf } from "@/lib/shellScroll";
 import { PageGrid } from "@/components/next/PageGrid";
 import { cardOrderOf, identityOf, type AccountAccentName, type AccountIdentity } from "@/lib/accountIdentity";
@@ -2736,6 +2736,11 @@ export default function AmexPage({
                   const isIgnored = !!ignoreCatId && t.categoryId === ignoreCatId;
                   const open = openDetails.has(t.id);
                   const label = rowCardLabel(t);
+                  const spending = spendingWords(t, {
+                    ignored: isIgnored,
+                    unfiled: unfiledIds.has(t.id),
+                    kind: amexRowKind(t, categories),
+                  });
                   return (
                     <AmexLedgerRow
                       key={t.id}
@@ -2752,11 +2757,8 @@ export default function AmexPage({
                       onCategoryChange={(id, remember) => setRowCategory(t.id, id, remember)}
                       onBucketToggle={(b, next) => onBubbleToggle(t, b, next)}
                       ignored={isIgnored}
-                      spending={spendingWords(t, {
-                        ignored: isIgnored,
-                        unfiled: unfiledIds.has(t.id),
-                        kind: amexRowKind(t, categories),
-                      })}
+                      spending={spending}
+                      fileNow={spending === NOT_FILED_YET}
                       disabled={updateTx.isPending}
                       amountNode={
                         <div className="flex flex-col items-end">

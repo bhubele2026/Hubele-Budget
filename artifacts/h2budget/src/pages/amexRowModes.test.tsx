@@ -191,7 +191,11 @@ describe("(P1) Review is the default: words, no marks, no legend", () => {
   it("each row says its spending; the column is 'Spending'", async () => {
     show("?mode=month");
     await ready();
-    expect(screen.getByTestId("spending-a").textContent).toBe("Spending: Not filed yet");
+    // A charge not filed yet offers its one-click filing in place of the words.
+    expect(screen.queryByTestId("spending-a")).toBeNull();
+    expect(screen.getByTestId("file-now-a").textContent).toBe("WeeklyMonthlyUnplanned");
+    expect(screen.queryByTestId("file-now-b")).toBeNull();
+    expect(screen.queryByTestId("file-now-c")).toBeNull();
     expect(screen.getByTestId("spending-b").textContent).toBe("Spending: Weekly");
     expect(screen.getByTestId("spending-c").textContent).toBe("Spending: Not counted");
     expect(screen.queryByRole("button", { name: "Weekly bucket" })).toBeNull();
@@ -200,6 +204,35 @@ describe("(P1) Review is the default: words, no marks, no legend", () => {
     const toggle = screen.getByTestId("amex-rowmode-toggle");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     expect(toggle.textContent).toBe("Categorize");
+  });
+});
+
+describe("(2026-12-02) one click files a charge and marks it reviewed", () => {
+  it("Weekly on the row sends the bucket and reviewed in one PATCH", async () => {
+    show("?mode=month");
+    await ready();
+    fireEvent.click(screen.getByTestId("button-file-weekly-a"));
+    await waitFor(() => expect(state.updates.length).toBe(1));
+    expect(state.updates[0]).toEqual({
+      id: "a",
+      data: { weeklyAllowance: true, monthlyAllowance: false, unplannedAllowance: false, weeklyBucket: "misc", reviewed: true },
+    });
+  });
+
+  it("the same PATCH the Categorize marks send", async () => {
+    show("?mode=month");
+    await ready();
+    fireEvent.click(screen.getByTestId("button-file-unplanned-a"));
+    await waitFor(() => expect(state.updates.length).toBe(1));
+    const fromRow = state.updates[0]!;
+    cleanup();
+    state.updates = [];
+    show("?mode=month");
+    await ready();
+    fireEvent.click(screen.getByTestId("amex-rowmode-toggle"));
+    fireEvent.click(within(screen.getByTestId("row-amex-a")).getByRole("button", { name: "Unplanned bucket" }));
+    await waitFor(() => expect(state.updates.length).toBe(1));
+    expect(state.updates[0]).toEqual(fromRow);
   });
 });
 

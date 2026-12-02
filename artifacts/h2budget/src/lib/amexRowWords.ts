@@ -37,6 +37,9 @@ const KIND_WORDS: Record<CardRowKind, string> = {
   other_charge: "Other charge",
 };
 
+/** What an unfiled charge says: the row draws its one-click filing in place of these words. */
+export const NOT_FILED_YET = "Not filed yet";
+
 /**
  * The row's spending in words, first rule that applies:
  *   1. an expired hold says nothing here (its label already says "not counted");
@@ -54,7 +57,7 @@ export function spendingWords(
   if (t.isTransfer || opts.ignored) return "Not counted";
   const flags = FLAG_WORDS.filter(([k]) => t[k] === true).map(([, w]) => w);
   if (flags.length > 0) return flags.join(" · ");
-  if (opts.unfiled) return "Not filed yet";
+  if (opts.unfiled) return NOT_FILED_YET;
   return opts.kind ? KIND_WORDS[opts.kind] : "—";
 }
 

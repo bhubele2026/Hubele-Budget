@@ -12,6 +12,7 @@ import { shiftISODate } from "@/components/row-date-controls";
 import { provenanceWords, rowStatuses, type CategoryProvenance } from "@/lib/amexRowWords";
 import type { AccountAccentName } from "@/lib/accountIdentity";
 import { cn } from "@/lib/utils";
+import { BUCKET_LABELS, BUCKET_MEANINGS } from "@/lib/bucketLabels";
 
 /**
  * ⭐ (P1) ONE CALM AMEX ROW, phone and desktop alike. The shared ledger row
@@ -19,6 +20,9 @@ import { cn } from "@/lib/utils";
  *
  *   Review (the default): merchant · statuses only when they apply · card (All
  *   cards) · category (still one click) · spending in words · signed amount.
+ *   A charge not filed yet shows Weekly · Monthly · Unplanned instead of the
+ *   words: ONE click files it under the category shown and marks it reviewed
+ *   (owner, 2026-12-02: "only need one click to mark them as categorized and done").
  *   Categorize: the same row with the four bucket marks in place of the words.
  *
  * Everything else a row can do lives in its Details, opened in place under the
@@ -52,6 +56,43 @@ function RowStatusLine({ t, ignored }: { t: Transaction; ignored: boolean }) {
   );
 }
 
+const FILE_AS = ["weekly", "monthly", "unplanned"] as const;
+
+/** One click files the charge: the same write the row's marks and its details make. */
+function FileNow({
+  id,
+  merchant,
+  onPick,
+  disabled,
+}: {
+  id: string;
+  merchant: string;
+  onPick: (bucket: BucketKey) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1" data-testid={`file-now-${id}`}>
+      {FILE_AS.map((b) => (
+        <button
+          key={b}
+          type="button"
+          title={BUCKET_MEANINGS[b]}
+          aria-label={`${BUCKET_LABELS[b].full}: ${merchant}`}
+          disabled={disabled}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPick(b);
+          }}
+          data-testid={`button-file-${b}-${id}`}
+          className="press inline-flex min-h-8 items-center rounded-control bg-white px-1.5 text-micro font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-platinum-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-50 @6xl:min-h-7"
+        >
+          {BUCKET_LABELS[b].full}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 export function AmexLedgerRow({
   t,
   mode,
@@ -65,6 +106,7 @@ export function AmexLedgerRow({
   onBucketToggle,
   ignored,
   spending,
+  fileNow,
   amountNode,
   detailsOpen,
   onToggleDetails,
@@ -85,6 +127,8 @@ export function AmexLedgerRow({
   ignored: boolean;
   /** `spendingWords` for this row ("" when the row's label already says it). */
   spending: string;
+  /** Review: this charge is not filed yet, so the row offers its one-click filing. */
+  fileNow?: boolean;
   amountNode: ReactNode;
   detailsOpen: boolean;
   onToggleDetails: () => void;
@@ -144,7 +188,9 @@ export function AmexLedgerRow({
       }
       bucketsNode={
         review ? (
-          spending ? (
+          fileNow && !t.isTransfer ? (
+            <FileNow id={t.id} merchant={merchant} onPick={(b) => onBucketToggle(b, true)} disabled={disabled} />
+          ) : spending ? (
             <span className="text-label text-neutral-700" data-testid={`spending-${t.id}`}>
               <span className="sr-only">Spending: </span>
               {spending}
