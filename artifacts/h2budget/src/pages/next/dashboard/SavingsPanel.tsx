@@ -73,7 +73,7 @@ function Charges({ goalId, held, enabled }: { goalId: string; held: number; enab
                 data-testid="savings-charge"
                 aria-pressed={picked?.txnId === c.txnId}
                 onClick={() => pick(c)}
-                className={cn(ROW, "hover:bg-brand-tint", picked?.txnId === c.txnId && "bg-brand-tint")}
+                className={cn(ROW, picked?.txnId === c.txnId ? "bg-brand-tint font-semibold ring-2 ring-inset ring-brand-navy" : "hover:bg-brand-tint")}
               >
                 <span className="w-14 shrink-0 text-label text-neutral-600">{dayLabel(c.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
