@@ -33,7 +33,7 @@ import {
   addDaysISO,
   evaluateAfford,
   monthBounds,
-  rollForwardBalance,
+  curveStartBalance,
   type AffordBaseline,
   type AffordCategoryPlan,
   type AffordPurchase,
@@ -175,7 +175,7 @@ export async function buildAffordBaseline(householdId: string, ownerUserId: stri
     positionInputs: inputs,
     events: ledger.items,
     // The walk's own starting balance: `computeCashSignalDetailed` rolls the same items the same way.
-    startingBalance: rollForwardBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO),
+    startingBalance: curveStartBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO, ledger.savings.heldCents / 100),
     fromISO: ledger.fromISO,
     toISO: ledger.toISO,
     categoryPlans,

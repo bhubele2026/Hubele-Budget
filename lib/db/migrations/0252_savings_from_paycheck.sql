@@ -64,7 +64,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS goal_moves_spent_uq
 -- The household data-revision trigger (0251's, for the new table).
 DO $$
 BEGIN
-  IF to_regclass('goal_moves') IS NOT NULL AND to_regproc('h2_data_rev_bump()') IS NOT NULL THEN
+  IF to_regclass('goal_moves') IS NOT NULL AND to_regproc('h2_data_rev_bump') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS h2_data_rev_row ON goal_moves';
     EXECUTE 'CREATE CONSTRAINT TRIGGER h2_data_rev_row AFTER INSERT OR UPDATE OR DELETE ON goal_moves DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION h2_data_rev_bump(''hh'')';
     EXECUTE 'DROP TRIGGER IF EXISTS h2_data_rev_trunc ON goal_moves';

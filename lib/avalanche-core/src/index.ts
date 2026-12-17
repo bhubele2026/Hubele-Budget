@@ -317,6 +317,7 @@ export {
 } from "./evidenceRule";
 export {
   rollForwardBalance,
+  curveStartBalance,
   walkLedger,
   type LedgerWalkDay,
   type LedgerWalkItem,

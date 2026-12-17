@@ -1,4 +1,5 @@
 import { and, eq, inArray, gte, lte } from "drizzle-orm";
+import { buildLedgerSavings, type LedgerSavings } from "./savingsLedger";
 import {
   db,
   debtsTable,
@@ -288,6 +289,12 @@ export type ForecastLedger = {
    * actually produced them.
    */
   snapshotAccount: SnapshotAccountResolution;
+  /**
+   * ⭐ (SAVINGS) The money active goals hold in checking, and the paychecks that feed them
+   * (`savingsLedger.ts`). `savings.heldCents` leaves the curve once, at its start (`curveStartBalance`);
+   * `bankToday` and `startBalanceAtAnchor` stay the bank's own figures.
+   */
+  savings: LedgerSavings;
   /** The snapshot balance, or the starting balance when there is no snapshot. */
   startBalanceAtAnchor: number;
   /**
@@ -2218,6 +2225,13 @@ async function buildForecastLedgerUntimed(
   const items: LedgerItem[] = [...plans, ...actuals];
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
+  const savings = await buildLedgerSavings({
+    householdId,
+    evidencePairs,
+    resolutions: resolutionsStored,
+    snapshotExternalId: snapshotAccount.externalId,
+  });
+
   return {
     daysAhead,
     cashBuffer,
@@ -2232,6 +2246,7 @@ async function buildForecastLedgerUntimed(
     snapshotSource: settings?.bankSnapshotSource ?? null,
     snapshotBalance,
     snapshotAccount,
+    savings,
     startBalanceAtAnchor,
     bankToday,
     // The rows summed into `bankToday` above are exactly these: the ones that

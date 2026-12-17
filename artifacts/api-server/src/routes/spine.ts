@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { spineSavingsOf } from "../lib/savingsLedger";
 import { eq } from "drizzle-orm";
 import { db, debtsTable } from "@workspace/db";
 import { payoffPct } from "@workspace/avalanche-core";
@@ -257,6 +258,9 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
       newChargesMtd: debtHeadline.newChargesMtd,
     },
     reviewCount,
+    // ⭐ (SAVINGS) Money an active goal holds in checking, hidden from the curve; null when none. The bank figure
+    // above stays the bank's own: spendable = bank − held, short = max(0, held − bank).
+    savings: spineSavingsOf(cash.ledger.savings, signal),
     // ⭐ (PR-B1) The money position's headline. Every field is the
     // `GET /money/position` field of the same name (`horizonKind` is its
     // `horizon.kind`). ⚠️ Never credit, a limit, a debt balance or an amount owed.

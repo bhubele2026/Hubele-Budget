@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import {
   rollForwardBalance,
+  curveStartBalance,
   walkLedger,
   addDaysISO,
 } from "@workspace/avalanche-core";
@@ -203,5 +204,19 @@ describe("walkLedger + rollForwardBalance — the move is exact", () => {
         "2026-05-01",
       ),
     ).toBe(Math.round((100 - 1.005) * 100) / 100);
+  });
+});
+
+describe("curveStartBalance — held money leaves the curve once, at its start", () => {
+  const items = [{ date: "2026-05-01", amount: -40.1 }, { date: "2026-05-05", amount: 10 }];
+  it("with nothing held it IS rollForwardBalance, bit for bit", () => {
+    expect(Object.is(curveStartBalance(items, 100, "2026-05-03", 0), rollForwardBalance(items, 100, "2026-05-03"))).toBe(true);
+    expect(Object.is(curveStartBalance(items, 40.1, "2026-05-03", 0), rollForwardBalance(items, 40.1, "2026-05-03"))).toBe(true);
+  });
+  it("held H lowers the start by exactly H, to the cent, and every later day with it", () => {
+    expect(curveStartBalance(items, 100, "2026-05-03", 12.34)).toBe(47.56);
+    const a = walkLedger(items, curveStartBalance(items, 100, "2026-05-03", 0), "2026-05-03", "2026-05-06").daily;
+    const b = walkLedger(items, curveStartBalance(items, 100, "2026-05-03", 12.34), "2026-05-03", "2026-05-06").daily;
+    expect(b.map((d) => Number(d.balance))).toEqual(a.map((d) => Math.round((Number(d.balance) - 12.34) * 100) / 100));
   });
 });

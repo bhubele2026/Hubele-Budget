@@ -1,6 +1,7 @@
 import type { Job } from "pg-boss";
 import { logger } from "../../lib/logger";
 import { runBankAutoSort } from "../../lib/bankAutoSort";
+import { creditDueSavings } from "../../lib/savingsMoves";
 import { enqueueCategorize, MAX_JOB_IDS } from "./categorize";
 import { enqueueMonitor } from "./monitor";
 
@@ -53,6 +54,13 @@ export async function handleTxnArrived(
       }
     } catch (err) {
       logger.warn({ householdId: d.householdId, err }, "[bank-auto-sort] failed after sync (non-fatal)");
+    }
+    // (SAVINGS) A paycheck that landed feeds Savings. Idempotent (one credit per occurrence), so a missed sync catches up.
+    try {
+      const credited = await creditDueSavings(d.householdId, d.ownerUserId);
+      if (credited > 0) logger.info({ householdId: d.householdId, credited }, "[savings] paycheck credits written after sync");
+    } catch (err) {
+      logger.warn({ householdId: d.householdId, err }, "[savings] credit failed after sync (non-fatal)");
     }
     await enqueueMonitor(d.householdId, d.ownerUserId, "txn_arrived");
     monitor++;

@@ -10,7 +10,7 @@
 //      (every bill, debt minimum and payoff already on it) is all the cash
 //      there is to work with; the household's cash buffer and any money held
 //      back for goals stay out of reach:
-//          availableUntilPayday = max(0, lowest before payday − buffer − reserves)
+//          availableUntilPayday = max(0, lowest before payday − buffer) — the curve is already net of reserves
 //      ⭐ (Round 2, lead's ruling on PR-B1 Q1) The window is today THROUGH
 //      payday, and on payday itself the bills count before the paycheck: that
 //      day reads its end-of-day balance less every income event dated payday.
@@ -376,7 +376,8 @@ export function computePosition(inputs: PositionInputs): MoneyPosition {
   const availableCents =
     inputs.status === "no_data" || inputs.daily.length === 0 || lowestCents == null
       ? null
-      : Math.max(0, lowestCents - bufferCents - reservesCents);
+      // (SAVINGS) The curve is already net of held money (`curveStartBalance`): reserves are said, not subtracted again.
+      : Math.max(0, lowestCents - bufferCents);
 
   // ── The week: what counts against the cap, and what sits beside it.
   // (B6) Refunds net on their own account, never below zero (`allowanceTotals`);

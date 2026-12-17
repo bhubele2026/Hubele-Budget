@@ -521,7 +521,8 @@ export function evaluateAfford(baseline: AffordBaseline, purchase: AffordPurchas
   }
 
   // ── The verdict.
-  const floorCents = (toCents(propPos.cashBuffer) ?? 0) + (toCents(propPos.reservesHeld) ?? 0);
+  // (SAVINGS) The walk starts net of held money, so the floor is the buffer alone (reserves are not subtracted twice).
+  const floorCents = toCents(propPos.cashBuffer) ?? 0;
   const lowAfter = cashLowCents(propPos, propWalk);
   let verdict: AffordVerdict;
   if (lowAfter < 0) verdict = "breaks_zero";

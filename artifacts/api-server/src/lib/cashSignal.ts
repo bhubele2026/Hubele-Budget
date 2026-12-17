@@ -1,5 +1,6 @@
 import { recurringItemsTable } from "@workspace/db";
-import { rollForwardBalance, walkLedger } from "@workspace/avalanche-core";
+import { curveStartBalance, walkLedger } from "@workspace/avalanche-core";
+import { savingsDepositsOf } from "./savingsLedger";
 import { buildForecastLedger, type ForecastLedger, type LedgerItem } from "./forecastLedger";
 import type { HookPayoff, PlanOverride } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
@@ -230,6 +231,11 @@ export type CashSignal = {
   horizonDays?: number;
   fromDate?: string;
   toDate?: string;
+  /**
+   * (SAVINGS) Upcoming paydays in the window on which the raise goes to Savings. Informational:
+   * they add exactly 0 to the curve (held money is already out of its start).
+   */
+  savingsDeposits: { date: string; amount: string; label: string }[];
   startingBalance?: string;
   /**
    * (C2) The chart's first point in one place: the day the window opens
@@ -559,7 +565,7 @@ async function buildCashSignalDetailed(
   // Roll the balance forward from anchor up to (but not including) fromDate
   // so `startingBalance` reflects what the bank should be on the chart's
   // first day.
-  const startingBalance = rollForwardBalance(items, ledger.startBalanceAtAnchor, fromISO);
+  const startingBalance = curveStartBalance(items, ledger.startBalanceAtAnchor, fromISO, ledger.savings.heldCents / 100);
 
   // ⭐ (PR-B1) The daily series in [fromDate, toDate] and the window stats —
   // `walkLedger` (avalanche-core) is this loop, moved verbatim; the three
@@ -617,6 +623,7 @@ async function buildCashSignalDetailed(
     horizonDays: ledger.daysAhead,
     fromDate: fromISO,
     toDate: toISO,
+    savingsDeposits: savingsDepositsOf(ledger.savings, items, fromISO, toISO),
     startingBalance: r2(startingBalance),
     opening: { date: fromISO, balance: r2(startingBalance), reading: parts.snapshot, since: parts.sinceSnapshot },
     endingBalance: r2(endingBalance),

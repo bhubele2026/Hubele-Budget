@@ -152,6 +152,9 @@ export interface GoalView {
   monthlyContribution: string;
   targetDate: string | null;
   reservedInChecking: boolean;
+  paycheckItemId: string | null;
+  perPaycheckAmount: string;
+  perPaycheckFrom: string | null;
   priority: number;
   currentAmount: string | null;
   currentSource: "manual" | "account";
@@ -185,6 +188,9 @@ export function toGoalView(
     monthlyContribution: g.monthlyContribution,
     targetDate: g.targetDate,
     reservedInChecking: g.reservedInChecking,
+    paycheckItemId: g.paycheckItemId,
+    perPaycheckAmount: g.perPaycheckAmount,
+    perPaycheckFrom: g.perPaycheckFrom,
     priority: g.priority,
     currentAmount: current === null ? null : money(current),
     currentSource: g.plaidAccountId ? "account" : "manual",

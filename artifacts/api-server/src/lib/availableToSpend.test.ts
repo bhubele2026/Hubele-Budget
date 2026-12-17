@@ -189,10 +189,13 @@ describe("lowest before payday and what is available", () => {
     expect(p.lowestUntilPaydayDate).toBe("2026-10-08");
   });
 
-  it("subtracts the buffer AND the reserves, and never goes below zero", () => {
+  it("subtracts the buffer, never goes below zero, and says the reserves without subtracting them again", () => {
+    // (SAVINGS) The curve already starts net of what goals hold: `reservesHeld` is information here.
     const daily = curve(TODAY, [1000, 1000, 5000]);
     const events = [paycheck("2026-10-09")];
-    expect(computePosition(inputs({ daily, events, reservesHeld: "125.50" })).availableUntilPayday).toBe("374.50");
+    const withReserves = computePosition(inputs({ daily, events, reservesHeld: "125.50" }));
+    expect(withReserves.availableUntilPayday).toBe("500.00");
+    expect(withReserves.reservesHeld).toBe("125.50");
     expect(computePosition(inputs({ daily, events, cashBuffer: 1200 })).availableUntilPayday).toBe("0.00");
   });
 

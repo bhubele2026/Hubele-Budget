@@ -16,7 +16,7 @@
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { avalancheSettingsTable, db, debtsTable, forecastResolutionsTable, recurringItemsTable } from "@workspace/db";
-import { CENTS, effectiveDebtBalance, rollForwardBalance, round2, walkLedger, type Strategy } from "@workspace/avalanche-core";
+import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger, type Strategy } from "@workspace/avalanche-core";
 import { buildForecastLedger } from "./forecastLedger";
 import type { PlanOverride } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
@@ -118,7 +118,7 @@ async function buildWeeklyAvalanchePlan(
     correctionOverlay: opts.correctionOverlay ?? null,
   });
   const todayISO = ledger.todayISO;
-  const startingBalance = rollForwardBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO);
+  const startingBalance = curveStartBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO, ledger.savings.heldCents / 100);
   const curve = walkLedger(ledger.items, startingBalance, ledger.fromISO, ledger.toISO).daily.map((p) => ({
     date: p.date,
     balance: Number(p.balance),

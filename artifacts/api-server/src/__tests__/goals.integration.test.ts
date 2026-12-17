@@ -265,9 +265,9 @@ describe("goals and reserves — household A, in order", () => {
     const p = await position();
     expect(p).toMatchObject({
       reservesHeld: "123.45",
-      lowestUntilPayday: "3000.00",
+      lowestUntilPayday: "2876.55", // the curve starts net of the held 123.45 (3,000.00 − 123.45)
       cashBuffer: "500.00",
-      availableUntilPayday: "2376.55", // 2,500.00 − 123.45
+      availableUntilPayday: "2376.55", // 2,876.55 − 500.00: held money is out of the curve once, not twice
       safeToSpendNow: "2376.55",
     });
     expect(await reservesHeld(HH[A_OWNER]!.householdId)).toBe("123.45");

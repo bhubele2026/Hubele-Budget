@@ -78,6 +78,24 @@ export function rollForwardBalance(
 }
 
 /**
+ * ⭐ (SAVINGS) THE CURVE'S STARTING BALANCE: the one place held money leaves it.
+ * `rollForwardBalance` less what active goals hold in checking (`held`, dollars).
+ * Every walk of the ledger (the cash signal, the weekly avalanche, "can we
+ * afford this") starts here, so held money is out of the lows and out of the
+ * weekly payment exactly once. `bankToday` never goes through it — it stays the
+ * bank's own figure. With nothing held this IS `rollForwardBalance`.
+ */
+export function curveStartBalance(
+  items: readonly LedgerWalkItem[],
+  anchorBalance: number,
+  fromISO: string,
+  held: number,
+): number {
+  const rolled = rollForwardBalance(items, anchorBalance, fromISO);
+  return held > 0 ? roundCents(rolled - held) : rolled;
+}
+
+/**
  * ⭐ Walk `items` day by day from `fromISO` through `toISO` (both inclusive),
  * starting from `startingBalance` — the balance at the start of `fromISO`
  * (`rollForwardBalance`). Leading items dated before the window are skipped:

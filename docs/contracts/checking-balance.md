@@ -17,6 +17,17 @@ One balance, one name, one moment, on every surface. Added 2026-10-15 (T1/T2); o
 - No surface prints `settings.startingBalance` as a balance: it is the curve's fallback when there is no reading, and says so ("The curve starts from your starting balance $X").
 - No reading → "—", never "$0.00". A real reading of $0.00 → "$0.00", plain, dated, never rust.
 
+## Savings: money held in checking (added with SAVINGS)
+
+An active goal held in checking (`goals.reserved_in_checking`) keeps its money in the same account, but the app holds it back.
+
+- `bankToday` / `spine.bank.balance` stay the bank's own figure. Nothing about Savings changes them.
+- The curve is net of it, ONCE, at its start: `curveStartBalance` (avalanche-core) = the rolled-forward opening less `ledger.savings.heldCents`. So `startingBalance`, `opening.balance`, `daily`, the lows and the weekly avalanche room all start net. (`opening.reading` + `opening.since` therefore tie to `bankToday`, not to `opening.balance`, while something is held.) Every walk of the ledger starts there: cash signal, weekly plan, "can we afford this".
+- Nothing downstream subtracts it again: `availableUntilPayday` and the afford floor no longer take `reservesHeld`; it is said, not subtracted.
+- `spine.savings` = null with no active held goal, else `{ goalId, name, held, spendable (= bank - held), short (= max(0, held - bank)), perPaycheck, nextOn }`. `cashSignal.savingsDeposits` lists upcoming paydays on which the raise goes to Savings; they add exactly 0 to the curve.
+- The held balance moves only with its `goal_moves` row: a paycheck credit (once per occurrence, written after each sync; a credit that is evidenced but not yet written already counts as held, so a deposit in the bank balance never overstates the weekly payment), a spend of a charge that already left checking (restores exactly that charge), or a correction. Each undoes; an undone paycheck credit is never credited again.
+- A pending deposit counts at once (the bank's available balance already includes it).
+
 ## The block (one presentation, five places)
 
 `components/checking-balance.tsx` (face) + `checking-balance-note.tsx` (note + Details), mounted on the Dashboard

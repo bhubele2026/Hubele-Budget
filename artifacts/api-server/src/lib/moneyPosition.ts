@@ -66,7 +66,6 @@ import {
 } from "./moneyContext";
 import { loadAllowancePlans, planRowsOf } from "./allowancePlans";
 import { TRACKING_START } from "./spendingFacts";
-import { reservesHeld as loadReservesHeld } from "./goals";
 import { suggestionsAfter, tier2PairedAfter, type CorrectionOverlay } from "./correctionOverlay";
 import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEvidence";
 import type { BillSuggestionRef } from "@workspace/avalanche-core";
@@ -198,7 +197,7 @@ export async function loadPositionInputs(
     opts.cash ?? computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS }),
   );
   const freshnessRead = Promise.resolve(opts.freshness ?? computeBankFreshness(householdId, ownerUserId));
-  const [{ signal, ledger }, freshness, incomeRows, planRows, reserves, adjustments] = await Promise.all([
+  const [{ signal, ledger }, freshness, incomeRows, planRows, adjustments] = await Promise.all([
     cashRead,
     freshnessRead,
     db
@@ -212,7 +211,6 @@ export async function loadPositionInputs(
       .from(recurringItemsTable)
       .where(eq(recurringItemsTable.householdId, householdId)),
     loadAllowancePlans(householdId),
-    loadReservesHeld(householdId),
     // (V5) This week and next, on the ledger's today (read below with the curve).
     cashRead.then(({ ledger: l }) => {
       const start = weekBounds(l.todayISO).start;
@@ -271,7 +269,8 @@ export async function loadPositionInputs(
       .filter((r) => r.kind === "income")
       .map((r) => ({ id: r.id, amount: r.amount, frequency: r.frequency, active: r.active === "true" })),
     cashBuffer: signal.cashBuffer,
-    reservesHeld: reserves,
+    // (SAVINGS) Said, not subtracted: the curve already starts net of it (`curveStartBalance`).
+    reservesHeld: (ledger.savings.heldCents / 100).toFixed(2),
     weekCap,
     weekRows,
     freshness: {
