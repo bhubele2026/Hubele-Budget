@@ -1041,6 +1041,16 @@ export {
   type PayoffInputs,
   type PayoffPaymentRow,
 } from "./everydayHooks";
+// (WSPLIT) The weekly everyday amount, split across categories: the rule, in whole cents.
+export {
+  dollarsToCents,
+  isValidWeeklySplit,
+  splitOccurrenceCents,
+  weeklySplitProblem,
+  weeklySplitTotalCents,
+  type WeeklySplitCentsLine,
+  type WeeklySplitProblem,
+} from "./weeklySplit";
 // (F5) The card's own ledger: which card a payment reached, and the debt minimums it paid.
 export {
   CARD_CREDIT_PAIR_AFTER,

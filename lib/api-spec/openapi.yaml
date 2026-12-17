@@ -1281,6 +1281,53 @@ paths:
       responses:
         "204": { description: Deleted }
 
+  /budget/weekly-split:
+    get:
+      operationId: getWeeklySplit
+      tags: [budget]
+      summary: How the weekly everyday amount is split across expense categories
+      description: >-
+        (WSPLIT) The household's stored split of the weekly everyday item's
+        amount. `valid` is true only when the lines add up exactly to the item's
+        current amount (and there is at least one, each above zero, each
+        category once); an invalid split is reported as stored but the budget
+        month ignores it. With no weekly everyday item, `weeklyItemId` and
+        `weeklyAmount` are null.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeeklySplit" }
+    put:
+      operationId: setWeeklySplit
+      tags: [budget]
+      summary: Replace the weekly split (household owner only); an empty list clears it
+      description: >-
+        (WSPLIT) Replaces the household's lines in one transaction. The lines
+        must add up exactly to the weekly everyday item's amount, each above
+        zero, each category once, each an expense category of this household.
+        Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`,
+        `not_expense_category`) otherwise; nothing is written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WeeklySplitBody" }
+      responses:
+        "200":
+          description: OK — the split as stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeeklySplit" }
+        "400":
+          description: Not a valid split of the weekly amount, a category that is not an expense category here, or no weekly everyday item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeeklySplitRefusal" }
+        "403":
+          description: Only the household owner sets the split
+
   /budget/categories:
     get:
       operationId: listCategories
@@ -6825,6 +6872,44 @@ components:
       properties:
         error: { type: string }
         code: { type: string, enum: [plan_unsafe] }
+        reason: { type: string }
+    WeeklySplitLine:
+      type: object
+      required: [categoryId, categoryName, amount]
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryName: { type: string }
+        amount: { type: string, description: "Dollars and cents: this category's share of one weekly occurrence" }
+    WeeklySplit:
+      type: object
+      required: [weeklyItemId, weeklyAmount, lines, valid]
+      properties:
+        weeklyItemId: { type: ["string", "null"], format: uuid }
+        weeklyAmount: { type: ["string", "null"], description: "The weekly item's amount, dollars and cents (absolute)" }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/WeeklySplitLine" }
+        valid: { type: boolean }
+    WeeklySplitBody:
+      type: object
+      required: [lines]
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [categoryId, amount]
+            additionalProperties: false
+            properties:
+              categoryId: { type: string, format: uuid }
+              amount: { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', description: "Dollars, at most two decimals, more than 0" }
+    WeeklySplitRefusal:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string }
+        code: { type: string, enum: [no_weekly_item, invalid_split, not_expense_category] }
         reason: { type: string }
     CreateAllowancePlanBody:
       type: object

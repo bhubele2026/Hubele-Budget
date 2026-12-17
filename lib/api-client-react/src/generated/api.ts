@@ -274,6 +274,9 @@ import type {
   WeekAdjustment,
   WeeklySettlement,
   WeeklySettlementInput,
+  WeeklySplit,
+  WeeklySplitBody,
+  WeeklySplitRefusal,
   WhatsNewMe,
   WhatsNewReadInput,
   WhatsNewReadReport,
@@ -4761,6 +4764,169 @@ export const useDeleteRecurringItem = <
   TContext
 > => {
   return useMutation(getDeleteRecurringItemMutationOptions(options));
+};
+
+/**
+ * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
+ * @summary How the weekly everyday amount is split across expense categories
+ */
+export const getGetWeeklySplitUrl = () => {
+  return `/api/budget/weekly-split`;
+};
+
+export const getWeeklySplit = async (
+  options?: RequestInit,
+): Promise<WeeklySplit> => {
+  return customFetch<WeeklySplit>(getGetWeeklySplitUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWeeklySplitQueryKey = () => {
+  return [`/api/budget/weekly-split`] as const;
+};
+
+export const getGetWeeklySplitQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWeeklySplit>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWeeklySplit>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWeeklySplitQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWeeklySplit>>> = ({
+    signal,
+  }) => getWeeklySplit({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWeeklySplit>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWeeklySplitQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWeeklySplit>>
+>;
+export type GetWeeklySplitQueryError = ErrorType<unknown>;
+
+/**
+ * @summary How the weekly everyday amount is split across expense categories
+ */
+
+export function useGetWeeklySplit<
+  TData = Awaited<ReturnType<typeof getWeeklySplit>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWeeklySplit>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWeeklySplitQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`) otherwise; nothing is written.
+ * @summary Replace the weekly split (household owner only); an empty list clears it
+ */
+export const getSetWeeklySplitUrl = () => {
+  return `/api/budget/weekly-split`;
+};
+
+export const setWeeklySplit = async (
+  weeklySplitBody: WeeklySplitBody,
+  options?: RequestInit,
+): Promise<WeeklySplit> => {
+  return customFetch<WeeklySplit>(getSetWeeklySplitUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(weeklySplitBody),
+  });
+};
+
+export const getSetWeeklySplitMutationOptions = <
+  TError = ErrorType<WeeklySplitRefusal | void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setWeeklySplit>>,
+    TError,
+    { data: BodyType<WeeklySplitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setWeeklySplit>>,
+  TError,
+  { data: BodyType<WeeklySplitBody> },
+  TContext
+> => {
+  const mutationKey = ["setWeeklySplit"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setWeeklySplit>>,
+    { data: BodyType<WeeklySplitBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setWeeklySplit(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetWeeklySplitMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setWeeklySplit>>
+>;
+export type SetWeeklySplitMutationBody = BodyType<WeeklySplitBody>;
+export type SetWeeklySplitMutationError = ErrorType<WeeklySplitRefusal | void>;
+
+/**
+ * @summary Replace the weekly split (household owner only); an empty list clears it
+ */
+export const useSetWeeklySplit = <
+  TError = ErrorType<WeeklySplitRefusal | void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setWeeklySplit>>,
+    TError,
+    { data: BodyType<WeeklySplitBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setWeeklySplit>>,
+  TError,
+  { data: BodyType<WeeklySplitBody> },
+  TContext
+> => {
+  return useMutation(getSetWeeklySplitMutationOptions(options));
 };
 
 export const getListCategoriesUrl = () => {

@@ -2970,6 +2970,45 @@ export interface PlanUnsafe {
     code: PlanUnsafeCode;
     reason: string;
 }
+export interface WeeklySplitLine {
+    categoryId: string;
+    categoryName: string;
+    /** Dollars and cents: this category's share of one weekly occurrence */
+    amount: string;
+}
+export interface WeeklySplit {
+    /** @nullable */
+    weeklyItemId: string | null;
+    /**
+     * The weekly item's amount, dollars and cents (absolute)
+     * @nullable
+     */
+    weeklyAmount: string | null;
+    lines: WeeklySplitLine[];
+    valid: boolean;
+}
+export type WeeklySplitBodyLinesItem = {
+    categoryId: string;
+    /**
+     * Dollars, at most two decimals, more than 0
+     * @pattern ^\d{1,8}(\.\d{1,2})?$
+     */
+    amount: string;
+};
+export interface WeeklySplitBody {
+    lines: WeeklySplitBodyLinesItem[];
+}
+export type WeeklySplitRefusalCode = (typeof WeeklySplitRefusalCode)[keyof typeof WeeklySplitRefusalCode];
+export declare const WeeklySplitRefusalCode: {
+    readonly no_weekly_item: "no_weekly_item";
+    readonly invalid_split: "invalid_split";
+    readonly not_expense_category: "not_expense_category";
+};
+export interface WeeklySplitRefusal {
+    error: string;
+    code: WeeklySplitRefusalCode;
+    reason?: string;
+}
 export type CreateAllowancePlanBodyPeriod = (typeof CreateAllowancePlanBodyPeriod)[keyof typeof CreateAllowancePlanBodyPeriod];
 export declare const CreateAllowancePlanBodyPeriod: {
     readonly weekly: "weekly";

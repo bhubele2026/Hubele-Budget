@@ -3614,6 +3614,70 @@ export const DeleteRecurringItemParams = zod.object({
   id: zod.coerce.string(),
 });
 
+/**
+ * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
+ * @summary How the weekly everyday amount is split across expense categories
+ */
+export const GetWeeklySplitResponse = zod.object({
+  weeklyItemId: zod.string().uuid().nullable(),
+  weeklyAmount: zod
+    .string()
+    .nullable()
+    .describe("The weekly item's amount, dollars and cents (absolute)"),
+  lines: zod.array(
+    zod.object({
+      categoryId: zod.string().uuid(),
+      categoryName: zod.string(),
+      amount: zod
+        .string()
+        .describe(
+          "Dollars and cents: this category's share of one weekly occurrence",
+        ),
+    }),
+  ),
+  valid: zod.boolean(),
+});
+
+/**
+ * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`) otherwise; nothing is written.
+ * @summary Replace the weekly split (household owner only); an empty list clears it
+ */
+export const setWeeklySplitBodyLinesItemAmountRegExp = new RegExp(
+  "^\\d{1,8}(\\.\\d{1,2})?$",
+);
+
+export const SetWeeklySplitBody = zod.object({
+  lines: zod.array(
+    zod.object({
+      categoryId: zod.string().uuid(),
+      amount: zod
+        .string()
+        .regex(setWeeklySplitBodyLinesItemAmountRegExp)
+        .describe("Dollars, at most two decimals, more than 0"),
+    }),
+  ),
+});
+
+export const SetWeeklySplitResponse = zod.object({
+  weeklyItemId: zod.string().uuid().nullable(),
+  weeklyAmount: zod
+    .string()
+    .nullable()
+    .describe("The weekly item's amount, dollars and cents (absolute)"),
+  lines: zod.array(
+    zod.object({
+      categoryId: zod.string().uuid(),
+      categoryName: zod.string(),
+      amount: zod
+        .string()
+        .describe(
+          "Dollars and cents: this category's share of one weekly occurrence",
+        ),
+    }),
+  ),
+  valid: zod.boolean(),
+});
+
 export const ListCategoriesResponseItem = zod.object({
   id: zod.string(),
   name: zod.string(),

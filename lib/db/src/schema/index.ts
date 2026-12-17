@@ -1164,6 +1164,7 @@ export * from "./debt";
 export * from "./metrics";
 export * from "./goals";
 export * from "./goalMoves";
+export * from "./weeklySplitLines";
 export * from "./whatsNew";
 export * from "./avalancheWeekPayments";
 export * from "./bankAutoSort";

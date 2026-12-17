@@ -6299,6 +6299,109 @@ export declare const DeleteRecurringItemParams: zod.ZodObject<{
 }, {
     id: string;
 }>;
+/**
+ * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
+ * @summary How the weekly everyday amount is split across expense categories
+ */
+export declare const GetWeeklySplitResponse: zod.ZodObject<{
+    weeklyItemId: zod.ZodNullable<zod.ZodString>;
+    weeklyAmount: zod.ZodNullable<zod.ZodString>;
+    lines: zod.ZodArray<zod.ZodObject<{
+        categoryId: zod.ZodString;
+        categoryName: zod.ZodString;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }, {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }>, "many">;
+    valid: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    valid: boolean;
+    weeklyItemId: string | null;
+    weeklyAmount: string | null;
+    lines: {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }[];
+}, {
+    valid: boolean;
+    weeklyItemId: string | null;
+    weeklyAmount: string | null;
+    lines: {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }[];
+}>;
+/**
+ * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`) otherwise; nothing is written.
+ * @summary Replace the weekly split (household owner only); an empty list clears it
+ */
+export declare const setWeeklySplitBodyLinesItemAmountRegExp: RegExp;
+export declare const SetWeeklySplitBody: zod.ZodObject<{
+    lines: zod.ZodArray<zod.ZodObject<{
+        categoryId: zod.ZodString;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        amount: string;
+        categoryId: string;
+    }, {
+        amount: string;
+        categoryId: string;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    lines: {
+        amount: string;
+        categoryId: string;
+    }[];
+}, {
+    lines: {
+        amount: string;
+        categoryId: string;
+    }[];
+}>;
+export declare const SetWeeklySplitResponse: zod.ZodObject<{
+    weeklyItemId: zod.ZodNullable<zod.ZodString>;
+    weeklyAmount: zod.ZodNullable<zod.ZodString>;
+    lines: zod.ZodArray<zod.ZodObject<{
+        categoryId: zod.ZodString;
+        categoryName: zod.ZodString;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }, {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }>, "many">;
+    valid: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    valid: boolean;
+    weeklyItemId: string | null;
+    weeklyAmount: string | null;
+    lines: {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }[];
+}, {
+    valid: boolean;
+    weeklyItemId: string | null;
+    weeklyAmount: string | null;
+    lines: {
+        amount: string;
+        categoryId: string;
+        categoryName: string;
+    }[];
+}>;
 export declare const ListCategoriesResponseItem: zod.ZodObject<{
     id: zod.ZodString;
     name: zod.ZodString;
@@ -6700,7 +6803,6 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             } | undefined;
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
-        groupName: string;
         lines: {
             kind: string;
             categoryId: string;
@@ -6733,10 +6835,10 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 }[];
             } | undefined;
         }[];
+        groupName: string;
         plannedTotal: string;
         actualTotal: string;
     }, {
-        groupName: string;
         lines: {
             kind: string;
             categoryId: string;
@@ -6769,6 +6871,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 }[];
             } | undefined;
         }[];
+        groupName: string;
         plannedTotal: string;
         actualTotal: string;
     }>, "many">;
@@ -7141,7 +7244,6 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
     }>, zod.ZodNull]>>;
 }, "strip", zod.ZodTypeAny, {
     monthStart: string;
-    monthPinned: boolean;
     lines: {
         kind: string;
         categoryId: string;
@@ -7174,8 +7276,8 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             }[];
         } | undefined;
     }[];
+    monthPinned: boolean;
     groups: {
-        groupName: string;
         lines: {
             kind: string;
             categoryId: string;
@@ -7208,6 +7310,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 }[];
             } | undefined;
         }[];
+        groupName: string;
         plannedTotal: string;
         actualTotal: string;
     }[];
@@ -7303,7 +7406,6 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
     } | null | undefined;
 }, {
     monthStart: string;
-    monthPinned: boolean;
     lines: {
         kind: string;
         categoryId: string;
@@ -7336,8 +7438,8 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             }[];
         } | undefined;
     }[];
+    monthPinned: boolean;
     groups: {
-        groupName: string;
         lines: {
             kind: string;
             categoryId: string;
@@ -7370,6 +7472,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 }[];
             } | undefined;
         }[];
+        groupName: string;
         plannedTotal: string;
         actualTotal: string;
     }[];
