@@ -258,8 +258,8 @@ describe("SAVINGS — held money leaves the curve once", () => {
     await goal();
     const s = await sig();
     expect(s.savingsDeposits.slice(0, 2)).toEqual([
-      { date: "2026-11-27", amount: "300.00", label: "Raise" },
-      { date: "2026-12-11", amount: "300.00", label: "Raise" },
+      { date: "2026-11-27", amount: "300.00", label: "Raise to Raise" },
+      { date: "2026-12-11", amount: "300.00", label: "Raise to Raise" },
     ]);
     // With nothing held yet the curve is the plain one, day for day.
     expect(s.daily!.map((d) => d.balance)).toEqual(withoutGoal.daily!.map((d) => d.balance));

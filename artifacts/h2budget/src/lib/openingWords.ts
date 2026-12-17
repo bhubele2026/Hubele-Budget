@@ -29,13 +29,20 @@ export function openingCaption(args: {
     .join(" · ");
 }
 
+/** (SAVINGS) The curve opens net of what Savings holds, so the bank's reading beside it says the difference. */
+function heldWords(held: string | number | null | undefined): string | null {
+  const n = Number(held ?? 0);
+  return Number.isFinite(n) && n > 0 ? `${formatCurrency(n)} in Savings` : null;
+}
+
 export function bankReadCaption(
   reading: ReadingLike | null | undefined,
   since: SinceLike | null | undefined,
+  held?: string | number | null,
 ): string {
   if (!reading || reading.balance == null || reading.balance === "" || !reading.at) return NO_READING_WORDS;
   const n = Number(reading.balance);
   if (!Number.isFinite(n)) return NO_READING_WORDS;
   if (reading.source === "manual") return readingLine(reading) ?? NO_READING_WORDS;
-  return [`Bank read ${formatCurrency(n)} ${dayTimeOf(reading.at) ?? ""}`.trim(), rowsWords(since)].filter(Boolean).join(" · ");
+  return [`Bank read ${formatCurrency(n)} ${dayTimeOf(reading.at) ?? ""}`.trim(), rowsWords(since), heldWords(held)].filter(Boolean).join(" · ");
 }

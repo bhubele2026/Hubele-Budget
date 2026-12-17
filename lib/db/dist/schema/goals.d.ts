@@ -172,6 +172,57 @@ export declare const goalsTable: import("drizzle-orm/pg-core").PgTableWithColumn
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        paycheckItemId: import("drizzle-orm/pg-core").PgColumn<{
+            name: "paycheck_item_id";
+            tableName: "goals";
+            dataType: "string";
+            columnType: "PgUUID";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        perPaycheckAmount: import("drizzle-orm/pg-core").PgColumn<{
+            name: "per_paycheck_amount";
+            tableName: "goals";
+            dataType: "string";
+            columnType: "PgNumeric";
+            data: string;
+            driverParam: string;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        perPaycheckFrom: import("drizzle-orm/pg-core").PgColumn<{
+            name: "per_paycheck_from";
+            tableName: "goals";
+            dataType: "string";
+            columnType: "PgDateString";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         priority: import("drizzle-orm/pg-core").PgColumn<{
             name: "priority";
             tableName: "goals";

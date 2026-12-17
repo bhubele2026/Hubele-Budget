@@ -42,6 +42,8 @@ export type ForecastNextCtx = {
   hasCheckingLink?: boolean;
   bankAccountName: string;
   bankAccountMask: string | null;
+  /** (SAVINGS) What Savings holds in checking: the curve already opens without it. */
+  savingsHeld?: string | null;
   debtLinks: ReadonlyMap<string, string>;
   /** (T3) A counted checking row's own description (the forecast bundle's rows), for the day panel. */
   bankLabel?: (txnId: string) => string | null;

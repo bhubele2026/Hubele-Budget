@@ -201,7 +201,7 @@ export function savingsDepositsOf(
       const occ = it.occurrenceDate ?? it.date;
       if (occ < f.fromISO || f.taken.has(occ) || dueOcc.has(occ)) continue;
       if (it.date < fromISO || it.date > toISO) continue;
-      out.push({ date: it.date, amount: (f.perPaycheckCents / 100).toFixed(2), label: f.name });
+      out.push({ date: it.date, amount: (f.perPaycheckCents / 100).toFixed(2), label: `Raise to ${f.name}` });
     }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

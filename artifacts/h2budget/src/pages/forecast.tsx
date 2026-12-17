@@ -3772,6 +3772,7 @@ export default function ForecastPage({
         hasCheckingLink: data.plaidCheckingAccounts.length > 0 || !!data.bankSnapshot?.accountId,
         bankAccountName,
         bankAccountMask,
+        savingsHeld: spineData?.savings?.held ?? null,
         debtLinks,
         bankLabel,
         listCounts: {

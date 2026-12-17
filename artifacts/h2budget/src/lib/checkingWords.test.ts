@@ -40,6 +40,8 @@ describe("(C2) the chart's first point, in words", () => {
   it('the bank-read line always says since', () => {
     expect(bankReadCaption(READ, { count: 2 })).toBe("Bank read $0.00 Oct 15, 7:02 AM · +2 rows since");
     expect(bankReadCaption(READ, { count: 0 })).toBe("Bank read $0.00 Oct 15, 7:02 AM · no rows since");
+    expect(bankReadCaption(READ, { count: 0 }, "450.00")).toBe("Bank read $0.00 Oct 15, 7:02 AM · no rows since · $450.00 in Savings");
+    expect(bankReadCaption(READ, { count: 0 }, "0.00")).toBe("Bank read $0.00 Oct 15, 7:02 AM · no rows since");
     expect(bankReadCaption(null, null)).toBe("No bank reading yet");
   });
   it("rowsWords", () => {

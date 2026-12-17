@@ -118,7 +118,7 @@ export function ChartPanel({
             closes: firstClose,
             hasReading: !!opening.reading,
           }),
-          bankReadCaption(opening.reading, opening.since),
+          bankReadCaption(opening.reading, opening.since, ctx.savingsHeld),
         ];
 
   const chart = (
