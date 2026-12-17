@@ -6304,6 +6304,7 @@ export declare const DeleteRecurringItemParams: zod.ZodObject<{
  * @summary How the weekly everyday amount is split across expense categories
  */
 export declare const GetWeeklySplitResponse: zod.ZodObject<{
+    effectiveFrom: zod.ZodNullable<zod.ZodString>;
     weeklyItemId: zod.ZodNullable<zod.ZodString>;
     weeklyAmount: zod.ZodNullable<zod.ZodString>;
     lines: zod.ZodArray<zod.ZodObject<{
@@ -6322,6 +6323,7 @@ export declare const GetWeeklySplitResponse: zod.ZodObject<{
     valid: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
     valid: boolean;
+    effectiveFrom: string | null;
     weeklyItemId: string | null;
     weeklyAmount: string | null;
     lines: {
@@ -6331,6 +6333,7 @@ export declare const GetWeeklySplitResponse: zod.ZodObject<{
     }[];
 }, {
     valid: boolean;
+    effectiveFrom: string | null;
     weeklyItemId: string | null;
     weeklyAmount: string | null;
     lines: {
@@ -6367,6 +6370,7 @@ export declare const SetWeeklySplitBody: zod.ZodObject<{
     }[];
 }>;
 export declare const SetWeeklySplitResponse: zod.ZodObject<{
+    effectiveFrom: zod.ZodNullable<zod.ZodString>;
     weeklyItemId: zod.ZodNullable<zod.ZodString>;
     weeklyAmount: zod.ZodNullable<zod.ZodString>;
     lines: zod.ZodArray<zod.ZodObject<{
@@ -6385,6 +6389,7 @@ export declare const SetWeeklySplitResponse: zod.ZodObject<{
     valid: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
     valid: boolean;
+    effectiveFrom: string | null;
     weeklyItemId: string | null;
     weeklyAmount: string | null;
     lines: {
@@ -6394,6 +6399,7 @@ export declare const SetWeeklySplitResponse: zod.ZodObject<{
     }[];
 }, {
     valid: boolean;
+    effectiveFrom: string | null;
     weeklyItemId: string | null;
     weeklyAmount: string | null;
     lines: {
@@ -21322,18 +21328,18 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
         createdAt: string;
         source: "derived" | "owner";
         amount: string;
+        effectiveFrom: string;
         period: "monthly" | "weekly";
         memberUserId: string | null;
-        effectiveFrom: string;
         derivation?: unknown;
     }, {
         id: string;
         createdAt: string;
         source: "derived" | "owner";
         amount: string;
+        effectiveFrom: string;
         period: "monthly" | "weekly";
         memberUserId: string | null;
-        effectiveFrom: string;
         derivation?: unknown;
     }>, "many">;
     suggested: zod.ZodObject<{
@@ -21396,18 +21402,18 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
         monthly: zod.ZodUnion<[zod.ZodObject<{
@@ -21424,18 +21430,18 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
     }, "strip", zod.ZodTypeAny, {
@@ -21444,9 +21450,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21454,9 +21460,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }, {
@@ -21465,9 +21471,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21475,9 +21481,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }>;
@@ -21503,9 +21509,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
         createdAt: string;
         source: "derived" | "owner";
         amount: string;
+        effectiveFrom: string;
         period: "monthly" | "weekly";
         memberUserId: string | null;
-        effectiveFrom: string;
         derivation?: unknown;
     }[];
     suggested: {
@@ -21525,9 +21531,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21535,9 +21541,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };
@@ -21553,9 +21559,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
         createdAt: string;
         source: "derived" | "owner";
         amount: string;
+        effectiveFrom: string;
         period: "monthly" | "weekly";
         memberUserId: string | null;
-        effectiveFrom: string;
         derivation?: unknown;
     }[];
     suggested: {
@@ -21575,9 +21581,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21585,9 +21591,9 @@ export declare const ListAllowancePlansResponse: zod.ZodObject<{
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };
@@ -21617,12 +21623,12 @@ export declare const CreateAllowancePlanBody: zod.ZodObject<{
     effectiveFrom: zod.ZodString;
 }, "strip", zod.ZodTypeAny, {
     amount: string;
-    period: "monthly" | "weekly";
     effectiveFrom: string;
+    period: "monthly" | "weekly";
 }, {
     amount: string;
-    period: "monthly" | "weekly";
     effectiveFrom: string;
+    period: "monthly" | "weekly";
 }>;
 export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersection<zod.ZodObject<{
     id: zod.ZodString;
@@ -21638,18 +21644,18 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
     createdAt: string;
     source: "derived" | "owner";
     amount: string;
+    effectiveFrom: string;
     period: "monthly" | "weekly";
     memberUserId: string | null;
-    effectiveFrom: string;
     derivation?: unknown;
 }, {
     id: string;
     createdAt: string;
     source: "derived" | "owner";
     amount: string;
+    effectiveFrom: string;
     period: "monthly" | "weekly";
     memberUserId: string | null;
-    effectiveFrom: string;
     derivation?: unknown;
 }>, zod.ZodObject<{
     created: zod.ZodBoolean;
@@ -21668,18 +21674,18 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
         monthly: zod.ZodUnion<[zod.ZodObject<{
@@ -21696,18 +21702,18 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
     }, "strip", zod.ZodTypeAny, {
@@ -21716,9 +21722,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21726,9 +21732,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }, {
@@ -21737,9 +21743,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21747,9 +21753,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }>;
@@ -21761,9 +21767,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21771,9 +21777,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };
@@ -21785,9 +21791,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -21795,9 +21801,9 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };
@@ -21811,12 +21817,12 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
         effectiveFrom: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
         amount: string;
-        period: "monthly" | "weekly";
         effectiveFrom: string;
+        period: "monthly" | "weekly";
     }, {
         amount: string;
-        period: "monthly" | "weekly";
         effectiveFrom: string;
+        period: "monthly" | "weekly";
     }>;
     occurrences: zod.ZodArray<zod.ZodObject<{
         planKey: zod.ZodString;
@@ -21996,8 +22002,8 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
 }, "strip", zod.ZodTypeAny, {
     plan: {
         amount: string;
-        period: "monthly" | "weekly";
         effectiveFrom: string;
+        period: "monthly" | "weekly";
     };
     reason: string | null;
     lowPoint: {
@@ -22046,8 +22052,8 @@ export declare const CreateAllowancePlanResponse: zod.ZodUnion<[zod.ZodIntersect
 }, {
     plan: {
         amount: string;
-        period: "monthly" | "weekly";
         effectiveFrom: string;
+        period: "monthly" | "weekly";
     };
     reason: string | null;
     lowPoint: {
@@ -22131,18 +22137,18 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
     createdAt: string;
     source: "derived" | "owner";
     amount: string;
+    effectiveFrom: string;
     period: "monthly" | "weekly";
     memberUserId: string | null;
-    effectiveFrom: string;
     derivation?: unknown;
 }, {
     id: string;
     createdAt: string;
     source: "derived" | "owner";
     amount: string;
+    effectiveFrom: string;
     period: "monthly" | "weekly";
     memberUserId: string | null;
-    effectiveFrom: string;
     derivation?: unknown;
 }>, zod.ZodObject<{
     created: zod.ZodBoolean;
@@ -22161,18 +22167,18 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
         monthly: zod.ZodUnion<[zod.ZodObject<{
@@ -22189,18 +22195,18 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }, {
             id: string;
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         }>, zod.ZodNull]>;
     }, "strip", zod.ZodTypeAny, {
@@ -22209,9 +22215,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -22219,9 +22225,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }, {
@@ -22230,9 +22236,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -22240,9 +22246,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     }>;
@@ -22254,9 +22260,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -22264,9 +22270,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };
@@ -22278,9 +22284,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
         weekly: {
@@ -22288,9 +22294,9 @@ export declare const UpdateAllowancePlanResponse: zod.ZodIntersection<zod.ZodObj
             createdAt: string;
             source: "derived" | "owner";
             amount: string;
+            effectiveFrom: string;
             period: "monthly" | "weekly";
             memberUserId: string | null;
-            effectiveFrom: string;
             derivation?: unknown;
         } | null;
     };

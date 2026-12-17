@@ -12,6 +12,8 @@
 --                        form a split only when they sum exactly to the
 --                        weekly item's amount; the API enforces that on write
 --                        and the budget month ignores a split that no longer does.
+--   effective_from       the first day the split plans from (one value for the whole
+--                        split); earlier weeks are never re-planned.
 --
 -- Additive and idempotent. The revision trigger is added at the end exactly as
 -- 0251 does for its tables. Must agree with lib/db/src/schema/weeklySplitLines.ts.
@@ -20,6 +22,7 @@ CREATE TABLE IF NOT EXISTS weekly_split_lines (
   household_id uuid NOT NULL,
   category_id uuid NOT NULL,
   amount numeric(12, 2) NOT NULL,
+  effective_from date NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT weekly_split_lines_household_id_households_id_fk

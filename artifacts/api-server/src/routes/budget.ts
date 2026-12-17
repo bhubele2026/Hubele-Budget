@@ -68,6 +68,7 @@ import {
 import {
   loadWeeklySplit,
   readWeeklyHookItem,
+  splittableCategory,
   usableWeeklySplit,
   weeklySplitShares,
   type StoredWeeklySplit,
@@ -911,6 +912,7 @@ async function ensureIgnoreCategory(
 const weeklySplitView = (s: StoredWeeklySplit) => ({
   weeklyItemId: s.itemId,
   weeklyAmount: s.weeklyAmountCents === null ? null : (s.weeklyAmountCents / 100).toFixed(2),
+  effectiveFrom: s.effectiveFrom,
   lines: s.lines.map((l) => ({
     categoryId: l.categoryId,
     categoryName: l.categoryName,
@@ -939,9 +941,12 @@ router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> 
   type Refusal = { code: "no_weekly_item" | "invalid_split" | "not_expense_category"; error: string };
   let refusal: Refusal | null = null;
   await db.transaction(async (tx) => {
+    // The same per-household lock PUT /settings and the budget passes take (the
+    // owner's settings row, FOR UPDATE): two saves queue instead of interleaving.
+    await lockOwnerPreferences(tx, ownerId, householdId);
     // Clearing needs no weekly item and no check: it only removes lines.
     if (wanted.length > 0) {
-      const item = await readWeeklyHookItem(householdId, ownerId);
+      const item = await readWeeklyHookItem(householdId, ownerId, tx);
       if (!item) {
         refusal = { code: "no_weekly_item", error: "There is no weekly everyday item to split" };
         return;
@@ -960,7 +965,13 @@ router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> 
         return;
       }
       const cats = await tx
-        .select({ id: budgetCategoriesTable.id, kind: budgetCategoriesTable.kind, sourceKind: budgetCategoriesTable.sourceKind })
+        .select({
+          id: budgetCategoriesTable.id,
+          kind: budgetCategoriesTable.kind,
+          sourceKind: budgetCategoriesTable.sourceKind,
+          excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
+          name: budgetCategoriesTable.name,
+        })
         .from(budgetCategoriesTable)
         .where(
           and(
@@ -968,16 +979,25 @@ router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> 
             inArray(budgetCategoriesTable.id, wanted.map((w) => w.categoryId)),
           ),
         );
-      const ok = new Set(cats.filter((c) => c.kind === "expense" && c.sourceKind === "manual").map((c) => c.id));
+      const ok = new Set(cats.filter(splittableCategory).map((c) => c.id));
       if (wanted.some((w) => !ok.has(w.categoryId))) {
         refusal = { code: "not_expense_category", error: "Each line must be one of this household's expense categories" };
         return;
       }
     }
+    // One effective date for the whole split: kept when replacing a split, the
+    // first of the household's current month when there is none yet.
+    const [prior] = await tx
+      .select({ effectiveFrom: weeklySplitLinesTable.effectiveFrom })
+      .from(weeklySplitLinesTable)
+      .where(eq(weeklySplitLinesTable.householdId, householdId))
+      .orderBy(asc(weeklySplitLinesTable.effectiveFrom))
+      .limit(1);
+    const effectiveFrom = prior?.effectiveFrom ?? `${householdTodayISO().slice(0, 7)}-01`;
     await tx.delete(weeklySplitLinesTable).where(eq(weeklySplitLinesTable.householdId, householdId));
     if (wanted.length > 0) {
       await tx.insert(weeklySplitLinesTable).values(
-        wanted.map((w) => ({ householdId, categoryId: w.categoryId, amount: (w.cents / 100).toFixed(2) })),
+        wanted.map((w) => ({ householdId, categoryId: w.categoryId, amount: (w.cents / 100).toFixed(2), effectiveFrom })),
       );
     }
   });
@@ -1951,7 +1971,25 @@ export async function buildBudgetMonthView(
       // household's weekly split, when it is a valid split of the item's current
       // amount over categories this month shows (expense, hand-planned). No split,
       // an invalid one, or one naming a category not shown here: as ever.
-      const weeklySplit = usableWeeklySplit(await loadWeeklySplit(householdId, ctx.householdOwnerId), cats);
+      let weeklySplit = usableWeeklySplit(
+        await loadWeeklySplit(householdId, ctx.householdOwnerId),
+        cats,
+        fmtISO(monthToDate),
+      );
+      // A pinned month, or a pinned line on the item's own category or on a split
+      // category, is a snapshot of what the plan showed without a split: the split
+      // steps aside for that month so the answer is what it always was.
+      if (
+        weeklySplit &&
+        (month?.pinned === true ||
+          lines.some(
+            (l) =>
+              l.pinned === true &&
+              (l.categoryId === weeklySplit!.itemCategoryId || weeklySplit!.lines.some((x) => x.categoryId === l.categoryId)),
+          ))
+      ) {
+        weeklySplit = null;
+      }
       for (const r of recurring) {
         if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
         if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
@@ -1959,7 +1997,7 @@ export async function buildBudgetMonthView(
         if (weeklySplit && r.id === weeklySplit.itemId) {
           // Whole cents per category; an occurrence the split does not describe
           // stays with the item's own category.
-          const shares = weeklySplitShares(weeklySplit, r.categoryId, events.map((ev) => ev.amount));
+          const shares = weeklySplitShares(weeklySplit, r.categoryId, events);
           for (const [catId, v] of shares) {
             sums.set(catId, (sums.get(catId) ?? 0) + v.cents / 100);
             billBackedCatIds.add(catId);
@@ -2556,19 +2594,10 @@ async function snapshotAutoLinesForMonth(
       .from(recurringItemsTable)
       .where(eq(recurringItemsTable.householdId, householdId));
     const sums = new Map<string, number>();
-    // (WSPLIT) The same split the month view uses, so the stored snapshot of the
-    // weekly item's own category does not carry the whole weekly amount.
-    const weeklySplit = usableWeeklySplit(await loadWeeklySplit(householdId, householdOwnerId), cats);
     for (const r of recurring) {
       if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
       if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
       const events = expandItem(r, monthFromDate, monthToDate);
-      if (weeklySplit && r.id === weeklySplit.itemId) {
-        for (const [catId, v] of weeklySplitShares(weeklySplit, r.categoryId, events.map((ev) => ev.amount))) {
-          sums.set(catId, (sums.get(catId) ?? 0) + v.cents / 100);
-        }
-        continue;
-      }
       let total = 0;
       for (const ev of events) total += Math.abs(ev.amount);
       sums.set(r.categoryId, (sums.get(r.categoryId) ?? 0) + total);

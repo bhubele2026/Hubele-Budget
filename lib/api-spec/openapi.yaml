@@ -6882,8 +6882,9 @@ components:
         amount: { type: string, description: "Dollars and cents: this category's share of one weekly occurrence" }
     WeeklySplit:
       type: object
-      required: [weeklyItemId, weeklyAmount, lines, valid]
+      required: [weeklyItemId, weeklyAmount, lines, effectiveFrom, valid]
       properties:
+        effectiveFrom: { type: ["string", "null"], description: "The first day (YYYY-MM-DD) the split plans from; null with no lines" }
         weeklyItemId: { type: ["string", "null"], format: uuid }
         weeklyAmount: { type: ["string", "null"], description: "The weekly item's amount, dollars and cents (absolute)" }
         lines:

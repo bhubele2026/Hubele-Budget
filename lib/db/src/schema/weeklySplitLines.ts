@@ -1,4 +1,4 @@
-import { pgTable, numeric, timestamp, uuid, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, numeric, date, timestamp, uuid, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { householdsTable, budgetCategoriesTable } from "./index";
 
@@ -19,6 +19,9 @@ export const weeklySplitLinesTable = pgTable(
       .notNull()
       .references(() => budgetCategoriesTable.id, { onDelete: "cascade" }),
     amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    // The first day the split plans from (one value for the whole split): earlier
+    // weeks are never re-planned.
+    effectiveFrom: date("effective_from").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

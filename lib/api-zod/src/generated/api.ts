@@ -3619,6 +3619,12 @@ export const DeleteRecurringItemParams = zod.object({
  * @summary How the weekly everyday amount is split across expense categories
  */
 export const GetWeeklySplitResponse = zod.object({
+  effectiveFrom: zod
+    .string()
+    .nullable()
+    .describe(
+      "The first day (YYYY-MM-DD) the split plans from; null with no lines",
+    ),
   weeklyItemId: zod.string().uuid().nullable(),
   weeklyAmount: zod
     .string()
@@ -3659,6 +3665,12 @@ export const SetWeeklySplitBody = zod.object({
 });
 
 export const SetWeeklySplitResponse = zod.object({
+  effectiveFrom: zod
+    .string()
+    .nullable()
+    .describe(
+      "The first day (YYYY-MM-DD) the split plans from; null with no lines",
+    ),
   weeklyItemId: zod.string().uuid().nullable(),
   weeklyAmount: zod
     .string()

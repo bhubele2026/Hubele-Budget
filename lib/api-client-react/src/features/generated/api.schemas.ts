@@ -3456,6 +3456,11 @@ export interface WeeklySplitLine {
 }
 
 export interface WeeklySplit {
+  /**
+   * The first day (YYYY-MM-DD) the split plans from; null with no lines
+   * @nullable
+   */
+  effectiveFrom: string | null;
   /** @nullable */
   weeklyItemId: string | null;
   /**

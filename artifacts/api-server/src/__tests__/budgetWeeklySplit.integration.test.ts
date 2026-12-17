@@ -7,10 +7,11 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import express from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 const OWNER = `test-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const OTHER = `${OWNER}-member`;
+const STRANGER = `${OWNER}-stranger`;
 
 let TEST_HOUSEHOLD_ID: string;
 let ACTOR = OWNER;
@@ -47,15 +48,23 @@ import {
   pool,
 } from "@workspace/db";
 import budgetRouter from "../routes/budget";
+import avalancheRouter from "../routes/avalanche";
+import forecastRouter from "../routes/forecast";
+import { householdTodayISO } from "../lib/householdClock";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
 app.use(express.json({ limit: "20mb" }));
 app.use(budgetRouter);
+app.use(avalancheRouter);
+app.use(forecastRouter);
 
 let server: Server;
 let baseUrl: string;
 let itemId: string;
+let strangerHousehold: string;
+let strangerCat: string;
+const extra: Record<"avalanche" | "excluded", string> = {} as never;
 const cat: Record<"pool" | "a" | "b" | "c" | "income" | "debt", string> = {} as never;
 
 const JUNE = "2026-06-01"; // Saturdays 6, 13, 20, 27 = 4 occurrences
@@ -71,6 +80,7 @@ type Month = {
     plannedSource: { kind: string; bills: Array<{ id: string; name: string; amount: string; frequency: string; eventCount: number }> };
   }>;
   planBySource: { bills: Bucket; unbacked: Bucket; plannedTotal: string };
+  summary: { expenses: { budget: string } };
 };
 
 const month = async (m: string): Promise<Month> => {
@@ -83,13 +93,48 @@ const line = (d: Month, id: string) => {
   if (!l) throw new Error(`no line for ${id}`);
   return l;
 };
-const putSplit = (lines: Array<{ categoryId: string; amount: string }>) =>
-  fetch(`${baseUrl}/budget/weekly-split`, {
+const SPLIT_FROM = "2026-06-01";
+/** PUT; a stored split is then dated SPLIT_FROM (the clock's own date would put these test months before it) unless `keepDate`. */
+const putSplit = async (lines: Array<{ categoryId: string; amount: string }>, keepDate = false) => {
+  const res = await fetch(`${baseUrl}/budget/weekly-split`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ lines }),
   });
+  if (res.ok && lines.length > 0 && !keepDate) {
+    await db.update(weeklySplitLinesTable).set({ effectiveFrom: SPLIT_FROM }).where(eq(weeklySplitLinesTable.householdId, TEST_HOUSEHOLD_ID));
+  }
+  return res;
+};
+const redate = (from: string) =>
+  db.update(weeklySplitLinesTable).set({ effectiveFrom: from }).where(eq(weeklySplitLinesTable.householdId, TEST_HOUSEHOLD_ID));
+const pinMonth = async (m: string, pinned: boolean) => {
+  const res = await fetch(`${baseUrl}/budget/months/${m}/pin`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ pinned }),
+  });
+  expect(res.status).toBe(200);
+};
+const pinLine = async (m: string, categoryId: string) => {
+  const res = await fetch(`${baseUrl}/budget/lines/pin`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ monthStart: m, categoryId, pinned: true }),
+  });
+  expect(res.status).toBe(200);
+};
+const storedBudgetLines = async (m: string) =>
+  (await db.select().from(budgetLinesTable).where(eq(budgetLinesTable.householdId, TEST_HOUSEHOLD_ID)))
+    .filter((l) => l.monthStart === m)
+    .map((l) => [l.categoryId, l.plannedAmount, l.pinned] as const)
+    .sort();
+const wipeMonth = async (m: string) => {
+  await db.delete(budgetLinesTable).where(and(eq(budgetLinesTable.householdId, TEST_HOUSEHOLD_ID), eq(budgetLinesTable.monthStart, m)));
+  await db.delete(budgetMonthsTable).where(and(eq(budgetMonthsTable.householdId, TEST_HOUSEHOLD_ID), eq(budgetMonthsTable.monthStart, m)));
+};
 const getSplit = async () => (await fetch(`${baseUrl}/budget/weekly-split`)).json() as Promise<{
+  effectiveFrom: string | null;
   weeklyItemId: string | null;
   weeklyAmount: string | null;
   lines: Array<{ categoryId: string; categoryName: string; amount: string }>;
@@ -126,6 +171,18 @@ beforeAll(async () => {
   cat.c = await mk("Split C", "expense", "manual", 4);
   cat.income = await mk("Split income", "income", "manual", 5);
   cat.debt = await mk("Split debt", "expense", "auto_debts", 6);
+  extra.avalanche = await mk("Avalanche payment", "expense", "manual", 7);
+  const [hidden] = await db
+    .insert(budgetCategoriesTable)
+    .values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, name: "Split hidden", kind: "expense", sourceKind: "manual", groupName: "Everyday", excludeFromBudget: true })
+    .returning({ id: budgetCategoriesTable.id });
+  extra.excluded = hidden!.id;
+  strangerHousehold = (await createTestHousehold(STRANGER)).householdId;
+  const [foreign] = await db
+    .insert(budgetCategoriesTable)
+    .values({ userId: STRANGER, householdId: strangerHousehold, name: "Split foreign", kind: "expense", sourceKind: "manual", groupName: "Everyday" })
+    .returning({ id: budgetCategoriesTable.id });
+  strangerCat = foreign!.id;
   const [item] = await db
     .insert(recurringItemsTable)
     .values({
@@ -162,6 +219,7 @@ afterAll(async () => {
   for (const t of [weeklySplitLinesTable, recurringItemsTable, budgetLinesTable, budgetMonthsTable, budgetCategoriesTable, settingsTable]) {
     await db.delete(t).where(eq(t.householdId, TEST_HOUSEHOLD_ID));
   }
+  await db.delete(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, strangerHousehold));
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -176,7 +234,7 @@ describe("weekly split — a month with and without a split", () => {
     ]);
     // The ordinary bill's category carries only that bill.
     expect(line(d, cat.a).plannedAmount).toBe("33.33");
-    expect(await getSplit()).toEqual({ weeklyItemId: itemId, weeklyAmount: "70.00", lines: [], valid: false });
+    expect(await getSplit()).toEqual({ weeklyItemId: itemId, weeklyAmount: "70.00", effectiveFrom: null, lines: [], valid: false });
   });
 
   it("⭐ plans each category its share x the month's occurrences (4 and 5), and the plan total does not move", async () => {
@@ -203,18 +261,17 @@ describe("weekly split — a month with and without a split", () => {
     expect(line(aug, cat.c).plannedSource.bills[0]).toMatchObject({ amount: "50.00", eventCount: 5 });
     for (const id of [cat.a, cat.b, cat.c]) expect(line(june, id).planSource).toBe("bills");
 
-    // The item's own category is not in the split and received nothing: it is
-    // not bill-backed by this item any more.
-    const pool = line(aug, cat.pool);
-    expect(pool.plannedSource.bills).toEqual([]);
-    expect(pool.plannedSource.kind).toBe("manual");
-    expect(pool.planSource).toBe("unbacked");
-    expect(pool.plannedAmount).toBe("0");
-
-    // June was read before the split, so the item's own category still holds that
-    // earlier snapshot; it is an unbacked line, outside the plan total.
-    expect(line(june, cat.pool).planSource).toBe("unbacked");
-    expect(line(june, cat.pool).plannedSource.bills).toEqual([]);
+    // The item's own category is not in the split and received nothing: it stays
+    // bill-backed by the item at 0.00, so no stored or carried-forward plan resurfaces.
+    for (const d of [june, aug]) {
+      const pool = line(d, cat.pool);
+      expect(pool.plannedAmount).toBe("0.00");
+      expect(pool.planSource).toBe("bills");
+      expect(pool.plannedSource.kind).toBe("bills");
+      expect(pool.plannedSource.bills).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: "0.00", frequency: "weekly", eventCount: 0 },
+      ]);
+    }
 
     // Nothing else moved: the plan total and the bills bucket are the same cents.
     expect(june.planBySource.plannedTotal).toBe(juneBefore.planBySource.plannedTotal);
@@ -344,7 +401,7 @@ describe("weekly split — a split the item has outgrown", () => {
     const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, OWNER));
     await db.update(settingsTable).set({ preferences: { budgetMay2026AmountsV1: true } }).where(eq(settingsTable.userId, OWNER));
     try {
-      expect(await getSplit()).toEqual({ weeklyItemId: null, weeklyAmount: null, lines: [], valid: false });
+      expect(await getSplit()).toEqual({ weeklyItemId: null, weeklyAmount: null, effectiveFrom: null, lines: [], valid: false });
       const res = await putSplit(GOOD());
       expect(res.status).toBe(400);
       expect((await body(res)).code).toBe("no_weekly_item");
@@ -362,6 +419,167 @@ describe("weekly split — storage", () => {
     const before = await rev();
     expect((await putSplit(GOOD())).status).toBe(200);
     expect(await rev()).toBeGreaterThan(before);
+    expect((await putSplit([])).status).toBe(200);
+  });
+});
+
+describe("weekly split — a pinned month or line is exactly what it was without a split", () => {
+  it("a month pinned BEFORE the split is set", async () => {
+    await pinMonth("2026-07-01", true);
+    const before = await month("2026-07-01");
+    expect((await putSplit(GOOD())).status).toBe(200);
+    expect(await month("2026-07-01")).toEqual(before);
+    expect((await putSplit([])).status).toBe(200);
+    expect(await month("2026-07-01")).toEqual(before);
+  });
+
+  it("a month pinned AFTER the split is set; and the pin stores the same lines as without a split", async () => {
+    const m = "2026-10-01";
+    expect((await putSplit(GOOD())).status).toBe(200);
+    await pinMonth(m, true);
+    const pinnedWithSplit = await month(m);
+    const storedWithSplit = await storedBudgetLines(m);
+    expect(storedWithSplit.length).toBeGreaterThan(0);
+    expect((await putSplit([])).status).toBe(200);
+    expect(await month(m)).toEqual(pinnedWithSplit);
+    // The pin's rows, written again with no split at all, are the same rows.
+    await wipeMonth(m);
+    await pinMonth(m, true);
+    expect(await storedBudgetLines(m)).toEqual(storedWithSplit);
+  });
+
+  it("a single pinned line on a split category", async () => {
+    const m = "2026-11-01";
+    await pinLine(m, cat.a);
+    const before = await month(m);
+    expect((await putSplit(GOOD())).status).toBe(200);
+    expect(await month(m)).toEqual(before);
+    expect((await putSplit([])).status).toBe(200);
+  });
+
+  it("a single pinned line on the item's own category", async () => {
+    const m = "2026-12-01";
+    await pinLine(m, cat.pool);
+    const before = await month(m);
+    expect((await putSplit(GOOD())).status).toBe(200);
+    expect(await month(m)).toEqual(before);
+    expect((await putSplit([])).status).toBe(200);
+  });
+});
+
+describe("weekly split — stored hand-planned lines", () => {
+  it("the own category stays at 0.00 bills; split categories replace their hand-planned lines; the plan total is the same", async () => {
+    const m = "2026-09-01"; // Saturdays 5, 12, 19, 26
+    await db.insert(budgetMonthsTable).values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, monthStart: m }).onConflictDoNothing();
+    await db.insert(budgetLinesTable).values(
+      [
+        [cat.pool, "999.00"],
+        [cat.a, "11.00"],
+        [cat.b, "22.00"],
+        [cat.c, "33.00"],
+      ].map(([categoryId, plannedAmount]) => ({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, monthStart: m, categoryId: categoryId!, plannedAmount: plannedAmount! })),
+    );
+    const without = await month(m);
+    expect(line(without, cat.pool).plannedAmount).toBe("280.00");
+    expect((await putSplit(GOOD())).status).toBe(200);
+    const withSplit = await month(m);
+    const poolLine = line(withSplit, cat.pool);
+    expect(poolLine.plannedAmount).toBe("0.00");
+    expect(poolLine.planSource).toBe("bills");
+    expect(line(withSplit, cat.b).plannedAmount).toBe("80.00");
+    expect(line(withSplit, cat.c).plannedAmount).toBe("40.00");
+    expect(line(withSplit, cat.a).plannedAmount).toBe((33.33 + 160).toFixed(2));
+    expect(withSplit.planBySource.plannedTotal).toBe(without.planBySource.plannedTotal);
+    expect(withSplit.planBySource.bills.planned).toBe(without.planBySource.bills.planned);
+    // The stale 999.00 is nowhere in the month's expense budget.
+    const expenseLines = withSplit.lines.filter((l) => [cat.pool, cat.a, cat.b, cat.c].includes(l.categoryId));
+    expect(expenseLines.some((l) => l.plannedAmount === "999.00")).toBe(false);
+    expect(Number(withSplit.summary.expenses.budget)).toBeLessThan(Number(without.summary.expenses.budget) + 999);
+    expect(Number(withSplit.summary.expenses.budget)).toBeLessThan(999);
+    expect((await putSplit([])).status).toBe(200);
+  });
+});
+
+describe("weekly split — which categories a split may name", () => {
+  it("refuses the Avalanche payment line, an excluded category, and another household's category; writes nothing", async () => {
+    for (const bad of [extra.avalanche, extra.excluded, strangerCat]) {
+      const res = await putSplit([{ categoryId: cat.a, amount: "60.00" }, { categoryId: bad, amount: "10.00" }]);
+      expect(res.status).toBe(400);
+      expect((await body(res)).code).toBe("not_expense_category");
+    }
+    expect(await storedLines()).toEqual([]);
+  });
+
+  it("a split is ignored when the weekly item is income, or its own category is not an expense category", async () => {
+    expect((await putSplit(GOOD())).status).toBe(200);
+    try {
+      await db.update(recurringItemsTable).set({ kind: "income" }).where(eq(recurringItemsTable.id, itemId));
+      const income = await month(JUNE);
+      expect(line(income, cat.b).plannedSource.bills).toEqual([]);
+      await db.update(recurringItemsTable).set({ kind: "bill", categoryId: cat.debt }).where(eq(recurringItemsTable.id, itemId));
+      const debt = await month(JUNE);
+      expect(line(debt, cat.b).plannedSource.bills).toEqual([]);
+    } finally {
+      await db.update(recurringItemsTable).set({ kind: "bill", categoryId: cat.pool }).where(eq(recurringItemsTable.id, itemId));
+      expect((await putSplit([])).status).toBe(200);
+    }
+  });
+});
+
+describe("weekly split — the date it takes effect", () => {
+  it("a new split starts the first of the household's current month; replacing keeps the date; clearing removes it", async () => {
+    expect((await putSplit(GOOD(), true)).status).toBe(200);
+    expect((await getSplit()).effectiveFrom).toBe(`${householdTodayISO().slice(0, 7)}-01`);
+    await redate("2026-02-01");
+    expect((await putSplit([{ categoryId: cat.a, amount: "70.00" }], true)).status).toBe(200);
+    expect((await getSplit()).effectiveFrom).toBe("2026-02-01");
+    expect((await putSplit([])).status).toBe(200);
+    const cleared = await getSplit();
+    expect(cleared.effectiveFrom).toBeNull();
+    expect(await storedLines()).toEqual([]);
+  });
+
+  it("⭐ a month wholly before the date equals the no-split month; the month it starts and later months use the split", async () => {
+    const beforeSplit = await month(JUNE);
+    expect((await putSplit(GOOD())).status).toBe(200);
+    await redate("2026-08-01");
+    expect(await month(JUNE)).toEqual(beforeSplit);
+    expect(line(await month(AUGUST), cat.b).plannedAmount).toBe("100.00");
+    expect(line(await month("2026-09-01"), cat.b).plannedAmount).toBe("80.00");
+    expect((await putSplit([])).status).toBe(200);
+  });
+});
+
+describe("weekly split — money endpoints do not move", () => {
+  it("avalanche extra and weekly plan, and the forecast, are identical with a split set and cleared", async () => {
+    const read = async () => {
+      const out: Record<string, unknown> = {};
+      for (const path of ["/avalanche/extra", "/avalanche/weekly", "/forecast"]) {
+        const res = await fetch(`${baseUrl}${path}`);
+        // The build instant is the one field that is allowed to differ between two reads.
+        const text = (await res.text()).replace(/"computedAt":"[^"]*"/g, '"computedAt":""');
+        out[path] = { status: res.status, body: text };
+        expect(res.status).toBeLessThan(500);
+      }
+      return out;
+    };
+    const cleared = await read();
+    expect((await putSplit(GOOD())).status).toBe(200);
+    const withSplit = await read();
+    expect((await putSplit([])).status).toBe(200);
+    expect(withSplit).toEqual(cleared);
+    expect(await read()).toEqual(cleared);
+  });
+});
+
+describe("weekly split — saves queue", () => {
+  it("two saves at once both land cleanly and leave one valid split", async () => {
+    const other = [{ categoryId: cat.a, amount: "35.00" }, { categoryId: cat.b, amount: "35.00" }];
+    const [r1, r2] = await Promise.all([putSplit(GOOD()), putSplit(other)]);
+    expect([r1.status, r2.status]).toEqual([200, 200]);
+    const after = await getSplit();
+    expect(after.valid).toBe(true);
+    expect(await storedLines()).toHaveLength(after.lines.length);
     expect((await putSplit([])).status).toBe(200);
   });
 });
