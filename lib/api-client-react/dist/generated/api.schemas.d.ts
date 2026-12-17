@@ -1145,6 +1145,31 @@ export interface SpineBankConfidence {
      */
     pendingCount: number;
 }
+/**
+ * (SAVINGS) Money held in checking by an active goal, hidden from the curve. Null on the spine when no active goal holds any. `spendable` = bank balance - held; `short` = max(0, held - bank balance).
+ */
+export interface SpineSavings {
+    goalId: string;
+    name: string;
+    held: string;
+    /**
+     * bank.balance - held; null with no bank reading
+     * @nullable
+     */
+    spendable: string | null;
+    /**
+     * max(0, held - bank.balance); null with no bank reading
+     * @nullable
+     */
+    short: string | null;
+    /** What each paycheck adds; 0.00 when the goal is not fed by one */
+    perPaycheck: string;
+    /**
+     * The next payday the raise goes to Savings
+     * @nullable
+     */
+    nextOn: string | null;
+}
 export interface Spine {
     /** ISO timestamp the snapshot was read */
     asOf: string;
@@ -1165,6 +1190,8 @@ export interface Spine {
     position: SpinePosition;
     monthAllowance: SpineMonthAllowance;
     bankConfidence: SpineBankConfidence;
+    /** (SAVINGS) The money an active goal holds in checking; null when none */
+    savings: SpineSavings | null;
 }
 export interface MoneyPositionEstimate {
     itemId: string;
@@ -6057,6 +6084,11 @@ export type CashSignalMatchesItem = {
    */
     remainderAmount?: string;
 };
+export interface CashSignalSavingsDeposit {
+    date: string;
+    amount: string;
+    label: string;
+}
 export type CashSignalDayItemKind = (typeof CashSignalDayItemKind)[keyof typeof CashSignalDayItemKind];
 export declare const CashSignalDayItemKind: {
     readonly income: "income";
@@ -6151,6 +6183,8 @@ export interface CashSignal {
     horizonDays?: number;
     fromDate?: string;
     toDate?: string;
+    /** (SAVINGS) Upcoming paydays in the window on which the raise goes to Savings, for the Forecast page. They add exactly 0 to the curve (the held balance is already out of its start). */
+    savingsDeposits?: CashSignalSavingsDeposit[];
     startingBalance?: string;
     /** (C2) The chart's first point in one place. `date` = `fromDate`; `balance` = `startingBalance` (the balance at the START of that day — the first plotted point `daily[0]` is that day's close); `reading` and `since` are bankBalanceParts(ledger).snapshot / .sinceSnapshot (the same halves as the spine's bank.snapshot / bank.sinceSnapshot). Additive: nothing else moves. */
     opening?: CashSignalOpening;
@@ -9245,6 +9279,18 @@ export interface Goal {
     /** @nullable */
     targetDate: string | null;
     reservedInChecking: boolean;
+    /**
+     * (SAVINGS) The recurring paycheck whose deposits feed the goal's held balance
+     * @nullable
+     */
+    paycheckItemId: string | null;
+    /** (SAVINGS) What each paycheck adds to the held balance; 0.00 = none */
+    perPaycheckAmount: string;
+    /**
+     * (SAVINGS) The first paycheck occurrence date that counts
+     * @nullable
+     */
+    perPaycheckFrom: string | null;
     priority: number;
     /**
      * The backing account's balance, or the typed amount; null when the account's balance is not known yet
@@ -9325,6 +9371,15 @@ export interface GoalCreate {
      */
     targetDate?: string | null;
     reservedInChecking?: boolean;
+    /** @nullable */
+    paycheckItemId?: string | null;
+    /** @pattern ^\d{1,8}(\.\d{1,2})?$ */
+    perPaycheckAmount?: string;
+    /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+    perPaycheckFrom?: string | null;
     /**
      * @minimum 0
      * @maximum 1000
@@ -9370,11 +9425,92 @@ export interface GoalUpdate {
      */
     targetDate?: string | null;
     reservedInChecking?: boolean;
+    /** @nullable */
+    paycheckItemId?: string | null;
+    /** @pattern ^\d{1,8}(\.\d{1,2})?$ */
+    perPaycheckAmount?: string;
+    /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+    perPaycheckFrom?: string | null;
     /**
      * @minimum 0
      * @maximum 1000
      */
     priority?: number;
+}
+export type GoalMoveKind = (typeof GoalMoveKind)[keyof typeof GoalMoveKind];
+export declare const GoalMoveKind: {
+    readonly paycheck: "paycheck";
+    readonly spent: "spent";
+    readonly adjust: "adjust";
+};
+export interface GoalMove {
+    id: string;
+    goalId: string;
+    kind: GoalMoveKind;
+    /** Signed, dollars: + into the held balance, - out of it */
+    amount: string;
+    movedOn: string;
+    /**
+     * A paycheck credit's occurrence date
+     * @nullable
+     */
+    occurrenceDate: string | null;
+    /**
+     * The charge a spend paid
+     * @nullable
+     */
+    txnId: string | null;
+    /**
+     * That charge's description, when it still exists
+     * @nullable
+     */
+    txnLabel: string | null;
+    /** @nullable */
+    reason: string | null;
+    createdAt: string;
+    /** @nullable */
+    undoneAt: string | null;
+}
+export interface GoalMoveList {
+    moves: GoalMove[];
+    limit: number;
+}
+export interface GoalMoveResult {
+    move: GoalMove;
+    goal: Goal;
+}
+export interface GoalSpendCandidate {
+    txnId: string;
+    date: string;
+    description: string;
+    /** Dollars out of checking, positive */
+    amount: string;
+    pending: boolean;
+}
+export interface GoalSpendCandidateList {
+    candidates: GoalSpendCandidate[];
+    /** What the goal holds now */
+    held: string;
+}
+export interface GoalSpendBody {
+    txnId: string;
+    /** @pattern ^\d{1,8}(\.\d{1,2})?$ */
+    amount?: string;
+}
+export interface GoalAdjustBody {
+    /**
+     * Signed dollars; not zero
+     * @pattern ^-?\d{1,8}(\.\d{1,2})?$
+     */
+    amount: string;
+    /**
+     * @minLength 1
+     * @maxLength 200
+     */
+    reason: string;
 }
 export type GoalDeleteResultOutcome = (typeof GoalDeleteResultOutcome)[keyof typeof GoalDeleteResultOutcome];
 export declare const GoalDeleteResultOutcome: {
@@ -9778,5 +9914,12 @@ export type ListGoalsParams = {
 export type ListGoalsInclude = (typeof ListGoalsInclude)[keyof typeof ListGoalsInclude];
 export declare const ListGoalsInclude: {
     readonly archived: "archived";
+};
+export type ListGoalMovesParams = {
+    /**
+     * @minimum 1
+     * @maximum 200
+     */
+    limit?: number;
 };
 //# sourceMappingURL=api.schemas.d.ts.map

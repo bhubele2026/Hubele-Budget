@@ -26,6 +26,18 @@ export interface Goal {
     /** @nullable */
     targetDate: string | null;
     reservedInChecking: boolean;
+    /**
+     * (SAVINGS) The recurring paycheck whose deposits feed the goal's held balance
+     * @nullable
+     */
+    paycheckItemId: string | null;
+    /** (SAVINGS) What each paycheck adds to the held balance; 0.00 = none */
+    perPaycheckAmount: string;
+    /**
+     * (SAVINGS) The first paycheck occurrence date that counts
+     * @nullable
+     */
+    perPaycheckFrom: string | null;
     priority: number;
     /**
      * The backing account's balance, or the typed amount; null when the account's balance is not known yet

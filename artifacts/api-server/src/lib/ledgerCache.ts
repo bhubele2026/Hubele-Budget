@@ -69,6 +69,7 @@ export const LEDGER_READ_TABLES = [
   "merchant_memory",
   "category_decisions",
   "goals",
+  "goal_moves",
   // Who owns the household (the money context reads owner_user_id).
   "households",
 ] as const;

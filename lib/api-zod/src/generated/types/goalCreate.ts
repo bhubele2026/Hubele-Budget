@@ -31,6 +31,15 @@ export interface GoalCreate {
    */
   targetDate?: string | null;
   reservedInChecking?: boolean;
+  /** @nullable */
+  paycheckItemId?: string | null;
+  /** @pattern ^\d{1,8}(\.\d{1,2})?$ */
+  perPaycheckAmount?: string;
+  /**
+   * @nullable
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  perPaycheckFrom?: string | null;
   /**
    * @minimum 0
    * @maximum 1000

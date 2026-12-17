@@ -8963,6 +8963,19 @@ export declare const GetForecastResponse: zod.ZodObject<{
         horizonDays: zod.ZodOptional<zod.ZodNumber>;
         fromDate: zod.ZodOptional<zod.ZodString>;
         toDate: zod.ZodOptional<zod.ZodString>;
+        savingsDeposits: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
+            date: zod.ZodString;
+            amount: zod.ZodString;
+            label: zod.ZodString;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            amount: string;
+            label: string;
+        }, {
+            date: string;
+            amount: string;
+            label: string;
+        }>, "many">>;
         startingBalance: zod.ZodOptional<zod.ZodString>;
         opening: zod.ZodOptional<zod.ZodObject<{
             date: zod.ZodString;
@@ -9400,6 +9413,11 @@ export declare const GetForecastResponse: zod.ZodObject<{
         startingBalance?: string | undefined;
         snapshotSource?: string | null | undefined;
         horizonDays?: number | undefined;
+        savingsDeposits?: {
+            date: string;
+            amount: string;
+            label: string;
+        }[] | undefined;
         opening?: {
             date: string;
             balance: string;
@@ -9551,6 +9569,11 @@ export declare const GetForecastResponse: zod.ZodObject<{
         startingBalance?: string | undefined;
         snapshotSource?: string | null | undefined;
         horizonDays?: number | undefined;
+        savingsDeposits?: {
+            date: string;
+            amount: string;
+            label: string;
+        }[] | undefined;
         opening?: {
             date: string;
             balance: string;
@@ -9877,6 +9900,11 @@ export declare const GetForecastResponse: zod.ZodObject<{
         startingBalance?: string | undefined;
         snapshotSource?: string | null | undefined;
         horizonDays?: number | undefined;
+        savingsDeposits?: {
+            date: string;
+            amount: string;
+            label: string;
+        }[] | undefined;
         opening?: {
             date: string;
             balance: string;
@@ -10150,6 +10178,11 @@ export declare const GetForecastResponse: zod.ZodObject<{
         startingBalance?: string | undefined;
         snapshotSource?: string | null | undefined;
         horizonDays?: number | undefined;
+        savingsDeposits?: {
+            date: string;
+            amount: string;
+            label: string;
+        }[] | undefined;
         opening?: {
             date: string;
             balance: string;
@@ -10654,6 +10687,19 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
     horizonDays: zod.ZodOptional<zod.ZodNumber>;
     fromDate: zod.ZodOptional<zod.ZodString>;
     toDate: zod.ZodOptional<zod.ZodString>;
+    savingsDeposits: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
+        date: zod.ZodString;
+        amount: zod.ZodString;
+        label: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        amount: string;
+        label: string;
+    }, {
+        date: string;
+        amount: string;
+        label: string;
+    }>, "many">>;
     startingBalance: zod.ZodOptional<zod.ZodString>;
     opening: zod.ZodOptional<zod.ZodObject<{
         date: zod.ZodString;
@@ -11091,6 +11137,11 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
     startingBalance?: string | undefined;
     snapshotSource?: string | null | undefined;
     horizonDays?: number | undefined;
+    savingsDeposits?: {
+        date: string;
+        amount: string;
+        label: string;
+    }[] | undefined;
     opening?: {
         date: string;
         balance: string;
@@ -11242,6 +11293,11 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
     startingBalance?: string | undefined;
     snapshotSource?: string | null | undefined;
     horizonDays?: number | undefined;
+    savingsDeposits?: {
+        date: string;
+        amount: string;
+        label: string;
+    }[] | undefined;
     opening?: {
         date: string;
         balance: string;
@@ -20451,6 +20507,31 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     }>;
+    savings: zod.ZodUnion<[zod.ZodObject<{
+        goalId: zod.ZodString;
+        name: zod.ZodString;
+        held: zod.ZodString;
+        spendable: zod.ZodNullable<zod.ZodString>;
+        short: zod.ZodNullable<zod.ZodString>;
+        perPaycheck: zod.ZodString;
+        nextOn: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    }, {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    }>, zod.ZodNull]>;
 }, "strip", zod.ZodTypeAny, {
     asOf: string;
     debt: {
@@ -20550,6 +20631,15 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
@@ -20653,6 +20743,15 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
@@ -40643,6 +40742,9 @@ export declare const ListGoalsResponse: zod.ZodObject<{
         monthlyContribution: zod.ZodString;
         targetDate: zod.ZodNullable<zod.ZodString>;
         reservedInChecking: zod.ZodBoolean;
+        paycheckItemId: zod.ZodNullable<zod.ZodString>;
+        perPaycheckAmount: zod.ZodString;
+        perPaycheckFrom: zod.ZodNullable<zod.ZodString>;
         priority: zod.ZodNumber;
         currentAmount: zod.ZodNullable<zod.ZodString>;
         currentSource: zod.ZodEnum<["manual", "account"]>;
@@ -40672,6 +40774,9 @@ export declare const ListGoalsResponse: zod.ZodObject<{
         manualCurrentAmount: string;
         monthlyContribution: string;
         reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
         currentAmount: string | null;
         currentSource: "account" | "manual";
         percent: number | null;
@@ -40696,6 +40801,9 @@ export declare const ListGoalsResponse: zod.ZodObject<{
         manualCurrentAmount: string;
         monthlyContribution: string;
         reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
         currentAmount: string | null;
         currentSource: "account" | "manual";
         percent: number | null;
@@ -40728,6 +40836,9 @@ export declare const ListGoalsResponse: zod.ZodObject<{
         manualCurrentAmount: string;
         monthlyContribution: string;
         reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
         currentAmount: string | null;
         currentSource: "account" | "manual";
         percent: number | null;
@@ -40757,6 +40868,9 @@ export declare const ListGoalsResponse: zod.ZodObject<{
         manualCurrentAmount: string;
         monthlyContribution: string;
         reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
         currentAmount: string | null;
         currentSource: "account" | "manual";
         percent: number | null;
@@ -40775,6 +40889,8 @@ export declare const createGoalBodyTargetAmountRegExp: RegExp;
 export declare const createGoalBodyManualCurrentAmountRegExp: RegExp;
 export declare const createGoalBodyMonthlyContributionRegExp: RegExp;
 export declare const createGoalBodyTargetDateRegExp: RegExp;
+export declare const createGoalBodyPerPaycheckAmountRegExp: RegExp;
+export declare const createGoalBodyPerPaycheckFromRegExp: RegExp;
 export declare const createGoalBodyPriorityMin = 0;
 export declare const createGoalBodyPriorityMax = 1000;
 export declare const CreateGoalBody: zod.ZodObject<{
@@ -40786,6 +40902,9 @@ export declare const CreateGoalBody: zod.ZodObject<{
     monthlyContribution: zod.ZodOptional<zod.ZodString>;
     targetDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     reservedInChecking: zod.ZodOptional<zod.ZodBoolean>;
+    paycheckItemId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    perPaycheckAmount: zod.ZodOptional<zod.ZodString>;
+    perPaycheckFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     priority: zod.ZodOptional<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
     kind: "savings" | "buffer" | "sinking" | "debt_payoff";
@@ -40797,6 +40916,9 @@ export declare const CreateGoalBody: zod.ZodObject<{
     manualCurrentAmount?: string | undefined;
     monthlyContribution?: string | undefined;
     reservedInChecking?: boolean | undefined;
+    paycheckItemId?: string | null | undefined;
+    perPaycheckAmount?: string | undefined;
+    perPaycheckFrom?: string | null | undefined;
 }, {
     kind: "savings" | "buffer" | "sinking" | "debt_payoff";
     name: string;
@@ -40807,6 +40929,9 @@ export declare const CreateGoalBody: zod.ZodObject<{
     manualCurrentAmount?: string | undefined;
     monthlyContribution?: string | undefined;
     reservedInChecking?: boolean | undefined;
+    paycheckItemId?: string | null | undefined;
+    perPaycheckAmount?: string | undefined;
+    perPaycheckFrom?: string | null | undefined;
 }>;
 /**
  * @summary Edit a goal
@@ -40823,6 +40948,8 @@ export declare const updateGoalBodyTargetAmountRegExp: RegExp;
 export declare const updateGoalBodyManualCurrentAmountRegExp: RegExp;
 export declare const updateGoalBodyMonthlyContributionRegExp: RegExp;
 export declare const updateGoalBodyTargetDateRegExp: RegExp;
+export declare const updateGoalBodyPerPaycheckAmountRegExp: RegExp;
+export declare const updateGoalBodyPerPaycheckFromRegExp: RegExp;
 export declare const updateGoalBodyPriorityMin = 0;
 export declare const updateGoalBodyPriorityMax = 1000;
 export declare const UpdateGoalBody: zod.ZodObject<{
@@ -40835,6 +40962,9 @@ export declare const UpdateGoalBody: zod.ZodObject<{
     monthlyContribution: zod.ZodOptional<zod.ZodString>;
     targetDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     reservedInChecking: zod.ZodOptional<zod.ZodBoolean>;
+    paycheckItemId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    perPaycheckAmount: zod.ZodOptional<zod.ZodString>;
+    perPaycheckFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     priority: zod.ZodOptional<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
     status?: "active" | "archived" | "paused" | "reached" | undefined;
@@ -40847,6 +40977,9 @@ export declare const UpdateGoalBody: zod.ZodObject<{
     manualCurrentAmount?: string | undefined;
     monthlyContribution?: string | undefined;
     reservedInChecking?: boolean | undefined;
+    paycheckItemId?: string | null | undefined;
+    perPaycheckAmount?: string | undefined;
+    perPaycheckFrom?: string | null | undefined;
 }, {
     status?: "active" | "archived" | "paused" | "reached" | undefined;
     kind?: "savings" | "buffer" | "sinking" | "debt_payoff" | undefined;
@@ -40858,6 +40991,9 @@ export declare const UpdateGoalBody: zod.ZodObject<{
     manualCurrentAmount?: string | undefined;
     monthlyContribution?: string | undefined;
     reservedInChecking?: boolean | undefined;
+    paycheckItemId?: string | null | undefined;
+    perPaycheckAmount?: string | undefined;
+    perPaycheckFrom?: string | null | undefined;
 }>;
 export declare const UpdateGoalResponse: zod.ZodObject<{
     id: zod.ZodString;
@@ -40870,6 +41006,9 @@ export declare const UpdateGoalResponse: zod.ZodObject<{
     monthlyContribution: zod.ZodString;
     targetDate: zod.ZodNullable<zod.ZodString>;
     reservedInChecking: zod.ZodBoolean;
+    paycheckItemId: zod.ZodNullable<zod.ZodString>;
+    perPaycheckAmount: zod.ZodString;
+    perPaycheckFrom: zod.ZodNullable<zod.ZodString>;
     priority: zod.ZodNumber;
     currentAmount: zod.ZodNullable<zod.ZodString>;
     currentSource: zod.ZodEnum<["manual", "account"]>;
@@ -40899,6 +41038,9 @@ export declare const UpdateGoalResponse: zod.ZodObject<{
     manualCurrentAmount: string;
     monthlyContribution: string;
     reservedInChecking: boolean;
+    paycheckItemId: string | null;
+    perPaycheckAmount: string;
+    perPaycheckFrom: string | null;
     currentAmount: string | null;
     currentSource: "account" | "manual";
     percent: number | null;
@@ -40923,6 +41065,9 @@ export declare const UpdateGoalResponse: zod.ZodObject<{
     manualCurrentAmount: string;
     monthlyContribution: string;
     reservedInChecking: boolean;
+    paycheckItemId: string | null;
+    perPaycheckAmount: string;
+    perPaycheckFrom: string | null;
     currentAmount: string | null;
     currentSource: "account" | "manual";
     percent: number | null;
@@ -40951,5 +41096,818 @@ export declare const DeleteGoalResponse: zod.ZodObject<{
 }, {
     id: string;
     outcome: "deleted" | "archived";
+}>;
+/**
+ * (SAVINGS) Every change to the goal's held balance: a paycheck credit, a spend from it, a correction. Undone moves stay listed with `undoneAt`. At most `limit` (default 50, max 200).
+ * @summary The goal's held-balance history, newest first (bounded)
+ */
+export declare const ListGoalMovesParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const listGoalMovesQueryLimitMax = 200;
+export declare const ListGoalMovesQueryParams: zod.ZodObject<{
+    limit: zod.ZodOptional<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    limit?: number | undefined;
+}, {
+    limit?: number | undefined;
+}>;
+export declare const ListGoalMovesResponse: zod.ZodObject<{
+    moves: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        goalId: zod.ZodString;
+        kind: zod.ZodEnum<["paycheck", "spent", "adjust"]>;
+        amount: zod.ZodString;
+        movedOn: zod.ZodString;
+        occurrenceDate: zod.ZodNullable<zod.ZodString>;
+        txnId: zod.ZodNullable<zod.ZodString>;
+        txnLabel: zod.ZodNullable<zod.ZodString>;
+        reason: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        undoneAt: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }>, "many">;
+    limit: zod.ZodNumber;
+}, "strip", zod.ZodTypeAny, {
+    limit: number;
+    moves: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }[];
+}, {
+    limit: number;
+    moves: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }[];
+}>;
+/**
+ * (SAVINGS) Money-out rows on the household's checking account, pending or posted, that no live spend of this goal already uses. At most 50, filtered in SQL.
+ * @summary Recent checking charges that could be paid from the goal (bounded, newest first)
+ */
+export declare const ListGoalSpendCandidatesParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const ListGoalSpendCandidatesResponse: zod.ZodObject<{
+    candidates: zod.ZodArray<zod.ZodObject<{
+        txnId: zod.ZodString;
+        date: zod.ZodString;
+        description: zod.ZodString;
+        amount: zod.ZodString;
+        pending: zod.ZodBoolean;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        description: string;
+        amount: string;
+        pending: boolean;
+        txnId: string;
+    }, {
+        date: string;
+        description: string;
+        amount: string;
+        pending: boolean;
+        txnId: string;
+    }>, "many">;
+    held: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    held: string;
+    candidates: {
+        date: string;
+        description: string;
+        amount: string;
+        pending: boolean;
+        txnId: string;
+    }[];
+}, {
+    held: string;
+    candidates: {
+        date: string;
+        description: string;
+        amount: string;
+        pending: boolean;
+        txnId: string;
+    }[];
+}>;
+/**
+ * (SAVINGS) The held balance drops by `amount` (default the charge's amount; never more than the charge or than what is held), which restores spendable cash by the same amount. The only way held money returns to the forecast, besides a correction (`adjustGoal`).
+ * @summary Pay a charge that already left checking from the goal's held money
+ */
+export declare const SpendFromGoalParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const spendFromGoalBodyAmountRegExp: RegExp;
+export declare const SpendFromGoalBody: zod.ZodObject<{
+    txnId: zod.ZodString;
+    amount: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    txnId: string;
+    amount?: string | undefined;
+}, {
+    txnId: string;
+    amount?: string | undefined;
+}>;
+export declare const SpendFromGoalResponse: zod.ZodObject<{
+    move: zod.ZodObject<{
+        id: zod.ZodString;
+        goalId: zod.ZodString;
+        kind: zod.ZodEnum<["paycheck", "spent", "adjust"]>;
+        amount: zod.ZodString;
+        movedOn: zod.ZodString;
+        occurrenceDate: zod.ZodNullable<zod.ZodString>;
+        txnId: zod.ZodNullable<zod.ZodString>;
+        txnLabel: zod.ZodNullable<zod.ZodString>;
+        reason: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        undoneAt: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }>;
+    goal: zod.ZodObject<{
+        id: zod.ZodString;
+        name: zod.ZodString;
+        kind: zod.ZodEnum<["savings", "buffer", "sinking", "debt_payoff"]>;
+        status: zod.ZodEnum<["active", "paused", "reached", "archived"]>;
+        targetAmount: zod.ZodNullable<zod.ZodString>;
+        manualCurrentAmount: zod.ZodString;
+        plaidAccountId: zod.ZodNullable<zod.ZodString>;
+        monthlyContribution: zod.ZodString;
+        targetDate: zod.ZodNullable<zod.ZodString>;
+        reservedInChecking: zod.ZodBoolean;
+        paycheckItemId: zod.ZodNullable<zod.ZodString>;
+        perPaycheckAmount: zod.ZodString;
+        perPaycheckFrom: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodNumber;
+        currentAmount: zod.ZodNullable<zod.ZodString>;
+        currentSource: zod.ZodEnum<["manual", "account"]>;
+        percent: zod.ZodNullable<zod.ZodNumber>;
+        remaining: zod.ZodNullable<zod.ZodString>;
+        monthsToTargetLow: zod.ZodNullable<zod.ZodNumber>;
+        monthsToTargetHigh: zod.ZodNullable<zod.ZodNumber>;
+        requiredMonthly: zod.ZodNullable<zod.ZodString>;
+        onTrack: zod.ZodNullable<zod.ZodBoolean>;
+        reserveHeld: zod.ZodString;
+        cashBuffer: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        updatedAt: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
+}, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
+}>;
+/**
+ * @summary Correct the goal's held balance by a signed amount, with a reason
+ */
+export declare const AdjustGoalParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const adjustGoalBodyAmountRegExp: RegExp;
+export declare const adjustGoalBodyReasonMax = 200;
+export declare const AdjustGoalBody: zod.ZodObject<{
+    amount: zod.ZodString;
+    reason: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    amount: string;
+    reason: string;
+}, {
+    amount: string;
+    reason: string;
+}>;
+export declare const AdjustGoalResponse: zod.ZodObject<{
+    move: zod.ZodObject<{
+        id: zod.ZodString;
+        goalId: zod.ZodString;
+        kind: zod.ZodEnum<["paycheck", "spent", "adjust"]>;
+        amount: zod.ZodString;
+        movedOn: zod.ZodString;
+        occurrenceDate: zod.ZodNullable<zod.ZodString>;
+        txnId: zod.ZodNullable<zod.ZodString>;
+        txnLabel: zod.ZodNullable<zod.ZodString>;
+        reason: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        undoneAt: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }>;
+    goal: zod.ZodObject<{
+        id: zod.ZodString;
+        name: zod.ZodString;
+        kind: zod.ZodEnum<["savings", "buffer", "sinking", "debt_payoff"]>;
+        status: zod.ZodEnum<["active", "paused", "reached", "archived"]>;
+        targetAmount: zod.ZodNullable<zod.ZodString>;
+        manualCurrentAmount: zod.ZodString;
+        plaidAccountId: zod.ZodNullable<zod.ZodString>;
+        monthlyContribution: zod.ZodString;
+        targetDate: zod.ZodNullable<zod.ZodString>;
+        reservedInChecking: zod.ZodBoolean;
+        paycheckItemId: zod.ZodNullable<zod.ZodString>;
+        perPaycheckAmount: zod.ZodString;
+        perPaycheckFrom: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodNumber;
+        currentAmount: zod.ZodNullable<zod.ZodString>;
+        currentSource: zod.ZodEnum<["manual", "account"]>;
+        percent: zod.ZodNullable<zod.ZodNumber>;
+        remaining: zod.ZodNullable<zod.ZodString>;
+        monthsToTargetLow: zod.ZodNullable<zod.ZodNumber>;
+        monthsToTargetHigh: zod.ZodNullable<zod.ZodNumber>;
+        requiredMonthly: zod.ZodNullable<zod.ZodString>;
+        onTrack: zod.ZodNullable<zod.ZodBoolean>;
+        reserveHeld: zod.ZodString;
+        cashBuffer: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        updatedAt: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
+}, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
+}>;
+/**
+ * (SAVINGS) Reverses the move's amount and marks it undone. An undone paycheck credit is never credited again.
+ * @summary Undo one move of the held balance
+ */
+export declare const UndoGoalMoveParams: zod.ZodObject<{
+    id: zod.ZodString;
+    moveId: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+    moveId: string;
+}, {
+    id: string;
+    moveId: string;
+}>;
+export declare const UndoGoalMoveResponse: zod.ZodObject<{
+    move: zod.ZodObject<{
+        id: zod.ZodString;
+        goalId: zod.ZodString;
+        kind: zod.ZodEnum<["paycheck", "spent", "adjust"]>;
+        amount: zod.ZodString;
+        movedOn: zod.ZodString;
+        occurrenceDate: zod.ZodNullable<zod.ZodString>;
+        txnId: zod.ZodNullable<zod.ZodString>;
+        txnLabel: zod.ZodNullable<zod.ZodString>;
+        reason: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        undoneAt: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }, {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    }>;
+    goal: zod.ZodObject<{
+        id: zod.ZodString;
+        name: zod.ZodString;
+        kind: zod.ZodEnum<["savings", "buffer", "sinking", "debt_payoff"]>;
+        status: zod.ZodEnum<["active", "paused", "reached", "archived"]>;
+        targetAmount: zod.ZodNullable<zod.ZodString>;
+        manualCurrentAmount: zod.ZodString;
+        plaidAccountId: zod.ZodNullable<zod.ZodString>;
+        monthlyContribution: zod.ZodString;
+        targetDate: zod.ZodNullable<zod.ZodString>;
+        reservedInChecking: zod.ZodBoolean;
+        paycheckItemId: zod.ZodNullable<zod.ZodString>;
+        perPaycheckAmount: zod.ZodString;
+        perPaycheckFrom: zod.ZodNullable<zod.ZodString>;
+        priority: zod.ZodNumber;
+        currentAmount: zod.ZodNullable<zod.ZodString>;
+        currentSource: zod.ZodEnum<["manual", "account"]>;
+        percent: zod.ZodNullable<zod.ZodNumber>;
+        remaining: zod.ZodNullable<zod.ZodString>;
+        monthsToTargetLow: zod.ZodNullable<zod.ZodNumber>;
+        monthsToTargetHigh: zod.ZodNullable<zod.ZodNumber>;
+        requiredMonthly: zod.ZodNullable<zod.ZodString>;
+        onTrack: zod.ZodNullable<zod.ZodBoolean>;
+        reserveHeld: zod.ZodString;
+        cashBuffer: zod.ZodNullable<zod.ZodString>;
+        createdAt: zod.ZodString;
+        updatedAt: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }, {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
+}, {
+    move: {
+        id: string;
+        kind: "paycheck" | "spent" | "adjust";
+        createdAt: string;
+        amount: string;
+        undoneAt: string | null;
+        occurrenceDate: string | null;
+        txnId: string | null;
+        reason: string | null;
+        goalId: string;
+        movedOn: string;
+        txnLabel: string | null;
+    };
+    goal: {
+        status: "active" | "archived" | "paused" | "reached";
+        id: string;
+        kind: "savings" | "buffer" | "sinking" | "debt_payoff";
+        createdAt: string;
+        plaidAccountId: string | null;
+        name: string;
+        cashBuffer: string | null;
+        priority: number;
+        updatedAt: string;
+        remaining: string | null;
+        targetDate: string | null;
+        targetAmount: string | null;
+        manualCurrentAmount: string;
+        monthlyContribution: string;
+        reservedInChecking: boolean;
+        paycheckItemId: string | null;
+        perPaycheckAmount: string;
+        perPaycheckFrom: string | null;
+        currentAmount: string | null;
+        currentSource: "account" | "manual";
+        percent: number | null;
+        monthsToTargetLow: number | null;
+        monthsToTargetHigh: number | null;
+        requiredMonthly: string | null;
+        onTrack: boolean | null;
+        reserveHeld: string;
+    };
 }>;
 //# sourceMappingURL=api.d.ts.map

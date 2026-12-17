@@ -5018,6 +5018,18 @@ export const GetForecastResponse = zod.object({
         horizonDays: zod.number().optional(),
         fromDate: zod.string().optional(),
         toDate: zod.string().optional(),
+        savingsDeposits: zod
+          .array(
+            zod.object({
+              date: zod.string(),
+              amount: zod.string(),
+              label: zod.string(),
+            }),
+          )
+          .optional()
+          .describe(
+            "(SAVINGS) Upcoming paydays in the window on which the raise goes to Savings, for the Forecast page. They add exactly 0 to the curve (the held balance is already out of its start).",
+          ),
         startingBalance: zod.string().optional(),
         opening: zod
           .object({
@@ -5661,6 +5673,18 @@ export const GetForecastCashSignalResponse = zod.object({
   horizonDays: zod.number().optional(),
   fromDate: zod.string().optional(),
   toDate: zod.string().optional(),
+  savingsDeposits: zod
+    .array(
+      zod.object({
+        date: zod.string(),
+        amount: zod.string(),
+        label: zod.string(),
+      }),
+    )
+    .optional()
+    .describe(
+      "(SAVINGS) Upcoming paydays in the window on which the raise goes to Savings, for the Forecast page. They add exactly 0 to the curve (the held balance is already out of its start).",
+    ),
   startingBalance: zod.string().optional(),
   opening: zod
     .object({
@@ -9797,6 +9821,39 @@ export const GetSpineResponse = zod.object({
     })
     .describe(
       '(Q1) Can the bank balance be trusted — the forecast account (readBankConfidence). The household\'s own cash, like `bank`: never a debt, a limit or credit. A screen says \"Matches bank\" \/ \"Off by $X\" \/ \"Not checked\" from `check` only, never from the review count; \"Updated 2 h ago\" from `fetchedAt`; \"N pending\" from `pendingCount`.',
+    ),
+  savings: zod
+    .union([
+      zod
+        .object({
+          goalId: zod.string(),
+          name: zod.string(),
+          held: zod.string(),
+          spendable: zod
+            .string()
+            .nullable()
+            .describe("bank.balance - held; null with no bank reading"),
+          short: zod
+            .string()
+            .nullable()
+            .describe("max(0, held - bank.balance); null with no bank reading"),
+          perPaycheck: zod
+            .string()
+            .describe(
+              "What each paycheck adds; 0.00 when the goal is not fed by one",
+            ),
+          nextOn: zod
+            .string()
+            .nullable()
+            .describe("The next payday the raise goes to Savings"),
+        })
+        .describe(
+          "(SAVINGS) Money held in checking by an active goal, hidden from the curve. Null on the spine when no active goal holds any. `spendable` = bank balance - held; `short` = max(0, held - bank balance).",
+        ),
+      zod.null(),
+    ])
+    .describe(
+      "(SAVINGS) The money an active goal holds in checking; null when none",
     ),
 });
 
@@ -16913,6 +16970,21 @@ export const ListGoalsResponse = zod.object({
       monthlyContribution: zod.string(),
       targetDate: zod.string().nullable(),
       reservedInChecking: zod.boolean(),
+      paycheckItemId: zod
+        .string()
+        .nullable()
+        .describe(
+          "(SAVINGS) The recurring paycheck whose deposits feed the goal's held balance",
+        ),
+      perPaycheckAmount: zod
+        .string()
+        .describe(
+          "(SAVINGS) What each paycheck adds to the held balance; 0.00 = none",
+        ),
+      perPaycheckFrom: zod
+        .string()
+        .nullable()
+        .describe("(SAVINGS) The first paycheck occurrence date that counts"),
       priority: zod.number(),
       currentAmount: zod
         .string()
@@ -16985,6 +17057,12 @@ export const createGoalBodyMonthlyContributionRegExp = new RegExp(
 export const createGoalBodyTargetDateRegExp = new RegExp(
   "^\\d{4}-\\d{2}-\\d{2}$",
 );
+export const createGoalBodyPerPaycheckAmountRegExp = new RegExp(
+  "^\\d{1,8}(\\.\\d{1,2})?$",
+);
+export const createGoalBodyPerPaycheckFromRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const createGoalBodyPriorityMin = 0;
 export const createGoalBodyPriorityMax = 1000;
 
@@ -17003,6 +17081,15 @@ export const CreateGoalBody = zod.object({
     .optional(),
   targetDate: zod.string().regex(createGoalBodyTargetDateRegExp).nullish(),
   reservedInChecking: zod.boolean().optional(),
+  paycheckItemId: zod.string().nullish(),
+  perPaycheckAmount: zod
+    .string()
+    .regex(createGoalBodyPerPaycheckAmountRegExp)
+    .optional(),
+  perPaycheckFrom: zod
+    .string()
+    .regex(createGoalBodyPerPaycheckFromRegExp)
+    .nullish(),
   priority: zod
     .number()
     .min(createGoalBodyPriorityMin)
@@ -17031,6 +17118,12 @@ export const updateGoalBodyMonthlyContributionRegExp = new RegExp(
 export const updateGoalBodyTargetDateRegExp = new RegExp(
   "^\\d{4}-\\d{2}-\\d{2}$",
 );
+export const updateGoalBodyPerPaycheckAmountRegExp = new RegExp(
+  "^\\d{1,8}(\\.\\d{1,2})?$",
+);
+export const updateGoalBodyPerPaycheckFromRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateGoalBodyPriorityMin = 0;
 export const updateGoalBodyPriorityMax = 1000;
 
@@ -17050,6 +17143,15 @@ export const UpdateGoalBody = zod.object({
     .optional(),
   targetDate: zod.string().regex(updateGoalBodyTargetDateRegExp).nullish(),
   reservedInChecking: zod.boolean().optional(),
+  paycheckItemId: zod.string().nullish(),
+  perPaycheckAmount: zod
+    .string()
+    .regex(updateGoalBodyPerPaycheckAmountRegExp)
+    .optional(),
+  perPaycheckFrom: zod
+    .string()
+    .regex(updateGoalBodyPerPaycheckFromRegExp)
+    .nullish(),
   priority: zod
     .number()
     .min(updateGoalBodyPriorityMin)
@@ -17075,6 +17177,21 @@ export const UpdateGoalResponse = zod.object({
   monthlyContribution: zod.string(),
   targetDate: zod.string().nullable(),
   reservedInChecking: zod.boolean(),
+  paycheckItemId: zod
+    .string()
+    .nullable()
+    .describe(
+      "(SAVINGS) The recurring paycheck whose deposits feed the goal's held balance",
+    ),
+  perPaycheckAmount: zod
+    .string()
+    .describe(
+      "(SAVINGS) What each paycheck adds to the held balance; 0.00 = none",
+    ),
+  perPaycheckFrom: zod
+    .string()
+    .nullable()
+    .describe("(SAVINGS) The first paycheck occurrence date that counts"),
   priority: zod.number(),
   currentAmount: zod
     .string()
@@ -17129,4 +17246,412 @@ export const DeleteGoalParams = zod.object({
 export const DeleteGoalResponse = zod.object({
   id: zod.string(),
   outcome: zod.enum(["deleted", "archived"]),
+});
+
+/**
+ * (SAVINGS) Every change to the goal's held balance: a paycheck credit, a spend from it, a correction. Undone moves stay listed with `undoneAt`. At most `limit` (default 50, max 200).
+ * @summary The goal's held-balance history, newest first (bounded)
+ */
+export const ListGoalMovesParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const listGoalMovesQueryLimitMax = 200;
+
+export const ListGoalMovesQueryParams = zod.object({
+  limit: zod.coerce.number().min(1).max(listGoalMovesQueryLimitMax).optional(),
+});
+
+export const ListGoalMovesResponse = zod.object({
+  moves: zod.array(
+    zod.object({
+      id: zod.string(),
+      goalId: zod.string(),
+      kind: zod.enum(["paycheck", "spent", "adjust"]),
+      amount: zod
+        .string()
+        .describe("Signed, dollars: + into the held balance, - out of it"),
+      movedOn: zod.string(),
+      occurrenceDate: zod
+        .string()
+        .nullable()
+        .describe("A paycheck credit's occurrence date"),
+      txnId: zod.string().nullable().describe("The charge a spend paid"),
+      txnLabel: zod
+        .string()
+        .nullable()
+        .describe("That charge's description, when it still exists"),
+      reason: zod.string().nullable(),
+      createdAt: zod.string(),
+      undoneAt: zod.string().nullable(),
+    }),
+  ),
+  limit: zod.number(),
+});
+
+/**
+ * (SAVINGS) Money-out rows on the household's checking account, pending or posted, that no live spend of this goal already uses. At most 50, filtered in SQL.
+ * @summary Recent checking charges that could be paid from the goal (bounded, newest first)
+ */
+export const ListGoalSpendCandidatesParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ListGoalSpendCandidatesResponse = zod.object({
+  candidates: zod.array(
+    zod.object({
+      txnId: zod.string(),
+      date: zod.string(),
+      description: zod.string(),
+      amount: zod.string().describe("Dollars out of checking, positive"),
+      pending: zod.boolean(),
+    }),
+  ),
+  held: zod.string().describe("What the goal holds now"),
+});
+
+/**
+ * (SAVINGS) The held balance drops by `amount` (default the charge's amount; never more than the charge or than what is held), which restores spendable cash by the same amount. The only way held money returns to the forecast, besides a correction (`adjustGoal`).
+ * @summary Pay a charge that already left checking from the goal's held money
+ */
+export const SpendFromGoalParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const spendFromGoalBodyAmountRegExp = new RegExp(
+  "^\\d{1,8}(\\.\\d{1,2})?$",
+);
+
+export const SpendFromGoalBody = zod.object({
+  txnId: zod.string(),
+  amount: zod.string().regex(spendFromGoalBodyAmountRegExp).optional(),
+});
+
+export const SpendFromGoalResponse = zod.object({
+  move: zod.object({
+    id: zod.string(),
+    goalId: zod.string(),
+    kind: zod.enum(["paycheck", "spent", "adjust"]),
+    amount: zod
+      .string()
+      .describe("Signed, dollars: + into the held balance, - out of it"),
+    movedOn: zod.string(),
+    occurrenceDate: zod
+      .string()
+      .nullable()
+      .describe("A paycheck credit's occurrence date"),
+    txnId: zod.string().nullable().describe("The charge a spend paid"),
+    txnLabel: zod
+      .string()
+      .nullable()
+      .describe("That charge's description, when it still exists"),
+    reason: zod.string().nullable(),
+    createdAt: zod.string(),
+    undoneAt: zod.string().nullable(),
+  }),
+  goal: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    kind: zod.enum(["savings", "buffer", "sinking", "debt_payoff"]),
+    status: zod.enum(["active", "paused", "reached", "archived"]),
+    targetAmount: zod.string().nullable(),
+    manualCurrentAmount: zod
+      .string()
+      .describe(
+        "The amount the household typed; for a goal reserved in checking",
+      ),
+    plaidAccountId: zod
+      .string()
+      .nullable()
+      .describe("The savings account that backs the goal (never checking)"),
+    monthlyContribution: zod.string(),
+    targetDate: zod.string().nullable(),
+    reservedInChecking: zod.boolean(),
+    paycheckItemId: zod
+      .string()
+      .nullable()
+      .describe(
+        "(SAVINGS) The recurring paycheck whose deposits feed the goal's held balance",
+      ),
+    perPaycheckAmount: zod
+      .string()
+      .describe(
+        "(SAVINGS) What each paycheck adds to the held balance; 0.00 = none",
+      ),
+    perPaycheckFrom: zod
+      .string()
+      .nullable()
+      .describe("(SAVINGS) The first paycheck occurrence date that counts"),
+    priority: zod.number(),
+    currentAmount: zod
+      .string()
+      .nullable()
+      .describe(
+        "The backing account's balance, or the typed amount; null when the account's balance is not known yet",
+      ),
+    currentSource: zod.enum(["manual", "account"]),
+    percent: zod.number().nullable().describe("Whole percent of the target"),
+    remaining: zod.string().nullable(),
+    monthsToTargetLow: zod
+      .number()
+      .nullable()
+      .describe(
+        "At the contribution rate, between low and high months; null when the rate never reaches it",
+      ),
+    monthsToTargetHigh: zod.number().nullable(),
+    requiredMonthly: zod
+      .string()
+      .nullable()
+      .describe(
+        "remaining ÷ months left to the target date, rounded up; the whole remaining once the date has come",
+      ),
+    onTrack: zod
+      .boolean()
+      .nullable()
+      .describe(
+        "false when the required pace is more than 1.2 × the contribution; null when it cannot be judged",
+      ),
+    reserveHeld: zod
+      .string()
+      .describe(
+        "What this goal holds back from available: its typed amount when active, reserved in checking and not backed by an account; else 0.00",
+      ),
+    cashBuffer: zod
+      .string()
+      .nullable()
+      .describe(
+        "For a buffer goal, the forecast's cash buffer shown beside its target (the goal never changes it); null for other kinds",
+      ),
+    createdAt: zod.string(),
+    updatedAt: zod.string(),
+  }),
+});
+
+/**
+ * @summary Correct the goal's held balance by a signed amount, with a reason
+ */
+export const AdjustGoalParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const adjustGoalBodyAmountRegExp = new RegExp(
+  "^-?\\d{1,8}(\\.\\d{1,2})?$",
+);
+export const adjustGoalBodyReasonMax = 200;
+
+export const AdjustGoalBody = zod.object({
+  amount: zod
+    .string()
+    .regex(adjustGoalBodyAmountRegExp)
+    .describe("Signed dollars; not zero"),
+  reason: zod.string().min(1).max(adjustGoalBodyReasonMax),
+});
+
+export const AdjustGoalResponse = zod.object({
+  move: zod.object({
+    id: zod.string(),
+    goalId: zod.string(),
+    kind: zod.enum(["paycheck", "spent", "adjust"]),
+    amount: zod
+      .string()
+      .describe("Signed, dollars: + into the held balance, - out of it"),
+    movedOn: zod.string(),
+    occurrenceDate: zod
+      .string()
+      .nullable()
+      .describe("A paycheck credit's occurrence date"),
+    txnId: zod.string().nullable().describe("The charge a spend paid"),
+    txnLabel: zod
+      .string()
+      .nullable()
+      .describe("That charge's description, when it still exists"),
+    reason: zod.string().nullable(),
+    createdAt: zod.string(),
+    undoneAt: zod.string().nullable(),
+  }),
+  goal: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    kind: zod.enum(["savings", "buffer", "sinking", "debt_payoff"]),
+    status: zod.enum(["active", "paused", "reached", "archived"]),
+    targetAmount: zod.string().nullable(),
+    manualCurrentAmount: zod
+      .string()
+      .describe(
+        "The amount the household typed; for a goal reserved in checking",
+      ),
+    plaidAccountId: zod
+      .string()
+      .nullable()
+      .describe("The savings account that backs the goal (never checking)"),
+    monthlyContribution: zod.string(),
+    targetDate: zod.string().nullable(),
+    reservedInChecking: zod.boolean(),
+    paycheckItemId: zod
+      .string()
+      .nullable()
+      .describe(
+        "(SAVINGS) The recurring paycheck whose deposits feed the goal's held balance",
+      ),
+    perPaycheckAmount: zod
+      .string()
+      .describe(
+        "(SAVINGS) What each paycheck adds to the held balance; 0.00 = none",
+      ),
+    perPaycheckFrom: zod
+      .string()
+      .nullable()
+      .describe("(SAVINGS) The first paycheck occurrence date that counts"),
+    priority: zod.number(),
+    currentAmount: zod
+      .string()
+      .nullable()
+      .describe(
+        "The backing account's balance, or the typed amount; null when the account's balance is not known yet",
+      ),
+    currentSource: zod.enum(["manual", "account"]),
+    percent: zod.number().nullable().describe("Whole percent of the target"),
+    remaining: zod.string().nullable(),
+    monthsToTargetLow: zod
+      .number()
+      .nullable()
+      .describe(
+        "At the contribution rate, between low and high months; null when the rate never reaches it",
+      ),
+    monthsToTargetHigh: zod.number().nullable(),
+    requiredMonthly: zod
+      .string()
+      .nullable()
+      .describe(
+        "remaining ÷ months left to the target date, rounded up; the whole remaining once the date has come",
+      ),
+    onTrack: zod
+      .boolean()
+      .nullable()
+      .describe(
+        "false when the required pace is more than 1.2 × the contribution; null when it cannot be judged",
+      ),
+    reserveHeld: zod
+      .string()
+      .describe(
+        "What this goal holds back from available: its typed amount when active, reserved in checking and not backed by an account; else 0.00",
+      ),
+    cashBuffer: zod
+      .string()
+      .nullable()
+      .describe(
+        "For a buffer goal, the forecast's cash buffer shown beside its target (the goal never changes it); null for other kinds",
+      ),
+    createdAt: zod.string(),
+    updatedAt: zod.string(),
+  }),
+});
+
+/**
+ * (SAVINGS) Reverses the move's amount and marks it undone. An undone paycheck credit is never credited again.
+ * @summary Undo one move of the held balance
+ */
+export const UndoGoalMoveParams = zod.object({
+  id: zod.coerce.string(),
+  moveId: zod.coerce.string(),
+});
+
+export const UndoGoalMoveResponse = zod.object({
+  move: zod.object({
+    id: zod.string(),
+    goalId: zod.string(),
+    kind: zod.enum(["paycheck", "spent", "adjust"]),
+    amount: zod
+      .string()
+      .describe("Signed, dollars: + into the held balance, - out of it"),
+    movedOn: zod.string(),
+    occurrenceDate: zod
+      .string()
+      .nullable()
+      .describe("A paycheck credit's occurrence date"),
+    txnId: zod.string().nullable().describe("The charge a spend paid"),
+    txnLabel: zod
+      .string()
+      .nullable()
+      .describe("That charge's description, when it still exists"),
+    reason: zod.string().nullable(),
+    createdAt: zod.string(),
+    undoneAt: zod.string().nullable(),
+  }),
+  goal: zod.object({
+    id: zod.string(),
+    name: zod.string(),
+    kind: zod.enum(["savings", "buffer", "sinking", "debt_payoff"]),
+    status: zod.enum(["active", "paused", "reached", "archived"]),
+    targetAmount: zod.string().nullable(),
+    manualCurrentAmount: zod
+      .string()
+      .describe(
+        "The amount the household typed; for a goal reserved in checking",
+      ),
+    plaidAccountId: zod
+      .string()
+      .nullable()
+      .describe("The savings account that backs the goal (never checking)"),
+    monthlyContribution: zod.string(),
+    targetDate: zod.string().nullable(),
+    reservedInChecking: zod.boolean(),
+    paycheckItemId: zod
+      .string()
+      .nullable()
+      .describe(
+        "(SAVINGS) The recurring paycheck whose deposits feed the goal's held balance",
+      ),
+    perPaycheckAmount: zod
+      .string()
+      .describe(
+        "(SAVINGS) What each paycheck adds to the held balance; 0.00 = none",
+      ),
+    perPaycheckFrom: zod
+      .string()
+      .nullable()
+      .describe("(SAVINGS) The first paycheck occurrence date that counts"),
+    priority: zod.number(),
+    currentAmount: zod
+      .string()
+      .nullable()
+      .describe(
+        "The backing account's balance, or the typed amount; null when the account's balance is not known yet",
+      ),
+    currentSource: zod.enum(["manual", "account"]),
+    percent: zod.number().nullable().describe("Whole percent of the target"),
+    remaining: zod.string().nullable(),
+    monthsToTargetLow: zod
+      .number()
+      .nullable()
+      .describe(
+        "At the contribution rate, between low and high months; null when the rate never reaches it",
+      ),
+    monthsToTargetHigh: zod.number().nullable(),
+    requiredMonthly: zod
+      .string()
+      .nullable()
+      .describe(
+        "remaining ÷ months left to the target date, rounded up; the whole remaining once the date has come",
+      ),
+    onTrack: zod
+      .boolean()
+      .nullable()
+      .describe(
+        "false when the required pace is more than 1.2 × the contribution; null when it cannot be judged",
+      ),
+    reserveHeld: zod
+      .string()
+      .describe(
+        "What this goal holds back from available: its typed amount when active, reserved in checking and not backed by an account; else 0.00",
+      ),
+    cashBuffer: zod
+      .string()
+      .nullable()
+      .describe(
+        "For a buffer goal, the forecast's cash buffer shown beside its target (the goal never changes it); null for other kinds",
+      ),
+    createdAt: zod.string(),
+    updatedAt: zod.string(),
+  }),
 });

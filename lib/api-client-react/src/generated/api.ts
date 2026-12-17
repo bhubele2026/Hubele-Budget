@@ -142,9 +142,14 @@ import type {
   GetReportsBudgetFactsParams,
   GetReportsSpendingFactsParams,
   Goal,
+  GoalAdjustBody,
   GoalCreate,
   GoalDeleteResult,
   GoalList,
+  GoalMoveList,
+  GoalMoveResult,
+  GoalSpendBody,
+  GoalSpendCandidateList,
   GoalUpdate,
   HealthStatus,
   ImportError,
@@ -164,6 +169,7 @@ import type {
   ListCategorizationReviewParams,
   ListCategoryDecisionsParams,
   ListDashboardBudgetsParams,
+  ListGoalMovesParams,
   ListGoalsParams,
   ListImportHistoryParams,
   ListPlaidLiabilityAccountsParams,
@@ -17619,4 +17625,468 @@ export const useDeleteGoal = <
   TContext
 > => {
   return useMutation(getDeleteGoalMutationOptions(options));
+};
+
+/**
+ * (SAVINGS) Every change to the goal's held balance: a paycheck credit, a spend from it, a correction. Undone moves stay listed with `undoneAt`. At most `limit` (default 50, max 200).
+ * @summary The goal's held-balance history, newest first (bounded)
+ */
+export const getListGoalMovesUrl = (
+  id: string,
+  params?: ListGoalMovesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/goals/${id}/moves?${stringifiedParams}`
+    : `/api/goals/${id}/moves`;
+};
+
+export const listGoalMoves = async (
+  id: string,
+  params?: ListGoalMovesParams,
+  options?: RequestInit,
+): Promise<GoalMoveList> => {
+  return customFetch<GoalMoveList>(getListGoalMovesUrl(id, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListGoalMovesQueryKey = (
+  id: string,
+  params?: ListGoalMovesParams,
+) => {
+  return [`/api/goals/${id}/moves`, ...(params ? [params] : [])] as const;
+};
+
+export const getListGoalMovesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGoalMoves>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  params?: ListGoalMovesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGoalMoves>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListGoalMovesQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listGoalMoves>>> = ({
+    signal,
+  }) => listGoalMoves(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGoalMoves>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGoalMovesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGoalMoves>>
+>;
+export type ListGoalMovesQueryError = ErrorType<void>;
+
+/**
+ * @summary The goal's held-balance history, newest first (bounded)
+ */
+
+export function useListGoalMoves<
+  TData = Awaited<ReturnType<typeof listGoalMoves>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  params?: ListGoalMovesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGoalMoves>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGoalMovesQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (SAVINGS) Money-out rows on the household's checking account, pending or posted, that no live spend of this goal already uses. At most 50, filtered in SQL.
+ * @summary Recent checking charges that could be paid from the goal (bounded, newest first)
+ */
+export const getListGoalSpendCandidatesUrl = (id: string) => {
+  return `/api/goals/${id}/spend-candidates`;
+};
+
+export const listGoalSpendCandidates = async (
+  id: string,
+  options?: RequestInit,
+): Promise<GoalSpendCandidateList> => {
+  return customFetch<GoalSpendCandidateList>(
+    getListGoalSpendCandidatesUrl(id),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListGoalSpendCandidatesQueryKey = (id: string) => {
+  return [`/api/goals/${id}/spend-candidates`] as const;
+};
+
+export const getListGoalSpendCandidatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGoalSpendCandidates>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGoalSpendCandidates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListGoalSpendCandidatesQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listGoalSpendCandidates>>
+  > = ({ signal }) =>
+    listGoalSpendCandidates(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGoalSpendCandidates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListGoalSpendCandidatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGoalSpendCandidates>>
+>;
+export type ListGoalSpendCandidatesQueryError = ErrorType<void>;
+
+/**
+ * @summary Recent checking charges that could be paid from the goal (bounded, newest first)
+ */
+
+export function useListGoalSpendCandidates<
+  TData = Awaited<ReturnType<typeof listGoalSpendCandidates>>,
+  TError = ErrorType<void>,
+>(
+  id: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listGoalSpendCandidates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListGoalSpendCandidatesQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (SAVINGS) The held balance drops by `amount` (default the charge's amount; never more than the charge or than what is held), which restores spendable cash by the same amount. The only way held money returns to the forecast, besides a correction (`adjustGoal`).
+ * @summary Pay a charge that already left checking from the goal's held money
+ */
+export const getSpendFromGoalUrl = (id: string) => {
+  return `/api/goals/${id}/spend`;
+};
+
+export const spendFromGoal = async (
+  id: string,
+  goalSpendBody: GoalSpendBody,
+  options?: RequestInit,
+): Promise<GoalMoveResult> => {
+  return customFetch<GoalMoveResult>(getSpendFromGoalUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(goalSpendBody),
+  });
+};
+
+export const getSpendFromGoalMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof spendFromGoal>>,
+    TError,
+    { id: string; data: BodyType<GoalSpendBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof spendFromGoal>>,
+  TError,
+  { id: string; data: BodyType<GoalSpendBody> },
+  TContext
+> => {
+  const mutationKey = ["spendFromGoal"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof spendFromGoal>>,
+    { id: string; data: BodyType<GoalSpendBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return spendFromGoal(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SpendFromGoalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof spendFromGoal>>
+>;
+export type SpendFromGoalMutationBody = BodyType<GoalSpendBody>;
+export type SpendFromGoalMutationError = ErrorType<void>;
+
+/**
+ * @summary Pay a charge that already left checking from the goal's held money
+ */
+export const useSpendFromGoal = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof spendFromGoal>>,
+    TError,
+    { id: string; data: BodyType<GoalSpendBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof spendFromGoal>>,
+  TError,
+  { id: string; data: BodyType<GoalSpendBody> },
+  TContext
+> => {
+  return useMutation(getSpendFromGoalMutationOptions(options));
+};
+
+/**
+ * @summary Correct the goal's held balance by a signed amount, with a reason
+ */
+export const getAdjustGoalUrl = (id: string) => {
+  return `/api/goals/${id}/adjust`;
+};
+
+export const adjustGoal = async (
+  id: string,
+  goalAdjustBody: GoalAdjustBody,
+  options?: RequestInit,
+): Promise<GoalMoveResult> => {
+  return customFetch<GoalMoveResult>(getAdjustGoalUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(goalAdjustBody),
+  });
+};
+
+export const getAdjustGoalMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adjustGoal>>,
+    TError,
+    { id: string; data: BodyType<GoalAdjustBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adjustGoal>>,
+  TError,
+  { id: string; data: BodyType<GoalAdjustBody> },
+  TContext
+> => {
+  const mutationKey = ["adjustGoal"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adjustGoal>>,
+    { id: string; data: BodyType<GoalAdjustBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return adjustGoal(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdjustGoalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adjustGoal>>
+>;
+export type AdjustGoalMutationBody = BodyType<GoalAdjustBody>;
+export type AdjustGoalMutationError = ErrorType<void>;
+
+/**
+ * @summary Correct the goal's held balance by a signed amount, with a reason
+ */
+export const useAdjustGoal = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adjustGoal>>,
+    TError,
+    { id: string; data: BodyType<GoalAdjustBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adjustGoal>>,
+  TError,
+  { id: string; data: BodyType<GoalAdjustBody> },
+  TContext
+> => {
+  return useMutation(getAdjustGoalMutationOptions(options));
+};
+
+/**
+ * (SAVINGS) Reverses the move's amount and marks it undone. An undone paycheck credit is never credited again.
+ * @summary Undo one move of the held balance
+ */
+export const getUndoGoalMoveUrl = (id: string, moveId: string) => {
+  return `/api/goals/${id}/moves/${moveId}/undo`;
+};
+
+export const undoGoalMove = async (
+  id: string,
+  moveId: string,
+  options?: RequestInit,
+): Promise<GoalMoveResult> => {
+  return customFetch<GoalMoveResult>(getUndoGoalMoveUrl(id, moveId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getUndoGoalMoveMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof undoGoalMove>>,
+    TError,
+    { id: string; moveId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof undoGoalMove>>,
+  TError,
+  { id: string; moveId: string },
+  TContext
+> => {
+  const mutationKey = ["undoGoalMove"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof undoGoalMove>>,
+    { id: string; moveId: string }
+  > = (props) => {
+    const { id, moveId } = props ?? {};
+
+    return undoGoalMove(id, moveId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UndoGoalMoveMutationResult = NonNullable<
+  Awaited<ReturnType<typeof undoGoalMove>>
+>;
+
+export type UndoGoalMoveMutationError = ErrorType<void>;
+
+/**
+ * @summary Undo one move of the held balance
+ */
+export const useUndoGoalMove = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof undoGoalMove>>,
+    TError,
+    { id: string; moveId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof undoGoalMove>>,
+  TError,
+  { id: string; moveId: string },
+  TContext
+> => {
+  return useMutation(getUndoGoalMoveMutationOptions(options));
 };

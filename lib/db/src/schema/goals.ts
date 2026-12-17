@@ -1,6 +1,6 @@
 import { pgTable, text, numeric, integer, boolean, date, timestamp, uuid, index, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { householdsTable, plaidAccountsTable } from "./index";
+import { householdsTable, plaidAccountsTable, recurringItemsTable } from "./index";
 
 // (PR-C) GOALS AND RESERVES. One row per goal the household keeps.
 //
@@ -34,6 +34,11 @@ export const goalsTable = pgTable(
     monthlyContribution: numeric("monthly_contribution", { precision: 12, scale: 2 }).notNull().default("0"),
     targetDate: date("target_date"),
     reservedInChecking: boolean("reserved_in_checking").notNull().default(false),
+    // (SAVINGS) A raise held out of spendable cash: each paycheck of this recurring item (on or after
+    // `per_paycheck_from`) adds `per_paycheck_amount` to the held balance (see goal_moves).
+    paycheckItemId: uuid("paycheck_item_id").references(() => recurringItemsTable.id, { onDelete: "set null" }),
+    perPaycheckAmount: numeric("per_paycheck_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    perPaycheckFrom: date("per_paycheck_from"),
     priority: integer("priority").notNull().default(0),
     status: text("status").notNull().default("active"),
     createdBy: text("created_by"),

@@ -13,6 +13,7 @@ import type { SpineForecast } from "./spineForecast";
 import type { SpineMonthAllowance } from "./spineMonthAllowance";
 import type { SpineNextBill } from "./spineNextBill";
 import type { SpinePosition } from "./spinePosition";
+import type { SpineSavings } from "./spineSavings";
 export interface Spine {
     /** ISO timestamp the snapshot was read */
     asOf: string;
@@ -33,5 +34,7 @@ export interface Spine {
     position: SpinePosition;
     monthAllowance: SpineMonthAllowance;
     bankConfidence: SpineBankConfidence;
+    /** (SAVINGS) The money an active goal holds in checking; null when none */
+    savings: SpineSavings | null;
 }
 //# sourceMappingURL=spine.d.ts.map

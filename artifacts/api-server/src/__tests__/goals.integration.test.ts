@@ -419,16 +419,22 @@ describe("0080_goals.sql", () => {
       await client.query(`set search_path to ${SCRATCH}`);
       await client.query("create table households (id uuid primary key default gen_random_uuid())");
       await client.query("create table plaid_accounts (id uuid primary key default gen_random_uuid())");
+      await client.query("create table recurring_items (id uuid primary key default gen_random_uuid())");
+      await client.query("create table transactions (id uuid primary key default gen_random_uuid())");
       await client.query(sqlText);
       await client.query(sqlText); // second run: no error, no change
+      // (SAVINGS) 0252 adds the paycheck columns (and goal_moves) on top of 0080.
+      const savingsSql = readFileSync(SQL_FILE.replace("0080_goals.sql", "0252_savings_from_paycheck.sql"), "utf8");
+      await client.query(savingsSql);
+      await client.query(savingsSql);
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(15);
+      expect(scratch.cols.length).toBe(18);
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx).toEqual(pub.idx);
       expect(scratch.cons).toEqual(pub.cons);
-      expect(scratch.cons).toHaveLength(4);
+      expect(scratch.cons).toHaveLength(5);
     } finally {
       await client.query("reset search_path");
       client.release();
