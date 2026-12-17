@@ -3,6 +3,8 @@ import { QueryClient } from "@tanstack/react-query";
 import {
   getGetSpineQueryKey,
   getGetForecastBankBalanceExplainQueryKey,
+  getListGoalMovesQueryKey,
+  getListGoalSpendCandidatesQueryKey,
 } from "@workspace/api-client-react";
 import {
   getGetTransactionsBalancesQueryKey,
@@ -46,6 +48,19 @@ const invalidated = (qc: QueryClient, key: readonly unknown[]) =>
   qc.getQueryState(key)?.isInvalidated ?? false;
 
 describe("invalidateAfterWrite", () => {
+  it("(SAVINGS) marks the goal's moves and spend candidates stale, and the weekly plan with the spine", () => {
+    const qc = seeded();
+    const moves = getListGoalMovesQueryKey("g1", { limit: 20 });
+    const cands = getListGoalSpendCandidatesQueryKey("g1");
+    const weekly = ["/api/avalanche/weekly", {}];
+    for (const k of [moves, cands, weekly]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, moves)).toBe(true);
+    expect(invalidated(qc, cands)).toBe(true);
+    expect(invalidated(qc, weekly)).toBe(true);
+    expect(invalidated(qc, SIGNAL_90)).toBe(true);
+  });
+
   it("marks the spine stale", () => {
     const qc = seeded();
     invalidateAfterWrite(qc);

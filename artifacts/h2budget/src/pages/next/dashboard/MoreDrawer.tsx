@@ -6,6 +6,9 @@ import { ChevronRight } from "lucide-react";
 import Tiles, { warmTileNotes } from "./Tiles";
 import { usePlaidItemsQ } from "./queries";
 import { bankLines } from "./bankState";
+import { useSpine } from "@/hooks/useSpine";
+import { Fig } from "./tileParts";
+import { dayLabel, money } from "./shared";
 
 /** The quiet control beside the morning text: Afford stays one tap away. */
 const QUIET = "bg-transparent px-1 text-label font-medium text-brand-navy ring-0 hover:bg-transparent hover:underline";
@@ -16,6 +19,51 @@ const QUIET_TEXT =
 const RecapPreview = lazyWithPreload(() => import("./RecapPreview"));
 // (W4) The Amex tile's "Purchases this week": its own chunk.
 const AmexWeekCharges = lazy(() => import("./AmexWeekCharges"));
+// (SAVINGS) "Use it": the dialog, its hooks and its three lists load when the button is first pressed.
+const SavingsPanel = lazy(() => import("./SavingsPanel"));
+
+/**
+ * (SAVINGS) The owner's raise, held in checking and hidden from spendable cash. Shown only when the spine names
+ * one (it is null otherwise). Balance, the next paycheck's addition, and the one action. It is not for paying
+ * cards: the panel it opens pays a charge that already left checking.
+ */
+export function SavingsRow() {
+  const sv = useSpine().data?.savings ?? null;
+  const [open, setOpen] = useState(false);
+  const [ever, setEver] = useState(false);
+  if (!sv) return null;
+  const add = Number(sv.perPaycheck);
+  const on = dayLabel(sv.nextOn);
+  const gap = sv.short != null && Number(sv.short) > 0 ? sv.short : null;
+  return (
+    <div className="span-12 panel flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3" data-testid="dash-savings">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-micro font-medium text-neutral-600">
+          <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-acct-other align-[0.05em]" />
+          {sv.name}
+        </h2>
+        <Fig big testid="dash-savings-held" value={money(sv.held)} />
+        <div className="text-label text-neutral-600" data-testid="dash-savings-line">
+          {gap ? <span className="mr-2 font-semibold text-bad-ink">Short {money(gap).replace(/\.00$/, "")}</span> : null}
+          {add > 0 && on ? `+${money(sv.perPaycheck).replace(/\.00$/, "")} on ${on}` : null}
+        </div>
+      </div>
+      <button
+        type="button"
+        data-testid="dash-savings-use"
+        className="press min-h-11 rounded-control bg-brand-navy px-4 text-body font-medium text-white hover:bg-brand-navy2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+        onClick={() => { setEver(true); setOpen(true); }}
+      >
+        Use it
+      </button>
+      {ever ? (
+        <Suspense fallback={null}>
+          <SavingsPanel goalId={sv.goalId} name={sv.name} held={sv.held} open={open} onOpenChange={setOpen} />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+}
 
 /** Everything the home page showed before it became four numbers, with the same words. Mounts on first open. */
 function MoreBody() {
@@ -24,6 +72,7 @@ function MoreBody() {
   const banks = bankLines(items.data, Date.now());
   return (
     <div className="grid-12 mt-3" data-testid="dash-more-body">
+      <SavingsRow />
       <Tiles
         weekCharges={
           <Suspense fallback={null}>

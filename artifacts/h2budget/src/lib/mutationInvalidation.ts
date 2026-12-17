@@ -28,6 +28,9 @@ import {
  * - ⭐ (AVAL-W) The weekly avalanche (`/api/avalanche/weekly`): each week pays
  *   the most the forecast says is safe, so any write that moves the curve moves it.
  *
+ * - ⭐ (SAVINGS) The goals (`/api/goals…`: the list, a goal's moves and its spend candidates): paying a charge from
+ *   Savings, undoing it or correcting the held amount moves what they list, and the spine's Savings with it.
+ *
  * `invalidateQueries` refetches only mounted queries; anything else is simply
  * marked stale for its next reader. `mutationInvalidation.test.ts` pins every
  * key, so dropping one fails a test.
@@ -63,8 +66,10 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
+  // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL
+  // (`/api/goals/<id>/moves`), so a predicate, not a prefix.
   void queryClient.invalidateQueries({
-    predicate: (q) => typeof q.queryKey[0] === "string" && q.queryKey[0].startsWith("/api/reports/"),
+    predicate: (q) => /^\/api\/(reports\/|goals)/.test(String(q.queryKey[0])),
   });
   invalidateBankLedger(queryClient);
 }

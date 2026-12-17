@@ -171,6 +171,7 @@ import {
   PlannedItemsList,
   type PlannedItem,
 } from "./forecast/PlannedItemsList";
+import { SavingsDepositRows } from "./forecast/SavingsDepositRows";
 import { hookCurveOf, hookLineOf, hookOwedStatus, hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
 import { afterScrollSettles } from "@/lib/afterScrollSettles";
 import { ForecastBody, TAB_OF_MODE, forecastTitle } from "./forecast/ForecastBody";
@@ -3057,6 +3058,8 @@ export default function ForecastPage({
                       />
                     )}
                   </div>
+                  {/* (SAVINGS) Information rows: not in the running balance, no actions. */}
+                  <SavingsDepositRows deposits={data.cashSignal?.savingsDeposits} />
                 </section>
               );
               if (!readable) return plannedCard;

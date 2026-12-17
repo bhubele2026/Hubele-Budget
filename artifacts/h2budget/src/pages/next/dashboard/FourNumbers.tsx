@@ -73,20 +73,31 @@ const LOADING = {
 function Checking({ s, older, updating }: { s: Spine | undefined; older?: string | null; updating?: boolean }) {
   if (!s) return <Tile cell {...LOADING.checking} index={2} body={FOUR_BODY}><Skel /></Tile>;
   const v = bankBalanceView(s.bank);
-  const bal = Number(s.bank.balance);
+  // (SAVINGS) The owner's raise sits in checking but is hidden: the big number is what is spendable, and the
+  // line says what is held (or, when the bank holds less than that, how short it is). The bank figure itself
+  // stays on Banking. `savings` may be absent on a copy kept before it existed: then the box is as it was.
+  const sv = s.savings && Number(s.savings.held) > 0 ? s.savings : null;
+  const shown = sv?.spendable ?? s.bank.balance;
   const n = s.reviewCount;
+  const gap = Number(sv?.short) > 0;
   // The Banking tile's own link: the account the balance rolls forward on. With rows to match it lands on
   // Banking's "Needs you" list, where each one is answered with OK or Change.
   const base = v.account?.rowId ? `/banking?account=${encodeURIComponent(v.account.rowId)}` : "/banking";
   const href = n > 0 && v.balance != null ? `${base}#needs-you` : base;
+  // Non-breaking spaces: the line wraps only at the dot, never inside "3 need you".
+  const sp = sv ? "\u00a0" : " ";
+  const need = n > 0 ? `${n}${sp}${n === 1 ? "needs" : "need"}${sp}you` : null;
+  const kept = sv ? (gap ? `Savings\u00a0short\u00a0${short(sv.short)}` : `${short(sv.held)}\u00a0in\u00a0Savings`) : null;
   return (
     <Tile cell testid="four-checking" title="Checking" href={href} accent="checking" index={2} box={FOUR_BOX} body={FOUR_BODY}>
       <Fig
         big testid="four-checking-value"
-        value={v.balance == null ? "—" : money(s.bank.balance)}
-        tone={!older && v.balance != null && Number.isFinite(bal) && bal < 0 ? "bad" : "neutral"}
+        value={v.balance == null ? "—" : money(shown)}
+        tone={!older && v.balance != null && Number(shown) < 0 ? "bad" : "neutral"}
       />
-      <Line testid="four-checking-line">{updating ? "Updating…" : v.balance == null ? "No bank balance yet." : n > 0 ? `${n} ${n === 1 ? "needs" : "need"} you` : null}</Line>
+      <Line testid="four-checking-line" bad={gap}>
+        {updating ? "Updating…" : v.balance == null ? "No bank balance yet." : [kept, need].filter(Boolean).join(" · ")}
+      </Line>
     </Tile>
   );
 }

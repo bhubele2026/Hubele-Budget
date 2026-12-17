@@ -53,7 +53,7 @@ function setup(spineOver: Record<string, unknown> | null = {}) {
   render(<QueryClientProvider client={qc}><Router hook={mem.hook}><FourNumbers /></Router></QueryClientProvider>);
   return mem;
 }
-const text = (id: string) => screen.getByTestId(id).textContent;
+const text = (id: string) => screen.getByTestId(id).textContent?.replace(/\u00a0/g, " ");
 const href = (id: string) => screen.getByTestId(`tile-${id}-link`).getAttribute("href");
 const BOXES = ["four-checking", "four-lowest", "four-spent", "four-debt"];
 
@@ -277,5 +277,48 @@ describe("Debt paid", () => {
     expect(text("four-debt-value")).toBe("—");
     expect(text("four-debt-line")).toBe("No debt has a starting balance yet.");
     expect(screen.queryByTestId("four-debt-bar")).toBeNull();
+  });
+});
+
+describe("Checking with Savings held (synthetic figures)", () => {
+  const sv = (o: Record<string, unknown> = {}) => ({ goalId: "g1", name: "Savings", held: "450.00", spendable: "784.00", short: "0.00", perPaycheck: "75.00", nextOn: "2026-11-13", ...o });
+  it("null: the box is exactly as before", () => {
+    setup({ savings: null, reviewCount: 2 });
+    expect(text("four-checking-value")).toBe("$1,234.00");
+    expect(text("four-checking-line")).toBe("2 need you");
+  });
+  it("a copy kept before Savings existed (no field) reads as before", () => {
+    setup();
+    expect(text("four-checking-value")).toBe("$1,234.00");
+  });
+  it("held: the big number is spendable and the line names what is held", () => {
+    setup({ savings: sv() });
+    expect(text("four-checking-value")).toBe("$784.00");
+    expect(text("four-checking-line")).toBe("$450 in Savings");
+  });
+  it("held with rows waiting: both on the one line, the count kept", () => {
+    setup({ savings: sv(), reviewCount: 3 });
+    expect(text("four-checking-line")).toBe("$450 in Savings · 3 need you");
+    expect(href("four-checking")).toBe("/banking?account=c1#needs-you");
+  });
+  it("short: the line says so in the bad tone and keeps the count", () => {
+    setup({ savings: sv({ spendable: "-100.00", short: "100.00" }), reviewCount: 1 });
+    expect(text("four-checking-line")).toBe("Savings short $100 · 1 needs you");
+    expect(screen.getByTestId("four-checking-line").parentElement!.className).toContain("text-bad-ink");
+  });
+  it("no spendable figure: falls back to the bank balance", () => {
+    setup({ savings: sv({ spendable: null, short: null }) });
+    expect(text("four-checking-value")).toBe("$1,234.00");
+    expect(text("four-checking-line")).toBe("$450 in Savings");
+  });
+  it("no bank reading: a dash and the old words, no Savings figure", () => {
+    setup({ bank: noBank, savings: sv({ spendable: null, short: null }) });
+    expect(text("four-checking-value")).toBe("—");
+    expect(text("four-checking-line")).toBe("No bank balance yet.");
+  });
+  it("held is zero: as before", () => {
+    setup({ savings: sv({ held: "0.00", spendable: "1234.00" }) });
+    expect(screen.queryByTestId("four-checking-line")).toBeNull();
+    expect(text("four-checking-value")).toBe("$1,234.00");
   });
 });

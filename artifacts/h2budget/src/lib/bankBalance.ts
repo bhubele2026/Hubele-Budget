@@ -1,5 +1,5 @@
 import type { CashSignalAccount, Spine } from "@workspace/api-client-react";
-import { shortDate } from "@/components/next";
+import { shortDate } from "@/lib/dates";
 import { householdDayOfAt } from "@/lib/householdDay";
 import { formatCurrency } from "@/lib/utils";
 

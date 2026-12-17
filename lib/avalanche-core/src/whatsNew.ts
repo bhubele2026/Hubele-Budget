@@ -52,6 +52,20 @@ export const READ_CLICK_FROM = "2026-10-16";
 /** Newest first. */
 export const WHATS_NEW: readonly WhatsNewUpdate[] = [
   {
+    id: "2026-12-17",
+    headline: "Savings, set aside from your raise",
+    items: [
+      {
+        title: "Set aside, out of sight",
+        body: "The raise stays in checking but H2 hides it as Savings, so Checking, the forecast and the weekly card payment leave it out.",
+      },
+      {
+        title: "Use it for a charge",
+        body: "Under Accounts, allowances and tools, pick a charge that already left checking and say Savings paid for it. Undo is there too.",
+      },
+    ],
+  },
+  {
     id: "2026-11-12.3",
     headline: "Every click now glides",
     items: [
