@@ -1096,12 +1096,12 @@ describe("needs attention", () => {
   };
   it("(dash-accuracy) flags income filed under an expense category, by the shared rule, linking to the row", () => {
     incomeSetup();
-    h.Q.txns = ok([incomeRow({}), incomeRow({ id: "t2", reimbursable: true, description: "VENMO FROM J" }), incomeRow({ id: "t3", amount: "-8.00" })]);
+    h.Q.txns = ok([incomeRow({}), incomeRow({ id: "t3", amount: "-8.00" })]);
     wrap(<AttentionPanel />);
     const r = screen.getByTestId("dash-review-income");
     expect(r.textContent).toContain("Income filed under an expense category");
     expect(r.textContent).toContain("ACME PAYROLL DIRECT DEP · Dining & Coffee");
-    expect(r.textContent).not.toContain("more"); // the reimbursable credit is not flagged
+    expect(r.textContent).not.toContain("more"); // one income row; the outflow t3 is not flagged (Stage 9: a reimbursable mark no longer exempts a credit)
     // (WP7) It opens the ledger that lists the row — its checking account's page — on its month, filtered to its category.
     expect(r.getAttribute("href")).toBe("/transactions?account=c1&month=2026-10-01&tx=t1&category=Dining%20%26%20Coffee");
   });

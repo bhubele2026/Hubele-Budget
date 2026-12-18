@@ -103,14 +103,14 @@ describe("classifyRefund — which credits are refunds", () => {
       ["autopay", { description: "AUTOPAY PYMT RECEIVED", pfcDetailed: null }],
       ["card-payment phrase", { description: "AMEX EPAYMENT ACH PMT", pfcDetailed: null }],
       ["bank noise", { description: "ONLINE TRANSFER FROM CHK 1234", pfcDetailed: null }],
-      ["reimbursable (spending)", { reimbursable: true }],
     ];
     for (const [why, over] of out) expect(classifyRefund(tx(over), spendCtx), why).toBeNull();
   });
 
-  it("a reimbursable refund nets what the card owes, never household spending (rule 7's mirror)", () => {
-    expect(classifyRefund(tx({ reimbursable: true }), spendCtx)).toBeNull();
+  it("(Stage 9) a credit marked reimbursable is an ordinary refund: the retired mark changes nothing", () => {
+    expect(classifyRefund(tx({ reimbursable: true }), spendCtx)?.rule).toBe("card-credit");
     expect(classifyRefund(tx({ reimbursable: true }), spendCtx, { reimbursableIsSpend: true })?.rule).toBe("card-credit");
+    expect(classifyRefund(tx({ reimbursable: false }), spendCtx)?.rule).toBe("card-credit");
   });
 
   it("off the card, only a refund word makes a credit a refund — never a paycheck, an ACH return or a tax refund", () => {
@@ -162,7 +162,6 @@ describe("(S6) classifyRefund — a credit on ANY issuer's credit card", () => {
       ["a debt tag", { debtId: "debt-9" }],
       ["a transfer", { isTransfer: true }],
       ["income", { categoryId: "paycheck" }],
-      ["reimbursable (spending)", { reimbursable: true }],
     ];
     for (const [why, over] of payments) expect(classifyRefund(onChaseCard(over), spendCtx, { isCardAccount: true }), why).toBeNull();
   });

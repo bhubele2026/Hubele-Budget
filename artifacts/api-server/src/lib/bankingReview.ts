@@ -620,7 +620,8 @@ export async function buildBankingReview(
     // takes the filing its replaced pending row carried).
     const replacedPending = money2.supersede.replacedBy.get(r.id);
     const asCounted = effectiveFiling(r, replacedPending, money2.filingCtx);
-    const m = classifyMovement(asCounted, money2, { explain: true });
+    // ⭐ (Stage 9) Placed as an untagged row: a charge is sorted when its category is confirmed, never by a tag.
+    const m = classifyMovement(asCounted, money2, { explain: true, tagFree: true });
     const kind = bankReviewKindOf(m.coverage);
     // (F2) The evidence rule, on the same row and classification. ⭐ (Task 6, A2)
     // Read BEFORE the placement: an unresolved row is Unclear (rule 2u), as

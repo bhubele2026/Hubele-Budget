@@ -18,11 +18,6 @@ export type Band = "auto" | "provisional" | "queue";
 
 /** The filing an `inherited` decision writes beside the category (never `isTransfer`). */
 export interface InheritedFiling {
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  weeklyBucket: string | null;
-  reimbursable: boolean;
   debtId: string | null;
   /** The pending row's lock travels with the category it hands over. */
   categoryLockedByUser: boolean;

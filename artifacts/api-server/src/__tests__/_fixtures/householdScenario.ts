@@ -11,6 +11,24 @@
 // is the same in Chicago and in UTC — the scenario means the same thing on a
 // Chicago laptop and on a UTC CI runner.
 
+// ⭐ (Stage 9) THE HOOKS READ NO PLAN AND NO CAP. A Saturday's Weekly Spend hook is
+// the Amex card's charges for the week + max(0, the item's stored $300 − what the
+// week has spent IN THE ITEM'S CATEGORY, Groceries), and every Saturday not yet
+// started holds the whole $300. The only Groceries spending this week is HEB $96.60
+// (S2). The Fri 10/16 balance and the lows below are re-derived by hand from that
+// (cash today + the events through 10/16; the bills, paychecks and last week's $180
+// payoff are as before):
+//   hook H:  S1 0 + 300 = 300 · S2 141.60 + (300 − 96.60) = 345.00 ·
+//            S3–S10 226.60 + 203.40 = 430.00 (the hardware $85 is a card charge, not Groceries;
+//            Shell, the transfer and the payoffs are not Groceries)
+//   Fri 10/16 = cash today + the events through 10/16, where
+//     S1 2500 −180 −95 +2000 −300 −1800 −140 +1500 = 3485.00
+//     S2 3485 − (345 − 300) = 3440.00 · S3 2120 −95 +2000 −430 −1800 −140 +1500 = 3155.00
+//     S4 2075 … = 3110.00 · S5/S6 2072.60 … = 3107.60 · S7/S8 −25 (Electric 165) = 3082.60
+//     S9 4072.60 −430 −1800 −165 −95 +1500 = 3082.60 · S10 3922.60 … = 2932.60
+//   Lows before payday are unchanged to S8 (the hook lands after the 10/9 payday);
+//   S9 4072.60 − 430 − 1800 − 165 − 95 = 1582.60 on 10/14; S10 3922.60 − 430 − 1800 − 165 − 95 = 1432.60.
+
 export const SCENARIO_START = "2026-10-04"; // Sunday
 export const SCENARIO_END = "2026-10-10"; // Saturday
 
@@ -120,7 +138,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "158.40",
     unplannedWeek: "0.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3485.00",
+    expectedFri1016: "3440.00",
     lowBeforePayday: { balance: "2225.00", date: "2026-10-08" },
     chaseToReview: 0,
     availableUntilPayday: "1725.00",
@@ -137,7 +155,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "158.40",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3155.00",
     lowBeforePayday: { balance: "2025.00", date: "2026-10-08" },
     chaseToReview: 2,
     availableUntilPayday: "1525.00",
@@ -153,7 +171,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "113.40",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3110.00",
     lowBeforePayday: { balance: "1980.00", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1480.00",
@@ -169,7 +187,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3107.60",
     // (PR-B2) Fri 10/9: the $95 phone is due today, so it lands on the next
     // business day — payday — and counts before the paycheck (PR-B1 round 2).
     lowBeforePayday: { balance: "1977.60", date: "2026-10-09" },
@@ -187,7 +205,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3107.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
@@ -203,7 +221,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
+    expectedFri1016: "3082.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
@@ -219,7 +237,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
+    expectedFri1016: "3082.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
@@ -235,10 +253,10 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
-    lowBeforePayday: { balance: "1675.00", date: "2026-10-14" },
+    expectedFri1016: "3082.60",
+    lowBeforePayday: { balance: "1582.60", date: "2026-10-14" },
     chaseToReview: 4,
-    availableUntilPayday: "1175.00",
+    availableUntilPayday: "1082.60",
     safeToSpendNow: "111.00",
     bankStale: false,
   },
@@ -252,10 +270,10 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     remainingWeek: "111.00",
     unplannedWeek: "85.00",
     needsClassificationWeek: "0.00",
-    expectedFri1016: "3025.00",
-    lowBeforePayday: { balance: "1525.00", date: "2026-10-14" },
+    expectedFri1016: "2932.60",
+    lowBeforePayday: { balance: "1432.60", date: "2026-10-14" },
     chaseToReview: 0,
-    availableUntilPayday: "1025.00",
+    availableUntilPayday: "932.60",
     safeToSpendNow: "111.00",
     bankStale: false,
   },

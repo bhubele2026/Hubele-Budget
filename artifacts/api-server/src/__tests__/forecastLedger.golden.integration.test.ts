@@ -404,14 +404,16 @@ describe("PR4b golden — the snapshot rule", () => {
  * ⭐ (PR-B2, decision 7) THE EVERYDAY HOOKS — the one golden entry PR-B2 adds; every
  * entry above is byte-identical (no fixture above has a weekly-cadence expense or an
  * income pair a consumed runner-up made ambiguous). Thu 05-14; balance 1,500.00 read
- * Fri 05-08; a Weekly Spend hook stored at $300 on Saturdays; weekly allowance $250;
- * Amex Platinum (weekly) last week $120, this week $40 weekly + $25 unplanned.
+ * Fri 05-08; a Weekly Spend hook stored at $300 on Saturdays (no category, no split);
+ * Amex Platinum last week $120, this week $40 + $25.
+ * ⭐ (Stage 9) no plan and no cap: held back = max(0, stored − the hook's CATEGORY
+ * spending); this item has no category, so nothing counts and the whole 300 is held.
  *   05-09's week closed unpaid → −120 on Fri 05-15 (`overdue_assumed_unpaid`);
- *   05-16 → 65 charges + (250 − 40) = −275; each later Saturday −250;
- *   `hookAmountIgnored` names the item and its stored 300.00.
+ *   05-16 → 65 charges + (300 − 0) = −365; each later Saturday −300;
+ *   nothing is ignored, so `hookAmountIgnored` is absent.
  */
 describe("PR-B2 golden — the everyday hooks", () => {
-  it("a Weekly Spend hook: every occurrence is the Amex payoff, the stored amount ignored", async () => {
+  it("a Weekly Spend hook: this Saturday is the card charges plus the stored amount less category spending; later ones the stored amount", async () => {
     const chase = await chaseAccount();
     await settings({ balance: "1500", at: new Date("2026-05-08T15:00:00Z"), cashBuffer: "200" });
     await db
@@ -447,7 +449,11 @@ describe("PR-B2 golden — the everyday hooks", () => {
       await txn({ occurredOn: "2026-05-11", amount: "-40", plaidAccountId: "golden-amex-plat", source: "plaid:amex", plaidTransactionId: "h-weekly", weeklyAllowance: true });
       await txn({ occurredOn: "2026-05-12", amount: "-25", plaidAccountId: "golden-amex-plat", source: "plaid:amex", plaidTransactionId: "h-unplanned", unplannedAllowance: true });
       const sig = await computeCashSignal(HOUSEHOLD, TEST_USER, { horizonDays: 30 });
-      expect(sig.hookAmountIgnored).toEqual([{ itemId: spend!.id, cadence: "weekly", storedAmount: "300.00" }]);
+      expect(sig.hookAmountIgnored).toBeUndefined();
+      // By hand: 05-16 = 65 + 300 = 365; every later Saturday = 300 (nothing spent yet in a category).
+      const sat = sig.events!.filter((e) => e.occurrenceKey?.startsWith(`${spend!.id}|`) && e.date >= "2026-05-16");
+      expect(sat.find((e) => e.date === "2026-05-16")!.amount).toBe("-365.00");
+      expect(sat.filter((e) => e.date > "2026-05-16").map((e) => e.amount)).toEqual(["-300.00", "-300.00", "-300.00", "-300.00"]);
       expectDayItemsReconcile(sig);
       expect(normalised(sig)).toMatchSnapshot();
     } finally {

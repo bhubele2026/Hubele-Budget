@@ -331,6 +331,11 @@ export const transactionsTable = pgTable(
     reimbursable: boolean("reimbursable").notNull().default(false),
     reimbursed: boolean("reimbursed").notNull().default(false),
     reviewed: boolean("reviewed").notNull().default(false),
+    // (Stage 9) A person has worked this row: it was reviewed, or it carried a
+    // legacy tag (backfilled by lib/db/migrations/0254_transactions_worked.sql —
+    // keep them equal). Bank sync's "never delete worked work" guard reads
+    // `reviewed OR worked`, never a tag. Set with `reviewed = true`; never cleared.
+    worked: boolean("worked").notNull().default(false),
     isTransfer: boolean("is_transfer").notNull().default(false),
     isTransferUserOverridden: boolean("is_transfer_user_overridden")
       .notNull()

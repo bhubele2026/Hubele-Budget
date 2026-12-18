@@ -98,11 +98,24 @@ async function insertTxn(
 }
 
 // (#666) The Unplanned-transfer write guard relied on the now-disabled
-// description/PFC heuristic. With auto-detection off, the user has full
-// manual control over every row's bucket assignment — the guard never
-// fires anymore, even on descriptions / PFCs that previously rejected.
-describe("(#666) Unplanned-transfer guard no longer rejects", () => {
-  it("allows setting unplannedAllowance=true on a previously-rejected description", async () => {
+// description/PFC heuristic and never fires. ⭐ (Stage 9, category only) the
+// Unplanned tag itself is retired: a write naming `unplannedAllowance` is accepted
+// (an older page's request must not 400) and the field is DROPPED, never stored.
+// The Transfer flag is the real flag and flips on its own, whatever else the body says.
+describe("(#666 / Stage 9) Unplanned-transfer guard: no 422, and the retired tag is ignored", () => {
+  const flagOf = async (id: string) =>
+    (
+      await db
+        .select({
+          unplannedAllowance: transactionsTable.unplannedAllowance,
+          isTransfer: transactionsTable.isTransfer,
+          isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
+        })
+        .from(transactionsTable)
+        .where(eq(transactionsTable.id, id))
+    )[0];
+
+  it("a previously-rejected description: accepted (200), the unplanned tag NOT written", async () => {
     const id = await insertTxn({
       description: "Online Transfer to SAV ...9128",
       unplannedAllowance: false,
@@ -113,15 +126,10 @@ describe("(#666) Unplanned-transfer guard no longer rejects", () => {
     });
 
     expect(r.status).toBe(200);
-
-    const [row] = await db
-      .select({ unplannedAllowance: transactionsTable.unplannedAllowance })
-      .from(transactionsTable)
-      .where(eq(transactionsTable.id, id));
-    expect(row?.unplannedAllowance).toBe(true);
+    expect((await flagOf(id))?.unplannedAllowance).toBe(false);
   });
 
-  it("allows setting unplannedAllowance=true on a row whose pfc_primary is TRANSFER_OUT", async () => {
+  it("a row whose pfc_primary is TRANSFER_OUT: accepted (200), the tag NOT written", async () => {
     const id = await insertTxn({
       description: "GENERIC BANK MOVE 12345",
       pfcPrimary: "TRANSFER_OUT",
@@ -133,9 +141,10 @@ describe("(#666) Unplanned-transfer guard no longer rejects", () => {
     });
 
     expect(r.status).toBe(200);
+    expect((await flagOf(id))?.unplannedAllowance).toBe(false);
   });
 
-  it("allows setting unplannedAllowance=true on a normal merchant row", async () => {
+  it("a normal merchant row: accepted (200), the tag NOT written", async () => {
     const id = await insertTxn({
       description: "STARBUCKS COFFEE #221",
       unplannedAllowance: false,
@@ -146,10 +155,34 @@ describe("(#666) Unplanned-transfer guard no longer rejects", () => {
     });
 
     expect(r.status).toBe(200);
+    expect((await flagOf(id))?.unplannedAllowance).toBe(false);
+  });
+
+  it("a stored legacy tag is left as stored (no write clears it either): other fields still save", async () => {
+    const id = await insertTxn({ description: "OLD TAGGED ROW", unplannedAllowance: true });
+
+    const r = await api("PATCH", `/transactions/${id}`, {
+      unplannedAllowance: false,
+      description: "OLD TAGGED ROW EDITED",
+    });
+
+    expect(r.status).toBe(200);
     const [row] = await db
-      .select({ unplannedAllowance: transactionsTable.unplannedAllowance })
+      .select({ d: transactionsTable.description, u: transactionsTable.unplannedAllowance })
       .from(transactionsTable)
       .where(eq(transactionsTable.id, id));
-    expect(row?.unplannedAllowance).toBe(true);
+    expect(row).toEqual({ d: "OLD TAGGED ROW EDITED", u: true });
+  });
+
+  it("the Transfer flag flips on its own: on and off, each a person's override; a tag in the same body changes nothing", async () => {
+    const id = await insertTxn({ description: "MOVE TO SAVINGS", unplannedAllowance: false });
+
+    const on = await api("PATCH", `/transactions/${id}`, { isTransfer: true, unplannedAllowance: true });
+    expect(on.status).toBe(200);
+    expect(await flagOf(id)).toEqual({ unplannedAllowance: false, isTransfer: true, isTransferUserOverridden: true });
+
+    const off = await api("PATCH", `/transactions/${id}`, { isTransfer: false });
+    expect(off.status).toBe(200);
+    expect(await flagOf(id)).toEqual({ unplannedAllowance: false, isTransfer: false, isTransferUserOverridden: true });
   });
 });

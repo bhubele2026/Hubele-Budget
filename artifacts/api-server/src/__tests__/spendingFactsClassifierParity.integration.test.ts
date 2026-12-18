@@ -290,8 +290,8 @@ describe("mode 'today' IS buildSpendingFacts().householdSpend — seeded randomi
   });
 });
 
-describe("review M1 — a reimbursable row never counts in mode 'today', match or flag", () => {
-  it("matched with no flag, flagged, and matched and flagged: $0 today, $0 from the classifier", async () => {
+describe("review M1 (Stage 9: the Reimbursable tag is retired) — a reimbursable row counts like any other, match or flag", () => {
+  it("matched with no flag, flagged, and matched and flagged: $109 / 3 rows today, the same from the classifier", async () => {
     const hh = await household("m1");
     const base = { userId: hh.user, householdId: hh.householdId, source: "manual", reimbursable: true };
     const [matched, flaggedRow, both] = await db
@@ -314,11 +314,12 @@ describe("review M1 — a reimbursable row never counts in mode 'today', match o
     );
 
     const facts = await buildSpendingFacts(hh.householdId, "2026-06-01", "2026-06-30");
-    expect(facts.householdSpend).toEqual({ total: 0, transactionCount: 0 });
+    // 50 + 35 + 24: the mark takes nothing out of household spending.
+    expect(facts.householdSpend).toEqual({ total: 109, transactionCount: 3 });
     const { spend, money } = await classifierSpendForRange(hh.householdId, "2026-06-01", "2026-06-30", { mode: "today" });
     expect(money.matchedTxnIds.has(matched!.id)).toBe(true);
     expect(money.matchedTxnIds.has(flaggedRow!.id)).toBe(false);
-    expect(spend).toEqual({ total: 0, transactionCount: 0 });
+    expect(spend).toEqual({ total: 109, transactionCount: 3 });
   });
 });
 
@@ -397,10 +398,10 @@ describe("mode 'forward' — decision 12: a confirmed bill match stops counting"
   });
 });
 
-// (PR-B2) `reimbursable` now outranks every allowance flag (the owner's rule of
-// 2026-09-15): before PR-B2 forward mode counted the flagged one ($35.00, 1 row).
-describe("mode 'forward' — (PR-B2) a reimbursable row never counts, flagged or not", () => {
-  it("today and forward both exclude the flagged and the plain reimbursable row", async () => {
+// (Stage 9, category only) the PR-B2 rule (`reimbursable` outranks every flag, so it never
+// counts) is retired with the tag: the flagged and the plain reimbursable row are ordinary spend.
+describe("mode 'forward' — (Stage 9) a reimbursable row counts like any other, flagged or not", () => {
+  it("today and forward both count the flagged and the plain reimbursable row", async () => {
     const hh = await household("d2");
     await db.insert(transactionsTable).values([
       {
@@ -423,10 +424,11 @@ describe("mode 'forward' — (PR-B2) a reimbursable row never counts, flagged or
     ]);
 
     const facts = await buildSpendingFacts(hh.householdId, "2026-08-01", "2026-08-31");
-    expect(facts.householdSpend.total).toBe(0);
+    // 35 + 22
+    expect(facts.householdSpend.total).toBe(57);
     const { rows, money, spend } = await classifierSpendForRange(hh.householdId, "2026-08-01", "2026-08-31");
     expect(spend).toEqual(facts.householdSpend);
-    expect(classifierHouseholdSpend(rows, money, { mode: "forward" })).toEqual({ total: 0, transactionCount: 0 });
+    expect(classifierHouseholdSpend(rows, money, { mode: "forward" })).toEqual({ total: 57, transactionCount: 2 });
   });
 });
 
@@ -469,15 +471,17 @@ describe("classifierHouseholdSpend — what each coverage adds, and 'today' is t
     r("transfer", 64, { isTransfer: true }),
   ];
 
-  it("mode 'today': unplanned, monthly, weekly, needs_classification and bill_matched count", () => {
-    expect(classifierHouseholdSpend(rows, ctx, { mode: "today" })).toEqual({ total: 31, transactionCount: 5 });
+  // (Stage 9) No tag is read: the flagged rows and the reimbursable one are unfiled spend like "none".
+  it("mode 'today': every unfiled purchase (tagged or not) and the bill match count; a transfer does not", () => {
+    // 1 + 2 + 4 + 8 + 16 (matched) + 32 (reimbursable) = 63 over 6 rows
+    expect(classifierHouseholdSpend(rows, ctx, { mode: "today" })).toEqual({ total: 63, transactionCount: 6 });
   });
 
-  it("mode 'forward': the same, less the bill match; a plain reimbursable row still never counts", () => {
-    expect(classifierHouseholdSpend(rows, ctx, { mode: "forward" })).toEqual({ total: 15, transactionCount: 4 });
+  it("mode 'forward': the same, less the bill match (16); the reimbursable row now counts", () => {
+    expect(classifierHouseholdSpend(rows, ctx, { mode: "forward" })).toEqual({ total: 47, transactionCount: 5 });
   });
 
   it("no mode given is 'today'", () => {
-    expect(classifierHouseholdSpend(rows, ctx)).toEqual({ total: 31, transactionCount: 5 });
+    expect(classifierHouseholdSpend(rows, ctx)).toEqual({ total: 63, transactionCount: 6 });
   });
 });

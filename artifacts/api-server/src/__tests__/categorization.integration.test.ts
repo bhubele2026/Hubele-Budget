@@ -465,7 +465,9 @@ describe("categorization pipeline (integration)", () => {
     });
     expect(explicit.json).toMatchObject({ categoryId: dining!.id, categoryLockedByUser: true });
 
-    // A reimbursable credit is expected in an expense category: filed by the rule.
+    // (Stage 9) "reimbursable" is a retired tag: sent in the body it is dropped, so a +30
+    // credit is no longer an expected expense-category credit — the direction guard
+    // holds it like the payroll above: uncategorized, no rule attributed.
     const reimbursed = await api("POST", "/transactions", {
       occurredOn: dateInCurrentMonth(14),
       description: `${merchant} SPLIT FROM J`,
@@ -473,7 +475,7 @@ describe("categorization pipeline (integration)", () => {
       source: "manual",
       reimbursable: true,
     });
-    expect(reimbursed.json).toMatchObject({ categoryId: dining!.id, autoCategorizedRuleId: rule!.id });
+    expect(reimbursed.json).toMatchObject({ categoryId: null, autoCategorizedRuleId: null, reimbursable: false });
   });
 
   it("POST /transactions auto-categorizes hand-entered rows via the existing rules", async () => {

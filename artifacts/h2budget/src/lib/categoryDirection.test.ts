@@ -60,9 +60,9 @@ describe("isInflowFiledAsExpense", () => {
   it("(WP5c) the system Uncategorized category files a row nowhere: never 'income in an expense category'", () => {
     expect(isInflowFiledAsExpense(tx({ categoryId: "uncat" }), cats, CHK)).toBe(false);
   });
-  it("(lead's ruling) a credit marked reimbursable is expected in an expense category: never flagged", () => {
-    expect(isInflowFiledAsExpense(tx({ reimbursable: true }), cats, CHK)).toBe(false);
-    expect(isInflowFiledAsExpense(tx({ reimbursable: true, pfcDetailed: null, description: "VENMO FROM J SMITH" }), cats, CHK)).toBe(false);
+  it("(Stage 9) a reimbursable mark is inert: a credit in an expense category is flagged either way", () => {
+    expect(isInflowFiledAsExpense(tx({ reimbursable: true }), cats, CHK)).toBe(true);
+    expect(isInflowFiledAsExpense(tx({ reimbursable: true, pfcDetailed: null, description: "VENMO FROM J SMITH" }), cats, CHK)).toBe(true);
     expect(isInflowFiledAsExpense(tx({ reimbursable: false, pfcDetailed: null, description: "VENMO FROM J SMITH" }), cats, CHK)).toBe(true);
   });
   it("a transfer, a debt-tagged row or the card-payment flag is not income", () => {

@@ -43,7 +43,7 @@
 //     (`opts.tier2PairedTxnIds`; the money position hands in the forecast
 //     ledger's tier-2 off-curve pairs). Omitted, the set is empty.
 
-import { and, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import {
   SUPERSEDE_MAX_DAYS,
   classifyMovement,
@@ -133,6 +133,13 @@ export interface LoadMoneyContextOptions {
    * Never set outside a dry run.
    */
   overlay?: CorrectionOverlay | null;
+  /**
+   * ⭐ (Stage 9, category only) Read nothing the retired tags and plans own: the
+   * context's allowance amounts and weekly overrides stay empty (never read from
+   * `settings`), the rows' tag columns are never selected (`loadMovementRows`),
+   * and the window classifies with `classifyMovement({ tagFree: true })`.
+   */
+  tagFree?: boolean;
 }
 
 /** One confirmed match: the matched transaction and its own date. */
@@ -259,9 +266,9 @@ export async function loadMoneyContext(
   const settingsRead = ownerUserId
     ? db
         .select({
-          weekly: settingsTable.weeklyAllowanceAmount,
-          monthly: settingsTable.monthlyAllowanceAmount,
-          unplanned: settingsTable.unplannedAllowanceAmount,
+          weekly: opts.tagFree ? sql<string>`'0'` : settingsTable.weeklyAllowanceAmount,
+          monthly: opts.tagFree ? sql<string>`'0'` : settingsTable.monthlyAllowanceAmount,
+          unplanned: opts.tagFree ? sql<string>`'0'` : settingsTable.unplannedAllowanceAmount,
           preferences: settingsTable.preferences,
         })
         .from(settingsTable)
@@ -300,8 +307,9 @@ export async function loadMoneyContext(
   const supersede = patchSupersede(supersedeRead, opts.overlay);
   const s = settingsRow[0];
   const prefs = (s?.preferences as Record<string, unknown> | null | undefined) ?? {};
-  const weeklyAllowanceOverrides =
-    (prefs.weeklyAllowanceOverrides as Record<string, string | number>) ?? {};
+  const weeklyAllowanceOverrides = opts.tagFree
+    ? {}
+    : ((prefs.weeklyAllowanceOverrides as Record<string, string | number>) ?? {});
 
   // The same shape `buildSpendingFacts` builds for `classifyOutflow`.
   const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string }>();
@@ -349,6 +357,8 @@ export interface LoadMovementRowsOptions {
   where?: SQL;
   /** (Q2) A proposed fix's dry run: each row as the fix would leave it. */
   overlay?: CorrectionOverlay | null;
+  /** ⭐ (Stage 9) Never select the tag columns: every row reads as untagged. */
+  tagFree?: boolean;
 }
 
 /**
@@ -376,15 +386,15 @@ export async function loadMovementRows(
       categoryId: transactionsTable.categoryId,
       isTransfer: transactionsTable.isTransfer,
       source: transactionsTable.source,
-      reimbursable: transactionsTable.reimbursable,
+      reimbursable: opts.tagFree ? sql<boolean>`false` : transactionsTable.reimbursable,
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcPrimary: transactionsTable.pfcPrimary,
       pfcDetailed: transactionsTable.pfcDetailed,
-      weeklyAllowance: transactionsTable.weeklyAllowance,
-      monthlyAllowance: transactionsTable.monthlyAllowance,
-      unplannedAllowance: transactionsTable.unplannedAllowance,
-      weeklyBucket: transactionsTable.weeklyBucket,
+      weeklyAllowance: opts.tagFree ? sql<boolean>`false` : transactionsTable.weeklyAllowance,
+      monthlyAllowance: opts.tagFree ? sql<boolean>`false` : transactionsTable.monthlyAllowance,
+      unplannedAllowance: opts.tagFree ? sql<boolean>`false` : transactionsTable.unplannedAllowance,
+      weeklyBucket: opts.tagFree ? sql<string | null>`null` : transactionsTable.weeklyBucket,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
       plaidAccountId: transactionsTable.plaidAccountId,
       pending: transactionsTable.pending,
@@ -430,6 +440,6 @@ export async function loadAllowanceWindow(
   opts: LoadMoneyContextOptions = {},
 ): Promise<{ money: MoneyContext; movement: ClassifiedMovement[] }> {
   const money = await loadMoneyContext(householdId, range, opts);
-  const rows = await loadMovementRows(householdId, range.start, range.end, money, { overlay: opts.overlay });
-  return { money, movement: rows.map((row) => ({ row, m: classifyMovement(row, money, { explain: true }) })) };
+  const rows = await loadMovementRows(householdId, range.start, range.end, money, { overlay: opts.overlay, tagFree: opts.tagFree });
+  return { money, movement: rows.map((row) => ({ row, m: classifyMovement(row, money, { explain: true, tagFree: opts.tagFree }) })) };
 }

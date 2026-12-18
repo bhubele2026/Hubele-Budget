@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurrence is the Amex payoff, the stored amount ignored 1`] = `
+exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturday is the card charges plus the stored amount less category spending; later ones the stored amount 1`] = `
 {
   "acceptedImpact": "0.00",
   "account": {
@@ -23,119 +23,119 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "date": "2026-05-15",
     },
     {
-      "balance": "1105.00",
+      "balance": "1015.00",
       "date": "2026-05-16",
     },
     {
-      "balance": "1105.00",
+      "balance": "1015.00",
       "date": "2026-05-17",
     },
     {
-      "balance": "1105.00",
+      "balance": "1015.00",
       "date": "2026-05-18",
     },
     {
-      "balance": "1105.00",
+      "balance": "1015.00",
       "date": "2026-05-19",
     },
     {
-      "balance": "965.00",
+      "balance": "875.00",
       "date": "2026-05-20",
     },
     {
-      "balance": "965.00",
+      "balance": "875.00",
       "date": "2026-05-21",
     },
     {
-      "balance": "965.00",
+      "balance": "875.00",
       "date": "2026-05-22",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-23",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-24",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-25",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-26",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-27",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-28",
     },
     {
-      "balance": "715.00",
+      "balance": "575.00",
       "date": "2026-05-29",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-05-30",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-05-31",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-06-01",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-06-02",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-06-03",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-06-04",
     },
     {
-      "balance": "465.00",
+      "balance": "275.00",
       "date": "2026-06-05",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-06",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-07",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-08",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-09",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-10",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-11",
     },
     {
-      "balance": "215.00",
+      "balance": "-25.00",
       "date": "2026-06-12",
     },
     {
-      "balance": "-35.00",
+      "balance": "-325.00",
       "date": "2026-06-13",
     },
   ],
@@ -152,7 +152,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-09",
     },
     {
-      "amount": "-275.00",
+      "amount": "-365.00",
       "assumption": null,
       "date": "2026-05-16",
       "itemId": "<uuid>",
@@ -174,7 +174,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-20",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-23",
       "itemId": "<uuid>",
@@ -185,7 +185,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-23",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-30",
       "itemId": "<uuid>",
@@ -196,7 +196,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-30",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-06-06",
       "itemId": "<uuid>",
@@ -207,7 +207,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-06-06",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-06-13",
       "itemId": "<uuid>",
@@ -218,7 +218,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-06-13",
     },
   ],
-  "endingBalance": "-35.00",
+  "endingBalance": "-325.00",
   "endingDate": "2026-06-13",
   "events": [
     {
@@ -232,7 +232,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-09",
     },
     {
-      "amount": "-275.00",
+      "amount": "-365.00",
       "assumption": null,
       "date": "2026-05-16",
       "itemId": "<uuid>",
@@ -252,7 +252,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-20",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-23",
       "itemId": "<uuid>",
@@ -262,7 +262,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-23",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-30",
       "itemId": "<uuid>",
@@ -272,7 +272,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-05-30",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-06-06",
       "itemId": "<uuid>",
@@ -282,7 +282,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "originalDate": "2026-06-06",
     },
     {
-      "amount": "-250.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-06-13",
       "itemId": "<uuid>",
@@ -293,13 +293,6 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
     },
   ],
   "fromDate": "2026-05-14",
-  "hookAmountIgnored": [
-    {
-      "cadence": "weekly",
-      "itemId": "<uuid>",
-      "storedAmount": "300.00",
-    },
-  ],
   "hookReserves": [
     {
       "allowanceLeft": "0.00",
@@ -404,7 +397,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
     {
       "allowanceLeft": "0.00",
       "amount": "0.00",
-      "basis": "plan",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -429,7 +422,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
     {
       "allowanceLeft": "0.00",
       "amount": "120.00",
-      "basis": "plan",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -452,9 +445,9 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "210.00",
-      "amount": "275.00",
-      "basis": "plan",
+      "allowanceLeft": "300.00",
+      "amount": "365.00",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -477,9 +470,9 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "250.00",
-      "amount": "250.00",
-      "basis": "plan",
+      "allowanceLeft": "300.00",
+      "amount": "300.00",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -502,9 +495,9 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "250.00",
-      "amount": "250.00",
-      "basis": "plan",
+      "allowanceLeft": "300.00",
+      "amount": "300.00",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -527,9 +520,9 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "250.00",
-      "amount": "250.00",
-      "basis": "plan",
+      "allowanceLeft": "300.00",
+      "amount": "300.00",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -552,9 +545,9 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "250.00",
-      "amount": "250.00",
-      "basis": "plan",
+      "allowanceLeft": "300.00",
+      "amount": "300.00",
+      "basis": "stored_amount",
       "cards": [
         {
           "accountId": "golden-amex-plat",
@@ -580,7 +573,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
   "horizonDays": 30,
   "incomeNotArrived": [],
   "lowestDate": "2026-06-13",
-  "lowestProjected": "-35.00",
+  "lowestProjected": "-325.00",
   "matches": [],
   "maxSafeExtra": "0.00",
   "opening": {
@@ -609,7 +602,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: every occurr
       "planKey": "<uuid>|2026-04-20",
     },
   ],
-  "projectedExpenses": "1535.00",
+  "projectedExpenses": "1825.00",
   "projectedIncome": "0.00",
   "savingsDeposits": [],
   "snapshotAt": "2026-05-08T15:00:00.000Z",

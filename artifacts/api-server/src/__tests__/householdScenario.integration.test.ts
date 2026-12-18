@@ -237,11 +237,8 @@ async function expectToday(id: StepId): Promise<void> {
   // ⭐ (PR-B2) Expected end-of-day balance on Fri 10/16, off the forecast's own curve.
   const sig = await get<CashSignalRead>("/forecast/cash-signal");
   expect(sig.daily.find((d) => d.date === "2026-10-16")?.balance, `${id} expected Fri 10/16`).toBe(e.expectedFri1016);
-  // The banner data: both hooks, each item's stored amount ignored.
-  expect(sig.hookAmountIgnored, `${id} hooks`).toEqual([
-    { itemId: plan.weeklySpend, cadence: "weekly", storedAmount: "300.00" },
-    { itemId: plan.monthlySpend, cadence: "monthly", storedAmount: "400.00" },
-  ]);
+  // (Stage 9) The stored amount is no longer ignored (no plan, no cap): nothing is said to be.
+  expect(sig.hookAmountIgnored, `${id} hooks`).toBeUndefined();
   // The spine's headline is the same call.
   expect(spine.position.safeToSpendNow, `${id} spine safe to spend`).toBe(pos.safeToSpendNow);
   expect(spine.position.remainingWeek, `${id} spine remaining`).toBe(pos.remainingWeek);
@@ -345,6 +342,8 @@ beforeAll(async () => {
         dayOfMonth: Number(anchorDate.slice(8, 10)),
         anchorDate,
         active: "true",
+        // ⭐ (Stage 9) The hooks read their item's category: Weekly Spend → Groceries, Monthly Spend → Home.
+        ...(key === "weeklySpend" ? { categoryId: cat.groceries! } : key === "monthlySpend" ? { categoryId: cat.home! } : {}),
       })
       .returning();
     plan[key] = p!.id;
@@ -503,11 +502,13 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
   // stateless, so no later step moves. Worked by hand in
   // docs/reviews/2026-10-08-prf1-afford.md:
   //   the curve 10/7 2,075.00 · 10/8 1,980.00 (Phone) · 10/9 3,980.00 (Paycheck A) ·
-  //   10/10 3,640.00 (the Platinum payoff) · 10/12 1,840.00 (Mortgage) ·
-  //   10/13 1,700.00 (Electric) — its lowest — · 10/15 3,200.00 (Paycheck B)
+  //   10/10 3,550.00 (the Platinum payoff) · 10/12 1,750.00 (Mortgage) ·
+  //   10/13 1,610.00 (Electric) — its lowest — · 10/15 3,110.00 (Paycheck B)
+  //   (⭐ Stage 9: the hook is the card's 226.60 + (300 − 96.60 Groceries) = 430.00, so
+  //   3,980 − 430 = 3,550; before: 340.00 against the allowance, 3,640 / 1,840 / 1,700.)
   //   Saturday is after payday (Fri 10/9), so until payday holds at 1,480.00;
   //   this week: 113.40 − 300 = −186.60 → safe now 0.00; every day from 10/10
-  //   is $300 lower: the lowest becomes 1,400.00 on 10/13, still above the
+  //   is $300 lower: the lowest becomes 1,310.00 on 10/13, still above the
   //   $500 buffer. Verdict: tight (the week goes over its cap).
   it("S4 · Can we afford $300 on Saturday? (PR-F1, stateless)", async () => {
     vi.setSystemTime(EXPECTED.S4.when);
@@ -525,7 +526,7 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       // (Q5 fix) no unconfirmed rows this week: the plan against what counts toward it is the same figure
       remainingWeekKnown: EXPECTED.S4.remainingWeek,
       availableUntilPayday: EXPECTED.S4.availableUntilPayday,
-      lowest: "1700.00",
+      lowest: "1610.00",
       lowestDate: "2026-10-13",
       ...noDebt,
     });
@@ -534,7 +535,7 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       remainingWeek: "-186.60",
       remainingWeekKnown: "-186.60",
       availableUntilPayday: "1480.00",
-      lowest: "1400.00",
+      lowest: "1310.00",
       lowestDate: "2026-10-13",
       ...noDebt,
     });

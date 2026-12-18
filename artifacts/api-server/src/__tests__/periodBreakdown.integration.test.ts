@@ -613,22 +613,44 @@ describe("this month — the monthly allowance", () => {
     expect(groupsPlusFloor(b)).toBe(cents(b.actual));
   });
 
-  it("⭐ actual === the figure the Monthly Spend hook sizes its reserve from (loadHookPayoffs), to the cent", async () => {
+  it("⭐ (Stage 9) the Monthly Spend hook reads the item's CATEGORY spending, not the monthly allowance figure: Home 465.00 here vs the allowance's 440.00", async () => {
     const b = await get<Breakdown>(MONTH);
     const { householdId } = HH[A]!;
+    // A monthly "Monthly Spend" item filed under Home, stored 500.00.
+    const [item] = await db
+      .insert(recurringItemsTable)
+      .values({
+        userId: A,
+        householdId,
+        name: "Monthly Spend",
+        kind: "expense",
+        amount: "500.00",
+        frequency: "monthly",
+        dayOfMonth: 31,
+        anchorDate: "2026-10-31",
+        categoryId: cat.Home!,
+        active: "true",
+      })
+      .returning();
+    const key = `${item!.id}|2026-10-31`;
     const { ledger } = await computeCashSignalDetailed(householdId, A, { horizonDays: POSITION_HORIZON_DAYS });
     const payoffs = await loadHookPayoffs({
       householdId,
       ownerUserId: A,
       todayISO: "2026-10-07",
       settings: await readHookSettings(A),
-      occurrences: [{ key: "monthly|2026-10-31", cadence: "monthly", occurrenceDate: "2026-10-31", storedCents: 0 }],
+      occurrences: [{ key, cadence: "monthly", occurrenceDate: "2026-10-31", storedCents: 50000 }],
       tier2PairedTxnIds: tier2PairedTxnIdsOf(ledger),
     });
-    const hook = payoffs.get("monthly|2026-10-31")!;
-    expect(hook.fromStoredAmount).toBe(false);
-    expect(hook.spentCents).toBe(cents(b.actual));
-    expect(hook.remainingCents).toBe(0); // over the plan: nothing left to reserve
+    const hook = payoffs.get(key)!;
+    // Home rows 10/1–10/7 (tags ignored): COSTCO 150 + IKEA 200 + SHOE STORE 30 + HOME DEPOT 85 = 465.00
+    // (Plat 150 + 30 + 85 = 265, Blue 200: two accounts, no refund). TARGET's Home split part is a
+    // part of a Groceries row, so it is not counted. The allowance figure (monthly-flagged only: 440.00) is not read.
+    expect(cents(b.actual)).toBe(44000);
+    expect(hook.fromStoredAmount).toBe(true);
+    expect(hook.spentCents).toBe(46500);
+    // Held back = max(0, stored 500.00 − 465.00) = 35.00; no cap is read.
+    expect(hook.remainingCents).toBe(3500);
   });
 
   it("⭐ spine.monthAllowance === the endpoint's plan, actual, remaining and over, with its status", async () => {

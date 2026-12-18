@@ -4,12 +4,17 @@
 // week — the week's charges on the weekly-cadence cards plus what is left of
 // the allowance while the week is open — and the bill's stored $300 is
 // ignored. Wed 2026-10-07 12:00 CT; balance 2,000.00 read Sun 10/4 08:00;
-// buffer 0; weekly allowance plan $250; Weekly Spend stored at $300 on
-// Saturdays. Last week (9/27–10/3) Amex Platinum $120; this week $40 so far.
+// buffer 0; Weekly Spend stored at $300 on Saturdays, filed under the
+// "Groceries" category. Last week (9/27–10/3) Amex Platinum $120; this week
+// $40 so far, all filed under Groceries.
+//
+// ⭐ (Stage 9) No tag, no allowance plan, no cap: an open week holds back
+// max(0, stored $300 − what the week has spent in the hook's category).
 //
 // Hand-worked base (T1): last week closed unpaid → −120 on the next business
-// day (Thu 10/8); this week 40 + (250 − 40) = 250 on Sat 10/10; each later
-// week 0 + 250. Daily: 10/7 2,000 · 10/8 1,880 · 10/10 1,630 · 10/17 1,380.
+// day (Thu 10/8); this week 40 owed + (300 − 40 spent in Groceries) = 300 on
+// Sat 10/10; each later week 0 + 300. Daily: 10/7 2,000 · 10/8 1,880 ·
+// 10/10 1,580 · 10/17 1,280.
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -21,6 +26,7 @@ import {
   db,
   pool,
   allowancePlansTable,
+  budgetCategoriesTable,
   forecastSettingsTable,
   forecastResolutionsTable,
   householdsTable,
@@ -31,7 +37,6 @@ import {
   transactionsTable,
 } from "@workspace/db";
 import { computeCashSignal, type CashSignal } from "../lib/cashSignal";
-import { buildMoneyPosition } from "../lib/moneyPosition";
 import { keepServerOwnedPreferences, SERVER_OWNED_PREFERENCE_KEYS } from "../routes/settings";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
@@ -42,11 +47,13 @@ const NOW = new Date("2026-10-07T17:00:00Z"); // Wed 12:00 CT
 const CHASE = `hooks-chase-${randomUUID().slice(0, 6)}`;
 const PLAT = `hooks-plat-${randomUUID().slice(0, 6)}`;
 let weeklySpendId = "";
+let GROC = "";
 
 async function cleanup(user = TEST_USER): Promise<void> {
   await db.delete(forecastResolutionsTable).where(eq(forecastResolutionsTable.userId, user));
   await db.delete(transactionsTable).where(eq(transactionsTable.userId, user));
   await db.delete(recurringItemsTable).where(eq(recurringItemsTable.userId, user));
+  await db.delete(budgetCategoriesTable).where(eq(budgetCategoriesTable.userId, user));
   await db.delete(forecastSettingsTable).where(eq(forecastSettingsTable.userId, user));
   await db.delete(plaidAccountsTable).where(eq(plaidAccountsTable.userId, user));
   await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, user));
@@ -95,15 +102,19 @@ beforeEach(async () => {
     bankSnapshotSource: "plaid",
     bankSnapshotAccountId: chase!.id,
   });
+  const [groc] = await db
+    .insert(budgetCategoriesTable)
+    .values({ userId: TEST_USER, householdId: HH, name: "Groceries", kind: "expense", sourceKind: "manual" })
+    .returning();
+  GROC = groc!.id;
   const [ws] = await db
     .insert(recurringItemsTable)
-    .values({ userId: TEST_USER, householdId: HH, name: "Weekly Spend", kind: "bill", amount: "300", frequency: "weekly", anchorDate: "2026-10-10", active: "true" })
+    .values({ userId: TEST_USER, householdId: HH, name: "Weekly Spend", kind: "bill", amount: "300", frequency: "weekly", anchorDate: "2026-10-10", active: "true", categoryId: GROC })
     .returning();
   weeklySpendId = ws!.id;
-  await db.insert(allowancePlansTable).values({ householdId: HH, memberUserId: null, period: "weekly", amount: "250.00", effectiveFrom: "2026-05-01", source: "owner" });
   await setHooks({ weekly: { recurringItemId: weeklySpendId }, monthly: null });
-  await txn({ on: "2026-09-29", amount: "-120.00", desc: "TARGET", account: PLAT, source: "plaid:amex", weekly: true });
-  await txn({ on: "2026-10-05", amount: "-40.00", desc: "HEB GROCERY", account: PLAT, source: "plaid:amex", weekly: true });
+  await txn({ on: "2026-09-29", amount: "-120.00", desc: "TARGET", account: PLAT, source: "plaid:amex", cat: true });
+  await txn({ on: "2026-10-05", amount: "-40.00", desc: "HEB GROCERY", account: PLAT, source: "plaid:amex", cat: true });
 });
 
 async function setHooks(hooks: unknown, extra: Record<string, unknown> = {}): Promise<void> {
@@ -123,6 +134,8 @@ async function txn(t: {
   unplanned?: boolean;
   reimbursable?: boolean;
   forecastFlag?: boolean;
+  /** Filed under the hook's category (Groceries). */
+  cat?: boolean;
 }): Promise<string> {
   const [r] = await db
     .insert(transactionsTable)
@@ -137,6 +150,7 @@ async function txn(t: {
       weeklyAllowance: t.weekly ?? false,
       unplannedAllowance: t.unplanned ?? false,
       reimbursable: t.reimbursable ?? false,
+      categoryId: t.cat ? GROC : null,
       forecastFlag: t.forecastFlag ?? t.account === CHASE,
       createdAt: createdAtStartOfHouseholdDay(t.on),
     })
@@ -150,83 +164,87 @@ const hookEvents = (sig: CashSignal) =>
 const balanceOn = (sig: CashSignal, date: string) => sig.daily?.find((d) => d.date === date)?.balance;
 
 describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
-  it("T1 the stored $300 is ignored: last week's $120 lands Thu 10/8; this week 40 + 210 = 250 on Sat 10/10; later weeks 250", async () => {
+  it("T1 the stored $300 holds back what the category has not spent: last week's $120 lands Thu 10/8; this week 40 + (300 − 40) = 300 on Sat 10/10; later weeks 300", async () => {
     const sig = await signal();
     expect(sig.bankToday).toBe("2000.00");
     expect(hookEvents(sig)).toEqual([
       ["2026-10-08", "-120.00", "2026-10-03", "overdue_assumed_unpaid"],
-      ["2026-10-10", "-250.00", "2026-10-10", null],
-      ["2026-10-17", "-250.00", "2026-10-17", null],
-      ["2026-10-24", "-250.00", "2026-10-24", null],
-      ["2026-10-31", "-250.00", "2026-10-31", null],
+      ["2026-10-10", "-300.00", "2026-10-10", null],
+      ["2026-10-17", "-300.00", "2026-10-17", null],
+      ["2026-10-24", "-300.00", "2026-10-24", null],
+      ["2026-10-31", "-300.00", "2026-10-31", null],
     ]);
+    // 2,000 − 120 (10/8) = 1,880; − 300 (10/10) = 1,580; − 300 (10/17) = 1,280.
     expect([balanceOn(sig, "2026-10-07"), balanceOn(sig, "2026-10-08"), balanceOn(sig, "2026-10-10"), balanceOn(sig, "2026-10-17")]).toEqual([
       "2000.00",
       "1880.00",
-      "1630.00",
-      "1380.00",
+      "1580.00",
+      "1280.00",
     ]);
-    expect(sig.hookAmountIgnored).toEqual([{ itemId: weeklySpendId, cadence: "weekly", storedAmount: "300.00" }]);
-    // (S2) Each occurrence's reserve and what it was sized from: the plan.
+    // (Stage 9) The stored amount is the reserve's size now (no plan): not "ignored".
+    // Pre-Stage-9 this was a banner (hookAmountIgnored) listing the $300; it is asserted as it stands.
+    expect(sig.hookAmountIgnored).toBeUndefined();
+    // (S2) Each occurrence's reserve and what it was sized from: the stored amount.
     // (F1) Sized from the first of last month (an unpaid week stays owed past
     // the 14-day drag floor), so 9/5 – 9/19 are listed too (nothing charged).
     expect(sig.hookReserves?.map((r) => [r.occurrenceDate, r.amount, r.basis])).toEqual([
-      ["2026-09-05", "0.00", "plan"],
-      ["2026-09-12", "0.00", "plan"],
-      ["2026-09-19", "0.00", "plan"],
-      ["2026-09-26", "0.00", "plan"],
-      ["2026-10-03", "120.00", "plan"],
-      ["2026-10-10", "250.00", "plan"],
-      ["2026-10-17", "250.00", "plan"],
-      ["2026-10-24", "250.00", "plan"],
-      ["2026-10-31", "250.00", "plan"],
+      ["2026-09-05", "0.00", "stored_amount"],
+      ["2026-09-12", "0.00", "stored_amount"],
+      ["2026-09-19", "0.00", "stored_amount"],
+      ["2026-09-26", "0.00", "stored_amount"],
+      ["2026-10-03", "120.00", "stored_amount"],
+      ["2026-10-10", "300.00", "stored_amount"],
+      ["2026-10-17", "300.00", "stored_amount"],
+      ["2026-10-24", "300.00", "stored_amount"],
+      ["2026-10-31", "300.00", "stored_amount"],
     ]);
     // A hook never enters the bill matcher.
     expect((sig.matches ?? []).filter((m) => m.planItemId === weeklySpendId)).toEqual([]);
   });
 
-  it("T2 a Chase debit tagged weekly shrinks this week's payoff by exactly its amount (250 → 220)", async () => {
-    await txn({ on: "2026-10-06", amount: "-30.00", desc: "SHELL OIL", account: CHASE, source: "plaid:chase", weekly: true });
+  it("T2 a Chase debit filed under the hook's category shrinks this week's payoff by exactly its amount (300 → 270)", async () => {
+    await txn({ on: "2026-10-06", amount: "-30.00", desc: "SHELL OIL", account: CHASE, source: "plaid:chase", cat: true });
     const sig = await signal();
     expect(sig.bankToday).toBe("1970.00");
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-220.00", "2026-10-10", null]);
-    // Cash and payoff together: the $30 is counted once.
-    expect(balanceOn(sig, "2026-10-10")).toBe("1630.00");
+    // Spent in Groceries 40 + 30 = 70 → 300 − 70 = 230 left; the card owes 40; 40 + 230 = 270.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-270.00", "2026-10-10", null]);
+    // Cash and payoff together: the $30 is counted once. 1,970 − 120 (10/8) − 270 = 1,580.
+    expect(balanceOn(sig, "2026-10-10")).toBe("1580.00");
   });
 
-  it("T3 a weekly-flagged card charge moves money from remaining to charges: the payoff stays 250", async () => {
-    await txn({ on: "2026-10-06", amount: "-25.00", desc: "QT FUEL", account: PLAT, source: "plaid:amex", weekly: true });
+  it("T3 a card charge filed under the category moves money from left to owed: the payoff stays 300", async () => {
+    await txn({ on: "2026-10-06", amount: "-25.00", desc: "QT FUEL", account: PLAT, source: "plaid:amex", cat: true });
     const sig = await signal();
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-250.00", "2026-10-10", null]);
+    // Owed 40 + 25 = 65; spent in Groceries 65 → left 235; 65 + 235 = 300.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
-  it("T4 an unplanned card charge sits on top of the allowance: 275", async () => {
+  it("T4 a card charge in ANOTHER category (the unplanned flag is ignored) is owed on top of the reserve: 325", async () => {
     await txn({ on: "2026-10-06", amount: "-25.00", desc: "HOME DEPOT", account: PLAT, source: "plaid:amex", unplanned: true });
     const sig = await signal();
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-275.00", "2026-10-10", null]);
+    // Owed 40 + 25 = 65; Groceries spent only 40 → left 260; 65 + 260 = 325.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-325.00", "2026-10-10", null]);
   });
 
-  it("T5 (reimbursable precedence, quantified) a reimbursable charge flagged weekly is owed to Amex but leaves the allowance: payoff 275, remaining this week 210 (before PR-B2: 250 and 185)", async () => {
-    await txn({ on: "2026-10-06", amount: "-25.00", desc: "URGENT CARE", account: PLAT, source: "plaid:amex", weekly: true, reimbursable: true });
+  it("T5 (Stage 9) the reimbursable flag no longer takes a charge out of the reserve: filed under the category it counts, payoff 300", async () => {
+    await txn({ on: "2026-10-06", amount: "-25.00", desc: "URGENT CARE", account: PLAT, source: "plaid:amex", weekly: true, reimbursable: true, cat: true });
     const sig = await signal();
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-275.00", "2026-10-10", null]);
-    const pos = await buildMoneyPosition(HH, TEST_USER);
-    expect(pos.remainingWeek).toBe("210.00");
+    // Owed 40 + 25 = 65; Groceries spent 65 → left 235; 65 + 235 = 300 (the flags change nothing).
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
-  it("T5b an UNFILED card charge is owed too (every coverage): it counts against the allowance AND in the charges — 250, never 200", async () => {
+  it("T5b an UNFILED card charge is owed to the card but is in no category, so it takes nothing off the reserve: 350", async () => {
     await txn({ on: "2026-10-06", amount: "-50.00", desc: "WALGREENS", account: PLAT, source: "plaid:amex" });
     const sig = await signal();
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-250.00", "2026-10-10", null]);
-    const pos = await buildMoneyPosition(HH, TEST_USER);
-    expect([pos.remainingWeek, pos.needsClassificationWeek]).toEqual(["160.00", "50.00"]);
+    // Owed 40 + 50 = 90; Groceries spent 40 → left 260; 90 + 260 = 350.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-350.00", "2026-10-10", null]);
   });
 
   it("T6 last week paid by an Amex payment of that amount: off the curve, listed as paid (never silent)", async () => {
     const paid = await txn({ on: "2026-10-06", amount: "-120.00", desc: "AMERICAN EXPRESS ACH PMT", account: CHASE, source: "plaid:chase" });
     const sig = await signal();
     expect(sig.bankToday).toBe("1880.00");
-    expect(hookEvents(sig)[0]).toEqual(["2026-10-10", "-250.00", "2026-10-10", null]);
+    expect(hookEvents(sig)[0]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
     expect(sig.overdueAssumedPaid?.find((p) => p.planKey === `${weeklySpendId}|2026-10-03`)).toMatchObject({
       txnId: paid,
       planAmount: "-120.00",
@@ -249,11 +267,12 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     expect(balanceOn(sig, "2026-10-08")).toBe("1880.00");
   });
 
-  it("T7b (round 2) an Amex payment covering MORE than owed (the statement in full) pays last week: off the curve, listed — (F5 round 2) and its other $30 pays this week's 10/5 purchase made before it: Saturday holds 10 still owed + 210 left = 220 (before: 250, the $30 counted twice)", async () => {
+  it("T7b (round 2) an Amex payment covering MORE than owed (the statement in full) pays last week: off the curve, listed — (F5 round 2) and its other $30 pays this week's 10/5 purchase made before it: Saturday holds 10 still owed + 260 left (300 − 40 spent) = 270 (before: the $30 counted twice)", async () => {
     const paid = await txn({ on: "2026-10-06", amount: "-150.00", desc: "AMERICAN EXPRESS ACH PMT", account: CHASE, source: "plaid:chase" });
     const sig = await signal();
     expect(sig.bankToday).toBe("1850.00");
-    expect(hookEvents(sig)[0]).toEqual(["2026-10-10", "-220.00", "2026-10-10", null]);
+    // Owed 40 − 30 paid = 10; Groceries spent 40 → left 260; 10 + 260 = 270.
+    expect(hookEvents(sig)[0]).toEqual(["2026-10-10", "-270.00", "2026-10-10", null]);
     expect(sig.overdueAssumedPaid?.find((p) => p.planKey === `${weeklySpendId}|2026-10-03`)).toMatchObject({
       txnId: paid,
       planAmount: "-120.00",
@@ -275,13 +294,17 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     const sig = await signal();
     expect(hookEvents(sig).slice(0, 2)).toEqual([
       ["2026-10-08", "-20.00", "2026-10-03", "overdue_remainder_assumed_unpaid"],
-      ["2026-10-10", "-250.00", "2026-10-10", null],
+      ["2026-10-10", "-300.00", "2026-10-10", null],
     ]);
   });
 
-  it("T9 (S2, one 'no plan' rule; F1) hooks, no allowance plan, a settings amount ($200): settings is NOT a plan — the open week keeps the stored $300 (40 charged + 260 left), a closed week owes its card purchases (before F1: the stored $300 for every closed week)", async () => {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, HH));
-    await setHooks({ weekly: { recurringItemId: weeklySpendId }, monthly: null }, { weeklyAllowanceAmount: "200" });
+  it("T9 (Stage 9) an allowance plan, a settings amount ($200) and a per-week override ($0) are NOT READ: the open week keeps the stored $300 (40 charged + 260 left), a closed week owes its card purchases", async () => {
+    // Plans and overrides that, before Stage 9, would have capped or zeroed the week.
+    await db.insert(allowancePlansTable).values({ householdId: HH, memberUserId: null, period: "weekly", amount: "250.00", effectiveFrom: "2026-05-01", source: "owner" });
+    await setHooks(
+      { weekly: { recurringItemId: weeklySpendId }, monthly: null },
+      { weeklyAllowanceAmount: "200", preferences: { everydayHooks: { weekly: { recurringItemId: weeklySpendId }, monthly: null }, weeklyAllowanceOverrides: { "2026-10-04": "0" } } },
+    );
     const sig = await signal();
     expect(hookEvents(sig).slice(0, 4)).toEqual([
       ["2026-10-08", "-120.00", "2026-10-03", "overdue_assumed_unpaid"],
@@ -290,9 +313,7 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
       ["2026-10-24", "-300.00", "2026-10-24", null],
     ]);
     expect(sig.hookAmountIgnored).toBeUndefined();
-    // The money position says the same: no cap.
-    expect((await buildMoneyPosition(HH, TEST_USER)).weekCap).toBeNull();
-    // ...and the reserve says what it is: the stored amount, no plan set.
+    // ...and the reserve says what it is: the stored amount.
     expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toEqual({
       hook: "weekly",
       recurringItemId: weeklySpendId,
@@ -313,28 +334,23 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     });
   });
 
-  it("T9c (S2) a $0 override for this week is no plan too — the position reads no cap, and the hook keeps the stored $300 (before S2: a $0 cap, payoff = charges 40)", async () => {
-    await setHooks({ weekly: { recurringItemId: weeklySpendId }, monthly: null }, { preferences: { everydayHooks: { weekly: { recurringItemId: weeklySpendId }, monthly: null }, weeklyAllowanceOverrides: { "2026-10-04": "0" } } });
+  it("T9d (Stage 9) the reserve is never raised: spending in the category beyond the stored amount leaves 0 held back, only the card's purchases are owed", async () => {
+    // Groceries spent: 40 (HEB) + 280 (checking) = 320 ≥ 300 → left max(0, 300 − 320) = 0.
+    await txn({ on: "2026-10-06", amount: "-280.00", desc: "COSTCO", account: CHASE, source: "plaid:chase", cat: true });
     const sig = await signal();
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
-    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "300.00", basis: "stored_amount" });
-    // Next week has the $250 plan again.
-    expect(hookEvents(sig)[2]).toEqual(["2026-10-17", "-250.00", "2026-10-17", null]);
-    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-17")).toMatchObject({ amount: "250.00", basis: "plan" });
-    expect((await buildMoneyPosition(HH, TEST_USER)).weekCap).toBeNull();
+    // Owed on the card 40 + 0 left = 40 (never 300 − 40, never more than owed).
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-40.00", "2026-10-10", null]);
+    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "40.00", allowanceLeft: "0.00", incurred: "40.00" });
+    // Later weeks are untouched: nothing spent there.
+    expect(hookEvents(sig)[2]).toEqual(["2026-10-17", "-300.00", "2026-10-17", null]);
   });
 
-  it("T9b (round 2; F1) hooks with NO allowance at all (no plan, settings $0): the open and later weeks keep the stored $300 — never $0 — and no banner; a closed week owes its card purchases (before F1: $300 for each of the two closed weeks)", async () => {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, HH));
+  it("T9e (Stage 9) the weekly/monthly tags on rows change nothing: the same charge tagged weekly, monthly or unplanned but filed outside the category leaves the reserve at 40 + 260", async () => {
+    await txn({ on: "2026-10-06", amount: "-25.00", desc: "A", account: PLAT, source: "plaid:amex", weekly: true });
+    await txn({ on: "2026-10-06", amount: "-35.00", desc: "B", account: PLAT, source: "plaid:amex", unplanned: true });
     const sig = await signal();
-    // The closed weeks owe what was charged and not paid: 9/26 nothing (off the curve), 10/3 the $120.
-    expect(hookEvents(sig).slice(0, 4)).toEqual([
-      ["2026-10-08", "-120.00", "2026-10-03", "overdue_assumed_unpaid"],
-      ["2026-10-10", "-300.00", "2026-10-10", null],
-      ["2026-10-17", "-300.00", "2026-10-17", null],
-      ["2026-10-24", "-300.00", "2026-10-24", null],
-    ]);
-    expect(sig.hookAmountIgnored).toBeUndefined();
+    // Owed 40 + 25 + 35 = 100; Groceries spent 40 → left 260; 100 + 260 = 360.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-360.00", "2026-10-10", null]);
   });
 
   it("T10 no hooks: the Weekly Spend bill is a plain bill — $300 on Saturdays, no payoff, no banner (no funding bill = no reserve event)", async () => {
@@ -360,22 +376,27 @@ describe("(F1) the kill switch — HOOK_OBLIGATIONS=off puts the pre-F1 card-ban
     delete process.env.HOOK_OBLIGATIONS;
   });
 
-  it("T1 off: the same curve as before F1 — sized from the drag floor, last week's $120 on Thu 10/8, this week 250", async () => {
+  it("T1 off: the pre-F1 curve with no plan to read (Stage 9) — sized from the drag floor, every period the flat stored $300: 9/26 and 10/3 both closed unpaid land Thu 10/8, this week 300", async () => {
     process.env.HOOK_OBLIGATIONS = "off";
     const sig = await signal();
-    expect(hookEvents(sig).slice(0, 2)).toEqual([
-      ["2026-10-08", "-120.00", "2026-10-03", "overdue_assumed_unpaid"],
-      ["2026-10-10", "-250.00", "2026-10-10", null],
+    // Drag floor = today − 14 = 9/23 → occurrences 9/26, 10/3 (closed, unpaid: 300 each, next business day 10/8) and 10/10 (open: the stored 300).
+    expect(hookEvents(sig).slice(0, 3)).toEqual([
+      ["2026-10-08", "-300.00", "2026-09-26", "overdue_assumed_unpaid"],
+      ["2026-10-08", "-300.00", "2026-10-03", "overdue_assumed_unpaid"],
+      ["2026-10-10", "-300.00", "2026-10-10", null],
     ]);
     expect(sig.hookReserves?.map((r) => r.occurrenceDate)[0]).toBe("2026-09-26");
   });
 
-  it("T7 off: an Amex payment of less than owed proves nothing, as before F1 (the whole $120 stays: 1,780 on 10/8)", async () => {
+  it("T7 off: an Amex payment of less than owed proves nothing, as before F1 (the two closed stored $300 stay: 2,000 − 100 − 600 = 1,300 on 10/8)", async () => {
     await txn({ on: "2026-10-06", amount: "-100.00", desc: "AMERICAN EXPRESS ACH PMT", account: CHASE, source: "plaid:chase" });
     process.env.HOOK_OBLIGATIONS = "off";
     const sig = await signal();
-    expect(hookEvents(sig)[0]).toEqual(["2026-10-08", "-120.00", "2026-10-03", "overdue_assumed_unpaid"]);
-    expect(balanceOn(sig, "2026-10-08")).toBe("1780.00");
+    expect(hookEvents(sig).slice(0, 2)).toEqual([
+      ["2026-10-08", "-300.00", "2026-09-26", "overdue_assumed_unpaid"],
+      ["2026-10-08", "-300.00", "2026-10-03", "overdue_assumed_unpaid"],
+    ]);
+    expect(balanceOn(sig, "2026-10-08")).toBe("1300.00");
   });
 });
 

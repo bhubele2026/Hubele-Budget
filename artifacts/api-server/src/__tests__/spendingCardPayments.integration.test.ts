@@ -243,9 +243,10 @@ describe("PR7 — a card payment is never spending twice", () => {
     await addTxn({ occurredOn: d, description: "ONLINE TRANSFER TO SAV ...8801", amount: "-200.00", categoryId: cat.misc });
 
     const f = await facts(NEXT_WEEK);
-    // 60 categorized + 25 uncategorized + 10 whose category is gone.
-    expect(f.householdSpend).toEqual({ total: 95, transactionCount: 3 });
-    expect(f.realSpend).toEqual({ total: 60, transactionCount: 1 });
+    // (Stage 9) 60 + 40 categorized (the Amex dinner's reimbursable flag is inert: ordinary spend)
+    // + 25 uncategorized + 10 whose category is gone = 135, four rows.
+    expect(f.householdSpend).toEqual({ total: 135, transactionCount: 4 });
+    expect(f.realSpend).toEqual({ total: 100, transactionCount: 2 });
     expect(f.uncategorized).toMatchObject({ total: 35, transactionCount: 2 });
     // A card payment tagged UN is still not a purchase.
     expect(f.unplanned).toMatchObject({ total: 25, transactionCount: 1 });
@@ -255,12 +256,12 @@ describe("PR7 — a card payment is never spending twice", () => {
       reimbursementTotal: 0,
       ignoreTotal: 0,
       cardPayments: 375,
-      reimbursable: 40,
+      reimbursable: 0,
       replacedPending: 0,
       // (F6 round 3) Nothing here is an expired hold.
       expiredHolds: 0,
     });
-    // Reconciles: 95 + 200 + 375 + 40 = 710, every dollar that left.
+    // Reconciles: 135 + 200 + 375 + 0 = 710, every dollar that left.
     const e = f.excluded;
     expect(
       f.householdSpend.total + e.transfersTotal + e.debtPaymentsTotal + e.reimbursementTotal +

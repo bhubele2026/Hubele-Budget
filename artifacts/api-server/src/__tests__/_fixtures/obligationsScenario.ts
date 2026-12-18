@@ -15,9 +15,11 @@
 // Plans
 //   Weekly Spend — the weekly everyday hook, stored $450 on Saturdays.
 //   Paycheck +2,000 every other Friday from 10/23.
-//   No allowance plan (the household's live state); the tests add one.
+//   No allowance plan, and none is read any more (Stage 9). Weekly Spend is
+//   filed under the "Groceries" category; the rows marked "w" are filed there
+//   (the old Weekly tag is retired, and a row's tag changes nothing).
 //
-// Rows (card purchases negative; "w" = filed to the weekly allowance)
+// Rows (card purchases negative; "w" = filed under Groceries, the hook's category)
 //   wk 9/13–9/19   Plat 9/15 CORNER MARKET −80 w
 //   wk 9/20–9/26   Plat 9/22 CORNER MARKET −90 w · Gold 9/23 SHELL OIL −30 w
 //   wk 9/27–10/3   Plat 9/29 HARDWARE DEPOT −150 (unfiled) · Plat 10/2 HARDWARE
@@ -44,18 +46,18 @@
 //   occ 10/10  own 240 (Gold 40, Plat 200)  ← nothing left              → 240 unpaid
 //   The latest due occurrence (10/10) carries 10/3's 50: 240 + 50 = 290, on
 //   the next business day (Thu 10/15). Blue's purchases are in none of them.
-//   occ 10/17  own 120 (Gold 20, Plat 100); spent this week (weekly pool) =
-//              60 + 40 + 20 + 35 + 25 = 180.
-//     no plan    120 + max(0, 450 − 120) = 450
-//     plan $300  120 + max(0, 300 − 180) = 240
-//     plan $150  120 + max(0, 150 − 180) = 120  (before F1: 20 — Platinum lost)
-//   later weeks: 450 (no plan) / the plan.
+//   occ 10/17  own 120 (Gold 20, Plat 100); spent this week IN GROCERIES =
+//              60 (Plat 10/12) + 20 (Gold 10/13) + 35 (Blue 10/12) + 25
+//              (Checking 10/13) = 140 (the unfiled TARGET 40 is in no category).
+//              Stage 9: 120 + max(0, 450 − 140) = 120 + 310 = 430.
+//   later weeks: the stored 450 (nothing spent yet).
 
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import {
   db,
   allowancePlansTable,
+  budgetCategoriesTable,
   debtsTable,
   forecastResolutionsTable,
   forecastSettingsTable,
@@ -88,6 +90,7 @@ type Row = {
   desc: string;
   amt: string;
   acct: "checking" | "platinum" | "gold" | "blue";
+  /** Filed under the hook's category (Groceries). */
   weekly?: boolean;
   pending?: boolean;
   debt?: "platinum" | "blue";
@@ -155,10 +158,14 @@ export async function seedObligationsHousehold(ownerUserId: string, opts: { rows
     bankSnapshotAccountId: internal(ext.checking),
     bankSnapshotMask: "4417",
   });
+  const [groc] = await db
+    .insert(budgetCategoriesTable)
+    .values({ ...base, name: "Groceries", kind: "expense", sourceKind: "manual" })
+    .returning();
   const [ws, pay] = await db
     .insert(recurringItemsTable)
     .values([
-      { ...base, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-17", active: "true", createdAt: new Date("2026-08-01T12:00:00-05:00") },
+      { ...base, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-17", active: "true", categoryId: groc!.id, createdAt: new Date("2026-08-01T12:00:00-05:00") },
       { ...base, name: "Paycheck", kind: "income", amount: "2000", frequency: "biweekly", anchorDate: "2026-10-23", active: "true", createdAt: new Date("2026-10-14T09:00:00-05:00") },
     ])
     .returning();
@@ -185,7 +192,7 @@ export async function seedObligationsHousehold(ownerUserId: string, opts: { rows
         plaidTransactionId: `obl-${tag}-${i}`,
         pending: r.pending ?? false,
         forecastFlag: r.acct === "checking",
-        weeklyAllowance: r.weekly ?? false,
+        categoryId: r.weekly ? groc!.id : null,
         debtId: r.debt ? debtId[r.debt] : null,
         createdAt: createdAtStartOfHouseholdDay(r.on),
       })),
@@ -211,6 +218,7 @@ export async function cleanupObligationsHouseholds(owners: string[], householdId
   await db.delete(transactionsTable).where(inArray(transactionsTable.userId, owners));
   await db.delete(debtsTable).where(inArray(debtsTable.userId, owners));
   await db.delete(recurringItemsTable).where(inArray(recurringItemsTable.userId, owners));
+  await db.delete(budgetCategoriesTable).where(inArray(budgetCategoriesTable.userId, owners));
   await db.delete(forecastSettingsTable).where(inArray(forecastSettingsTable.userId, owners));
   await db.delete(settingsTable).where(inArray(settingsTable.userId, owners));
   await db.delete(plaidAccountsTable).where(inArray(plaidAccountsTable.userId, owners));

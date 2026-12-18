@@ -20,8 +20,12 @@
 //   Amex Blue Cash ••7102 — monthly; an ACTIVE debt (minimum 45.00, due the
 //     4th) → on the DEBT PLAN.
 // Plans
-//   Weekly Spend — the weekly hook, stored $300 on Saturdays, NO weekly plan.
-//   Monthly Spend — the monthly hook, stored $250 on the 1st; monthly plan $400.
+//   Weekly Spend — the weekly hook, stored $300 on Saturdays, filed under the
+//     "Everyday" category (Stage 9: no plan and no cap exist any more); every
+//     Platinum purchase and refund (keys p*, r1) is filed under "Everyday" too,
+//     so each week's category spend = its Platinum purchases − refunds = its own.
+//   Monthly Spend — the monthly hook, stored $250 on the 1st, no category of its
+//     own (nothing counts against it: an open month holds the whole 250).
 //   Paycheck +1,800 every other Friday from 10/23.
 //   "Amex" — a one-time bill, 1,000.00 on 8/26 (before the plan window).
 //
@@ -58,7 +62,7 @@
 //   unpaid: 10/10 260 − 50 = 210 → −210 Thu 10/15 (the rest after its evidence).
 //   Blue: the 9/22 −300 (Blue's ledger, credit 9/23) pays 9/4 (late) and 10/4
 //   (its statement closed 9/14, the cautious close, due − 20 days).
-//   10/17: 90 + (300 − 90) = 300.
+//   10/17: 90 + (300 − 90 spent in Everyday) = 300.
 // With Platinum's live balance (`platinumBalance`): the card's own figure caps
 // what the forecast holds for it (carried + this week), less the pending 10/13
 // −30 the card has not received yet; the cut comes off the oldest week first.
@@ -91,7 +95,7 @@ type Row = {
   amt: string;
   acct: Acct;
   pending?: boolean;
-  category?: "buffer" | "ignore";
+  category?: "buffer" | "ignore" | "everyday";
   pfc?: string;
   /** (F5 round 3) When H2 stored the row; default: the start of its household day. */
   createdAt?: Date;
@@ -234,7 +238,6 @@ export async function seedMissedHousehold(
     ...base,
     preferences: { everydayHooks: { weekly: { recurringItemId: ws!.id }, monthly: { recurringItemId: ms!.id } } },
   });
-  await db.insert(allowancePlansTable).values({ householdId, memberUserId: null, period: "monthly", amount: "400.00", effectiveFrom: "2026-08-01", source: "owner" });
   const [platDebt, blueDebt] = await db
     .insert(debtsTable)
     .values([
@@ -242,13 +245,19 @@ export async function seedMissedHousehold(
       { ...base, name: "Amex Blue Cash", balance: "2600.00", originalBalance: "4000.00", apr: "0.2299", minPayment: "45.00", payment: "45.00", type: "credit_card", status: "active", sortOrder: 1, dueDay: 4, plaidAccountId: internal(ext.blue), createdAt: created },
     ])
     .returning();
-  const [buffer, ignore] = await db
+  const [buffer, ignore, everyday] = await db
     .insert(budgetCategoriesTable)
     .values([
       { ...base, name: `Buffer ${tag}`, kind: "expense" },
       { ...base, name: `Ignore ${tag}`, kind: "expense", excludeFromBudget: true },
+      { ...base, name: `Everyday ${tag}`, kind: "expense" },
     ])
     .returning();
+  // Weekly Spend's own category (set after the item exists, which is read before the categories).
+  await db.update(recurringItemsTable).set({ categoryId: everyday!.id }).where(eq(recurringItemsTable.id, ws!.id));
+  /** Platinum's purchases and refunds (p*, r1) are Everyday's spending, unless a row says otherwise. */
+  const categoryOf = (r: Row): string | null =>
+    r.category === "buffer" ? buffer!.id : r.category === "ignore" ? ignore!.id : r.category === "everyday" || (r.category === undefined && r.acct === "platinum" && /^(p\d+(pending)?|r1)$/.test(r.key)) ? everyday!.id : null;
   const rows = [...MISSED_ROWS.filter(opts.rows ?? (() => true)), ...(opts.extra ?? [])];
   const out = await db
     .insert(transactionsTable)
@@ -263,7 +272,7 @@ export async function seedMissedHousehold(
         plaidTransactionId: `mis-${tag}-${i}`,
         pending: r.pending ?? false,
         forecastFlag: r.acct === "checking",
-        categoryId: r.category === "buffer" ? buffer!.id : r.category === "ignore" ? ignore!.id : null,
+        categoryId: categoryOf(r),
         pfcDetailed: r.pfc ?? null,
         debtId: r.tag === "platinum" ? platDebt!.id : r.tag === "blue" ? blueDebt!.id : null,
         createdAt: r.createdAt ?? createdAtStartOfHouseholdDay(r.on),

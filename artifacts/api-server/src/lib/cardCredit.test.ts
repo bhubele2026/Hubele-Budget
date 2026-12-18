@@ -57,8 +57,8 @@ describe("classifyCardCredit — one bucket per card row", () => {
     expect(classifyCardCredit(tx(), ctx, OWED)).toBe("purchase");
     expect(classifyCardCredit(tx({ categoryId: "groceries" }), ctx, OWED)).toBe("purchase");
     expect(classifyCardCredit(tx({ reimbursable: true }), ctx, OWED)).toBe("purchase");
-    // Without the option, rule 7 drops a reimbursable charge: not a purchase.
-    expect(classifyCardCredit(tx({ reimbursable: true }), ctx)).toBe("other_charge");
+    // Stage 9: rule 7 is retired, so the option no longer matters: still a purchase.
+    expect(classifyCardCredit(tx({ reimbursable: true }), ctx)).toBe("purchase");
     // The workbook stores a charge positive.
     expect(classifyCardCredit(tx({ source: "amex", amount: "40.00" }), ctx, OWED)).toBe("purchase");
   });
@@ -74,9 +74,9 @@ describe("classifyCardCredit — one bucket per card row", () => {
     expect(classifyCardCredit(tx({ amount: "15.00" }), ctx, OWED)).toBe("refund");
     expect(classifyCardCredit(tx({ amount: "15.00", description: "KROGER #442 REFUND" }), ctx, OWED)).toBe("refund");
     expect(classifyCardCredit(tx({ source: "amex", amount: "-15.00" }), ctx, OWED)).toBe("refund");
-    // A reimbursable credit nets the card only with the payoff's option.
+    // Stage 9: a reimbursable credit is a refund with or without the payoff's option.
     expect(classifyCardCredit(tx({ amount: "15.00", reimbursable: true }), ctx, OWED)).toBe("refund");
-    expect(classifyCardCredit(tx({ amount: "15.00", reimbursable: true }), ctx)).toBe("other_credit");
+    expect(classifyCardCredit(tx({ amount: "15.00", reimbursable: true }), ctx)).toBe("refund");
   });
 
   it("a payment to the card is a payment, never a refund", () => {

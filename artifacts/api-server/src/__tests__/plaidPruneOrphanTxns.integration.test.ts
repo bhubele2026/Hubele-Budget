@@ -160,7 +160,7 @@ describe("pruneOrphanPlaidTransactionsForHousehold", () => {
     expect(await pruneOrphanPlaidTransactionsForHousehold(HH)).toBe(0);
   });
 
-  it("never prunes a touched (categorized / allowance-flagged) orphan — protects user work across resync & reconnect", async () => {
+  it("never prunes a touched (categorized / worked) orphan; a retired tag alone no longer protects a row — protects user work across resync & reconnect", async () => {
     // Pristine orphan (account row gone, no user data) → should be pruned.
     const pristine = await insertPlaidTxn({
       user: TEST_USER,
@@ -169,8 +169,9 @@ describe("pruneOrphanPlaidTransactionsForHousehold", () => {
       plaidTransactionId: `prist-${randomUUID().slice(0, 8)}`,
     });
 
-    // Same "account deleted" condition, but the user flagged it Unplanned —
-    // this is the Amex ··1009 reconnect case. It must SURVIVE the prune.
+    // Same "account deleted" condition, but a person worked it (Stage 9: `worked`,
+    // the backfilled stand-in for the old Unplanned tag) — the Amex ··1009
+    // reconnect case. It must SURVIVE the prune.
     const [flagged] = await db
       .insert(transactionsTable)
       .values({
@@ -182,12 +183,28 @@ describe("pruneOrphanPlaidTransactionsForHousehold", () => {
         source: "plaid:amex",
         plaidTransactionId: `flag-${randomUUID().slice(0, 8)}`,
         plaidAccountId: `acct-gone-${randomUUID().slice(0, 8)}`,
+        worked: true,
+      })
+      .returning({ id: transactionsTable.id });
+
+    // A row carrying only a retired tag is inert: it is as pristine as the first.
+    const [tagOnly] = await db
+      .insert(transactionsTable)
+      .values({
+        userId: TEST_USER,
+        householdId: HH,
+        occurredOn: "2026-06-12",
+        description: "Tag only",
+        amount: "-20.00",
+        source: "plaid:amex",
+        plaidTransactionId: `tag-${randomUUID().slice(0, 8)}`,
+        plaidAccountId: `acct-gone-${randomUUID().slice(0, 8)}`,
         unplannedAllowance: true,
       })
       .returning({ id: transactionsTable.id });
 
     const pruned = await pruneOrphanPlaidTransactionsForHousehold(HH);
-    expect(pruned).toBe(1); // only the pristine orphan, never the flagged one
+    expect(pruned).toBe(2); // the pristine orphan + the tag-only one; never the worked one
 
     const stillThere = async (id: string): Promise<boolean> => {
       const [r] = await db
@@ -198,6 +215,7 @@ describe("pruneOrphanPlaidTransactionsForHousehold", () => {
       return !!r;
     };
     expect(await stillThere(pristine)).toBe(false);
+    expect(await stillThere(tagOnly!.id)).toBe(false);
     expect(await stillThere(flagged!.id)).toBe(true);
   });
 

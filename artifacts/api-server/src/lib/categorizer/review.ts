@@ -270,7 +270,6 @@ export interface DirectionRowPatch {
   isTransfer?: boolean;
   debtId?: string | null;
   isExternalCardPayment?: boolean;
-  reimbursable?: boolean;
 }
 
 /** (Q2) The fields of a request body the direction rule reads (absent keys stay absent). */
@@ -283,7 +282,6 @@ export function directionPatchOf(body: Record<string, unknown>): DirectionRowPat
   if (has("isTransfer")) out.isTransfer = body.isTransfer === true;
   if (has("debtId")) out.debtId = (body.debtId as string | null) ?? null;
   if (has("isExternalCardPayment")) out.isExternalCardPayment = body.isExternalCardPayment === true;
-  if (has("reimbursable")) out.reimbursable = body.reimbursable === true;
   return out;
 }
 

@@ -8,10 +8,12 @@
 //
 // Synthetic only (`_fixtures/missedAnswersScenario.ts`, answered household —
 // every name, amount and number is made up). Clock Thu 10/15 15:00 Central.
-// Platinum ••7101 weekly, paid in full, a weekly plan of 450; the payments after
+// Platinum ••7101 weekly, paid in full, Weekly Spend stored 300 and filed under
+// the "Everyday" category that holds every Platinum purchase (Stage 9: no plan
+// or cap is read); the payments after
 // the 9/22 statement payment never happened, so 9/26 owes 140, 10/3 180 and
 // 10/10 260 (580, carried to Fri 10/16); this week's 90 is pending (Sat 10/17:
-// 90 + 360 left). Checking ••6120 read at 2,400.00 — either Sun 10/11 (after the
+// 90 + 210 left of the stored 300; every lowest point is the old figure + 150). Checking ••6120 read at 2,400.00 — either Sun 10/11 (after the
 // rows below: "fresh") or Thu 10/01 (before them: "old").
 //
 // Each case runs with the rule's kill switch too (`EXPIRED_HOLDS_RULE=off` =
@@ -38,7 +40,7 @@ vi.mock("../middlewares/requireAuth", () => ({
     next();
   },
 }));
-import { db, allowancePlansTable, forecastResolutionsTable, forecastSettingsTable, recurringItemsTable } from "@workspace/db";
+import { db, forecastResolutionsTable, forecastSettingsTable, recurringItemsTable } from "@workspace/db";
 import { computeCashSignalDetailed, type CashSignal } from "../lib/cashSignal";
 import { buildBillsSummary } from "../lib/billsSummary";
 import { loadConfirmedPayments } from "../lib/debtPlan";
@@ -67,7 +69,6 @@ async function household(read: Read, extra: MissedRow[] = []): Promise<MissedHou
     extra: [...thisWeek, ...extra],
     platinumBalance: { balance: "580.00", at: new Date("2026-10-14T15:11:00-05:00") },
   });
-  await db.insert(allowancePlansTable).values({ householdId: h.householdId, memberUserId: null, period: "weekly", amount: "450.00", effectiveFrom: "2026-08-01", source: "owner" });
   if (read === "old") {
     await db
       .update(forecastSettingsTable)
@@ -125,10 +126,10 @@ afterAll(async () => {
 describe("⭐ F6 round 4 · a 'matched' answer whose row is an expired hold names no row", () => {
   // The control: no hold, Weekly Spend 10/3 unanswered (unpaid) — what a payment
   // that failed should read like.
-  const CONTROL = { weekly: ["2026-10-16 -580.00", "2026-10-17 -450.00"], held: 670, lowest: "1370.00" };
+  const CONTROL = { weekly: ["2026-10-16 -580.00", "2026-10-17 -300.00"], held: 670, lowest: "1520.00" };
 
   for (const read of ["fresh", "old"] as const) {
-    it(`⭐ a payment that FAILED (pending 10/03 −180, never posted), answered 'matched' on Weekly Spend 10/03 — ${read} read: the week drags again, like the control (Fri −580, lowest 1,370)`, async () => {
+    it(`⭐ a payment that FAILED (pending 10/03 −180, never posted), answered 'matched' on Weekly Spend 10/03 — ${read} read: the week drags again, like the control (Fri −580, lowest 1,520)`, async () => {
       const h = await household(read, [FAILED_PMT]);
       await answerWeek(h, "2026-10-03", "pmtHold");
       expect(figures(await signal(h), h)).toEqual({ bank: "2400.00", other: [], ...CONTROL });
@@ -136,8 +137,8 @@ describe("⭐ F6 round 4 · a 'matched' answer whose row is an expired hold name
       // On the old read the hold's own cash-out (−180 after it) hid the error.
       expect(figures(await base(() => signal(h)), h)).toEqual({
         bank: read === "fresh" ? "2400.00" : "2220.00",
-        lowest: read === "fresh" ? "1550.00" : "1370.00",
-        weekly: ["2026-10-16 -400.00", "2026-10-17 -450.00"],
+        lowest: read === "fresh" ? "1700.00" : "1520.00",
+        weekly: ["2026-10-16 -400.00", "2026-10-17 -300.00"],
         held: 490,
         other: [],
       });
@@ -153,16 +154,16 @@ describe("⭐ F6 round 4 · a 'matched' answer whose row is an expired hold name
       expect(sig).toEqual(figures(await signal(ref), ref));
       expect(sig).toEqual({
         bank: read === "fresh" ? "2400.00" : "2220.00",
-        lowest: read === "fresh" ? "1550.00" : "1370.00",
-        weekly: ["2026-10-16 -400.00", "2026-10-17 -450.00"],
+        lowest: read === "fresh" ? "1700.00" : "1520.00",
+        weekly: ["2026-10-16 -400.00", "2026-10-17 -300.00"],
         held: 490,
         other: [],
       });
       // The base: the pending copy's answer AND the posted payment both paid — 180 twice (Fri −220).
       expect(figures(await base(() => signal(h)), h)).toEqual({
         bank: read === "fresh" ? "2400.00" : "2040.00",
-        lowest: read === "fresh" ? "1730.00" : "1370.00",
-        weekly: ["2026-10-16 -220.00", "2026-10-17 -450.00"],
+        lowest: read === "fresh" ? "1880.00" : "1520.00",
+        weekly: ["2026-10-16 -220.00", "2026-10-17 -300.00"],
         held: 310,
         other: [],
       });
@@ -175,11 +176,11 @@ describe("⭐ F6 round 4 · a 'matched' answer whose row is an expired hold name
         .values({ userId: h.ownerUserId, householdId: h.householdId, name: "City Power", kind: "bill", amount: "120", frequency: "onetime", anchorDate: "2026-10-02", active: "true", createdAt: new Date("2026-08-01T12:00:00-05:00") })
         .returning();
       await db.insert(forecastResolutionsTable).values({ userId: h.ownerUserId, householdId: h.householdId, recurringItemId: bill!.id, occurrenceDate: "2026-10-02", status: "matched", matchedTxnId: h.txn.billHold! });
-      expect(figures(await signal(h), h, [bill!.id])).toEqual({ bank: "2400.00", lowest: "1250.00", ...{ weekly: CONTROL.weekly, held: CONTROL.held }, other: ["2026-10-16 -120.00"] });
+      expect(figures(await signal(h), h, [bill!.id])).toEqual({ bank: "2400.00", lowest: "1400.00", ...{ weekly: CONTROL.weekly, held: CONTROL.held }, other: ["2026-10-16 -120.00"] });
       // The base: the answer settled the bill. On the old read the hold's cash-out made it right by accident.
       expect(figures(await base(() => signal(h)), h, [bill!.id])).toEqual({
         bank: read === "fresh" ? "2400.00" : "2280.00",
-        lowest: read === "fresh" ? "1370.00" : "1250.00",
+        lowest: read === "fresh" ? "1520.00" : "1400.00",
         weekly: CONTROL.weekly,
         held: CONTROL.held,
         other: [],
@@ -232,10 +233,10 @@ describe("⭐ F6 round 5 · an answer on an expired row counts on its posted twi
     [...(await buildBillsSummary(h.householdId, h.ownerUserId, "2026-10-01")).bills].find((r) => r.item.id === billId)?.actualAmount;
 
   for (const [read, lowest, baseLowest, bank] of [
-    ["fresh", "1370.00", "1370.00", "2400.00"],
-    ["old", "1250.00", "1130.00", "2280.00"],
+    ["fresh", "1520.00", "1520.00", "2400.00"],
+    ["old", "1400.00", "1280.00", "2280.00"],
   ] as const) {
-    it(`⭐ a one-time bill answered on its pending copy, posted 10/03 as "CPWR UTIL WEB PMT" — ${read} read: lowest ${lowest} = the control (round 4: 1,250 fresh / 1,130 old); Bills paid 120.00`, async () => {
+    it(`⭐ a one-time bill answered on its pending copy, posted 10/03 as "CPWR UTIL WEB PMT" — ${read} read: lowest ${lowest} = the control (round 4, before Stage 9's +150: 1,250 fresh / 1,130 old); Bills paid 120.00`, async () => {
       const h = await household(read, [BILL_HOLD, BILL_POSTED]);
       const billId = await oneTimeBill(h, "billHold");
       const ref = await household(read, [BILL_POSTED]);
@@ -322,10 +323,10 @@ describe("⭐ F6 round 6 · a posted twin is one sure pair, one map for every re
   const twinsOf = async (h: MissedHousehold) => [...(await loadAnswerTwins(h.householdId)).twinOf.entries()].map(([k, v]) => [k, v.id]);
 
   for (const [read, lowest] of [
-    ["fresh", "1250.00"],
-    ["old", "1120.00"],
+    ["fresh", "1400.00"],
+    ["old", "1270.00"],
   ] as const) {
-    it(`⭐ finding 2: a FAILED City Power payment (−120 pending 10/02) and an unrelated HOME CENTER −130 (10/05) — ${read} read: the truth control (lowest ${lowest}); Bills paid 0.00 (round 5: 1,370 / 1,240, "paid 130.00")`, async () => {
+    it(`⭐ finding 2: a FAILED City Power payment (−120 pending 10/02) and an unrelated HOME CENTER −130 (10/05) — ${read} read: the truth control (lowest ${lowest}); Bills paid 0.00 (round 5, before Stage 9's +150: 1,370 / 1,240, "paid 130.00")`, async () => {
       const bill: MissedRow = { key: "powerHold", on: "2026-10-02", desc: "CITY POWER AUTOPAY", amt: "-120.00", acct: "checking", pending: true };
       const h = await household(read, [bill, HOME_CENTER]);
       const power = await monthlyBill(h, "City Power", "120", 2);
@@ -484,12 +485,12 @@ describe("⭐ F6 round 6 · a posted twin is one sure pair, one map for every re
       }
     }
 
-    it("⭐ after a Bills, a Forecast and a bill-list load the bill is still active and drags −120 on Fri 10/16 (lowest 1,250; round 4/5: archived, 1,370)", async () => {
+    it("⭐ after a Bills, a Forecast and a bill-list load the bill is still active and drags −120 on Fri 10/16 (lowest 1,400; round 4/5: archived, 1,520)", async () => {
       const h = await household("fresh", [POWER_HOLD]);
       const bill = await oneTime(h);
       await loadPages(h);
       expect(await activeOf(bill)).toBe("true");
-      expect(figures(await signal(h), h, [bill])).toMatchObject({ lowest: "1250.00", other: ["2026-10-16 -120.00"] });
+      expect(figures(await signal(h), h, [bill])).toMatchObject({ lowest: "1400.00", other: ["2026-10-16 -120.00"] });
     });
 
     it("loaded the day after the bill (its payment 1 day old, still pending) the bill waits; once the payment expired it drags", async () => {
@@ -529,6 +530,7 @@ describe("⭐ F6 round 6 · a posted twin is one sure pair, one map for every re
   // twin: the paid week dragged −150 again and Bills read the failed week paid.
   // Now it is left to the evidence path, which pays the week it belongs to: the
   // answer reads exactly as no answer (the control) — round 4's figures.
+  //   (Stage 9: every figure below is 150 higher now — Sat 10/17 holds 300, not 450.)
   //   W1 (Wed 9/30 failed · 10/07 · 10/14 posted), lowest fresh / old:
   //     base 1,070 / 920 (Bills Sept "paid 150") · r4 1,070 / 920 · r6 920 / 770
   //     (an extra −150 on Fri 10/16, Bills Sept "paid 150") · now 1,070 / 920, Sept 0.00.
@@ -562,8 +564,8 @@ describe("⭐ F6 round 6 · a posted twin is one sure pair, one map for every re
     };
 
     for (const [label, anchor, failed, posted, later, fresh, old] of [
-      ["W1 (Wed 9/30 · 10/07 · 10/14)", "2026-09-02", "2026-09-30", "2026-10-07", "2026-10-14", { bank: "2250.00", lowest: "1070.00" }, { bank: "2100.00", lowest: "920.00" }],
-      ["W2 (Fri 10/02 · 10/09)", "2026-09-04", "2026-10-02", "2026-10-09", null, { bank: "2400.00", lowest: "1070.00" }, { bank: "2250.00", lowest: "920.00" }],
+      ["W1 (Wed 9/30 · 10/07 · 10/14)", "2026-09-02", "2026-09-30", "2026-10-07", "2026-10-14", { bank: "2250.00", lowest: "1220.00" }, { bank: "2100.00", lowest: "1070.00" }],
+      ["W2 (Fri 10/02 · 10/09)", "2026-09-04", "2026-10-02", "2026-10-09", null, { bank: "2400.00", lowest: "1220.00" }, { bank: "2250.00", lowest: "1070.00" }],
     ] as const) {
       for (const read of ["fresh", "old"] as const) {
         it(`⭐ ${label} ${read} read: the answer on the failed payment reads as no answer (lowest ${(read === "fresh" ? fresh : old).lowest}); Bills pays nothing; no twin`, async () => {

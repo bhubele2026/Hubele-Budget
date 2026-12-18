@@ -6,16 +6,16 @@
 //
 // The household: Wed 2026-10-07 12:00 CT. Chase checking, snapshot $2,000.00
 // read Sun 10/4 08:00 CT — BEFORE the card payment. Amex Platinum. "Weekly
-// Spend", stored at $450 every Saturday, is the weekly everyday hook; the
-// weekly allowance plan is $250.
+// Spend", stored at $450 every Saturday and filed under Groceries, is the weekly
+// everyday hook (Stage 9: the $250 allowance plan is not read by it).
 //   last week (9/27–10/3): TARGET −120.00 on the card (filed, weekly);
 //   this week (10/4–10/10): KROGER −40.00 (filed, weekly) and WALGREENS −25.00
 //     (UNFILED) on the card;
 //   10/6 on checking: AMERICAN EXPRESS ACH PMT −120.00 (after the snapshot) —
 //     last week's payoff, paid.
 // Hand-worked: bank today 2,000 − 120 = 1,880.00. This week's charges (every
-// coverage) 40 + 25 = 65; spent from the allowance 65; left 185; Saturday
-// 10/10 payoff 65 + 185 = 250.00; each later Saturday 250.00. Last week's 120
+// coverage) 40 + 25 = 65; spent in Groceries 40; held back 450 − 40 = 410; Saturday
+// 10/10 payoff 65 + 410 = 475.00; each later Saturday 450.00. Last week's 120
 // is paid on evidence and off the curve.
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
@@ -182,7 +182,7 @@ async function seed(payment: string | null = "-120.00"): Promise<void> {
   groceriesId = cat!.id;
   const [ws] = await db
     .insert(recurringItemsTable)
-    .values({ userId: TEST_USER, householdId: hh, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-10", active: "true" })
+    .values({ userId: TEST_USER, householdId: hh, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-10", active: "true", categoryId: groceriesId })
     .returning();
   weeklySpendId = ws!.id;
   await db.insert(allowancePlansTable).values({ householdId: hh, memberUserId: null, period: "weekly", amount: "250.00", effectiveFrom: "2026-05-01", source: "owner" });
@@ -234,7 +234,7 @@ describe("(WP8) case 1 — the card payment counts once, the card purchase never
 });
 
 describe("(WP8) case 2 — the curve names plans, one hook per Saturday, and this Saturday is the week's charges plus what is left", () => {
-  it("no event names a purchase or a payment; exactly one hook event per Saturday; this week's = combinedWeekCharges + max(0, cap − spent)", async () => {
+  it("no event names a purchase or a payment; exactly one hook event per Saturday; this week's = combinedWeekCharges + max(0, stored − category spent)", async () => {
     const sig = await signal();
     for (const e of sig.events) {
       expect(e.label, JSON.stringify(e)).not.toMatch(/KROGER|WALGREENS|TARGET|AMERICAN EXPRESS ACH/i);
@@ -257,13 +257,18 @@ describe("(WP8) case 2 — the curve names plans, one hook per Saturday, and thi
     expect(payoff.cards.find((c) => c.accountId === PLAT)).toMatchObject({ weekCharges: 65, chargeCount: 2 });
     expect(position.remainingWeek).toBe("185.00");
     const thisSaturday = hookEvents(sig).find((e) => e.date === "2026-10-10")!;
-    const expected = cents(payoff.combinedWeekCharges) + Math.max(0, cents(position.remainingWeek!));
+    // (Stage 9) No plan, no cap: the item is filed under Groceries (stored 450.00). This week's Groceries
+    // spending = KROGER 40.00 (WALGREENS 25.00 is unfiled: not in the category), so held back
+    // = max(0, 450 − 40) = 410.00 and this Saturday = the card's 65.00 charges + 410.00 = 475.00.
+    // (The allowance plan's 250.00 / remaining 185.00 on the money position is not read by the hook.)
+    const expected = cents(payoff.combinedWeekCharges) + Math.max(0, 45000 - 4000);
+    expect(expected).toBe(47500);
     expect(cents(thisSaturday.amount)).toBe(-expected);
-    expect(thisSaturday.amount).toBe("-250.00");
-    // Every later Saturday: nothing charged yet, the whole allowance left.
-    expect(hookEvents(sig).filter((e) => e.date > "2026-10-10").map((e) => e.amount)).toEqual(["-250.00", "-250.00", "-250.00"]);
-    // The plan the curve ignores, said so.
-    expect(sig.hookAmountIgnored).toEqual([{ itemId: weeklySpendId, cadence: "weekly", storedAmount: "450.00" }]);
+    expect(thisSaturday.amount).toBe("-475.00");
+    // Every later Saturday: nothing spent yet in the category, the whole stored 450.00 held back.
+    expect(hookEvents(sig).filter((e) => e.date > "2026-10-10").map((e) => e.amount)).toEqual(["-450.00", "-450.00", "-450.00"]);
+    // The stored amount is no longer ignored, so nothing is said to be.
+    expect(sig.hookAmountIgnored).toBeUndefined();
   });
 });
 

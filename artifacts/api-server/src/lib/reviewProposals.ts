@@ -267,7 +267,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
   const evCtx = evidenceContextOf(moneyCtx, suggestions);
   const classified: Classified[] = rows.map((row) => ({
     row,
-    evidence: rowEvidenceOf(row, classifyMovement(row, moneyCtx, { explain: true }), evCtx),
+    evidence: rowEvidenceOf(row, classifyMovement(row, moneyCtx, { explain: true, tagFree: true }), evCtx),
   }));
 
   const catName = new Map(cats.map((c) => [c.id, c.name] as const));
@@ -424,7 +424,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
     if (namesPersonToPersonRail(row.description)) continue;
     const cat = row.categoryId ? moneyCtx.categoriesById.get(row.categoryId) : undefined;
     if (!cat || cat.kind !== "expense" || moneyCtx.filingCtx.uncategorizedIds.has(row.categoryId!)) continue;
-    const m = classifyMovement(row, moneyCtx);
+    const m = classifyMovement(row, moneyCtx, { tagFree: true });
     if (!SPEND_COVERAGES.has(m.coverage)) continue;
     const k = `${merchantSignature(row.description)}|${row.plaidAccountId ?? row.source}`;
     const list = transferGroups.get(k);

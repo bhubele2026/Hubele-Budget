@@ -296,7 +296,7 @@ describe("isTransfer user override (#479)", () => {
     expect(r.status).toBe(404);
   });
 
-  it("(#607) PATCH categoryId=Transfer flips isTransfer=true, sets override, clears allowance flags", async () => {
+  it("(#607; Stage 9) PATCH categoryId=Transfer flips isTransfer=true, sets override, leaves the inert allowance tags as stored", async () => {
     // Seed the system-managed Transfer category the same way the budget
     // route's lazy-seed path would (excludeFromBudget=true, name="Transfer").
     const [transferCat] = await db
@@ -333,9 +333,10 @@ describe("isTransfer user override (#479)", () => {
     expect(after.categoryId).toBe(transferCat!.id);
     expect(after.isTransfer).toBe(true);
     expect(after.isTransferUserOverridden).toBe(true);
-    expect(after.weeklyAllowance).toBe(false);
-    expect(after.monthlyAllowance).toBe(false);
-    expect(after.unplannedAllowance).toBe(false);
+    // (Stage 9) The retired tags are inert: picking Transfer no longer clears them, it leaves them as stored.
+    expect(after.weeklyAllowance).toBe(true);
+    expect(after.monthlyAllowance).toBe(true);
+    expect(after.unplannedAllowance).toBe(true);
   });
 
   it("(#607) POST /transactions with categoryId=Transfer sets isTransfer=true + override and clears allowance flags", async () => {

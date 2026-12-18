@@ -469,17 +469,18 @@ describe("(PR-D review H1) the posted row arrives bare — it carries the pendin
     expect(bucket(d, "weekly")).toMatchObject({ actual: "0.00" });
   });
 
-  it("a reimbursable pending charge stays reimbursable once it posts bare: out of the allowance and out of Spending", async () => {
+  it("(Stage 9) a reimbursable-flagged pending charge posts bare: the flag is inert — the $48 is ordinary spend, the $40 pending copy is replaced", async () => {
     const card = acct("inherit-reimb");
     await addTxn({ occurredOn: "2027-02-16", description: "CLIENT DINNER", amount: "-40.00", plaidAccountId: card, categoryId: null, pending: true, extra: { reimbursable: true, weeklyAllowance: true } });
     await addTxn({ occurredOn: "2027-02-17", description: "CLIENT DINNER", amount: "-48.00", plaidAccountId: card, categoryId: null });
 
     const d = await month("2027-02-01");
-    // Only the monthly $22 from the test above: the reimbursable $48 is not allowance spend.
+    // Stage 9: no tag changes money. The posted $48 is spend (Σ = 48, not the pending 40
+    // and not both: 40 + 48 = 88 would be a double count); nothing is "reimbursable" any more.
     expect(bucket(d, "weekly")).toMatchObject({ actual: "0.00", count: 0 });
     const f = await facts("2027-02-15", "2027-02-21");
-    expect(f.householdSpend.total).toBe(0);
-    expect(f.excluded).toMatchObject({ reimbursable: 48, replacedPending: 40 });
+    expect(f.householdSpend.total).toBe(48);
+    expect(f.excluded).toMatchObject({ reimbursable: 0, replacedPending: 40 });
   });
 });
 
@@ -913,7 +914,7 @@ describe("(PR-D round 5, review H1) POST /transactions/bulk-update marks a categ
     expect(await spendingTotal("2027-10-01", "2027-10-31", auto)).toBe(0);
   });
 
-  it("a bulk-update with only allowance flags does not set isTransferUserOverridden — same as a per-row PATCH", async () => {
+  it("(Stage 9) a bulk-update naming only a retired allowance tag writes nothing (updated 0) and does not set isTransferUserOverridden", async () => {
     const card = acct("r5c-allowance-only");
     const id = await addTxn({ occurredOn: "2027-10-20", description: "CASEYS 5510", amount: "-12.00", plaidAccountId: card, categoryId: null });
 
@@ -922,12 +923,14 @@ describe("(PR-D round 5, review H1) POST /transactions/bulk-update marks a categ
       patch: { weeklyAllowance: true },
     });
     expect(bulk.status).toBe(200);
-    expect((bulk.json as { updated: number }).updated).toBe(1);
+    // The retired tag is dropped, the patch is empty: nothing to write.
+    expect((bulk.json as { updated: number }).updated).toBe(0);
 
     const [row] = await db
-      .select({ v: transactionsTable.isTransferUserOverridden })
+      .select({ v: transactionsTable.isTransferUserOverridden, w: transactionsTable.weeklyAllowance })
       .from(transactionsTable)
       .where(eq(transactionsTable.id, id));
     expect(row!.v).toBe(false);
+    expect(row!.w).toBe(false);
   });
 });

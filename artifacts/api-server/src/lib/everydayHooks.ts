@@ -33,11 +33,12 @@
 //                   pending now or at the read, or stored after it;
 //     carried       `hookOccurrenceAmounts`: earlier unpaid periods, moved into
 //                   the latest occurrence already due;
-//     allowanceLeft the plan in effect (`everydayPlanFromRows`, the week's
-//                   override honoured; `weeklyCapCents` / `monthlyCapCents` — no
-//                   plan row, a $0 row or a $0 override is NO PLAN): open period
-//                   max(0, cap − spent); with no plan, the item's stored amount
-//                   less the period's own purchases, never below 0; closed, 0.
+//     allowanceLeft ⭐ (Stage 9, category only) NO PLAN AND NO CAP: open period
+//                   max(0, the item's stored amount − what the period has spent
+//                   in the hook's CATEGORIES) — the weekly item's weekly-split
+//                   categories (a usable split), else its own category; the
+//                   monthly item's own category (`avalanche-core/categorySpend`);
+//                   closed, 0. No tag and no allowance plan is read.
 //     Sized from the first of last month (the ledger's own plan window).
 //
 //   "card_band" (pre-F1; only with `HOOK_OBLIGATIONS=off`)
@@ -47,15 +48,16 @@
 //     (`payoffsPaidBy`); sized from the drag floor (today − 14).
 //
 //   spent  (both) the open period's rows, classified by `classifyMovement` with
-//          the ledger's own tier-2 pairs — exactly as the money position sizes
-//          `remainingWeek` (weekly: allowance_weekly + unfiled; monthly:
-//          allowance_monthly), (B6) refunds netted per account by the same
-//          `allowanceTotals`.
+//          the ledger's own tier-2 pairs; a row counts when it is spending (not a
+//          transfer, card or debt payment, income, nor covered by a bill) and its
+//          category is one of the hook's; refunds netted per account
+//          (`categorySpentCents`). (Stage 9: the Weekly / Monthly tags and the
+//          allowance caps are no longer read.)
 //
 // ⚠️ READ-ONLY, like the ledger that calls it.
 
 import { and, eq, inArray } from "drizzle-orm";
-import { db, plaidAccountsTable, settingsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, plaidAccountsTable, recurringItemsTable, settingsTable } from "@workspace/db";
 import {
   allocateHookPayments,
   capHookObligationsAtBalance,
@@ -63,17 +65,14 @@ import {
   CARD_CREDIT_PAIR_BEFORE,
   pairCardPaymentCredits,
   allowanceRowOf,
-  allowanceSpentCents,
-  everydayPlanFromRows,
+  categorySpentCents,
+  hookCategoryIds,
   hookOccurrenceAmounts,
   hookPeriodOf,
-  monthlyCapCents,
   nextHookOccurrence,
   paymentNamesCardIssuer,
-  payoffFor,
   payoffsPaidBy,
   readEverydayHooks,
-  weeklyCapCents,
   type AllowancePlanRow,
   type CardBalanceRead,
   type CardBalanceRow,
@@ -93,25 +92,19 @@ import { addDaysISO, householdDayOf } from "./householdClock";
 
 export interface HookSettings {
   hooks: EverydayHooks;
-  weeklyAllowanceOverrides: Record<string, string | number> | null;
   /** (F1) The owner's preferences as read, for the card roster and the payoff modes (one settings read). */
   preferences: unknown;
 }
 
-/** The owner's hooks and per-week overrides, read once. (S2) The settings amounts are no cap: not read. */
+/** The owner's hooks, read once. (Stage 9) No cap, no per-week override: neither is read. */
 export async function readHookSettings(ownerUserId: string): Promise<HookSettings> {
   const [s] = await db
     .select({ preferences: settingsTable.preferences })
     .from(settingsTable)
     .where(eq(settingsTable.userId, ownerUserId));
   const prefs = (s?.preferences as Record<string, unknown> | null | undefined) ?? null;
-  const overrides = prefs?.weeklyAllowanceOverrides;
   return {
     hooks: readEverydayHooks(prefs),
-    weeklyAllowanceOverrides:
-      overrides && typeof overrides === "object" && !Array.isArray(overrides)
-        ? (overrides as Record<string, string | number>)
-        : null,
     preferences: prefs,
   };
 }
@@ -403,12 +396,11 @@ export async function loadHookPayoffs(args: {
   if (occurrences.length === 0) return out;
   const obligationsModel = hookObligationsModelOn();
 
-  const [{ computeWeeklyPayoff }, { loadAllowancePlans, planRowsOf }, { loadAllowanceWindow }, { TRACKING_START }] =
+  const [{ loadAllowanceWindow }, { TRACKING_START }, { loadWeeklySplit, usableWeeklySplit }] =
     await Promise.all([
-      import("./amexAnchor"),
-      import("./allowancePlans"),
       import("./moneyContext"),
       import("./spendingFacts"),
+      import("./weeklySplitStore"),
     ]);
 
   // One entry per distinct period.
@@ -418,40 +410,64 @@ export async function loadHookPayoffs(args: {
     const p = hookPeriodOf(o.cadence, o.occurrenceDate);
     periods.set(`${o.cadence}|${p.start}`, { cadence: o.cadence, ...p });
   }
-  // ⭐ (S2) The cap of each period: the plan in effect (the week's override
-  // honoured), by the money position's own rule (`weeklyCapCents` /
-  // `monthlyCapCents`). Null = no plan. (F1) A dry run's plan applies here only.
-  const planRows = planRowsWithOverride(planRowsOf(await loadAllowancePlans(householdId)), args.planOverride);
-  const capOf = (p: Period): number | null => {
-    const plan = everydayPlanFromRows(p.start, planRows, settings.weeklyAllowanceOverrides);
-    return p.cadence === "weekly" ? weeklyCapCents(plan) : monthlyCapCents(plan);
-  };
-  const caps = new Map<string, number | null>();
-  for (const [id, p] of periods) caps.set(id, capOf(p));
 
-  // Periods that have started; the open ones (with an allowance) read what they spent.
+  // Periods that have started; the open ones read what they have spent.
   const startedAll = [...periods.entries()].filter(([, p]) => p.start <= todayISO);
-  const open = startedAll.filter(([id, p]) => p.end >= todayISO && caps.get(id) != null).map(([, p]) => p);
+  const open = startedAll.filter(([, p]) => p.end >= todayISO).map(([, p]) => p);
 
-  // What the open periods have already spent from their allowance.
-  const spent = new Map<string, number>();
+  // ⭐ (Stage 9) What the open periods have already spent IN THE HOOK'S CATEGORIES
+  // (no tag, no plan, no cap): the weekly item's weekly-split categories when a
+  // usable split applies to the period, else its own category; the monthly item's
+  // own category. Per occurrence key (a period can hold two items' occurrences).
+  const spentByKey = new Map<string, number>();
   const spentRead = (async (): Promise<void> => {
     if (open.length === 0) return;
+    const openIds = new Set(open.map((p) => `${p.cadence}|${p.start}`));
+    const openOccs = occurrences.filter((o) => openIds.has(`${o.cadence}|${hookPeriodOf(o.cadence, o.occurrenceDate).start}`));
+    const itemIds = [...new Set(openOccs.map((o) => o.key.slice(0, o.key.lastIndexOf("|"))))];
+    const [itemRows, catRows, split] = await Promise.all([
+      db
+        .select({ id: recurringItemsTable.id, categoryId: recurringItemsTable.categoryId })
+        .from(recurringItemsTable)
+        .where(and(eq(recurringItemsTable.householdId, householdId), inArray(recurringItemsTable.id, itemIds))),
+      db
+        .select({
+          id: budgetCategoriesTable.id,
+          kind: budgetCategoriesTable.kind,
+          sourceKind: budgetCategoriesTable.sourceKind,
+          excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
+          name: budgetCategoriesTable.name,
+        })
+        .from(budgetCategoriesTable)
+        .where(eq(budgetCategoriesTable.householdId, householdId)),
+      loadWeeklySplit(householdId, ownerUserId),
+    ]);
+    const itemCategory = new Map(itemRows.map((r) => [r.id, r.categoryId] as const));
     const from = open.reduce((m, p) => (p.start < m ? p.start : m), open[0]!.start);
     const to = open.reduce((m, p) => (p.end > m ? p.end : m), open[0]!.end);
     const rangeStart = from < TRACKING_START ? TRACKING_START : from;
     // (S3) `loadAllowanceWindow` — the read the money position and the period
     // breakdown classify with (the same `loadMoneyContext` + `loadMovementRows`
-    // + `classifyMovement` as before).
-    const { movement } = await loadAllowanceWindow(householdId, { start: rangeStart, end: to }, { tier2PairedTxnIds: args.tier2PairedTxnIds, overlay: args.overlay ?? null });
-    // (B6) `allowanceRowOf` + `allowanceTotals` — the money position's own
-    // netting: a refund gives back exactly what the card's charges take off.
-    const classified = movement.map(({ row, m }) => ({ date: row.occurredOn, row: allowanceRowOf(row, m) }));
-    for (const p of open) {
+    // + `classifyMovement` as before). Only its coverage (is this spending at
+    // all?), its refund netting and its row's category are read.
+    const { movement } = await loadAllowanceWindow(householdId, { start: rangeStart, end: to }, { tier2PairedTxnIds: args.tier2PairedTxnIds, overlay: args.overlay ?? null, tagFree: true });
+    // (B6) `allowanceRowOf` — a refund gives back exactly what the card's charges take off.
+    const classified = movement.map(({ row, m }) => ({
+      date: row.occurredOn,
+      row: { ...allowanceRowOf(row, m), categoryId: row.categoryId ?? null, tier2Paired: args.tier2PairedTxnIds.has(row.id) },
+    }));
+    for (const o of openOccs) {
+      const p = hookPeriodOf(o.cadence, o.occurrenceDate);
+      const itemId = o.key.slice(0, o.key.lastIndexOf("|"));
+      const usable = o.cadence === "weekly" && split.itemId === itemId ? usableWeeklySplit(split, catRows, p.end) : null;
+      const cats = hookCategoryIds({
+        cadence: o.cadence,
+        itemCategoryId: itemCategory.get(itemId) ?? null,
+        splitCategoryIds: usable ? usable.lines.map((l) => l.categoryId) : null,
+      });
       const lo = p.start < TRACKING_START ? TRACKING_START : p.start;
-      // (S3) `allowanceSpentCents`: weekly → the cap's pool, monthly → monthly-flagged.
       const inPeriod = classified.filter((r) => r.date >= lo && r.date <= p.end).map((r) => r.row);
-      spent.set(`${p.cadence}|${p.start}`, allowanceSpentCents(inPeriod, p.cadence));
+      spentByKey.set(o.key, categorySpentCents(inPeriod, cats));
     }
   })();
 
@@ -464,22 +480,8 @@ export async function loadHookPayoffs(args: {
 
   if (!obligationsModel) {
     // ── "card_band" (pre-F1), kept whole behind the kill switch.
-    const started = startedAll.filter(([id]) => caps.get(id) != null).map(([, p]) => p);
-    const charges = new Map<string, number>();
-    const chargesRead = Promise.all(
-      started.map(async (p) => {
-        // A weekly period is its Sunday; a monthly one is read through a day whose
-        // Sunday is inside the month (the 7th), so the engine bills that month.
-        const weekStart = p.cadence === "weekly" ? p.start : `${p.start.slice(0, 8)}07`;
-        const payoff = await computeWeeklyPayoff(householdId, weekStart, ownerUserId, { allCoverages: true });
-        const cents =
-          p.cadence === "weekly"
-            ? toCents(payoff.combinedWeekCharges)
-            : payoff.cards.filter((c) => c.cadence === "monthly").reduce((s, c) => s + toCents(c.weekCharges), 0);
-        charges.set(`${p.cadence}|${p.start}`, cents);
-      }),
-    );
-    await Promise.all([chargesRead, spentRead]);
+    // ⭐ (Stage 9) No plan is read: every occurrence is the item's stored amount, flat, as the pre-F1 model sized a period with no plan.
+    void spentRead;
     // A due payoff is paid only by one checking row naming the issuer that covers it.
     const datesByItem = new Map<string, string[]>();
     for (const o of occurrences) {
@@ -489,15 +491,8 @@ export async function loadHookPayoffs(args: {
     const sized = new Map<string, Payoff & { fromStoredAmount: boolean; spentCents: number | null }>();
     for (const o of occurrences) {
       const p = hookPeriodOf(o.cadence, o.occurrenceDate);
-      const id = `${o.cadence}|${p.start}`;
-      const cap = caps.get(id) ?? null;
-      if (cap == null) {
-        const stored = Math.max(0, Math.round(o.storedCents));
-        sized.set(o.key, { amountCents: stored, chargesCents: 0, remainingCents: 0, closed: p.end < todayISO, fromStoredAmount: true, spentCents: null });
-        continue;
-      }
-      const payoff = payoffFor({ chargesCents: charges.get(id) ?? 0, capCents: cap, spentCents: spent.get(id) ?? 0, periodEnd: p.end, todayISO });
-      sized.set(o.key, { ...payoff, fromStoredAmount: false, spentCents: spent.get(id) ?? null });
+      const stored = Math.max(0, Math.round(o.storedCents));
+      sized.set(o.key, { amountCents: stored, chargesCents: 0, remainingCents: 0, closed: p.end < todayISO, fromStoredAmount: true, spentCents: null });
     }
     const duePayoffs: DuePayoff[] = [];
     for (const o of occurrences) {
@@ -748,9 +743,8 @@ export async function loadHookPayoffs(args: {
         itemId: who(o).itemId,
         occurrenceDate: o.occurrenceDate,
         periodEnd: p.end,
-        capCents: caps.get(id) ?? null,
         storedCents: Math.max(0, Math.round(o.storedCents)),
-        spentCents: spent.get(id) ?? 0,
+        spentCents: spentByKey.get(o.key) ?? 0,
         ownCents: (ownByKey.get(o.key) ?? []).reduce((s, c) => s + c.cents, 0),
         paidCents: paidByKey.get(o.key) ?? 0,
         cappedCents: cappedByKey.get(o.key) ?? 0,
@@ -767,7 +761,6 @@ export async function loadHookPayoffs(args: {
     const p = hookPeriodOf(o.cadence, o.occurrenceDate);
     const id = `${o.cadence}|${p.start}`;
     const a = amounts.get(o.key)!;
-    const cap = caps.get(id) ?? null;
     const ownCents = (ownByKey.get(o.key) ?? []).reduce((s, c) => s + c.cents, 0);
     out.set(o.key, {
       ...who(o),
@@ -777,8 +770,8 @@ export async function loadHookPayoffs(args: {
       closed: a.closed,
       periodStart: p.start,
       periodEnd: p.end,
-      fromStoredAmount: cap == null,
-      spentCents: cap != null && p.start <= todayISO && p.end >= todayISO ? (spent.get(id) ?? null) : null,
+      fromStoredAmount: true,
+      spentCents: p.start <= todayISO && p.end >= todayISO ? (spentByKey.get(o.key) ?? null) : null,
       model: "obligations",
       storedCents: Math.max(0, Math.round(o.storedCents)),
       ownCents,

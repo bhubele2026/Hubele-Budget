@@ -405,7 +405,10 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     const res = await api("POST", `/category-decisions/${acceptRes.json.userDecisionId}/undo`, {});
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ transactionId: row.accept, categoryId: null });
-    expect(await txn(row.accept!)).toEqual(acceptRowBefore);
+    // (Stage 9) Everything is put back except `worked`: a person worked the row when
+    // they accepted it, and that mark is never cleared (bank sync's guard keeps it).
+    expect(acceptRowBefore.worked).toBe(false);
+    expect(await txn(row.accept!)).toEqual({ ...acceptRowBefore, worked: true });
     const back = await views();
     expect(back.byCat["Synth Groceries"]).toEqual(pre.byCat["Synth Groceries"]);
     expect(back.amexRow(row.accept!)).toEqual(pre.amexRow(row.accept!));

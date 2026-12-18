@@ -464,8 +464,10 @@ describe("PR7b review N3 — every dollar that left lands in exactly one bucket,
     expect(buckets(fb)).toBe(62.4);
     expect(buckets(fab)).toBe(649.4);
 
-    expect(fa.householdSpend.total).toBe(42);
-    expect(fa.excluded).toMatchObject({ cardPayments: 180, transfersTotal: 200, reimbursable: 40, replacedPending: 125 });
+    // (Stage 9) 30 + 12 + 40 = 82: the CLIENT DINNER's reimbursable flag is inert, it is spend.
+    // Buckets: 82 spend + 180 card payments + 200 transfer + 125 replaced pending (80 + 45) = 587.
+    expect(fa.householdSpend.total).toBe(82);
+    expect(fa.excluded).toMatchObject({ cardPayments: 180, transfersTotal: 200, reimbursable: 0, replacedPending: 125 });
     expect(fb.householdSpend.total).toBe(47.4);
     expect(fb.excluded).toMatchObject({ ignoreTotal: 15, replacedPending: 0 });
 

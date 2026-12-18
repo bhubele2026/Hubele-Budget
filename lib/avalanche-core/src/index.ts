@@ -1041,6 +1041,8 @@ export {
   type PayoffInputs,
   type PayoffPaymentRow,
 } from "./everydayHooks";
+// (Stage 9) Category membership of an everyday hook's spending (no tags, no plans).
+export { categorySpentCents, hookCategoryIds, isSpendCoverage, type CategorySpendRow } from "./categorySpend";
 // (WSPLIT) The weekly everyday amount, split across categories: the rule, in whole cents.
 export {
   dollarsToCents,

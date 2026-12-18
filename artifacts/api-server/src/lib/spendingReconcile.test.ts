@@ -95,7 +95,8 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
     expect(classifyOutflow(cardPayment, spendCtx).kind).toBe("card_payment");
     expect(classifyOutflow(debtPayment, spendCtx).kind).toBe("debt_payment");
     expect(classifyOutflow(excludedName, spendCtx).kind).toBe("excluded_category");
-    expect(classifyOutflow(reimbursable, spendCtx).kind).toBe("reimbursable");
+    // Stage 9: rule 7 is retired, so the once-reimbursable row is ordinary spend.
+    expect(classifyOutflow(reimbursable, spendCtx).kind).toBe("spend");
     expect(classifyOutflow(bankNoise, spendCtx).kind).toBe("bank_noise");
   });
 
@@ -105,8 +106,8 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
   });
 
   it("B: purchases through today, any category, less the refund on the same account", () => {
-    // 100 + 80 (whole split row) + 25 + 15 + 12 = 232.00, less the 20.00 refund
-    expect(r.householdSpendToDate).toBe(21200);
+    // 100 + 80 (whole split row) + 25 + 15 + 12 + 60 (the once-reimbursable row, now ordinary spend) = 292.00, less the 20.00 refund
+    expect(r.householdSpendToDate).toBe(27200);
   });
 
   it("⭐ one row per term, and the identity closes to the cent (unexplained 0)", () => {
@@ -115,7 +116,7 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
       cardPayments: 120000,
       debtPayments: 24500,
       excludedNames: 3000,
-      reimbursable: 6000,
+      reimbursable: 0, // Stage 9: rule 7 retired, the term is always 0
       bankNoise: 50000,
       splitsOutsideLines: -3000,
       uncategorized: 2500,
@@ -123,7 +124,7 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
       refundsNetted: 2000,
     });
     expect(r.difference).toBe(r.budgetActual - r.householdSpendToDate);
-    expect(r.difference).toBe(202500);
+    expect(r.difference).toBe(196500);
     expect(explainedByTerms(r.terms)).toBe(r.difference);
     expect(r.unexplained).toBe(0);
   });

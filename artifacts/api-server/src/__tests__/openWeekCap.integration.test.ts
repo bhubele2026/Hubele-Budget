@@ -13,8 +13,10 @@
 // week's allowance is future spending: never part of the cap.
 //
 // The shape (`_fixtures/missedAnswersScenario.ts`, answered household): Platinum
-// ••7101 weekly, paid in full; a weekly plan of 450 (the live shape; F5's
-// fixture had none); the household's payments stop after the 9/22 statement
+// ••7101 weekly, paid in full; Weekly Spend stored 300, filed under the
+// "Everyday" category that holds every Platinum purchase (Stage 9: no weekly
+// plan or cap is read any more, so the open week's reserve is 300 less what
+// the week has spent in that category); the household's payments stop after the 9/22 statement
 // payment, so three closed weeks owe — 9/26's remainder 140 (the 9/22 payment
 // paid its 9/21 purchase), 10/3's 180 and 10/10's 260 — carried into the
 // latest due one and dragged to Fri 10/16. This week's purchases (10/12 55,
@@ -70,7 +72,6 @@ async function household(
         }
       : {}),
   });
-  await db.insert(allowancePlansTable).values({ householdId: h.householdId, memberUserId: null, period: "weekly", amount: "450.00", effectiveFrom: "2026-08-01", source: "owner" });
   owners.push(owner);
   households.push(h.householdId);
   return h;
@@ -102,15 +103,15 @@ afterAll(async () => {
 });
 
 describe("⭐ F6 · the card's carried + current unpaid never exceeds what it owes now — the open week is in the cap", () => {
-  it("no live balance (control; the archived debt row's 900 is never a cap): every unpaid purchase held once — 580 carried to Fri 10/16, the open week 90 + 360 left of the 450 plan; 670 held", async () => {
+  it("no live balance (control; the archived debt row's 900 is never a cap): every unpaid purchase held once — 580 carried to Fri 10/16, the open week 90 + 210 left of the stored 300; 670 held", async () => {
     const h = await household();
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
     expect(reserves(sig)).toEqual([
       "2026-09-26 incurred 140.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 0.00 → 2026-10-10",
       "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
       "2026-10-10 incurred 260.00 + carried 320.00 + left 0.00 · paid 0.00 · capped 0.00",
-      "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+      "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
     ]);
     expect(heldCents(sig)).toBe(67000);
   });
@@ -119,18 +120,18 @@ describe("⭐ F6 · the card's carried + current unpaid never exceeds what it ow
     it(`⭐ balance 520.00 read Wed 15:11 (${afterSync ? "a Sync's read" : "a Refresh"}), this week's 90 pending: owed now 610 = 520 + 90; held (due) + held (open incurred) = 610, never more — the open week keeps its 90, the 60 comes off 9/26, the oldest (a cap on the due weeks alone: 580 ≤ 610, nothing cut, 670 held)`, async () => {
       const h = await household({ balance: "520.00", afterSync });
       const sig = await read(h);
-      expect(weekly(sig, h)).toEqual(["2026-10-16 -520.00", "2026-10-17 -450.00"]);
+      expect(weekly(sig, h)).toEqual(["2026-10-16 -520.00", "2026-10-17 -300.00"]);
       expect(reserves(sig)).toEqual([
         "2026-09-26 incurred 80.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 60.00 → 2026-10-10",
         "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
         "2026-10-10 incurred 260.00 + carried 260.00 + left 0.00 · paid 0.00 · capped 0.00",
-        "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+        "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
       ]);
       const dueHeld = -cents(weekly(sig, h)[0]!.split(" ")[1]!);
       expect(dueHeld + cents(openWeek(sig).incurred)).toBe(52000 + 9000);
       expect(heldCents(sig)).toBe(61000);
       // The allowance left is future spending: never part of the cap.
-      expect(openWeek(sig).allowanceLeft).toBe("360.00");
+      expect(openWeek(sig).allowanceLeft).toBe("210.00");
       expect(openWeek(sig).cappedByBalance).toBeUndefined();
     });
   }
@@ -138,20 +139,31 @@ describe("⭐ F6 · the card's carried + current unpaid never exceeds what it ow
   it("no pending (this week's 90 posted before the read, inside the 520): owed now 520; held 520 — the open week keeps its 90, the 150 cut comes off 9/26 (140) then 10/3 (10)", async () => {
     const h = await household({ balance: "520.00", pending: false });
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -430.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -430.00", "2026-10-17 -300.00"]);
     expect(reserves(sig)).toEqual([
       "2026-09-26 incurred 0.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 140.00",
       "2026-10-03 incurred 170.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 10.00 → 2026-10-10",
       "2026-10-10 incurred 260.00 + carried 170.00 + left 0.00 · paid 0.00 · capped 0.00",
-      "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+      "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
     ]);
     expect(heldCents(sig)).toBe(52000);
+  });
+
+  it("⭐ (Stage 9) the reserve is the stored 300 less the category's spend, never raised, and no plan is read: a 450 weekly plan row and a 250 purchase (spent 340 ≥ 300) leave 0 held back — the open week is its 340 owed, Sat −340", async () => {
+    const big: MissedRow[] = [{ key: "big", on: "2026-10-14", desc: "GREEN GROCER", amt: "-250.00", acct: "platinum", category: "everyday" }];
+    const h = await household({ extra: big });
+    // A plan that, before Stage 9, would have sized the week at 450 less its spend: not read.
+    await db.insert(allowancePlansTable).values({ householdId: h.householdId, memberUserId: null, period: "weekly", amount: "450.00", effectiveFrom: "2026-08-01", source: "owner" });
+    const sig = await read(h);
+    // Owed 55 + 35 + 250 = 340; spent in Everyday 340; left max(0, 300 − 340) = 0; 340 + 0 = 340 (not 450 − 340 = 110 more).
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -340.00"]);
+    expect(openWeek(sig)).toMatchObject({ incurred: "340.00", allowanceLeft: "0.00", basis: "stored_amount" });
   });
 
   it("the card's balance read 0.00 (a payment from elsewhere cleared it): every carried week is cut, the open week keeps all 90 = owed now (0 + 90 pending)", async () => {
     const h = await household({ balance: "0.00" });
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-17 -300.00"]);
     expect(cents(openWeek(sig).incurred)).toBe(9000);
     expect(heldCents(sig)).toBe(9000);
   });
@@ -159,7 +171,7 @@ describe("⭐ F6 · the card's carried + current unpaid never exceeds what it ow
   it("a cap only lowers: a balance above everything held (900.00) cuts nothing — the same 670 as with no balance", async () => {
     const h = await household({ balance: "900.00" });
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
     expect(heldCents(sig)).toBe(67000);
     expect(sig.hookReserves!.every((x) => x.cappedByBalance === undefined)).toBe(true);
   });
@@ -205,7 +217,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
   async function keptByBank(h: MissedHousehold): Promise<void> {
     await db
       .update(transactionsTable)
-      .set({ plaidRemovedAt: new Date("2026-10-06T10:00:00-05:00"), weeklyAllowance: true })
+      .set({ plaidRemovedAt: new Date("2026-10-06T10:00:00-05:00") })
       .where(and(eq(transactionsTable.householdId, h.householdId), inArray(transactionsTable.id, [h.txn.hold1!, h.txn.hold2!])));
   }
 
@@ -217,7 +229,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
       expect([a.source, a.amexEndingBalance, a.asOf]).toEqual(["plaid", 520, READ_AT.toISOString()]);
     }
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -520.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -520.00", "2026-10-17 -300.00"]);
     expect(heldCents(sig)).toBe(61000);
   });
 
@@ -235,7 +247,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
     "2026-09-26 incurred 140.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 0.00 → 2026-10-10",
     "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
     "2026-10-10 incurred 260.00 + carried 320.00 + left 0.00 · paid 0.00 · capped 0.00",
-    "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+    "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
   ];
 
   it("⭐ (B, round 3) two bank holds (150 on 9/24, 250 on 9/30) still pending weeks later are expired holds: in no week and not in owed-now — held 670 = what the card owes (580 read + this week's 90 pending), nothing cut (base 5e2480e1: 1,070 held, no cut; round 2: 670 with 400 cut off 9/26 and 10/3)", async () => {
@@ -244,12 +256,12 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
     await keptByBank(h);
     const sig = await read(h);
     expect(reserves(sig)).toEqual(CONTROL_RESERVES);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
     expect(heldCents(sig)).toBe(58000 + 9000);
     expect(sig.hookReserves!.every((x) => x.cappedByBalance === undefined)).toBe(true);
     // Kill switch: the base, exactly.
     const base = await readBase(h);
-    expect(weekly(base, h)).toEqual(["2026-10-16 -980.00", "2026-10-17 -450.00"]);
+    expect(weekly(base, h)).toEqual(["2026-10-16 -980.00", "2026-10-17 -300.00"]);
     expect(heldCents(base)).toBe(107000);
     expect(base.hookReserves!.every((x) => x.cappedByBalance === undefined)).toBe(true);
 
@@ -270,11 +282,11 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
     await liveShape(h);
     await keptByBank(h);
     const sig = await read(h);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
     expect(heldCents(sig)).toBe(67000);
     expect(sig.hookReserves!.every((x) => x.cappedByBalance === undefined)).toBe(true);
     const base = await readBase(h);
-    expect(weekly(base, h)).toEqual(["2026-10-16 -980.00", "2026-10-17 -450.00"]);
+    expect(weekly(base, h)).toEqual(["2026-10-16 -980.00", "2026-10-17 -300.00"]);
     expect(heldCents(base)).toBe(107000);
   });
 
@@ -291,7 +303,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
   async function pairKeptByBank(h: MissedHousehold): Promise<void> {
     await db
       .update(transactionsTable)
-      .set({ plaidRemovedAt: new Date("2026-10-09T10:00:00-05:00"), weeklyAllowance: true })
+      .set({ plaidRemovedAt: new Date("2026-10-09T10:00:00-05:00") })
       .where(and(eq(transactionsTable.householdId, h.householdId), inArray(transactionsTable.id, [h.txn.hold!, h.txn.reversal!])));
   }
   for (const [holdOn, reversalOn, label] of [
@@ -304,11 +316,11 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
       await pairKeptByBank(h);
       const sig = await read(h);
       expect(reserves(sig)).toEqual(CONTROL_RESERVES);
-      expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+      expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
       expect(heldCents(sig)).toBe(67000);
       // The base: the pair cancelled in its week and in owed-now — the same 670.
       const base = await readBase(h);
-      expect(weekly(base, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+      expect(weekly(base, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
       expect(heldCents(base)).toBe(67000);
     });
   }
@@ -325,7 +337,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
     await liveShape(control);
     const h = await household({ balance: "100.00", readAt: OLD_READ, extra: hold });
     await liveShape(h);
-    await db.update(transactionsTable).set({ plaidRemovedAt: new Date("2026-10-06T10:00:00-05:00"), weeklyAllowance: true }).where(eq(transactionsTable.id, h.txn.hold!));
+    await db.update(transactionsTable).set({ plaidRemovedAt: new Date("2026-10-06T10:00:00-05:00") }).where(eq(transactionsTable.id, h.txn.hold!));
     // Owed now: 100 read + the rows after it (10/5 110, 10/9 60, 10/10 90) + this week's 90 pending = 450.
     const ctl = await read(control);
     expect(heldCents(ctl)).toBe(45000);
@@ -351,9 +363,9 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
       "2026-09-26 incurred 80.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 60.00 → 2026-10-10",
       "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
       "2026-10-10 incurred 310.00 + carried 260.00 + left 0.00 · paid 0.00 · capped 0.00",
-      "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+      "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
     ]);
-    expect(weekly(sig, h)).toEqual(["2026-10-16 -570.00", "2026-10-17 -450.00"]);
+    expect(weekly(sig, h)).toEqual(["2026-10-16 -570.00", "2026-10-17 -300.00"]);
     expect(heldCents(sig)).toBe(66000);
     // The base reads it the same: no expired hold here.
     expect(heldCents(await readBase(h))).toBe(66000);
@@ -392,7 +404,7 @@ describe("⭐ F6 round 4 · late reversals cancel their hold; an orphan credit n
     "2026-09-26 incurred 140.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 0.00 → 2026-10-10",
     "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
     "2026-10-10 incurred 260.00 + carried 320.00 + left 0.00 · paid 0.00 · capped 0.00",
-    "2026-10-17 incurred 90.00 + carried 0.00 + left 360.00 · paid 0.00 · capped 0.00",
+    "2026-10-17 incurred 90.00 + carried 0.00 + left 210.00 · paid 0.00 · capped 0.00",
   ];
 
   for (const [holdOn, reversalOn, gap] of [
@@ -400,19 +412,19 @@ describe("⭐ F6 round 4 · late reversals cancel their hold; an orphan credit n
     ["2026-10-01", "2026-10-09", 8],
     ["2026-09-10", "2026-10-10", 30],
   ] as const) {
-    it(`⭐ finding 8 — a hotel hold ${holdOn} −150 and its reversal ${reversalOn} +150, ${gap} days later, both pending: the pair counts nowhere — held 670, Fri −580, lowest 1,370 (= the control)`, async () => {
+    it(`⭐ finding 8 — a hotel hold ${holdOn} −150 and its reversal ${reversalOn} +150, ${gap} days later, both pending: the pair counts nowhere — held 670, Fri −580, lowest 1,520 (= the control: 2,400 − 580 − 300)`, async () => {
       const h = await household({ balance: "580.00", extra: hotel(holdOn, reversalOn) });
       await liveShape(h);
       const sig = await read(h);
       expect(reserves(sig)).toEqual(CONTROL);
-      expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -450.00"]);
+      expect(weekly(sig, h)).toEqual(["2026-10-16 -580.00", "2026-10-17 -300.00"]);
       expect(heldCents(sig)).toBe(67000);
-      expect(sig.lowestProjected).toBe("1370.00");
+      expect(sig.lowestProjected).toBe("1520.00"); // 2,400 − 580 (Fri) − 300 (Sat: 90 owed + 210 left)
       // The base (kill switch) reads the same: the pair cancelled in owed-now and
       // across its weeks. (Round 3: at 8 and 30 days the hold expired alone and
       // the reversal counted as a −150 refund — held 520, Fri −430, lowest 1,520.)
       const base = await readBase(h);
-      expect({ fri: weekly(base, h)[0], held: heldCents(base) / 100, lowest: base.lowestProjected }).toEqual({ fri: "2026-10-16 -580.00", held: 670, lowest: "1370.00" });
+      expect({ fri: weekly(base, h)[0], held: heldCents(base) / 100, lowest: base.lowestProjected }).toEqual({ fri: "2026-10-16 -580.00", held: 670, lowest: "1520.00" });
     });
   }
 
@@ -425,21 +437,21 @@ describe("⭐ F6 round 4 · late reversals cancel their hold; an orphan credit n
     expect(weekly(sig, h)[0]).toBe("2026-10-16 -430.00");
     // The base cancelled the two across their weeks (the 9/12 week's 150 carried): 670.
     const base = await readBase(h);
-    expect({ fri: weekly(base, h)[0], held: heldCents(base) / 100, lowest: base.lowestProjected }).toEqual({ fri: "2026-10-16 -580.00", held: 670, lowest: "1370.00" });
+    expect({ fri: weekly(base, h)[0], held: heldCents(base) / 100, lowest: base.lowestProjected }).toEqual({ fri: "2026-10-16 -580.00", held: 670, lowest: "1520.00" });
   });
 
-  it("⭐ finding 10 — an orphan credit (+40 'Restaurant Transaction', 10/07, its hold replaced by a tipped final) expires ALONE; the real 10/12 BOOK NOOK −40 (3 days old) counts: open week 130 bought, 320 left", async () => {
+  it("⭐ finding 10 — an orphan credit (+40 'Restaurant Transaction', 10/07, its hold replaced by a tipped final) expires ALONE; the real 10/12 BOOK NOOK −40 (3 days old) counts: open week 130 bought, 170 left (300 − 130)", async () => {
     const coffee: MissedRow[] = [
       { key: "coffeeHold", on: "2026-10-06", desc: "COFFEE BAR", amt: "-40.00", acct: "platinum", pending: true },
       { key: "coffeeFinal", on: "2026-10-07", desc: "COFFEE BAR", amt: "-48.00", acct: "platinum" },
       { key: "orphan", on: "2026-10-07", desc: "Restaurant Transaction", amt: "40.00", acct: "platinum", pending: true },
-      { key: "book", on: "2026-10-12", desc: "BOOK NOOK", amt: "-40.00", acct: "platinum", pending: true },
+      { key: "book", on: "2026-10-12", desc: "BOOK NOOK", amt: "-40.00", acct: "platinum", pending: true, category: "everyday" },
     ];
     const h = await household({ balance: "580.00", extra: coffee });
     await liveShape(h);
     const sig = await read(h);
-    expect(openWeek(sig)).toMatchObject({ incurred: "130.00", allowanceLeft: "320.00" });
-    expect(weekly(sig, h)[1]).toBe("2026-10-17 -450.00");
+    expect(openWeek(sig)).toMatchObject({ incurred: "130.00", allowanceLeft: "170.00" });
+    expect(weekly(sig, h)[1]).toBe("2026-10-17 -300.00");
     // Owed now: 580 read + this week's 130 pending = 710 = held; the tipped final
     // (−48, posted 10/07, inside the read) lifts its week and the cut comes off 9/26.
     expect({ reserves: reserves(sig), held: heldCents(sig) / 100, fri: weekly(sig, h)[0], lowest: sig.lowestProjected }).toEqual({
@@ -447,11 +459,11 @@ describe("⭐ F6 round 4 · late reversals cancel their hold; an orphan credit n
         "2026-09-26 incurred 92.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 48.00 → 2026-10-10",
         "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
         "2026-10-10 incurred 308.00 + carried 272.00 + left 0.00 · paid 0.00 · capped 0.00",
-        "2026-10-17 incurred 130.00 + carried 0.00 + left 320.00 · paid 0.00 · capped 0.00",
+        "2026-10-17 incurred 130.00 + carried 0.00 + left 170.00 · paid 0.00 · capped 0.00",
       ],
       held: 710,
       fri: "2026-10-16 -580.00",
-      lowest: "1370.00",
+      lowest: "1520.00",
     });
     // The base (kill switch): the orphan credit counted as a +40 refund in the
     // 10/10 week and off owed-now (670) — money that never came back. (Round 3:
@@ -463,11 +475,11 @@ describe("⭐ F6 round 4 · late reversals cancel their hold; an orphan credit n
         "2026-09-26 incurred 92.00 + carried 0.00 + left 0.00 · paid 70.00 · capped 48.00 → 2026-10-10",
         "2026-10-03 incurred 180.00 + carried 0.00 + left 0.00 · paid 0.00 · capped 0.00 → 2026-10-10",
         "2026-10-10 incurred 268.00 + carried 272.00 + left 0.00 · paid 0.00 · capped 0.00",
-        "2026-10-17 incurred 130.00 + carried 0.00 + left 320.00 · paid 0.00 · capped 0.00",
+        "2026-10-17 incurred 130.00 + carried 0.00 + left 170.00 · paid 0.00 · capped 0.00",
       ],
       held: 670,
       fri: "2026-10-16 -540.00",
-      lowest: "1410.00",
+      lowest: "1560.00",
     });
   });
 });
