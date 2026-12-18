@@ -1710,3 +1710,20 @@ details[data-testid="br-planned-items"][open] {
 }
 details[data-testid="br-planned-items"][open] > summary { padding-left: 4px; padding-right: 4px; }
 details[data-testid="br-planned-items"][open] [data-testid="br-planned-items-body"] { border-top: 0; padding: 0 0 4px; }
+
+/* ── LOOK STAGES 4 + 5 (Cards, Debt): appended, nothing above changed ───────────────────────────────────────────────
+   `.bar-rise`: an UPRIGHT bar grows from its base to its share, once (the height twin of `.bar-sweep`, same curve, same
+   stagger dial). It rides the --dur-travel dial and carries no literal delay (both are 0 under reduced motion; `useGrow` also mounts a bar
+   already at its share). (No new reduced-motion block here: the suite pins the LAST one.) */
+.bar-rise {
+  transition: height var(--dur-travel) var(--ease-move);
+  transition-delay: calc(var(--bar-i, 0) * var(--stagger) * 0.5);
+}
+html[data-motion="lite"] .bar-rise { transition: none; }
+/* The shared "Connect a card" button inside a navy hero tile: the hero's light button (see `btnHeroSm`), not navy on navy. */
+.hero-tile [data-testid="button-link-bank"] {
+  background: var(--color-hero-ink);
+  color: var(--color-hero-on-ink);
+  border-radius: var(--radius-control);
+}
+.hero-tile [data-testid="button-link-bank"]:hover { background: color-mix(in srgb, var(--color-hero-ink) 90%, transparent); }

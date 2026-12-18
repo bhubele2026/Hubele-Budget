@@ -45,10 +45,13 @@ function todayIso(): string {
 export function DebtPaidOffCard({
   draftManualExtra,
   className,
+  hero = false,
 }: {
   /** The Debt page's slider draft (monthly households preview it live); omitted elsewhere. */
   draftManualExtra?: number | null;
   className?: string;
+  /** The Debt page's own navy hero tile (the Overview's is a light tile: its hero is Checking). */
+  hero?: boolean;
 }) {
   const p = usePayoffPlan(draftManualExtra);
   const weeklyOn = p.settings?.extraCadence === "weekly";
@@ -74,14 +77,14 @@ export function DebtPaidOffCard({
   const pct = p.payoffPct;
 
   return (
-    <Card className={`flex flex-col ${className ?? ""}`} data-testid="avalanche-hero">
+    <Card hero={hero} className={`flex flex-col ${className ?? ""}`} data-testid="avalanche-hero">
       <Label>Debt paid off</Label>
       <div className="mt-2 flex items-baseline gap-2.5">
         <span data-testid="avalanche-payoff-pct">
           <BigNumber value={pct != null ? `${Math.round(pct)}%` : "—"} />
         </span>
         {p.debts ? (
-          <span className="text-label text-secondary-ink" data-testid="avalanche-left">
+          <span className={`text-label ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`} data-testid="avalanche-left">
             {whole(p.totalBalance)} left
           </span>
         ) : null}
@@ -96,7 +99,7 @@ export function DebtPaidOffCard({
           <Skeleton className="h-full min-h-[220px] w-full" />
         ) : line.length > 1 ? (
           <Suspense fallback={<Skeleton className="h-full min-h-[220px] w-full" />}>
-            <PayoffLine data={line} height="100%" />
+            <PayoffLine data={line} height="100%" hero={hero} />
           </Suspense>
         ) : null}
       </div>
