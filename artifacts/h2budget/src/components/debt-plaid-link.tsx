@@ -959,12 +959,12 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
 
   return (
     <div
-      className="relative flex items-center gap-3 rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-brand-navy"
+      className="relative flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap sm:items-center rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-brand-navy"
       data-testid="banner-debt-reauth"
       role="alert"
     >
       <AlertTriangle className="h-5 w-5 shrink-0 text-bad-ink" />
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0">
         <div className="font-medium" data-testid="text-debt-reauth-headline">
           {headline}
         </div>
@@ -987,7 +987,8 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
           </div>
         )}
       </div>
-      <PlaidReconnectButton
+      <div className="ml-8 flex items-center gap-2 sm:ml-0">
+        <PlaidReconnectButton
         itemId={worst.itemId}
         institutionName={worst.institutionName}
         size="sm"
@@ -995,13 +996,14 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
       <Button
         variant="ghost"
         size="icon"
-        className="h-7 w-7"
+        className="h-9 w-9 sm:h-7 sm:w-7"
         onClick={() => setDismissedKey(dismissKey)}
         aria-label="Dismiss"
         data-testid="button-debt-reauth-dismiss"
       >
         <X className="h-4 w-4" />
       </Button>
+      </div>
     </div>
   );
 }

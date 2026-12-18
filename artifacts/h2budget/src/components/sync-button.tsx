@@ -163,7 +163,7 @@ export function SyncButton({
         : "Not synced"
       : null;
     return (
-      <div className="flex min-w-0 items-center gap-2 text-micro md:gap-3" data-testid="shell-sync">
+      <div className="flex min-w-0 items-center gap-1 text-micro md:gap-3" data-testid="shell-sync">
         {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
         {displayError ? (
           <span className="hidden min-w-0 max-w-[40vw] shrink items-center gap-1 truncate text-bad-ink sm:flex" title={displayError} data-testid="text-sync-error">
@@ -172,13 +172,13 @@ export function SyncButton({
           </span>
         ) : null}
         {stamp ? (
-          <span className="fig whitespace-nowrap text-secondary-ink" title={relative} data-testid="shell-synced">
+          <span className={`fig whitespace-nowrap text-secondary-ink ${reauthItems.length > 0 ? "max-sm:hidden" : ""}`} title={relative} data-testid="shell-synced">
             {isPending ? `Syncing… ${Math.round(elapsed)}s` : stamp}
           </span>
         ) : null}
         <button
           type="button"
-          className="press -mx-1 rounded-control px-1 py-0.5 text-micro font-semibold text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
+          className="press -mr-1 flex min-h-9 min-w-9 flex-none items-center justify-center rounded-control px-2 py-0.5 text-micro font-semibold text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
           onClick={() => {
             void runSync();
           }}
@@ -353,7 +353,7 @@ function ReauthPopover({
           size={size}
           title={triggerTitle}
           data-testid="button-plaid-reconnect-trigger"
-          className="max-sm:px-2.5"
+          className="max-sm:min-h-9 max-sm:px-2.5"
           onMouseEnter={handleHoverOpen}
           onMouseLeave={handleHoverClose}
           onFocus={clearTimers}

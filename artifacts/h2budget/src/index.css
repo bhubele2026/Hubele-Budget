@@ -1786,10 +1786,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
    utility such as `absolute` or `after:` on a control still wins. */
 @layer base {
   @media screen and ((max-width: 47.99rem) or (pointer: coarse)) {
-    :where(button, [role="button"], [role="tab"], summary) {
+    :where(button, [role="button"], [role="tab"], summary, a[href]:not(.bar-btn)) {
       position: relative;
     }
-    :where(button, [role="button"], [role="tab"], summary)::after {
+    :where(button, [role="button"], [role="tab"], summary, a[href]:not(.bar-btn))::after {
       content: "";
       position: absolute;
       top: 50%;
@@ -1803,6 +1803,18 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     :where(select, input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"])) {
       min-height: 36px;
     }
+    /* The 16 px checkbox keeps its look and takes a 36 px hit area: 10 px of transparent border (its fill stops at the
+       padding box, its ring is drawn inset), pulled back by a negative margin so nothing in the row moves. */
+    :where(input[type="checkbox"]) {
+      box-sizing: content-box;
+      border: 10px solid transparent;
+      border-radius: 15px;
+      background-clip: padding-box;
+      margin: -10px;
+      box-shadow: inset 0 0 0 1px hsl(var(--input));
+    }
+    :where(input[type="checkbox"]):hover { box-shadow: inset 0 0 0 1px var(--color-secondary-ink); }
+    :where(input[type="checkbox"]):checked { box-shadow: inset 0 0 0 1px var(--color-btn-primary); }
   }
 }
 
@@ -1872,5 +1884,8 @@ html[data-motion="lite"] .bar-rise { transition: none; }
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
     mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
     padding-right: 22px;
+    /* The row scrolls, so it clips: give the chips' 36 px hit areas room inside it (and take the room back outside). */
+    padding-block: 6px;
+    margin-block: -6px;
   }
 }

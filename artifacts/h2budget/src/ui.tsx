@@ -452,7 +452,7 @@ export function ChoiceChips<T extends string>(props: {
 }) {
   const hero = useHero();
   return (
-    <div role="group" aria-label={props.ariaLabel} className={`scrollbar-none flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:chip-scroll max-sm:[&>button]:flex-none ${props.className ?? ""}`}>
+    <div role="group" aria-label={props.ariaLabel} className={`scrollbar-none flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto chip-scroll max-sm:[&>button]:flex-none ${props.className ?? ""}`}>
       {props.options.map((o) => {
         const on = o.value === props.value;
         return (

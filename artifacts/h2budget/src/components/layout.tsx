@@ -85,24 +85,69 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
     pill.style.height = `${on.offsetHeight}px`;
     pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
   };
+  // ⭐ Phone: the strip is trimmed to WHOLE buttons. Six buttons plus the mark, Needs you and `···` do not fit at 390 px,
+  // so the strip scrolls; at rest its window ends on a button's edge (never a half-cut word) and starts on one. The
+  // soft fades sit over the buttons' own padding, so no glyph is ever dimmed. The lit button is always inside the window.
+  const trimming = useRef(false);
+  const lastRoom = useRef(0);
+  const trim = () => {
+    const nav = navRef.current;
+    if (!nav || trimming.current) return;
+    trimming.current = true;
+    try {
+      nav.style.maxWidth = "";
+      const W = nav.clientWidth;
+      if (nav.scrollWidth <= W + 1) {
+        nav.scrollLeft = 0;
+        return;
+      }
+      const btns = Array.from(nav.querySelectorAll<HTMLElement>(".bar-btn"));
+      const on = nav.querySelector<HTMLElement>("[aria-current=page]");
+      const fit = (L: number) => {
+        let first = -1;
+        let last = -1;
+        btns.forEach((b, i) => {
+          if (b.offsetLeft >= L - 0.5 && b.offsetLeft + b.offsetWidth <= L + W + 0.5) {
+            if (first < 0) first = i;
+            last = i;
+          }
+        });
+        return first < 0 ? null : { left: btns[first].offsetLeft, right: btns[last].offsetLeft + btns[last].offsetWidth, first, last };
+      };
+      let L = nav.scrollLeft;
+      // Snap L to the start of the first button at or after it, unless that loses the lit button.
+      let w = fit(L);
+      if (on && (!w || on.offsetLeft < w.left - 0.5 || on.offsetLeft + on.offsetWidth > w.right + 0.5)) {
+        L = on.offsetLeft;
+        w = fit(L);
+      }
+      if (!w) return;
+      // 10 px of blank past the last whole button (the next button's word starts 14 px on): the fade lives in it.
+      const more = w.last < btns.length - 1;
+      nav.style.maxWidth = `${w.right - w.left + (more ? 10 : 0)}px`;
+      nav.scrollLeft = w.left;
+    } finally {
+      trimming.current = false;
+    }
+  };
   const fades = () => {
     const nav = navRef.current;
     if (!nav) return;
-    // A fade shows only where a button is actually cut by that edge (a lit button flush at the left needs none).
+    // A soft edge shows only where more buttons wait beyond it (over the button's own padding, never over a word).
     const l = nav.scrollLeft;
-    const r = l + nav.clientWidth;
-    let cutL = false;
-    let cutR = false;
-    for (const b of Array.from(nav.querySelectorAll<HTMLElement>(".bar-btn"))) {
-      const a = b.offsetLeft;
-      const z = a + b.offsetWidth;
-      if (a < l - 1 && z > l + 1) cutL = true;
-      if (a < r - 1 && z > r + 1) cutR = true;
-    }
-    nav.style.setProperty("--fade-l", cutL ? "20px" : "0px");
-    nav.style.setProperty("--fade-r", cutR ? "24px" : "0px");
+    nav.style.setProperty("--fade-l", "0px");
+    nav.style.setProperty("--fade-r", l + nav.clientWidth < nav.scrollWidth - 1 ? "10px" : "0px");
+  };
+  let settle = 0;
+  const settled = () => {
+    window.clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      trim();
+      fades();
+    }, 140);
   };
   useLayoutEffect(() => {
+    trim();
     place();
     fades();
     const pill = pillRef.current;
@@ -112,6 +157,7 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useLayoutEffect(() => {
+    trim();
     place();
     fades();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,14 +166,26 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
     const nav = navRef.current;
     if (!nav) return;
     const ro = new ResizeObserver(() => {
+      // The strip's own trimmed width changes the observed box: only a change of the AVAILABLE room re-trims.
+      const room = nav.parentElement?.clientWidth ?? 0;
+      if (room !== lastRoom.current) {
+        lastRoom.current = room;
+        trim();
+      }
       place();
       fades();
     });
     ro.observe(nav);
-    nav.addEventListener("scroll", fades, { passive: true });
+    if (nav.parentElement) ro.observe(nav.parentElement);
+    const onScroll = () => {
+      fades();
+      settled();
+    };
+    nav.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       ro.disconnect();
-      nav.removeEventListener("scroll", fades);
+      window.clearTimeout(settle);
+      nav.removeEventListener("scroll", onScroll);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -183,14 +241,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // The lit button scrolls into view in the phone's sideways strip.
+  // The lit button stays inside the phone's sideways strip (`useBarPill` trims the window around it).
   const barRef = useRef<HTMLElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   useBarPill(barRef, pillRef, `${sectionId ?? ""}|${hasReviewCount ? 1 : 0}`);
-  useEffect(() => {
-    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "start", block: "nearest" });
-    // Again when the Needs-you chip arrives: it narrows the strip after the first scroll.
-  }, [sectionId, hasReviewCount]);
 
   // Under `···` the row names the open page only (Rules, or Settings): the two are
   // menu entries, not a pair of tabs. A sunset page under `···` shows no tab.
@@ -225,7 +279,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-current={on ? "page" : undefined}
                   data-testid={`topnav-${s.id}`}
                   className={cn(
-                    "press bar-btn relative z-[1] flex min-h-9 flex-none items-center whitespace-nowrap rounded-full px-3 py-1.5 text-label md:px-3.5",
+                    "press bar-btn relative z-[1] flex min-h-9 flex-none items-center whitespace-nowrap rounded-full px-2.5 py-1.5 text-label sm:px-3 md:px-3.5",
                     on
                       ? "font-semibold text-choice-on-ink"
                       : "font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink-hover",
@@ -237,7 +291,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <div className="flex flex-none items-center gap-2">
+          <div className="ml-auto flex flex-none items-center gap-1.5 sm:gap-2">
             {hasReviewCount && (
               <Link
                 href={reviewPillHref}
@@ -245,7 +299,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label={reviewPillWords(reviewCount, queueTotal)}
                 title={reviewPillWords(reviewCount, queueTotal)}
                 data-testid="topnav-review-badge"
-                className="press flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
+                className="press flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 sm:px-3 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
                 <span className="hidden sm:inline">Needs you</span>
                 <span className="fig rounded-full bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
@@ -274,7 +328,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             testIdPrefix="sectionnav"
           />
         </div>
-        <div className="flex min-w-0 flex-1 items-center justify-end overflow-hidden md:min-w-[7.5rem] md:flex-none">
+        <div className="flex min-w-0 flex-1 items-center justify-end md:min-w-[7.5rem] md:flex-none">
           <Suspense fallback={null}>
             <ShellSync />
           </Suspense>
