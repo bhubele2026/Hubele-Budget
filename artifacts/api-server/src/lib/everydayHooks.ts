@@ -51,7 +51,9 @@
 //          the ledger's own tier-2 pairs; a row counts when it is spending (not a
 //          transfer, card or debt payment, income, nor covered by a bill) and its
 //          category is one of the hook's; refunds netted per account
-//          (`categorySpentCents`). MONTHLY item only, in its own category.
+//          (`categorySpentCents`). MONTHLY item only, in its own category. A split
+//          charge whose parts add up counts by its PARTS (`expandSplits`, the
+//          Budget month's own reader), so the reserve and the Budget agree.
 //          (Stage 9: the Weekly / Monthly tags and the allowance caps are no
 //          longer read.) The WEEKLY item reads NO category spend and no weekly
 //          split: its open week holds `max(0, stored − own)`, `own` being the
@@ -69,6 +71,8 @@ import {
   CARD_CREDIT_PAIR_BEFORE,
   pairCardPaymentCredits,
   spendRowOf,
+  spendAmount,
+  creditAmount,
   categorySpentCents,
   hookCategoryIds,
   hookOccurrenceAmounts,
@@ -87,6 +91,7 @@ import {
   type CardLedgerCredit,
   type Payoff,
 } from "@workspace/avalanche-core";
+import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
 import type { CardPayoffMode, CardPayoffModeView } from "./cardPayoffMode";
 import type { CorrectionOverlay } from "./correctionOverlay";
 import type { CardPeriod, CardPeriodsRead } from "./amexAnchor";
@@ -425,10 +430,24 @@ export async function loadHookPayoffs(args: {
     // all?), its refund netting and its row's category are read.
     const { movement } = await loadMovementWindow(householdId, { start: rangeStart, end: to }, { tier2PairedTxnIds: args.tier2PairedTxnIds, overlay: args.overlay ?? null });
     // (B6) `spendRowOf` — a refund gives back exactly what the card's charges take off.
-    const classified = movement.map(({ row, m }) => ({
-      date: row.occurredOn,
-      row: { ...spendRowOf(row, m), categoryId: row.categoryId ?? null, tier2Paired: args.tier2PairedTxnIds.has(row.id) },
-    }));
+    // A split charge counts by its parts, exactly as the Budget month files it
+    // (`expandSplits` + `loadSplitsByTxn`; invalid or non-adding splits count whole).
+    const splitParts = expandSplits(
+      movement.map(({ row }) => ({ id: row.id, amount: String(row.amount) })),
+      await loadSplitsByTxn(householdId, { from: rangeStart, to }),
+    );
+    const classified = movement.map(({ row, m }) => {
+      const base = spendRowOf(row, m);
+      const refund = m.coverage === "refund" && m.nets != null; // as `spendRowOf` reads it
+      const parts = splitParts.get(row.id)?.map((p) => ({
+        categoryId: p.categoryId,
+        spend: refund ? -creditAmount({ amount: p.amount, source: row.source }) : spendAmount({ amount: p.amount, source: row.source }),
+      }));
+      return {
+        date: row.occurredOn,
+        row: { ...base, categoryId: row.categoryId ?? null, tier2Paired: args.tier2PairedTxnIds.has(row.id), ...(parts ? { parts } : {}) },
+      };
+    });
     for (const o of openOccs) {
       const p = hookPeriodOf(o.cadence, o.occurrenceDate);
       const itemId = o.key.slice(0, o.key.lastIndexOf("|"));

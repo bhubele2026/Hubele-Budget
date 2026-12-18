@@ -203,7 +203,7 @@ export function InboxCardView({
             </button>
           )}
           <button type="button" className={btnLink} onClick={onUnplanned}>
-            Unplanned
+            Not planned
           </button>
         </div>
       )}

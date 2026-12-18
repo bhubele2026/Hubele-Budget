@@ -434,7 +434,7 @@ describe("Forecast — per-card 'Choose a planned' dropdown filter (#463)", () =
       .closest("[data-testid^='inbox-card']");
     expect(card).not.toBeNull();
     const unplannedBtn = within(card as HTMLElement).getByRole("button", {
-      name: "Unplanned",
+      name: "Not planned",
     });
     fireEvent.click(unplannedBtn);
 

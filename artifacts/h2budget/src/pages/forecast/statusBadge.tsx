@@ -37,8 +37,8 @@ const CHIP: Record<string, { label: string; tone: string }> = {
   /** (F5 round 2) A card week answered "missed" whose purchases are still on the forecast. */
   still_owed: { label: "Still owed", tone: "warn" },
   rescheduled: { label: "Rescheduled", tone: "info" },
-  ignored_unforecasted: { label: "Unplanned", tone: "gray" },
-  unplanned: { label: "Unplanned", tone: "gray" },
+  ignored_unforecasted: { label: "Not planned", tone: "gray" },
+  unplanned: { label: "Not planned", tone: "gray" },
 };
 
 export function statusBadge(s: string) {
