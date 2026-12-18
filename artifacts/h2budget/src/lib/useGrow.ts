@@ -14,8 +14,9 @@ export function useGrow(pct: number, index = 0): { style: CSSProperties; onTrans
   const [settled, setSettled] = useState(calm);
   useEffect(() => {
     if (armed) return;
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setArmed(true)));
-    return () => cancelAnimationFrame(id);
+    let inner = 0;
+    const outer = requestAnimationFrame(() => { inner = requestAnimationFrame(() => setArmed(true)); });
+    return () => { cancelAnimationFrame(outer); cancelAnimationFrame(inner); };
   }, [armed]);
   const style: CSSProperties = { width: `${armed ? pct : 0}%` };
   if (!settled) (style as Record<string, string | number>)["--bar-i"] = Math.min(index, 8);

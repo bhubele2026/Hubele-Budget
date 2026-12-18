@@ -378,7 +378,7 @@ function SettleRoll({ value }: { value: ReactNode }) {
     wrapped.current = true;
     return (
       <span className={play ? "inline-grid overflow-clip align-bottom" : "inline-grid align-bottom"}>
-        <span className={play ? "settle-in whitespace-nowrap" : "whitespace-nowrap"} style={{ gridArea: "1 / 1" }} onAnimationEnd={() => setPlay(false)}>
+        <span className={play ? "settle-in whitespace-nowrap" : "whitespace-nowrap"} style={{ gridArea: "1 / 1" }} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setPlay(false); }}>
           {withDimCents(value)}
         </span>
       </span>

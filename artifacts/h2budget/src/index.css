@@ -283,6 +283,8 @@
   --hero-to: #19315b;
   --hero-glow: rgb(255 255 255 / 0.08);
   --hero-rim: rgb(255 255 255 / 0.12);
+  --hero-skel: rgb(255 255 255 / 0.07);      /* a skeleton block on the navy hero, and its sweep */
+  --hero-skel-hi: rgb(255 255 255 / 0.15);
   --color-hero-ink: #ffffff;
   --color-hero-ink-2: rgb(255 255 255 / 0.74);
   --color-hero-chip: rgb(255 255 255 / 0.14);
@@ -1319,8 +1321,8 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   /* The same placeholder on the navy hero tile: a translucent white sweep. */
   .skeleton-hero {
-    border-radius: 6px;
-    background-image: linear-gradient(90deg, rgb(255 255 255 / 0.07) 25%, rgb(255 255 255 / 0.15) 37%, rgb(255 255 255 / 0.07) 63%);
+    border-radius: var(--radius-md);
+    background-image: linear-gradient(90deg, var(--hero-skel) 25%, var(--hero-skel-hi) 37%, var(--hero-skel) 63%);
     background-size: 200% 100%;
     animation: skeletonSweep 1.6s ease-in-out infinite;
   }
