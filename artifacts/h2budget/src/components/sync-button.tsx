@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   useListPlaidItems,
   type PlaidItemDetail,
@@ -15,6 +16,21 @@ import { format, formatDistanceToNowStrict, isToday } from "date-fns";
 import { usePlaidSync, formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { PlaidReconnectButton } from "@/components/plaid-reconnect-button";
 import { findPlaidItemsNeedingReauth } from "@/components/plaid-reauth-banner";
+
+const PHONE_QUERY = "(max-width: 639.98px)";
+const subscribePhone = (cb: () => void) => {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener?.("change", cb);
+  return () => mql.removeEventListener?.("change", cb);
+};
+const isPhone = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE_QUERY).matches;
+
+/** The shell's phone slot for the failed-sync line, or null (wider than a phone, or no shell around). */
+function usePhoneNoteSlot(enabled: boolean): HTMLElement | null {
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  return enabled && phone && typeof document !== "undefined" ? document.getElementById("shell-sync-note") : null;
+}
 
 export function SyncButton({
   size = "sm",
@@ -52,6 +68,7 @@ export function SyncButton({
   relevantItemIds?: string[];
 }) {
   const { data: plaidItems } = useListPlaidItems();
+  const phoneNote = usePhoneNoteSlot(row === true);
   const { runSync, isPending } = usePlaidSync();
 
   // (#speed) Elapsed-time progress while a sync is in flight. The sync is a
@@ -155,6 +172,16 @@ export function SyncButton({
       ? formatPlaidErrorForDisplay(latestError)
       : null;
 
+  // Phone (under 640 px): the failed-sync words sit on their own line under the tab row (the slot `layout.tsx` leaves
+  // there), so the row keeps Reconnect and Sync unclipped. From 640 px up the line stays inline in the row. One element
+  // either way, so a screen reader meets it once.
+  const errorNote = (rootClass: string, textClass: string) => (
+    <span className={rootClass} title={displayError ?? undefined} data-testid="text-sync-error">
+      <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden />
+      <span className={textClass}>{displayError}</span>
+    </span>
+  );
+
   if (row) {
     // "Synced 9:06 AM" today, "Synced Dec 15" on an older day; the exact words stay in the tooltip.
     const stamp = hasFilteredItems
@@ -166,10 +193,11 @@ export function SyncButton({
       <div className="flex min-w-0 items-center gap-1 text-micro md:gap-3" data-testid="shell-sync">
         {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
         {displayError ? (
-          <span className="hidden min-w-0 max-w-[40vw] shrink items-center gap-1 truncate text-bad-ink sm:flex" title={displayError} data-testid="text-sync-error">
-            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="truncate">{displayError}</span>
-          </span>
+          phoneNote ? (
+            createPortal(errorNote("flex w-full items-start gap-1.5 px-3 py-1 text-micro text-bad-ink", "line-clamp-2 min-w-0"), phoneNote)
+          ) : (
+            errorNote("flex min-w-0 max-w-[40vw] shrink items-center gap-1 truncate text-bad-ink", "truncate")
+          )
         ) : null}
         {stamp ? (
           <span className={`fig whitespace-nowrap text-secondary-ink ${reauthItems.length > 0 ? "max-sm:hidden" : ""}`} title={relative} data-testid="shell-synced">
