@@ -201,6 +201,23 @@ describe("a category decision's undo restores the flags it moved", () => {
     expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: true, weeklyAllowance: true });
   });
 
+  it("⭐ (Stage 9) an OLD decision whose snapshot moved a weekly tag is undone without writing the tag column", async () => {
+    // The row's tag was cleared (by an older version) after the decision; the snapshot says it was true before.
+    const id = await txn({ categoryId: cat.groceries, weeklyAllowance: false });
+    const r = await call("PATCH", `/transactions/${id}`, { categoryId: cat.dining });
+    expect(r.status).toBe(200);
+    await db
+      .update(categoryDecisionsTable)
+      .set({
+        flagsBefore: { isTransfer: false, isTransferUserOverridden: false, weeklyAllowance: true, monthlyAllowance: false, unplannedAllowance: false },
+        flagsAfter: { isTransfer: false, isTransferUserOverridden: true, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false },
+      })
+      .where(eq(categoryDecisionsTable.id, r.body.decisionId));
+    expect((await call("POST", `/category-decisions/${r.body.decisionId}/undo`)).status).toBe(200);
+    // The category and the override come back; the weekly tag the snapshot recorded is NOT written.
+    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransferUserOverridden: false, weeklyAllowance: false });
+  });
+
   it("flagsToRestore: only changed flags, back to their before value", () => {
     const f = (o: Partial<Record<string, boolean>> = {}) => ({
       isTransfer: false,
@@ -210,10 +227,11 @@ describe("a category decision's undo restores the flags it moved", () => {
       unplannedAllowance: false,
       ...o,
     });
+    // Stage 9: a retired tag in an old snapshot is never restored.
     expect(flagsToRestore({ flagsBefore: f({ weeklyAllowance: true }), flagsAfter: f({ isTransfer: true }) }, f({ isTransfer: true }))).toEqual({
       isTransfer: false,
-      weeklyAllowance: true,
     });
+    expect(flagsToRestore({ flagsBefore: f({ weeklyAllowance: true }), flagsAfter: f({ weeklyAllowance: false }) }, f())).toEqual({});
     expect(flagsToRestore({ flagsBefore: null, flagsAfter: null }, f())).toEqual({});
   });
 });

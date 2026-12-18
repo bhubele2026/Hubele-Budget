@@ -354,6 +354,9 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
   });
 });
 
+// Same-date events can come back in either order (the server's order is not part of the contract); compare sorted.
+const sortedEv = (a: string[]): string[] => [...a].sort();
+
 describe("F5 · the same household with NO answers — a payment reaches one card", () => {
   it("⭐ Platinum's 10/8 payment pays Platinum, Blue's 9/22 payment pays Blue's minimums (before F5: the 10/8 row paid Blue's 10/4 minimum by the issuer's name, the 8/25 row its 9/4 one, and 10/15 read −420; round 1: −270)", async () => {
     const h = await household(false);
@@ -362,10 +365,10 @@ describe("F5 · the same household with NO answers — a payment reaches one car
       ["2026-09-04", "paid_on_evidence", false, "cBlue", "card_ledger", null, 0],
       ["2026-10-04", "paid_on_evidence", false, "cBlue", "card_ledger", null, 0],
     ]);
-    expect(events(sig).filter((e) => e.startsWith("2026-10-15"))).toEqual([
+    expect(sortedEv(events(sig).filter((e) => e.startsWith("2026-10-15")))).toEqual(sortedEv([
       "2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)",
       "2026-10-15 Monthly Spend -250.00 (2026-10-01 overdue_assumed_unpaid)",
-    ]);
+    ]));
     expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1610.00 @ 2026-10-17");
     // The 10/8 row's money is on the 10/3 and 10/10 weeks.
     expect(sig.hookReserves!.filter((r) => r.hook === "weekly").reduce((s, r) => s + cents(r.paid), 0)).toBe(93000);
@@ -626,12 +629,12 @@ describe("⭐ F5 round 3 · (4) a payment tagged to a debt not linked to the car
     });
     const a = await read(untagged);
     const b = await read(tagged);
-    expect(events(b.sig)).toEqual(events(a.sig));
-    expect(events(b.sig).filter((e) => e.startsWith("2026-10-15"))).toEqual([
+    expect(sortedEv(events(b.sig))).toEqual(sortedEv(events(a.sig)));
+    expect(sortedEv(events(b.sig).filter((e) => e.startsWith("2026-10-15")))).toEqual(sortedEv([
       "2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)",
       "2026-10-15 Monthly Spend -250.00 (2026-10-01 overdue_assumed_unpaid)",
       "2026-10-15 Amex Blue Cash minimum -45.00 (2026-10-04 overdue_assumed_unpaid)",
-    ]);
+    ]));
     const blue = fates(tagged, b.ledger, `debt:${tagged.debts.blue}`).find((f) => f[0] === "2026-10-04")!;
     expect([blue[1], blue[2], blue[4]]).toEqual(["suggested", true, null]);
     expect(b.ledger.paymentAllocations.get(tagged.txn.c3!)!.map((x) => `${x.planKey.split("|")[1]} ${x.cents}`)).toEqual(["2026-10-03 13000", "2026-10-10 2000"]);
