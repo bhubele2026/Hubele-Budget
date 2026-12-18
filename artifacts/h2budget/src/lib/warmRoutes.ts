@@ -84,7 +84,10 @@ export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
     void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
     void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
   } else if (href === "/bills") {
-    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey(), queryFn: () => getBillsSummary() });
+    // The Bills page asks for its month by name (this month's first day), so that is the key warmed.
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }) });
   } else if (href === "/budget") {
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;

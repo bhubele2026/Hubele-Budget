@@ -57,7 +57,6 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import {
   importCommandCenter,
   importForecast,
-  importForecastOverview,
   importReports,
   importReportsDebt,
   importReportsCashFlow,
@@ -70,7 +69,6 @@ import {
   importReviewCategories,
   importRegister,
   importBills,
-  importBillsOverview,
   importBudget,
   importAllowances,
   importSpendingPeriod,
@@ -79,7 +77,6 @@ import {
   importSettings,
   importAsk,
   importSuggestions,
-  importNextForecast,
   importNextAccounts,
   prefetchRoute,
   whenRouteChunkLoaded,
@@ -92,7 +89,6 @@ import {
 // a brief <Suspense> fallback shows while a route's chunk streams in.
 const CommandCenterPage = lazyWithPreload(importCommandCenter);
 const ForecastPage = lazyWithPreload(importForecast);
-const ForecastOverviewPage = lazyWithPreload(importForecastOverview);
 const ReportsPage = lazyWithPreload(importReports);
 const ReportsDebtPage = lazyWithPreload(importReportsDebt);
 const ReportsCashFlowPage = lazyWithPreload(importReportsCashFlow);
@@ -105,7 +101,6 @@ const ReviewCategoriesPage = lazyWithPreload(importReviewCategories);
 const AmexPage = lazyWithPreload(importAmex);
 const RegisterPage = lazyWithPreload(importRegister);
 const BillsPage = lazyWithPreload(importBills);
-const BillsOverviewPage = lazyWithPreload(importBillsOverview);
 const BudgetPage = lazyWithPreload(importBudget);
 const AllowancesPage = lazyWithPreload(importAllowances);
 const SpendingPeriodPage = lazyWithPreload(importSpendingPeriod);
@@ -114,7 +109,6 @@ const MappingRulesPage = lazyWithPreload(importMappingRules);
 const SettingsPage = lazyWithPreload(importSettings);
 const AskPage = lazyWithPreload(importAsk);
 const SuggestionsPage = lazyWithPreload(importSuggestions);
-const NextForecastPage = lazyWithPreload(importNextForecast);
 const NextAccountsPage = lazyWithPreload(importNextAccounts);
 const PlaidOAuthPage = lazyWithPreload(() => import("./pages/plaid-oauth"));
 const NotFound = lazyWithPreload(() => import("./pages/not-found"));
@@ -619,9 +613,15 @@ function ProtectedShell() {
             <Route path="/dashboard">
               <Redirect to="/home" />
             </Route>
-            <Route path="/forecast/overview" component={ForecastOverviewPage} />
             <Route path="/forecast">
-              <ForecastPage mode="overall" />
+              <ForecastPage mode="overall" screen />
+            </Route>
+            {/* Stage 7: the old Forecast pages land on /forecast (lib/legacyRoutes.ts has them live; these keep the paths declared). */}
+            <Route path="/forecast/overview">
+              <Redirect to="/forecast" />
+            </Route>
+            <Route path="/next/forecast">
+              <Redirect to="/forecast" />
             </Route>
             <Route path="/review/suggestions" component={SuggestionsPage} />
             <Route path="/review">
@@ -639,10 +639,12 @@ function ProtectedShell() {
             <Route path="/debts" component={DebtsPage} />
             <Route path="/debt" component={AvalanchePage} />
             <Route path="/avalanche" component={AvalanchePage} />
-            <Route path="/bills" component={BillsOverviewPage} />
-            <Route path="/bills/all" component={BillsPage} />
+            <Route path="/bills" component={BillsPage} />
+            <Route path="/bills/all">
+              <Redirect to="/bills" />
+            </Route>
             <Route path="/recurring">
-              <Redirect to="/bills/all" />
+              <Redirect to="/bills" />
             </Route>
             {/* (W1) This week / This month: the spending views the section tabs
                 point at. Allowances' page stands in until their own content. */}
@@ -664,7 +666,6 @@ function ProtectedShell() {
             <Route path="/next/dashboard">
               <Redirect to="/home" />
             </Route>
-            <Route path="/next/forecast" component={NextForecastPage} />
             <Route path="/next/accounts" component={NextAccountsPage} />
             <Route path="/next/accounts/:plaidAccountId" component={NextAccountsPage} />
             <Route path="/plaid-oauth" component={PlaidOAuthPage} />

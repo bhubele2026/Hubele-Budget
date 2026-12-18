@@ -54,7 +54,6 @@ import BankingReviewPage from "../command-center";
 import NextAccountsPage from "./Accounts";
 import TransactionsPage from "../transactions";
 import ForecastPage from "../forecast";
-import ForecastOverviewPage from "../forecast-overview";
 import ReportsPage from "../reports";
 
 class ResizeObserverStub {
@@ -293,9 +292,9 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
     expect(screen.getByTestId("card-bank-snapshot").textContent).not.toContain("Bank's last reading");
     cleanup(); qc.clear();
 
-    at("/forecast/overview", <ForecastOverviewPage />);
-    await waitFor(() => expect(screen.getByTestId("fo-stat-bank-figure").textContent).toBe("$84.50"));
-    seen.push(read(screen.getByTestId("fo-stat-bank")));
+    // (Stage 7) The Forecast screen quotes the same balance as its "Today" chip, in whole dollars (the cents rule).
+    at("/forecast", <ForecastPage screen />);
+    await waitFor(() => expect(screen.getByTestId("chip-today").textContent).toBe("Today $85"));
 
     cleanup(); qc.clear();
 
@@ -315,12 +314,12 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
     // (The popover's own content is pinned in bankBalanceWhy.test.tsx; the fake serves no explain.)
     await screen.findByTestId("bank-why", undefined, { timeout: 3000 });
 
-    expect(seen).toHaveLength(5);
+    expect(seen).toHaveLength(4);
     for (const r of seen) expect(r).toStrictEqual({ label: "Checking today", figure: "$84.50", line: LINE });
   });
 });
 
-describe("⭐ (C3) Overview and the detail tell one forecast: same ending, low point, low date and chip words at 90 days", () => {
+describe("⭐ (C3) the Forecast screen and the detail tell one forecast: same low point and day, rust only below zero", () => {
   const LOW: FakeChecking = {
     reading: { balance: "120.00", at: READ_AT, source: "plaid" },
     today: "84.50",
@@ -328,39 +327,31 @@ describe("⭐ (C3) Overview and the detail tell one forecast: same ending, low p
     lowPoint: { value: "-40.00", date: "2026-10-22" },
   };
 
-  it("below zero: the same figure, date and 'Below zero on Oct 22' on both", async () => {
+  it("below zero: the same figure and date, in rust", async () => {
     serve(LOW);
     at("/forecast?horizon=90", <ForecastPage />);
     const kpi = await screen.findByTestId("kpi-lowest-point", undefined, { timeout: 3000 });
     const detailLow = kpi.textContent ?? "";
-    const detailEnd = screen.getByTestId("kpi-ending-balance").textContent ?? "";
+    expect(detailLow).toContain("-$40.00");
+    expect(detailLow).toContain("Below zero on Oct 22");
     cleanup(); qc.clear();
 
-    at("/forecast/overview?horizon=90", <ForecastOverviewPage />);
-    await waitFor(() => expect(screen.getByTestId("fo-stat-ending").textContent).toContain("$84.50"));
-    const ovLow = screen.getByTestId("fo-stat-low-point").textContent ?? "";
-    for (const text of [detailLow, ovLow]) {
-      expect(text).toContain("-$40.00");
-      expect(text).toContain("Below zero on Oct 22");
-    }
-    expect(detailEnd).toContain("$84.50");
-    expect(screen.getByTestId("fo-stat-ending").textContent).toContain("at 90 days");
-    // Rust only below zero, on both.
-    expect(screen.getByTestId("fo-stat-low-point").querySelector(".text-bad")).not.toBeNull();
+    at("/forecast?horizon=90", <ForecastPage screen />);
+    await waitFor(() => expect(screen.getByTestId("chip-ends").textContent).toContain("$85"));
+    const low = screen.getByTestId("forecast-lowest");
+    expect(low.textContent).toContain("-$40");
+    expect(low.textContent).toContain("Oct 22");
+    // Rust only below zero.
+    expect(low.querySelector(".text-bad")).not.toBeNull();
   });
 
-  it("under the buffer at or above $0: quiet 'Under the $500 buffer' on both, never rust", async () => {
+  it("under the buffer at or above $0: quiet, never rust", async () => {
     serve({ ...LOW, lowPoint: { value: "0.00", date: "2026-10-22" } });
-    at("/forecast?horizon=90", <ForecastPage />);
-    const kpi = await screen.findByTestId("kpi-lowest-point", undefined, { timeout: 3000 });
-    expect(kpi.textContent).toContain("Under the $500 buffer");
-    expect(kpi.textContent).toContain("$0.00");
-    cleanup(); qc.clear();
-    at("/forecast/overview?horizon=90", <ForecastOverviewPage />);
-    await waitFor(() => expect(screen.getByTestId("fo-stat-ending").textContent).toContain("$84.50"));
-    const ov = screen.getByTestId("fo-stat-low-point");
-    expect(ov.textContent).toContain("Under the $500 buffer");
-    expect(ov.textContent).toContain("$0.00");
-    expect(ov.querySelector(".text-bad")).toBeNull();
+    at("/forecast?horizon=90", <ForecastPage screen />);
+    await waitFor(() => expect(screen.getByTestId("chip-ends").textContent).toContain("$85"));
+    const low = screen.getByTestId("forecast-lowest");
+    expect(low.textContent).toContain("$0");
+    expect(low.textContent).toContain("Oct 22");
+    expect(low.querySelector(".text-bad")).toBeNull();
   });
 });

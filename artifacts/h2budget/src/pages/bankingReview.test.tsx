@@ -121,6 +121,7 @@ vi.mock("@/hooks/useSpine", () => ({ useSpine: () => ({ data: h.spine, state: h.
 vi.mock("@/components/sync-button", () => ({ SyncButton: () => <button data-testid="own-sync">Sync</button> }));
 
 import BankingReviewPage from "./command-center";
+import { useReconcileLate } from "./forecast/ForecastScreen";
 import { ownerExplain } from "./__test-helpers__/checkExplainFixture";
 
 const TODAY = new Date("2026-10-14T17:00:00Z"); // Wed 12:00 Central
@@ -473,6 +474,29 @@ describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
     expect(text("br-tie")).toBe("Matches");
     expect(text("br-in-cell")).toContain("$2,425");
     expect(text("br-out-cell")).toContain("$2,219");
+  });
+
+  it("Stage 7: the Forecast card's Late number is the number this page shows (one hook, one field, one fixture)", () => {
+    h.review = review({
+      plannedMonth: {
+        month: "2026-10", total: 7, done: 3, skipped: 1, notIn: 1, late: 2, upcoming: 2,
+        lateItems: [{ key: "k1|2026-10-02", itemId: "k1", occurrenceDate: "2026-10-02", label: "Garden Club Dues", dueDate: "2026-10-02", planned: "-25.00" }],
+      },
+    });
+    function Probe() {
+      const n = useReconcileLate();
+      return <span data-testid="probe-forecast-late">{String(n)}</span>;
+    }
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    window.history.replaceState(null, "", "/banking");
+    render(
+      <QueryClientProvider client={qc}>
+        <BankingReviewPage />
+        <Probe />
+      </QueryClientProvider>,
+    );
+    expect(text("br-late")).toBe("Late 2");
+    expect(text("probe-forecast-late")).toBe("2");
   });
 
   it("off by a difference: the sign is not-equal and the chip says how much", () => {

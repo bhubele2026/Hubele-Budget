@@ -8,10 +8,29 @@ import type { DraggingPlanRow } from "@/lib/forecastPastDue";
  *  ready-made sections (so the register, drag-and-drop, month close and
  *  dialogs are the SAME elements the old page renders) and the SAME derived
  *  figures (so the chart, summary and register can never disagree). */
+/** (Stage 7) The page's horizon and look-back acts, handed to the screen so it draws its own chips and the page's
+ *  handlers stay the only ones. */
+export type ForecastHorizonApi = {
+  options: ReadonlyArray<{ label: string; days: number }>;
+  set: (days: number) => void;
+  /** The picked horizon's data is still being worked out. */
+  pending: boolean;
+  lookbackOpen: boolean;
+  toggleLookback: () => void;
+  /** The look-back start day, how to change it, and its bounds. */
+  from: string;
+  setFrom: (iso: string) => void;
+  fromPending: boolean;
+  minFrom: string;
+  maxFrom: string;
+};
+
 export type ForecastNextCtx = {
   mode: "review" | "overall";
   horizonDays: number;
   horizonControls: ReactNode;
+  /** (Stage 7) The same horizon and look-back acts as `horizonControls`, as handlers. Present on `ForecastPage`'s own render. */
+  horizonApi?: ForecastHorizonApi;
   draggingCard: ReactNode;
   bankGrid: ReactNode;
   registerBlock: ReactNode;

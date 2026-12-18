@@ -400,6 +400,10 @@ describe("Forecast — big-bill marker click jumps to plan row (#335 / #388)", (
   it("(Readable forecast) /forecast: the day panel's 'Open in register' opens the folded Planned items and jumps to the row", async () => {
     window.history.replaceState(null, "", "/forecast?day=2026-05-15");
     renderPage();
+    // A page opened on `?day=` first scrolls the day panel into view, once the curve has drawn, from a 0 ms timer.
+    // Under a full run that timer can land AFTER the jump below and become the "last" scroll, so let it land first.
+    await vi.waitFor(() => expect(scrollIntoViewMock.mock.instances.some((i) => (i as HTMLElement).id === "selected-day")).toBe(true));
+    scrollIntoViewMock.mockClear();
     const planned = screen.getByTestId("section-planned") as HTMLDetailsElement;
     expect(planned.open).toBe(false);
     fireEvent.click(screen.getByTestId("day-jump-gym"));

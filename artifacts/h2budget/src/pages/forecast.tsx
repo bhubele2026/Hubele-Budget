@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { segment } from "@/components/next/Toolbar";
 import { useSlidingPill } from "@/lib/motion";
 import { useSwapDim } from "@/lib/motion-page";
-import type { ForecastNextCtx } from "./next/forecast/types";
+import type { ForecastNextCtx, ForecastHorizonApi } from "./next/forecast/types";
 import {
   useCallback,
   useDeferredValue,
@@ -175,6 +175,7 @@ import { SavingsDepositRows } from "./forecast/SavingsDepositRows";
 import { hookCurveOf, hookLineOf, hookOwedStatus, hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
 import { afterScrollSettles } from "@/lib/afterScrollSettles";
 import { ForecastBody, TAB_OF_MODE, forecastTitle } from "./forecast/ForecastBody";
+import { ForecastScreen } from "./forecast/ForecastScreen";
 import { statusBadge, isPlanRowMatchEligible } from "./forecast/statusBadge";
 
 // Re-exported here so existing imports (and the Task #285 test) keep
@@ -272,9 +273,13 @@ function pairedAccountLabel(
 export default function ForecastPage({
   mode = "overall",
   renderNext,
+  screen = false,
   embedded = false,
 }: {
   mode?: "review" | "overall";
+  /** ⭐ (Stage 7) The rebuilt Forecast screen (`ForecastScreen`): the same hooks, handlers and figures, a new layout.
+   *  Only `/forecast` passes it; every other caller keeps the layout it had. */
+  screen?: boolean;
   /** (Stage 3) Reconcile's "Planned items": the same review without its own page title or links. */
   embedded?: boolean;
   /** The `/next/forecast` layout. When given, the page keeps every hook and
@@ -284,7 +289,7 @@ export default function ForecastPage({
 } = {}) {
   // ⭐ (Readable forecast) `/forecast` reads as one answer, the next 14 days and a calm chart, with its lists
   // folded under count-and-total heads. `/review` and `/next/forecast` keep the layout they had.
-  const readable = mode === "overall" && !renderNext;
+  const readable = mode === "overall" && !renderNext && !screen;
   // (Every click glides) The horizon's selection pill travels to the one picked.
   const horizonGroup = useRef<HTMLDivElement>(null);
   useSlidingPill(horizonGroup);
@@ -2169,6 +2174,38 @@ export default function ForecastPage({
 </>
   );
 
+  // The look-back toggle's act, shared by the classic controls and the Stage 7 screen.
+  const toggleLookback = () => {
+    const next = !lookbackOpen;
+    setLookbackOpen(next);
+    // Closing the panel snaps the chart back to today so the
+    // forecast keeps moving forward, and discards any picked date —
+    // reopening starts from "not yet picked" again (PR-K follow-up).
+    if (!next) {
+      setForecastFromDate(householdToday());
+      setFromDatePicked(false);
+    }
+  };
+  const pickHorizon = (n: number) => {
+    horizonFromDayLink.current = false;
+    setHorizonDays(n);
+  };
+  const horizonApi: ForecastHorizonApi = {
+    options: HORIZON_OPTS,
+    set: pickHorizon,
+    pending: horizonSwitchPending,
+    lookbackOpen,
+    toggleLookback,
+    from: forecastFromDate,
+    setFrom: (v: string) => {
+      setForecastFromDate(clampForecastFrom(v));
+      setFromDatePicked(true);
+    },
+    fromPending: fromDateSwitchPending,
+    minFrom: FORECAST_MIN_FROM_DATE,
+    maxFrom: householdToday(),
+  };
+
   const horizonControls = (
       <div className="flex items-center gap-2 flex-wrap" data-testid="horizon-tabs">
         {/* ⭐ The horizon segmented control — the app's one `Segmented` look (components/next/Toolbar). */}
@@ -2211,17 +2248,7 @@ export default function ForecastPage({
             rewind the chart to a historical start date when needed. */}
         <button
           type="button"
-          onClick={() => {
-            const next = !lookbackOpen;
-            setLookbackOpen(next);
-            // Closing the panel snaps the chart back to today so the
-            // forecast keeps moving forward, and discards any picked date —
-            // reopening starts from "not yet picked" again (PR-K follow-up).
-            if (!next) {
-              setForecastFromDate(householdToday());
-              setFromDatePicked(false);
-            }
-          }}
+          onClick={toggleLookback}
           className={`press inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-label font-medium ring-1 sm:h-8 ${
             lookbackOpen
               ? "bg-brand-wash/[0.07] text-brand-navy ring-brand-navy"
@@ -3716,7 +3743,11 @@ export default function ForecastPage({
   // views); the routes get the default, whose views are the two modes.
   const render =
     renderNext ??
-    ((ctx: ForecastNextCtx) => (
+    (screen
+      ? (ctx: ForecastNextCtx) => (
+          <ForecastScreen ctx={ctx} selectedDate={selectedDate} setSelectedDate={setSelectedDate} />
+        )
+      : (ctx: ForecastNextCtx) => (
       <ForecastBody
         ctx={ctx}
         tab={TAB_OF_MODE[mode]}
@@ -3735,6 +3766,7 @@ export default function ForecastPage({
         mode,
         horizonDays,
         horizonControls,
+        horizonApi,
         draggingCard,
         bankGrid,
         registerBlock,
