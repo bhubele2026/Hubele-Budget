@@ -79,13 +79,13 @@ describe("warmRoute — each section warms its real first queries", () => {
     expect(keys.some((k) => k.includes('"limit":1000'))).toBe(false);
   });
 
-  it("Amex: the all-cards summary and the month's rows", async () => {
+  it("Amex: the all-cards summary and the week's charges", async () => {
     warmRoute(qc, "/amex");
     await vi.waitFor(() => expect(keys.length).toBe(3));
     expect(has(getListCategoriesQueryKey())).toBe(true); // (Q4) warmed with the card page
     const first = amexFirstParams(NOW);
     expect(has(getGetAmexSummaryQueryKey(first.summary))).toBe(true);
-    expect(has(getListTransactionsQueryKey(first.month))).toBe(true);
+    expect(has(getListTransactionsQueryKey(first.list))).toBe(true);
     expect(first.summary.accountId).toBe("all");
   });
 

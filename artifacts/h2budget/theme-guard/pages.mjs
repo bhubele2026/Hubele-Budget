@@ -6,7 +6,7 @@ export const PAGES = [
   // Banking's Details opened (a link that names a pill opens it): the proposed fixes, the five pills and their rows.
   // "Unclear" is the bucket the invented household fills this month.
   { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-rows"]'] },
-  { id: "amex", path: "/amex", ready: ['[data-testid="amex-fig-owed"]', '[data-testid^="row-amex-"]'] },
+  { id: "amex", path: "/amex", ready: ['[data-testid="cards-owed-total"]', '[data-testid^="row-amex-"]'] },
   { id: "spending-week", path: "/spending/week", ready: ['[data-testid="spending-week"] [data-testid="sp-known-amount"]'] },
   { id: "spending-month", path: "/spending/month", ready: ['[data-testid="spending-month"] [data-testid="sp-known-amount"]'] },
   { id: "forecast", path: "/forecast", ready: ['[data-testid="answer-lowest-figure"]', '[data-testid="chart-surface"] .recharts-surface'] },

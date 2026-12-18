@@ -318,3 +318,34 @@ export function CardPayModes({ cards, addNode }: { cards: readonly AmexSummaryCa
     </div>
   );
 }
+
+/**
+ * (Stage 4) The pay mode as a chip on the card ("Paying down ▾"). Opening it shows the same `CardPayMode` as before in
+ * place — Change, the fix line, Add to Avalanche — so nothing about how a card is paid moves; only where it is reached.
+ * The chip is orange when the card has no mode in effect (the case the fix line explains).
+ */
+export function CardPayModeChip({ card, addNode }: { card: AmexSummaryCard; addNode?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const needs = showsRemedy(card);
+  const bodyId = useId();
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((o) => !o)}
+        data-testid={`amex-paymode-chip-${card.accountId}`}
+        className={`press fig inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-micro font-semibold ${
+          needs ? "bg-bad-bg text-bad-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+        }`}
+      >
+        {payWordShort(card)}
+        <span aria-hidden>▾</span>
+      </button>
+      <div id={bodyId} hidden={!open} className="basis-full pt-2">
+        {open ? <CardPayMode card={card} showName={false} addNode={addNode} /> : null}
+      </div>
+    </>
+  );
+}
