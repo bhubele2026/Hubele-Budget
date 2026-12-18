@@ -7,8 +7,8 @@
  * thing. Read only by the not-found page (a lazy chunk), so the table costs
  * the open path nothing: a known old path redirects, anything else is a 404.
  *
- * `/ask`, `/plaid-oauth`, `/sign-in` and `/sign-up` exist here under the same
- * paths and need no entry.
+ * `/plaid-oauth`, `/sign-in` and `/sign-up` exist here under the same paths and
+ * need no entry. (`/ask` left with the Stage 12 sunset; its row is in `OLD_ROUTES`.)
  */
 const EXACT: Readonly<Record<string, string>> = {
   "/today": "/home",
@@ -19,8 +19,8 @@ const EXACT: Readonly<Record<string, string>> = {
   "/plan/bills": "/bills",
   "/plan/debt": "/debt",
   "/plan/categories": "/budget",
-  "/plan/wishlist": "/wishlist",
-  "/plan/proposals": "/review/suggestions",
+  "/plan/wishlist": "/budget",
+  "/plan/proposals": "/home",
   "/ask/memory": "/settings?tab=memory",
   "/household": "/settings?tab=household",
   "/household/members": "/settings?tab=household",
@@ -84,21 +84,21 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   { from: "/spending/month", to: "/budget", stage: 5, live: true },
   { from: "/spending", to: "/budget", stage: 5, live: true },
   { from: "/allowances", to: "/budget", stage: 5, live: true },
-  { from: "/wishlist", to: "/budget", stage: 12, live: false },
-  { from: "/reports/spending", to: "/budget", stage: 12, live: false },
-  { from: "/reports/cashflow", to: "/budget", stage: 12, live: false },
-  { from: "/reports/budget", to: "/budget", stage: 12, live: false },
-  { from: "/reports/behavior", to: "/budget", stage: 12, live: false },
-  { from: "/reports", to: "/budget", stage: 12, live: false },
+  { from: "/wishlist", to: "/budget", stage: 12, live: true, prefix: true },
+  { from: "/reports/spending", to: "/budget", stage: 12, live: true },
+  { from: "/reports/cashflow", to: "/budget", stage: 12, live: true },
+  { from: "/reports/budget", to: "/budget", stage: 12, live: true },
+  { from: "/reports/behavior", to: "/budget", stage: 12, live: true },
+  { from: "/reports", to: "/budget", stage: 12, live: true, prefix: true },
   // The payoff plan IS the /debt page until Stage 6, so this one is live now.
   { from: "/avalanche", to: "/debt", stage: 1, live: true },
   { from: "/debts", to: "/debt", stage: 6, live: true },
-  { from: "/reports/debt", to: "/debt", stage: 12, live: false },
+  { from: "/reports/debt", to: "/debt", stage: 12, live: true },
   { from: "/forecast/overview", to: "/forecast", stage: 7, live: true },
   { from: "/next/forecast", to: "/forecast", stage: 7, live: true },
   { from: "/bills/all", to: "/bills", stage: 7, live: true },
-  { from: "/ask", to: "/home", stage: 12, live: false },
-  { from: "/review/suggestions", to: "/home", stage: 12, live: false },
+  { from: "/ask", to: "/home", stage: 12, live: true },
+  { from: "/review/suggestions", to: "/home", stage: 12, live: true },
 ];
 
 function oldRouteFor(pathname: string): OldRoute | null {

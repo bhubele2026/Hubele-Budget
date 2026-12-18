@@ -3,14 +3,13 @@ import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-/** (F11) The weekly-plan panel (Allowances) and the debt-range panel (Avalanche). */
+/** (F11) The weekly-plan panel (Allowances). */
 
 const m = vi.hoisted(() => ({
   plans: undefined as unknown,
   isOwner: true as boolean | undefined,
   members: [] as unknown[],
   update: vi.fn(),
-  debtPlan: undefined as unknown,
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@workspace/api-client-react", async (importOriginal) => ({
@@ -22,11 +21,9 @@ vi.mock("@workspace/api-client-react/features", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@workspace/api-client-react/features")>()),
   useListAllowancePlans: () => ({ data: m.plans, isLoading: false, isError: false, refetch: vi.fn() }),
   useUpdateAllowancePlan: () => ({ mutate: m.update, isPending: false }),
-  useGetDebtPlan: () => ({ data: m.debtPlan, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 
 import { WeekPlanPanel } from "./WeekPlanPanel";
-import { DebtRangePanel } from "./DebtRangePanel";
 
 const mount = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 const plan = (id: string, memberUserId: string | null, period: string, amount: string, source = "owner") => ({
@@ -145,53 +142,5 @@ describe("Weekly plan panel", () => {
     m.plans = { plans: [plan("p1", null, "weekly", "350.00", "derived")], suggested: suggested() };
     mount(<WeekPlanPanel />);
     expect(screen.getByTestId("limit-source-word").textContent).toBe("suggested");
-  });
-});
-
-const plan60 = (over: Record<string, unknown> = {}) => ({
-  asOf: "2026-10-09",
-  extraMonthly: 300,
-  range: {
-    earliestMonth: "2029-02", latestMonth: "2029-08", interestLow: 5100, interestHigh: 6200, newChargesPerMonth: 0, runs: [],
-    assumptions: [{ key: "a", text: "Minimums are paid on time." }],
-  },
-  milestones: {
-    achieved: [{ key: "m1", label: "First debt cleared", debtId: null, achievedOn: "2026-08-10" }],
-    next: { key: "m2", label: "Halfway", estimatedMonth: "2027-06" },
-    upcoming: [],
-  },
-  planned60d: [], confirmedMtd: 0, paidDownGenuineMtd: 0, newChargesMtd: 0, assumptions: [],
-  ...over,
-});
-
-describe("Debt range panel", () => {
-  it("says a range, never one date, with the interest range and the assumptions disclosure", () => {
-    m.debtPlan = plan60();
-    mount(<DebtRangePanel />);
-    expect(screen.getByTestId("range-line").textContent).toBe("Debt-free around Feb 2029 to Aug 2029");
-    expect(screen.getByTestId("interest-range").textContent).toBe("Projected interest $5,100.00 to $6,200.00");
-    const d = screen.getByTestId("assumptions");
-    expect(d.textContent).toContain("What this assumes");
-    expect(d.textContent).toContain("Minimums are paid on time.");
-  });
-
-  it("an open-ended finish reads 'or later'", () => {
-    m.debtPlan = plan60({ range: { ...plan60().range, latestMonth: null } });
-    mount(<DebtRangePanel />);
-    expect(screen.getByTestId("range-line").textContent).toBe("Debt-free around Feb 2029 or later");
-  });
-
-  it("lists achieved and next milestones", () => {
-    m.debtPlan = plan60();
-    mount(<DebtRangePanel />);
-    expect(screen.getByTestId("milestone-achieved").textContent).toContain("First debt cleared");
-    expect(screen.getByTestId("milestone-next").textContent).toContain("Halfway");
-    expect(screen.getByTestId("milestone-next").textContent).toContain("Jun 2027");
-  });
-
-  it("with nothing to project it says so", () => {
-    m.debtPlan = plan60({ range: { ...plan60().range, earliestMonth: null, latestMonth: null } });
-    mount(<DebtRangePanel />);
-    expect(screen.getByText("Not enough on file to project a finish yet.")).toBeTruthy();
   });
 });

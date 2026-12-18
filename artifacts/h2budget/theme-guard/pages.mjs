@@ -15,17 +15,12 @@ export const PAGES = [
   { id: "budget", path: "/budget", ready: ['[data-testid="budget-page"] [data-testid="headline"]', '[data-testid="by-group"]', '[data-testid="biggest-charges"]'] },
   { id: "bills", path: "/bills", ready: ['[data-testid="bills-list"]', '[data-testid="month-strip"]'] },
   { id: "bills-all", path: "/bills/all", ready: ['[data-testid="bills-list"]', '[data-testid="money-in"]'] },
-  { id: "reports", path: "/reports", ready: ['[data-testid="report-tile-spending"] [data-testid="stackbar-denominator"]'] },
-  { id: "reports-cashflow", path: "/reports/cashflow", ready: ['[data-testid="cashflow-forecast-card"] .recharts-surface'] },
-  { id: "reports-debt", path: "/reports/debt", ready: ['section.panel:has(h2:text-is("Payoff timeline")) .recharts-surface'] },
-  { id: "reports-spending", path: "/reports/spending", ready: ['[data-testid="spend-share-row"]', '[data-testid="spending-total"]'] },
   { id: "review", path: "/review", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
   { id: "review-categories", path: "/review/categories", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
   { id: "transactions", path: "/transactions", ready: ['[data-testid="register-tiles"]', '[data-testid^="row-tx-"]'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
   // Stage 8: Rules (the counts, the learned names and the ranked categories).
   { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
-  { id: "ask", path: "/ask", ready: ['[data-testid="ask"] [data-testid="suggestions"]'] },
 ];
 /** The fixture's "today", 10:00 in the household's zone. */
 export const NOW = "2026-11-10T16:00:00.000Z";

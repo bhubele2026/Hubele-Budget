@@ -257,12 +257,10 @@ describe("horizon whitelist mirror", () => {
     const allowed = numbers(route![1]!);
     expect(allowed).toEqual([...HORIZONS]);
 
-    const dash = src("../../../h2budget/src/pages/next/dashboard/ForecastPanel.tsx").match(/export const HORIZONS = \[([^\]]+)\]/);
-    expect(dash).not.toBeNull();
     const page = src("../../../h2budget/src/pages/forecast.tsx").match(/const HORIZON_OPTS: HorizonOpt\[\] = \[([\s\S]*?)\n\];/);
     expect(page).not.toBeNull();
     const pageDays = [...page![1]!.matchAll(/days: (\d+)/g)].map((m) => Number(m[1]));
     expect(pageDays.length).toBeGreaterThan(0);
-    for (const h of [...numbers(dash![1]!), ...pageDays]) expect(allowed, `web horizon ${h}`).toContain(h);
+    for (const h of pageDays) expect(allowed, `web horizon ${h}`).toContain(h);
   });
 });

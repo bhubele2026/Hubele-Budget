@@ -67,12 +67,6 @@ const STAGES: WarmStage[] = [
   { href: "/bills", warm: warmForecastBundle },
   // (Stage 3) Review is Reconcile now: /banking, already warmed above.
   {
-    href: "/reports/spending",
-    // No data warm: the Spending page's primary query takes a caller-chosen
-    // date range with no single default key safe to assume here.
-    warm: () => {},
-  },
-  {
     href: "/avalanche",
     warm: (qc) => {
       void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });

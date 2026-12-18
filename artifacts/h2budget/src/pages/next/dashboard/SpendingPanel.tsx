@@ -73,7 +73,7 @@ export function SpendingWhy({ r, month }: { r: SpendingReconciliation; month: st
             {formatCurrency(Math.abs(unexplained))} of the difference is not explained by these lines.
           </p>
         ) : null}
-        <Link href="/reports/spending" className={cn(LINK, "mt-2 inline-block text-micro")} data-testid="dash-spend-why-link">See spending by category</Link>
+        <Link href="/budget" className={cn(LINK, "mt-2 inline-block text-micro")} data-testid="dash-spend-why-link">See spending by category</Link>
       </PopoverContent>
     </Popover>
   );

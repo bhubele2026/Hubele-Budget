@@ -346,11 +346,6 @@ const amexSummary = async (from: string, to: string) => {
     household: s.householdContribution,
   };
 };
-const afford = async () => {
-  const r = await call("POST", "/money/afford", { amount: 20 });
-  if (r.status !== 200) throw new Error(`afford -> ${r.status} ${JSON.stringify(r.body)}`);
-  return { remainingWeekKnown: r.body.baseline.remainingWeekKnown, after: r.body.after?.remainingWeekKnown ?? null };
-};
 /** Proposals, keyed by what they do — row ids differ between households, so rows are read by name and amount. */
 const proposals = async () =>
   ((await get("/review/proposals")).items as Json[])
@@ -474,14 +469,6 @@ describe("⭐ F6 ⇄ premium · expired holds count nowhere in the premium reade
     expect(week.on).toEqual(week.control);
     expect(week.off).toMatchObject({ credits: { amount: "80.00", count: 1 } });
     expect(week.off.household).toMatchObject({ weeklyPlan: "0.00", weeklyKnown: "0.00" });
-  });
-
-  it("⭐ Q5 Afford — the week's plan left on the known figure = CONTROL's 218.00 (= the position's); base 258.00", async () => {
-    const a = await threeWays(afford);
-    expect(a.control.remainingWeekKnown).toBe("218.00");
-    expect(a.on.remainingWeekKnown).toBe("218.00");
-    expect(a.off.remainingWeekKnown).toBe("258.00");
-    expect(a.on.remainingWeekKnown).toBe((await read(HOLDS, position)).remainingWeekKnown);
   });
 
   it("⭐ Q1 ways back — the trims' history: Dining 1 prior week, Subscriptions 0 → usual null (= CONTROL); base counted the 10/03 PEAR as Subscriptions history and netted Dining off the list", async () => {

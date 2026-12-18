@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -44,10 +44,6 @@ vi.mock("@/components/add-card-to-avalanche", () => ({ AddToAvalanche: () => nul
 vi.mock("@/pages/banking/ProposedFixes", () => ({ ProposedFixes: () => null }));
 vi.mock("@/components/avalanche-schedule-card", () => ({ AvalancheScheduleCard: () => null }));
 
-import Tiles from "./dashboard/Tiles";
-import BankingReviewPage from "../command-center";
-import NextAccountsPage from "./Accounts";
-import TransactionsPage from "../transactions";
 import ForecastPage from "../forecast";
 
 class ResizeObserverStub {
@@ -115,38 +111,11 @@ function at(path: string, el: React.ReactElement) {
 
 const READ = { balance: "120.00", at: READ_AT, source: "plaid" as const };
 
-describe("(Task 6) the week — the dashboard tile and Banking's household block are one position", () => {
-  const WEEK: FakeChecking = {
-    reading: READ,
-    today: "84.50",
-    cashBuffer: "500.00",
-    week: { start: "2026-10-11", end: "2026-10-17", known: "324.50", unresolved: "861.37", provisional: true, cap: null },
-  };
-
-  it("Counts toward plan $324.50 and Unconfirmed $861.37 on both; no weekly plan reads 'Not set', never $0", async () => {
-    serve(WEEK);
-    at("/", <Tiles />);
-    await waitFor(() => expect(screen.getByTestId("tile-week-spent").textContent).toContain("$324.50"));
-    const tile = screen.getByTestId("tile-week");
-    expect(tile.textContent).toContain("Counts toward plan");
-    expect(screen.getByTestId("tile-week-provisional").textContent).toBe("Unconfirmed $861.37 may change this");
-    expect(within(tile).queryByText("$0.00")).toBeNull();
-  });
-});
-
-describe("(Task 6) the forecast low point at 90 days — dashboard tile = detail KPI = the Forecast screen's lowest", () => {
+describe("(Task 6) the forecast low point at 90 days — detail KPI = the Forecast screen's lowest", () => {
   const LOW: FakeChecking = { reading: READ, today: "84.50", cashBuffer: "500.00", lowPoint: { value: "-40.00", date: "2026-10-22" } };
 
-  it("one figure, one day; the tile opens that day at 90 days", async () => {
+  it("one figure, one day", async () => {
     serve(LOW);
-    at("/", <Tiles />);
-    await waitFor(() => expect(screen.getByTestId("tile-forecast-low").textContent).toContain("-$40.00"));
-    expect(screen.getByTestId("tile-forecast").textContent).toContain("Lowest point");
-    expect(screen.getByTestId("tile-forecast-shortfall").textContent).toBe("Review shortfall →");
-    expect(screen.getByTestId("tile-forecast-link").getAttribute("href")).toBe("/forecast?horizon=90&day=2026-10-22");
-    expect(screen.getByTestId("tile-forecast-status").textContent).toBe("Below zero on Oct 22");
-    cleanup(); qc.clear();
-
     at("/forecast?horizon=90", <ForecastPage />);
     const kpi = await screen.findByTestId("kpi-lowest-point", undefined, { timeout: 3000 });
     expect(kpi.textContent).toContain("-$40.00");
