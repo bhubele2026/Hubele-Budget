@@ -14763,6 +14763,19 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
             amount: string;
         };
     }>;
+    purchasesByDay: zod.ZodArray<zod.ZodObject<{
+        date: zod.ZodString;
+        amount: zod.ZodString;
+        count: zod.ZodNumber;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        count: number;
+        amount: string;
+    }, {
+        date: string;
+        count: number;
+        amount: string;
+    }>, "many">;
     refunds: zod.ZodObject<{
         amount: zod.ZodString;
         count: zod.ZodNumber;
@@ -15606,6 +15619,11 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
         from: string;
         to: string;
     };
+    purchasesByDay: {
+        date: string;
+        count: number;
+        amount: string;
+    }[];
     payments: {
         count: number;
         amount: string;
@@ -15819,6 +15837,11 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
         from: string;
         to: string;
     };
+    purchasesByDay: {
+        date: string;
+        count: number;
+        amount: string;
+    }[];
     payments: {
         count: number;
         amount: string;

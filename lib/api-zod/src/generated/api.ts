@@ -7507,6 +7507,17 @@ export const GetAmexSummaryResponse = zod.object({
       count: zod.number(),
     }),
   }),
+  purchasesByDay: zod
+    .array(
+      zod.object({
+        date: zod.string().describe("YYYY-MM-DD, household day"),
+        amount: zod.string().describe("Positive dollars"),
+        count: zod.number(),
+      }),
+    )
+    .describe(
+      "The period's purchases (the same rows and rule as `purchases`) day by day, one entry per household day from `from` to `to`, oldest first, days with no purchase included. The amounts add up to `purchases.amount`, the counts to `purchases.count`.",
+    ),
   refunds: zod.object({
     amount: zod
       .string()

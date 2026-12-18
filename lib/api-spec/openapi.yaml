@@ -11036,12 +11036,20 @@ components:
     AmexSummary:
       type: object
       required:
-        [scope, period, owed, purchases, refunds, payments, otherCredits, otherCharges, notMine, householdContribution, planLink, needsAttention, reconciliation, limitations]
+        [scope, period, owed, purchases, purchasesByDay, refunds, payments, otherCredits, otherCharges, notMine, householdContribution, planLink, needsAttention, reconciliation, limitations]
       properties:
         scope: { $ref: "#/components/schemas/AmexSummaryScope" }
         period: { $ref: "#/components/schemas/AmexSummaryPeriod" }
         owed: { $ref: "#/components/schemas/AmexSummaryOwed" }
         purchases: { $ref: "#/components/schemas/AmexSummaryPurchases" }
+        purchasesByDay:
+          type: array
+          description: >-
+            The period's purchases (the same rows and rule as `purchases`) day
+            by day, one entry per household day from `from` to `to`, oldest
+            first, days with no purchase included. The amounts add up to
+            `purchases.amount`, the counts to `purchases.count`.
+          items: { $ref: "#/components/schemas/AmexSummaryDay" }
         refunds: { $ref: "#/components/schemas/AmexSummaryTotal" }
         payments: { $ref: "#/components/schemas/AmexSummaryTotal" }
         otherCredits: { $ref: "#/components/schemas/AmexSummaryTotal" }
@@ -11166,6 +11174,14 @@ components:
       required: [amount, count]
       properties:
         amount: { type: string, description: Positive dollars (notMine is charges less credits) }
+        count: { type: integer }
+
+    AmexSummaryDay:
+      type: object
+      required: [date, amount, count]
+      properties:
+        date: { type: string, description: "YYYY-MM-DD, household day" }
+        amount: { type: string, description: Positive dollars }
         count: { type: integer }
 
     AmexSummaryPurchases:

@@ -88,6 +88,7 @@ export * from "./amexSummaryCardCadence";
 export * from "./amexSummaryCardPayoffMode";
 export * from "./amexSummaryCardPayoffModeMode";
 export * from "./amexSummaryCardPayoffModeSource";
+export * from "./amexSummaryDay";
 export * from "./amexSummaryHouseholdContribution";
 export * from "./amexSummaryNeedsAttention";
 export * from "./amexSummaryOwed";

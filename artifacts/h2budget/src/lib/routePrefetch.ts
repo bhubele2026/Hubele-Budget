@@ -34,7 +34,7 @@ export const importReportsBehavior = () => import("../pages/reports/BehaviorPage
 export const importDebts = () => import("../pages/debts");
 export const importAvalanche = () => import("../pages/avalanche");
 export const importReviewCategories = () => import("../pages/review-categories");
-export const importAmex = () => import("../pages/amex");
+export const importAmex = () => import("../pages/amexCards");
 export const importTransactions = () => import("../pages/transactions");
 // (Stage 3) Banking › Register: the account tiles over the account's rows.
 export const importRegister = () => import("../pages/banking/Register");

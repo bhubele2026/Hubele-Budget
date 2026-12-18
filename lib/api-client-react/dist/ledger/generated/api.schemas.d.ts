@@ -7212,6 +7212,13 @@ export interface AmexSummaryPurchases {
     count: number;
     reimbursable: AmexSummaryTotal;
 }
+export interface AmexSummaryDay {
+    /** YYYY-MM-DD, household day */
+    date: string;
+    /** Positive dollars */
+    amount: string;
+    count: number;
+}
 /**
  * What the card(s) added to the HOUSEHOLD's allowances over the period — the household's plan, never this card's budget. Refunds net per account, never below zero. (hh-split) Each plan figure is the cautious total, split by the F2 evidence rule exactly as GET /money/period-breakdown splits `actual` (`evidenceSplitCents`, the same money context and the same forecast suggestions): known + unresolved = the plan figure, to the cent. For one card and a week, weeklyPlan / weeklyKnown / weeklyUnresolved = that breakdown's actual / known / unresolved.amount with `account=` the card.
  */
@@ -7366,6 +7373,8 @@ export interface AmexSummary {
     period: AmexSummaryPeriod;
     owed: AmexSummaryOwed;
     purchases: AmexSummaryPurchases;
+    /** The period's purchases (the same rows and rule as `purchases`) day by day, one entry per household day from `from` to `to`, oldest first, days with no purchase included. The amounts add up to `purchases.amount`, the counts to `purchases.count`. */
+    purchasesByDay: AmexSummaryDay[];
     refunds: AmexSummaryTotal;
     payments: AmexSummaryTotal;
     otherCredits: AmexSummaryTotal;
