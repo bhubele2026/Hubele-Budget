@@ -8,16 +8,21 @@ export const QUEUES = {
   txnArrived: "txn.arrived",
   categorizeBatch: "categorize.batch",
   monitorHousehold: "monitor.household",
-  recapTick: "recap.tick",
-  recapGenerate: "recap.generate",
-  recapSend: "recap.send",
   receiptExtract: "receipt.extract",
   smsInbound: "sms.inbound",
   metricsSnapshot: "metrics.snapshot",
   maintenancePruneSyncAttempts: "maintenance.prune-sync-attempts",
-  // (PR-F1) The nightly wish-list re-evaluation.
-  wishlistEvaluate: "wishlist.evaluate",
 } as const;
+
+/**
+ * (Stage 12) Queues a retired feature left behind in pg-boss. They are no longer created or worked; their cron
+ * schedules are removed at boot (`registerJobs`) so nothing keeps queueing for a worker that is gone. Rows already in
+ * those queues are left alone.
+ */
+export const RETIRED_SCHEDULES: readonly string[] = [
+  "recap.tick", // the morning text
+  "wishlist.evaluate", // the wish list
+];
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

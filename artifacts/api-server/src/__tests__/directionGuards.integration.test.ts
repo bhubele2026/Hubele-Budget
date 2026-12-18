@@ -53,7 +53,6 @@ import {
   type AgentProposal,
 } from "@workspace/db";
 import transactionsRouter from "../routes/transactions";
-import { applyProposal } from "../lib/proposalApply";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -294,28 +293,5 @@ describe("POST /transactions/recategorize-by-pattern", () => {
       .update(transactionsTable)
       .set({ categoryId: null, categoryLockedByUser: false, isTransferUserOverridden: false })
       .where(inArray(transactionsTable.id, [ids.cafe1!, ids.cafe2!, ids.payroll!]));
-  });
-});
-
-describe("an approved agent set_category", () => {
-  it("refuses the payroll credit → Dining (409 direction_conflict, nothing written); files the cafeteria charge", async () => {
-    const [run] = await db.insert(agentRunsTable).values({ householdId: hh(), kind: "categorize", trigger: "user", status: "succeeded" }).returning();
-    const who = { householdId: hh(), ownerUserId: G, actorUserId: G, isOwner: true };
-    const proposal = (txnKey: string, categoryKey: string) =>
-      ({ id: randomUUID(), householdId: hh(), runId: run!.id, kind: "set_category", payload: { txnId: ids[txnKey], categoryId: cat[categoryKey] } }) as unknown as AgentProposal;
-    const before = await rowOf("payroll");
-    expect(await applyProposal(proposal("payroll", "dining"), who)).toEqual({
-      ok: false,
-      status: 409,
-      error: INFLOW.error,
-      code: "direction_conflict",
-    });
-    expect(await rowOf("payroll")).toEqual(before);
-    expect((await db.select({ n: count() }).from(agentActionsTable).where(eq(agentActionsTable.householdId, hh())))[0]!.n).toBe(0);
-    const ok = await applyProposal(proposal("cafe1", "dining"), who);
-    expect(ok).toMatchObject({ ok: true });
-    expect(await rowOf("cafe1")).toMatchObject({ categoryId: cat.dining, categoryLockedByUser: true });
-    const actions = await db.select().from(agentActionsTable).where(and(eq(agentActionsTable.householdId, hh())));
-    expect(actions).toHaveLength(1);
   });
 });

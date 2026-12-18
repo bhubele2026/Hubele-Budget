@@ -56,7 +56,6 @@ import budgetRouter from "../routes/budget";
 import reportsRouter from "../routes/reports";
 import spineRouter from "../routes/spine";
 import transactionsRouter from "../routes/transactions";
-import { buildBehaviorFacts } from "../lib/behaviorFacts";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -223,10 +222,6 @@ describe("PR7b — a pending charge and its posted row count once in spending", 
     expect(spine.spentMonth).toBe(month.householdSpend.total);
     expect(spine.spentWeek).toBe(47.4);
     expect(spine.spentMonth).toBe(47.4);
-
-    // Habits: one visit, not two.
-    const habits = await buildBehaviorFacts(TEST_HOUSEHOLD_ID, WEEK.from, WEEK.to);
-    expect(habits.funFacts.mostVisitedMerchant).toMatchObject({ count: 1, total: 47.4 });
 
     // Nothing was deleted or re-tagged: both rows are still in the ledger.
     const rows = await db

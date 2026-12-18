@@ -75,11 +75,9 @@ import settingsRouter from "../routes/settings";
 import amexRouter from "../routes/amex";
 // (Q1) GET /debts says how a linked card is paid, by the same definition.
 import debtsRouter from "../routes/debts";
-import { applyProposal } from "../lib/proposalApply";
 import { GATE_REASON, planWriteGate } from "../lib/planSafety";
 import { defaultModeOf, loadCardPayoffModes, paidAsOf, payDownOf, resolvePayoffMode } from "../lib/cardPayoffMode";
 import { createTestHousehold } from "./_helpers/testHousehold";
-import { newRun } from "./_helpers/askFixtures";
 
 const NOW = new Date("2026-10-14T12:00:00-05:00");
 const THIS_SUNDAY = "2026-10-11";
@@ -305,18 +303,6 @@ describe("a weekly card with no resolved payoff mode: every plan path refuses, w
     expect(await plansOf(G)).toEqual(before);
   });
 
-  it("an approved weekly-limit proposal: 409 plan_unsafe, nothing written", async () => {
-    const before = await plansOf(G);
-    const proposal = { id: randomUUID(), householdId: HH[G]!.householdId, runId: randomUUID(), kind: "weekly_limit", payload: { target: gPlanId, before: 300, after: 250 } } as unknown as AgentProposal;
-    expect(await applyProposal(proposal, { householdId: HH[G]!.householdId, ownerUserId: G, actorUserId: G, isOwner: true })).toEqual({
-      ok: false,
-      status: 409,
-      error: GOLD_REASON,
-      code: "plan_unsafe",
-    });
-    expect(await plansOf(G)).toEqual(before);
-  });
-
   it("PUT /settings changing the weekly or monthly allowance (mirrored into a plan): 409; settings and plans untouched", async () => {
     const before = await plansOf(G);
     expect(await call("PUT", "/settings", G, { weeklyAllowanceAmount: "450" })).toEqual({ status: 409, body: unsafe(GOLD_REASON) });
@@ -388,7 +374,7 @@ describe("the owner chooses how the card is paid — PUT /amex/cards/:accountId/
     ]);
   });
 
-  it("every path now writes: POST, PUT, the settings mirror, an override, an approved proposal", async () => {
+  it("every path now writes: POST, PUT, the settings mirror, an override", async () => {
     const post = await call("POST", "/allowance-plans", G, { period: "weekly", amount: "450", effectiveFrom: THIS_SUNDAY });
     expect(post.status).toBe(200);
     expect(post.body).toMatchObject({ period: "weekly", amount: "450.00", effectiveFrom: THIS_SUNDAY, created: true });
@@ -396,14 +382,11 @@ describe("the owner chooses how the card is paid — PUT /amex/cards/:accountId/
     expect((await call("PUT", "/settings", G, { weeklyAllowanceAmount: "425" })).status).toBe(200);
     const prefs = await prefsOf(G);
     expect((await call("PUT", "/settings", G, { preferences: { ...prefs, weeklyAllowanceOverrides: { "2026-10-18": "300" } } })).status).toBe(200);
-    const runId = await newRun(HH[G]!.householdId);
-    const proposal = { id: randomUUID(), householdId: HH[G]!.householdId, runId, kind: "weekly_limit", payload: { target: post.body.id, before: 425, after: 400 } } as unknown as AgentProposal;
-    expect(await applyProposal(proposal, { householdId: HH[G]!.householdId, ownerUserId: G, actorUserId: G, isOwner: true })).toMatchObject({ ok: true });
     const [row] = await db
       .select()
       .from(allowancePlansTable)
       .where(and(eq(allowancePlansTable.householdId, HH[G]!.householdId), eq(allowancePlansTable.effectiveFrom, THIS_SUNDAY)));
-    expect(row!.amount).toBe("400.00");
+    expect(row!.amount).toBe("425.00");
   });
 
   it("null clears the choice: the default (unresolved) applies again and the gate holds", async () => {

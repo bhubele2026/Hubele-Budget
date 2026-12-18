@@ -21,12 +21,12 @@ describe("emit in off mode", () => {
 
   it("records queue, data and options, in order, and sends nothing", async () => {
     const a = await emit(QUEUES.txnArrived, { itemId: "item-1", txnIds: ["t1", "t2"] }, { singletonKey: "item-1", singletonSeconds: 300 });
-    const b = await emit(QUEUES.recapTick, {});
+    const b = await emit(QUEUES.smsInbound, {});
     expect(a).toBeNull();
     expect(b).toBeNull();
     expect(_emittedForTests).toEqual([
       { queue: "txn.arrived", data: { itemId: "item-1", txnIds: ["t1", "t2"] }, opts: { singletonKey: "item-1", singletonSeconds: 300 } },
-      { queue: "recap.tick", data: {} },
+      { queue: "sms.inbound", data: {} },
     ]);
   });
 
@@ -47,17 +47,13 @@ describe("queue catalogue", () => {
       "txn.arrived",
       "categorize.batch",
       "monitor.household",
-      "recap.tick",
-      "recap.generate",
-      "recap.send",
       "receipt.extract",
       "sms.inbound",
       "metrics.snapshot",
       "maintenance.prune-sync-attempts",
-      "wishlist.evaluate",
     ]);
     expect(SHARED_QUEUE_OPTIONS).toEqual({ expireInSeconds: 300, retryLimit: 3, retryBackoff: true });
-    expect(queueOptions(QUEUES.recapSend)).toEqual({ ...SHARED_QUEUE_OPTIONS, deadLetter: "recap.send.dlq" });
+    expect(queueOptions(QUEUES.metricsSnapshot)).toEqual({ ...SHARED_QUEUE_OPTIONS, deadLetter: "metrics.snapshot.dlq" });
     expect(dlqName(QUEUES.smsInbound)).toBe("sms.inbound.dlq");
   });
 });

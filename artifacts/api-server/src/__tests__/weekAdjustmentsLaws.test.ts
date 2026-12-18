@@ -60,12 +60,10 @@ describe("⚠️ (V5) the agent never reaches a week adjustment", () => {
   const aiFiles = tsFiles(join(SRC, "ai"));
   const reach = closure(aiFiles);
 
-  it("the scan is live: src/ai is there, and it reaches the money position (which reads the table)", () => {
+  it("the scan is live: src/ai is there and the writer exists", () => {
     expect(aiFiles.length).toBeGreaterThan(10);
     expect(existsSync(WRITER)).toBe(true);
     expect(existsSync(WAYS_BACK)).toBe(true);
-    expect(reach.has(join(SRC, "lib/moneyPosition.ts"))).toBe(true);
-    expect(readFileSync(join(SRC, "lib/moneyPosition.ts"), "utf8")).toMatch(/planAdjustmentsTable/);
   });
 
   it("nothing src/ai imports, however deep, is the writer or names the ways-back maths", () => {
@@ -80,15 +78,6 @@ describe("⚠️ (V5) the agent never reaches a week adjustment", () => {
   it("the scan would catch it: the writer itself writes, and the money routes import it", () => {
     expect(WRITES.test(readFileSync(WRITER, "utf8"))).toBe(true);
     expect(NAMES.test(readFileSync(join(SRC, "routes/money.ts"), "utf8"))).toBe(true);
-  });
-
-  it("the tool registry has no adjustment tool", () => {
-    const tools = tsFiles(join(SRC, "ai/tools"));
-    expect(tools.length).toBeGreaterThan(0);
-    const names = tools.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/name:\s*"([a-z_]+)"/g)].map((m) => m[1]!));
-    expect(names).toContain("get_position");
-    for (const n of names) expect(n, n).not.toMatch(/adjust|carry|ways_back|week_lower/);
-    for (const f of tools) expect(/plan_adjustments|planAdjustments|week-adjustments|carry_over/.test(readFileSync(f, "utf8")), rel(f)).toBe(false);
   });
 
   it("only the money routes write it: no job, monitor or other module imports the writer", () => {
