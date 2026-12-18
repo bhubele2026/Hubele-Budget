@@ -182,7 +182,7 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
     const { sig } = await read(h);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
     expect(sig.bankToday).toBe("2370.00");
-    expect(events(sig)).toEqual(EVENTS_AFTER);
+    expect(sortedEv(events(sig))).toEqual(sortedEv(EVENTS_AFTER));
     expect(moves(sig)).toEqual([
       "2026-10-14 2370.00",
       "2026-10-15 2160.00",
@@ -339,15 +339,15 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
 
   it("the kill switch (HOOK_OBLIGATIONS=off) keeps the pre-F1 model whole: every answer settles, as before F1", async () => {
     const { sig, ledger } = await legacy(() => read(h));
-    expect(events(sig)).toEqual(EVENTS_AFTER.slice(1));
-    expect(events(sig)).toEqual([
+    expect(sortedEv(events(sig))).toEqual(sortedEv(EVENTS_AFTER.slice(1)));
+    expect(sortedEv(events(sig))).toEqual(sortedEv([
       "2026-10-17 Weekly Spend -300.00",
       "2026-10-24 Weekly Spend -300.00",
       "2026-10-31 Weekly Spend -300.00",
       "2026-11-01 Monthly Spend -250.00",
       "2026-11-04 Amex Blue Cash minimum -45.00",
       "2026-11-07 Weekly Spend -300.00",
-    ]);
+    ]));
     expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("2070.00 @ 2026-10-17");
     expect(fates(h, ledger, h.weeklySpendId).map((f) => f[1])).toEqual(["missed", "missed", "missed", "missed", "skipped", "missed", "on_curve"]);
     expect(fates(h, ledger, `debt:${h.debts.blue}`).map((f) => f[1])).toEqual(["missed", "missed"]);
@@ -356,6 +356,8 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
 
 // Same-date events can come back in either order (the server's order is not part of the contract); compare sorted.
 const sortedEv = (a: string[]): string[] => [...a].sort();
+/** The events on the earliest date (same-date events come back in no fixed order). */
+const firstDay = (a: string[]): string[] => a.filter((e) => e.slice(0, 10) === a[0]?.slice(0, 10));
 
 describe("F5 · the same household with NO answers — a payment reaches one card", () => {
   it("⭐ Platinum's 10/8 payment pays Platinum, Blue's 9/22 payment pays Blue's minimums (before F5: the 10/8 row paid Blue's 10/4 minimum by the issuer's name, the 8/25 row its 9/4 one, and 10/15 read −420; round 1: −270)", async () => {
@@ -464,7 +466,7 @@ describe("⭐ F5 round 2 · (7) a week still owing after its payments is CARRIED
   it("without the 10/2 credit and the pending 10/13 payment, 10/3 owes 30 after 10/8's 150: it is carried into 10/10 and lands with it on Thu 10/15 (−290); the banking review lists it 'carried' to 10/15, the answer kept", async () => {
     const h = await household(true, { rows: (r) => r.key !== "kP3" && r.key !== "c4" });
     const { sig, ledger } = await read(h);
-    expect(events(sig)[0]).toBe("2026-10-15 Weekly Spend -290.00 (2026-10-10 overdue_assumed_unpaid)");
+    expect(firstDay(events(sig))).toContain("2026-10-15 Weekly Spend -290.00 (2026-10-10 overdue_assumed_unpaid)");
     const o = ledger.planOccurrences.find((x) => x.itemId === h.weeklySpendId && x.occurrenceDate === "2026-10-03")!;
     expect([o.fate, o.answer, o.remainder, o.carriedTo]).toEqual(["carried", "skipped", -30, "2026-10-15"]);
     const r = await buildBankingReview(h.householdId, h.ownerUserId, { from: "2026-09-01", to: "2026-10-14", rowsPerBucket: 5, limit: 25 });
@@ -480,7 +482,7 @@ describe("⭐ F5 round 2 · (3) a matched answer never erases purchases nor thro
     await answer(h, h.weeklySpendId, "2026-09-19", "matched", h.txn.cStmt!);
     const { sig, ledger } = await read(h);
     expect(weeklyReserves(sig)).toEqual(WEEKLY_AFTER);
-    expect(events(sig)).toEqual(EVENTS_AFTER);
+    expect(sortedEv(events(sig))).toEqual(sortedEv(EVENTS_AFTER));
     expect(fates(h, ledger, h.weeklySpendId).find((f) => f[0] === "2026-09-19")).toEqual(["2026-09-19", "matched", false, "cStmt", null, null, null]);
     expect(ledger.paymentAllocations.get(h.txn.cStmt!)!.reduce((s, a) => s + a.cents, 0)).toBe(52000);
     // The banking review compares the confirmed row with all it paid: as planned.
@@ -493,7 +495,7 @@ describe("⭐ F5 round 2 · (3) a matched answer never erases purchases nor thro
     const h = await household(true);
     await answer(h, h.weeklySpendId, "2026-10-10", "matched", h.txn.c4!);
     const { sig, ledger } = await read(h);
-    expect(events(sig)[0]).toBe("2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)");
+    expect(firstDay(events(sig))).toContain("2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)");
     expect(fates(h, ledger, h.weeklySpendId).find((f) => f[0] === "2026-10-10")).toEqual(["2026-10-10", "paid_on_evidence", true, "c4", "card_payment", "matched", -210]);
   });
 });
@@ -533,11 +535,11 @@ describe("⭐ F5 round 2 · (1) a card's carried + current unpaid never exceeds 
   it("a cap only lowers: a balance above what the evidence holds changes nothing; the kill switch never caps", async () => {
     const h = await household(true, { platinumBalance: { balance: "900.00", at: at("2026-10-14T07:00:00-05:00") } });
     const { sig } = await read(h);
-    expect(events(sig)).toEqual(EVENTS_AFTER);
+    expect(sortedEv(events(sig))).toEqual(sortedEv(EVENTS_AFTER));
     expect(sig.hookReserves!.every((x) => x.cappedByBalance === undefined)).toBe(true);
     const low = await household(true, { platinumBalance: { balance: "10.00", at: at("2026-10-14T07:00:00-05:00") } });
     const legacySig = (await legacy(() => read(low))).sig;
-    expect(events(legacySig)[0]).toBe("2026-10-17 Weekly Spend -300.00");
+    expect(firstDay(events(legacySig))).toContain("2026-10-17 Weekly Spend -300.00");
   });
 });
 
@@ -654,8 +656,8 @@ describe("⭐ F5 round 3 · (6) a payment dated before the window's first sized 
     const withPre = await household(false, { extra: [pIn, ...pre] });
     const a = await read(without);
     const b = await read(withPre);
-    expect(events(b.sig)).toEqual(events(a.sig));
-    expect(events(b.sig)[0]).toBe("2026-10-15 Weekly Spend -300.00 (2026-10-10 overdue_assumed_unpaid)");
+    expect(sortedEv(events(b.sig))).toEqual(sortedEv(events(a.sig)));
+    expect(firstDay(events(b.sig))).toContain("2026-10-15 Weekly Spend -300.00 (2026-10-10 overdue_assumed_unpaid)");
     expect(b.ledger.paymentAllocations.has(withPre.txn.cPre!)).toBe(false);
     expect(b.ledger.paymentAllocations.has(withPre.txn.kPre!)).toBe(false);
   });
@@ -685,7 +687,7 @@ describe("⭐ F5 round 4 · the balance the card read holds, through the real li
       expect(held(sig)).toBe(owed);
       expect(low(sig)).toBe(lowPoint);
       // Only the capped 10/15 figure moves; every later event is the main fixture's.
-      expect(events(sig)).toEqual([`2026-10-15 Weekly Spend ${first.split(" ")[1]} (2026-10-10 overdue_remainder_assumed_unpaid)`, ...EVENTS_AFTER.slice(1)]);
+      expect(sortedEv(events(sig))).toEqual(sortedEv([`2026-10-15 Weekly Spend ${first.split(" ")[1]} (2026-10-10 overdue_remainder_assumed_unpaid)`, ...EVENTS_AFTER.slice(1)]));
     }
   });
 
@@ -803,7 +805,7 @@ describe("⭐ F5 round 5 · never over after any read; one payment, one obligati
     for (const desc of ["ONLINE PMT CARD 7101", "AMERICAN EXP CO PMT"]) {
       const tagged = await household(false, { rows: (r) => noBluePayment(r) && r.key !== "c3", extra: [{ ...c3, desc, tag: "blue" }] });
       const b = await read(tagged);
-      expect([desc, events(b.sig)]).toEqual([desc, events(a.sig)]);
+      expect([desc, sortedEv(events(b.sig))]).toEqual([desc, sortedEv(events(a.sig))]);
       expect(events(b.sig)).toContain("2026-10-15 Amex Blue Cash minimum -45.00 (2026-10-04 overdue_assumed_unpaid)");
       expect(b.ledger.paymentAllocations.get(tagged.txn.c3!)!.map((x) => `${x.planKey.split("|")[1]} ${x.cents}`)).toEqual(["2026-10-03 13000", "2026-10-10 2000"]);
       expect(low(b.sig)).toBe("1565.00 @ 2026-10-17");
