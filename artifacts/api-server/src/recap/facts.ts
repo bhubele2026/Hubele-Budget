@@ -41,11 +41,7 @@ import { pickAction, type RecapAction } from "./action";
 //   debt       payoffPct over withPendingPayments (the spine's debt.payoffPct)
 // READ-ONLY and free: no Plaid call, no model call, no write.
 
-const DISCRETIONARY: ReadonlySet<MovementCoverage> = new Set<MovementCoverage>([
-  "allowance_weekly",
-  "unplanned",
-  "needs_classification",
-]);
+const DISCRETIONARY: ReadonlySet<MovementCoverage> = new Set<MovementCoverage>(["spending"]);
 const LOOKBACK_DAYS = 14;
 const TOP_CATEGORIES = 3;
 const BILL_DAYS = 3;

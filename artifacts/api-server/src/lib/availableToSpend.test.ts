@@ -4,15 +4,11 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  classifyMovement,
   computePosition,
   selectPayday,
-  spendAmount,
   addDaysISO,
   POSITION_ASSUMPTIONS,
   PAYDAY_MAX_DAYS,
-  type MovementContext,
-  type MovementRow,
   type PositionEvent,
   type PositionInputs,
   type PositionWeekRow,
@@ -224,34 +220,27 @@ describe("lowest before payday and what is available", () => {
 });
 
 describe("the week — what counts against the cap", () => {
-  it("weekly-allowance spend and UNFILED spend count; unplanned and monthly sit beside it", () => {
+  it("spending counts; bills, payments, transfers, income and excluded rows do not", () => {
     const p = computePosition(
       inputs({
         weekRows: rows(
-          ["allowance_weekly", 96.6],
-          ["needs_classification", 45],
-          ["unplanned", 85],
-          ["allowance_monthly", 30],
+          ["spending", 96.6],
+          ["spending", 45],
           ["bill_matched", 140],
           ["card_payment", 150],
           ["transfer", 200],
           ["debt_payment", 60],
-          ["reimbursable", 25],
           ["income", 0],
           ["excluded", 12],
         ),
       }),
     );
     expect(p.spentWeekDiscretionary).toBe("141.60");
-    expect(p.needsClassificationWeek).toBe("45.00");
-    expect(p.unplannedWeek).toBe("85.00");
-    expect(p.monthlyWeek).toBe("30.00");
     expect(p.remainingWeek).toBe("558.40");
-    expect(p.assumptions).toContain(POSITION_ASSUMPTIONS.unfiledCounts);
   });
 
   it("no cap: no remaining, no pace, no verdict — and the cash figure alone is safe to spend", () => {
-    const p = computePosition(inputs({ weekCap: null, weekRows: rows(["needs_classification", 10]) }));
+    const p = computePosition(inputs({ weekCap: null, weekRows: rows(["spending", 10]) }));
     expect(p.weekCap).toBeNull();
     expect(p.remainingWeek).toBeNull();
     expect(p.paceAllowedToday).toBeNull();
@@ -268,7 +257,7 @@ describe("the week — what counts against the cap", () => {
   });
 
   it("tight and over — the boundaries, to the cent (Wednesday, cap $700 = $100 a day, 4 days left)", () => {
-    const at = (spent: number) => computePosition(inputs({ weekRows: rows(["allowance_weekly", spent]) })).withinPlan;
+    const at = (spent: number) => computePosition(inputs({ weekRows: rows(["spending", spent]) })).withinPlan;
     expect(at(300)).toBe("yes"); // $400 left = exactly $100 × 4 days
     expect(at(300.01)).toBe("tight");
     expect(at(700)).toBe("tight"); // nothing left is not over
@@ -278,7 +267,7 @@ describe("the week — what counts against the cap", () => {
   it("Saturday: one day left — tight only under a seventh of the cap", () => {
     const sat = (spent: number) =>
       computePosition(
-        inputs({ todayISO: "2026-10-10", daily: curve("2026-10-10", [2000]), weekRows: rows(["allowance_weekly", spent]) }),
+        inputs({ todayISO: "2026-10-10", daily: curve("2026-10-10", [2000]), weekRows: rows(["spending", spent]) }),
       ).withinPlan;
     expect(sat(600)).toBe("yes");
     expect(sat(600.01)).toBe("tight");
@@ -292,7 +281,7 @@ describe("the week — what counts against the cap", () => {
 
 describe("safe to spend now = the smaller ceiling", () => {
   it("the week's remaining when it is smaller", () => {
-    const p = computePosition(inputs({ weekRows: rows(["allowance_weekly", 650]) }));
+    const p = computePosition(inputs({ weekRows: rows(["spending", 650]) }));
     expect(p.availableUntilPayday).toBe("1400.00"); // 1900 − 500
     expect(p.remainingWeek).toBe("50.00");
     expect(p.safeToSpendNow).toBe("50.00");
@@ -306,7 +295,7 @@ describe("safe to spend now = the smaller ceiling", () => {
   });
 
   it("zero, not negative, when the week is over", () => {
-    const p = computePosition(inputs({ weekRows: rows(["allowance_weekly", 750]) }));
+    const p = computePosition(inputs({ weekRows: rows(["spending", 750]) }));
     expect(p.remainingWeek).toBe("-50.00");
     expect(p.withinPlan).toBe("over");
     expect(p.safeToSpendNow).toBe("0.00");
@@ -371,46 +360,6 @@ describe("confidence, assumptions, freshness", () => {
   });
 });
 
-describe("(Round 2, Q6 → PR-B2) a reimbursable charge flagged weekly — the owner's rule", () => {
-  // The owner's 2026-09-15 rule: a reimbursable charge is excluded regardless of
-  // flags. PR-H's step order let the weekly flag outrank `reimbursable`, so this
-  // row read `allowance_weekly` and counted $35.00 against the cap (remaining
-  // 665.00). ⭐ PR-B2 moved `reimbursable` ahead of the flags inside
-  // `classifyMovement`: the row leaves the sum (remaining 700.00) — the flip this
-  // pin was written to force.
-  it("(PR-B2) no longer counts against the weekly cap", () => {
-    const row: MovementRow = {
-      id: "r1",
-      occurredOn: "2026-10-06",
-      description: "OFFICE DEPOT",
-      amount: "-35.00",
-      categoryId: null,
-      isTransfer: false,
-      source: "plaid:amex",
-      reimbursable: true,
-      debtId: null,
-      isExternalCardPayment: false,
-      pfcDetailed: null,
-      plaidAccountId: "acct-amex",
-      unplannedAllowance: false,
-      monthlyAllowance: false,
-      weeklyAllowance: true,
-    };
-    const ctx: MovementContext = {
-      categoriesById: new Map(),
-      debtCategoryIds: new Set(),
-      checkingAccountExternalId: "acct-chase",
-      matchedTxnIds: new Set(),
-      cardAccountIds: new Set(),
-    };
-    const coverage = classifyMovement(row, ctx).coverage;
-    expect(coverage).toBe("reimbursable");
-    const p = computePosition(inputs({ weekRows: [{ coverage, spend: spendAmount(row) }] }));
-    expect(p.spentWeekDiscretionary).toBe("0.00");
-    expect(p.remainingWeek).toBe("700.00");
-  });
-});
-
 describe("⚠️ the credit / debt law", () => {
   /** Every key anywhere in the object. */
   function keysOf(v: unknown, out: string[] = []): string[] {
@@ -432,7 +381,7 @@ describe("⚠️ the credit / debt law", () => {
         inputs({
           events: [bill("2026-10-08", 140, { amountKind: "estimate", assumption: "overdue_assumed_unpaid" })],
           freshness: { stale: true, staleReason: "old", asOfBank: null },
-          weekRows: rows(["needs_classification", 900]),
+          weekRows: rows(["spending", 900]),
         }),
       ),
     ];

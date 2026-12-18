@@ -34,7 +34,6 @@ function tx(over: Partial<SpendTxn> = {}): SpendTxn {
     description: "PAYROLL DEPOSIT",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: null,
     ...over,
   };

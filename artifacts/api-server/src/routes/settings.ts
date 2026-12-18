@@ -3,10 +3,6 @@ import { eq } from "drizzle-orm";
 import { db, settingsTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { UpdateSettingsBody } from "@workspace/api-zod";
-import { weekBounds } from "@workspace/avalanche-core";
-import { householdTodayISO } from "../lib/householdClock";
-import { mirrorSettingsAllowance } from "../lib/allowancePlanWriter";
-import { planUnsafeBody, planWriteGate } from "../lib/planSafety";
 import {
   dedupeTransactionsAcrossAccountsForUser,
   dedupeTransactionsForUser,
@@ -118,12 +114,14 @@ export const SERVER_OWNED_PREFERENCE_KEYS = [
   // owner's PUT /amex/cards/:accountId/payoff-mode; a settings save must never
   // clear it (the hooks and the plan gate read it).
   "amexCardPayoffMode",
+  // ⭐ (Stage 12) Retired with the weekly plan: the stored per-week limits stay
+  // in the row, but no save sets, changes or clears them any more.
+  "weeklyAllowanceOverrides",
 ] as const;
 
 /**
  * The preferences to store for a PUT: the request's object as sent (nested maps
- * replaced, not merged, so removing a week from `weeklyAllowanceOverrides`
- * removes it), with each server-owned key taken from the stored row instead.
+ * replaced, not merged), with each server-owned key taken from the stored row instead.
  * `null` still clears the user's keys; it stays `null` only when the row holds
  * no server-owned key.
  */
@@ -146,33 +144,6 @@ export function keepServerOwnedPreferences(
   return { ...next, ...kept };
 }
 
-/** A per-week overrides map, normalised for comparison: week → cents (missing / not an object = {}). */
-function overridesKey(v: unknown): string {
-  if (!v || typeof v !== "object" || Array.isArray(v)) return "{}";
-  const entries = Object.entries(v as Record<string, unknown>)
-    .map(([week, amount]) => [week, Math.round(Number(amount) * 100)] as const)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return JSON.stringify(entries);
-}
-
-/**
- * ⭐ (F1) Does this PUT change what a plan reads? The standing weekly / monthly
- * allowance (mirrored into `allowance_plans` below) or the per-week overrides
- * (`preferences.weeklyAllowanceOverrides`, read as that week's cap). Only such a
- * save goes through the plan gate; every other settings save is untouched.
- */
-export function changesPlanInputs(
-  stored: { weeklyAllowanceAmount: unknown; monthlyAllowanceAmount: unknown; preferences: unknown },
-  body: { weeklyAllowanceAmount?: unknown; monthlyAllowanceAmount?: unknown; preferences?: unknown },
-): boolean {
-  if (body.weeklyAllowanceAmount !== undefined && Number(body.weeklyAllowanceAmount) !== Number(stored.weeklyAllowanceAmount)) return true;
-  if (body.monthlyAllowanceAmount !== undefined && Number(body.monthlyAllowanceAmount) !== Number(stored.monthlyAllowanceAmount)) return true;
-  if (body.preferences === undefined) return false;
-  const overridesOf = (p: unknown) =>
-    p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>).weeklyAllowanceOverrides : undefined;
-  return overridesKey(overridesOf(stored.preferences)) !== overridesKey(overridesOf(body.preferences));
-}
-
 router.put("/settings", requireAuth, async (req, res): Promise<void> => {
   const parsed = UpdateSettingsBody.safeParse(req.body);
   if (!parsed.success) {
@@ -180,16 +151,16 @@ router.put("/settings", requireAuth, async (req, res): Promise<void> => {
     return;
   }
   const ownerUserId = req.householdOwnerId!;
-  const stored = await loadOrCreate(ownerUserId, req.householdId!);
-  // ⭐ (F1) A save that changes a plan input waits for the plan gate; nothing is written when it refuses.
-  if (changesPlanInputs(stored, parsed.data)) {
-    const gate = await planWriteGate(req.householdId!, ownerUserId);
-    if (!gate.ok) {
-      res.status(409).json(planUnsafeBody(gate));
-      return;
-    }
-  }
-  const { preferences, ...rest } = parsed.data;
+  await loadOrCreate(ownerUserId, req.householdId!);
+  // ⭐ (Stage 12) The weekly / monthly / unplanned allowance amounts are retired: a body that still
+  // names one is accepted and the amount is dropped here, before the write.
+  const {
+    preferences,
+    weeklyAllowanceAmount: _weekly,
+    monthlyAllowanceAmount: _monthly,
+    unplannedAllowanceAmount: _unplanned,
+    ...rest
+  } = parsed.data;
   const row = await db.transaction(async (tx) => {
     // A body without `preferences` leaves the column alone, as before.
     let preferencesSet: { preferences?: Record<string, unknown> | null } = {};
@@ -205,31 +176,11 @@ router.put("/settings", requireAuth, async (req, res): Promise<void> => {
         preferences: keepServerOwnedPreferences(current?.preferences, preferences),
       };
     }
-    // (PR-B1, lead's ruling Q4) The standing allowances as they were, to see
-    // whether this save changes one (locked with the row, as above).
-    const [before] = await tx
-      .select({ weekly: settingsTable.weeklyAllowanceAmount, monthly: settingsTable.monthlyAllowanceAmount })
-      .from(settingsTable)
-      .where(eq(settingsTable.userId, ownerUserId))
-      .for("update");
     const [updated] = await tx
       .update(settingsTable)
       .set({ ...rest, ...preferencesSet, updatedAt: new Date() })
       .where(eq(settingsTable.userId, ownerUserId))
       .returning();
-    // ⭐ (PR-B1) MIRROR A CHANGED ALLOWANCE INTO `allowance_plans`, which the
-    // money position reads, until `settings` is retired. The household pool's
-    // plan for this household week; through the one writer. The classic page
-    // itself is frozen and unchanged.
-    if (updated && before) {
-      const weekStart = weekBounds(householdTodayISO()).start;
-      if (rest.weeklyAllowanceAmount !== undefined && Number(updated.weeklyAllowanceAmount) !== Number(before.weekly)) {
-        await mirrorSettingsAllowance(tx, req.householdId!, "weekly", updated.weeklyAllowanceAmount, weekStart);
-      }
-      if (rest.monthlyAllowanceAmount !== undefined && Number(updated.monthlyAllowanceAmount) !== Number(before.monthly)) {
-        await mirrorSettingsAllowance(tx, req.householdId!, "monthly", updated.monthlyAllowanceAmount, weekStart);
-      }
-    }
     return updated;
   });
   res.json(row);

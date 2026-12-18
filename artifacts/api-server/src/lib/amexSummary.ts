@@ -25,33 +25,11 @@
 //                  (before the payoff's zero floor). "Not mine" rows
 //                  (`preferences.amexExcludedTxnIds`) are their own bucket, as
 //                  the payoff leaves them out.
-//   household…     `loadAllowanceWindow` over the period with the forecast
-//                  ledger's tier-2 pairs, the card's rows only (`netAccountOf`),
-//                  through `allowanceRowOf` + `allowanceSpentCents` /
-//                  `allowanceTotals` — the read and helpers GET
-//                  /money/period-breakdown's `account=` scope uses, so for a week
-//                  `weeklyPlan` IS that breakdown's `actual`. (hh-split) Each
-//                  plan figure is split known / unresolved by the F2 evidence
-//                  rule (`rowEvidenceOf`, the same ledger's suggestions) and
-//                  `evidenceSplitCents` — the breakdown's own `known` /
-//                  `unresolved` — so the line can say how much is unconfirmed.
 //   planLink       a debt-linked card: its debt (minimum, place in the avalanche
 //                  order). A card the everyday hook pays: the hook's payoff for
 //                  the period that holds `to`, straight from the ledger's
 //                  `hookPayoffs` (what `hookReserves` serves). Else none. A
 //                  household allowance is never one card's plan.
-//   needsAttention the period's purchases the household has not resolved, each
-//                  in one group (first wins): marked unplanned (UN) · not filed
-//                  to an allowance · filed but with no category. Placed by the
-//                  allowance window's `classifyMovement` (effective filing: a
-//                  posted row carries its pending row's filing).
-//   reconciliation (Task 5) the period's purchases — the very rows
-//                  `purchases` counts — each in ONE group by the same window's
-//                  placement and the F2 evidence class
-//                  (`reconcileAmexPurchases`, ./amexReconciliation.ts): weekly
-//                  plan known / unresolved · monthly allowance known /
-//                  unresolved · bills · unplanned · reimbursable · not counted
-//                  · not placed. Σ groups = purchases; refunds beside.
 //
 // ⚠️ READ-ONLY. No write, no Plaid call, no AI.
 
@@ -61,33 +39,24 @@ import { withPendingPayments } from "./debtPending";
 import {
   HOUSEHOLD_TZ,
   addDaysISO,
-  allowanceRowOf,
-  allowanceTotals,
   amexCardLabel,
   classifyCardCredit,
   creditAmount,
   effectiveDebtBalance,
-  evidenceSplitCents,
-  netAccountOf,
   readEverydayHooks,
   spendAmount,
   type HookCadence,
-  type MovementClassification,
 } from "@workspace/avalanche-core";
-import { CARD_OWED } from "./amexAnchor";
 import { resolveAmexAnchor, type AmexAnchorAnswer } from "./amexAnchorRead";
 import { discoverAmexCards, type AmexBrand, type AmexCardRow } from "./amexCardCadence";
-import { reconcileAmexPurchases } from "./amexReconciliation";
 import { avalancheRankOf } from "./avalancheSim";
 import { loadCardPayoffModes, type CardPayoffMode, type PaidAs, type DefaultMode, type PayDown, type PayoffModeReason, type PayoffModeSource } from "./cardPayoffMode";
 import { isCalendarDay } from "./bankLedger";
 import { computeCashSignalDetailed } from "./cashSignal";
 import { loadLatestStatements } from "./debtLedger";
 import { householdTodayISO } from "./householdClock";
-import { loadAllowanceWindow, type MovementRowRead } from "./moneyContext";
+import { loadMoneyContext } from "./moneyContext";
 import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
-import { displayNameOf, loadMerchantAliases } from "./periodBreakdown";
-import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEvidence";
 import { TRACKING_START } from "./spendingFacts";
 import { findSupersededPendingForRange, notCountedIdsOf } from "./supersededPending";
 
@@ -103,7 +72,6 @@ interface CardTxn {
   description: string;
   debtId: string | null;
   isExternalCardPayment: boolean;
-  reimbursable: boolean;
   pfcDetailed: string | null;
   pending: boolean;
 }
@@ -174,36 +142,6 @@ interface CardView {
   defaultMode: DefaultMode;
 }
 
-export type AmexAttentionFlag =
-  | "reimbursable"
-  | "unplanned"
-  | "unfiled"
-  | "uncategorized"
-  | "weekly"
-  | "monthly"
-  | "bill_matched";
-
-/** What a purchase was filed to, as the flags say it. */
-const COVERAGE_FLAG: Partial<Record<MovementClassification["coverage"], AmexAttentionFlag>> = {
-  unplanned: "unplanned",
-  needs_classification: "unfiled",
-  allowance_weekly: "weekly",
-  allowance_monthly: "monthly",
-  bill_matched: "bill_matched",
-};
-
-/** Coverages a purchase can be placed in (`classifyMovement` steps 2-7). */
-const PURCHASE_COVERAGES: ReadonlySet<string> = new Set([
-  "bill_matched",
-  "unplanned",
-  "allowance_monthly",
-  "allowance_weekly",
-  "reimbursable",
-  "needs_classification",
-]);
-
-type AttentionGroup = "unplanned" | "unfiled" | "uncategorized";
-
 /**
  * The plan a card answers to, flat (one shape, `kind` says which fields mean
  * something): the everyday hook that pays it (`payoff`, `payoffDate`,
@@ -233,21 +171,6 @@ const NO_PLAN_LINK: PlanLinkView = {
   avalancheRank: null,
   status: null,
 };
-
-interface AttentionRow {
-  id: string;
-  date: string;
-  displayName: string;
-  cents: number;
-  pending: boolean;
-  category: { id: string; name: string } | null;
-  flags: AmexAttentionFlag[];
-  card: { accountId: string; name: string; mask: string | null };
-}
-
-/** Largest first, then newest, then id: a stable order that never depends on the read. */
-const byAmount = (a: AttentionRow, b: AttentionRow): number =>
-  b.cents - a.cents || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) || a.id.localeCompare(b.id);
 
 function checkPeriod(from: string, to: string, todayISO: string): { from: string; limitations: string[] } {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new AmexSummaryError(400, "invalid_date");
@@ -293,7 +216,7 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
 
   // ── Reads that do not depend on each other.
   const cashRead = computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
-  const [institutions, debts, txns, replacedPendingIds, aliases, cash] = await Promise.all([
+  const [institutions, debts, txns, replacedPendingIds, cash] = await Promise.all([
     scopeRows.length > 0
       ? db
           .select({ id: plaidAccountsTable.id, institution: plaidItemsTable.institutionName })
@@ -335,7 +258,6 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
             description: transactionsTable.description,
             debtId: transactionsTable.debtId,
             isExternalCardPayment: transactionsTable.isExternalCardPayment,
-            reimbursable: transactionsTable.reimbursable,
             pfcDetailed: transactionsTable.pfcDetailed,
             pending: transactionsTable.pending,
           })
@@ -355,13 +277,10 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
     scopeIds.length > 0
       ? findSupersededPendingForRange(householdId, from, to).then(notCountedIdsOf)
       : Promise.resolve(new Set<string>()),
-    loadMerchantAliases(householdId),
     cashRead,
   ]);
-  // The allowance window: the read GET /money/period-breakdown classifies with,
-  // with the same ledger's tier-2 pairs (this request's one cash signal).
-  const window = await loadAllowanceWindow(householdId, { start: from, end: to }, { tier2PairedTxnIds: tier2PairedTxnIdsOf(cash.ledger) });
-  const ctx = window.money;
+  // The spending rule's context for the period, with the same ledger's tier-2 pairs (this request's one cash signal).
+  const ctx = await loadMoneyContext(householdId, { start: from, end: to }, { tier2PairedTxnIds: tier2PairedTxnIdsOf(cash.ledger) });
 
   // ── Card identity (and each card's own balance).
   const institutionOf = new Map(institutions.map((r) => [r.id, r.institution ?? null]));
@@ -395,7 +314,6 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
       };
     }),
   );
-  const cardById = new Map(cards.map((c) => [c.accountId, c]));
 
   // ── Owed: the anchor's own answer. A card's is its own; "all" is the combined anchor.
   const one = q.accountId === "all" ? null : cards[0]!;
@@ -426,13 +344,11 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
 
   // ── Every row on the card(s), once, in one bucket.
   const purchases = tally();
-  const reimbursable = tally();
   const refunds = tally();
   const payments = tally();
   const otherCredits = tally();
   const otherCharges = tally();
   const notMine = tally();
-  const purchaseRows: CardTxn[] = [];
   // (P3) Each card's own purchases, from the same rows and rule: a card's entry
   // IS the top-level `purchases` of that card's own summary (?accountId=<card>).
   const purchasesByCard = new Map<string, Tally>(scopeIds.map((id) => [id, tally()]));
@@ -448,7 +364,7 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
       add(notMine, toCents(spendAmount(t)) - toCents(creditAmount(t)));
       continue;
     }
-    const kind = classifyCardCredit(t, ctx, CARD_OWED);
+    const kind = classifyCardCredit(t, ctx);
     if (kind === "purchase") {
       add(purchases, toCents(spendAmount(t)));
       add(purchasesByCard.get(t.plaidAccountId)!, toCents(spendAmount(t)));
@@ -457,119 +373,11 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
         add(day, toCents(spendAmount(t)));
         purchasesByDayMap.set(t.occurredOn, day);
       }
-      if (t.reimbursable) add(reimbursable, toCents(spendAmount(t)));
-      purchaseRows.push(t);
     } else if (kind === "other_charge") add(otherCharges, toCents(spendAmount(t)));
     else if (kind === "refund") add(refunds, toCents(creditAmount(t)));
     else if (kind === "payment") add(payments, toCents(creditAmount(t)));
     else if (kind === "other_credit") add(otherCredits, toCents(creditAmount(t)));
   }
-
-  // ── What the card(s) added to the household's allowances: the breakdown's account scope.
-  const windowRows = window.movement.filter(({ row }) => inScope.has(netAccountOf(row)));
-  // (hh-split) Each row with the F2 evidence rule's class, read exactly as the
-  // money position reads its week (`moneyPosition.ts`): this window's money
-  // context and the bills THIS request's ledger only suggests
-  // (`billSuggestionsOf` with the window's pending pairs; the ledger pairs
-  // checking rows, so a card row has none today — read anyway, so the rule
-  // stays the breakdown's). The pool is then
-  // split by `evidenceSplitCents` — the call GET /money/period-breakdown's
-  // actual / known / unresolved are — so each plan figure says how much of it
-  // is unconfirmed. `actualCents` IS `allowanceSpentCents` (unchanged figures).
-  const evidenceCtx = evidenceContextOf(ctx, billSuggestionsOf(cash.ledger, ctx.supersede));
-  const splitRows = windowRows.map(({ row, m }) => ({
-    allowance: allowanceRowOf(row, m),
-    evidenceClass: rowEvidenceOf(row, m, evidenceCtx)?.class ?? null,
-  }));
-  const weekSplit = evidenceSplitCents(splitRows, "week");
-  const monthSplit = evidenceSplitCents(splitRows, "month");
-  const householdContribution = {
-    weeklyPlan: money(weekSplit.actualCents),
-    weeklyKnown: money(weekSplit.knownCents),
-    weeklyUnresolved: money(weekSplit.unresolvedCents),
-    monthlyPlan: money(monthSplit.actualCents),
-    monthlyKnown: money(monthSplit.knownCents),
-    monthlyUnresolved: money(monthSplit.unresolvedCents),
-    unfiled: money(allowanceTotals(splitRows.map((r) => r.allowance)).unfiledCents),
-    link: "/spending/week" as const,
-  };
-
-  // ── Needs attention: the period's purchases, by the window's own placement.
-  const placed = new Map<string, { row: MovementRowRead; m: MovementClassification }>(windowRows.map((e) => [e.row.id, e]));
-  const groups: Record<AttentionGroup, { tally: Tally; rows: AttentionRow[] }> = {
-    unplanned: { tally: tally(), rows: [] },
-    unfiled: { tally: tally(), rows: [] },
-    uncategorized: { tally: tally(), rows: [] },
-  };
-  const uncategorizedIds = ctx.filingCtx.uncategorizedIds;
-  for (const t of purchaseRows) {
-    const w = placed.get(t.id);
-    if (!w || !PURCHASE_COVERAGES.has(w.m.coverage)) continue;
-    const catId = w.row.categoryId;
-    const cat = catId && !uncategorizedIds.has(catId) ? ctx.categoriesById.get(catId) : undefined;
-    const flags: AmexAttentionFlag[] = [];
-    const coverageFlag = COVERAGE_FLAG[w.m.coverage];
-    if (coverageFlag) flags.push(coverageFlag);
-    if (w.row.reimbursable) flags.push("reimbursable");
-    if (!cat) flags.push("uncategorized");
-    const group: AttentionGroup | null =
-      w.m.coverage === "unplanned" ? "unplanned" : w.m.coverage === "needs_classification" ? "unfiled" : !cat ? "uncategorized" : null;
-    if (!group) continue;
-    const card = cardById.get(t.plaidAccountId!)!;
-    const cents = toCents(spendAmount(t));
-    add(groups[group].tally, cents);
-    groups[group].rows.push({
-      id: t.id,
-      date: t.occurredOn,
-      displayName: displayNameOf(w.row.description, aliases),
-      cents,
-      pending: t.pending,
-      category: cat && catId ? { id: catId, name: cat.name } : null,
-      flags,
-      card: { accountId: card.accountId, name: card.name, mask: card.mask },
-    });
-  }
-  const rowsPerGroup = q.rowsPerGroup;
-  const attention = (g: AttentionGroup) => {
-    const rows = [...groups[g].rows].sort(byAmount);
-    return {
-      ...amountCount(groups[g].tally),
-      rows: rows.slice(0, rowsPerGroup).map(({ cents, id, date, displayName, ...rest }) => ({ id, date, displayName, amount: money(cents), ...rest })),
-      truncated: rows.length > rowsPerGroup,
-    };
-  };
-  const needsAttention = {
-    unplanned: attention("unplanned"),
-    unfiled: attention("unfiled"),
-    uncategorized: attention("uncategorized"),
-    truncated: false,
-  };
-  needsAttention.truncated =
-    needsAttention.unplanned.truncated || needsAttention.unfiled.truncated || needsAttention.uncategorized.truncated;
-
-  // ── (Task 5) Every purchase in one group, by the window's own placement and
-  // the evidence class `evidenceSplitCents` read above (no rule of its own).
-  const splitById = new Map(windowRows.map(({ row }, i) => [row.id, splitRows[i]!] as const));
-  const reconciliation = reconcileAmexPurchases(
-    purchaseRows.map((t) => {
-      const w = placed.get(t.id);
-      const filed = w?.row ?? t;
-      const catId = filed.categoryId;
-      const card = cardById.get(t.plaidAccountId!)!;
-      return {
-        id: t.id,
-        date: t.occurredOn,
-        displayName: displayNameOf(filed.description, aliases),
-        cents: toCents(spendAmount(t)),
-        pending: t.pending,
-        card: { accountId: card.accountId, name: card.name, mask: card.mask },
-        hasCategory: !!(catId && !uncategorizedIds.has(catId) && ctx.categoriesById.get(catId)),
-        placed: w ? (splitById.get(t.id) ?? null) : null,
-      };
-    }),
-    { purchases, refunds },
-    rowsPerGroup,
-  );
 
   // ── The plan this card answers to.
   const hooks = readEverydayHooks(prefs);
@@ -646,17 +454,14 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
       : { kind: "all" as const, accountId: null, name: null, mask: null, institution: null, cards: scopeCards },
     period: { from, to, timezone: HOUSEHOLD_TZ },
     owed,
-    purchases: { ...amountCount(purchases), reimbursable: amountCount(reimbursable) },
+    purchases: amountCount(purchases),
     purchasesByDay,
     refunds: amountCount(refunds),
     payments: amountCount(payments),
     otherCredits: amountCount(otherCredits),
     otherCharges: amountCount(otherCharges),
     notMine: amountCount(notMine),
-    householdContribution,
     planLink,
-    needsAttention,
-    reconciliation,
     limitations,
   };
 }

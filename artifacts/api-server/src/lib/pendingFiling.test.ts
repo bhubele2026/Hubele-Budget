@@ -23,11 +23,6 @@ const ctx: FilingContext = { uncategorizedIds: uncat };
 
 const bare: Filing = {
   categoryId: null,
-  weeklyAllowance: false,
-  monthlyAllowance: false,
-  unplannedAllowance: false,
-  weeklyBucket: null,
-  reimbursable: false,
   debtId: null,
   isTransfer: false,
   isTransferUserOverridden: false,
@@ -35,8 +30,6 @@ const bare: Filing = {
 const filed: Filing = {
   ...bare,
   categoryId: "cat-eating-out",
-  weeklyAllowance: true,
-  weeklyBucket: "dining",
 };
 const posted = (f: Partial<Filing> = {}, description = "OLIVE GARDEN 1234") => ({
   ...bare,
@@ -52,13 +45,11 @@ describe("effectiveFiling", () => {
     expect(effectiveFiling(p, null, ctx)).toEqual(p);
   });
 
-  it("⭐ an unfiled posted row (sync's fresh insert) takes the pending row's category, allowance flags and slice", () => {
+  it("⭐ an unfiled posted row (sync's fresh insert) takes the pending row's category", () => {
     const p = { ...posted(), id: "t-posted", amount: "-48.00" };
     expect(effectiveFiling(p, replaced(filed), ctx)).toEqual({
       ...p,
       categoryId: "cat-eating-out",
-      weeklyAllowance: true,
-      weeklyBucket: "dining",
     });
   });
 
@@ -75,42 +66,7 @@ describe("effectiveFiling", () => {
     expect(effectiveFiling(posted({ categoryId: UNCAT }), replaced(bare), ctx).categoryId).toBe(UNCAT);
   });
 
-  it("allowance flags come over only when the posted row has none of the three (review M2)", () => {
-    const pendingUnplanned: Filing = { ...bare, unplannedAllowance: true };
-    const postedWeekly = posted({ weeklyAllowance: true, weeklyBucket: "misc" });
-    expect(effectiveFiling(postedWeekly, replaced(pendingUnplanned), ctx)).toEqual(postedWeekly);
-    expect(effectiveFiling(posted({ monthlyAllowance: true }), replaced(filed), ctx)).toMatchObject({
-      weeklyAllowance: false,
-      monthlyAllowance: true,
-      weeklyBucket: null,
-    });
-    expect(effectiveFiling(posted(), replaced(pendingUnplanned), ctx)).toMatchObject({
-      unplannedAllowance: true,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-    });
-  });
-
-  it("the posted row's own slice is kept when it has one (mergeStatePatch fills blanks only)", () => {
-    expect(effectiveFiling(posted({ weeklyBucket: "groceries" }), replaced(filed), ctx)).toMatchObject({
-      weeklyAllowance: true,
-      weeklyBucket: "groceries",
-    });
-  });
-
-  it("(round 3 NIT4) a posted row with its OWN weekly flag but no slice takes the slice of a weekly pending row", () => {
-    expect(effectiveFiling(posted({ weeklyAllowance: true }), replaced(filed), ctx)).toMatchObject({
-      weeklyAllowance: true,
-      weeklyBucket: "dining",
-    });
-    // A pending row that was not weekly has no slice to give.
-    const monthlyWithSlice: Filing = { ...bare, monthlyAllowance: true, weeklyBucket: "dining" };
-    expect(effectiveFiling(posted({ weeklyAllowance: true }), replaced(monthlyWithSlice), ctx).weeklyBucket).toBeNull();
-  });
-
-  it("reimbursable and a debt tag carry over when the posted row lacks them, and never switch off", () => {
-    expect(effectiveFiling(posted(), replaced({ ...bare, reimbursable: true }), ctx).reimbursable).toBe(true);
-    expect(effectiveFiling(posted({ reimbursable: true }), replaced(bare), ctx).reimbursable).toBe(true);
+  it("a debt tag carries over when the posted row lacks it, and never switches off", () => {
     expect(effectiveFiling(posted(), replaced({ ...bare, debtId: "debt-1" }), ctx).debtId).toBe("debt-1");
     expect(effectiveFiling(posted({ debtId: "debt-2" }), replaced({ ...bare, debtId: "debt-1" }), ctx).debtId).toBe("debt-2");
   });

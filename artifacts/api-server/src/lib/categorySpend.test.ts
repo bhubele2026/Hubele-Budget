@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { categorySpentCents, hookCategoryIds, type CategorySpendRow } from "@workspace/avalanche-core";
 
 const row = (o: Partial<CategorySpendRow> & { spend: number }): CategorySpendRow => ({
-  coverage: "needs_classification",
+  coverage: "spending",
   account: "a1",
   categoryId: "groc",
   ...o,
@@ -45,11 +45,5 @@ describe("categorySpentCents: what a period spent in those categories", () => {
   });
   it("an empty category set measures nothing", () => {
     expect(categorySpentCents([row({ spend: 40 })], new Set())).toBe(0);
-  });
-  it("tags are inert: weekly, monthly, unplanned and reimbursable coverage count the same", () => {
-    const base = categorySpentCents([row({ spend: 20 })], cats);
-    for (const coverage of ["allowance_weekly", "allowance_monthly", "unplanned", "reimbursable"]) {
-      expect(categorySpentCents([row({ spend: 20, coverage })], cats)).toBe(base);
-    }
   });
 });

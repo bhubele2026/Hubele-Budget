@@ -84,7 +84,7 @@ import {
   settingsTable,
   transactionsTable,
 } from "@workspace/db";
-import { householdToday, weekBounds } from "@workspace/avalanche-core";
+import { householdToday } from "@workspace/avalanche-core";
 import fullRouter from "../routes";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { workbookFile, type WorkbookSpec } from "./_helpers/workbookFiles";
@@ -124,7 +124,6 @@ async function api(method: string, path: string, as: Who = "owner"): Promise<Res
 
 // ── Dates (the household's) ─────────────────────────────────────────────────
 const TODAY = householdToday(new Date());
-const WEEK = weekBounds(TODAY);
 const MONTH_START = `${TODAY.slice(0, 7)}-01`;
 const OLD_A = "2026-08-03";
 const OLD_B = "2026-08-21";
@@ -155,7 +154,7 @@ async function seed(): Promise<void> {
     .values([
       { ...own, occurredOn: OLD_A, description: "SYNTH GROCER 1", amount: "-31.00", source: "plaid:synthetic", plaidAccountId: CHECKING, plaidTransactionId: `w-b1-${RUN}`, categoryId: cat!.id },
       { ...own, occurredOn: OLD_B, description: "SYNTH FUEL 2", amount: "-22.50", source: "plaid:synthetic", plaidAccountId: CHECKING, plaidTransactionId: `w-b2-${RUN}` },
-      { ...own, occurredOn: TODAY, description: "SYNTH GROCER 3", amount: "-18.40", source: "plaid:synthetic", plaidAccountId: CHECKING, plaidTransactionId: `w-b3-${RUN}`, categoryId: cat!.id, weeklyAllowance: true },
+      { ...own, occurredOn: TODAY, description: "SYNTH GROCER 3", amount: "-18.40", source: "plaid:synthetic", plaidAccountId: CHECKING, plaidTransactionId: `w-b3-${RUN}`, categoryId: cat!.id },
     ])
     .returning();
   await db.insert(transactionsTable).values({ ...own, occurredOn: TODAY, description: "SYNTH TYPED CASH", amount: "6.00", source: "manual", categoryId: cat!.id, categoryLockedByUser: true });
@@ -193,8 +192,7 @@ async function bookkeeping() {
 }
 async function totals() {
   const spine = (await api("GET", "/spine")).json!;
-  const week = (await api("GET", `/money/period-breakdown?period=week&start=${WEEK.start}`)).json!;
-  return { spentWeek: Number(spine.spentWeek), spentMonth: Number(spine.spentMonth), weekActual: Number(week.actual) };
+  return { spentWeek: Number(spine.spentWeek), spentMonth: Number(spine.spentMonth) };
 }
 
 // ── The files ───────────────────────────────────────────────────────────────

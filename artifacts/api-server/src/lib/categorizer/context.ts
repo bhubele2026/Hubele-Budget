@@ -39,11 +39,6 @@ export const ENGINE_ROW_COLUMNS = {
   isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
   isExternalCardPayment: transactionsTable.isExternalCardPayment,
   debtId: transactionsTable.debtId,
-  reimbursable: transactionsTable.reimbursable,
-  weeklyAllowance: transactionsTable.weeklyAllowance,
-  monthlyAllowance: transactionsTable.monthlyAllowance,
-  unplannedAllowance: transactionsTable.unplannedAllowance,
-  weeklyBucket: transactionsTable.weeklyBucket,
   refundOfTxnId: transactionsTable.refundOfTxnId,
 };
 

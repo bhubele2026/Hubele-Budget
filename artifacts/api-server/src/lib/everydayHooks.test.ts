@@ -14,7 +14,6 @@ import {
   namesCardIssuer,
   nextHookOccurrence,
   outsideCardBalanceRead,
-  payoffFor,
   payoffsPaidBy,
   readEverydayHooks,
   type CardBalanceRead,
@@ -61,42 +60,6 @@ describe("hookPeriodOf — the period an occurrence pays for", () => {
   });
 });
 
-describe("payoffFor — charges + what is left while the period is open", () => {
-  const base = { chargesCents: 0, capCents: 30_000, spentCents: 0, periodEnd: "2026-10-10", todayISO: "2026-10-04" };
-
-  it("(S1) nothing charged, nothing spent: the whole allowance — $300", () => {
-    expect(payoffFor(base)).toEqual({ amountCents: 30_000, chargesCents: 0, remainingCents: 30_000, closed: false });
-  });
-  it("(S2) a weekly card charge moves money from remaining to charges: still $300", () => {
-    expect(payoffFor({ ...base, chargesCents: 14_160, spentCents: 14_160 }).amountCents).toBe(30_000);
-  });
-  it("(S3) an unplanned card charge sits on top: $385", () => {
-    expect(payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 }).amountCents).toBe(38_500);
-  });
-  it("(S4) a checking debit tagged weekly shrinks the payoff by exactly its amount: $340", () => {
-    const before = payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 }).amountCents;
-    const after = payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 + 4_500 }).amountCents;
-    expect(after).toBe(34_000);
-    expect(before - after).toBe(4_500);
-  });
-  it("the period's last day is still open (today = Saturday)", () => {
-    expect(payoffFor({ ...base, chargesCents: 100, todayISO: "2026-10-10" })).toMatchObject({ closed: false, amountCents: 30_100 });
-  });
-  it("a closed period owes its charges alone — nothing is left to spend in it", () => {
-    expect(payoffFor({ ...base, chargesCents: 18_000, todayISO: "2026-10-11" })).toEqual({
-      amountCents: 18_000,
-      chargesCents: 18_000,
-      remainingCents: 0,
-      closed: true,
-    });
-  });
-  it("overspent: remaining never goes below zero (the overspend is already in the charges)", () => {
-    expect(payoffFor({ ...base, chargesCents: 40_000, spentCents: 40_000 })).toMatchObject({ remainingCents: 0, amountCents: 40_000 });
-  });
-  it("no cap: charges alone", () => {
-    expect(payoffFor({ ...base, capCents: 0, chargesCents: 4_000 }).amountCents).toBe(4_000);
-  });
-});
 
 describe("payoffsPaidBy — a due payoff is paid on evidence only", () => {
   const due = (key: string, occurrenceDate: string, amountCents: number, next = "2026-10-10"): DuePayoff => ({

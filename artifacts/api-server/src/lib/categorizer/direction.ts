@@ -20,7 +20,6 @@ export function spendTxnOf(row: EngineRow): SpendTxn {
     description: row.description,
     debtId: row.debtId,
     isExternalCardPayment: row.isExternalCardPayment,
-    reimbursable: row.reimbursable,
     pfcDetailed: row.pfcDetailed,
   };
 }

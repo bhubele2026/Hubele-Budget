@@ -22,8 +22,8 @@ describe("dedupe merge carries the lock with the category", () => {
 
 describe("pending → posted filing carries the lock with the category", () => {
   const filing = (o: Partial<Filing>): Filing => ({
-    categoryId: null, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false,
-    weeklyBucket: null, reimbursable: false, debtId: null, isTransfer: false, isTransferUserOverridden: false, ...o,
+    categoryId: null,
+    debtId: null, isTransfer: false, isTransferUserOverridden: false, ...o,
   });
   const ctx = { uncategorizedIds: new Set<string>() };
   it("a hand-filed, locked pending row hands both to a bare posted row", () => {

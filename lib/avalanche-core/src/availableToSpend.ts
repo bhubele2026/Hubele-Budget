@@ -55,8 +55,7 @@
 // ceiling is a CAP the household set, named `weekCap`.
 
 import { addDaysISO, dayOfWeekISO, householdDateOf, weekBounds } from "./householdTime";
-import { allowanceRemainingCents, allowanceTotals, type MovementCoverage } from "./householdMoney";
-import { evidenceSplitCents, isProvisional } from "./periodBreakdown";
+import { allowanceRemainingCents, spendNetCents, type MovementCoverage } from "./householdMoney";
 import type { EvidenceClass } from "./evidenceRule";
 
 /** How far ahead a paycheck still counts as "payday" for this figure. */
@@ -382,18 +381,17 @@ export function computePosition(inputs: PositionInputs): MoneyPosition {
   // ── The week: what counts against the cap, and what sits beside it.
   // (B6) Refunds net on their own account, never below zero (`allowanceTotals`);
   // with none, these are the plain sums they always were.
-  const netted = allowanceTotals(inputs.weekRows);
-  const discretionary = netted.discretionaryCents;
-  const unfiled = netted.unfiledCents;
-  const unplanned = netted.unplannedCents;
-  const monthly = netted.monthlyCents;
+  const discretionary = spendNetCents(inputs.weekRows);
+  const unfiled = 0;
+  const unplanned = 0;
+  const monthly = 0;
   // (Q1) The same pool split by the evidence rule — the period breakdown's own
   // call, so `knownWeek` is its `known` to the cent. Its `actualCents` is
   // `discretionary` by construction (both are the cap's pool, netted alike).
-  const split = evidenceSplitCents(
-    inputs.weekRows.map((r) => ({ allowance: r, evidenceClass: r.evidenceClass ?? null })),
-    "week",
+  const knownRowsCents = spendNetCents(
+    inputs.weekRows.filter((r) => !(r.evidenceClass === "unresolved" && r.coverage === "spending" && Number(r.spend) > 0)),
   );
+  const split = { knownCents: knownRowsCents, unresolvedCents: discretionary - knownRowsCents };
 
   const capCents = toCents(inputs.weekCap);
   let remainingCents: number | null = null;
@@ -464,7 +462,7 @@ export function computePosition(inputs: PositionInputs): MoneyPosition {
     remainingWeek: remainingCents == null ? null : money(remainingCents),
     knownWeek: money(split.knownCents),
     unresolvedWeek: money(split.unresolvedCents),
-    provisional: isProvisional(split.unresolvedCents, capCents),
+    provisional: split.unresolvedCents > Math.max(2500, capCents == null ? 0 : Math.round(Math.abs(capCents) * 0.05)),
     remainingWeekKnown: remainingKnownCents == null ? null : money(remainingKnownCents),
     paceAllowedToday: paceCents == null ? null : money(paceCents),
     withinPlan,

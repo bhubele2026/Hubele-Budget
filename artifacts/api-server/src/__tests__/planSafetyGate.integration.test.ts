@@ -289,22 +289,6 @@ describe("a weekly card with no resolved payoff mode: every plan path refuses, w
     expect(await planWriteGate(HH[G]!.householdId, G)).toEqual({ ok: false, code: "plan_unsafe", reason: GOLD_REASON });
   });
 
-  it("POST /allowance-plans (the one-tap): 409; the request's own mistakes still answer 400 first", async () => {
-    const before = await plansOf(G);
-    expect(await call("POST", "/allowance-plans", G, { period: "weekly", amount: "450", effectiveFrom: THIS_SUNDAY })).toEqual({ status: 409, body: unsafe(GOLD_REASON) });
-    expect(await call("POST", "/allowance-plans", G, { period: "weekly", amount: "450", effectiveFrom: "2026-10-04" })).toEqual({
-      status: 400,
-      body: { error: "effectiveFrom is in a past week or month" },
-    });
-    expect(await plansOf(G)).toEqual(before);
-  });
-
-  it("PUT /allowance-plans/:id: 409; the row and history untouched", async () => {
-    const before = await plansOf(G);
-    expect(await call("PUT", `/allowance-plans/${gPlanId}`, G, { amount: "350" })).toEqual({ status: 409, body: unsafe(GOLD_REASON) });
-    expect(await plansOf(G)).toEqual(before);
-  });
-
   it("an approved weekly-limit proposal: 409 plan_unsafe, nothing written", async () => {
     const before = await plansOf(G);
     const proposal = { id: randomUUID(), householdId: HH[G]!.householdId, runId: randomUUID(), kind: "weekly_limit", payload: { target: gPlanId, before: 300, after: 250 } } as unknown as AgentProposal;
@@ -314,41 +298,6 @@ describe("a weekly card with no resolved payoff mode: every plan path refuses, w
       error: GOLD_REASON,
       code: "plan_unsafe",
     });
-    expect(await plansOf(G)).toEqual(before);
-  });
-
-  it("PUT /settings changing the weekly or monthly allowance (mirrored into a plan): 409; settings and plans untouched", async () => {
-    const before = await plansOf(G);
-    expect(await call("PUT", "/settings", G, { weeklyAllowanceAmount: "450" })).toEqual({ status: 409, body: unsafe(GOLD_REASON) });
-    expect(await call("PUT", "/settings", G, { monthlyAllowanceAmount: "600" })).toEqual({ status: 409, body: unsafe(GOLD_REASON) });
-    expect([(await settingsOf(G)).weeklyAllowanceAmount, (await settingsOf(G)).monthlyAllowanceAmount]).toEqual(["0.00", "0.00"]);
-    expect(await plansOf(G)).toEqual(before);
-  });
-
-  it("PUT /settings changing a per-week override (changed, added or removed): 409; the overrides untouched", async () => {
-    const prefs = await prefsOf(G);
-    for (const overrides of [{ "2026-10-18": "200" }, { "2026-10-18": "320", "2026-10-25": "100" }, {}]) {
-      expect(await call("PUT", "/settings", G, { preferences: { ...prefs, weeklyAllowanceOverrides: overrides } }), JSON.stringify(overrides)).toEqual({
-        status: 409,
-        body: unsafe(GOLD_REASON),
-      });
-    }
-    expect((await prefsOf(G)).weeklyAllowanceOverrides).toEqual({ "2026-10-18": "320" });
-  });
-
-  it("PUT /settings that changes no plan input is never gated (the same overrides, another preference, the same allowance)", async () => {
-    const prefs = await prefsOf(G);
-    const r = await call("PUT", "/settings", G, { preferences: { ...prefs, dismissedDetectedSubs: ["CINEMA 12"], weeklyAllowanceOverrides: { "2026-10-18": "320.00" } }, weeklyAllowanceAmount: "0" });
-    expect(r.status).toBe(200);
-    expect((await prefsOf(G)).dismissedDetectedSubs).toEqual(["CINEMA 12"]);
-  });
-
-  it("the dry run still shows the plan's effect, and says why it is refused; nothing is written", async () => {
-    const before = await plansOf(G);
-    const r = await call("POST", "/allowance-plans?dryRun=1", G, { period: "weekly", amount: "450", effectiveFrom: THIS_SUNDAY });
-    expect(r.status).toBe(200);
-    expect(() => CreateAllowancePlanResponse.parse(r.body)).not.toThrow();
-    expect(r.body).toMatchObject({ dryRun: true, allowed: false, reason: GOLD_REASON, plan: { period: "weekly", amount: "450.00", effectiveFrom: THIS_SUNDAY } });
     expect(await plansOf(G)).toEqual(before);
   });
 });
@@ -388,22 +337,10 @@ describe("the owner chooses how the card is paid — PUT /amex/cards/:accountId/
     ]);
   });
 
-  it("every path now writes: POST, PUT, the settings mirror, an override, an approved proposal", async () => {
-    const post = await call("POST", "/allowance-plans", G, { period: "weekly", amount: "450", effectiveFrom: THIS_SUNDAY });
-    expect(post.status).toBe(200);
-    expect(post.body).toMatchObject({ period: "weekly", amount: "450.00", effectiveFrom: THIS_SUNDAY, created: true });
-    expect((await call("PUT", `/allowance-plans/${post.body.id}`, G, { amount: "425" })).status).toBe(200);
-    expect((await call("PUT", "/settings", G, { weeklyAllowanceAmount: "425" })).status).toBe(200);
-    const prefs = await prefsOf(G);
-    expect((await call("PUT", "/settings", G, { preferences: { ...prefs, weeklyAllowanceOverrides: { "2026-10-18": "300" } } })).status).toBe(200);
+  it("the approved weekly-limit proposal now writes", async () => {
     const runId = await newRun(HH[G]!.householdId);
-    const proposal = { id: randomUUID(), householdId: HH[G]!.householdId, runId, kind: "weekly_limit", payload: { target: post.body.id, before: 425, after: 400 } } as unknown as AgentProposal;
+    const proposal = { id: randomUUID(), householdId: HH[G]!.householdId, runId, kind: "weekly_limit", payload: { target: gPlanId, before: 300, after: 250 } } as unknown as AgentProposal;
     expect(await applyProposal(proposal, { householdId: HH[G]!.householdId, ownerUserId: G, actorUserId: G, isOwner: true })).toMatchObject({ ok: true });
-    const [row] = await db
-      .select()
-      .from(allowancePlansTable)
-      .where(and(eq(allowancePlansTable.householdId, HH[G]!.householdId), eq(allowancePlansTable.effectiveFrom, THIS_SUNDAY)));
-    expect(row!.amount).toBe("400.00");
   });
 
   it("null clears the choice: the default (unresolved) applies again and the gate holds", async () => {
@@ -419,21 +356,13 @@ describe("the kill switch — HOOK_OBLIGATIONS=off restores the gate", () => {
   it("every hook household is refused with the model reason; a household with no hook is not", async () => {
     process.env.HOOK_OBLIGATIONS = "off";
     expect(await planWriteGate(HH[G]!.householdId, G)).toEqual({ ok: false, code: "plan_unsafe", reason: GATE_REASON.modelOff });
-    expect(await call("POST", "/allowance-plans", G, { period: "weekly", amount: "450", effectiveFrom: THIS_SUNDAY })).toEqual({
-      status: 409,
-      body: unsafe(GATE_REASON.modelOff),
-    });
     expect(await planWriteGate(HH[N]!.householdId, N)).toEqual({ ok: true });
   });
 });
 
 describe("a household with no hook: nothing to protect", () => {
-  it("the gate is open, and POST /allowance-plans writes", async () => {
+  it("the gate is open", async () => {
     expect(await planWriteGate(HH[N]!.householdId, N)).toEqual({ ok: true });
-    const r = await call("POST", "/allowance-plans", N, { period: "weekly", amount: "300", effectiveFrom: THIS_SUNDAY });
-    expect(r.status).toBe(200);
-    expect(await plansOf(N)).toEqual([["weekly", "300.00", THIS_SUNDAY]]);
-    expect((await call("PUT", "/settings", N, { weeklyAllowanceAmount: "250" })).status).toBe(200);
   });
 });
 

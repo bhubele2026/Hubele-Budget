@@ -37,11 +37,6 @@ function row(o: Partial<EngineRow> = {}): EngineRow {
     isTransferUserOverridden: false,
     isExternalCardPayment: false,
     debtId: null,
-    reimbursable: false,
-    weeklyAllowance: false,
-    monthlyAllowance: false,
-    unplannedAllowance: false,
-    weeklyBucket: null,
     refundOfTxnId: null,
     ...o,
   };

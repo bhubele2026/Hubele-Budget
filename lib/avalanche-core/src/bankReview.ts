@@ -90,11 +90,7 @@ export function bankReviewKindOf(coverage: MovementCoverage): BankReviewKind {
     case "excluded":
       return "other";
     case "bill_matched":
-    case "unplanned":
-    case "allowance_monthly":
-    case "allowance_weekly":
-    case "reimbursable":
-    case "needs_classification":
+    case "spending":
       return "spending";
   }
 }

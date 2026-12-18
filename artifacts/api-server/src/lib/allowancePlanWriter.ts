@@ -24,7 +24,13 @@
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { allowancePlansTable, db, type AllowancePlan } from "@workspace/db";
-import { isPeriodStart, monthBounds, weekBounds } from "@workspace/avalanche-core";
+import { monthBounds, weekBounds } from "@workspace/avalanche-core";
+
+/** Is `iso` the Sunday (week) or the 1st (month) that starts a period? */
+function isPeriodStart(period: "week" | "month", iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  return period === "week" ? weekBounds(iso).start === iso : monthBounds(iso).start === iso;
+}
 import { householdTodayISO } from "./householdClock";
 
 /** `db` or a transaction on it. */
@@ -202,29 +208,4 @@ export async function writeOwnerAllowancePlan(
     if (isUniqueViolation(err)) return { ok: false, reason: "conflict" };
     throw err;
   }
-}
-
-/**
- * (Lead's ruling on PR-B1 Q4) Mirror a classic-page allowance edit into the
- * household pool's plan: upsert the `period` row effective `weekStartSunday`
- * (the Sunday of the current household week, so the edit governs this week, as
- * the classic page always meant it to) at `amount`, `source = 'owner'`, no
- * derivation. A second edit in the same week updates that row. Older rows are
- * kept, so past weeks keep the cap they had. A $0 amount is written as a $0 row,
- * which reads as "no cap" (`everydayPlanFromRows`, ruling Q2).
- */
-export async function mirrorSettingsAllowance(
-  exec: Executor,
-  householdId: string,
-  period: "weekly" | "monthly",
-  amount: string,
-  weekStartSunday: string,
-): Promise<void> {
-  await exec.execute(sql`
-    INSERT INTO allowance_plans
-      (household_id, member_user_id, period, amount, effective_from, source, derivation, created_by_kind)
-    VALUES (${householdId}, NULL, ${period}, ${amount}, ${weekStartSunday}, 'owner', NULL, 'user')
-    ON CONFLICT (household_id, (coalesce("member_user_id", '')), period, effective_from)
-    DO UPDATE SET amount = EXCLUDED.amount, source = 'owner', derivation = NULL, created_by_kind = 'user'
-  `);
 }

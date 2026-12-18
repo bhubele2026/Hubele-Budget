@@ -199,15 +199,10 @@ type RowRead = {
   categoryId: string | null;
   isTransfer: boolean;
   source: string;
-  reimbursable: boolean;
   debtId: string | null;
   isExternalCardPayment: boolean;
   pfcPrimary: string | null;
   pfcDetailed: string | null;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  weeklyBucket: string | null;
   isTransferUserOverridden: boolean;
   plaidAccountId: string | null;
   pending: boolean;
@@ -361,10 +356,6 @@ type ReviewRowOut = {
   manual: boolean;
   category: { id: string; name: string | null } | null;
   flags: {
-    unplannedAllowance: boolean;
-    weeklyAllowance: boolean;
-    monthlyAllowance: boolean;
-    reimbursable: boolean;
     transfer: boolean;
     cardPayment: boolean;
   };
@@ -482,15 +473,10 @@ export async function buildBankingReview(
         categoryId: t.categoryId,
         isTransfer: t.isTransfer,
         source: t.source,
-        reimbursable: t.reimbursable,
         debtId: t.debtId,
         isExternalCardPayment: t.isExternalCardPayment,
         pfcPrimary: t.pfcPrimary,
         pfcDetailed: t.pfcDetailed,
-        weeklyAllowance: t.weeklyAllowance,
-        monthlyAllowance: t.monthlyAllowance,
-        unplannedAllowance: t.unplannedAllowance,
-        weeklyBucket: t.weeklyBucket,
         isTransferUserOverridden: t.isTransferUserOverridden,
         plaidAccountId: t.plaidAccountId,
         pending: t.pending,
@@ -621,7 +607,7 @@ export async function buildBankingReview(
     const replacedPending = money2.supersede.replacedBy.get(r.id);
     const asCounted = effectiveFiling(r, replacedPending, money2.filingCtx);
     // ⭐ (Stage 9) Placed as an untagged row: a charge is sorted when its category is confirmed, never by a tag.
-    const m = classifyMovement(asCounted, money2, { explain: true, tagFree: true });
+    const m = classifyMovement(asCounted, money2, { explain: true });
     const kind = bankReviewKindOf(m.coverage);
     // (F2) The evidence rule, on the same row and classification. ⭐ (Task 6, A2)
     // Read BEFORE the placement: an unresolved row is Unclear (rule 2u), as
@@ -678,10 +664,6 @@ export async function buildBankingReview(
       manual: !r.plaidAccountId,
       category: r.categoryId ? { id: r.categoryId, name: money2.categoriesById.get(r.categoryId)?.name ?? null } : null,
       flags: {
-        unplannedAllowance: r.unplannedAllowance,
-        weeklyAllowance: r.weeklyAllowance,
-        monthlyAllowance: r.monthlyAllowance,
-        reimbursable: r.reimbursable,
         transfer: r.isTransfer,
         cardPayment: r.isExternalCardPayment,
       },

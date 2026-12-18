@@ -86,7 +86,6 @@ import { buildBankingReview } from "../lib/bankingReview";
 import { buildBehaviorFacts } from "../lib/behaviorFacts";
 import { buildReviewProposals } from "../lib/reviewProposals";
 import { computeCashSignal } from "../lib/cashSignal";
-import { buildPeriodBreakdown } from "../lib/periodBreakdown";
 import { computeReviewCount } from "../lib/reviewCount";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { findSupersededPending, findSupersededPendingForRange } from "../lib/supersededPending";
@@ -182,7 +181,7 @@ beforeAll(async () => {
     on: string,
     description: string,
     amount: string,
-    o: { pending?: boolean; card?: boolean; categoryId?: string; weekly?: boolean; pfcPrimary?: string } = {},
+    o: { pending?: boolean; card?: boolean; categoryId?: string; pfcPrimary?: string } = {},
   ) => ({
     ...base,
     key,
@@ -194,7 +193,6 @@ beforeAll(async () => {
     source: o.card ? "plaid:amex" : "plaid:lakeside",
     plaidTransactionId: `f6r3-${key}-${randomUUID().slice(0, 8)}`,
     categoryId: o.categoryId ?? null,
-    weeklyAllowance: o.weekly ?? false,
     pfcPrimary: o.pfcPrimary ?? null,
     pfcDetailed: o.pfcPrimary === "TRANSFER_OUT" ? "TRANSFER_OUT_ACCOUNT_TRANSFER" : null,
     createdAt: createdAtStartOfHouseholdDay(on),
@@ -204,8 +202,8 @@ beforeAll(async () => {
     row("carReversal", "2026-10-08", "Car Rental Transaction", "80.00", { pending: true }),
     // Plaid's category reads "transfer out": evidence only (never filing), so a
     // review proposal would ask about it — while it is counted.
-    row("tavernHold", "2026-10-03", "SOME TAVERN 0042", "-64.18", { pending: true, categoryId: id.dining, weekly: true, pfcPrimary: "TRANSFER_OUT" }),
-    row("tavernPosted", "2026-10-05", "SOME TAVERN 0042", "-90.00", { categoryId: id.dining, weekly: true }),
+    row("tavernHold", "2026-10-03", "SOME TAVERN 0042", "-64.18", { pending: true, categoryId: id.dining, pfcPrimary: "TRANSFER_OUT" }),
+    row("tavernPosted", "2026-10-05", "SOME TAVERN 0042", "-90.00", { categoryId: id.dining }),
     row("hotelHold", "2026-10-04", "HARBOR HOTEL HOLD", "-200.00", { pending: true }),
     row("hotelReversal", "2026-10-09", "Hotel Transaction", "200.00", { pending: true }),
     row("grocer", "2026-10-06", "GREEN GROCER", "-45.00", { categoryId: id.groceries }),
@@ -343,21 +341,18 @@ describe("⭐ F6 round 3 · an expired hold counts nowhere — every reader", ()
     expect(baseMonth.excluded.expiredHolds).toBe(0);
   });
 
-  it("⭐ the Budget month: Dining's actual is the posted 90.00 once, and the weekly allowance too (base 154.18); its reconciliation with spending still closes", async () => {
+  it("⭐ the Budget month: Dining's actual is the posted 90.00 once (base 154.18); its reconciliation with spending still closes", async () => {
     type Month = {
       lines: Array<{ categoryId: string; actualAmount: string; pendingAmount: string }>;
-      allowance: { lines: Array<{ bucket: string; actual: string }> };
       replacedPendingIds: string[];
       spendingReconciliation: { householdSpendToDate: string; unexplained: string } | null;
     };
     const m = await get<Month>("/budget/months/2026-10-01");
     expect(m.lines.find((l) => l.categoryId === id.dining)).toMatchObject({ actualAmount: "90.00", pendingAmount: "0.00" });
-    expect(m.allowance.lines.find((l) => l.bucket === "weekly")?.actual).toBe("90.00");
     expect(m.replacedPendingIds).toEqual([]);
     expect(m.spendingReconciliation).toMatchObject({ householdSpendToDate: "172.00", unexplained: "0.00" });
     const base = await withRule(false, () => get<Month>("/budget/months/2026-10-01"));
     expect(base.lines.find((l) => l.categoryId === id.dining)).toMatchObject({ actualAmount: "154.18", pendingAmount: "64.18" });
-    expect(base.allowance.lines.find((l) => l.bucket === "weekly")?.actual).toBe("154.18");
     expect(base.spendingReconciliation).toMatchObject({ householdSpendToDate: "546.18", unexplained: "0.00" });
   });
 
@@ -385,18 +380,6 @@ describe("⭐ F6 round 3 · an expired hold counts nowhere — every reader", ()
     const proposals = JSON.stringify(await buildReviewProposals(HH, OWNER));
     for (const k of EXPIRED) expect(proposals.includes(id[k]!), k).toBe(false);
     expect(JSON.stringify(await withRule(false, () => buildReviewProposals(HH, OWNER))).includes(id.tavernHold!)).toBe(true);
-  });
-
-  it("the period breakdown (the money position's read), week Sun 10/4 – Sat 10/10: no expired hold among its rows; actual 160.00 = spending's week (base 360.00, the hotel hold among them)", async () => {
-    const q = { period: "week" as const, start: "2026-10-04", rowsPerGroup: 50 };
-    const b = await buildPeriodBreakdown(HH, OWNER, q);
-    expect([b.actual, b.beside.householdSpend]).toEqual(["160.00", "160.00"]);
-    const text = JSON.stringify(b);
-    for (const k of EXPIRED) expect(text.includes(id[k]!), k).toBe(false);
-    expect(text.includes(id.tavernPosted!)).toBe(true);
-    const base = await withRule(false, () => buildPeriodBreakdown(HH, OWNER, q));
-    expect([base.actual, base.beside.householdSpend]).toEqual(["360.00", "360.00"]);
-    expect(JSON.stringify(base).includes(id.hotelHold!)).toBe(true);
   });
 
   it("the spine: this month's spending and the bank balance are the readers' own (172.00, 3,433.00)", async () => {

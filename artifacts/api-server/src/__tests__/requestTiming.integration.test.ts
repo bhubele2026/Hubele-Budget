@@ -89,7 +89,7 @@ async function get(path: string) {
 describe("(PERF-0) Server-Timing", () => {
   it("is on /spine with every field, sane values, and nothing but durations and counts", async () => {
     const t = await get("/spine");
-    for (const k of ["total", "db", "poolwait", "ledger", "base400", "share", "auth", "sp.cash", "sp.position", "sp.bills"]) {
+    for (const k of ["total", "db", "poolwait", "ledger", "base400", "share", "auth", "sp.cash", "sp.bills"]) {
       expect(t.has(k), k).toBe(true);
     }
     const total = t.get("total")!.dur!;

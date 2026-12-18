@@ -32,7 +32,7 @@ import {
   settingsTable,
   transactionsTable,
 } from "@workspace/db";
-import { classifyMovement, everydayPlan } from "@workspace/avalanche-core";
+import { classifyMovement } from "@workspace/avalanche-core";
 import { discoverAmexCards } from "../lib/amexCardCadence";
 import { loadMoneyContext } from "../lib/moneyContext";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -173,32 +173,6 @@ async function resolve(
   });
 }
 
-describe("loadMoneyContext — settings and weeklyAllowanceOverrides", () => {
-  it("reads the standing amounts and the overrides map", async () => {
-    const ctx = await loadMoneyContext(TEST_HOUSEHOLD_ID, SEPT);
-    expect(ctx.settings.weeklyAllowanceAmount).toBe("150.00");
-    expect(ctx.settings.monthlyAllowanceAmount).toBe("400.00");
-    expect(ctx.settings.unplannedAllowanceAmount).toBe("75.00");
-    expect(ctx.settings.weeklyAllowanceOverrides).toEqual({ "2026-09-06": "200.00" });
-  });
-
-  it("an override for the week changes everydayPlan; a week without one uses the default", async () => {
-    const ctx = await loadMoneyContext(TEST_HOUSEHOLD_ID, SEPT);
-
-    // 2026-09-06 (Sunday) has an override.
-    const overriddenWeek = everydayPlan("2026-09-06", ctx.settings, ctx.settings.weeklyAllowanceOverrides);
-    expect(overriddenWeek.weeklyCents).toBe(20000);
-
-    // 2026-08-30 (Sunday, no override) falls back to the standing amount.
-    const plainWeek = everydayPlan("2026-08-30", ctx.settings, ctx.settings.weeklyAllowanceOverrides);
-    expect(plainWeek.weeklyCents).toBe(15000);
-
-    // Monthly is never overridden.
-    expect(overriddenWeek.monthlyCents).toBe(40000);
-    expect(plainWeek.monthlyCents).toBe(40000);
-  });
-});
-
 describe("loadMoneyContext — confirmed bill matches, bounded to the range", () => {
   it("includes a matched transaction dated in range, by its OWN date", async () => {
     const txn = await insertTxn(TEST_USER, TEST_HOUSEHOLD_ID, {
@@ -312,12 +286,8 @@ describe("loadMoneyContext — categories, in the shape classifyMovement reads (
         description: "CARD PAYOFF",
         debtId: null,
         isExternalCardPayment: false,
-        reimbursable: false,
         pfcDetailed: null,
         plaidAccountId: null,
-        unplannedAllowance: false,
-        monthlyAllowance: false,
-        weeklyAllowance: true,
       },
       ctx,
     );
@@ -366,15 +336,12 @@ describe("loadMoneyContext — one household only (review L2)", () => {
     await resolve(TEST_USER, TEST_HOUSEHOLD_ID, OTHER_ROW_THIS_RESOLUTION);
   });
 
-  it("another household's settings, categories and matches never reach this household's context", async () => {
+  it("another household's categories and matches never reach this household's context", async () => {
     const ctx = await loadMoneyContext(TEST_HOUSEHOLD_ID, SEPT);
-    expect(ctx.settings.weeklyAllowanceAmount).toBe("150.00");
     expect(ctx.categoriesById.has(OTHER_CAT)).toBe(false);
     expect(ctx.matchedTxnIds.has(OTHER_MATCHED)).toBe(false);
 
     const other = await loadMoneyContext(OTHER_HOUSEHOLD_ID, SEPT);
-    expect(other.settings.weeklyAllowanceAmount).toBe("999.00");
-    expect(other.settings.weeklyAllowanceOverrides).toEqual({ "2026-09-06": "1.00" });
     expect([...other.categoriesById.keys()]).toEqual([OTHER_CAT]);
     expect(other.matchedTxnIds.has(OTHER_MATCHED)).toBe(true);
   });

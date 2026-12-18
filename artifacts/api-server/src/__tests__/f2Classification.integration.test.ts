@@ -6,8 +6,7 @@
 //
 // Today is Wed 2026-10-14 12:00 America/Chicago; the household week is Sun
 // 10/11 – Sat 10/17. Household F: Chase checking ••4321 (the forecast's,
-// snapshot $5,000 at 10/1 08:00) and an Amex card ••1009. Weekly plan $300,
-// monthly $400.
+// snapshot $5,000 at 10/1 08:00) and an Amex card ••1009.
 //
 //   This week, checking (unfiled unless said):
 //     LRK LOANS (pending)          −1,150.40  LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT  → unresolved (loan payment)
@@ -24,12 +23,6 @@
 //     ONLINE TRANSFER TO SAV       −100.00    transfer                             → payments (not spending)
 //   This week, the card (weekly · Groceries): GROCERY MART −150.00, a $10.00 credit back → 140.00 known.
 //
-//   By hand:  actual  1,595.16 = 1,150.40 + 95 + 20 + 50 + 25 + 14.76 + 60 + 40 + 140  (the money position's)
-//             known     279.76 = 25 + 14.76 + 60 + 40 + 140
-//             unresolved 1,315.40 (provisional: > max($25, 5% of $300))
-//             remaining  300 − 279.76 = 20.24 (within)   — the position still reads 300 − 1,595.16 = −1,295.16
-//             payments    350.00 (2 rows)
-//   The month (October): HOME GOODS −120.00 monthly → actual = known = 120.00 of $400.
 //
 // Proposals (last 120 days, nothing written), largest first:
 //   loan_payment     LARKSPUR LENDING 8/13 + 9/14 (filed "Other income") and LRK LOANS 10/13 — one series of
@@ -82,7 +75,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   categoryDecisionsTable,
   debtsTable,
@@ -156,7 +148,6 @@ async function cleanup(): Promise<void> {
   await db.delete(categoryDecisionsTable).where(inArray(categoryDecisionsTable.householdId, hhIds));
   await db.delete(merchantMemoryTable).where(inArray(merchantMemoryTable.householdId, hhIds));
   await db.delete(forecastResolutionsTable).where(inArray(forecastResolutionsTable.householdId, hhIds));
-  await db.delete(allowancePlansTable).where(inArray(allowancePlansTable.householdId, hhIds));
   await db.delete(transactionsTable).where(inArray(transactionsTable.householdId, hhIds));
   await db.delete(recurringItemsTable).where(inArray(recurringItemsTable.householdId, hhIds));
   await db.delete(debtsTable).where(inArray(debtsTable.householdId, hhIds));
@@ -202,8 +193,6 @@ type TxnSpec = {
   amount: string;
   account: string;
   category?: string;
-  weekly?: boolean;
-  monthly?: boolean;
   transfer?: boolean;
   pending?: boolean;
   pfcPrimary?: string;
@@ -226,8 +215,6 @@ async function seedTxns(user: string, rows: TxnSpec[]): Promise<void> {
         plaidTransactionId: `f2-${r.key}-${randomUUID().slice(0, 8)}`,
         source: r.account.endsWith("amex") ? "plaid:amex" : "plaid:chase",
         categoryId: r.category ? cat[r.category]! : null,
-        weeklyAllowance: r.weekly ?? false,
-        monthlyAllowance: r.monthly ?? false,
         isTransfer: r.transfer ?? false,
         pending: r.pending ?? false,
         pfcPrimary: r.pfcPrimary ?? null,
@@ -287,10 +274,6 @@ beforeAll(async () => {
   await seedCategory(F, "transfer", "Transfer", "expense");
   await seedCategory(F, "otherIncome", "Other income", "income");
   await seedCategory(F, "paycheck", "Paycheck", "income");
-  await db.insert(allowancePlansTable).values([
-    { ...{ householdId: f.householdId }, memberUserId: null, period: "weekly", amount: "300.00", effectiveFrom: "2026-05-01", source: "owner" },
-    { ...{ householdId: f.householdId }, memberUserId: null, period: "monthly", amount: "400.00", effectiveFrom: "2026-05-01", source: "owner" },
-  ]);
   await seedBill(F, "heloc", "HELOC", "bill", "1110", "monthly", 3, "2026-05-03", "heloc");
   await seedBill(F, "shieldLife", "Shieldline Life", "bill", "95", "monthly", 20, "2026-10-20", "insurance");
   await seedBill(F, "shieldAuto", "Shieldline Auto", "bill", "210", "monthly", 25, "2026-10-25", "insurance");
@@ -310,7 +293,7 @@ beforeAll(async () => {
     { key: "upland", on: "2026-09-20", desc: "UPLAND LOAN PMT", amount: "-250.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
     { key: "ridgeway", on: "2026-09-16", desc: "RIDGEWAY FINANCE", amount: "-300.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
     // October: the month's own row, last week's payroll.
-    { key: "homeGoods", on: "2026-10-02", desc: "HOME GOODS", amount: "-120.00", account: "amex", category: "home", monthly: true, pfcPrimary: "GENERAL_MERCHANDISE" },
+    { key: "homeGoods", on: "2026-10-02", desc: "HOME GOODS", amount: "-120.00", account: "amex", category: "home", pfcPrimary: "GENERAL_MERCHANDISE" },
     { key: "payroll", on: "2026-10-09", desc: "ORIG CO NAME:MAPLEWORKS INC CO ENTRY DESCR:PAYROLL SEC:PPD ORIG ID:9001", amount: "2391.40", account: "chase", category: "dining", pfcPrimary: "INCOME", pfcDetailed: "INCOME_SALARY" },
     // This week.
     { key: "lrk", on: "2026-10-13", desc: "LRK LOANS", amount: "-1150.40", account: "chase", pending: true, pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
@@ -324,8 +307,8 @@ beforeAll(async () => {
     { key: "zelle", on: "2026-10-12", desc: "ZELLE PAYMENT TO JANE ROE", amount: "-40.00", account: "chase", pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" },
     { key: "amexPay", on: "2026-10-12", desc: "AMEX EPAYMENT ACH PMT", amount: "-250.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" },
     { key: "toSav", on: "2026-10-12", desc: "ONLINE TRANSFER TO SAV ...8801", amount: "-100.00", account: "chase", transfer: true },
-    { key: "grocery", on: "2026-10-12", desc: "GROCERY MART", amount: "-150.00", account: "amex", category: "groceries", weekly: true, pfcPrimary: "FOOD_AND_DRINK", pfcDetailed: "FOOD_AND_DRINK_GROCERIES" },
-    { key: "groceryBack", on: "2026-10-13", desc: "GROCERY MART", amount: "10.00", account: "amex", category: "groceries", weekly: true },
+    { key: "grocery", on: "2026-10-12", desc: "GROCERY MART", amount: "-150.00", account: "amex", category: "groceries", pfcPrimary: "FOOD_AND_DRINK", pfcDetailed: "FOOD_AND_DRINK_GROCERIES" },
+    { key: "groceryBack", on: "2026-10-13", desc: "GROCERY MART", amount: "10.00", account: "amex", category: "groceries" },
   ]);
 
   // ── Household G (the categorizer)
@@ -355,144 +338,7 @@ afterAll(async () => {
   await cleanup();
 });
 
-const WEEK = "/money/period-breakdown?period=week&start=2026-10-11&rowsPerGroup=50";
-const MONTH = "/money/period-breakdown?period=month&start=2026-10-01&rowsPerGroup=50";
 
-const rowsOf = (group: { rows: Json[] }) => new Map(group.rows.map((r: Json) => [Object.keys(ids).find((k) => ids[k] === r.id)!, r] as const));
-
-describe("F2 · this week — known purchases vs the plan; unresolved apart; the position unchanged", () => {
-  it("⭐ the week by hand: actual 1,595.16 · known 279.76 · unresolved 1,315.40 · left 20.24 · payments 350.00", async () => {
-    const b = await get(WEEK);
-    if (process.env.F2_PRINT_SAMPLE) writeFileSync(process.env.F2_PRINT_SAMPLE, JSON.stringify({ week: b, month: await get(MONTH) }, null, 2));
-    expect(() => GetPeriodBreakdownResponse.parse(b)).not.toThrow();
-    expect(b).toMatchObject({
-      plan: { status: "set", amount: "300.00" },
-      actual: "1595.16",
-      known: "279.76",
-      remaining: "20.24",
-      over: "0.00",
-      withinPlan: true,
-      provisional: true,
-      refundFloorAdjustment: "0.00",
-    });
-    expect(b.unresolved).toMatchObject({ amount: "1315.40", nettedByRefunds: "0.00", count: 4, truncated: false });
-    // ⭐ known + unresolved = actual, to the cent.
-    expect(cents(b.known) + cents(b.unresolved.amount)).toBe(cents(b.actual));
-    // The drill-down reconciles: Σ unresolved rows = amount + netted.
-    expect(b.unresolved.rows.reduce((a: number, r: Json) => a + cents(r.amount), 0)).toBe(cents(b.unresolved.amount) + cents(b.unresolved.nettedByRefunds));
-    // Known's drill-down: the filed categories + the unfiled rows that are not unresolved.
-    const unresolvedIds = new Set(b.unresolved.rows.map((r: Json) => r.id));
-    const knownRows = [...b.categories.flatMap((c: Json) => c.rows), ...b.needsClassification.rows.filter((r: Json) => !unresolvedIds.has(r.id))];
-    expect(knownRows.reduce((a: number, r: Json) => a + cents(r.amount), 0) + cents(b.refundFloorAdjustment)).toBe(cents(b.known));
-    expect(b.excludedPayments).toMatchObject({ amount: "350.00", count: 2 });
-    expect(b.excludedPayments.rows.map((r: Json) => r.id)).toEqual([ids.amexPay, ids.toSav]);
-  });
-
-  it("each unresolved row says why — evidence and a suggestion; each known row says why too", async () => {
-    const b = await get(WEEK);
-    const u = rowsOf(b.unresolved);
-    expect([...u.keys()]).toEqual(["lrk", "shield", "valley", "pear"]);
-    expect(u.get("lrk")!.evidence).toEqual({
-      class: "unresolved",
-      reason: "loan_payment",
-      items: [
-        { field: "pfc_primary", value: "LOAN_PAYMENTS" },
-        { field: "pfc_detailed", value: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
-      ],
-      suggestion: { kind: "loan_payment", detail: null, target: null },
-    });
-    expect(u.get("lrk")).toMatchObject({ pending: true, account: { name: "Total Checking", mask: "4321" } });
-    expect(u.get("shield")!.evidence).toMatchObject({
-      class: "unresolved",
-      reason: "bill_suggestion",
-      items: [{ field: "bill_suggestion", value: "Shieldline Life" }, { field: "pfc_primary", value: "GENERAL_SERVICES" }, { field: "pfc_detailed", value: "GENERAL_SERVICES_INSURANCE" }],
-      suggestion: { kind: "bill", target: { kind: "bill", id: item.shieldLife, label: "Shieldline Life", occurrenceDate: "2026-10-20", planKey: `${item.shieldLife}|2026-10-20` } },
-    });
-    expect(u.get("pear")!.evidence).toMatchObject({ reason: "transfer_evidence", suggestion: { kind: "transfer", detail: "savings" } });
-    // pending→posted: the posted VALLEY row has no Plaid category; its replaced pending row's carries.
-    expect(u.get("valley")!.evidence).toMatchObject({ reason: "loan_payment", items: [{ field: "pfc_primary", value: "LOAN_PAYMENTS" }, { field: "pfc_detailed", value: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" }] });
-    expect(u.get("valley")!.pending).toBe(false);
-    expect(b.needsClassification.rows.some((r: Json) => r.id === ids.valleyPending)).toBe(false);
-    const n = rowsOf(b.needsClassification);
-    expect(n.get("coffee")!.evidence).toMatchObject({ class: "known_purchase", reason: "purchase_category" });
-    expect(n.get("paypal")!.evidence).toMatchObject({ class: "known_purchase", reason: "no_contrary_evidence", items: [] });
-    expect(n.get("atm")!.evidence).toMatchObject({ class: "known_purchase", reason: "atm_withdrawal" });
-    expect(n.get("zelle")!.evidence).toMatchObject({ class: "known_purchase", reason: "person_to_person" });
-    const groceries = b.categories.find((c: Json) => c.categoryId === cat.groceries);
-    expect(groceries.rows.find((r: Json) => r.id === ids.grocery).evidence).toMatchObject({ class: "known_purchase", reason: "household_flag" });
-    const pay = rowsOf(b.excludedPayments);
-    expect(pay.get("amexPay")!.evidence).toMatchObject({ class: "confirmed_payment", reason: "card_payment" });
-    expect(pay.get("toSav")!.evidence).toMatchObject({ class: "confirmed_payment", reason: "transfer" });
-  });
-
-  it("⭐ the money position, safe-to-spend and the spine are unchanged: they still count the unresolved rows", async () => {
-    const [b, pos, spine] = await Promise.all([get(WEEK), get("/money/position"), get("/spine")]);
-    expect(pos.spentWeekDiscretionary).toBe("1595.16");
-    expect(b.actual).toBe(pos.spentWeekDiscretionary);
-    expect(pos.remainingWeek).toBe("-1295.16");
-    expect(spine.position.remainingWeek).toBe(pos.remainingWeek);
-    expect(spine.position.safeToSpend).toEqual(pos.safeToSpend);
-    expect(b.needsClassification.amount).toBe(pos.needsClassificationWeek);
-    // The breakdown's plan comparison reads known — the one figure that moved.
-    expect(b.remaining).not.toBe(pos.remainingWeek);
-  });
-
-  it("the month: a monthly flag is the household's confirmation — known = actual; the spine's monthAllowance unchanged", async () => {
-    const [m, spine] = await Promise.all([get(MONTH), get("/spine")]);
-    expect(() => GetPeriodBreakdownResponse.parse(m)).not.toThrow();
-    expect(m).toMatchObject({ actual: "120.00", known: "120.00", remaining: "280.00", provisional: false, unresolved: { amount: "0.00", count: 0 } });
-    expect(spine.monthAllowance).toEqual({ plan: "400.00", actual: m.actual, status: "within", remaining: m.remaining, over: m.over });
-    // The month's payments and transfers in scope (informational).
-    expect(m.excludedPayments.rows.map((r: Json) => r.id)).toEqual(expect.arrayContaining([ids.amexPay, ids.toSav]));
-  });
-
-  it("account= scoping: the card's week has nothing unresolved; checking's carries all of it", async () => {
-    const [card, checking] = await Promise.all([
-      get(`${WEEK}&account=${acct.amex!.rowId}`),
-      get(`${WEEK}&account=${acct.chase!.rowId}`),
-    ]);
-    expect(card).toMatchObject({ actual: "140.00", known: "140.00", unresolved: { amount: "0.00" }, provisional: false });
-    expect(checking).toMatchObject({ actual: "1455.16", known: "139.76", unresolved: { amount: "1315.40" } });
-    expect(cents(card.known) + cents(checking.known)).toBe(27976);
-  });
-});
-
-describe("Q1 · the week contract — one name, one figure, on every surface", () => {
-  it("⭐ position, spine, breakdown and the Banking household quote the same known / unresolved / provisional / left, to the cent", async () => {
-    const [b, pos, spine, bank] = await Promise.all([
-      get(WEEK),
-      get("/money/position"),
-      get("/spine"),
-      get("/banking/review?from=2026-10-01&to=2026-10-14&rowsPerBucket=1"),
-    ]);
-    // By hand (file header): known 279.76 · unconfirmed 1,315.40 · provisional · left 300 − 279.76 = 20.24.
-    expect(pos).toMatchObject({ knownWeek: "279.76", unresolvedWeek: "1315.40", provisional: true, remainingWeekKnown: "20.24" });
-    // The cautious figures are unchanged (they still count the unconfirmed rows).
-    expect(pos).toMatchObject({ spentWeekDiscretionary: "1595.16", remainingWeek: "-1295.16", withinPlan: "over" });
-    expect(cents(pos.knownWeek) + cents(pos.unresolvedWeek)).toBe(cents(pos.spentWeekDiscretionary));
-    // The breakdown's own figures.
-    expect([b.known, b.unresolved.amount, b.provisional, b.remaining]).toEqual([pos.knownWeek, pos.unresolvedWeek, pos.provisional, pos.remainingWeekKnown]);
-    // The spine: field for field.
-    expect(spine.position).toMatchObject({
-      knownWeek: pos.knownWeek,
-      unresolvedWeek: pos.unresolvedWeek,
-      provisional: pos.provisional,
-      remainingWeekKnown: pos.remainingWeekKnown,
-      remainingWeek: pos.remainingWeek,
-    });
-    // Banking's household block: the cautious total kept, the contract beside it.
-    expect(() => GetBankingReviewResponse.parse(bank)).not.toThrow();
-    expect(bank.household).toMatchObject({
-      spentWeek: "1595.16",
-      remainingWeek: "-1295.16",
-      knownWeek: "279.76",
-      unresolvedWeek: "1315.40",
-      provisional: true,
-      remainingWeekKnown: "20.24",
-      weekPlan: "300.00",
-    });
-  });
-});
 
 describe("Q1 · Banking fields — in and out apart, each count with its scope, plans in their own direction", () => {
   it("each bucket: moneyIn and moneyOut are positive magnitudes and net = in − out; the inbox says what it counts", async () => {
@@ -734,11 +580,6 @@ describe("F2 · the review queue's direction guard and sign-aware merchant memor
       isTransferUserOverridden: false,
       isExternalCardPayment: false,
       debtId: null,
-      reimbursable: false,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
-      weeklyBucket: null,
       refundOfTxnId: null,
       ...o,
     });

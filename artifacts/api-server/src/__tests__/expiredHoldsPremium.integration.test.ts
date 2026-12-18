@@ -198,25 +198,25 @@ async function seed(owner: string, withHolds: boolean): Promise<void> {
     .insert(recurringItemsTable)
     .values({ ...base, name: "City Water", kind: "bill", amount: "100", frequency: "monthly", dayOfMonth: 2, anchorDate: "2026-10-02", active: "true", categoryId: cats.utilities })
     .returning();
-  type Spec = [key: string, on: string, desc: string, amount: string, o?: { card?: boolean; pending?: boolean; cat?: string; weekly?: boolean; monthly?: boolean; pfc?: [string, string] }];
+  type Spec = [key: string, on: string, desc: string, amount: string, o?: { card?: boolean; pending?: boolean; cat?: string; pfc?: [string, string] }];
   const common: Spec[] = [
-    ["tavernOld", "2026-09-29", "SOME TAVERN 0042", "-40.00", { cat: "dining", weekly: true }],
+    ["tavernOld", "2026-09-29", "SOME TAVERN 0042", "-40.00", { cat: "dining" }],
     ["payroll", "2026-10-09", "ACME CORP PAYROLL", "1500.00"],
-    ["tavernNow", "2026-10-12", "SOME TAVERN 0042", "-30.00", { cat: "dining", weekly: true }],
+    ["tavernNow", "2026-10-12", "SOME TAVERN 0042", "-30.00", { cat: "dining" }],
     ["pear", "2026-10-13", "PEAR GS SAVINGS", "-20.00", { pending: true, cat: "subs", pfc: ["TRANSFER_OUT", "TRANSFER_OUT_SAVINGS"] }],
     ["cafe", "2026-10-14", "CORNER CAFE", "-12.00", { pending: true }],
     ["bookshop", "2026-10-10", "BOOKSHOP", "-25.00", { card: true }],
-    ["lunch", "2026-10-13", "LUNCH SPOT", "-40.00", { card: true, cat: "dining", weekly: true }],
+    ["lunch", "2026-10-13", "LUNCH SPOT", "-40.00", { card: true, cat: "dining" }],
   ];
   const holds: Spec[] = [
     ["water", "2026-10-02", "CITY WATER AUTOPAY", "-100.00", { pending: true }],
-    ["tavernHold", "2026-10-05", "SOME TAVERN 0042", "-64.18", { pending: true, cat: "dining", weekly: true }],
-    ["tavernBack", "2026-10-13", "SOME TAVERN 0042", "64.18", { pending: true, cat: "dining", weekly: true }],
+    ["tavernHold", "2026-10-05", "SOME TAVERN 0042", "-64.18", { pending: true, cat: "dining" }],
+    ["tavernBack", "2026-10-13", "SOME TAVERN 0042", "64.18", { pending: true, cat: "dining" }],
     ["pearOld", "2026-10-03", "PEAR GS SAVINGS", "-20.00", { pending: true, cat: "subs", pfc: ["TRANSFER_OUT", "TRANSFER_OUT_SAVINGS"] }],
     ["parking", "2026-10-02", "PARKING GARAGE", "-30.00", { card: true, pending: true }],
-    ["hotelHold", "2026-10-05", "HARBOR HOTEL HOLD", "-80.00", { card: true, pending: true, cat: "dining", weekly: true }],
-    ["hotelBack", "2026-10-13", "HARBOR HOTEL", "80.00", { card: true, pending: true, cat: "dining", weekly: true }],
-    ["homeHold", "2026-10-04", "HOME GOODS", "-45.00", { card: true, pending: true, cat: "home", monthly: true }],
+    ["hotelHold", "2026-10-05", "HARBOR HOTEL HOLD", "-80.00", { card: true, pending: true, cat: "dining" }],
+    ["hotelBack", "2026-10-13", "HARBOR HOTEL", "80.00", { card: true, pending: true, cat: "dining" }],
+    ["homeHold", "2026-10-04", "HOME GOODS", "-45.00", { card: true, pending: true, cat: "home" }],
   ];
   const specs = withHolds ? [...common, ...holds] : common;
   const out = await db
@@ -233,8 +233,6 @@ async function seed(owner: string, withHolds: boolean): Promise<void> {
         source: o.card ? "plaid:amex" : "plaid:lakeside",
         plaidTransactionId: `f6prem-${key}-${randomUUID().slice(0, 8)}`,
         categoryId: o.cat ? cats[o.cat]! : null,
-        weeklyAllowance: o.weekly ?? false,
-        monthlyAllowance: o.monthly ?? false,
         pfcPrimary: o.pfc?.[0] ?? null,
         pfcDetailed: o.pfc?.[1] ?? null,
       })),
@@ -292,28 +290,9 @@ afterAll(async () => {
 
 // ── The premium figures, as each screen's own endpoint serves them ─────────
 
-const WEEK_KEYS = ["spentWeekDiscretionary", "knownWeek", "unresolvedWeek", "provisional", "remainingWeek", "remainingWeekKnown", "withinPlan"] as const;
-const pick = (o: Json, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, o[k]]));
-const position = async () => pick(await get("/money/position"), WEEK_KEYS);
-/** The spine's position carries the week contract (not the discretionary total, which it names `spentWeek`). */
-const SPINE_WEEK_KEYS = WEEK_KEYS.filter((k) => k !== "spentWeekDiscretionary");
 const spinePosition = async () => {
   const s = await get("/spine");
-  return { position: pick(s.position, SPINE_WEEK_KEYS), pendingCount: s.bankConfidence.pendingCount };
-};
-const breakdown = async (period: "week" | "month", start: string) => {
-  const b = await get(`/money/period-breakdown?period=${period}&start=${start}&rowsPerGroup=50`);
-  return {
-    actual: b.actual,
-    known: b.known,
-    unresolved: b.unresolved.amount,
-    unresolvedCount: b.unresolved.count,
-    provisional: b.provisional,
-    remaining: b.remaining,
-    categories: b.categories
-      .map((c: Json) => ({ name: c.name, amount: c.amount, count: c.count, usual: c.usual, usualFullPeriod: c.usualFullPeriod, aboveUsual: c.aboveUsual, historyPeriods: c.historyPeriods }))
-      .sort((a: Json, b: Json) => String(a.name).localeCompare(String(b.name))),
-  };
+  return { pendingCount: s.bankConfidence.pendingCount };
 };
 const bucketOf = (x: Json) => ({ count: x.count, moneyIn: x.moneyIn, moneyOut: x.moneyOut, net: x.net });
 const banking = async () => {
@@ -325,7 +304,6 @@ const banking = async () => {
     unresolvedInRange: r.reviewInbox.unresolvedInRange,
     badgeCount: r.reviewInbox.badgeCount,
     money: { moneyIn: r.cashFlow.moneyIn, moneyOut: r.cashFlow.moneyOut, net: r.cashFlow.net, pendingNet: r.cashFlow.pendingNet, pendingCount: r.cashFlow.pendingCount },
-    household: pick(r.household, ["spentWeek", "knownWeek", "unresolvedWeek", "provisional", "remainingWeekKnown"]),
     reconciliation: r.reconciliation,
     balanceToday: r.balance.today,
   };
@@ -333,23 +311,11 @@ const banking = async () => {
 const amexSummary = async (from: string, to: string) => {
   const s = await get(`/amex/summary?accountId=${S[as.owner]!.card.ext}&from=${from}&to=${to}`);
   const tallyOf = (t: Json) => ({ amount: t.amount, count: t.count });
-  const attention = (g: Json) => ({ count: g.count, amount: g.amount });
   return {
     purchases: tallyOf(s.purchases),
     payments: tallyOf(s.payments),
     credits: tallyOf(s.creditsAndRefunds ?? s.refunds),
-    needsAttention: {
-      unplanned: attention(s.needsAttention.unplanned),
-      unfiled: attention(s.needsAttention.unfiled),
-      uncategorized: attention(s.needsAttention.uncategorized),
-    },
-    household: s.householdContribution,
   };
-};
-const afford = async () => {
-  const r = await call("POST", "/money/afford", { amount: 20 });
-  if (r.status !== 200) throw new Error(`afford -> ${r.status} ${JSON.stringify(r.body)}`);
-  return { remainingWeekKnown: r.body.baseline.remainingWeekKnown, after: r.body.after?.remainingWeekKnown ?? null };
 };
 /** Proposals, keyed by what they do — row ids differ between households, so rows are read by name and amount. */
 const proposals = async () =>
@@ -371,65 +337,11 @@ describe("⭐ F6 ⇄ premium · expired holds count nowhere in the premium reade
     expect((await read(HOLDS, () => findSupersededPending(HH[HOLDS]!.householdId), false)).expiredIds.size).toBe(0);
   });
 
-  it("⭐ Q1 week contract — GET /money/position and the spine: known / unresolved / provisional / left on the known figure = CONTROL (82.00 · 20.00 · 218.00); base: the card's 10/13 reversal netted the week to 42.00 known, 258.00 left", async () => {
-    const pos = await threeWays(position);
-    expect(pos.control).toEqual({
-      spentWeekDiscretionary: "102.00",
-      knownWeek: "82.00",
-      unresolvedWeek: "20.00",
-      provisional: false,
-      remainingWeek: "198.00",
-      remainingWeekKnown: "218.00",
-      withinPlan: "yes",
-    });
-    expect(pos.on).toEqual(pos.control);
-    expect(pos.off).toMatchObject({ spentWeekDiscretionary: "62.00", knownWeek: "42.00", unresolvedWeek: "20.00", remainingWeekKnown: "258.00" });
-    // The spine's position is the position's own (spine parity), both ways.
-    const spine = await threeWays(spinePosition);
-    expect(spine.on.position).toEqual(pick(pos.on, Object.keys(spine.on.position)));
-    expect(spine.off.position).toEqual(pick(pos.off, Object.keys(spine.off.position)));
-    expect(spine.on.position).toEqual(spine.control.position);
-  });
-
   it("⭐ Q1 bank confidence — spine.bankConfidence.pendingCount: an expired hold is not \"pending\" (2 = CONTROL: PEAR 10/13 + CAFE 10/14); base 6 (the four checking holds on top)", async () => {
     const spine = await threeWays(spinePosition);
     expect(spine.control.pendingCount).toBe(2);
     expect(spine.on.pendingCount).toBe(2);
     expect(spine.off.pendingCount).toBe(6);
-  });
-
-  it("⭐ Q1 period breakdown — this week: known / unresolved and Dining's history: 1 prior week holds Dining rows → usual is null (\"Not enough history\") = CONTROL; base counted the 10/05 hold's week (2 weeks: usual 0.00 until final #10, null now — 2 of 8 is below half)", async () => {
-    const week = await threeWays(() => breakdown("week", WEEK));
-    expect(week.control).toMatchObject({ actual: "102.00", known: "82.00", unresolved: "20.00", unresolvedCount: 1, provisional: false });
-    expect(week.control.categories).toEqual([
-      { name: "Dining", amount: "70.00", count: 2, usual: null, usualFullPeriod: null, aboveUsual: null, historyPeriods: 1 },
-    ]);
-    expect(week.on).toEqual(week.control);
-    expect(week.off).toMatchObject({ actual: "62.00", known: "42.00", unresolved: "20.00" });
-    expect(week.off.categories).toEqual([
-      // (Final #10) 2 of the 8 weeks is below half: no usual (Q1 quoted 0.00).
-      { name: "Dining", amount: "-10.00", count: 3, usual: null, usualFullPeriod: null, aboveUsual: null, historyPeriods: 2 },
-    ]);
-    // The position and the breakdown are one split (Q1 parity), both ways.
-    const pos = await threeWays(position);
-    expect([pos.on.knownWeek, pos.on.unresolvedWeek]).toEqual([week.on.known, week.on.unresolved]);
-    expect([pos.off.knownWeek, pos.off.unresolvedWeek]).toEqual([week.off.known, week.off.unresolved]);
-  });
-
-  it("⭐ Q1 period breakdown — past weeks and the month: the holds are in no known, no unresolved, no category (= CONTROL); base: 169.18 · 90.00 (20.00 unresolved) · month 45.00", async () => {
-    const last = await threeWays(() => breakdown("week", "2026-10-04"));
-    expect(last.control).toMatchObject({ actual: "25.00", known: "25.00", unresolved: "0.00", categories: [] });
-    expect(last.on).toEqual(last.control);
-    expect(last.off).toMatchObject({ actual: "169.18", known: "169.18", unresolved: "0.00" });
-    const before = await threeWays(() => breakdown("week", "2026-09-27"));
-    expect(before.control).toMatchObject({ actual: "40.00", known: "40.00", unresolved: "0.00", unresolvedCount: 0 });
-    expect(before.on).toEqual(before.control);
-    // Base: the expired PEAR (Plaid "transfer out") read as unconfirmed, the parking hold as known.
-    expect(before.off).toMatchObject({ actual: "90.00", known: "70.00", unresolved: "20.00", unresolvedCount: 1 });
-    const month = await threeWays(() => breakdown("month", "2026-10-01"));
-    expect(month.control).toMatchObject({ actual: "0.00", known: "0.00", unresolved: "0.00", categories: [] });
-    expect(month.on).toEqual(month.control);
-    expect(month.off).toMatchObject({ actual: "45.00", known: "45.00" });
   });
 
   it("⭐ Q1 Banking review — buckets' money in / out, the inbox, the planned outcome and the household block = CONTROL; City Water's answer named a hold that never posted: not paid yet (base: paid)", async () => {
@@ -450,54 +362,22 @@ describe("⭐ F6 ⇄ premium · expired holds count nowhere in the premium reade
     expect(b.off.buckets.unmatched).toEqual({ count: 4, moneyIn: "1500.00", moneyOut: "106.18", net: "1393.82" });
     expect(b.off).toMatchObject({ unresolvedInRange: 7, badgeCount: 7, balanceToday: "3318.00", asPlanned: { count: 1, net: "-100.00" } });
     expect(b.off.money).toMatchObject({ pendingCount: 6, pendingNet: "-152.00" });
-    // The household block is the position's own week contract.
-    const pos = await read(HOLDS, position);
-    expect(b.on.household).toEqual({ spentWeek: pos.spentWeekDiscretionary, knownWeek: pos.knownWeek, unresolvedWeek: pos.unresolvedWeek, provisional: pos.provisional, remainingWeekKnown: pos.remainingWeekKnown });
     // The bank confidence count = the review's (one rule).
     expect(b.on.money.pendingCount).toBe((await read(HOLDS, spinePosition)).pendingCount);
   });
 
-  it("⭐ Q5/Q6 Amex summary — purchases, credits, Needs attention (N to review) and the household line's known / unconfirmed = CONTROL; base: 220.00 · 80.00 credit · 2 unfiled · this week 0.00", async () => {
+  it("⭐ Q5/Q6 Amex summary — purchases and credits = CONTROL; base: 220.00 · 80.00 credit", async () => {
     const month = await threeWays(() => amexSummary("2026-10-01", "2026-10-15"));
     expect(month.control).toMatchObject({
       purchases: { amount: "65.00", count: 2 },
       credits: { amount: "0.00", count: 0 },
-      needsAttention: { unfiled: { count: 1, amount: "25.00" }, uncategorized: { count: 0, amount: "0.00" }, unplanned: { count: 0, amount: "0.00" } },
     });
-    expect(month.control.household).toMatchObject({ weeklyPlan: "65.00", weeklyKnown: "65.00", weeklyUnresolved: "0.00", monthlyPlan: "0.00", unfiled: "25.00" });
     expect(month.on).toEqual(month.control);
-    expect(month.off).toMatchObject({ purchases: { amount: "220.00", count: 5 }, credits: { amount: "80.00", count: 1 }, needsAttention: { unfiled: { count: 2, amount: "55.00" } } });
-    expect(month.off.household).toMatchObject({ weeklyPlan: "95.00", monthlyPlan: "45.00", monthlyKnown: "45.00" });
+    expect(month.off).toMatchObject({ purchases: { amount: "220.00", count: 5 }, credits: { amount: "80.00", count: 1 } });
     const week = await threeWays(() => amexSummary(WEEK, "2026-10-17"));
     expect(week.control).toMatchObject({ purchases: { amount: "40.00", count: 1 }, credits: { amount: "0.00", count: 0 } });
-    expect(week.control.household).toMatchObject({ weeklyPlan: "40.00", weeklyKnown: "40.00", weeklyUnresolved: "0.00" });
     expect(week.on).toEqual(week.control);
     expect(week.off).toMatchObject({ credits: { amount: "80.00", count: 1 } });
-    expect(week.off.household).toMatchObject({ weeklyPlan: "0.00", weeklyKnown: "0.00" });
-  });
-
-  it("⭐ Q5 Afford — the week's plan left on the known figure = CONTROL's 218.00 (= the position's); base 258.00", async () => {
-    const a = await threeWays(afford);
-    expect(a.control.remainingWeekKnown).toBe("218.00");
-    expect(a.on.remainingWeekKnown).toBe("218.00");
-    expect(a.off.remainingWeekKnown).toBe("258.00");
-    expect(a.on.remainingWeekKnown).toBe((await read(HOLDS, position)).remainingWeekKnown);
-  });
-
-  it("⭐ Q1 ways back — the trims' history: Dining 1 prior week, Subscriptions 0 → usual null (= CONTROL); base counted the 10/03 PEAR as Subscriptions history and netted Dining off the list", async () => {
-    const w = await threeWays(() => get("/money/ways-back"));
-    expect(byName(w.control)).toMatchObject({
-      hold: { perDay: 6600 },
-      trims: [
-        { name: "Dining", spentWeek: 7000, usualWeek: null, usualFullWeek: null, historyPeriods: 1 },
-        { name: "Subscriptions", spentWeek: 2000, usualWeek: null, usualFullWeek: null, historyPeriods: 0 },
-      ],
-    });
-    expect(byName(w.on)).toEqual(byName(w.control));
-    expect(byName(w.off)).toMatchObject({
-      hold: { perDay: 7933 },
-      trims: [{ name: "Subscriptions", spentWeek: 2000, usualWeek: null, historyPeriods: 1 }],
-    });
   });
 
   it("⭐ Q2 proposals never target an expired hold: the transfer fix lists PEAR 10/13 only (= CONTROL); base listed the expired 10/03 PEAR too", async () => {
@@ -512,12 +392,7 @@ describe("⭐ F6 ⇄ premium · expired holds count nowhere in the premium reade
 
 // ── Q2: the dry run is still the applied result, with expired holds in the household ──
 
-const periodOf = (b: Json) => ({ start: b.start, end: b.end, plan: b.plan.amount, actual: b.actual, known: b.known, unresolved: b.unresolved.amount, remaining: b.remaining, over: b.over });
 async function figuresNow(dry: Json): Promise<Json> {
-  const [week, month] = await Promise.all([
-    get(`/money/period-breakdown?period=week&start=${dry.figures.week.before.start}&rowsPerGroup=1`),
-    get(`/money/period-breakdown?period=month&start=${dry.figures.month.before.start}&rowsPerGroup=1`),
-  ]);
   const budgetMonths = await Promise.all(
     dry.figures.budgetMonths.map(async (m: Json) => {
       const v = await get(`/budget/months/${m.monthStart}`);
@@ -541,11 +416,9 @@ async function figuresNow(dry: Json): Promise<Json> {
       };
     }),
   );
-  return { week: periodOf(week), month: periodOf(month), budgetMonths, banking: bankingNow };
+  return { budgetMonths, banking: bankingNow };
 }
 const side = (dry: Json, which: "before" | "after") => ({
-  week: dry.figures.week[which],
-  month: dry.figures.month[which],
   budgetMonths: dry.figures.budgetMonths.map((m: Json) => ({ monthStart: m.monthStart, ...m[which] })),
 });
 /** Without ids (they differ between the two households): the figures by name. */
@@ -578,8 +451,6 @@ describe("⭐ F6 ⇄ Q2 · preview, apply, undo with expired holds in the househ
     // The holds count nowhere in the preview either: before and after = CONTROL's.
     expect(byName(side(dryH, "before"))).toEqual(byName(side(dryC, "before")));
     expect(byName(side(dryH, "after"))).toEqual(byName(side(dryC, "after")));
-    expect(dryH.figures.week.before).toMatchObject({ actual: "102.00", known: "82.00", unresolved: "20.00" });
-    expect(dryH.figures.week.after).toMatchObject({ actual: "82.00", known: "82.00", unresolved: "0.00" });
     for (const [i, b] of dryH.figures.banking.entries()) expect(byName(b.after)).toEqual(byName(dryC.figures.banking[i].after));
 
     // Apply in HOLDS: the screens now read exactly the dry run's "after".
@@ -589,7 +460,7 @@ describe("⭐ F6 ⇄ Q2 · preview, apply, undo with expired holds in the househ
       return r.body;
     });
     const now = await read(HOLDS, () => figuresNow(dryH));
-    expect({ week: now.week, month: now.month, budgetMonths: now.budgetMonths }).toEqual(side(dryH, "after"));
+    expect({ budgetMonths: now.budgetMonths }).toEqual(side(dryH, "after"));
     for (const [i, b] of dryH.figures.banking.entries()) {
       expect({ buckets: b.after.buckets, asPlanned: b.after.asPlanned, unresolvedInRange: b.after.unresolvedInRange }).toEqual(now.banking[i]);
     }
@@ -605,7 +476,7 @@ describe("⭐ F6 ⇄ Q2 · preview, apply, undo with expired holds in the househ
     const u = await read(HOLDS, () => call("POST", `/review/proposals/applied/${applied.applicationId}/undo`));
     expect(u.status, JSON.stringify(u.body)).toBe(200);
     const back = await read(HOLDS, () => figuresNow(dryH));
-    expect({ week: back.week, month: back.month, budgetMonths: back.budgetMonths }).toEqual(side(dryH, "before"));
+    expect({ budgetMonths: back.budgetMonths }).toEqual(side(dryH, "before"));
     expect(await read(HOLDS, proposals)).toEqual(["transfer → Transfer: PEAR GS SAVINGS 2026-10-13 -20.00"]);
   });
 });

@@ -34,7 +34,7 @@ export function isOutflow(row: { amount: string; source: string }): boolean {
  * is linked. The matched purchase is the evidence, so the account may be any.
  */
 export function findRefundOf(row: EngineRow, ctx: EngineContext): OutflowRef | null {
-  if (!isRefundCandidate(spendTxnOf(row), ctx.spendCtx, { reimbursableIsSpend: true })) return null;
+  if (!isRefundCandidate(spendTxnOf(row), ctx.spendCtx)) return null;
   const sig = refundSignature(row.description);
   if (!sig) return null;
   const floor = addDaysISO(row.occurredOn, -REFUND_WINDOW_DAYS);
@@ -89,7 +89,7 @@ export function heuristicStage(row: EngineRow, ctx: EngineContext): StageResult 
   if (refund) return refund;
   const tx = spendTxnOf(row);
   if (!isOutflow(row)) {
-    if (classifyRefund(tx, ctx.spendCtx, { reimbursableIsSpend: true })) {
+    if (classifyRefund(tx, ctx.spendCtx)) {
       return {
         source: "refund",
         categoryId: null,

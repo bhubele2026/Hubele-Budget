@@ -82,7 +82,6 @@ export interface SpendingFacts {
    */
   refunds: { total: number; transactionCount: number; fromCategories: number };
   realIncome: { total: number; transactionCount: number };
-  unplanned: { total: number; transactionCount: number; transactions: { id: string; date: string; description: string; amount: number }[] };
   uncategorized: {
     total: number;
     transactionCount: number;
@@ -95,8 +94,6 @@ export interface SpendingFacts {
     ignoreTotal: number;
     /** Payments to a credit card from another account (rules 3, 8, 9). */
     cardPayments: number;
-    /** Charges flagged reimbursable (rule 7). */
-    reimbursable: number;
     /**
      * (PR7b) Pending outflows a posted row replaced (`loadSupersededPendingIds`).
      * The charge counts once, on its posted row; this is the half left out.
@@ -138,10 +135,6 @@ export interface SpendingFacts {
     total: number;
     byTopCategory: { name: string; total: number }[];
   }[];
-  reimbursable: {
-    personalTotal: number;
-    outstandingReimbursableTotal: number;
-  };
 }
 
 function isoDate(d: Date): string {
@@ -243,23 +236,16 @@ async function buildSpendingFactsUncached(
   const txns = await db
     .select({
       id: transactionsTable.id,
-      unplannedAllowance: transactionsTable.unplannedAllowance,
       occurredOn: transactionsTable.occurredOn,
       description: transactionsTable.description,
       amount: transactionsTable.amount,
       categoryId: transactionsTable.categoryId,
       isTransfer: transactionsTable.isTransfer,
       source: transactionsTable.source,
-      reimbursable: transactionsTable.reimbursable,
-      reimbursed: transactionsTable.reimbursed,
       // (PR7) The columns the one spending rule reads.
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
-      // (PR-D review H1) The rest of the filing a posted row can inherit.
-      weeklyAllowance: transactionsTable.weeklyAllowance,
-      monthlyAllowance: transactionsTable.monthlyAllowance,
-      weeklyBucket: transactionsTable.weeklyBucket,
       // (round 4, review H1/H2) THE signal `effectiveFiling` decides hand-vs-
       // automatic and transfer inheritance from.
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
@@ -322,7 +308,6 @@ async function buildSpendingFactsUncached(
   let reimbursementTotal = 0;
   let ignoreTotal = 0;
   let cardPaymentsTotal = 0;
-  let reimbursableExcludedTotal = 0;
   let replacedPendingTotal = 0;
   let expiredHoldsTotal = 0;
 
@@ -341,12 +326,6 @@ async function buildSpendingFactsUncached(
   );
   const monthly = new Map<string, { total: number; byCat: Map<string, number> }>();
 
-  let personalTotal = 0; // Amex spend, personal (non-reimbursable)
-  let outstandingReimbursableTotal = 0; // Amex reimbursable, not yet reimbursed
-
-  let unplannedTotal = 0;
-  let unplannedCount = 0;
-  const unplannedRows: { id: string; date: string; description: string; amount: number }[] = [];
   for (const row of txns) {
     // (PR7b) The pending half of a pair its posted row replaced is not a second
     // charge: it counts nowhere (not spend, not income, not another bucket).
@@ -368,14 +347,7 @@ async function buildSpendingFactsUncached(
     const tx: SpendTxn = t;
     const spend = spendAmount(tx);
 
-    // Amex reimbursable accounting is independent of the real-spend buckets.
-    if (t.source === "amex" && spend > 0) {
-      if (t.reimbursable && !t.reimbursed) outstandingReimbursableTotal += spend;
-      else if (!t.reimbursable) personalTotal += spend;
-    }
-
-    // ⭐ (Stage 9) A reimbursable mark no longer takes a charge out of household spending: the tag is retired.
-    const c = classifyOutflow(tx, ctx, { reimbursableIsSpend: true });
+    const c = classifyOutflow(tx, ctx);
 
     if (c.kind === "not_outflow") {
       // Inflow side. Only earned money counts (see `isRealIncome`); a transfer
@@ -389,7 +361,7 @@ async function buildSpendingFactsUncached(
       } else {
         // (B6) A refund nets its account's spending (and its category's), below.
         // (S6) Money back on any issuer's credit card, not only an Amex source.
-        const rf = classifyRefund(tx, ctx, { reimbursableIsSpend: true, isCardAccount: onCardAccount(t, cardAccountIds) });
+        const rf = classifyRefund(tx, ctx, { isCardAccount: onCardAccount(t, cardAccountIds) });
         if (rf) {
           const acct = netAccountOf(t);
           refundCount += 1;
@@ -420,9 +392,6 @@ async function buildSpendingFactsUncached(
         case "card_payment":
           cardPaymentsTotal += spend;
           break;
-        case "reimbursable":
-          reimbursableExcludedTotal += spend;
-          break;
         case "excluded_category": {
           const name = (categoriesById.get(t.categoryId ?? "")?.name ?? "")
             .trim()
@@ -444,14 +413,6 @@ async function buildSpendingFactsUncached(
     const acct = netAccountOf(t);
     add(spendByAcct, acct, toCents(spend));
     householdCount += 1;
-
-    // Unplanned means explicitly assigned to UN, not merely uncategorized.
-    // Any purchase can be UN, categorized or not; nothing excluded above can.
-    if (t.unplannedAllowance) {
-      unplannedTotal += spend;
-      unplannedCount++;
-      unplannedRows.push({ id: t.id, date: t.occurredOn, description: cleanMerchant(t.description) || t.description, amount: round2(spend) });
-    }
 
     if (c.categorized) {
       realTotal += spend;
@@ -629,7 +590,6 @@ async function buildSpendingFactsUncached(
       floorApplied,
     },
     householdSpend: { total: householdCents / 100, transactionCount: householdCount },
-    unplanned: { total: round2(unplannedTotal), transactionCount: unplannedCount, transactions: unplannedRows.sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date)).slice(0, 20) },
     realSpend: { total: round2(realTotal), transactionCount: realCount },
     realIncome: { total: round2(incomeTotal), transactionCount: incomeCount },
     refunds: {
@@ -648,7 +608,6 @@ async function buildSpendingFactsUncached(
       reimbursementTotal: round2(reimbursementTotal),
       ignoreTotal: round2(ignoreTotal),
       cardPayments: round2(cardPaymentsTotal),
-      reimbursable: round2(reimbursableExcludedTotal),
       replacedPending: round2(replacedPendingTotal),
       expiredHolds: round2(expiredHoldsTotal),
     },
@@ -658,10 +617,6 @@ async function buildSpendingFactsUncached(
     dailyNet,
     dayOfWeek,
     monthlyTrends,
-    reimbursable: {
-      personalTotal: round2(personalTotal),
-      outstandingReimbursableTotal: round2(outstandingReimbursableTotal),
-    },
   };
 }
 
@@ -684,14 +639,10 @@ async function buildSpendingFactsUncached(
  * and count, on any ledger — checked on a seeded randomized ledger
  * (`spendingFactsClassifierParity.integration.test.ts`) and over the spine's
  * own month and week windows (`spineParity.integration.test.ts`). Two
- * coverages need today's rule spelled out, because `classifyMovement` places
- * them differently from `classifyOutflow`:
+ * coverage needs today's rule spelled out, because `classifyMovement` places
+ * it differently from `classifyOutflow`:
  *   - a confirmed bill match counts like any other purchase (today's rule has
  *     no idea of a match);
- *   - (review M1) a reimbursable row never counts, whatever flag or match it
- *     carries: today's rule 7 fires before either is looked at, while
- *     `classifyMovement` lets a confirmed match (step 2) outrank `reimbursable`
- *     (step 3; PR-B2 moved it ahead of the flags).
  * (B6) Both modes net refunds as `householdSpend` does: a refund takes its
  * credit off its own account when the coverage it nets counts, and each
  * account floors at zero.
@@ -699,9 +650,6 @@ async function buildSpendingFactsUncached(
  * `classifyMovement`, as section A specifies it, would do:
  *   1. a confirmed match (carried to its posted row) stops counting —
  *      decision 12: the bill is already in the plan;
- *   2. (PR-B2) a reimbursable row that carries an allowance flag no longer
- *      counts: `reimbursable` outranks the flags (the owner's 2026-09-15 rule,
- *      "a reimbursable charge shows as its own row").
  *
  * `rows` must already be in EFFECTIVE-FILING form (`effectiveFiling`) with
  * replaced-pending rows and (F6 round 3) expired holds left out — the same preparation `buildSpendingFacts`
@@ -714,20 +662,14 @@ export function classifierHouseholdSpend(
   opts: { mode?: "today" | "forward" } = {},
 ): { total: number; transactionCount: number } {
   const mode = opts.mode ?? "today";
-  const counted = (coverage: string) =>
-    coverage === "unplanned" ||
-    coverage === "allowance_monthly" ||
-    coverage === "allowance_weekly" ||
-    coverage === "needs_classification" ||
-    (coverage === "bill_matched" && mode === "today");
+  const counted = (coverage: string) => coverage === "spending" || (coverage === "bill_matched" && mode === "today");
   // (B6) Signed whole cents per account: a purchase adds, a refund (in the
   // coverage it nets) takes off; each account floors at zero, as
   // `buildSpendingFacts` nets `householdSpend`.
   const byAcct = new Map<string, number>();
   let count = 0;
   for (const row of rows) {
-    // ⭐ (Stage 9) No tag is read: a reimbursable mark no longer takes a row out, and the flags place nothing.
-    const m = classifyMovement(row, ctx, { tagFree: true });
+    const m = classifyMovement(row, ctx);
     const refund = m.coverage === "refund";
     if (!counted(refund ? (m.nets ?? "") : m.coverage)) continue;
     const acct = netAccountOf(row);

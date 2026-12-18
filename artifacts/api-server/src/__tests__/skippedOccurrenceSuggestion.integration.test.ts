@@ -18,10 +18,9 @@
 //      planned −820.00, skipped;
 //   2. the ledger offers May as a SUGGESTION only (tier 3, never off the curve):
 //      May stays skipped, `matches` never names the row;
-//   3. Spending's Unconfirmed figure is the same row, unchanged;
 //   4. Match = ONE write (the skip and the "not planned" answer replaced by the
 //      match); the forecast then shows May matched by the row, Banking moves the
-//      row to Amount differences (confirmed), Spending stops calling it Unconfirmed;
+//      row to Amount differences (confirmed);
 //   5. Undo puts back exactly what the Match replaced (same ids, statuses, times);
 //   6. "Not this" keeps the skip, drops the suggestion, and leaves the row Unclear;
 //   7. an undo that names answers the write could not have replaced is refused,
@@ -118,7 +117,6 @@ async function placed(txnId: string): Promise<{ where: string; row: Json }> {
   }
   return { where: "asPlanned", row: {} };
 }
-const week = () => get(`/money/period-breakdown?period=week&start=${WEEK.from}`);
 const ledger = async () => (await computeCashSignalDetailed(HH, OWNER, { horizonDays: 90 })).ledger;
 const answers = async () =>
   (await db.select().from(forecastResolutionsTable).where(eq(forecastResolutionsTable.householdId, HH)))
@@ -259,17 +257,7 @@ describe("(Task 6, A2) the unconfirmed loan-payment row and the skipped bill", (
     expect(l.items.some((i) => i.kind === "plan" && (i as { itemId: string }).itemId === itemId && i.date >= "2026-05-01" && i.date <= "2026-05-31")).toBe(false);
   });
 
-  it("3. Spending: the same row is Unconfirmed, and the figure is the row (unchanged)", async () => {
-    const w = await week();
-    expect(w.unresolved.amount).toBe("861.37");
-    expect(w.unresolved.count).toBe(1);
-    expect(w.unresolved.rows[0].id).toBe(row.may);
-    expect(w.unresolved.rows[0].evidence.reason).toBe("loan_payment");
-    expect(w.known).toBe("42.18");
-    expect(w.provisional).toBe(true);
-  });
-
-  it("4–5. Match writes once (skip → matched); the forecast, Banking and Spending follow; Undo puts back exactly what it replaced", async () => {
+  it("4–5. Match writes once (skip → matched); the forecast and Banking follow; Undo puts back exactly what it replaced", async () => {
     const before = await answers();
     const m = await call("POST", "/forecast/resolutions", { recurringItemId: itemId, occurrenceDate: MAY, status: "matched", matchedTxnId: row.may });
     expect(m.status).toBe(200);
@@ -291,10 +279,6 @@ describe("(Task 6, A2) the unconfirmed loan-payment row and the skipped bill", (
     expect(where).toBe("amountDifference amount");
     expect(r.evidence).toBe("confirmed");
     expect(r.plan).toMatchObject({ planned: "-820.00", difference: "41.37", scheduledDate: MAY });
-    // Spending: the owner answered — no longer Unconfirmed.
-    const w = await week();
-    expect(w.unresolved.amount).toBe("0.00");
-    expect(w.known).toBe("42.18");
 
     // Undo: exactly the answers before the Match.
     const u = await call("POST", `/forecast/resolutions/${m.body.id}/undo`, { restore: m.body.replaced });
@@ -303,7 +287,6 @@ describe("(Task 6, A2) the unconfirmed loan-payment row and the skipped bill", (
     expect(await answers()).toEqual(before);
     expect((await placed(row.may)).where).toBe("uncertain evidence_unresolved");
     expect((await ledger()).planOccurrences.find((o) => o.planKey === `${itemId}|${MAY}`)!.fate).toBe("skipped");
-    expect((await week()).unresolved.amount).toBe("861.37");
   });
 
   it("6. 'Not this' keeps the skip, drops the suggestion, and the row stays Unclear with the bank's words", async () => {
@@ -320,7 +303,6 @@ describe("(Task 6, A2) the unconfirmed loan-payment row and the skipped bill", (
     expect(where).toBe("uncertain evidence_unresolved");
     expect(r.rowEvidence.reason).toBe("loan_payment");
     expect(r.rowEvidence.suggestion.target).toBeNull();
-    expect((await week()).unresolved.amount).toBe("861.37");
     // Its Undo removes the rejection and nothing else.
     const u = await call("POST", `/forecast/resolutions/${n.body.id}/undo`, { restore: [] });
     expect(u.status).toBe(200);

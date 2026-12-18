@@ -13,32 +13,24 @@
 // What counts as spending is what the app already counts everywhere else (the
 // movement classifier: transfers, card payments, debt payments, income and rows
 // a confirmed bill match covers are not spending), and a refund takes its
-// credit off, per account, never below zero — exactly `allowanceTotals`' netting,
-// minus the tag pools. Pure.
+// credit off, per account, never below zero — exactly `spendNetCents`' netting. Pure.
 
 import type { HookCadence } from "./everydayHooks";
 
 /**
  * Coverages `classifyMovement` gives a row that is SPENDING (a purchase, or the
- * purchase a refund nets). The names are the classifier's filing slots; Stage 9
- * reads none of them as a tag: every one of them is "a household purchase".
+ * purchase a refund nets).
  */
-const SPEND_COVERAGES: ReadonlySet<string> = new Set([
-  "allowance_weekly",
-  "allowance_monthly",
-  "unplanned",
-  "reimbursable",
-  "needs_classification",
-]);
+const SPEND_COVERAGES: ReadonlySet<string> = new Set(["spending"]);
 
 /** Is this classified row a household purchase (or the refund of one)? */
 export function isSpendCoverage(coverage: string): boolean {
   return SPEND_COVERAGES.has(coverage);
 }
 
-/** One classified row as the category rule reads it (`allowanceRowOf`'s shape + the row's category). */
+/** One classified row as the category rule reads it (`spendRowOf`'s shape + the row's category). */
 export interface CategorySpendRow {
-  /** `allowanceRowOf(row, m).coverage`: a refund carries the coverage it nets. */
+  /** `spendRowOf(row, m).coverage`: a refund carries the coverage it nets. */
   coverage: string;
   /** Signed dollars: + a purchase, − a refund. */
   spend: number | string;
@@ -58,7 +50,7 @@ const cents = (v: number | string): number => {
 /**
  * ⭐ WHAT A PERIOD HAS SPENT IN A SET OF CATEGORIES, in cents: the sum of the
  * spending rows filed under one of them, refunds netted per account and never
- * below zero (each account is one pool, as `allowanceTotals` nets).
+ * below zero (each account is one pool, as `spendNetCents` nets).
  */
 export function categorySpentCents(rows: readonly CategorySpendRow[], categoryIds: ReadonlySet<string>): number {
   if (categoryIds.size === 0) return 0;

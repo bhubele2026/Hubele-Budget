@@ -4,7 +4,6 @@
 //
 // Today is Wed 2026-10-14 12:00 America/Chicago; the household week is Sun
 // 10/11 – Sat 10/17. Chase checking ••4321 (the forecast's), Amex ••1009.
-// Weekly plan $300, monthly $400.
 //
 // The five proposals (GET /review/proposals, largest first):
 //   loan_payment     LARKSPUR LENDING 8/13, 9/14 (filed "Other income") + LRK LOANS 10/13 (pending,
@@ -57,7 +56,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   categoryDecisionsTable,
   correctionApplicationsTable,
@@ -138,7 +136,6 @@ async function cleanup(): Promise<void> {
   await db.delete(categoryDecisionsTable).where(inArray(categoryDecisionsTable.householdId, hhIds));
   await db.delete(merchantMemoryTable).where(inArray(merchantMemoryTable.householdId, hhIds));
   await db.delete(forecastResolutionsTable).where(inArray(forecastResolutionsTable.householdId, hhIds));
-  await db.delete(allowancePlansTable).where(inArray(allowancePlansTable.householdId, hhIds));
   await db.delete(transactionsTable).where(inArray(transactionsTable.householdId, hhIds));
   await db.delete(recurringItemsTable).where(inArray(recurringItemsTable.householdId, hhIds));
   await db.delete(debtsTable).where(inArray(debtsTable.householdId, hhIds));
@@ -178,8 +175,6 @@ type TxnSpec = {
   amount: string;
   account: string;
   category?: string;
-  weekly?: boolean;
-  monthly?: boolean;
   transfer?: boolean;
   pending?: boolean;
   pfcPrimary?: string;
@@ -202,8 +197,6 @@ async function seedTxns(rows: TxnSpec[]): Promise<void> {
         plaidTransactionId: `q2-${r.key}-${randomUUID().slice(0, 8)}`,
         source: r.account.endsWith("amex") ? "plaid:amex" : "plaid:chase",
         categoryId: r.category ? cat[r.category]! : null,
-        weeklyAllowance: r.weekly ?? false,
-        monthlyAllowance: r.monthly ?? false,
         isTransfer: r.transfer ?? false,
         pending: r.pending ?? false,
         pfcPrimary: r.pfcPrimary ?? null,
@@ -251,10 +244,6 @@ beforeAll(async () => {
   await seedCategory("transfer", "Transfer", "expense", true);
   await seedCategory("otherIncome", "Other income", "income");
   await seedCategory("paycheck", "Paycheck", "income");
-  await db.insert(allowancePlansTable).values([
-    { householdId: hh(), memberUserId: null, period: "weekly", amount: "300.00", effectiveFrom: "2026-05-01", source: "owner" },
-    { householdId: hh(), memberUserId: null, period: "monthly", amount: "400.00", effectiveFrom: "2026-05-01", source: "owner" },
-  ]);
   await seedBill("heloc", "HELOC", "bill", "1110", "monthly", 3, "2026-05-03", "heloc");
   await seedBill("shieldLife", "Shieldline Life", "bill", "95", "monthly", 20, "2026-10-20", "insurance");
   await seedBill("shieldAuto", "Shieldline Auto", "bill", "210", "monthly", 25, "2026-10-25", "insurance");
@@ -272,10 +261,10 @@ beforeAll(async () => {
     { key: "larkSep", on: "2026-09-14", desc: "LARKSPUR LENDING", amount: "-1150.40", account: "chase", category: "otherIncome", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_OTHER_PAYMENT" },
     { key: "upland", on: "2026-09-20", desc: "UPLAND LOAN PMT", amount: "-250.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
     { key: "ridgeway", on: "2026-09-16", desc: "RIDGEWAY FINANCE", amount: "-300.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
-    { key: "homeGoods", on: "2026-10-02", desc: "HOME GOODS", amount: "-120.00", account: "amex", category: "home", monthly: true, pfcPrimary: "GENERAL_MERCHANDISE" },
+    { key: "homeGoods", on: "2026-10-02", desc: "HOME GOODS", amount: "-120.00", account: "amex", category: "home", pfcPrimary: "GENERAL_MERCHANDISE" },
     { key: "payroll", on: "2026-10-09", desc: "ORIG CO NAME:MAPLEWORKS INC CO ENTRY DESCR:PAYROLL SEC:PPD ORIG ID:9001", amount: "2391.40", account: "chase", category: "dining", pfcPrimary: "INCOME", pfcDetailed: "INCOME_SALARY" },
     // The office cafeteria: the payroll's merchant name, money OUT, filed Dining by hand last week.
-    { key: "cafe", on: "2026-10-05", desc: "MAPLEWORKS INC", amount: "-8.50", account: "amex", category: "dining", weekly: true, pfcPrimary: "FOOD_AND_DRINK" },
+    { key: "cafe", on: "2026-10-05", desc: "MAPLEWORKS INC", amount: "-8.50", account: "amex", category: "dining", pfcPrimary: "FOOD_AND_DRINK" },
     { key: "lrk", on: "2026-10-13", desc: "LRK LOANS", amount: "-1150.40", account: "chase", pending: true, pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" },
     { key: "shield", on: "2026-10-12", desc: "SHIELDLINE INS", amount: "-95.00", account: "chase", category: "health", pfcPrimary: "GENERAL_SERVICES", pfcDetailed: "GENERAL_SERVICES_INSURANCE" },
     { key: "pear", on: "2026-10-13", desc: "PEAR GS SAVINGS", amount: "-20.00", account: "chase", category: "subs", pending: true, pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_SAVINGS" },
@@ -287,8 +276,8 @@ beforeAll(async () => {
     { key: "zelle", on: "2026-10-12", desc: "ZELLE PAYMENT TO JANE ROE", amount: "-40.00", account: "chase", pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" },
     { key: "amexPay", on: "2026-10-12", desc: "AMEX EPAYMENT ACH PMT", amount: "-250.00", account: "chase", pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" },
     { key: "toSav", on: "2026-10-12", desc: "ONLINE TRANSFER TO SAV ...8801", amount: "-100.00", account: "chase", transfer: true },
-    { key: "grocery", on: "2026-10-12", desc: "GROCERY MART", amount: "-150.00", account: "amex", category: "groceries", weekly: true, pfcPrimary: "FOOD_AND_DRINK", pfcDetailed: "FOOD_AND_DRINK_GROCERIES" },
-    { key: "groceryBack", on: "2026-10-13", desc: "GROCERY MART", amount: "10.00", account: "amex", category: "groceries", weekly: true },
+    { key: "grocery", on: "2026-10-12", desc: "GROCERY MART", amount: "-150.00", account: "amex", category: "groceries", pfcPrimary: "FOOD_AND_DRINK", pfcDetailed: "FOOD_AND_DRINK_GROCERIES" },
+    { key: "groceryBack", on: "2026-10-13", desc: "GROCERY MART", amount: "10.00", account: "amex", category: "groceries" },
   ]);
 
   server = createServer(app);
@@ -333,14 +322,8 @@ const undo = async (applicationId: string): Promise<Json> => {
   return r.body;
 };
 
-const periodOf = (b: Json) => ({ start: b.start, end: b.end, plan: b.plan.amount, actual: b.actual, known: b.known, unresolved: b.unresolved.amount, remaining: b.remaining, over: b.over });
-
 /** The figures as the screens' own endpoints serve them NOW, in the dry run's scope. */
 async function figuresNow(dry: Json): Promise<Json> {
-  const [week, month] = await Promise.all([
-    get(`/money/period-breakdown?period=week&start=${dry.figures.week.before.start}&rowsPerGroup=1`),
-    get(`/money/period-breakdown?period=month&start=${dry.figures.month.before.start}&rowsPerGroup=1`),
-  ]);
   const budgetMonths = await Promise.all(
     dry.figures.budgetMonths.map(async (m: Json) => {
       const v = await get(`/budget/months/${m.monthStart}`);
@@ -366,7 +349,7 @@ async function figuresNow(dry: Json): Promise<Json> {
       };
     }),
   );
-  return { week: periodOf(week), month: periodOf(month), budgetMonths, banking };
+  return { budgetMonths, banking };
 }
 
 /** (Q1) What the forecast ledger decided, comparable across two builds: the curve, the pairs, each plan's fate. */
@@ -381,8 +364,6 @@ const ledgerView = (c: DetailedCashSignal) => ({
 });
 
 const side = (dry: Json, which: "before" | "after") => ({
-  week: dry.figures.week[which],
-  month: dry.figures.month[which],
   budgetMonths: dry.figures.budgetMonths.map((m: Json) => ({ monthStart: m.monthStart, ...m[which] })),
 });
 
@@ -396,9 +377,6 @@ async function snapshot(): Promise<string> {
       provisional: transactionsTable.categoryProvisional,
       isTransfer: transactionsTable.isTransfer,
       override: transactionsTable.isTransferUserOverridden,
-      weekly: transactionsTable.weeklyAllowance,
-      monthly: transactionsTable.monthlyAllowance,
-      unplanned: transactionsTable.unplannedAllowance,
       debtId: transactionsTable.debtId,
     })
     .from(transactionsTable)
@@ -495,7 +473,7 @@ async function roundTrip(kind: string, label: string | undefined, check: (dry: J
   expect(await snapshot()).toBe(before);
   expect(await decisionsSnapshot()).toBe(decisionsBefore);
   // The dry run's "before" is what the screens show now.
-  expect(side(dry, "before")).toEqual({ week: figuresBefore.week, month: figuresBefore.month, budgetMonths: figuresBefore.budgetMonths });
+  expect(side(dry, "before")).toEqual({ budgetMonths: figuresBefore.budgetMonths });
   for (const [i, b] of dry.figures.banking.entries()) {
     const { reconciliation: _r, ...now } = figuresBefore.banking[i];
     expect(b.before).toEqual(now);
@@ -510,7 +488,7 @@ async function roundTrip(kind: string, label: string | undefined, check: (dry: J
   expect(applied).toMatchObject({ dryRun: false, proposal: { key: p.key, kind, proposalHash: p.proposalHash } });
   // ⭐ The applied result equals the dry run.
   const after = await figuresNow(dry);
-  expect({ week: after.week, month: after.month, budgetMonths: after.budgetMonths }).toEqual(side(dry, "after"));
+  expect({ budgetMonths: after.budgetMonths }).toEqual(side(dry, "after"));
   // ⭐ (Q1) …the Banking buckets too, and the forecast ledger: the pairing previewed IS the pairing applied.
   for (const [i, b] of dry.figures.banking.entries()) {
     const { reconciliation: _r, ...now } = after.banking[i];
@@ -520,7 +498,6 @@ async function roundTrip(kind: string, label: string | undefined, check: (dry: J
   expect(ledgerPreview).toEqual(ledgerApplied);
   if (kind === "bill_match" || kind === "loan_payment") expect(ledgerApplied.occurrences).not.toEqual(ledgerBefore.occurrences);
   // No figure counts a row twice: known + unresolved = actual; Banking places every row once.
-  for (const per of [after.week, after.month]) expect(cents(per.known) + cents(per.unresolved)).toBe(cents(per.actual));
   for (const b of after.banking) expect(b.reconciliation.unexplained).toBe("0.00");
   await check(dry, applied);
 
@@ -532,7 +509,7 @@ async function roundTrip(kind: string, label: string | undefined, check: (dry: J
   expect(u.applicationId).toBe(applied.applicationId);
   expect(await snapshot()).toBe(before);
   const back = await figuresNow(dry);
-  expect({ week: back.week, month: back.month, budgetMonths: back.budgetMonths }).toEqual(side(dry, "before"));
+  expect({ budgetMonths: back.budgetMonths }).toEqual(side(dry, "before"));
   // The fix's own decisions are marked undone; the proposal is back, with the same hash.
   const mine = await db.select().from(categoryDecisionsTable).where(and(eq(categoryDecisionsTable.householdId, hh()), eq(categoryDecisionsTable.source, "user")));
   for (const r of applied.rows.filter((x: Json) => x.decisionId)) {
@@ -551,15 +528,12 @@ describe("Q2 · transfer — PEAR GS SAVINGS → Transfer", () => {
       expect(dry.rows[0]).toMatchObject({
         id: ids.pear,
         before: { categoryId: cat.subs, isTransfer: false, isTransferUserOverridden: false, categoryLockedByUser: false },
-        after: { categoryId: cat.transfer, isTransfer: true, isTransferUserOverridden: true, categoryLockedByUser: true, weeklyAllowance: false },
+        after: { categoryId: cat.transfer, isTransfer: true, isTransferUserOverridden: true, categoryLockedByUser: true },
         resolution: null,
       });
       expect(dry.learnsMemory).toBe(false);
       // (Q1) Was ["banking_after_not_previewed"]: the Banking buckets are previewed now.
       expect(dry.limitations).toEqual([]);
-      // By hand: PEAR's 20.00 leaves the week's spending.
-      expect(dry.figures.week.before).toMatchObject({ actual: "1595.16", known: "279.76", unresolved: "1315.40" });
-      expect(dry.figures.week.after).toMatchObject({ actual: "1575.16", known: "279.76", unresolved: "1295.40" });
       expect(applied.learnedMemory).toBe(false);
       const [row] = await db.select().from(transactionsTable).where(eq(transactionsTable.id, ids.pear!));
       expect(row).toMatchObject({ categoryId: cat.transfer, isTransfer: true });
@@ -578,7 +552,6 @@ describe("Q2 · bill_match — SHIELDLINE INS → Shieldline Life 10/20", () => 
       expect(dry.replaces).toEqual([]);
       // (Q1) Was ["forecast_pairs_as_before", "banking_after_not_previewed"]: the ledger and Banking are rebuilt now.
       expect(dry.limitations).toEqual([]);
-      expect(dry.figures.week.after).toMatchObject({ actual: "1500.16", known: "279.76", unresolved: "1220.40" });
       // (Q1) Banking previewed: the 95.00 row was a suggested match (uncertain); confirmed against the
       // 10/20 bill it is paid 8 days early (a timing difference) — before ≠ after, and the applied review
       // is that "after" (asserted in roundTrip).
@@ -632,7 +605,6 @@ describe("Q2 · loan_payment (bill) — the HELOC series → its category + each
         [ids.larkAug, cat.heloc, "2026-08-03"],
       ]);
       expect(dry.learnsMemory).toBe(true);
-      expect(dry.figures.week.after).toMatchObject({ actual: "444.76", known: "279.76", unresolved: "165.00" });
       // The Budget: HELOC's line takes each month's payment; Other income never counted a debit.
       const oct = dry.figures.budgetMonths.find((m: Json) => m.monthStart === "2026-10-01");
       const helocLine = (side: Json) => side.lines.find((l: Json) => l.categoryId === cat.heloc).actual;
@@ -676,9 +648,6 @@ describe("Q2 · loan_payment (debt) — UPLAND LOAN PMT → the Upland Loan's 9/
       expect(dry.rows[0]).toMatchObject({ id: ids.upland, resolution: { recurringItemId: `debt:${uplandDebt}`, occurrenceDate: "2026-09-20" } });
       expect(dry.rows[0].after).toEqual(dry.rows[0].before);
       expect(dry.learnsMemory).toBe(false);
-      // Not this week or month: those figures do not move.
-      expect(dry.figures.week.after).toEqual(dry.figures.week.before);
-      expect(dry.figures.month.after).toEqual(dry.figures.month.before);
     });
   });
 });
@@ -703,8 +672,6 @@ describe("Q2 · income_category — the MAPLEWORKS payroll → Paycheck", () => 
       expect(line(oct.after, cat.dining)).toBe(line(oct.before, cat.dining));
       expect(cents(oct.after.income) - cents(oct.before.income)).toBe(239140);
       expect(oct.after.expenses).toBe(oct.before.expenses);
-      // The week never counted the paycheck.
-      expect(dry.figures.week.after).toEqual(dry.figures.week.before);
       const [q] = await db.select().from(categoryDecisionsTable).where(eq(categoryDecisionsTable.id, queued!.id));
       expect(q).toMatchObject({ resolution: "corrected", resolvedVia: "user" });
       expect(applied.learnedMemory).toBe(true);
@@ -737,11 +704,6 @@ describe("Q2 · income_category — the MAPLEWORKS payroll → Paycheck", () => 
       isTransferUserOverridden: false,
       isExternalCardPayment: false,
       debtId: null,
-      reimbursable: false,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
-      weeklyBucket: null,
       refundOfTxnId: null,
       ...o,
     });
@@ -849,7 +811,7 @@ describe("Final #8 · undoing a mark-matched fix leaves a queue item it never an
 });
 
 describe("Q2 · every fix applied: nothing counted twice", () => {
-  it("⭐ the week, the month, Banking and the Budget recomputed after all five", async () => {
+  it("⭐ Banking and the Budget recomputed after all five", async () => {
     // The re-file above left decisions on PEAR; the proposal is computed afresh.
     for (const [kind, label] of [
       ["transfer", undefined],
@@ -861,11 +823,6 @@ describe("Q2 · every fix applied: nothing counted twice", () => {
       await apply(await proposalOf(kind, label));
     }
     expect(await proposals()).toEqual([]);
-    const week = await get("/money/period-breakdown?period=week&start=2026-10-11&rowsPerGroup=50");
-    // By hand: 1,595.16 − PEAR 20 − SHIELDLINE 95 − LRK 1,150.40 = 329.76; VALLEY's 50 is still unresolved.
-    expect(week).toMatchObject({ actual: "329.76", known: "279.76", unresolved: { amount: "50.00", count: 1 } });
-    expect(cents(week.known) + cents(week.unresolved.amount)).toBe(cents(week.actual));
-    expect(week.unresolved.rows.map((r: Json) => r.id)).toEqual([ids.valley]);
     const banking = await get("/banking/review?from=2026-08-01&to=2026-10-14&rowsPerBucket=50");
     expect(banking.reconciliation).toMatchObject({ rowsUnexplained: 0, unexplained: "0.00" });
     const oct = await get("/budget/months/2026-10-01");

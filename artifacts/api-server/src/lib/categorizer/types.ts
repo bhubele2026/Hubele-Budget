@@ -58,11 +58,6 @@ export interface EngineRow {
   isTransferUserOverridden: boolean;
   isExternalCardPayment: boolean;
   debtId: string | null;
-  reimbursable: boolean;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  weeklyBucket: string | null;
   refundOfTxnId: string | null;
 }
 

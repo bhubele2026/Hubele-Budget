@@ -101,8 +101,8 @@ function household(o: Over = {}): AffordBaseline {
     reservesHeld: 0,
     weekCap: o.weekCap === undefined ? 250 : o.weekCap,
     weekRows: o.weekRows ?? [
-      { coverage: "allowance_weekly", spend: 80 },
-      { coverage: "needs_classification", spend: 25.5 },
+      { coverage: "spending", spend: 80 },
+      { coverage: "spending", spend: 25.5 },
     ],
     freshness: { stale: false, staleReason: null, asOfBank: "2026-10-04T13:00:00.000Z" },
     status: o.status ?? "ready",
@@ -147,8 +147,8 @@ describe("the baseline is the money position", () => {
     // Cap 250; $80 confirmed + $25.50 unconfirmed (the evidence rule): known remaining 170, cautious remaining 144.50.
     const b = household({
       weekRows: [
-        { coverage: "allowance_weekly", spend: 80 },
-        { coverage: "allowance_weekly", spend: 25.5, evidenceClass: "unresolved" },
+        { coverage: "spending", spend: 80 },
+        { coverage: "spending", spend: 25.5, evidenceClass: "unresolved" },
       ],
     });
     const pos = computePosition(b.positionInputs);
@@ -294,7 +294,7 @@ describe("the verdict, at every boundary (cents)", () => {
 
   it("(Round 3) the week verdict reads the known remaining the sheet shows, not the cautious total with unconfirmed rows", () => {
     // Plan 250, $0 confirmed, $240 unconfirmed, a $20 purchase: known 250 → 230 (fits); cautious 10 → -10 would have said tight.
-    const o: Over = { weekRows: [{ coverage: "allowance_weekly", spend: 240, evidenceClass: "unresolved" }] };
+    const o: Over = { weekRows: [{ coverage: "spending", spend: 240, evidenceClass: "unresolved" }] };
     const r = evaluateAfford(household(o), { amount: 20, dateISO: "2026-10-10" });
     expect(r.baseline.remainingWeekKnown).toBe("250.00");
     expect(r.proposed.remainingWeekKnown).toBe("230.00");
@@ -302,7 +302,7 @@ describe("the verdict, at every boundary (cents)", () => {
     expect(r.proposed.remainingWeek).toBe("-10.00");
     expect(r.verdict).toBe("fits");
     // And a known overage still says tight: the figure on the sheet went over its plan.
-    const over = evaluateAfford(household({ weekRows: [{ coverage: "allowance_weekly", spend: 240 }] }), { amount: 20, dateISO: "2026-10-10" });
+    const over = evaluateAfford(household({ weekRows: [{ coverage: "spending", spend: 240 }] }), { amount: 20, dateISO: "2026-10-10" });
     expect(over.proposed.remainingWeekKnown).toBe("-10.00");
     expect(over.verdict).toBe("tight");
   });
@@ -492,7 +492,7 @@ function randomHousehold(r: () => number): AffordBaseline {
     events: evs,
     cashBuffer: cents(r, 800),
     weekCap: capped ? cents(r, 400) : null,
-    weekRows: capped ? [{ coverage: "allowance_weekly", spend: cents(r, 300) }] : [],
+    weekRows: capped ? [{ coverage: "spending", spend: cents(r, 300) }] : [],
     status: r() < 0.1 ? "no_data" : "ready",
     debts: randomDebts(r),
     extra: r() < 0.3 ? 0 : cents(r, 600),

@@ -17,9 +17,7 @@
 //                      flag or a card-payment description/category, an
 //                      excluded category, a confirmed or tier-2 bill match.
 //                      These are already left out of spending today.
-//   known_purchase     the household filed it (a weekly / monthly / unplanned
-//                      flag, or reimbursable) — or, unfiled, it carries
-//                      purchase evidence (a purchase-type Plaid primary such as
+//   known_purchase     it carries purchase evidence (a purchase-type Plaid primary such as
 //                      FOOD_AND_DRINK) or no contrary evidence at all. An ATM
 //                      withdrawal (TRANSFER_OUT_WITHDRAWAL) and a payment to a
 //                      person over a person-to-person rail (Zelle, Venmo, Cash
@@ -352,15 +350,7 @@ export function classifyEvidence(
           suggestion: contrary && typeof contrary === "object" ? contrary.suggestion : null,
         };
       }
-      case "reimbursable":
-        return known("household_flag", [{ field: "household", value: "reimbursable" }]);
-      case "unplanned":
-        return known("household_flag", [{ field: "household", value: "unplanned_allowance" }]);
-      case "allowance_monthly":
-        return known("household_flag", [{ field: "household", value: "monthly_allowance" }]);
-      case "allowance_weekly":
-        return known("household_flag", [{ field: "household", value: "weekly_allowance" }]);
-      case "needs_classification":
+      case "spending":
         return unfiledOutflow(row, pfc, ctx);
       case "refund": // an inflow; unreachable for an outflow
         return null;

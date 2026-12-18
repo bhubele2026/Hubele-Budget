@@ -285,8 +285,6 @@ describe("(WP5d) categorize with a direction guard", () => {
     expect(credit({ amount: "-20.00", source: "amex", accountType: null })).toBe("cat-dining");
     expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", isTransfer: true })).toBe("cat-dining");
     expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", debtId: "d1" })).toBe("cat-dining");
-    // Stage 9: the retired Reimbursable mark no longer excuses a credit from the guard.
-    expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", reimbursable: true })).toBeNull();
     expect(
       categorize({ description: "BIGCO REFUND" }, broad, directionGuard(ctx, { amount: "5.00", source: "plaid:chase", accountType: "depository" }))
         .categoryId,

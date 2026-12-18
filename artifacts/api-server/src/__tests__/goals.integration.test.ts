@@ -1,5 +1,5 @@
 // ⭐ (PR-C) GOALS AND RESERVES — the endpoints, the reserve in the money
-// position, the goals line of the suggested weekly cap, goal_behind from the
+// position, the goals line, goal_behind from the
 // real facts, the metrics fields, and the SQL twin of the drizzle table.
 //
 // Pinned now: Wed 2026-10-07 12:00 Central. All figures are synthetic.
@@ -199,7 +199,7 @@ afterAll(async () => {
 });
 
 describe("goals and reserves — household A, in order", () => {
-  it("baseline: no goals, no reserve, the suggestion's goals line is 0", async () => {
+  it("baseline: no goals, no reserve, the goals line is 0", async () => {
     const p = await position();
     expect(p).toMatchObject({
       reservesHeld: "0.00",
@@ -208,18 +208,6 @@ describe("goals and reserves — household A, in order", () => {
       availableUntilPayday: "2500.00",
       weekCap: null,
       safeToSpendNow: "2500.00",
-    });
-    const plans = await call("GET", "/allowance-plans");
-    expect(plans.body.suggested).toEqual({
-      weekly: "720.00",
-      derivation: {
-        takeHomeMonthly: "4333.33",
-        committedMonthly: "1200.00",
-        debtMinimumsMonthly: "0.00",
-        extraMonthly: "0.00",
-        goalsMonthly: "0.00",
-        discretionaryMonthly: "3133.33",
-      },
     });
     expect((await call("GET", "/goals")).body).toEqual({ goals: [], reservesHeld: "0.00", goalsMonthly: "0.00", cashBuffer: "500.00" });
   });
@@ -313,12 +301,8 @@ describe("goals and reserves — household A, in order", () => {
     expect((await position()).reservesHeld).toBe("123.45");
   });
 
-  it("the suggested weekly cap moves by the active contributions: $720 → $655", async () => {
+  it("the goals line moves by the active contributions", async () => {
     // goals line 100 (Vacation) + 25 (Gifts) + 150 (Emergency); the paused 75 is out → 275.00.
-    // 3,133.33 − 275.00 = 2,858.33 → × 12/52 = 659.61 → $655.
-    const plans = await call("GET", "/allowance-plans");
-    expect(plans.body.suggested.derivation).toMatchObject({ goalsMonthly: "275.00", discretionaryMonthly: "2858.33" });
-    expect(plans.body.suggested.weekly).toBe("655.00");
     const list = (await call("GET", "/goals")).body;
     expect(list).toMatchObject({ reservesHeld: "123.45", goalsMonthly: "275.00", cashBuffer: "500.00" });
     expect(list.goals).toHaveLength(6);

@@ -2,9 +2,7 @@
 // not in the plan. And the additive `debtLinkedCards` on GET /amex/weekly-payoff.
 //
 // The household and every figure, worked by hand, are in
-// ./_fixtures/amexCheckingScenario.ts (section "S5"). All synthetic. The B4
-// scenario (amexCheckingScenario.integration.test.ts) walks the same summary
-// through a real Plaid sync, step by step.
+// ./_fixtures/amexCheckingScenario.ts (section "S5"). All synthetic.
 //
 // What is proven here:
 //   - "all" lists EVERY Amex card, the debt-linked one included; the weekly
@@ -14,9 +12,6 @@
 //     `weekCharges`; every row is in exactly one bucket (= the raw rows);
 //   - a payment is a payment only, a refund a refund only; a pending row its
 //     posted row replaced counts once; a split parent counts once, on its card;
-//   - `householdContribution` = GET /money/period-breakdown for that account
-//     (week and month), to the cent; (hh-split) its known / unresolved split
-//     too, per card, and "all" = Σ cards;
 //   - per card, purchases + not mine − refunds = what spending
 //     facts count for the card (Σ = household spend for the week);
 //   - owed is the anchor's own answer; unknown is null, never "0.00".
@@ -57,7 +52,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   debtStatementsTable,
   debtsTable,
@@ -123,15 +117,12 @@ const ac = (t: { amount: string; count: number }) => `${t.amount}/${t.count}`;
 const cents = (v: string | number) => Math.round(Number(v) * 100);
 const summary = (accountId: string, from: string = S5_WEEK.from, to: string = S5_WEEK.to, extra = "") =>
   get(`/amex/summary?accountId=${accountId}&from=${from}&to=${to}${extra}`);
-const attention = (s: any, g: "unplanned" | "unfiled" | "uncategorized") =>
-  (s.needsAttention[g].rows as any[]).map((r) => [r.displayName, r.amount, r.category?.name ?? "—", ...r.flags].join(" "));
 
 async function cleanup(): Promise<void> {
   const users = [OWNER, EMPTY];
   const hhIds = Object.values(HH).map((h) => h.householdId);
   if (hhIds.length) {
     await db.delete(transactionSplitsTable).where(inArray(transactionSplitsTable.householdId, hhIds));
-    await db.delete(allowancePlansTable).where(inArray(allowancePlansTable.householdId, hhIds));
     await db.delete(merchantAliasesTable).where(inArray(merchantAliasesTable.householdId, hhIds));
     await db.delete(debtStatementsTable).where(inArray(debtStatementsTable.householdId, hhIds));
   }
@@ -214,7 +205,6 @@ beforeAll(async () => {
     const [c] = await db.insert(budgetCategoriesTable).values({ ...owned, name: n, kind: "expense", groupName: "S5" }).returning();
     cat[n] = c!.id;
   }
-  await db.insert(allowancePlansTable).values({ householdId: hh, memberUserId: null, period: "weekly", amount: "1000.00", effectiveFrom: "2026-05-01", source: "owner" });
   const hookIds: Record<string, string> = {};
   for (const [key, name, amount, frequency, anchorDate] of [
     ["weekly", "Weekly Spend", "450", "weekly", "2026-10-10"],
@@ -244,10 +234,6 @@ beforeAll(async () => {
         categoryId: r.category ? cat[r.category]! : null,
         categoryLockedByUser: r.byHand ?? false,
         isTransferUserOverridden: r.byHand ?? false,
-        weeklyAllowance: r.weekly ?? false,
-        monthlyAllowance: r.monthly ?? false,
-        unplannedAllowance: r.unplanned ?? false,
-        reimbursable: r.reimbursable ?? false,
         isTransfer: r.transfer ?? false,
         pending: r.pending ?? false,
         pfcDetailed: r.pfc ?? null,
@@ -310,7 +296,6 @@ describe("S5 · GET /amex/summary — one card's week", () => {
     expect(s.owed).toEqual({ current: e.owed, statement: null, asOf: LIABILITY_AT.toISOString(), source: "plaid", tracked: null });
     expect({
       purchases: ac(s.purchases),
-      reimbursable: ac(s.purchases.reimbursable),
       refunds: ac(s.refunds),
       payments: ac(s.payments),
       otherCredits: ac(s.otherCredits),
@@ -318,22 +303,14 @@ describe("S5 · GET /amex/summary — one card's week", () => {
       notMine: ac(s.notMine),
     }).toEqual({
       purchases: e.purchases,
-      reimbursable: e.reimbursable,
       refunds: e.refunds,
       payments: e.payments,
       otherCredits: e.otherCredits,
       otherCharges: e.otherCharges,
       notMine: e.notMine,
     });
-    expect(s.householdContribution).toEqual({ ...e.household, link: "/spending/week" });
     expect([s.planLink.kind, s.planLink.payoff, s.planLink.payoffDate, s.planLink.basis].join(" ")).toBe(e.plan);
-    // Rows read the household's alias ("Costco"), else the cleaned bank description.
-    expect({ unplanned: attention(s, "unplanned"), unfiled: attention(s, "unfiled"), uncategorized: attention(s, "uncategorized") }).toEqual(e.attention);
-    expect([s.needsAttention.unplanned, s.needsAttention.unfiled, s.needsAttention.uncategorized].map(ac)).toEqual(["120.00/1", "65.00/2", "80.00/1"]);
-    expect(s.needsAttention.truncated).toBe(false);
     expect(s.limitations).toEqual([]);
-    // Every row says its card.
-    for (const r of s.needsAttention.unfiled.rows) expect(r.card).toEqual({ accountId: ext.plat, name: "Everyday Plat", mask: "1001" });
     // The review note's sample: S5_PRINT_SAMPLE=<file> writes this answer (and the Gold card's) there.
     if (process.env.S5_PRINT_SAMPLE) {
       writeFileSync(process.env.S5_PRINT_SAMPLE, JSON.stringify({ platinumWeek: s, goldWeek: await summary(ext.gold!) }, null, 2));
@@ -395,10 +372,6 @@ describe("S5 · GET /amex/summary — one card's week", () => {
     // The payment (200) is not in purchases or refunds; the refund (15) is not in payments.
     expect(ac(plat.payments)).toBe("200.00/1");
     expect(ac(plat.refunds)).toBe("15.00/1");
-    // The pending Shell row is gone; its posted row counts once, with the filing it carried (Gas).
-    const listed = (["unplanned", "unfiled", "uncategorized"] as const).flatMap((g) => plat.needsAttention[g].rows as any[]);
-    expect(listed.map((r) => r.id)).not.toContain(ids.shellPending);
-    expect(listed.filter((r) => r.id === ids.shellPosted).map((r) => [r.amount, r.category?.name, r.pending])).toEqual([["40.00", "Gas", false]]);
     // The split parent ($70: Groceries 50 / Home 20) is one purchase on the Platinum, none on the Gold.
     expect(plat.purchases.count).toBe(7);
     expect(ac(gold.purchases)).toBe(S5_EXPECTED.gold.purchases);
@@ -406,90 +379,11 @@ describe("S5 · GET /amex/summary — one card's week", () => {
     expect(cents(allPlat.purchases.amount)).toBe(cents(plat.purchases.amount) + cents(gold.purchases.amount));
   });
 
-  it("⭐ householdContribution = GET /money/period-breakdown for that account (week and month), to the cent", async () => {
-    const [s, week] = await Promise.all([
-      summary(ext.plat!),
-      get(`/money/period-breakdown?period=week&start=${S5_WEEK.from}&account=${rowId.plat}`),
-    ]);
-    expect(s.householdContribution.weeklyPlan).toBe(week.actual);
-    expect(s.householdContribution.unfiled).toBe(week.needsClassification.amount);
-    const [blue, month] = await Promise.all([
-      summary(ext.blue!, "2026-10-01", "2026-10-31"),
-      get(`/money/period-breakdown?period=month&start=2026-10-01&account=${rowId.blue}`),
-    ]);
-    expect(blue.householdContribution.monthlyPlan).toBe(month.actual);
-    expect(blue.householdContribution.monthlyPlan).toBe(S5_EXPECTED.blueMonth.monthlyPlan);
-  });
-
-  it("⭐ (hh-split) per card, this week: weeklyPlan / weeklyKnown / weeklyUnresolved = the card's breakdown actual / known / unresolved, to the cent; \"all\" = Σ cards", async () => {
-    const SPLIT = ["weeklyPlan", "weeklyKnown", "weeklyUnresolved", "monthlyPlan", "monthlyKnown", "monthlyUnresolved"] as const;
-    const perCard: Array<Record<(typeof SPLIT)[number], string>> = [];
-    for (const key of ["plat", "gold", "blue"] as const) {
-      const [s, b] = await Promise.all([
-        summary(ext[key]!),
-        get(`/money/period-breakdown?period=week&start=${S5_WEEK.from}&account=${rowId[key]}`),
-      ]);
-      // The household's current week: the breakdown reads it through the money position.
-      expect(b.isCurrent).toBe(true);
-      const hc = s.householdContribution;
-      expect([hc.weeklyPlan, hc.weeklyKnown, hc.weeklyUnresolved], key).toEqual([b.actual, b.known, b.unresolved.amount]);
-      // known + unresolved = the cautious figure, both cadences.
-      expect(cents(hc.weeklyKnown) + cents(hc.weeklyUnresolved), key).toBe(cents(hc.weeklyPlan));
-      expect(cents(hc.monthlyKnown) + cents(hc.monthlyUnresolved), key).toBe(cents(hc.monthlyPlan));
-      perCard.push(hc);
-    }
-    const all = (await summary("all")).householdContribution;
-    for (const f of SPLIT) expect(cents(all[f]), f).toBe(perCard.reduce((a, hc) => a + cents(hc[f]), 0));
-    // Not vacuous: the Platinum's AFFIRM row (Plaid: a loan payment) is the week's one unconfirmed row.
-    const platWeek = await get(`/money/period-breakdown?period=week&start=${S5_WEEK.from}&account=${rowId.plat}`);
-    expect((platWeek.unresolved.rows as any[]).map((r) => [r.id, r.amount, r.evidence?.reason])).toEqual([[ids.affirm, "25.00", "loan_payment"]]);
-    expect([all.weeklyPlan, all.weeklyKnown, all.weeklyUnresolved]).toEqual(["810.00", "785.00", "25.00"]);
-  });
-
-  it("(hh-split) per card, this month: monthlyPlan / monthlyKnown / monthlyUnresolved = the card's month breakdown, to the cent", async () => {
-    for (const key of ["plat", "gold", "blue"] as const) {
-      const [s, b] = await Promise.all([
-        summary(ext[key]!, "2026-10-01", "2026-10-31"),
-        get(`/money/period-breakdown?period=month&start=2026-10-01&account=${rowId[key]}`),
-      ]);
-      const hc = s.householdContribution;
-      expect([hc.monthlyPlan, hc.monthlyKnown, hc.monthlyUnresolved], key).toEqual([b.actual, b.known, b.unresolved.amount]);
-    }
-    // Not vacuous: the Blue card's AMAZON row is filed monthly (the household's own confirmation).
-    const blue = (await summary(ext.blue!, "2026-10-01", "2026-10-31")).householdContribution;
-    expect([blue.monthlyPlan, blue.monthlyKnown, blue.monthlyUnresolved]).toEqual(["45.00", "45.00", "0.00"]);
-  });
-
-  it("⭐ (Task 5) reconciliation: the Platinum week's purchases, each in one group, add up to purchases; the weekly plan's gap is the not-mine row and the refund", async () => {
-    for (const scope of [ext.plat!, "all"]) {
-      const s = await summary(scope);
-      const groups = s.reconciliation.groups as any[];
-      expect(s.reconciliation.ties, scope).toBe(true);
-      expect(groups.reduce((a, g) => a + cents(g.amount), 0), scope).toBe(cents(s.purchases.amount));
-      expect(s.reconciliation.refunds, scope).toEqual(s.refunds);
-      // Unresolved and monthly: the contribution's own figures.
-      const g = (k: string) => groups.find((x) => x.key === k)!;
-      const hc = s.householdContribution;
-      expect([g("weekly_unresolved").amount, g("monthly_known").amount, g("monthly_unresolved").amount], scope).toEqual([hc.weeklyUnresolved, hc.monthlyKnown, hc.monthlyUnresolved]);
-      // weeklyKnown also holds AIRLINE TICKET (not mine: the payoff leaves it out, the
-      // household window reads it) and nets the WHOLE FOODS refund: 300.00 − 15.00.
-      expect(cents(hc.weeklyKnown) - cents(g("weekly_known").amount), scope).toBe(30000 - 1500);
-    }
-    const plat = await summary(ext.plat!);
-    expect(Object.fromEntries((plat.reconciliation.groups as any[]).filter((x) => x.count > 0).map((x) => [x.key, ac(x)]))).toEqual({
-      weekly_known: "250.00/4",
-      weekly_unresolved: "25.00/1",
-      unplanned: "120.00/1",
-      reimbursable: "30.00/1",
-    });
-  });
-
   it("per card, purchases + not mine − refunds = what spending facts count; Σ = the week's household spend", async () => {
     const facts = await buildSpendingFacts(HH[OWNER]!.householdId, S5_WEEK.from, S5_WEEK.to);
     let total = 0;
     for (const key of ["plat", "gold", "blue"] as const) {
       const s = await summary(ext[key]!);
-      // (Stage 9) No reimbursable exception: a reimbursable-flagged charge is ordinary spend.
       total += Math.max(0, cents(s.purchases.amount) + cents(s.notMine.amount) - cents(s.refunds.amount));
     }
     expect(facts.householdSpend.total).toBe(S5_EXPECTED.spendingFactsWeek);
@@ -507,17 +401,6 @@ describe("S5 · the debt-linked card and every card", () => {
     expect(s.owed.tracked).toMatchObject({ debtId: debtId.gold, name: S5_DEBTS.gold.name, balance: e.owed, source: "plaid" });
     expect(ac(s.payments)).toBe(e.payments);
     expect(s.planLink).toEqual({ ...e.plan, debtId: debtId.gold, payoff: null, payoffDate: null, basis: null });
-    // Its purchases still count toward the household week — said, not hidden.
-    expect(s.householdContribution).toEqual({
-      weeklyPlan: "250.00",
-      weeklyKnown: "250.00",
-      weeklyUnresolved: "0.00",
-      monthlyPlan: "0.00",
-      monthlyKnown: "0.00",
-      monthlyUnresolved: "0.00",
-      unfiled: "250.00",
-      link: "/spending/week",
-    });
   });
 
   it("⭐ (Task 6, matrix) a TYPED debt balance is a second measure: Owed stays the card's figure, `tracked` says the plan's, typed", async () => {
@@ -557,8 +440,6 @@ describe("S5 · the debt-linked card and every card", () => {
     expect(cents(s.owed.current)).toBe(cents(anchor.amexEndingBalance));
     expect(s.owed.source).toBe(anchor.source);
     expect([ac(s.purchases), ac(s.refunds), ac(s.payments)]).toEqual([e.purchases, e.refunds, e.payments]);
-    expect(s.householdContribution).toEqual({ ...e.household, link: "/spending/week" });
-    expect(ac(s.needsAttention.unfiled)).toBe(e.unfiled);
     // The hook that bills the band's cards (weekly first): the Saturday payoff, 410 own + max(0, 450 − 410) = 450 (Stage 9).
     expect([s.planLink.kind, s.planLink.payoff].join(" ")).toBe("weekly_hook 450.00");
   });
@@ -625,14 +506,6 @@ describe("S5 · the debt-linked card and every card", () => {
 });
 
 describe("S5 · bounds and refusals", () => {
-  it("rows are bounded per group, largest first; the group's total still covers every row", async () => {
-    const s = await summary(ext.plat!, S5_WEEK.from, S5_WEEK.to, "&rowsPerGroup=1");
-    expect(s.needsAttention.unfiled.rows.map((r: any) => r.amount)).toEqual(["40.00"]);
-    expect(ac(s.needsAttention.unfiled)).toBe("65.00/2");
-    expect(s.needsAttention.unfiled.truncated).toBe(true);
-    expect(s.needsAttention.truncated).toBe(true);
-  });
-
   it("a period that starts before tracking is clamped, and says so", async () => {
     const s = await summary(ext.plat!, "2026-04-01", S5_WEEK.to);
     expect(s.period.from).toBe("2026-05-01");

@@ -86,7 +86,6 @@ async function main(): Promise<void> {
         isTransfer: transactionsTable.isTransfer,
         debtId: transactionsTable.debtId,
         isExternalCardPayment: transactionsTable.isExternalCardPayment,
-        reimbursable: transactionsTable.reimbursable,
       })
       .from(transactionsTable)
       .where(
@@ -113,7 +112,6 @@ async function main(): Promise<void> {
           isTransfer: row.isTransfer,
           debtId: row.debtId,
           isExternalCardPayment: row.isExternalCardPayment,
-          reimbursable: row.reimbursable,
         }),
       );
       if (result.directionConflict) {

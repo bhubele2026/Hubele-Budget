@@ -103,11 +103,9 @@ export function amexRowKind(t: Transaction, categories: readonly Category[] | un
       description: t.description,
       debtId: t.debtId ?? null,
       isExternalCardPayment: t.isExternalCardPayment,
-      reimbursable: t.reimbursable,
       pfcDetailed: t.pfcDetailed ?? null,
     },
     ctx,
-    { reimbursableIsSpend: true },
   );
 }
 

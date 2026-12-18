@@ -32,7 +32,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   avalancheSettingsTable,
   budgetCategoriesTable,
   budgetLinesTable,
@@ -74,18 +73,6 @@ type Detail = {
     actualTotal: string;
     net: string;
   };
-  allowance: {
-    lines: Array<{
-      bucket: string;
-      planned: string;
-      actual: string;
-      count: number;
-      subBuckets: Array<{ bucket: string; actual: string; count: number }>;
-    }>;
-    planned: string;
-    actual: string;
-    weeksInMonth: string;
-  };
 };
 
 const fetchMonth = async (): Promise<Detail> => {
@@ -124,26 +111,19 @@ beforeAll(async () => {
 
   await fetch(`${baseUrl}/budget/seed-defaults`, { method: "POST" });
 
-  // Keep the May-2026 reconciliation flag out of the way, and set allowance
-  // caps we can recognise in the response.
+  // Keep the May-2026 reconciliation flag out of the way.
   await db
     .insert(settingsTable)
     .values({
       userId: TEST_USER,
       householdId: TEST_HOUSEHOLD_ID,
       preferences: { budgetMay2026AmountsV1: true },
-      weeklyAllowanceAmount: "100.00",
-      monthlyAllowanceAmount: "250.00",
-      unplannedAllowanceAmount: "0.00",
     })
     .onConflictDoUpdate({
       target: settingsTable.userId,
       set: {
         preferences: { budgetMay2026AmountsV1: true },
-        weeklyAllowanceAmount: "100.00",
-        monthlyAllowanceAmount: "250.00",
-        unplannedAllowanceAmount: "0.00",
-      },
+            },
     });
 
   // One controlled bill, pointed at a curated envelope — the shape that makes
@@ -271,133 +251,6 @@ describe("GET /budget/months/:m — planBySource", () => {
     expect(p.unbacked.lineCount).toBe(n("unbacked"));
     expect(p.debts.lineCount).toBe(n("debts"));
     expect(p.income.lineCount).toBe(n("income"));
-  });
-});
-
-describe("GET /budget/months/:m — allowance", () => {
-  it("returns all three buckets with the caps from settings, weekly scaled to the month", async () => {
-    // No plan row has started (the history before plans existed): the classic settings.
-    const d = await fetchMonth();
-    const by = Object.fromEntries(d.allowance.lines.map((l) => [l.bucket, l]));
-    expect(d.allowance.weeksInMonth).toBe("4.29"); // June: 30 / 7
-    expect(by.weekly!.planned).toBe((100 * (30 / 7)).toFixed(2));
-    expect(by.monthly!.planned).toBe("250.00");
-    expect(by.unplanned!.planned).toBe("0.00");
-  });
-
-  it("⭐ (Task 6, A1) a plan in force is the cap — a weekly plan set in the plan dialog reaches the card; a $0 plan is $0, never the setting", async () => {
-    // The plan dialog writes `allowance_plans` only (never `settings`): before the repair the card kept 100 / 250.
-    const rows = await db
-      .insert(allowancePlansTable)
-      .values([
-        { householdId: TEST_HOUSEHOLD_ID, memberUserId: null, period: "weekly", amount: "320.00", effectiveFrom: "2026-06-07", source: "owner" },
-        { householdId: TEST_HOUSEHOLD_ID, memberUserId: null, period: "monthly", amount: "0.00", effectiveFrom: "2026-06-01", source: "owner" },
-      ])
-      .returning({ id: allowancePlansTable.id });
-    try {
-      const d = await fetchMonth();
-      const by = Object.fromEntries(d.allowance.lines.map((l) => [l.bucket, l]));
-      expect(by.weekly!.planned).toBe((320 * (30 / 7)).toFixed(2));
-      expect(by.monthly!.planned).toBe("0.00");
-      // Unplanned has no plan: still its setting.
-      expect(by.unplanned!.planned).toBe("0.00");
-      expect(d.allowance.planned).toBe((320 * (30 / 7)).toFixed(2));
-    } finally {
-      for (const r of rows) await db.delete(allowancePlansTable).where(eq(allowancePlansTable.id, r.id));
-    }
-  });
-
-  it("⚠️ counts only spend the user FILED into a bucket — unmarked counts nowhere", async () => {
-    const cat = await catId("Groceries");
-    await db.insert(transactionsTable).values([
-      {
-        userId: TEST_USER,
-        householdId: TEST_HOUSEHOLD_ID,
-        description: "COSTCO",
-        amount: "-120.00",
-        occurredOn: "2026-06-04",
-        source: "plaid:chase",
-        categoryId: cat,
-        weeklyAllowance: true,
-        weeklyBucket: "groceries",
-      },
-      {
-        userId: TEST_USER,
-        householdId: TEST_HOUSEHOLD_ID,
-        description: "UNFILED SPEND",
-        amount: "-500.00",
-        occurredOn: "2026-06-05",
-        source: "plaid:chase",
-        categoryId: cat,
-      },
-    ]);
-    const d = await fetchMonth();
-    const weekly = d.allowance.lines.find((l) => l.bucket === "weekly")!;
-    expect(weekly.actual).toBe("120.00");
-    expect(d.allowance.actual).toBe("120.00");
-  });
-
-  it("⚠️ the five weekly slices sum to the weekly figure above them", async () => {
-    await db.insert(transactionsTable).values({
-      userId: TEST_USER,
-      householdId: TEST_HOUSEHOLD_ID,
-      description: "GAS STATION SNACK",
-      amount: "-15.00",
-      occurredOn: "2026-06-06",
-      source: "plaid:chase",
-      weeklyAllowance: true,
-      // deliberately NO weeklyBucket — it must still land somewhere
-    });
-    const d = await fetchMonth();
-    const weekly = d.allowance.lines.find((l) => l.bucket === "weekly")!;
-    const slices = weekly.subBuckets.reduce(
-      (a, s) => a + parseFloat(s.actual),
-      0,
-    );
-    expect(weekly.actual).toBe("135.00");
-    expect(slices.toFixed(2)).toBe("135.00");
-    expect(
-      weekly.subBuckets.find((s) => s.bucket === "misc")!.actual,
-    ).toBe("15.00");
-  });
-
-  it("excludes transfers, card payments, reimbursables and debt payments", async () => {
-    await db.insert(transactionsTable).values([
-      {
-        userId: TEST_USER,
-        householdId: TEST_HOUSEHOLD_ID,
-        description: "TRANSFER",
-        amount: "-900.00",
-        occurredOn: "2026-06-07",
-        source: "plaid:chase",
-        weeklyAllowance: true,
-        isTransfer: true,
-      },
-      {
-        userId: TEST_USER,
-        householdId: TEST_HOUSEHOLD_ID,
-        description: "AMEX PAYMENT",
-        amount: "-800.00",
-        occurredOn: "2026-06-08",
-        source: "plaid:chase",
-        weeklyAllowance: true,
-        isExternalCardPayment: true,
-      },
-      {
-        userId: TEST_USER,
-        householdId: TEST_HOUSEHOLD_ID,
-        description: "WORK LUNCH, BEING REIMBURSED",
-        amount: "-70.00",
-        occurredOn: "2026-06-09",
-        source: "plaid:chase",
-        weeklyAllowance: true,
-        reimbursable: true,
-      },
-    ]);
-    const d = await fetchMonth();
-    const weekly = d.allowance.lines.find((l) => l.bucket === "weekly")!;
-    // Unchanged from the previous assertion — none of the three counted.
-    expect(weekly.actual).toBe("135.00");
   });
 });
 

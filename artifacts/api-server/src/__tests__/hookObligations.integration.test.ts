@@ -35,8 +35,8 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, allowancePlansTable, settingsTable, transactionsTable } from "@workspace/db";
-import { CreateAllowancePlanResponse, GetForecastCashSignalResponse } from "@workspace/api-zod";
+import { db, settingsTable, transactionsTable } from "@workspace/db";
+import { GetForecastCashSignalResponse } from "@workspace/api-zod";
 import moneyRouter from "../routes/money";
 import forecastRouter from "../routes/forecast";
 import amexRouter from "../routes/amex";
@@ -228,42 +228,11 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
   });
 });
 
-describe("B/C · (Stage 9) an allowance plan is NOT READ — under and over, dry run and the real POST change nothing on the curve", () => {
+describe("B/C · (Stage 9) the plan gate is open on the code defaults", () => {
   it("the gate is open on the code defaults (Platinum in_full, Gold in_full; Blue is monthly)", async () => {
     const h = await household();
     expect(await planWriteGate(h.householdId, h.ownerUserId)).toEqual({ ok: true });
   });
-
-  // Deleted with Stage 9 (their whole subject — a plan sizing the hook's Saturday, 450 → 240 / 120, and the
-  // pre-F1 comparison with the plan row — no longer exists): "under ($300)" and "over ($150)" plan activation.
-  // Replaced by this one: the same plans, written, leave the curve exactly as the stored amount and the category spend size it.
-  for (const [label, amount] of [
-    ["under ($300)", "300"],
-    ["over ($150)", "150"],
-  ] as const) {
-    it(`${label}: the dry run and the real POST leave 10/17 at 450 (120 owed + 450 − 120 own) and every later Saturday at the stored 450`, async () => {
-      const h = await household();
-      const owner = h.ownerUserId;
-      const body = { period: "weekly", amount, effectiveFrom: OBL_THIS_SUNDAY };
-      const dry = await call("POST", "/allowance-plans?dryRun=1", owner, body);
-      expect(dry.status).toBe(200);
-      expect(() => CreateAllowancePlanResponse.parse(dry.body)).not.toThrow();
-      expect(await db.select().from(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId))).toEqual([]);
-      expect(dry.body).toMatchObject({ dryRun: true });
-      // Before and after the plan the hook is the same: low point 1,941.95 on 10/20 both ways.
-      expect(dry.body.lowPoint).toEqual({ before: { amount: "1941.95", date: "2026-10-20" }, after: { amount: "1941.95", date: "2026-10-20" } });
-
-      const post = await call("POST", "/allowance-plans", owner, body);
-      expect(post.status).toBe(200);
-      const sig = await signalOf(h);
-      expect(events(sig)).toEqual(A_EVENTS_AFTER);
-      expect(curve(sig).low).toBe("1941.95 @ 2026-10-20");
-      // The pre-F1 model reads no plan either: every period is the flat stored 450 (2,825 − 900 − 450 − 143.05).
-      const old = await legacy(() => signalOf(h));
-      expect(events(old)).toEqual(A_EVENTS_BEFORE);
-      expect(curve(old).low).toBe("1331.95 @ 2026-10-20");
-    });
-  }
 });
 
 describe("payment evidence — the card's own ledger, debt tags and pending → posted", () => {

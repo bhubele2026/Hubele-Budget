@@ -60,7 +60,6 @@ export function isUncategorizedSpendRow(
       description: t.description,
       debtId: t.debtId ?? null,
       isExternalCardPayment: t.isExternalCardPayment,
-      reimbursable: t.reimbursable,
       pfcDetailed: t.pfcDetailed ?? null,
     },
     contextFor(categoryIds),

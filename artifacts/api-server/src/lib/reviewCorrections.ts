@@ -66,7 +66,7 @@ import {
   transactionsTable,
   type DecisionRowFlags,
 } from "@workspace/db";
-import { monthBounds, weekBounds, type DirectionConflict } from "@workspace/avalanche-core";
+import { monthBounds, type DirectionConflict } from "@workspace/avalanche-core";
 import { buildReviewProposals, type ProposalRowOut, type ReviewProposal } from "./reviewProposals";
 import { directionConflictsOf, directionRefusalOf } from "./categorizer/review";
 import {
@@ -90,7 +90,6 @@ import {
 import type { CorrectionOverlay, CorrectionRowPatch } from "./correctionOverlay";
 import { computeCashSignalDetailed, computeCashSignalWithOverlay, type DetailedCashSignal } from "./cashSignal";
 import { POSITION_HORIZON_DAYS } from "./moneyPosition";
-import { buildPeriodBreakdown } from "./periodBreakdown";
 import { buildBankingReview } from "./bankingReview";
 import { BANK_REVIEW_BUCKETS } from "@workspace/avalanche-core";
 import { buildBudgetMonthView } from "../routes/budget";
@@ -362,8 +361,6 @@ export function overlayOfPlan(plan: CorrectionPlan): CorrectionOverlay {
 // ── The figures ─────────────────────────────────────────────────────────────
 
 export interface CorrectionFigureScope {
-  weekStart: string;
-  monthStart: string;
   /** The Budget months the rows fall in (first-of-month ISO). */
   budgetMonths: string[];
   /** The categories whose Budget lines the fix moves. */
@@ -373,32 +370,6 @@ export interface CorrectionFigureScope {
    * (`bankingScopesOf`). (Final #7) A card row has no Banking review.
    */
   banking: Array<{ accountRowId: string; from: string; to: string }>;
-}
-
-async function periodFigures(
-  householdId: string,
-  ownerUserId: string,
-  period: "week" | "month",
-  start: string,
-  overlay: CorrectionOverlay | null,
-  cash: DetailedCashSignal | undefined,
-) {
-  const b = await buildPeriodBreakdown(
-    householdId,
-    ownerUserId,
-    { period, start, rowsPerGroup: 1 },
-    { ...(cash ? { cash } : {}), overlay },
-  );
-  return {
-    start: b.start,
-    end: b.end,
-    plan: b.plan.amount,
-    actual: b.actual,
-    known: b.known,
-    unresolved: b.unresolved.amount,
-    remaining: b.remaining,
-    over: b.over,
-  };
 }
 
 async function budgetFigures(
@@ -452,8 +423,7 @@ async function bankingFigures(
 }
 
 /**
- * ⭐ THE FIGURES A FIX MOVES — this week's and this month's breakdown, the
- * Budget months, and the Banking review — read by the endpoints' own builders.
+ * ⭐ THE FIGURES A FIX MOVES — the Budget months and the Banking review — read by the endpoints' own builders.
  * `overlay` null reads the household as it stands (the "before", and the
  * applied result); an overlay reads it as the fix would leave it, with `cash`
  * the ledger built with that same overlay (`computeCashSignalWithOverlay`).
@@ -467,15 +437,13 @@ export async function correctionFigures(
   opts: { cash?: DetailedCashSignal; banking?: boolean } = {},
 ) {
   const cats = new Set(scope.categoryIds);
-  const [week, month, budgetMonths, banking] = await Promise.all([
-    periodFigures(householdId, ownerUserId, "week", scope.weekStart, overlay, opts.cash),
-    periodFigures(householdId, ownerUserId, "month", scope.monthStart, overlay, opts.cash),
+  const [budgetMonths, banking] = await Promise.all([
     Promise.all(scope.budgetMonths.map(async (m) => ({ monthStart: m, ...(await budgetFigures(householdId, ownerUserId, userId, m, cats, overlay)) }))),
     opts.banking === false
       ? Promise.resolve([])
       : Promise.all(scope.banking.map(async (s) => ({ from: s.from, to: s.to, ...(await bankingFigures(householdId, ownerUserId, s, overlay, opts.cash)) }))),
   ]);
-  return { week, month, budgetMonths, banking };
+  return { budgetMonths, banking };
 }
 
 export type CorrectionFigures = Awaited<ReturnType<typeof correctionFigures>>;
@@ -500,8 +468,6 @@ function scopeOfPlan(plan: CorrectionPlan, today: string): CorrectionFigureScope
     if (s) categoryIds.add(s);
   }
   return {
-    weekStart: weekBounds(today).start,
-    monthStart: monthBounds(today).start,
     budgetMonths: [...months].sort(),
     categoryIds: [...categoryIds].sort(),
     banking: [...byAccount]
@@ -613,8 +579,6 @@ export async function previewCorrection(
     replaces: plan.neighbours.map(resolutionView),
     learnsMemory: learns,
     figures: {
-      week: { before: before.week, after: after.week },
-      month: { before: before.month, after: after.month },
       budgetMonths: before.budgetMonths.map((b, i) => {
         const { monthStart, ...was } = b;
         const { monthStart: _m, ...now } = after.budgetMonths[i]!;
@@ -916,8 +880,8 @@ export async function undoCorrection(householdId: string, userId: string, applic
       if (!r.filed) continue;
       await tx
         .update(transactionsTable)
-        // Stage 9: put back the category, lock and transfer flags; never a retired tag column.
-        .set((({ weeklyAllowance: _w, monthlyAllowance: _m, unplannedAllowance: _u, ...rest }) => rest)(stateOf(r.before)))
+        // Put back the category, lock and transfer flags.
+        .set(stateOf(r.before))
         .where(and(eq(transactionsTable.id, r.txnId), eq(transactionsTable.householdId, householdId)));
     }
     if (createdIds.length > 0) {

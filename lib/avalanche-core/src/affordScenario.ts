@@ -421,7 +421,7 @@ export function evaluateAfford(baseline: AffordBaseline, purchase: AffordPurchas
     amountKind: "fixed",
   };
   const weekRows: readonly PositionWeekRow[] =
-    inThisWeek && cents > 0 ? [...inputs.weekRows, { coverage: "allowance_weekly", spend: cents / 100 }] : inputs.weekRows;
+    inThisWeek && cents > 0 ? [...inputs.weekRows, { coverage: "spending", spend: cents / 100 }] : inputs.weekRows;
   const basePos = computePosition(inputs);
   const propPos = computePosition({
     ...inputs,

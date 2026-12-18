@@ -70,7 +70,7 @@ import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { expandDebtMin } from "./debtMinSchedule";
 import { loadMoneyContext, loadMovementRows, type MovementRowRead } from "./moneyContext";
 import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEvidence";
-import { displayNameOf, loadMerchantAliases } from "./periodBreakdown";
+import { displayNameOf, loadMerchantAliases } from "./merchantDisplay";
 import { merchantSignature } from "./merchantNameExtract";
 import { householdTodayISO } from "./householdClock";
 
@@ -267,7 +267,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
   const evCtx = evidenceContextOf(moneyCtx, suggestions);
   const classified: Classified[] = rows.map((row) => ({
     row,
-    evidence: rowEvidenceOf(row, classifyMovement(row, moneyCtx, { explain: true, tagFree: true }), evCtx),
+    evidence: rowEvidenceOf(row, classifyMovement(row, moneyCtx, { explain: true }), evCtx),
   }));
 
   const catName = new Map(cats.map((c) => [c.id, c.name] as const));
@@ -415,7 +415,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
   }
 
   // ── transfer: savings / account transfers counted as spending, filed under an expense category.
-  const SPEND_COVERAGES = new Set(["needs_classification", "allowance_weekly", "allowance_monthly", "unplanned"]);
+  const SPEND_COVERAGES = new Set(["spending"]);
   const transferGroups = new Map<string, MovementRowRead[]>();
   for (const { row } of classified) {
     if (used.has(row.id) || spendAmount(row) <= 0 || row.isTransfer) continue;
@@ -424,7 +424,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
     if (namesPersonToPersonRail(row.description)) continue;
     const cat = row.categoryId ? moneyCtx.categoriesById.get(row.categoryId) : undefined;
     if (!cat || cat.kind !== "expense" || moneyCtx.filingCtx.uncategorizedIds.has(row.categoryId!)) continue;
-    const m = classifyMovement(row, moneyCtx, { tagFree: true });
+    const m = classifyMovement(row, moneyCtx);
     if (!SPEND_COVERAGES.has(m.coverage)) continue;
     const k = `${merchantSignature(row.description)}|${row.plaidAccountId ?? row.source}`;
     const list = transferGroups.get(k);

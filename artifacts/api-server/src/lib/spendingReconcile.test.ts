@@ -40,11 +40,6 @@ const row = (o: Partial<ReconcileRow>): ReconcileRow => ({
   pending: false,
   isExternalCardPayment: false,
   categoryId: CAT.groceries,
-  weeklyAllowance: false,
-  monthlyAllowance: false,
-  unplannedAllowance: false,
-  weeklyBucket: null,
-  reimbursable: false,
   debtId: null,
   isTransfer: false,
   isTransferUserOverridden: false,
@@ -60,7 +55,7 @@ const futureDated = row({ amount: "-40.00", occurredOn: "2026-10-20" });
 const cardPayment = row({ description: "AMEX EPAYMENT ACH PMT", amount: "-1200.00", categoryId: CAT.misc, pfcDetailed: PFC_CARD_PAYMENT });
 const debtPayment = row({ description: "UPSTART LOAN", amount: "-245.00", categoryId: CAT.debtLine, debtId: "debt-upstart" });
 const excludedName = row({ description: "CASH TO SELF", amount: "-30.00", categoryId: CAT.ignore });
-const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00", reimbursable: true });
+const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00" });
 const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.misc });
 const splitPurchase = row({ description: "BIG BOX STORE", amount: "-80.00" });
 const uncategorized = row({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null });
@@ -116,7 +111,6 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
       cardPayments: 120000,
       debtPayments: 24500,
       excludedNames: 3000,
-      reimbursable: 0, // Stage 9: rule 7 retired, the term is always 0
       bankNoise: 50000,
       splitsOutsideLines: -3000,
       uncategorized: 2500,

@@ -622,7 +622,6 @@ export async function buildBehaviorFacts(
       description: t.description,
       debtId: t.debtId,
       isExternalCardPayment: t.isExternalCardPayment,
-      reimbursable: t.reimbursable,
       pfcDetailed: t.pfcDetailed,
     };
     const merchant = cleanMerchant(t.description) || "Unknown";
@@ -776,7 +775,6 @@ export async function buildBehaviorFacts(
       description: t.description,
       debtId: t.debtId,
       isExternalCardPayment: t.isExternalCardPayment,
-      reimbursable: t.reimbursable,
       pfcDetailed: t.pfcDetailed,
     };
     if (!isRealSpend(tx, ctx)) continue;

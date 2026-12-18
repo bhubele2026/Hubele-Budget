@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { withoutStoredTags } from "./retiredTags";
 import { dataAsOfOf, type DataAsOf } from "./dataAsOf";
 import {
   db,
@@ -1088,7 +1089,7 @@ export async function loadAnnotatedRows(
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;
     out.set(r.id, {
-      ...r,
+      ...withoutStoredTags(r),
       matchedRuleId: findMatchedRuleId(r.description, r.categoryId, userRules),
       merchantSignature: sig,
       displayName: alias ?? cleanMerchant(r.description),

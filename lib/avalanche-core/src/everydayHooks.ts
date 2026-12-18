@@ -73,19 +73,6 @@ export function hookPeriodOf(cadence: HookCadence, occurrenceISO: string): { sta
   return { start: m.start, end: m.end };
 }
 
-export interface PayoffInputs {
-  /** The period's card charges, in cents (≥ 0). */
-  chargesCents: number;
-  /** The period's allowance cap, in cents (0 when none). */
-  capCents: number;
-  /** What the period has already spent from the allowance, in cents (any account). */
-  spentCents: number;
-  /** The period's last day. */
-  periodEnd: string;
-  /** The household's today. */
-  todayISO: string;
-}
-
 export interface Payoff {
   /** charges + remaining, in cents (≥ 0). The forecast books it as an outflow. */
   amountCents: number;
@@ -94,14 +81,6 @@ export interface Payoff {
   remainingCents: number;
   /** The period ended before today: nothing is left to spend in it. */
   closed: boolean;
-}
-
-/** ⭐ THE PAYOFF FOR ONE PERIOD. */
-export function payoffFor(i: PayoffInputs): Payoff {
-  const closed = i.periodEnd < i.todayISO;
-  const charges = Math.max(0, Math.round(i.chargesCents));
-  const remaining = closed ? 0 : Math.max(0, Math.round(i.capCents) - Math.round(i.spentCents));
-  return { amountCents: charges + remaining, chargesCents: charges, remainingCents: remaining, closed };
 }
 
 /** A checking row that may be a card payment, as the payoff rule reads it. */

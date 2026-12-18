@@ -143,7 +143,6 @@ async function addCardRow(householdId: string, owner: string, accountId: string,
       source: "plaid:amex",
       plaidAccountId: accountId,
       plaidTransactionId: `v-cat-${randomUUID()}`,
-      weeklyAllowance: true,
       ...extra,
     })
     .returning({ id: transactionsTable.id });
@@ -157,14 +156,13 @@ const askedAbout = () =>
   fakeCalls.flatMap((c) => (JSON.parse(c.messages[0]!.content as string).charges as Array<{ merchant: string }>).map((x) => x.merchant));
 
 async function views() {
-  const week = (await api("GET", `/money/period-breakdown?period=week&start=${WEEK.start}`)).json;
-  const amex = (await api("GET", `/amex/summary?accountId=${CARD}&from=${WEEK.start}&to=${TODAY}`)).json;
+  const facts = (await api("GET", `/reports/spending-facts?from=${WEEK.start}&to=${TODAY}`)).json;
   const spine = (await api("GET", "/spine")).json;
   const count = (await api("GET", "/categorization/review/count")).json;
-  const byCat = Object.fromEntries((week.categories as Array<{ name: string; amount: string; count: number }>).map((c) => [c.name, [c.amount, c.count]]));
-  const amexRow = (id: string) =>
-    [...amex.needsAttention.unplanned.rows, ...amex.needsAttention.unfiled.rows, ...amex.needsAttention.uncategorized.rows].find((r: { id: string }) => r.id === id) ?? null;
-  return { week, amex, spine, reviewTotal: count.total as number, byCat, amexRow, uncategorized: amex.needsAttention.uncategorized };
+  const byCat = Object.fromEntries(
+    (facts.byCategory as Array<{ name: string; total: number; txnCount: number }>).map((c) => [c.name, [c.total.toFixed(2), c.txnCount]]),
+  );
+  return { facts, spine, reviewTotal: count.total as number, byCat, uncategorized: facts.uncategorized as { total: number; transactionCount: number } };
 }
 
 let emitted: CategorizeJobData;
@@ -273,26 +271,23 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
   });
 
   describe("3. the morning recap through the real routes, console transport only", () => {
-    it("its figures are the spine's, and its review count is the queue's", async () => {
+    it("its figures are the money position's, and its review count is the queue's", async () => {
       const prev = await api("POST", "/recap/preview", {});
       expect(prev.status).toBe(200);
       const facts = prev.json.facts;
       const spine = (await api("GET", "/spine")).json;
+      const pos = (await api("GET", "/money/position")).json;
       const count = (await api("GET", "/categorization/review/count")).json.total;
       expect(facts.position).toMatchObject({
-        safeToSpendNow: spine.position.safeToSpendNow === null ? null : Number(spine.position.safeToSpendNow),
-        availableUntilPayday: spine.position.availableUntilPayday === null ? null : Number(spine.position.availableUntilPayday),
-        paydayDate: spine.position.paydayDate,
-        horizonKind: spine.position.horizonKind,
-        confidence: spine.position.confidence,
-        degraded: spine.position.degraded,
+        safeToSpendNow: pos.safeToSpendNow === null ? null : Number(pos.safeToSpendNow),
+        availableUntilPayday: pos.availableUntilPayday === null ? null : Number(pos.availableUntilPayday),
+        paydayDate: pos.paydayDate,
+        horizonKind: pos.horizon.kind,
+        confidence: pos.confidence,
+        degraded: pos.degraded,
       });
-      expect(facts.weekToDate.withinPlan).toBe(spine.position.withinPlan);
-      // The week's spending it reads = the spine's "Counts toward plan" + "Unconfirmed", to the cent.
-      const cents = (v: string | number) => Math.round(Number(v) * 100);
-      expect(cents(facts.weekToDate.spent)).toBe(cents(spine.position.knownWeek) + cents(spine.position.unresolvedWeek));
-      expect(cents(facts.weekToDate.spent)).toBeGreaterThan(0);
-      expect(facts.weekToDate.remainingWeek).toBe(spine.position.remainingWeek === null ? null : Number(spine.position.remainingWeek));
+      expect(facts.weekToDate.withinPlan).toBe(pos.withinPlan);
+      expect(facts.weekToDate.remainingWeek).toBe(pos.remainingWeek === null ? null : Number(pos.remainingWeek));
       expect(facts.reviewCount).toBe(spine.reviewCount);
       expect(facts.categorizationReviewCount).toBe(count);
       expect(count).toBe(3);
@@ -350,7 +345,7 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
   let acceptRes: any;
   let acceptRowBefore: Awaited<ReturnType<typeof txn>>;
 
-  it("4a. Accept files the row: locked, not provisional; the week breakdown, the Amex summary and the count move", async () => {
+  it("4a. Accept files the row: locked, not provisional; the category spend, the uncategorized tally and the count move", async () => {
     pre = await views();
     acceptRowBefore = await txn(row.accept!);
     const [d] = (await decisionsOf(row.accept!)).filter((x) => x.source === "model");
@@ -363,14 +358,10 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     // Synth Groceries had the typed 11.00 row; now 11.00 + 42.00.
     expect(pre.byCat["Synth Groceries"]).toEqual(["11.00", 1]);
     expect(post.byCat["Synth Groceries"]).toEqual(["53.00", 2]);
-    expect(Number(post.week.actual)).toBeCloseTo(Number(pre.week.actual), 2); // the week's total is the same money
-    // Amex summary: the row was in "uncategorized" (no category); filed, it leaves that list and the tally drops by 42.00.
-    expect(pre.amexRow(row.accept!)).toMatchObject({ category: null, flags: ["weekly", "uncategorized"], amount: "42.00" });
-    expect(pre.uncategorized.rows.map((r: { id: string }) => r.id)).toContain(row.accept);
-    expect(post.amexRow(row.accept!)).toBeNull();
-    expect(post.uncategorized.rows.map((r: { id: string }) => r.id)).not.toContain(row.accept);
-    expect(Number(pre.uncategorized.amount) - Number(post.uncategorized.amount)).toBeCloseTo(42, 2);
-    expect(post.uncategorized.count).toBe(pre.uncategorized.count - 1);
+    expect(post.facts.householdSpend.total).toBe(pre.facts.householdSpend.total); // the same money
+    // Spending facts: the row was uncategorized; filed, it leaves that tally, which drops by 42.00.
+    expect(pre.uncategorized.total - post.uncategorized.total).toBeCloseTo(42, 2);
+    expect(post.uncategorized.transactionCount).toBe(pre.uncategorized.transactionCount - 1);
     expect(post.reviewTotal).toBe(pre.reviewTotal - 1);
     // ⭐ (BANK-AUTO) The spine's review count is the one count, the category queue included:
     // filing the queued card row takes it off the list.
@@ -411,9 +402,7 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     expect(await txn(row.accept!)).toEqual({ ...acceptRowBefore, worked: true });
     const back = await views();
     expect(back.byCat["Synth Groceries"]).toEqual(pre.byCat["Synth Groceries"]);
-    expect(back.amexRow(row.accept!)).toEqual(pre.amexRow(row.accept!));
-    expect(back.uncategorized.amount).toBe(pre.uncategorized.amount);
-    expect(back.uncategorized.count).toBe(pre.uncategorized.count);
+    expect(back.uncategorized).toEqual(pre.uncategorized);
     // Observed: the undone row is unfiled again but is NOT put back in the review queue
     // (the model's suggestion stays answered); the count is what it was after 4c.
     expect(back.reviewTotal).toBe(mid.reviewTotal);

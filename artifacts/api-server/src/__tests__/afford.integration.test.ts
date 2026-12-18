@@ -58,7 +58,6 @@ import {
   db,
   agentConversationsTable,
   agentRunsTable,
-  allowancePlansTable,
   budgetCategoriesTable,
   budgetLinesTable,
   forecastSettingsTable,
@@ -128,7 +127,6 @@ async function cleanup(): Promise<void> {
     await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, u));
   }
   for (const h of Object.values(HH)) {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId));
     await db.delete(budgetLinesTable).where(eq(budgetLinesTable.householdId, h.householdId));
     await db.delete(wishlistItemsTable).where(eq(wishlistItemsTable.householdId, h.householdId));
     await db.delete(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, h.householdId));
@@ -193,17 +191,14 @@ beforeAll(async () => {
     source: r.source,
     categoryId: r.categoryId ?? null,
     isTransfer: r.isTransfer ?? false,
-    weeklyAllowance: r.weeklyAllowance ?? false,
-    monthlyAllowance: r.monthlyAllowance ?? false,
-    unplannedAllowance: r.unplannedAllowance ?? false,
   });
   await db.insert(transactionsTable).values([
     row({ occurredOn: "2026-10-05", description: "Online Transfer to SAV ...8801", amount: "-100.00", account: chase, source: "plaid", isTransfer: true }),
     row({ occurredOn: "2026-10-06", description: "TACO SHOP 22", amount: "-25.50", account: chase, source: "plaid", categoryId: diningId }),
     row({ occurredOn: "2026-10-06", description: "CITY WATER UTILITY", amount: "-60.00", account: chase, source: "plaid" }),
-    row({ occurredOn: "2026-10-05", description: "HEB GROCERY", amount: "-80.00", account: amex, source: "plaid:amex", weeklyAllowance: true }),
-    row({ occurredOn: "2026-10-06", description: "HOME DEPOT", amount: "-40.00", account: amex, source: "plaid:amex", unplannedAllowance: true }),
-    row({ occurredOn: "2026-10-07", description: "SHOE STORE", amount: "-30.00", account: amex, source: "plaid:amex", monthlyAllowance: true }),
+    row({ occurredOn: "2026-10-05", description: "HEB GROCERY", amount: "-80.00", account: amex, source: "plaid:amex" }),
+    row({ occurredOn: "2026-10-06", description: "HOME DEPOT", amount: "-40.00", account: amex, source: "plaid:amex" }),
+    row({ occurredOn: "2026-10-07", description: "SHOE STORE", amount: "-30.00", account: amex, source: "plaid:amex" }),
   ]);
   const plan = (p: { name: string; kind: string; amount: string; frequency: string; anchorDate: string; amountKind?: string }) => ({
     ...base,
@@ -223,7 +218,6 @@ beforeAll(async () => {
     plan({ name: "City Water", kind: "bill", amount: "60", frequency: "monthly", anchorDate: "2026-10-06" }),
     plan({ name: "Rent", kind: "bill", amount: "1200", frequency: "monthly", anchorDate: "2026-10-12" }),
   ]);
-  await db.insert(allowancePlansTable).values({ householdId: A, memberUserId: null, period: "weekly", amount: "250.00", effectiveFrom: "2026-05-01", source: "owner" });
 
   const w = (householdId: string, title: string, amount: string | null, decision = "pending", categoryId: string | null = null) => ({
     householdId,
@@ -266,9 +260,9 @@ const SATURDAY_300 = {
   amount: "300.00",
   dateISO: "2026-10-10",
   baseline: {
-    safeToSpendNow: "144.50",
-    remainingWeek: "144.50",
-    remainingWeekKnown: "144.50",
+    safeToSpendNow: "2124.50",
+    remainingWeek: null,
+    remainingWeekKnown: null,
     availableUntilPayday: "2124.50",
     lowest: "2624.50",
     lowestDate: "2026-10-08",
@@ -277,9 +271,9 @@ const SATURDAY_300 = {
     totalInterestLow: "0.00",
   },
   proposed: {
-    safeToSpendNow: "0.00",
-    remainingWeek: "-155.50",
-    remainingWeekKnown: "-155.50",
+    safeToSpendNow: "2124.50",
+    remainingWeek: null,
+    remainingWeekKnown: null,
     availableUntilPayday: "2124.50",
     lowest: "2624.50",
     lowestDate: "2026-10-08",
@@ -288,9 +282,9 @@ const SATURDAY_300 = {
     totalInterestLow: "0.00",
   },
   delta: {
-    safeToSpendNow: "-144.50",
-    remainingWeek: "-300.00",
-    remainingWeekKnown: "-300.00",
+    safeToSpendNow: "0.00",
+    remainingWeek: null,
+    remainingWeekKnown: null,
     availableUntilPayday: "0.00",
     lowest: "0.00",
     lowestDate: null,
@@ -299,7 +293,7 @@ const SATURDAY_300 = {
     totalInterestLow: "0.00",
   },
   debt: { affected: false, cut: "0.00", cutMonth: null, debtFreeMonthShift: 0, interestDelta: "0.00" },
-  verdict: "tight",
+  verdict: "fits",
 };
 
 describe("POST /money/afford — household A, worked by hand", () => {
@@ -313,9 +307,7 @@ describe("POST /money/afford — household A, worked by hand", () => {
         "available credit is not counted",
         "bank data from 2026-10-04",
         "bills due on payday are counted before the paycheck",
-        "spending not yet filed counts against the weekly cap",
         AFFORD_ASSUMPTIONS.countedOn("2026-10-10"),
-        AFFORD_ASSUMPTIONS.countsThisWeek,
       ],
     });
   });
@@ -339,14 +331,14 @@ describe("POST /money/afford — household A, worked by hand", () => {
     const pos = await call("GET", "/money/position");
     const baseline = await buildAffordBaseline(HH[A_OWNER]!.householdId, A_OWNER);
     expect(pos.text).toBe(JSON.stringify(computePosition(baseline.positionInputs)));
-    expect(JSON.parse(pos.text).safeToSpendNow).toBe("144.50");
+    expect(JSON.parse(pos.text).safeToSpendNow).toBe("2124.50");
   });
 
   it("a $0 purchase reproduces the baseline to the cent; the baseline is the position", async () => {
     const r = await evaluateAffordForHousehold(HH[A_OWNER]!.householdId, A_OWNER, { amount: 0 });
     expect(r.proposed).toEqual(r.baseline);
     expect(r.baseline).toEqual(SATURDAY_300.baseline);
-    // (Q5 fix) the sheet's "This week's plan … left" is the position's known figure to the cent, as the Room line says it.
+    // There is no weekly cap any more: the position's week figures are null, as the baseline's.
     const pos = await call("GET", "/money/position");
     expect(r.baseline.remainingWeekKnown).toBe(pos.json.remainingWeekKnown);
   });
@@ -408,16 +400,16 @@ describe("the wish list, evaluated", () => {
     const A = HH[A_OWNER]!.householdId;
     const first = await evaluateWishlist(A, A_OWNER);
     expect(first.evaluated).toBe(1);
-    // $300 today: the week goes over its cap (144.50 − 300); until payday 2,124.50 − 300.
+    // $300 today: safe to spend and until payday are both 2,124.50 − 300.
     const bike = await lastOf(wish.Bike!);
     expect(bike).toEqual({
       evaluatedAt: NOW.toISOString(),
-      verdict: "tight",
-      safeToSpendNowAfter: "0.00",
+      verdict: "fits",
+      safeToSpendNowAfter: "1824.50",
       availableUntilPaydayAfter: "1824.50",
     });
     const direct = await evaluateAffordForHousehold(A, A_OWNER, { amount: 300, categoryId: diningId });
-    expect([direct.verdict, direct.proposed.safeToSpendNow, direct.proposed.availableUntilPayday]).toEqual(["tight", "0.00", "1824.50"]);
+    expect([direct.verdict, direct.proposed.safeToSpendNow, direct.proposed.availableUntilPayday]).toEqual(["fits", "1824.50", "1824.50"]);
     expect(await lastOf(wish.Lamp!)).toBeNull(); // no amount
     expect(await lastOf(wish["Old chair"]!)).toBeNull(); // decided
     expect(await lastOf(wish["B thing"]!)).toBeNull(); // another household
@@ -450,7 +442,7 @@ describe("the wish list, evaluated", () => {
     expect(r.status).toBe(200);
     expect(r.json).toEqual({
       itemId: wish.Bike,
-      lastEvaluation: { evaluatedAt: NOW.toISOString(), verdict: "tight", safeToSpendNowAfter: "0.00", availableUntilPaydayAfter: "1824.50" },
+      lastEvaluation: { evaluatedAt: NOW.toISOString(), verdict: "fits", safeToSpendNowAfter: "1824.50", availableUntilPaydayAfter: "1824.50" },
     });
     expect((await call("POST", `/wishlist/${wish.Lamp}/evaluate`)).status).toBe(400);
     expect((await call("POST", `/wishlist/${wish["B thing"]}/evaluate`)).status).toBe(404);
@@ -471,7 +463,7 @@ describe("the agent's evaluate_scenario tool is this code", () => {
   it("returns evaluateAfford's figures; refuses another household's category", async () => {
     const t = tool();
     const out = JSON.parse(await t.run(t.inputSchema.parse({ extraSpend: { amount: 300, date: "2026-10-10" } })));
-    expect(out.verdict).toBe("tight");
+    expect(out.verdict).toBe("fits");
     expect(out.before).toEqual(SATURDAY_300.baseline);
     expect(out.after).toEqual(SATURDAY_300.proposed);
     expect(out.debt).toEqual(SATURDAY_300.debt);
@@ -487,7 +479,7 @@ describe("the agent's evaluate_scenario tool is this code", () => {
       calls: [{ name: "evaluate_scenario", input: { extraSpend: { amount: 300, date: "2026-10-10" } } }],
       text: (results) => {
         const r = JSON.parse(results[0]!);
-        return `That reads ${r.verdict}: this week's limit would be at ${r.after.remainingWeek} and safe to spend now ${r.after.safeToSpendNow}.`;
+        return `That reads ${r.verdict}: safe to spend now ${r.after.safeToSpendNow}.`;
       },
       usage: { inputTokens: 100, outputTokens: 20 },
     });
@@ -502,8 +494,8 @@ describe("the agent's evaluate_scenario tool is this code", () => {
       onEvent: () => {},
     });
     expect(status).toBe("succeeded");
-    expect(text).toContain("tight");
-    expect(text).toContain("-155.50");
+    expect(text).toContain("fits");
+    expect(text).toContain("2124.50");
     expect(grounded).toBe(true);
   });
 });

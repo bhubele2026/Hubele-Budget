@@ -304,9 +304,6 @@ export interface AmexWeeklyPayoff {
   debtLinkedCards: AmexDebtLinkedCard[];
 }
 
-/** (S5) What the card's payoff and summary ask of the one spending rule: a reimbursable charge is still owed to the card. */
-export const CARD_OWED = { reimbursableIsSpend: true } as const;
-
 /** A row on a card, as the payoff rule reads it. */
 type CardRuleRow = Parameters<typeof classifyCardCredit>[0] & { id: string };
 
@@ -318,8 +315,7 @@ type CardRuleRow = Parameters<typeof classifyCardCredit>[0] & { id: string };
  *     replaced (PR7b: counted once, on the posted row) → nothing; (F6 round 3)
  *     so is an expired hold or its reversal — `replacedPendingIds` is the
  *     read's `notCountedIdsOf` (replaced ∪ expired);
- *   - (PR7) the one spending rule, with one exception: a reimbursable charge is
- *     still owed to Amex. (S5) Through `classifyCardCredit`, the card summary's
+ *   - (PR7) the one spending rule. (S5) Through `classifyCardCredit`, the card summary's
  *     own rule: "purchase" is `classifyOutflow(…).kind === "spend"` and "refund"
  *     is `classifyRefund` — so GET /amex/summary's purchases − refunds for a
  *     card's billing window IS its `weekCharges` (before the floor);
@@ -333,8 +329,8 @@ export function cardRowOwed(
 ): { kind: "charge" | "refund"; amount: number } | null {
   if (o.excludedTxnIds.has(t.id)) return null;
   if (o.replacedPendingIds.has(t.id)) return null;
-  const kind = classifyCardCredit(t, o.ctx, CARD_OWED);
-  const owed = o.allCoverages ? kind === "purchase" : isRealSpend(t, o.ctx, CARD_OWED);
+  const kind = classifyCardCredit(t, o.ctx);
+  const owed = o.allCoverages ? kind === "purchase" : isRealSpend(t, o.ctx);
   if (owed) return { kind: "charge", amount: spendAmount(t) };
   if (kind === "refund") return { kind: "refund", amount: creditAmount(t) };
   return null;
@@ -354,7 +350,7 @@ export function lastCompletedWeekStart(today: Date = householdTodayDate()): stri
  * here.
  *
  * ⭐ (B6) Refunds net: a credit on the card that `classifyRefund` calls a
- * refund (with `reimbursableIsSpend`, as the charges) takes its amount off that
+ * refund (as the charges) takes its amount off that
  * card's charges for the window it is DATED in, filed or not — the card owes
  * that much less — and never below zero. A refund dated after a week closed is
  * in the next week's window, so it nets that week, never the closed one.
@@ -466,7 +462,6 @@ export async function computeWeeklyPayoff(
             description: transactionsTable.description,
             debtId: transactionsTable.debtId,
             isExternalCardPayment: transactionsTable.isExternalCardPayment,
-            reimbursable: transactionsTable.reimbursable,
             pfcDetailed: transactionsTable.pfcDetailed,
           })
           .from(transactionsTable)
@@ -715,7 +710,6 @@ export async function readCardPeriods(
         description: transactionsTable.description,
         debtId: transactionsTable.debtId,
         isExternalCardPayment: transactionsTable.isExternalCardPayment,
-        reimbursable: transactionsTable.reimbursable,
         pfcDetailed: transactionsTable.pfcDetailed,
         pending: transactionsTable.pending,
         createdAt: transactionsTable.createdAt,
@@ -764,7 +758,7 @@ export async function readCardPeriods(
     }
     if (!credits || t.occurredOn < credits.from || t.occurredOn > credits.to) continue;
     if (roster.excludedTxnIds.has(t.id) || replacedPendingIds.has(t.id)) continue;
-    if (classifyCardCredit(t, rule.ctx, CARD_OWED) !== "payment") continue;
+    if (classifyCardCredit(t, rule.ctx) !== "payment") continue;
     const cents = Math.round(creditAmount(t) * 100);
     if (cents > 0) {
       paymentCredits.push({

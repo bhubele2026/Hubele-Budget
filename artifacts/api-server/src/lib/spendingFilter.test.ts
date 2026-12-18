@@ -42,7 +42,6 @@ const base: SpendTxn = {
   description: "HEB GROCERY 0412",
   debtId: null,
   isExternalCardPayment: false,
-  reimbursable: false,
   pfcDetailed: null,
 };
 
@@ -61,8 +60,6 @@ const TABLE: Row[] = [
   ["4 · a category linked to a debt", { categoryId: "sky", description: "AMEX EPAYMENT ACH PMT" }, "debt_payment", "4-debt-category", false],
   ["5 · an excluded category name", { categoryId: "ignore" }, "excluded_category", "5-excluded-category", false],
   ["6 · an income category", { categoryId: "paycheck", description: "PAYROLL REVERSAL" }, "income", "6-income-category", false],
-  // Stage 9: rule 7 is retired. A reimbursable mark is never read, so the charge is ordinary spend.
-  ["7 · (retired) a reimbursable charge is ordinary categorized spend", { reimbursable: true, source: "plaid:amex" }, "spend", "10-spend", true],
   ["8 · Plaid calls it a credit-card payment", { categoryId: "misc", description: "PAYMENT 88231", pfcDetailed: PFC_CARD_PAYMENT }, "card_payment", "8-pfc-card-payment", false],
   ["9 · the description names a card payment", { categoryId: "misc", description: "CAPITAL ONE   CRCARDPMT 5KX9" }, "card_payment", "9-card-payment-pattern", false],
   ["9b · bank noise, unchanged from before PR7", { categoryId: "misc", description: "ORIG CO NAME:ACME ACH PMT WEB ID: 1234" }, "bank_noise", "9b-bank-noise", false],
@@ -70,7 +67,7 @@ const TABLE: Row[] = [
   ["10 · an uncategorized purchase", { categoryId: null }, "spend", "10-spend", false],
 ];
 
-describe("classifyOutflow — the 12-row table", () => {
+describe("classifyOutflow — the 11-row table", () => {
   it.each(TABLE)("%s", (_label, patch, kind, rule, categorized) => {
     const tx = { ...base, ...patch };
     expect(classifyOutflow(tx, ctx)).toEqual({ kind, rule, categorized });
@@ -87,7 +84,6 @@ describe("classifyOutflow — the 12-row table", () => {
       "4-debt-category",
       "5-excluded-category",
       "6-income-category",
-      "10-spend",
       "8-pfc-card-payment",
       "9-card-payment-pattern",
       "9b-bank-noise",
@@ -117,10 +113,6 @@ describe("classifyOutflow — the edges", () => {
 
   it("first match wins: a transfer tagged to a debt is a transfer", () => {
     expect(classifyOutflow({ ...base, isTransfer: true, debtId: "debt-sky" }, ctx).rule).toBe("1-transfer");
-    // A card payment is a card payment, reimbursable mark or not.
-    expect(
-      classifyOutflow({ ...base, reimbursable: true, isExternalCardPayment: true }, ctx).rule,
-    ).toBe("3-external-card-payment");
   });
 
   it("a deleted category counts as uncategorized spend, not as nothing", () => {
@@ -133,12 +125,9 @@ describe("classifyOutflow — the edges", () => {
     expect(classifyOutflow({ ...base, categoryId: "uncat" }, ctx).kind).toBe("spend");
   });
 
-  it("(Stage 9) a reimbursable charge is spend with or without the retired payoff option; a card payment never is", () => {
-    const reimb = { ...base, reimbursable: true };
-    expect(isRealSpend(reimb, ctx)).toBe(true);
-    expect(isRealSpend(reimb, ctx, { reimbursableIsSpend: true })).toBe(true);
+  it("a card payment is never real spend", () => {
     const cardPayment = { ...base, description: "DISCOVER E-PAYMENT 7788" };
-    expect(isRealSpend(cardPayment, ctx, { reimbursableIsSpend: true })).toBe(false);
+    expect(isRealSpend(cardPayment, ctx)).toBe(false);
   });
 });
 

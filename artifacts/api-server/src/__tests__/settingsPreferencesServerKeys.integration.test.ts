@@ -78,6 +78,8 @@ const AMEX_ANCHOR = {
 const CLEANUP_STAMP = "2026-08-01T12:00:00.000Z";
 
 const SERVER_KEYS_SEEDED = {
+  // (Stage 12) Retired with the weekly plan, kept server-owned: a stored value is never set, changed or cleared by a save.
+  weeklyAllowanceOverrides: { "2026-08-30": "150.00", "2026-09-06": "175.00" },
   amexAnchor: AMEX_ANCHOR,
   amexCleanupDoneAt: CLEANUP_STAMP,
   budgetCategoriesV2: true,
@@ -86,7 +88,6 @@ const SERVER_KEYS_SEEDED = {
 
 const SEEDED_PREFS = {
   ...SERVER_KEYS_SEEDED,
-  weeklyAllowanceOverrides: { "2026-08-30": "150.00", "2026-09-06": "175.00" },
   amexCardCadence: { "acct-blue": "monthly", "acct-plat": "weekly" },
   dismissedDetectedSubs: ["Hulu"],
 };
@@ -141,19 +142,14 @@ afterAll(async () => {
 });
 
 describe("PUT /settings keeps server-owned preference keys", () => {
-  it("an allowance-override save keeps amexAnchor, amexCleanupDoneAt and the budget gates", async () => {
+  it("a preferences save keeps amexAnchor, amexCleanupDoneAt and the budget gates", async () => {
     // The GET hands the server keys to the browser, so `prev` carries them.
     const got = await request("GET", "/settings");
     const prev = (got.json as { preferences: Record<string, unknown> }).preferences;
     expect(prev.amexAnchor).toEqual(AMEX_ANCHOR);
     expect(prev.amexCleanupDoneAt).toBe(CLEANUP_STAMP);
 
-    const res = await webPatch({
-      weeklyAllowanceOverrides: {
-        ...(SEEDED_PREFS.weeklyAllowanceOverrides as Record<string, string>),
-        "2026-09-13": "200.00",
-      },
-    });
+    const res = await webPatch({ dismissedDetectedSubs: ["Hulu", "Netflix"] });
     expect(res.status).toBe(200);
 
     const after = await storedPrefs();
@@ -161,15 +157,21 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     expect(after?.amexCleanupDoneAt).toBe(CLEANUP_STAMP);
     expect(after?.budgetCategoriesV2).toBe(true);
     expect(after?.budgetMay2026AmountsV1).toBe(true);
-    expect(after?.weeklyAllowanceOverrides).toEqual({
-      "2026-08-30": "150.00",
-      "2026-09-06": "175.00",
-      "2026-09-13": "200.00",
-    });
+    expect(after?.dismissedDetectedSubs).toEqual(["Hulu", "Netflix"]);
+    // The retired per-week limits stay exactly as stored.
+    expect(after?.weeklyAllowanceOverrides).toEqual(SERVER_KEYS_SEEDED.weeklyAllowanceOverrides);
     // The route's response is the row it wrote.
     expect(
       (res.json as { preferences: Record<string, unknown> }).preferences.amexAnchor,
     ).toEqual(AMEX_ANCHOR);
+  });
+
+  it("a save that sets, changes or clears weeklyAllowanceOverrides leaves the stored value as it is", async () => {
+    for (const sent of [{ "2026-09-13": "200.00" }, {}]) {
+      const res = await webPatch({ weeklyAllowanceOverrides: sent });
+      expect(res.status, JSON.stringify(sent)).toBe(200);
+      expect((await storedPrefs())?.weeklyAllowanceOverrides, JSON.stringify(sent)).toEqual(SERVER_KEYS_SEEDED.weeklyAllowanceOverrides);
+    }
   });
 
   it("an amexCardCadence change keeps amexAnchor", async () => {
@@ -186,28 +188,32 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     expect(after?.amexCleanupDoneAt).toBe(CLEANUP_STAMP);
   });
 
-  it("removing a week from weeklyAllowanceOverrides still removes it (nested maps are replaced, not merged)", async () => {
+  it("removing a card from amexCardCadence still removes it (nested maps are replaced, not merged)", async () => {
     const res = await webPatch({
-      weeklyAllowanceOverrides: { "2026-09-06": "175.00" },
+      amexCardCadence: { "acct-plat": "weekly" },
     });
     expect(res.status).toBe(200);
     const after = await storedPrefs();
-    expect(after?.weeklyAllowanceOverrides).toEqual({ "2026-09-06": "175.00" });
+    expect(after?.amexCardCadence).toEqual({ "acct-plat": "weekly" });
     expect(after?.amexAnchor).toEqual(AMEX_ANCHOR);
   });
 
   it("a user key left out of the body is still dropped (PUT is not a general merge)", async () => {
     const res = await request("PUT", "/settings", {
-      preferences: { weeklyAllowanceOverrides: { "2026-08-30": "150.00" } },
+      preferences: { dismissedDetectedSubs: ["Hulu"] },
     });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toEqual({
-      weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+      dismissedDetectedSubs: ["Hulu"],
       ...SERVER_KEYS_SEEDED,
     });
   });
 
-  it("a PUT without preferences leaves preferences untouched", async () => {
+  it("a PUT without preferences leaves preferences untouched; a retired allowance amount in the body is dropped", async () => {
+    const [was] = await db
+      .select({ weekly: settingsTable.weeklyAllowanceAmount })
+      .from(settingsTable)
+      .where(eq(settingsTable.userId, TEST_USER));
     const res = await request("PUT", "/settings", { weeklyAllowanceAmount: "425.00" });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toEqual(SEEDED_PREFS);
@@ -215,7 +221,7 @@ describe("PUT /settings keeps server-owned preference keys", () => {
       .select({ weekly: settingsTable.weeklyAllowanceAmount })
       .from(settingsTable)
       .where(eq(settingsTable.userId, TEST_USER));
-    expect(Number(row?.weekly)).toBe(425);
+    expect(row?.weekly).toBe(was?.weekly);
   });
 
   it("a stale amexAnchor in the body never overwrites the stored one", async () => {
@@ -226,19 +232,20 @@ describe("PUT /settings keeps server-owned preference keys", () => {
         ...SEEDED_PREFS,
         amexAnchor: stale,
         amexCleanupDoneAt: "2020-01-01T00:00:00.000Z",
-        weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+        weeklyAllowanceOverrides: { "2020-01-05": "1.00" },
       },
     });
     expect(res.status).toBe(200);
     const after = await storedPrefs();
     expect(after?.amexAnchor).toEqual(AMEX_ANCHOR);
     expect(after?.amexCleanupDoneAt).toBe(CLEANUP_STAMP);
+    expect(after?.weeklyAllowanceOverrides).toEqual(SERVER_KEYS_SEEDED.weeklyAllowanceOverrides);
   });
 
   it("server keys sent as null or false are ignored", async () => {
     const res = await request("PUT", "/settings", {
       preferences: {
-        weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+        dismissedDetectedSubs: ["Hulu"],
         amexAnchor: null,
         amexCleanupDoneAt: null,
         budgetCategoriesV2: false,
@@ -247,23 +254,24 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toEqual({
-      weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+      dismissedDetectedSubs: ["Hulu"],
       ...SERVER_KEYS_SEEDED,
     });
   });
 
   it("a server key the row does not hold cannot be planted through PUT /settings", async () => {
-    await seed({ weeklyAllowanceOverrides: { "2026-08-30": "150.00" } });
+    await seed({ dismissedDetectedSubs: ["Hulu"] });
     const res = await request("PUT", "/settings", {
       preferences: {
-        weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+        dismissedDetectedSubs: ["Hulu"],
+        weeklyAllowanceOverrides: { "2026-09-13": "200.00" },
         amexAnchor: { balance: 1, asOf: "2026-09-01T00:00:00.000Z", lastAutoBalance: 1 },
         budgetMay2026AmountsV1: true,
       },
     });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toEqual({
-      weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+      dismissedDetectedSubs: ["Hulu"],
     });
   });
 
@@ -280,7 +288,7 @@ describe("PUT /settings keeps server-owned preference keys", () => {
   });
 
   it("preferences: null on a row with no server keys still stores null", async () => {
-    await seed({ weeklyAllowanceOverrides: { "2026-08-30": "150.00" } });
+    await seed({ dismissedDetectedSubs: ["Hulu"] });
     const res = await request("PUT", "/settings", { preferences: null });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toBeNull();
@@ -289,11 +297,11 @@ describe("PUT /settings keeps server-owned preference keys", () => {
   it("the first PUT, with no settings row yet, creates the row with the preferences sent", async () => {
     await db.delete(settingsTable).where(eq(settingsTable.userId, TEST_USER));
     const res = await request("PUT", "/settings", {
-      preferences: { weeklyAllowanceOverrides: { "2026-09-13": "200.00" } },
+      preferences: { dismissedDetectedSubs: ["Hulu"], weeklyAllowanceOverrides: { "2026-09-13": "200.00" } },
     });
     expect(res.status).toBe(200);
     expect(await storedPrefs()).toEqual({
-      weeklyAllowanceOverrides: { "2026-09-13": "200.00" },
+      dismissedDetectedSubs: ["Hulu"],
     });
   });
 
@@ -310,7 +318,7 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     const res = await fetch(`${baseUrl()}/settings`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: '{"preferences":{"__proto__":{"polluted":true},"weeklyAllowanceOverrides":{"2026-08-30":"150.00"}}}',
+      body: '{"preferences":{"__proto__":{"polluted":true},"dismissedDetectedSubs":["Hulu"]}}',
     });
     expect(res.status).toBe(200);
     const { rows } = await pool.query<{ has: boolean }>(
@@ -319,7 +327,7 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     );
     expect(rows[0]?.has).toBe(false);
     expect(await storedPrefs()).toEqual({
-      weeklyAllowanceOverrides: { "2026-08-30": "150.00" },
+      dismissedDetectedSubs: ["Hulu"],
       ...SERVER_KEYS_SEEDED,
     });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
@@ -349,7 +357,7 @@ describe("PUT /settings keeps server-owned preference keys", () => {
       put = request("PUT", "/settings", {
         preferences: {
           ...SEEDED_PREFS,
-          weeklyAllowanceOverrides: { "2026-09-13": "200.00" },
+          dismissedDetectedSubs: ["Hulu", "Netflix"],
         },
       });
       let settled = false;
@@ -395,7 +403,8 @@ describe("PUT /settings keeps server-owned preference keys", () => {
     expect(res.status).toBe(200);
     const after = await storedPrefs();
     expect(after?.amexAnchor).toEqual(NEW_ANCHOR);
-    expect(after?.weeklyAllowanceOverrides).toEqual({ "2026-09-13": "200.00" });
+    expect(after?.dismissedDetectedSubs).toEqual(["Hulu", "Netflix"]);
+    expect(after?.weeklyAllowanceOverrides).toEqual(SERVER_KEYS_SEEDED.weeklyAllowanceOverrides);
   });
 });
 
@@ -473,7 +482,7 @@ describe("end to end: a settings save does not re-run the May 2026 budget reset"
 
     // A web preferences save, then the May budget read.
     expect(
-      (await webPatch({ weeklyAllowanceOverrides: { "2026-09-13": "200.00" } })).status,
+      (await webPatch({ dismissedDetectedSubs: ["Hulu", "Netflix"] })).status,
     ).toBe(200);
     expect((await request("GET", `/budget/months/${MAY_2026}`)).status).toBe(200);
 
@@ -715,6 +724,7 @@ describe("SERVER_OWNED_PREFERENCE_KEYS matches the server's preference writers",
     // still protected from client saves. Each says why.
     const retired: Record<string, string> = {
       amexCleanupDoneAt: "WP9: the Amex page no longer merges accounts on a read; merges run on a bank sync",
+      weeklyAllowanceOverrides: "Stage 12: the weekly plan is gone; no save sets, changes or clears the stored per-week limits",
     };
     for (const key of SERVER_OWNED_PREFERENCE_KEYS) {
       if (retired[key]) {

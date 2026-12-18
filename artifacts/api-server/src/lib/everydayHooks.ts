@@ -68,7 +68,7 @@ import {
   cardOwedNowCents,
   CARD_CREDIT_PAIR_BEFORE,
   pairCardPaymentCredits,
-  allowanceRowOf,
+  spendRowOf,
   categorySpentCents,
   hookCategoryIds,
   hookOccurrenceAmounts,
@@ -77,7 +77,6 @@ import {
   paymentNamesCardIssuer,
   payoffsPaidBy,
   readEverydayHooks,
-  type AllowancePlanRow,
   type CardBalanceRead,
   type CardBalanceRow,
   type DuePayoff,
@@ -267,13 +266,6 @@ async function readPendingAtRead(
   return out;
 }
 
-/** (F1) The plan a dry run asks about: written nowhere, read as if it were. */
-export interface PlanOverride {
-  period: "weekly" | "monthly";
-  amount: string;
-  effectiveFrom: string;
-}
-
 /** (F1) The model in force: obligations unless `HOOK_OBLIGATIONS=off` (read per call). */
 export function hookObligationsModelOn(): boolean {
   return (process.env.HOOK_OBLIGATIONS ?? "").trim().toLowerCase() !== "off";
@@ -283,15 +275,6 @@ const toCents = (v: string | number | null | undefined): number => {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
 };
-
-/** The plan rows with a dry run's plan applied the way `setPlanFrom` would write it. */
-export function planRowsWithOverride(rows: readonly AllowancePlanRow[], override: PlanOverride | null | undefined): AllowancePlanRow[] {
-  if (!override) return [...rows];
-  return [
-    ...rows.filter((r) => !(r.memberUserId == null && r.period === override.period && r.effectiveFrom === override.effectiveFrom)),
-    { memberUserId: null, period: override.period, amount: override.amount, effectiveFrom: override.effectiveFrom },
-  ];
-}
 
 /**
  * (F5) The card periods a set of hook occurrences bills: one per distinct
@@ -386,8 +369,6 @@ export async function loadHookPayoffs(args: {
   checkingPayments?: readonly HookCheckingPayment[];
   /** (F1) Every counted checking outflow in the window (to pair card credits with). */
   checkingOutflows?: readonly HookCheckingOutflow[];
-  /** (F1) A dry run's plan. */
-  planOverride?: PlanOverride | null;
   /** (F5) The ledger's card read (`readHookCards`); read here when absent. */
   cards?: HookCardsRead | null;
   /** (F5) The ledger's one pairing of card credits with checking rows; computed here when absent. */
@@ -400,7 +381,7 @@ export async function loadHookPayoffs(args: {
   if (occurrences.length === 0) return out;
   const obligationsModel = hookObligationsModelOn();
 
-  const [{ loadAllowanceWindow }, { TRACKING_START }] =
+  const [{ loadMovementWindow }, { TRACKING_START }] =
     await Promise.all([
       import("./moneyContext"),
       import("./spendingFacts"),
@@ -438,15 +419,15 @@ export async function loadHookPayoffs(args: {
     const from = open.reduce((m, p) => (p.start < m ? p.start : m), open[0]!.start);
     const to = open.reduce((m, p) => (p.end > m ? p.end : m), open[0]!.end);
     const rangeStart = from < TRACKING_START ? TRACKING_START : from;
-    // (S3) `loadAllowanceWindow` — the read the money position and the period
+    // (S3) `loadMovementWindow` — the read the money position and the period
     // breakdown classify with (the same `loadMoneyContext` + `loadMovementRows`
     // + `classifyMovement` as before). Only its coverage (is this spending at
     // all?), its refund netting and its row's category are read.
-    const { movement } = await loadAllowanceWindow(householdId, { start: rangeStart, end: to }, { tier2PairedTxnIds: args.tier2PairedTxnIds, overlay: args.overlay ?? null, tagFree: true });
-    // (B6) `allowanceRowOf` — a refund gives back exactly what the card's charges take off.
+    const { movement } = await loadMovementWindow(householdId, { start: rangeStart, end: to }, { tier2PairedTxnIds: args.tier2PairedTxnIds, overlay: args.overlay ?? null });
+    // (B6) `spendRowOf` — a refund gives back exactly what the card's charges take off.
     const classified = movement.map(({ row, m }) => ({
       date: row.occurredOn,
-      row: { ...allowanceRowOf(row, m), categoryId: row.categoryId ?? null, tier2Paired: args.tier2PairedTxnIds.has(row.id) },
+      row: { ...spendRowOf(row, m), categoryId: row.categoryId ?? null, tier2Paired: args.tier2PairedTxnIds.has(row.id) },
     }));
     for (const o of openOccs) {
       const p = hookPeriodOf(o.cadence, o.occurrenceDate);

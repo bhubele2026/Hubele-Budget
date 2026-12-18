@@ -124,7 +124,6 @@ export function directionConflictOfTxn(
     description: txn.description,
     debtId: txn.debtId ?? null,
     isExternalCardPayment: txn.isExternalCardPayment,
-    reimbursable: txn.reimbursable,
     pfcDetailed: txn.pfcDetailed ?? null,
   };
   const { ctx, uncategorizedIds } = contextOf(categoriesById);
