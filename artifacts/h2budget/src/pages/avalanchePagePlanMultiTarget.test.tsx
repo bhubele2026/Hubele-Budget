@@ -71,6 +71,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
 // One shared stub, so a page picking up another recharts primitive does not
 // break four test files at once. See src/test-recharts-stub.tsx.
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -78,6 +85,9 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
@@ -131,41 +141,29 @@ beforeEach(() => {
   cleanup();
 });
 
-describe("Avalanche page — multi-target month (extra wipes 2+ debts)", () => {
-  it("'This month' pane names BOTH targets with the per-debt amount and a 'killed this month' note", () => {
+describe("Debt page — multi-target month (extra wipes 2+ debts)", () => {
+  it("'Pay this month' names BOTH targets", () => {
     renderPage();
-    const panel = screen.getByTestId("panel-this-month");
-    const text = panel.textContent ?? "";
-    // Multi-target headline copy mentions the count, not a single name.
-    expect(text).toMatch(/extra split across\s*2 debts/i);
-    // Per-target list contains both debts.
-    const list = within(panel).getByTestId("this-month-targets");
-    expect(within(list).getByTestId("this-month-target-amex")).toBeTruthy();
-    expect(within(list).getByTestId("this-month-target-chase")).toBeTruthy();
-    // Each row says "killed this month" because both die in month 1.
-    const amexRow = within(list).getByTestId("this-month-target-amex");
-    const chaseRow = within(list).getByTestId("this-month-target-chase");
-    expect(amexRow.textContent ?? "").toMatch(/killed this month/i);
-    expect(chaseRow.textContent ?? "").toMatch(/killed this month/i);
-    // Amex (the primary target, highest APR) is listed first.
-    expect(list.firstElementChild?.getAttribute("data-testid")).toBe(
-      "this-month-target-amex",
-    );
+    const debt = screen.getByTestId("pay-friday-debt").textContent ?? "";
+    expect(debt).toContain("Amex Delta");
+    expect(debt).toContain("Chase Visa");
+    // Amex (the primary target, highest APR) is named first.
+    expect(debt.indexOf("Amex Delta")).toBeLessThan(debt.indexOf("Chase Visa"));
   });
 
-  it("the Debts table shows a 'Target' pill on EVERY debt receiving extra this month", () => {
+  it("the table marks 'Now' on EVERY debt receiving extra this month", () => {
     renderPage();
     const amexRow = screen.getByTestId("row-debt-amex");
     const chaseRow = screen.getByTestId("row-debt-chase");
-    expect(within(amexRow).getByText("Target")).toBeTruthy();
-    expect(within(chaseRow).getByText("Target")).toBeTruthy();
+    expect(within(amexRow).getByText("Now")).toBeTruthy();
+    expect(within(chaseRow).getByText("Now")).toBeTruthy();
   });
 
   it("renders one Pay button per target in the multi-target case", () => {
     renderPage();
-    const buttons = screen.getByTestId("this-month-pay-buttons");
-    expect(within(buttons).getByTestId("btn-pay-target-amex")).toBeTruthy();
-    expect(within(buttons).getByTestId("btn-pay-target-chase")).toBeTruthy();
+    const card = screen.getByTestId("pay-friday-card");
+    expect(within(card).getByTestId("btn-pay-target-amex")).toBeTruthy();
+    expect(within(card).getByTestId("btn-pay-target-chase")).toBeTruthy();
     // The single-target button should NOT be present in the multi case.
     expect(screen.queryByTestId("btn-pay-target")).toBeNull();
   });

@@ -55,6 +55,7 @@ function week(over: Partial<AvalancheWeeklyWeek> & { date: string; paid: number 
     nextTarget: CARD_A,
     targets: over.paid > 0 ? [{ ...CARD_A, amount: over.paid, paidOff: false }] : [],
     paidOff: [],
+    owedAfter: 5000,
     ...over,
   };
 }
@@ -72,6 +73,7 @@ const plan = (over: Partial<AvalancheWeeklyPlan> = {}): AvalancheWeeklyPlan => (
   debtFreeDate: "2027-08-06",
   curveThrough: "2027-10-01",
   ranOutOfTime: false,
+  totalInterest: 1200,
   lastPaid: null,
   ...over,
 });

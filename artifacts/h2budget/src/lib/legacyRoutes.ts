@@ -92,7 +92,7 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   { from: "/reports", to: "/budget", stage: 12, live: false },
   // The payoff plan IS the /debt page until Stage 6, so this one is live now.
   { from: "/avalanche", to: "/debt", stage: 1, live: true },
-  { from: "/debts", to: "/debt", stage: 6, live: false },
+  { from: "/debts", to: "/debt", stage: 6, live: true },
   { from: "/reports/debt", to: "/debt", stage: 12, live: false },
   { from: "/forecast/overview", to: "/forecast", stage: 7, live: false },
   { from: "/next/forecast", to: "/forecast", stage: 7, live: false },

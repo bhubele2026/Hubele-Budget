@@ -60,14 +60,16 @@ import {
   btnSm,
   btnLink,
   btnLinkDanger,
+  btnSecondary,
   errorBanner,
   input,
   fieldLabel,
-  Field,
-  Help,
   emptyNote,
+  BigNumber,
+  Card,
+  Chip,
 } from "@/ui";
-import { PageGrid, PageHeader, Panel } from "@/components/next";
+import { useListLearnedRules, getListLearnedRulesQueryKey } from "@workspace/api-client-react/features";
 /**
  * The "this is what will happen" panel above Add / below an edit row. Quiet
  * platinum, NOT the alarm orange it used to wear: a preview of an action the
@@ -163,7 +165,7 @@ function rememberDismissedFocusBatch(ids: readonly string[]): void {
   }
 }
 
-// Task #336 — persist which category cards the user has collapsed on
+// Stage 8: this now holds the categories the user has OPENED (all start closed). Originally: persist which cards were collapsed on
 // the Mapping Rules page so the per-category grouping (Task #282) can
 // scale as a user accumulates categories. The collapsed state is keyed
 // by category id (or the literal "__uncategorized__" sentinel used by
@@ -171,7 +173,7 @@ function rememberDismissedFocusBatch(ids: readonly string[]): void {
 // longer exists is harmless — it just means re-creating that category
 // later restores its previously-collapsed state.
 const COLLAPSED_CATEGORIES_STORAGE_KEY =
-  "h2budget:mappingRules:collapsedCategories";
+  "h2budget:mappingRules:openCategories";
 
 function loadCollapsedCategories(): Set<string> {
   if (typeof window === "undefined") return new Set();
@@ -216,6 +218,10 @@ const ruleCollisionDetection: CollisionDetection = (args) => {
 
 export default function MappingRulesPage() {
   const { data: rules, isLoading: rulesLoading, isError: rulesFailed, refetch: refetchRules } = useListMappingRules();
+  // The learned count comes from the list the Learned card already reads (same key, one fetch).
+  const { data: learnedRules } = useListLearnedRules({
+    query: { queryKey: getListLearnedRulesQueryKey(), staleTime: 5 * 60_000, gcTime: 30 * 60_000 },
+  });
   const { data: allCategories, isLoading: catsLoading } = useListCategories();
   // (#474) Hide `excludeFromBudget` categories (today: just "Uncategorized")
   // from every mapping-rules surface — assign-to dropdowns, bulk change
@@ -486,14 +492,15 @@ export default function MappingRulesPage() {
   // Task #336 — collapsed-per-category state, hydrated from
   // localStorage so the user's choices survive reloads. We persist on
   // every change via the effect below.
-  const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
+  const [openCategories, setOpenCategories] = useState<Set<string>>(
     () => loadCollapsedCategories(),
   );
   useEffect(() => {
-    saveCollapsedCategories(collapsedCategories);
-  }, [collapsedCategories]);
+    saveCollapsedCategories(openCategories);
+  }, [openCategories]);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const toggleCategoryCollapsed = (key: string) =>
-    setCollapsedCategories((prev) => {
+    setOpenCategories((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -1602,10 +1609,11 @@ export default function MappingRulesPage() {
         rules: groupRules,
       };
     });
+    // Stage 8: ranked, most rules first (the bar rows), ties by name; Uncategorized last.
     entries.sort((a, b) => {
       if (a.key === "__uncategorized__") return 1;
       if (b.key === "__uncategorized__") return -1;
-      return a.name.localeCompare(b.name);
+      return b.rules.length - a.rules.length || a.name.localeCompare(b.name);
     });
     return entries;
   }, [filtered, catById]);
@@ -1642,7 +1650,7 @@ export default function MappingRulesPage() {
       const groupHasFocusTarget =
         !!focusId && group.rules.some((r) => r.id === focusId);
       const isCollapsed =
-        collapsedCategories.has(group.key) &&
+        !openCategories.has(group.key) &&
         !filterActive &&
         !groupHasFocusTarget;
       if (!isCollapsed) out.push(...group.rules);
@@ -1650,7 +1658,7 @@ export default function MappingRulesPage() {
     return out;
   }, [
     cardGroups,
-    collapsedCategories,
+    openCategories,
     searchQuery,
     focusFilterActive,
     focusId,
@@ -1740,11 +1748,6 @@ export default function MappingRulesPage() {
     !!searchQuery || focusFilterActive || reorderRules.isPending;
   const sortableIds = sorted.map((r) => r.id);
 
-  // Every card the filter leaves — collapsed or not — for the Collapse all /
-  // Expand all button. Hidden-by-filter cards keep their own setting.
-  const allCardsCollapsed = cardGroups.every((g) =>
-    collapsedCategories.has(g.key),
-  );
 
   // ⭐ C7 — THE COMPOSITION ("H2 evolved"). Two panels on top (Add a rule
   // span-8, Test a description span-4), the focus pill and search across the
@@ -1768,78 +1771,79 @@ export default function MappingRulesPage() {
   //     (no hover lift); its inner grid is viewport-responsive, not a container
   //     query, because `container-type` applies layout containment too.
   //   - Rows keep dnd-kit's inline transform and never take `press`.
+  // Stage 8: how many categories the ranked list shows before "Show all". A search, the focus filter, an opened
+  // category and the ?focus target always show.
+  const CATEGORY_LIMIT = 8;
+  const filterActiveNow = !!searchQuery || focusFilterActive;
+  const shownGroups =
+    showAllCategories || filterActiveNow
+      ? cardGroups
+      : cardGroups.filter(
+          (g, i) =>
+            i < CATEGORY_LIMIT ||
+            openCategories.has(g.key) ||
+            (!!focusId && g.rules.some((r) => r.id === focusId)),
+        );
+  const topCount = cardGroups.reduce((m, g) => Math.max(m, g.rules.length), 0);
+  const learnedCount = learnedRules?.length ?? 0;
+
   return (
     <div className="space-y-4" data-testid="page-mapping-rules">
-      <PageHeader
-        title="Mapping rules"
-        help={
-          <Help>
-            A rule categorizes a transaction from its description. When more than
-            one matches, the highest priority wins. Categorizing a transaction by
-            hand teaches H2 the merchant, so its next charges are filed the same
-            way.
-          </Help>
-        }
-      />
-
-      <PageGrid>
-        <Panel
-          title="Add a rule"
-          span={8}
-          variant="static"
-          data-testid="panel-add-rule"
-        >
-          <div className="grid gap-x-3 md:grid-cols-[1fr_2fr_1fr_auto] md:items-start">
-            <Field label="If description">
-              <Select value={matchType} onValueChange={setMatchType}>
-                <SelectTrigger className={input} aria-label="If description match type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="contains">Contains</SelectItem>
-                  <SelectItem value="exact">Equals exactly</SelectItem>
-                  <SelectItem value="starts_with">Starts with</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field label="Text pattern">
-              <input
-                className={`${input} font-mono`}
-                placeholder="STARBUCKS"
-                value={pattern}
-                onChange={(e) => setPattern(e.target.value)}
-                data-testid="input-add-pattern"
-                aria-label="Text pattern"
-              />
-            </Field>
-            <Field label="Assign to">
-              <Select value={categoryId} onValueChange={setCategoryId}>
-                {/* ⚠️ Placeholder text is load-bearing: the drag/preview e2e
-                    specs locate this trigger with
-                    `.filter({ hasText: "Select Category" })`. */}
-                <SelectTrigger className={input} aria-label="Assign to category">
-                  <SelectValue placeholder="Select Category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories?.map((cat) => (
-                    <SelectItem key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+      {/* The thin row names the page on screen; this keeps the page's name for screen readers and the e2e specs. */}
+      <h1 className="sr-only">Mapping rules</h1>
+      <Card data-testid="panel-add-rule">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="flex items-baseline gap-6" data-testid="rules-counts">
+            <BigNumber size="medium" value={<span data-testid="rules-count">{rules?.length ?? 0}</span>} unit="rules" />
+            <BigNumber size="medium" value={<span data-testid="learned-count">{learnedCount}</span>} unit="learned" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={matchType} onValueChange={setMatchType}>
+              <SelectTrigger className={`${input} h-9 w-[7.5rem] py-0`} aria-label="If description match type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="contains">Contains</SelectItem>
+                <SelectItem value="exact">Equals</SelectItem>
+                <SelectItem value="starts_with">Starts with</SelectItem>
+              </SelectContent>
+            </Select>
+            <input
+              className={`${input} h-9 w-44 py-0 font-mono md:w-52`}
+              placeholder="STARBUCKS"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value)}
+              data-testid="input-add-pattern"
+              aria-label="Text pattern"
+            />
+            <span aria-hidden className="text-secondary-ink">
+              →
+            </span>
+            <Select value={categoryId} onValueChange={setCategoryId}>
+              {/* ⚠️ Placeholder text is load-bearing: the drag/preview e2e specs locate this trigger with
+                  `.filter({ hasText: "Select Category" })`. */}
+              <SelectTrigger className={`${input} h-9 w-48 py-0`} aria-label="Assign to category">
+                <SelectValue placeholder="Select Category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories?.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <button
               type="button"
-              className={`${btn} mb-3 w-full md:mt-[1.375rem] md:w-auto`}
+              className={`${btn} h-9`}
               onClick={handleAddRule}
               disabled={!pattern || !categoryId || createRule.isPending}
               data-testid="btn-add-rule"
             >
-              <Plus className="mr-1 inline h-4 w-4 align-[-3px]" />
-              Add
+              Add rule
             </button>
           </div>
+        </div>
           {/*
             * Task #220 / Task #243 — preview banner for the unsaved
             * Add-form rule. Two variants:
@@ -1857,7 +1861,7 @@ export default function MappingRulesPage() {
             addPreview.matchType === matchType &&
             addPreview.candidateCount > 0 && (
               <div
-                className={`mt-1 ${previewPanel}`}
+                className={`mt-3 ${previewPanel}`}
                 data-testid="rule-add-preview"
               >
                 {categoryId ? (
@@ -1916,89 +1920,74 @@ export default function MappingRulesPage() {
                 </button>
               </div>
             )}
-        </Panel>
+      </Card>
 
-        <Panel
-          title="Test a description"
-          span={4}
-          variant="static"
-          data-testid="panel-test-description"
-          actions={
-            <Help>
-              Runs the rules against a description without saving anything, so
-              you can see which one would win.
-            </Help>
-          }
-        >
-          <div className="flex items-center gap-2">
-            <input
-              className={`${input} min-w-0 flex-1 font-mono`}
-              placeholder="AMAZON FRESH 4732 SEATTLE WA"
-              value={testInput}
-              onChange={(e) => setTestInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleRunTest();
-              }}
-              data-testid="input-test-description"
-              aria-label="Test a description"
-            />
-            <button
-              type="button"
-              className={`${btn} shrink-0`}
-              onClick={handleRunTest}
-              disabled={!testInput.trim() || testRules.isPending}
-              data-testid="btn-run-test"
-            >
-              Test
-            </button>
-            {testRules.data && (
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="space-y-4">
+          {/* What H2 learned from hand filing: the merchant, its category, Forget. */}
+          <LearnedRulesPanel
+            categories={categories}
+            allCategories={allCategories ?? []}
+          />
+
+          <Card title="Test" data-testid="panel-test-description">
+            <div className="flex items-center gap-2">
+              <input
+                className={`${input} min-w-0 flex-1 font-mono`}
+                placeholder="AMAZON FRESH 4732 SEATTLE WA"
+                value={testInput}
+                onChange={(e) => setTestInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleRunTest();
+                }}
+                data-testid="input-test-description"
+                aria-label="Test a description"
+              />
               <button
                 type="button"
-                className={`${btnLink} shrink-0`}
-                onClick={() => {
-                  testRules.reset();
-                  setTestInput("");
-                }}
-                data-testid="btn-clear-test"
+                className={btnSecondary}
+                onClick={handleRunTest}
+                disabled={!testInput.trim() || testRules.isPending}
+                data-testid="btn-run-test"
               >
-                Clear
+                Test
               </button>
-            )}
-          </div>
-          {testRules.data && (
-            <div
-              className="mt-3 text-body text-neutral-600"
-              data-testid="test-result"
-            >
-              {testRules.data.matches.length === 0 ? (
-                <p className="text-neutral-400">No rule matches this.</p>
-              ) : (
-                <p>
-                  <span className="fig font-semibold text-foreground">
-                    {testRules.data.matches.length}
-                  </span>{" "}
-                  matching {testRules.data.matches.length === 1 ? "rule" : "rules"}.{" "}
-                  {testRules.data.winningCategoryId ? (
-                    <>
-                      Winner:{" "}
-                      <span className="font-medium text-foreground">
-                        {catById.get(testRules.data.winningCategoryId)?.name ??
-                          "(unknown category)"}
-                      </span>
-                      .
-                    </>
-                  ) : (
-                    <span className="text-neutral-400">
-                      No matching rule has a category set.
-                    </span>
-                  )}
-                </p>
+              {testRules.data && (
+                <button
+                  type="button"
+                  className={`${btnLink} shrink-0`}
+                  onClick={() => {
+                    testRules.reset();
+                    setTestInput("");
+                  }}
+                  data-testid="btn-clear-test"
+                >
+                  Clear
+                </button>
               )}
             </div>
-          )}
-        </Panel>
+            {testRules.data && (
+              <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="test-result">
+                {testRules.data.matches.length === 0 || !testRules.data.winningCategoryId ? (
+                  <span className="text-body text-secondary-ink">No match</span>
+                ) : (
+                  <>
+                    <Chip tone="good">
+                      {catById.get(testRules.data.winningCategoryId)?.name ?? "(unknown category)"}
+                    </Chip>
+                    {testRules.data.matches.length > 1 ? (
+                      <span className="fig text-micro text-secondary-ink">
+                        {testRules.data.matches.length} rules match
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            )}
+          </Card>
+        </div>
 
-        <div className="span-12 space-y-3" data-testid="rules-filter-row">
+        <div className="space-y-3" data-testid="rules-filter-row">
           {showFocusPill && (
             <div className={previewPanel} data-testid="focus-pill">
               <span className="flex-1">
@@ -2031,102 +2020,52 @@ export default function MappingRulesPage() {
             </div>
           )}
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-            <input
-              className={`${input} pl-9`}
-              placeholder="Search by pattern, category, or match type"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              data-testid="input-search-rules"
-              aria-label="Search rules by pattern, category, or match type"
-            />
-            {searchQuery && (
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 fig text-micro text-neutral-500">
-                {filtered.length} result{filtered.length === 1 ? "" : "s"}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {sorted.length === 0 ? (
-          <Panel
-            title="Rules by category"
-            span={12}
-            variant={["static", "flush"]}
-            data-testid="panel-rules"
-          >
-            {rulesFailed && !rules ? (
-              <div role="alert" className={errorBanner} data-testid="rules-load-failed">
-                Couldn't load your rules.{" "}
-                <button type="button" className={btnLink} onClick={() => void refetchRules()}>
-                  Try again
-                </button>
-              </div>
-            ) : (
-              <p className={emptyNote}>
-                No rules yet. Categorizing a transaction creates one.
-              </p>
-            )}
-          </Panel>
-        ) : (
-          <Panel
-            title="Rules by category"
-            span={12}
-            variant={["sticky-safe", "static", "flush"]}
-            data-testid="panel-rules"
-            actions={
-              <>
-                {cardGroups.length > 0 && (
-                  <button
-                    type="button"
-                    className={btnLink}
-                    onClick={() => {
-                      // If every visible group is collapsed, treat
-                      // the button as Expand all; otherwise Collapse
-                      // all visible groups. We never touch state for
-                      // groups that aren't currently in cardGroups so
-                      // hidden-by-filter cards keep their setting.
-                      setCollapsedCategories((prev) => {
-                        const next = new Set(prev);
-                        if (allCardsCollapsed) {
-                          for (const g of cardGroups) next.delete(g.key);
-                        } else {
-                          for (const g of cardGroups) next.add(g.key);
-                        }
-                        return next;
-                      });
-                    }}
-                    data-testid="rule-collapse-all"
-                  >
-                    {allCardsCollapsed ? "Expand all" : "Collapse all"}
+          {sorted.length === 0 ? (
+            <Card title="By category" data-testid="panel-rules">
+              {rulesFailed && !rules ? (
+                <div role="alert" className={errorBanner} data-testid="rules-load-failed">
+                  Couldn't load your rules.{" "}
+                  <button type="button" className={btnLink} onClick={() => void refetchRules()}>
+                    Try again
                   </button>
-                )}
-                <span
-                  className="fig text-micro text-neutral-500"
-                  data-testid="rule-count"
-                >
-                  {sorted.length} total{" "}
-                  {searchQuery || focusFilterActive
-                    ? `· ${filtered.length} shown`
-                    : ""}
+                </div>
+              ) : (
+                <p className={emptyNote}>No rules yet.</p>
+              )}
+            </Card>
+          ) : (
+            <Card
+              title="By category"
+              aside={
+                <span className="relative block w-44 md:w-52">
+                  <input
+                    className={`${input} h-9 py-0 font-sans text-body`}
+                    placeholder="Search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    data-testid="input-search-rules"
+                    aria-label="Search rules by pattern, category, or match type"
+                  />
                 </span>
-              </>
-            }
-          >
-            {/* Task #282 — one DndContext + one SortableContext wrap the
-                bulk bar, the drop strip and every category card, so
-                drag-to-reorder (within a card) and drag-to-reassign (onto
-                a strip chip) both work. */}
-            <DndContext
-              sensors={sensors}
-              collisionDetection={ruleCollisionDetection}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragCancel={handleDragCancel}
+              }
+              data-testid="panel-rules"
+              className="overflow-visible"
             >
+              <span className="sr-only" data-testid="rule-count">
+                {sorted.length} total {searchQuery || focusFilterActive ? `· ${filtered.length} shown` : ""}
+              </span>
+              {/* Task #282 — one DndContext + one SortableContext wrap the bulk bar, the drop strip and every
+                  category, so drag-to-reorder (within a category) and drag-to-reassign (onto a strip chip) both work. */}
+              <DndContext
+                sensors={sensors}
+                collisionDetection={ruleCollisionDetection}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+                onDragCancel={handleDragCancel}
+              >
+                {selected.size > 0 && (
               <div
-                className="flex flex-wrap items-center gap-2.5 border-b border-brand-line bg-platinum-2 px-4 py-2"
+                className="mb-2 flex flex-wrap items-center gap-2.5 rounded-control bg-chip-bg px-3 py-2"
                 data-testid="rule-bulk-bar"
               >
                 <Checkbox
@@ -2197,9 +2136,10 @@ export default function MappingRulesPage() {
                   </>
                 )}
               </div>
-              {(categories?.length ?? 0) > 0 && (
+                )}
+                {activeDragId && (categories?.length ?? 0) > 0 && (
                 <div
-                  className={`border-b border-brand-line px-4 py-3 transition-colors ${
+                  className={`mb-2 rounded-control px-1 py-2 transition-colors ${
                     activeDragId ? "bg-platinum-3" : ""
                   }`}
                   data-testid="category-drop-strip"
@@ -2224,94 +2164,75 @@ export default function MappingRulesPage() {
                 </div>
               )}
 
-              <SortableContext
-                items={sortableIds}
-                strategy={verticalListSortingStrategy}
-              >
-                {filtered.length === 0 ? (
-                  <p className={emptyNote}>No rules match your search.</p>
-                ) : (
-                  // A viewport breakpoint, not a container query (see the
-                  // composition note above): this panel is always the full
-                  // content width, so from xl two cards of 600–760 px. Not
-                  // three: inside the 1,600 px column a third card is ~500 px
-                  // and a rule row then cuts its category to a few letters
-                  // (measured headless at 1,920 px).
-                  <div
-                    className="grid items-start gap-2 bg-platinum-1 p-2 sm:gap-3 sm:p-3 xl:grid-cols-2"
-                    data-testid="rule-category-cards"
-                  >
-                    {cardGroups.map((group) => {
-                      // Search and the focus-pill "Show only these" toggle
-                      // already prune the rule list; if a card survives that
-                      // filter the user wants to see its rules, so we ignore
-                      // the persisted collapsed state while a filter is
-                      // active. We also force-expand the card containing the
-                      // current ?focus deep-link target so the auto-scroll
-                      // lands on a visible row.
-                      const groupHasFocusTarget =
-                        !!focusId && group.rules.some((r) => r.id === focusId);
-                      const filterActive =
-                        !!searchQuery || focusFilterActive;
-                      const isCollapsed =
-                        collapsedCategories.has(group.key) &&
-                        !filterActive &&
-                        !groupHasFocusTarget;
-                      return (
-                        <section
-                          key={group.key}
-                          className="overflow-hidden rounded-control bg-white ring-1 ring-brand-line"
-                          data-testid={`rule-category-card-${group.key}`}
-                          data-collapsed={isCollapsed ? "true" : undefined}
-                        >
+                <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+                  {filtered.length === 0 ? (
+                    <p className={emptyNote}>No rules match your search.</p>
+                  ) : (
+                    <div data-testid="rule-category-cards">
+                      {shownGroups.map((group) => {
+                        // Search and the focus filter already prune the list; a category that survives shows its
+                        // rules. The ?focus deep-link target's category is forced open so the scroll lands on a row.
+                        const groupHasFocusTarget = !!focusId && group.rules.some((r) => r.id === focusId);
+                        const isCollapsed = !openCategories.has(group.key) && !filterActiveNow && !groupHasFocusTarget;
+                        const pct = topCount > 0 ? Math.max(2, (group.rules.length / topCount) * 100) : 0;
+                        const header = (
                           <button
                             type="button"
                             onClick={() => toggleCategoryCollapsed(group.key)}
-                            className={`press flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-platinum-2 ${
-                              isCollapsed ? "" : "border-b border-brand-line"
-                            }`}
+                            className="press grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-4 py-1.5 text-left text-body"
                             aria-expanded={!isCollapsed}
-                            aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${group.name}`}
+                            aria-label={`${isCollapsed ? "Open" : "Close"} ${group.name}`}
                             data-testid={`rule-category-card-toggle-${group.key}`}
                           >
-                            {isCollapsed ? (
-                              <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
-                            ) : (
-                              <ChevronDown className="h-4 w-4 shrink-0 text-neutral-400" />
-                            )}
                             <span
-                              className="min-w-0 truncate text-body font-semibold text-foreground"
+                              className={`truncate text-foreground ${isCollapsed ? "" : "font-semibold"}`}
                               data-testid={`rule-category-card-name-${group.key}`}
                             >
                               {group.name}
                             </span>
+                            <span className="h-2.5 rounded-full" aria-hidden>
+                              <span className="block h-full rounded-full bg-brand-fill" style={{ width: `${pct}%` }} />
+                            </span>
                             <span
-                              className="chip gray ml-auto shrink-0"
+                              className="fig min-w-[2rem] text-right font-semibold text-foreground"
                               data-testid={`rule-category-card-count-${group.key}`}
                             >
-                              {group.rules.length} rule
-                              {group.rules.length === 1 ? "" : "s"}
+                              {group.rules.length}
                             </span>
                           </button>
-                          {!isCollapsed && (
-                            // Fixed-height scroll box per spec — keeps very
-                            // large categories from dominating the page while
-                            // still allowing the user to scan + edit any rule.
-                            <div
-                              className="max-h-80 divide-y divide-brand-line/70 overflow-y-auto"
-                              data-testid={`rule-category-card-list-${group.key}`}
-                            >
-                              {group.rules.map((rule, idxInGroup) => {
-                                const isFirst = idxInGroup === 0;
-                                const isLast = idxInGroup === group.rules.length - 1;
-                                const cat = rule.categoryId
-                                  ? catById.get(rule.categoryId) ?? null
-                                  : null;
-                                const isMatched = matchedIds.has(rule.id);
-                                const isWinner = winningId === rule.id;
-                                const reorderDisabled =
-                                  reorderRules.isPending || !!searchQuery;
-                                if (editingId === rule.id) {
+                        );
+                        return (
+                          <section
+                            key={group.key}
+                            className={
+                              isCollapsed
+                                ? "px-2"
+                                : "my-1.5 rounded-control p-2 ring-2 ring-brand-navy"
+                            }
+                            data-testid={`rule-category-card-${group.key}`}
+                            data-collapsed={isCollapsed ? "true" : undefined}
+                          >
+                            {header}
+                            {!isCollapsed && (
+                              <div
+                                className="mt-1 max-h-96 overflow-y-auto"
+                                data-testid={`rule-category-card-list-${group.key}`}
+                              >
+                                <div className="hidden grid-cols-[7.5rem_4rem_minmax(0,1fr)_auto] gap-x-3 border-b border-brand-line px-2 pb-1.5 text-micro font-semibold uppercase tracking-label text-secondary-ink sm:grid">
+                                  <span>#</span>
+                                  <span>If it</span>
+                                  <span>Text</span>
+                                  <span />
+                                </div>
+                                <div className="divide-y divide-brand-line">
+                                  {group.rules.map((rule, idxInGroup) => {
+                                    const isFirst = idxInGroup === 0;
+                                    const isLast = idxInGroup === group.rules.length - 1;
+                                    const cat = rule.categoryId ? catById.get(rule.categoryId) ?? null : null;
+                                    const isMatched = matchedIds.has(rule.id);
+                                    const isWinner = winningId === rule.id;
+                                    const reorderDisabled = reorderRules.isPending || !!searchQuery;
+                                    if (editingId === rule.id) {
                                   return (
                                     <div
                                       key={rule.id}
@@ -2475,45 +2396,46 @@ export default function MappingRulesPage() {
                                     </div>
                                   );
                                 }
-                                const isFocused = focusIdSet.has(rule.id);
-                                const isScrollTarget = rule.id === focusId;
-                                return (
-                                  <SortableRuleRow
-                                    key={rule.id}
-                                    rule={rule}
-                                    category={cat}
-                                    isFirst={isFirst}
-                                    isLast={isLast}
-                                    isMatched={isMatched}
-                                    isWinner={isWinner}
-                                    reorderDisabled={reorderDisabled}
-                                    dragDisabled={dragDisabled}
-                                    isFocused={isFocused}
-                                    isHighlighted={highlightedIds.has(rule.id)}
-                                    setFocusRef={
-                                      isScrollTarget
-                                        ? (el) => {
-                                            focusRowRef.current = el;
-                                          }
-                                        : null
-                                    }
-                                    isSelected={selected.has(rule.id)}
-                                    onToggleSelected={toggleSelected}
-                                    onMove={moveRule}
-                                    onStartEdit={startEdit}
-                                    onDelete={handleDeleteRule}
-                                    categoryName={categoryNameOf}
-                                  />
-                                );
-                              })}
-                            </div>
-                          )}
-                        </section>
-                      );
-                    })}
-                  </div>
-                )}
-              </SortableContext>
+                                    const isFocused = focusIdSet.has(rule.id);
+                                    const isScrollTarget = rule.id === focusId;
+                                    return (
+                                      <SortableRuleRow
+                                        key={rule.id}
+                                        rule={rule}
+                                        category={cat}
+                                        isFirst={isFirst}
+                                        isLast={isLast}
+                                        isMatched={isMatched}
+                                        isWinner={isWinner}
+                                        reorderDisabled={reorderDisabled}
+                                        dragDisabled={dragDisabled}
+                                        isFocused={isFocused}
+                                        isHighlighted={highlightedIds.has(rule.id)}
+                                        setFocusRef={
+                                          isScrollTarget
+                                            ? (el) => {
+                                                focusRowRef.current = el;
+                                              }
+                                            : null
+                                        }
+                                        isSelected={selected.has(rule.id)}
+                                        onToggleSelected={toggleSelected}
+                                        onMove={moveRule}
+                                        onStartEdit={startEdit}
+                                        onDelete={handleDeleteRule}
+                                        categoryName={categoryNameOf}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
+                  )}
+                </SortableContext>
               <DragOverlay>
                 {activeDragRule ? (
                   <div
@@ -2530,16 +2452,27 @@ export default function MappingRulesPage() {
                   </div>
                 ) : null}
               </DragOverlay>
-            </DndContext>
-          </Panel>
-        )}
+              </DndContext>
 
-        {/* F2 — what H2 learned from hand filing, beside the pattern rules. */}
-        <LearnedRulesPanel
-          categories={categories}
-          allCategories={allCategories ?? []}
-        />
-      </PageGrid>
+              {!filterActiveNow && cardGroups.length > CATEGORY_LIMIT && (
+                <div className="mt-3 flex items-center justify-between border-t border-brand-line pt-3 text-micro text-secondary-ink">
+                  <span className="fig" data-testid="rule-categories-shown">
+                    {shownGroups.length} of {cardGroups.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="press text-label font-semibold text-foreground"
+                    onClick={() => setShowAllCategories((v) => !v)}
+                    data-testid="rule-show-all"
+                  >
+                    {showAllCategories ? "Show fewer" : "Show all"}
+                  </button>
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+      </div>
       {previewDialog}
 
       <RuleMatchesPreviewDialog

@@ -121,6 +121,8 @@ export type WeeklyPlanWeek = {
   targets: WeeklyPlanTarget[];
   /** Debts paid off since the previous payment day, through this one (by this payment or by a minimum). */
   paidOff: WeeklyPlanPayoff[];
+  /** Everything still owed across all debts after that day's payment (interest and minimums to that day included). */
+  owedAfter: number;
 };
 
 export type WeeklyPlan = {
@@ -135,6 +137,8 @@ export type WeeklyPlan = {
   /** The last payment day priced from the curve; null when none is. */
   curveThrough: string | null;
   ranOutOfTime: boolean;
+  /** The interest the plan accrues on due days, from today to the end of the plan. */
+  totalInterest: number;
 };
 
 /** `amount × 12 ÷ 52`, to the cent. */
@@ -207,6 +211,7 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
   const weeks: WeeklyPlanWeek[] = [];
   let pendingPayoffs: WeeklyPlanPayoff[] = [];
   let curveThrough: string | null = null;
+  let totalInterest = 0;
 
   const markPaidOff = (d: Work, day: string) => {
     if (d.paidOffOn) return;
@@ -231,7 +236,9 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     // 1. Due days: a month's interest, then the minimum.
     for (const d of work) {
       if (d.left <= CENTS || !isDueDay(d.dueDay, day)) continue;
-      d.left = round2(d.left + round2(d.left * (d.apr / 12)));
+      const accrued = round2(d.left * (d.apr / 12));
+      totalInterest = round2(totalInterest + accrued);
+      d.left = round2(d.left + accrued);
       d.left = round2(d.left - Math.min(d.minPayment, d.left));
       if (d.left <= CENTS) markPaidOff(d, day);
     }
@@ -289,6 +296,7 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
       nextTarget,
       targets,
       paidOff: pendingPayoffs,
+      owedAfter: round2(work.reduce((s, d) => s + d.left, 0)),
     });
     pendingPayoffs = [];
   }
@@ -302,6 +310,7 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     debtFreeDate: done && payoffs.length > 0 ? payoffs[payoffs.length - 1]!.date : null,
     curveThrough,
     ranOutOfTime: !done,
+    totalInterest,
   };
 }
 

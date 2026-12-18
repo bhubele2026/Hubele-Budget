@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // Task #244 — the focus pill on Mapping Rules used to be component-state
 // only, so a reload (or a second click on the post-sync toast's "View"
@@ -127,6 +128,7 @@ import MappingRulesPage from "./mapping-rules";
 const STORAGE_KEY = "h2budget:mappingRules:dismissedFocusBatches";
 
 function renderPage() {
+  openAllRuleCategories(rulesState);
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },

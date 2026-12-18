@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // (C7) Mapping rules on the "H2 evolved" grid. Two things are pinned here:
 //
@@ -148,6 +149,7 @@ vi.mock("@/components/page-skeleton", () => ({
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories((rulesState ?? []));
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 } },
   });
@@ -178,48 +180,39 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("(C7) Mapping rules — composition", () => {
-  it("lays the page out as Add (8) + Test (4), the filter row, the rules panel and the learned panel, on one grid", () => {
+  it("lays the page out as the counts and Add card, then Learned + Test beside the rules by category", () => {
     renderPage();
-    const grid = screen.getByTestId("panel-add-rule").parentElement!;
-    expect(grid.className).toContain("grid-12");
-    const order = Array.from(grid.children).map(
-      (el) => (el as HTMLElement).dataset.testid,
-    );
-    expect(order).toEqual([
-      "panel-add-rule",
-      "panel-test-description",
-      "rules-filter-row",
-      "panel-rules",
-      "learned-rules-panel",
-    ]);
-    expect(screen.getByTestId("panel-add-rule").className).toContain("span-8");
-    expect(screen.getByTestId("panel-test-description").className).toContain("span-4");
-    expect(screen.getByTestId("rules-filter-row").className).toContain("span-12");
-    expect(screen.getByTestId("panel-rules").className).toContain("span-12");
-    expect(screen.getByTestId("learned-rules-panel").className).toContain("span-12");
+    expect(screen.getByTestId("rules-count").textContent).toBe("5");
+    expect(screen.getByTestId("learned-count").textContent).toBe("0");
+    const add = screen.getByTestId("panel-add-rule");
+    const learned = screen.getByTestId("learned-rules-panel");
+    const test = screen.getByTestId("panel-test-description");
+    const rules = screen.getByTestId("panel-rules");
+    // Learned and Test share the left column; the rules panel is the right one.
+    expect(learned.parentElement).toBe(test.parentElement);
+    expect(learned.parentElement).not.toBe(rules.parentElement);
+    expect(add.parentElement).toBe(screen.getByTestId("page-mapping-rules"));
     // No panel here is a destination: none lifts on hover.
-    for (const id of ["panel-add-rule", "panel-test-description", "panel-rules", "learned-rules-panel"]) {
-      expect(screen.getByTestId(id).className).not.toContain("panel-link");
-    }
+    for (const el of [add, learned, test, rules]) expect(el.className).not.toContain("panel-link");
   });
 
-  it("keeps ONE DndContext around the bulk bar, the drop strip, every card and the DragOverlay", () => {
+  it("keeps ONE DndContext around the bulk bar, the drop strip, every category and the DragOverlay", () => {
     renderPage();
     const contexts = screen.getAllByTestId("dnd-context");
     expect(contexts).toHaveLength(1);
     const ctx = contexts[0]!;
-    expect(within(ctx).getByTestId("rule-bulk-bar")).toBeTruthy();
-    expect(within(ctx).getByTestId("category-drop-strip")).toBeTruthy();
+    expect(within(ctx).queryByTestId("rule-bulk-bar")).toBeNull(); // only once a rule is ticked
+    expect(within(ctx).queryByTestId("category-drop-strip")).toBeNull(); // only while a rule is dragged
     expect(within(ctx).getByTestId("rule-category-cards")).toBeTruthy();
     for (const key of ["cat-coffee", "cat-grocery", "__uncategorized__"]) {
       expect(within(ctx).getByTestId(`rule-category-card-${key}`)).toBeTruthy();
     }
     expect(within(ctx).getByTestId("drag-overlay-slot")).toBeTruthy();
-    // The context sits inside the rules panel, which clips without becoming a
-    // scroll container (sticky-safe) and never lifts (static).
-    const panel = screen.getByTestId("panel-rules");
-    expect(panel.contains(ctx)).toBe(true);
-    expect(panel.className).toContain("panel-sticky-safe");
+    act(() => dnd.props!.onDragStart({ active: { id: "a" } }));
+    expect(within(ctx).getByTestId("category-drop-strip")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("rule-select-b"));
+    expect(within(ctx).getByTestId("rule-bulk-bar")).toBeTruthy();
+    expect(screen.getByTestId("panel-rules").contains(ctx)).toBe(true);
   });
 
   it("puts no entrance animation, transform, filter or containment between the DragOverlay and the page root", () => {
@@ -237,14 +230,15 @@ describe("(C7) Mapping rules — composition", () => {
     expect(screen.getByTestId("rule-category-cards").className).not.toMatch(/@container/);
   });
 
-  it("has exactly one heading that names the page (the e2e specs wait on it in strict mode)", () => {
+  it("names the rules panel 'By category'; the page's own name is for screen readers only (the thin row shows it)", () => {
     renderPage();
+    expect(screen.getByRole("heading", { name: "By category" })).toBeTruthy();
     const named = screen.getAllByRole("heading", { name: /mapping rules/i });
     expect(named).toHaveLength(1);
-    expect(named[0]!.tagName).toBe("H1");
+    expect(named[0]!.className).toContain("sr-only");
   });
 
-  it("cards run A→Z with Uncategorized last; the strip hides excludeFromBudget categories (MR-01, MR-16)", () => {
+  it("categories run biggest first with Uncategorized last; the strip hides excludeFromBudget categories (MR-01, MR-16)", () => {
     renderPage();
     const cards = Array.from(screen.getByTestId("rule-category-cards").children).map(
       (el) => (el as HTMLElement).dataset.testid,
@@ -254,8 +248,10 @@ describe("(C7) Mapping rules — composition", () => {
       "rule-category-card-cat-grocery",
       "rule-category-card-__uncategorized__",
     ]);
+    act(() => dnd.props!.onDragStart({ active: { id: "a" } }));
     expect(screen.getByTestId("category-drop-cat-coffee")).toBeTruthy();
     expect(screen.queryByTestId("category-drop-cat-none")).toBeNull();
+    act(() => dnd.props!.onDragEnd({ active: { id: "a" }, over: null }));
     // Within a card the highest priority is first, and each row shows it (MR-24).
     const coffee = within(screen.getByTestId("rule-category-card-list-cat-coffee"));
     expect(coffee.getAllByTestId(/^rule-row-/).map((r) => r.dataset.testid)).toEqual([
@@ -279,8 +275,7 @@ describe("(C7) Mapping rules — composition", () => {
     renderPage();
     expect(within(screen.getByTestId("panel-rules")).getByText(/No rules yet/)).toBeTruthy();
     expect(screen.queryByTestId("dnd-context")).toBeNull();
-    // Search and the learned panel still render.
-    expect(screen.getByTestId("input-search-rules")).toBeTruthy();
+    // The learned panel still renders.
     expect(screen.getByTestId("learned-rules-panel")).toBeTruthy();
   });
 });
@@ -318,7 +313,7 @@ describe("(C7) Mapping rules — capabilities with no client test before", () =>
       winningCategoryId: "cat-coffee",
     };
     renderPage();
-    expect(screen.getByTestId("test-result").textContent).toBe("2 matching rules. Winner: Coffee.");
+    expect(screen.getByTestId("test-result").textContent).toBe("Coffee2 rules match");
     expect(within(screen.getByTestId("rule-row-a")).getByText("Winner")).toBeTruthy();
     expect(within(screen.getByTestId("rule-row-b")).getByText("Match")).toBeTruthy();
     expect(within(screen.getByTestId("rule-row-c")).queryByText(/Winner|Match/)).toBeNull();
@@ -402,25 +397,22 @@ describe("(C7) Mapping rules — capabilities with no client test before", () =>
     expect(screen.getByTestId("rule-row-b")).toBeTruthy();
   });
 
-  it("MR-17: collapsing a card persists; Collapse all / Expand all flips every card", () => {
+  it("MR-17: closing a category persists, and opening it again brings its rules back", () => {
     renderPage();
     fireEvent.click(screen.getByTestId("rule-category-card-toggle-cat-coffee"));
     expect(screen.getByTestId("rule-category-card-cat-coffee").dataset.collapsed).toBe("true");
     expect(screen.queryByTestId("rule-category-card-list-cat-coffee")).toBeNull();
     expect(
-      JSON.parse(window.localStorage.getItem("h2budget:mappingRules:collapsedCategories")!),
-    ).toEqual(["cat-coffee"]);
-    const all = screen.getByTestId("rule-collapse-all");
-    expect(all.textContent).toBe("Collapse all");
-    fireEvent.click(all);
-    expect(all.textContent).toBe("Expand all");
-    expect(screen.queryByTestId("rule-category-card-list-cat-grocery")).toBeNull();
-    fireEvent.click(all);
+      JSON.parse(window.localStorage.getItem("h2budget:mappingRules:openCategories")!).sort(),
+    ).toEqual(["__uncategorized__", "cat-grocery"]);
+    fireEvent.click(screen.getByTestId("rule-category-card-toggle-cat-coffee"));
     expect(screen.getByTestId("rule-category-card-list-cat-coffee")).toBeTruthy();
   });
 
-  it("MR-18 / MR-21: select all ticks every visible rule and Clear empties the selection", () => {
+  it("MR-18 / MR-21: ticking a rule opens the bulk bar; select all ticks every visible rule and Clear empties the selection", () => {
     renderPage();
+    expect(screen.queryByTestId("rule-bulk-bar")).toBeNull();
+    fireEvent.click(screen.getByTestId("rule-select-a"));
     fireEvent.click(screen.getByTestId("rule-select-all"));
     for (const id of ["a", "b", "c", "d", "u"]) {
       expect(screen.getByTestId(`rule-row-${id}`).dataset.selected).toBe("true");

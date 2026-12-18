@@ -209,7 +209,7 @@ const OLD_ROUTES: Row[] = [
   // The new route, and the one old route that already has its new home: the payoff plan IS /debt until Stage 6.
   { from: "/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
   { from: "/avalanche", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
-  { from: "/debts", lands: "/debts", page: "debts", lit: "Debt", tab: "/debt" },
+  { from: "/debts", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
   { from: "/reports/debt", lands: "/reports/debt", page: "reports-debt", lit: "Debt", tab: "/debt" },
   { from: "/reports/cashflow", lands: "/reports/cashflow", page: "reports-cashflow", lit: "Budget", tab: "/budget" },
   { from: "/reports/budget", lands: "/reports/budget", page: "reports-budget", lit: "Budget", tab: "/budget" },

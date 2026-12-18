@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "wouter";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   useListLearnedRules,
@@ -20,7 +19,7 @@ import {
   type PlaidItemDetail,
   type PlaidAccount,
 } from "@workspace/api-client-react";
-import { AccountChip, Panel } from "@/components/next";
+import { AccountChip } from "@/components/next";
 import {
   Select,
   SelectContent,
@@ -44,7 +43,7 @@ import {
 } from "@/lib/learnedRules";
 import { shortDate } from "@/lib/dates";
 import { fmtMoney } from "@/lib/money";
-import { Foot, btnLink, btnLinkDanger, btnSm, emptyNote, fieldLabel, input } from "@/ui";
+import { Card, btnLink, btnLinkDanger, btnSm, fieldLabel, input } from "@/ui";
 import { cn } from "@/lib/utils";
 
 /**
@@ -121,6 +120,7 @@ function LearnedRuleRow({
   const dryRun = useApplyLearnedRuleRetroactively({ mutation: { meta: OWN_INVALIDATION } });
   const apply = useApplyLearnedRuleRetroactively();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const busy = update.isPending || remove.isPending || dryRun.isPending || apply.isPending;
   const name = merchantName(rule.signature);
@@ -201,30 +201,73 @@ function LearnedRuleRow({
 
   return (
     <li
-      className="px-4 py-3"
+      className="py-2"
       data-testid={`learned-rule-${rule.id}`}
       data-disabled={rule.disabled ? "true" : undefined}
     >
-      <div className={ROW_GRID}>
-        <div className="min-w-0">
-          <p
-            className={cn(
-              "flex min-w-0 items-center gap-2 text-body font-medium",
-              rule.disabled ? "text-neutral-400" : "text-foreground",
-            )}
+      <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4rem] items-center gap-x-3">
+        <p
+          className={cn(
+            "flex min-w-0 items-center gap-2 text-body font-semibold",
+            rule.disabled ? "text-neutral-400" : "text-foreground",
+          )}
+        >
+          <button
+            type="button"
+            className="press min-w-0 truncate text-left font-semibold"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            data-testid={`learned-rule-name-${rule.id}`}
           >
-            <span className="truncate" data-testid={`learned-rule-name-${rule.id}`}>
-              {name}
+            {name}
+          </button>
+          {rule.disabled ? <span className="chip gray shrink-0">Off</span> : null}
+        </p>
+        <span className="truncate text-body text-secondary-ink" data-testid={`learned-rule-catname-${rule.id}`}>
+          {catName}
+        </span>
+        <span className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="press text-label font-semibold text-foreground disabled:opacity-55"
+              disabled={busy || confirmingDelete}
+              onClick={() => setConfirmingDelete(true)}
+              data-testid={`learned-rule-delete-${rule.id}`}
+            >
+              Forget
+            </button>
+        </span>
+        {confirmingDelete ? (
+            <span className="col-span-3 mt-1 flex items-center justify-end gap-1.5" data-testid={`learned-rule-delete-ask-${rule.id}`}>
+              <span className="text-micro font-semibold text-neutral-700">Forget this?</span>
+              <button
+                type="button"
+                className={btnLinkDanger}
+                disabled={busy}
+                onClick={deleteIt}
+                data-testid={`learned-rule-delete-confirm-${rule.id}`}
+              >
+                Forget
+              </button>
+              <button
+                type="button"
+                className={btnLink}
+                onClick={() => setConfirmingDelete(false)}
+                data-testid={`learned-rule-delete-keep-${rule.id}`}
+              >
+                Keep
+              </button>
             </span>
-            {rule.disabled ? <span className="chip gray shrink-0">Off</span> : null}
-          </p>
-          <p className="text-micro text-neutral-500" data-testid={`learned-rule-confirmed-${rule.id}`}>
+        ) : null}
+      </div>
+      {open || preview ? (
+        <div className="mt-2 rounded-control bg-chrome-hover/40 p-3">
+          <p className="mb-2 text-micro text-secondary-ink" data-testid={`learned-rule-confirmed-${rule.id}`}>
             {confirmedWords(rule)}
           </p>
-        </div>
-
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         <div className="min-w-0">
-          <span className={cn(fieldLabel, "lg:hidden")}>Category</span>
+          <span className={fieldLabel}>Category</span>
           <Select
             value={rule.categoryId}
             onValueChange={(v) =>
@@ -254,7 +297,7 @@ function LearnedRuleRow({
         </div>
 
         <div className="min-w-0">
-          <span className={cn(fieldLabel, "lg:hidden")}>Applies to</span>
+          <span className={fieldLabel}>Applies to</span>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className="min-w-[11rem] flex-1">
               <Select
@@ -300,7 +343,8 @@ function LearnedRuleRow({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             className={btnLink}
@@ -322,40 +366,9 @@ function LearnedRuleRow({
           >
             {rule.disabled ? "Turn on" : "Turn off"}
           </button>
-          {confirmingDelete ? (
-            <span className="flex items-center gap-1.5" data-testid={`learned-rule-delete-ask-${rule.id}`}>
-              <span className="text-micro font-semibold text-neutral-700">Delete this rule?</span>
-              <button
-                type="button"
-                className={btnLinkDanger}
-                disabled={busy}
-                onClick={deleteIt}
-                data-testid={`learned-rule-delete-confirm-${rule.id}`}
-              >
-                Delete
-              </button>
-              <button
-                type="button"
-                className={btnLink}
-                onClick={() => setConfirmingDelete(false)}
-                data-testid={`learned-rule-delete-keep-${rule.id}`}
-              >
-                Keep
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              className={btnLinkDanger}
-              disabled={busy}
-              onClick={() => setConfirmingDelete(true)}
-              data-testid={`learned-rule-delete-${rule.id}`}
-            >
-              Delete
-            </button>
-          )}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {preview ? (
         <div
@@ -467,19 +480,22 @@ export function LearnedRulesPanel({
     return m;
   }, [allCategories]);
   const categoryName = (id: string) => nameById.get(id) ?? "Unknown category";
-  const onCount = rules.filter((r) => !r.disabled).length;
+  
+  const [showAll, setShowAll] = useState(false);
+  const LIMIT = 3;
+  const shown = showAll ? rules : rules.slice(0, LIMIT);
 
   let body;
   if (state === "cold") {
     body = (
-      <div className="space-y-2 p-4" data-testid="learned-rules-skeleton" aria-busy="true">
+      <div className="space-y-2" data-testid="learned-rules-skeleton" aria-busy="true">
         <div className="skeleton h-5 w-2/3 rounded-control" />
         <div className="skeleton h-5 w-1/2 rounded-control" />
       </div>
     );
   } else if (state === "failed") {
     body = (
-      <div className="flex flex-wrap items-center gap-3 px-4 py-4 text-body text-neutral-600" role="alert" data-testid="learned-rules-error">
+      <div className="flex flex-wrap items-center gap-3 text-body text-secondary-ink" role="alert" data-testid="learned-rules-error">
         <span>Couldn't load what H2 learned.</span>
         <button
           type="button"
@@ -494,28 +510,23 @@ export function LearnedRulesPanel({
     );
   } else if (rules.length === 0) {
     body = (
-      <p className={emptyNote} data-testid="learned-rules-empty">
-        H2 hasn't learned a merchant yet. File a charge by hand and it will remember.
+      <p className="py-2 text-body text-secondary-ink" data-testid="learned-rules-empty">
+        Nothing learned yet.
       </p>
     );
   } else {
     body = (
       <>
         <div
-          className={cn(
-            ROW_GRID,
-            "hidden border-b border-brand-line bg-platinum-2 px-4 py-2 lg:grid",
-            fieldLabel,
-          )}
+          className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4rem] gap-x-3 border-b border-brand-line pb-2 text-micro font-semibold uppercase tracking-label text-secondary-ink"
           aria-hidden
         >
           <span>Merchant</span>
           <span>Category</span>
-          <span>Applies to</span>
-          <span className="text-right">Actions</span>
+          <span className="invisible">Forget</span>
         </div>
-        <ul className="divide-y divide-brand-line/70" data-testid="learned-rules">
-          {rules.map((r) => (
+        <ul className="divide-y divide-brand-line" data-testid="learned-rules">
+          {shown.map((r) => (
             <LearnedRuleRow
               key={r.id}
               rule={r}
@@ -530,30 +541,32 @@ export function LearnedRulesPanel({
   }
 
   return (
-    <Panel
-      title="Learned from your corrections"
-      sub="Each time a charge is filed by hand, H2 remembers the merchant and the category."
-      span={12}
-      variant={["static", "flush"]}
-      data-testid="learned-rules-panel"
-      actions={
-        hasData(state) && rules.length > 0 ? (
-          <span className="fig text-micro text-neutral-500" data-testid="learned-rules-count">
-            {rules.length} learned{onCount !== rules.length ? ` · ${onCount} on` : ""}
-          </span>
+    <Card
+      title={
+        <span className="flex items-center gap-2">
+          Learned
+          {hasData(state) && rules.length > 0 ? (
+            <span className="fig rounded-full bg-chip-bg px-2.5 py-0.5 text-micro font-semibold" data-testid="learned-rules-count">
+              {rules.length}
+            </span>
+          ) : null}
+        </span>
+      }
+      aside={
+        hasData(state) && rules.length > LIMIT ? (
+          <button
+            type="button"
+            className="press text-label font-semibold text-foreground"
+            onClick={() => setShowAll((v) => !v)}
+            data-testid="learned-rules-all"
+          >
+            {showAll ? "Fewer" : "All"}
+          </button>
         ) : null
       }
+      data-testid="learned-rules-panel"
     >
       {body}
-      <Foot data-testid="automation-link">
-        How filing works and what the model may do:{" "}
-        <Link
-          href="/settings?tab=automation"
-          className="font-medium text-brand-navy underline-offset-2 hover:underline"
-        >
-          Settings › Automation
-        </Link>
-      </Foot>
-    </Panel>
+    </Card>
   );
 }
