@@ -330,3 +330,8 @@ describe("Forecast — From-date and month switching is snappy (#621)", () => {
     expect(screen.getByTestId("plan-row-internet-2026-05-12")).toBeTruthy();
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

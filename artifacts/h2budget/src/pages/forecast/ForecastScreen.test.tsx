@@ -53,6 +53,7 @@ function signal(over: Record<string, unknown> = {}) {
     account: { rowId: "r1", externalId: "e1", name: "Everyday Checking", mask: "4821", subtype: "checking", via: "pointer" },
     daily: DAYS.map((date, i) => ({ date, balance: BAL[i].toFixed(2) })),
     events: [],
+    payday: { date: "2026-11-13", itemId: "pay-j", label: "Paycheck · Jordan", amount: "2450.00" },
     dayItems: [
       { date: "2026-11-10", kind: "bank_row", amount: "-6.50", txnId: "t-coffee" },
       { date: "2026-11-11", kind: "expense", amount: "-64.00", label: "Water & Sewer", itemId: "water", originalDate: "2026-11-01" },
@@ -140,6 +141,43 @@ describe("ForecastScreen", () => {
     expect(text("chip-ends")).toContain("$1,677");
   });
 
+  it("the payday chip names the next paycheck with its own amount, not a day's one-time deposits", () => {
+    const sig = signal({
+      payday: { date: "2026-11-25", itemId: "pay-j", label: "Paycheck · Jordan", amount: "1500.00" },
+      dayItems: [
+        { date: "2026-11-11", kind: "income", amount: "900.00", label: "Sold item A", itemId: "s1", oneTime: true },
+        { date: "2026-11-11", kind: "income", amount: "372.00", label: "Sold item B", itemId: "s2", oneTime: true },
+        { date: "2026-11-25", kind: "income", amount: "1500.00", label: "Paycheck · Jordan", itemId: "pay-j" },
+      ],
+    });
+    render(<ForecastScreen ctx={make({}, sig)} selectedDate={null} setSelectedDate={() => {}} />);
+    expect(text("chip-payday")).toContain("Nov 25");
+    expect(text("chip-payday")).toContain("$1,500");
+    expect(text("chip-payday")).not.toContain("1,272");
+    expect(text("chip-payday")).not.toContain("Nov 11");
+  });
+
+  it("this Friday's avalanche payment, due today and kept off day 0 by the curve, is listed on its own Friday", () => {
+    const sig = signal({
+      dayItems: [
+        { date: "2026-11-13", kind: "expense", amount: "-620.00", label: "Avalanche payment → Maple Rewards Card", itemId: "avalanche:extra", originalDate: "2026-11-10", assumption: "due_today_not_posted" },
+        { date: "2026-11-13", kind: "expense", amount: "-50.00", label: "Other bill", itemId: "other", originalDate: "2026-11-10", assumption: "due_today_not_posted" },
+      ],
+    });
+    render(<ForecastScreen ctx={make({}, sig)} selectedDate={null} setSelectedDate={() => {}} />);
+    expect(text("next-days-list")).toContain("Avalanche → Maple Rewards Card");
+    const today = screen.getAllByTestId("next-day-2026-11-10").map((n) => n.textContent ?? "").join(" ");
+    expect(today).toContain("Avalanche → Maple Rewards Card");
+    expect(today).not.toContain("Other bill");
+    expect(today).toContain("Due today");
+    const monday = screen.getAllByTestId("next-day-2026-11-13").map((n) => n.textContent ?? "").join(" ");
+    expect(monday).not.toContain("Avalanche");
+    expect(monday).toContain("Other bill");
+    // The day the curve applies it carries it as one unnamed row, so the day's rows add up to its close.
+    expect(monday).toContain("Carried");
+    expect(monday).toContain("\u2212$620.00");
+  });
+
   it("the next-days table lists each item with the day's closing balance on its last row", () => {
     show();
     expect(screen.getAllByTestId("next-day-2026-11-11")).toHaveLength(2);
@@ -217,3 +255,8 @@ describe("ForecastScreen", () => {
     expect(screen.getByTestId("savings-use")).toBeTruthy();
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

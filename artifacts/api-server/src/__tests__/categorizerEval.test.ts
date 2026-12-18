@@ -76,7 +76,7 @@ describe("categorizer eval (synthetic)", () => {
     // The broad employer rule (BIGCO → Dining) would put the payroll deposit in Dining.
     expect(decideRow(caseOf("BIGCO PAYROLL"), ctx)).toEqual({
       source: "rule",
-      categoryId: catId("Dining"),
+      categoryId: null,
       confidence: 0.5,
       explanation: "Money in, but this would file it under an expense category.",
       ruleId: "r8",

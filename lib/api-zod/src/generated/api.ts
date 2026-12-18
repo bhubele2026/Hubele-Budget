@@ -4569,6 +4569,12 @@ export const GetForecastResponse = zod.object({
                 occurrenceDate: zod.string().optional(),
                 originalDate: zod.string().optional(),
                 assumption: zod.string().nullish(),
+                oneTime: zod
+                  .boolean()
+                  .optional()
+                  .describe(
+                    "Present (true) on income from a one-time plan; money in, never a paycheck.",
+                  ),
                 txnId: zod.string().optional(),
                 matched: zod.boolean().optional(),
               })
@@ -4579,6 +4585,20 @@ export const GetForecastResponse = zod.object({
           .optional()
           .describe(
             "(T3) Every item the walk applied inside the window: planned\nincome, planned expenses (the same occurrences as `events`) and the\nchecking rows counted after the bank reading, in a stable order (by\nday, then income, expenses, bank rows, each by its label and\namount). A\nread-only projection of the walk — for every day\n`daily[d-1] + Σ dayItems[d].amount = daily[d]` (`startingBalance`\nbefore the first day); Σ positive amounts = `projectedIncome`;\nΣ the rest, negated = `projectedExpenses`.\n",
+          ),
+        payday: zod
+          .union([
+            zod.null(),
+            zod.object({
+              date: zod.string(),
+              itemId: zod.string(),
+              label: zod.string(),
+              amount: zod.string(),
+            }),
+          ])
+          .optional()
+          .describe(
+            "The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today\nand within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's\nown amount, not the day's total. Null when there is none.\n",
           ),
         hookAmountIgnored: zod
           .array(
@@ -5224,6 +5244,12 @@ export const GetForecastCashSignalResponse = zod.object({
           occurrenceDate: zod.string().optional(),
           originalDate: zod.string().optional(),
           assumption: zod.string().nullish(),
+          oneTime: zod
+            .boolean()
+            .optional()
+            .describe(
+              "Present (true) on income from a one-time plan; money in, never a paycheck.",
+            ),
           txnId: zod.string().optional(),
           matched: zod.boolean().optional(),
         })
@@ -5234,6 +5260,20 @@ export const GetForecastCashSignalResponse = zod.object({
     .optional()
     .describe(
       "(T3) Every item the walk applied inside the window: planned\nincome, planned expenses (the same occurrences as `events`) and the\nchecking rows counted after the bank reading, in a stable order (by\nday, then income, expenses, bank rows, each by its label and\namount). A\nread-only projection of the walk — for every day\n`daily[d-1] + Σ dayItems[d].amount = daily[d]` (`startingBalance`\nbefore the first day); Σ positive amounts = `projectedIncome`;\nΣ the rest, negated = `projectedExpenses`.\n",
+    ),
+  payday: zod
+    .union([
+      zod.null(),
+      zod.object({
+        date: zod.string(),
+        itemId: zod.string(),
+        label: zod.string(),
+        amount: zod.string(),
+      }),
+    ])
+    .optional()
+    .describe(
+      "The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today\nand within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's\nown amount, not the day's total. Null when there is none.\n",
     ),
   hookAmountIgnored: zod
     .array(
@@ -8369,6 +8409,14 @@ export const GetSpineResponse = zod.object({
     .describe(
       "computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET \/banking\/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once)",
     ),
+  reviewCountCard: zod
+    .number()
+    .describe(
+      "Of reviewCount, the charges on a card's own ledger (isCardLedgerRow). Cards shows this one.",
+    ),
+  reviewCountOther: zod
+    .number()
+    .describe("reviewCount minus reviewCountCard. Register shows this one."),
   bankConfidence: zod
     .object({
       fetchedAt: zod
@@ -11547,6 +11595,7 @@ export const GetReviewProposalsResponse = zod.object({
         "transfer",
         "bill_match",
         "income_category",
+        "same_payment",
       ]),
       rows: zod
         .array(
@@ -11628,6 +11677,7 @@ export const GetReviewProposalsResponse = zod.object({
           "file_as_transfer",
           "confirm_bill_match",
           "file_under_income_category",
+          "link_same_payment",
         ]),
         target: zod.object({
           kind: zod.enum(["bill", "debt", "category"]),
@@ -11668,6 +11718,7 @@ export const ListAppliedReviewProposalsResponse = zod.object({
           "transfer",
           "bill_match",
           "income_category",
+          "same_payment",
         ]),
         label: zod.string(),
         rowCount: zod.number(),
@@ -11720,6 +11771,7 @@ export const ApplyReviewProposalResponse = zod.union([
           "transfer",
           "bill_match",
           "income_category",
+          "same_payment",
         ]),
         proposalHash: zod.string(),
         action: zod.enum([
@@ -11728,6 +11780,7 @@ export const ApplyReviewProposalResponse = zod.union([
           "file_as_transfer",
           "confirm_bill_match",
           "file_under_income_category",
+          "link_same_payment",
         ]),
         label: zod.string(),
       }),
@@ -11996,6 +12049,7 @@ export const ApplyReviewProposalResponse = zod.union([
           "transfer",
           "bill_match",
           "income_category",
+          "same_payment",
         ]),
         proposalHash: zod.string(),
         action: zod.enum([
@@ -12004,6 +12058,7 @@ export const ApplyReviewProposalResponse = zod.union([
           "file_as_transfer",
           "confirm_bill_match",
           "file_under_income_category",
+          "link_same_payment",
         ]),
         label: zod.string(),
       }),

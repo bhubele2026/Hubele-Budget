@@ -11,7 +11,7 @@ export interface Box { x0: number; x1: number; y0: number; y1: number }
 export const NEAR = 20;
 /** Average glyph widths (px per character) of the two label fonts, a little generous. */
 export const LOW_CHAR_PX = 6.6;
-export const BUF_CHAR_PX = 5.9;
+export const BUF_CHAR_PX = 6.5;
 
 export const overlaps = (a: Box, b: Box, pad = 2): boolean =>
   a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;

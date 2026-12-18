@@ -78,6 +78,7 @@ const days = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `2030-0
 const cashSignal = () => ({
   status: "tight", cashBuffer: "750.00", lowestProjected: "750.00", lowestDate: "2030-01-27", horizonDays: 90,
   daily: days(15),
+  payday: { date: "2030-01-16", itemId: "pay", label: "Paycheck", amount: "1900.00" },
   events: [
     { date: "2030-01-12", label: "Rent", amount: "-1200.00" },
     { date: "2030-01-16", label: "Paycheck", amount: "1900.00" },

@@ -209,15 +209,11 @@ test.describe("Transactions bulk re-categorize preview (#187)", () => {
     // CategoryPicker (`button-category-picker`), not the old CategorizeChip
     // (`badge-uncategorized-*`). The server's own auto-relearn (the flow
     // under test) runs on every hand pick.
-    await triggerRow.getByTestId("button-category-picker").click();
+    const categoryPick = triggerRow.getByTestId("button-category-picker");
     // (2026-11-12) No "Remember" switch any more: the server learns from every hand pick
-    // (it always ignored `rememberPattern`), and the picker says so.
-    await expect(page.getByTestId("note-remember-picker")).toContainText("Every pick teaches H2 this merchant");
-
-    const picker = page.getByPlaceholder(/^search/i);
-    await expect(picker).toBeVisible();
-    await picker.fill(debtName);
-    await page.getByRole("option", { name: debtName }).first().click();
+    // (it always ignored `rememberPattern`), and the picker says so in its title.
+    await expect(categoryPick).toHaveAttribute("title", /Every pick teaches H2 this merchant/);
+    await categoryPick.selectOption({ label: debtName });
 
     // --- The follow-up toast should surface with the new copy + the
     // "Show matches" link tied to candidateCount = 2 (the two historical

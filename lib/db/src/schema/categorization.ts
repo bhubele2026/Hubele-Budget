@@ -279,7 +279,7 @@ export const correctionApplicationsTable = pgTable(
     index("correction_applications_household_created_idx").on(t.householdId, t.createdAt),
     check(
       "correction_applications_kind_check",
-      sql`${t.proposalKind} in ('loan_payment', 'transfer', 'bill_match', 'income_category')`,
+      sql`${t.proposalKind} in ('loan_payment', 'transfer', 'bill_match', 'income_category', 'same_payment')`,
     ),
   ],
 );

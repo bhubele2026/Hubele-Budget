@@ -48,6 +48,7 @@ import { currentMonthRange, rangeForMode, type RangeMode } from "@/lib/timeRange
 import { Sparkline, StackBar, DeltaPill, MoneyText } from "@/components/viz";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDate, cn } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { householdMonthStartOf, householdToday, localDateOf } from "@/lib/householdDay";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -96,7 +97,7 @@ import { useNearViewport } from "@/hooks/useNearViewport";
 import { FreshnessLine, moneyFace } from "@/components/data-state";
 import { useOlderSnapshot } from "@/lib/dataAsOf";
 import { useToast } from "@/hooks/use-toast";
-import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
+import { useReviewInboxCount, useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
 import { ToastAction } from "@/components/ui/toast";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
@@ -123,7 +124,7 @@ import {
 import { ChaseLogo } from "@/components/brand-logos";
 import { PageGrid } from "@/components/next/PageGrid";
 import { Panel } from "@/components/next/Panel";
-import { identityOf } from "@/lib/accountIdentity";
+import { identityOf, mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 import { accountPageHref } from "@/lib/accountPage";
 import { currentRowDeepLink, rowDeepLinkStatus } from "@/lib/rowDeepLink";
 import { replaceUrlParam, useUrlState, type UrlCodec } from "@/hooks/useUrlState";
@@ -1181,6 +1182,7 @@ export default function TransactionsPage({
   // bucket was empty. Now it reads the SAME canonical count the bucket uses,
   // so the chip and the destination always agree.
   const awaitingMatchCount = useReviewInboxCount();
+  const registerOtherCount = useReviewInboxSplit()?.other ?? null;
 
   // The configured Chase checking account's external Plaid account_id.
   // Forecast is scoped to this single account, not to all depository
@@ -1651,7 +1653,7 @@ export default function TransactionsPage({
           : null;
         const acct = data?.account ?? fallbackAccount;
         const acctLabel = acct
-          ? [acct.name ?? "this account", acct.mask ? `••${acct.mask}` : null]
+          ? [acct.name ?? "this account", maskOf(acct.mask) || null]
               .filter(Boolean)
               .join(" ")
           : "this account";
@@ -2371,7 +2373,7 @@ export default function TransactionsPage({
       chasePlaidAccountIds.has(tx.plaidAccountId);
     const mask = own ? (accountIdentity?.mask4 ?? "") : "";
     return {
-      label: mask && label ? `${label} ••${mask}` : label,
+      label: mask && label ? nameWithMask(label, mask) : label,
       accent: own || (tx.source ?? "").toLowerCase().startsWith("plaid:") ? "checking" : null,
     };
   };
@@ -2389,7 +2391,7 @@ export default function TransactionsPage({
     </>
   );
 
-  // (cleanup) The verbose "Plaid · Chase ··5526 · Current balance … Last
+  // (cleanup) The verbose "Plaid · Chase ••5526 · Current balance … Last
   // auto-updated" snapshot line was removed — the balance already shows in the
   // stat panels, and the single "Last synced" note next to the Sync button is
   // the one source of truth for freshness now that background auto-updates
@@ -2493,7 +2495,7 @@ export default function TransactionsPage({
                   data-testid={`option-chase-account-${a.id}`}
                 >
                   {name}
-                  {mask ? ` ••${mask}` : ""}
+                  {maskOf(mask) ? ` ${maskOf(mask)}` : ""}
                   {isSnapshot ? " · snapshot" : ""}
                 </SelectItem>
               );
@@ -2691,7 +2693,7 @@ export default function TransactionsPage({
   // ── (Stage 3) Banking › Register: one toolbar, flat rows (a date, a category, an amount, a running balance), no tags.
   const Ledger = (reg ? RegisterFrame : LedgerPanel) as typeof LedgerPanel;
   const Group = (reg ? RegisterGroup : DayGroup) as typeof DayGroup;
-  const needsYouCount = awaitingMatchCount;
+  const needsYouCount = registerOtherCount;
   const regColumns = (
     <LedgerColumns gridClass={LEDGER_GRID_REGISTER} cardLabel={null} bucketsLabel={null} dateLabel="Date" amountLabel="Amount" balanceLabel="Balance" caps />
   );
@@ -2721,7 +2723,7 @@ export default function TransactionsPage({
       unsure: !tx.categoryId || tx.categoryProvisional === true,
       amountNode: (
         <span className={cn("fig font-medium", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
-          {parseSigned(tx.amount) > 0 ? "+" : ""}{formatCurrency(parseSigned(tx.amount))}
+          {fmtMoney(parseSigned(tx.amount), { signed: true })}
         </span>
       ),
       actionsNode: null,
@@ -3011,7 +3013,7 @@ export default function TransactionsPage({
                 className={cn("fig", ledgerTone(dayNet))}
                 data-testid="day-net-pending"
               >
-                {dayNet > 0 ? `+${formatCurrency(dayNet)}` : formatCurrency(dayNet)}
+                {fmtMoney(dayNet, { signed: true })}
               </span>
             );
             return (
@@ -3139,7 +3141,7 @@ export default function TransactionsPage({
                   className={cn("fig", ledgerTone(dayNet))}
                   data-testid={`day-net-${dayKey}`}
                 >
-                  {dayNet > 0 ? `+${formatCurrency(dayNet)}` : formatCurrency(dayNet)}
+                  {fmtMoney(dayNet, { signed: true })}
                 </span>
               );
             return (

@@ -13,6 +13,8 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { monthEndExclusive } from "../lib/monthBounds";
 import { addDaysISO, householdTodayISO, monthBounds } from "../lib/householdClock";
 import { expiredHoldsRuleOn, findSupersededPendingForRange } from "../lib/supersededPending";
+import { loadPaymentTwins } from "../lib/paymentTwins";
+import { AVALANCHE_PAYMENT_GROUP, AVALANCHE_PAYMENT_LEGACY_NAME, AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { PayAvalancheWeekBody, UpdateAvalancheSettingsBody } from "@workspace/api-zod";
 import { cadenceOf, loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
 import { weeklyShare } from "../lib/avalancheWeekly";
@@ -35,9 +37,8 @@ const DEFAULTS = {
 // System-managed budget category that mirrors the slider amount on the
 // Avalanche page. Editing the planned amount on the budget reflects back
 // into avalancheSettings.manualExtra.
-export const AVALANCHE_PAYMENT_NAME = "Avalanche payment";
-export const AVALANCHE_PAYMENT_GROUP = "Avalanche — Extra to Highest APR";
-const AVALANCHE_PAYMENT_LEGACY_NAME = "Avalanche extra";
+// (F1 item 7) The names live in `lib/avalanchePaymentCategory.ts`, beside the lookup the weekly payment uses.
+export { AVALANCHE_PAYMENT_NAME, AVALANCHE_PAYMENT_GROUP };
 
 // Ensures a single "Avalanche payment" expense category exists for the
 // household in the Avalanche group, renames any legacy "Avalanche extra"
@@ -265,9 +266,14 @@ function monthEndStr(monthStart: string): string {
  * month has none. `monthEnd` is exclusive.
  */
 async function expiredHoldsWhere(householdId: string, monthStart: string, monthEnd: string) {
-  if (!expiredHoldsRuleOn()) return undefined;
-  const { expiredIds } = await findSupersededPendingForRange(householdId, monthStart, addDaysISO(monthEnd, -1));
-  return expiredIds.size > 0 ? notInArray(transactionsTable.id, [...expiredIds]) : undefined;
+  // ⭐ (F1 item 3) A hand-recorded payment and the bank's row for it are one payment: the bank twin counts in no actual.
+  const { skipIds } = await loadPaymentTwins(householdId, monthStart, addDaysISO(monthEnd, -1));
+  const left = new Set(skipIds);
+  if (expiredHoldsRuleOn()) {
+    const { expiredIds } = await findSupersededPendingForRange(householdId, monthStart, addDaysISO(monthEnd, -1));
+    for (const id of expiredIds) left.add(id);
+  }
+  return left.size > 0 ? notInArray(transactionsTable.id, [...left]) : undefined;
 }
 
 export async function resolveExtraForUser(

@@ -23,6 +23,8 @@ import { btn, btnSecondary, btnSecondarySm, cents } from "@/ui";
 import { FixDialog } from "./FixDialog";
 import { refusalCode, refusalWords } from "./fixWords";
 import { dayWords } from "./words";
+import { mask as maskOf } from "@/lib/accountIdentity";
+import { stampDate } from "@/lib/dates";
 
 /**
  * (F4, Q5) PROPOSED FIXES — what H2 thinks some rows really are, and what to do
@@ -41,6 +43,7 @@ const KIND_TITLE: Record<ReviewProposal["kind"], string> = {
   transfer: "Transfers counted as spending",
   bill_match: "Bill payments to confirm",
   income_category: "Income filed as an expense",
+  same_payment: "Same payment",
 };
 
 export function actionWords(a: ReviewProposalAction): string {
@@ -56,6 +59,8 @@ export function actionWords(a: ReviewProposalAction): string {
       return `Confirm it pays ${label}`;
     case "file_under_income_category":
       return `File under ${label} (income)`;
+    case "link_same_payment":
+      return `Count as one payment toward ${label}`;
     default:
       return label;
   }
@@ -131,7 +136,7 @@ function Proposal({
       <ul className="space-y-0.5">
         {shown.map((r) => {
           const href = hrefOf(r);
-          const name = <span className="text-neutral-700"><span className="text-neutral-500">{dayWords(r.date)}</span> {r.displayName}{r.account.mask ? <span className="text-neutral-500"> ••{r.account.mask}</span> : null}</span>;
+          const name = <span className="text-neutral-700"><span className="text-neutral-500">{dayWords(r.date)}</span> {r.displayName}{maskOf(r.account.mask) ? <span className="text-neutral-500"> {maskOf(r.account.mask)}</span> : null}</span>;
           return (
             <li key={r.id} className="flex items-baseline justify-between gap-3 text-label" data-testid="br-fix-row">
               <span className="min-w-0 truncate">
@@ -180,7 +185,7 @@ function Proposal({
 
 /** "Undo: File as a transfer, 1 row, Oct 14, 3:00 PM": the label, its size and the minute it was applied tell two applied fixes apart. */
 const undoName = (a: { label: string; rowCount: number; appliedAt: string }) =>
-  `Undo: ${a.label}, ${a.rowCount} ${a.rowCount === 1 ? "row" : "rows"}, ${new Date(a.appliedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })}`;
+  `Undo: ${a.label}, ${a.rowCount} ${a.rowCount === 1 ? "row" : "rows"}, ${stampDate(a.appliedAt, { time: true, timeZone: "America/Chicago" })}`;
 
 function AppliedFixes({ onUndo, owner }: { onUndo: (id: string, label: string) => void; owner: ReturnType<typeof useOwner> }) {
   // The list is the owner's (the server answers a member 403): it is asked only for the owner, never an error for a member.
@@ -214,6 +219,8 @@ function AppliedFixes({ onUndo, owner }: { onUndo: (id: string, label: string) =
 function focusToastUndo() {
   let tries = 0;
   const go = () => {
+    // The page can be gone by the time the timer fires (a navigation away; a test's teardown).
+    if (typeof document === "undefined") return;
     const el = document.querySelector<HTMLElement>('[data-testid="fix-toast-undo"]');
     if (el) el.focus();
     else if (++tries < 20) window.setTimeout(go, 50);

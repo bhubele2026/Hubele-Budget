@@ -11,5 +11,6 @@ export declare const AppliedCorrectionsItemsItemKind: {
     readonly transfer: "transfer";
     readonly bill_match: "bill_match";
     readonly income_category: "income_category";
+    readonly same_payment: "same_payment";
 };
 //# sourceMappingURL=appliedCorrectionsItemsItemKind.d.ts.map

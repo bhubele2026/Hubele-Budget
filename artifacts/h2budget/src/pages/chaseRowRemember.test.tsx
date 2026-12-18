@@ -80,7 +80,7 @@ vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: state.toast }),
 }));
 vi.mock("@/hooks/useReviewInboxCount", () => ({
-  useReviewInboxCount: () => 2,
+  useReviewInboxCount: () => 2, useReviewInboxSplit: () => { const v = (2) as number | null; return v == null ? null : { card: v, other: v }; },
 }));
 vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
   useBulkRecategorizePrompt: () => ({

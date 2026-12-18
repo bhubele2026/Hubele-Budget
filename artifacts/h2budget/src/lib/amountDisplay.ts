@@ -1,4 +1,5 @@
 import type { AccountIdentity } from "@/lib/accountIdentity";
+import { fmtMoney } from "@/lib/money";
 
 /**
  * The ONE account-aware sign rule for showing a stored transaction amount.
@@ -25,10 +26,9 @@ export function displayAmount(
   return source === "amex" && n !== 0 ? -n : n;
 }
 
-/** "-$180.00" for money out, "+$20.00" for credits, "$0.00" for zero. */
+/** "−$180.00" for money out, "+$20.00" for credits, "$0.00" for zero. */
 export function formatDisplayAmount(n: number): string {
-  const abs = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Math.abs(n));
-  return n < 0 ? `-${abs}` : n > 0 ? `+${abs}` : abs;
+  return fmtMoney(n, { signed: true });
 }
 
 /** Plain word for a positive amount on a card (a payment or a refund is a credit). */

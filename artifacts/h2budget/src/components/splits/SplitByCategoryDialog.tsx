@@ -11,6 +11,7 @@ import { getListTransactionsQueryKey, type Transaction } from "@workspace/api-cl
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { shortDate } from "@/lib/dates";
+import { fmtMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { btn, btnLink, btnSecondary, input } from "@/ui";
 import { MAX_PARTS, chargeCents, formatCents, parseCents, signedAmount, splitState, type SplitPart } from "@/lib/splitMath";
@@ -70,8 +71,8 @@ function Form({
     state.remainingCents === 0
       ? { words: "Balanced", figure: "$0.00" }
       : state.remainingCents > 0
-        ? { words: "Left to assign", figure: `$${formatCents(state.remainingCents)}` }
-        : { words: "Over by", figure: `$${formatCents(-state.remainingCents)}` };
+        ? { words: "Left to assign", figure: fmtMoney(state.remainingCents / 100) }
+        : { words: "Over by", figure: fmtMoney(-state.remainingCents / 100) };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -200,7 +201,7 @@ export default function SplitByCategoryDialog({
         <DialogHeader>
           <DialogTitle>Split by category</DialogTitle>
           <DialogDescription>
-            {tx.displayName || tx.description} · {shortDate(tx.occurredOn)} · ${formatCents(chargeCents(tx.amount))}. This divides the charge between budget categories; it is not the allowance-bucket split on Allowances.
+            {tx.displayName || tx.description} · {shortDate(tx.occurredOn)} · {fmtMoney(chargeCents(tx.amount) / 100)}. This divides the charge between budget categories; it is not the allowance-bucket split on Allowances.
           </DialogDescription>
         </DialogHeader>
         {splits.data?.invalid && (

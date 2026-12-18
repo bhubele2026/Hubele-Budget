@@ -1,4 +1,5 @@
 import { addDaysISO, monthBounds, weekBounds } from "@/lib/householdDay";
+import { weekdayDate } from "@/lib/dates";
 
 /**
  * (W5) Dates for the This week / This month pages. Pure, on YYYY-MM-DD strings
@@ -12,7 +13,6 @@ export const TRACKING_START = "2026-05-01";
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function isIsoDay(raw: string | null | undefined): raw is string {
   if (!raw || !ISO.test(raw)) return false;
@@ -49,8 +49,7 @@ export function canGoBack(view: PeriodView, start: string): boolean {
 }
 
 function dayWords(iso: string): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  return `${DAYS[d.getUTCDay()]} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+  return weekdayDate(iso);
 }
 
 /** "Sun Oct 11 – Sat Oct 17" */

@@ -23,7 +23,7 @@ describe("next primitives", () => {
   it("StatBlock formats money, signs the delta, hides a zero delta", () => {
     const { rerender } = render(<StatBlock label="Checking" value={1234.5} delta={-45} hint="since Monday" />);
     expect(screen.getByText("$1,234.50")).toBeTruthy();
-    expect(screen.getByTestId("stat-delta").textContent).toBe("-$45.00");
+    expect(screen.getByTestId("stat-delta").textContent).toBe("−$45.00");
     expect(screen.getByText("since Monday")).toBeTruthy();
     rerender(<StatBlock label="Checking" value="3 items" delta={0} />);
     expect(screen.queryByTestId("stat-delta")).toBeNull();

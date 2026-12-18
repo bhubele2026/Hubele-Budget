@@ -21,6 +21,8 @@
 //      capped cumulatively at the user's monthly avalanche budget × 12.
 
 import { and, eq } from "drizzle-orm";
+import { effectiveDebtBalance } from "@workspace/avalanche-core";
+import { withPendingPayments } from "./debtPending";
 import {
   db,
   recurringItemsTable,
@@ -131,10 +133,12 @@ export async function buildAvalancheSchedule(
   const daily = signal.daily ?? [];
 
   // Debts + avalanche target (for the narrative facts).
-  const debtsList = await db
-    .select()
-    .from(debtsTable)
-    .where(eq(debtsTable.householdId, householdId));
+  // ⭐ (F1 review fix 3) The balances are the ones GET /debts serves (bank figure for a bank-linked card, less
+  // pending and unposted payments), so the narrative's target balance is the figure on the Debt page.
+  const debtsList = (await withPendingPayments(
+    householdId,
+    await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+  )).map((d) => ({ ...d, balance: effectiveDebtBalance(d).toFixed(2) }));
   const targetDebt = resolveAvalancheTargetDebt(debtsList);
   const currentAvalancheTarget = targetDebt
     ? { debtName: targetDebt.name, apr: targetDebt.apr, balance: targetDebt.balance }

@@ -7736,6 +7736,7 @@ export declare const GetForecastResponse: zod.ZodObject<{
             occurrenceDate: zod.ZodOptional<zod.ZodString>;
             originalDate: zod.ZodOptional<zod.ZodString>;
             assumption: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            oneTime: zod.ZodOptional<zod.ZodBoolean>;
             txnId: zod.ZodOptional<zod.ZodString>;
             matched: zod.ZodOptional<zod.ZodBoolean>;
         }, "strip", zod.ZodTypeAny, {
@@ -7749,6 +7750,7 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }, {
             date: string;
@@ -7761,8 +7763,25 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }>, "many">>;
+        payday: zod.ZodOptional<zod.ZodUnion<[zod.ZodNull, zod.ZodObject<{
+            date: zod.ZodString;
+            itemId: zod.ZodString;
+            label: zod.ZodString;
+            amount: zod.ZodString;
+        }, "strip", zod.ZodTypeAny, {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        }, {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        }>]>>;
         hookAmountIgnored: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
             itemId: zod.ZodString;
             cadence: zod.ZodEnum<["weekly", "monthly"]>;
@@ -8102,8 +8121,15 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }[] | undefined;
+        payday?: {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        } | null | undefined;
         hookAmountIgnored?: {
             itemId: string;
             cadence: "monthly" | "weekly";
@@ -8258,8 +8284,15 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }[] | undefined;
+        payday?: {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        } | null | undefined;
         hookAmountIgnored?: {
             itemId: string;
             cadence: "monthly" | "weekly";
@@ -8582,8 +8615,15 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }[] | undefined;
+        payday?: {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        } | null | undefined;
         hookAmountIgnored?: {
             itemId: string;
             cadence: "monthly" | "weekly";
@@ -8853,8 +8893,15 @@ export declare const GetForecastResponse: zod.ZodObject<{
             originalDate?: string | undefined;
             assumption?: string | null | undefined;
             occurrenceKey?: string | undefined;
+            oneTime?: boolean | undefined;
             txnId?: string | undefined;
         }[] | undefined;
+        payday?: {
+            date: string;
+            amount: string;
+            itemId: string;
+            label: string;
+        } | null | undefined;
         hookAmountIgnored?: {
             itemId: string;
             cadence: "monthly" | "weekly";
@@ -9446,6 +9493,7 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         occurrenceDate: zod.ZodOptional<zod.ZodString>;
         originalDate: zod.ZodOptional<zod.ZodString>;
         assumption: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        oneTime: zod.ZodOptional<zod.ZodBoolean>;
         txnId: zod.ZodOptional<zod.ZodString>;
         matched: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
@@ -9459,6 +9507,7 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         originalDate?: string | undefined;
         assumption?: string | null | undefined;
         occurrenceKey?: string | undefined;
+        oneTime?: boolean | undefined;
         txnId?: string | undefined;
     }, {
         date: string;
@@ -9471,8 +9520,25 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         originalDate?: string | undefined;
         assumption?: string | null | undefined;
         occurrenceKey?: string | undefined;
+        oneTime?: boolean | undefined;
         txnId?: string | undefined;
     }>, "many">>;
+    payday: zod.ZodOptional<zod.ZodUnion<[zod.ZodNull, zod.ZodObject<{
+        date: zod.ZodString;
+        itemId: zod.ZodString;
+        label: zod.ZodString;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        amount: string;
+        itemId: string;
+        label: string;
+    }, {
+        date: string;
+        amount: string;
+        itemId: string;
+        label: string;
+    }>]>>;
     hookAmountIgnored: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         itemId: zod.ZodString;
         cadence: zod.ZodEnum<["weekly", "monthly"]>;
@@ -9812,8 +9878,15 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         originalDate?: string | undefined;
         assumption?: string | null | undefined;
         occurrenceKey?: string | undefined;
+        oneTime?: boolean | undefined;
         txnId?: string | undefined;
     }[] | undefined;
+    payday?: {
+        date: string;
+        amount: string;
+        itemId: string;
+        label: string;
+    } | null | undefined;
     hookAmountIgnored?: {
         itemId: string;
         cadence: "monthly" | "weekly";
@@ -9968,8 +10041,15 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         originalDate?: string | undefined;
         assumption?: string | null | undefined;
         occurrenceKey?: string | undefined;
+        oneTime?: boolean | undefined;
         txnId?: string | undefined;
     }[] | undefined;
+    payday?: {
+        date: string;
+        amount: string;
+        itemId: string;
+        label: string;
+    } | null | undefined;
     hookAmountIgnored?: {
         itemId: string;
         cadence: "monthly" | "weekly";
@@ -16233,6 +16313,8 @@ export declare const GetSpineResponse: zod.ZodObject<{
         paidDownMtd: number;
     }>;
     reviewCount: zod.ZodNumber;
+    reviewCountCard: zod.ZodNumber;
+    reviewCountOther: zod.ZodNumber;
     bankConfidence: zod.ZodObject<{
         fetchedAt: zod.ZodNullable<zod.ZodString>;
         bankBalance: zod.ZodNullable<zod.ZodString>;
@@ -16375,6 +16457,8 @@ export declare const GetSpineResponse: zod.ZodObject<{
         runwayDays: number | null;
     };
     reviewCount: number;
+    reviewCountCard: number;
+    reviewCountOther: number;
     bankConfidence: {
         fetchedAt: string | null;
         bankBalance: string | null;
@@ -16459,6 +16543,8 @@ export declare const GetSpineResponse: zod.ZodObject<{
         runwayDays: number | null;
     };
     reviewCount: number;
+    reviewCountCard: number;
+    reviewCountOther: number;
     bankConfidence: {
         fetchedAt: string | null;
         bankBalance: string | null;
@@ -26703,7 +26789,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
     items: zod.ZodArray<zod.ZodObject<{
         key: zod.ZodString;
         proposalHash: zod.ZodString;
-        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category"]>;
+        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category", "same_payment"]>;
         rows: zod.ZodArray<zod.ZodObject<{
             id: zod.ZodString;
             date: zod.ZodString;
@@ -26817,7 +26903,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
             field: "category" | "bill_suggestion" | "pfc_primary" | "pfc_detailed" | "name_match" | "amount_match" | "same_amount_rows";
         }>, "many">;
         action: zod.ZodObject<{
-            code: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category"]>;
+            code: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category", "link_same_payment"]>;
             target: zod.ZodObject<{
                 kind: zod.ZodEnum<["bill", "debt", "category"]>;
                 id: zod.ZodNullable<zod.ZodString>;
@@ -26838,7 +26924,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 label: string;
             }>;
         }, "strip", zod.ZodTypeAny, {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -26847,7 +26933,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 label: string;
             };
         }, {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -26859,7 +26945,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         applyWith: zod.ZodArray<zod.ZodEnum<["review_mark_matched", "categories_change"]>, "many">;
     }, "strip", zod.ZodTypeAny, {
         total: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         rows: {
             date: string;
             id: string;
@@ -26886,7 +26972,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
             } | null;
         }[];
         action: {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -26906,7 +26992,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         applyWith: ("review_mark_matched" | "categories_change")[];
     }, {
         total: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         rows: {
             date: string;
             id: string;
@@ -26933,7 +27019,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
             } | null;
         }[];
         action: {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -26957,7 +27043,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
     truncated: boolean;
     items: {
         total: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         rows: {
             date: string;
             id: string;
@@ -26984,7 +27070,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
             } | null;
         }[];
         action: {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -27013,7 +27099,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
     truncated: boolean;
     items: {
         total: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         rows: {
             date: string;
             id: string;
@@ -27040,7 +27126,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
             } | null;
         }[];
         action: {
-            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+            code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
                 id: string | null;
                 categoryId: string | null;
@@ -27073,7 +27159,7 @@ export declare const ListAppliedReviewProposalsResponse: zod.ZodObject<{
     items: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         proposalKey: zod.ZodString;
-        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category"]>;
+        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category", "same_payment"]>;
         label: zod.ZodString;
         rowCount: zod.ZodNumber;
         filedCount: zod.ZodNumber;
@@ -27083,7 +27169,7 @@ export declare const ListAppliedReviewProposalsResponse: zod.ZodObject<{
         undoable: zod.ZodBoolean;
     }, "strip", zod.ZodTypeAny, {
         id: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         undoable: boolean;
         undoneAt: string | null;
         label: string;
@@ -27094,7 +27180,7 @@ export declare const ListAppliedReviewProposalsResponse: zod.ZodObject<{
         appliedAt: string;
     }, {
         id: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         undoable: boolean;
         undoneAt: string | null;
         label: string;
@@ -27107,7 +27193,7 @@ export declare const ListAppliedReviewProposalsResponse: zod.ZodObject<{
 }, "strip", zod.ZodTypeAny, {
     items: {
         id: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         undoable: boolean;
         undoneAt: string | null;
         label: string;
@@ -27120,7 +27206,7 @@ export declare const ListAppliedReviewProposalsResponse: zod.ZodObject<{
 }, {
     items: {
         id: string;
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
         undoable: boolean;
         undoneAt: string | null;
         label: string;
@@ -27165,19 +27251,19 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     dryRun: zod.ZodLiteral<true>;
     proposal: zod.ZodObject<{
         key: zod.ZodString;
-        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category"]>;
+        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category", "same_payment"]>;
         proposalHash: zod.ZodString;
-        action: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category"]>;
+        action: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category", "link_same_payment"]>;
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
     }, {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
@@ -28423,8 +28509,8 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     }[];
     dryRun: true;
     proposal: {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
@@ -28592,8 +28678,8 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     }[];
     dryRun: true;
     proposal: {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
@@ -28720,19 +28806,19 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     appliedAt: zod.ZodString;
     proposal: zod.ZodObject<{
         key: zod.ZodString;
-        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category"]>;
+        kind: zod.ZodEnum<["loan_payment", "transfer", "bill_match", "income_category", "same_payment"]>;
         proposalHash: zod.ZodString;
-        action: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category"]>;
+        action: zod.ZodEnum<["file_as_bill_payment", "file_as_debt_payment", "file_as_transfer", "confirm_bill_match", "file_under_income_category", "link_same_payment"]>;
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
     }, {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
@@ -28954,8 +29040,8 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     dryRun: false;
     appliedAt: string;
     proposal: {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;
@@ -29009,8 +29095,8 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     dryRun: false;
     appliedAt: string;
     proposal: {
-        kind: "transfer" | "bill_match" | "loan_payment" | "income_category";
-        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category";
+        kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
         key: string;
         proposalHash: string;

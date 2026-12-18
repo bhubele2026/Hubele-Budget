@@ -10,6 +10,7 @@ import type {
   BankingReviewVarianceKind,
 } from "@workspace/api-client-react/features";
 import { formatCurrency } from "@/lib/utils";
+import { shortDate } from "@/lib/dates";
 
 /** (W3) The words on the Banking review. Short; the owner asked for fewer. */
 
@@ -239,8 +240,7 @@ export function plannedFateWords(
   return fateWords(p.fate);
 }
 
-const DAY = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const dayWords = (iso: string) => `${DAY[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+export const dayWords = (iso: string) => shortDate(iso);
 
 /** A money string without its sign: "−108.60" → "$108.60". The sign is said in words next to it. */
 export const unsigned = (v: string): string => formatCurrency(String(v).replace(/^-/, ""));

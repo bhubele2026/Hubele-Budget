@@ -95,6 +95,7 @@ vi.mock("@workspace/api-client-react", () => {
     useCreateDebtPayment: () => mutation,
     useListCategories: () => ({ data: [] }),
     useGetSettings: () => ({ data: undefined }),
+    useListPlaidItems: () => ({ data: undefined }),
     useGetForecastAvalancheSchedule: () => ({ data: undefined, isLoading: false }),
     useGetMe: () => ({ data: { isOwner: true } }),
     useGetAmexWeeklyPayoff: () => ({ data: undefined, isLoading: false }),

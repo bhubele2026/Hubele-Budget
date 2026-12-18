@@ -1,6 +1,7 @@
 import type { PlaidItemDetail } from "@workspace/api-client-react";
 import { cardOrderOf, identityOf, type AccountIdentity } from "@/lib/accountIdentity";
 import { findPlaidItemsNeedingReauth } from "@/components/plaid-reauth-banner";
+import { cardShortName, type CardNamePrefs } from "@/lib/cardName";
 
 export interface AccountEntry {
   /** External Plaid account_id: the route param and `transaction.plaidAccountId`. */
@@ -44,7 +45,7 @@ export function accountViewOf(e: Pick<AccountEntry, "identity" | "depository">):
 }
 
 /** One entry per linked account, in the API's order. Pure. */
-export function buildEntries(items: readonly PlaidItemDetail[] | undefined): AccountEntry[] {
+export function buildEntries(items: readonly PlaidItemDetail[] | undefined, prefs?: CardNamePrefs): AccountEntry[] {
   const list = items ?? [];
   const flat = list.flatMap((it) => (it.accounts ?? []).map((a) => ({ it, a })));
   const cardOrder = cardOrderOf(
@@ -54,13 +55,20 @@ export function buildEntries(items: readonly PlaidItemDetail[] | undefined): Acc
     })),
   );
   return flat.map(({ it, a }) => {
-    const identity = identityOf(
+    const base = identityOf(
       {
         id: a.id, name: a.name, mask: a.mask, type: a.type, subtype: a.subtype,
         institutionName: it.institutionName, institutionSlug: it.institutionSlug,
       },
       { cardOrder },
     );
+    // ⭐ A card is named one way on every page (`lib/cardName`): the household's name, its tier word, else the bank's product name.
+    const identity = prefs && base.isCard
+      ? (() => {
+          const short = cardShortName({ accountId: a.accountId, name: a.name, officialName: a.officialName, institutionName: it.institutionName, institutionSlug: it.institutionSlug, mask: a.mask }, prefs);
+          return { ...base, label: short, shortLabel: short };
+        })()
+      : base;
     const reauth = findPlaidItemsNeedingReauth([it]).items.length > 0;
     const state: AccountEntry["state"] = reauth
       ? "reconnect"

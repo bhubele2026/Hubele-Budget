@@ -252,7 +252,7 @@ export function PointLabels({
       dataKey={dataKey}
       position={position}
       formatter={fmt}
-      style={{ fontSize: 10, fontWeight: 500, fill: color }}
+      style={{ fontSize: 11, fontWeight: 500, fill: color }}
     />
   );
 }

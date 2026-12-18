@@ -40,6 +40,12 @@
 //                    max($25, 25%) of its amount) → file under that plan's
 //                    category.
 //
+//   same_payment     (F1 item 3) a payment the household recorded by hand and the
+//                    bank's row for it (same card or debt, same amount to the
+//                    cent, within 3 days) that nothing has linked yet: the fix
+//                    links them (`payment_state = 'confirmed'`), the same link
+//                    the confirm pass writes. Until then both count ONCE.
+//
 // A row is in at most one proposal (loan_payment before bill_match).
 
 import { createHash } from "node:crypto";
@@ -73,6 +79,7 @@ import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEviden
 import { displayNameOf, loadMerchantAliases } from "./merchantDisplay";
 import { merchantSignature } from "./merchantNameExtract";
 import { householdTodayISO } from "./householdClock";
+import { loadPaymentTwins } from "./paymentTwins";
 
 /** The window, in household days, today included. */
 export const PROPOSALS_WINDOW_DAYS = 120;
@@ -81,13 +88,14 @@ export const PROPOSALS_MAX_ITEMS = 50;
 /** At most this many rows listed per proposal (its total and count cover every row). */
 export const PROPOSAL_ROWS_MAX = 20;
 
-export type ProposalKind = "loan_payment" | "transfer" | "bill_match" | "income_category";
+export type ProposalKind = "loan_payment" | "transfer" | "bill_match" | "income_category" | "same_payment";
 export type ProposalAction =
   | "file_as_bill_payment"
   | "file_as_debt_payment"
   | "file_as_transfer"
   | "confirm_bill_match"
-  | "file_under_income_category";
+  | "file_under_income_category"
+  | "link_same_payment";
 /** The existing app actions that apply a proposal. */
 export type ProposalApply = "review_mark_matched" | "categories_change";
 export type ProposalEvidenceField =
@@ -510,6 +518,73 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
       },
       ["categories_change"],
     );
+  }
+
+  // ── same_payment: a hand-recorded payment and its bank row, not yet linked.
+  const twins = await loadPaymentTwins(householdId, from, today);
+  const unlinked = twins.pairs.filter((p) => !p.linked);
+  if (unlinked.length > 0) {
+    const t2 = transactionsTable;
+    const ids = unlinked.flatMap((p) => [p.claimId, p.twinId]);
+    const found = await db
+      .select({
+        id: t2.id,
+        occurredOn: t2.occurredOn,
+        description: t2.description,
+        amount: t2.amount,
+        pending: t2.pending,
+        source: t2.source,
+        plaidAccountId: t2.plaidAccountId,
+        categoryId: t2.categoryId,
+        debtId: t2.debtId,
+      })
+      .from(t2)
+      .where(and(eq(t2.householdId, householdId), inArray(t2.id, ids)));
+    const byId = new Map(found.map((r) => [r.id, r] as const));
+    const allDebts = await db.select({ id: debtsTable.id, name: debtsTable.name }).from(debtsTable).where(eq(debtsTable.householdId, householdId));
+    const debtName = new Map(allDebts.map((d) => [d.id, d.name] as const));
+    for (const p of unlinked) {
+      const claim = byId.get(p.claimId);
+      const twin = byId.get(p.twinId);
+      if (!claim || !twin || claim.occurredOn < from) continue;
+      const out = (r: typeof claim): ProposalRowOut => ({
+        id: r.id,
+        date: r.occurredOn,
+        displayName: displayNameOf(r.description, aliases),
+        description: r.description,
+        amount: (Number(r.amount) || 0).toFixed(2),
+        pending: r.pending,
+        source: r.source,
+        account: (r.plaidAccountId ? accounts.get(r.plaidAccountId) : undefined) ?? {
+          id: null,
+          institution: null,
+          name: null,
+          mask: null,
+          externalId: r.plaidAccountId || null,
+        },
+        category: r.categoryId && catName.has(r.categoryId) ? { id: r.categoryId, name: catName.get(r.categoryId)! } : null,
+        occurrence: null,
+      });
+      finish(
+        `same_payment:${claim.id}:${twin.id}`,
+        "same_payment",
+        [out(claim), out(twin)],
+        [{ field: "same_amount_rows", value: "2" }],
+        {
+          code: "link_same_payment",
+          target: {
+            kind: "debt",
+            id: claim.debtId,
+            label: debtName.get(claim.debtId ?? "") ?? "payment",
+            categoryId: claim.categoryId,
+            categoryName: claim.categoryId ? (catName.get(claim.categoryId) ?? null) : null,
+          },
+        },
+        [],
+      );
+      // One payment, shown once: the total is the payment's amount, not the two rows' sum.
+      proposals[proposals.length - 1]!.total = money(centsOf(claim.amount));
+    }
   }
 
   proposals.sort((a, b) => centsOf(b.total) - centsOf(a.total) || a.key.localeCompare(b.key));

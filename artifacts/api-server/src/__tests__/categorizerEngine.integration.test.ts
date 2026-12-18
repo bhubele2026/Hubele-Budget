@@ -589,16 +589,16 @@ describe("(WP5c) the direction guard", () => {
 
     expect((await row(pay)).categoryId).toBeNull();
     const [d] = await decisionsOf(pay);
-    expect(d).toMatchObject({ source: "rule", band: "queue", categoryId: cats.Dining, ruleId, explanation: MONEY_IN });
+    expect(d).toMatchObject({ source: "rule", band: "queue", categoryId: null, ruleId, explanation: MONEY_IN });
     expect(Number(d!.confidence)).toBeCloseTo(0.5, 3);
     expect(out.ambiguous).toContain(pay);
     // The same rule still files the cafeteria charge: money out, an expense category.
     expect((await row(cafe)).categoryId).toBe(cats.Dining);
     expect((await decisionsOf(cafe))[0]).toMatchObject({ source: "rule", band: "provisional", explanation: "Matched one of your rules." });
-    // It waits in the review queue with the rule's category as the suggestion.
+    // It waits in the review queue with no category suggested (money in is never offered an expense category).
     const review = await request("GET", "/categorization/review?limit=20");
     const items = (review.json as { items: { transactionId: string; suggestedCategoryId: string | null; explanation: string }[] }).items;
-    expect(items.find((i) => i.transactionId === pay)).toMatchObject({ suggestedCategoryId: cats.Dining, explanation: MONEY_IN });
+    expect(items.find((i) => i.transactionId === pay)).toMatchObject({ suggestedCategoryId: null, explanation: MONEY_IN });
     // A second run records nothing new.
     expect((await run()).decisions).toHaveLength(0);
   });
@@ -623,7 +623,7 @@ describe("(WP5c) the direction guard", () => {
     const deposit = await txn({ description: "BIGCO PAYROLL", amount: "2500.00" });
     await run();
     expect((await row(reversal)).categoryId).toBeNull();
-    expect((await decisionsOf(reversal))[0]).toMatchObject({ source: "recurring", band: "queue", categoryId: cats.Paycheck, recurringItemId: item!.id, explanation: MONEY_OUT });
+    expect((await decisionsOf(reversal))[0]).toMatchObject({ source: "recurring", band: "queue", categoryId: null, recurringItemId: item!.id, explanation: MONEY_OUT });
     // The deposit itself goes where the item says: money in, an income category.
     expect((await row(deposit)).categoryId).toBe(cats.Paycheck);
   });

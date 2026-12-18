@@ -1,6 +1,6 @@
 import type { ReviewItem } from "@workspace/api-client-react";
 import { addDaysISO } from "@workspace/avalanche-core/householdTime";
-import { weekdayDate } from "@/lib/dates";
+import { shortDate } from "@/lib/dates";
 
 /**
  * ⭐ THE CATEGORIZATION QUEUE, IN WORDS (F1). Ported from the frozen h2 app's
@@ -13,11 +13,11 @@ import { weekdayDate } from "@/lib/dates";
 export const REVIEW_LIMIT = 20;
 export const reviewParams = { limit: REVIEW_LIMIT } as const;
 
-/** The day heading over a group of charges: "Today", "Yesterday", else "Fri, Oct 9". */
+/** The day heading over a group of charges: "Today", "Yesterday", else "Oct 9". */
 export function dayHeader(iso: string, today: string): string {
   if (iso === today) return "Today";
   if (iso === addDaysISO(today, -1)) return "Yesterday";
-  return weekdayDate(iso);
+  return shortDate(iso);
 }
 
 /**

@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { ProjectedBalanceChart } from "../../forecast/ProjectedBalanceChart";
 import { ChartLegend } from "./ChartLegend";
 import type { ForecastNextCtx } from "./types";
+import { nameWithMask } from "@/lib/accountIdentity";
+import { useCardNames } from "@/hooks/use-card-names";
 
 const NO_BANK: BankDayRow[] = [];
 
@@ -24,13 +26,12 @@ export function useChartModel(ctx: ForecastNextCtx) {
   const events = ctx.proj?.events;
   const dayItems = ctx.proj?.dayItems;
   const { bankLabel } = ctx;
-  const { kinded, bank } = useMemo(
-    () =>
-      dayItems
-        ? kindDayItems(dayItems, ctx.debtLinks, bankLabel)
-        : { kinded: kindEvents(events ?? [], ctx.debtLinks), bank: NO_BANK },
-    [dayItems, events, ctx.debtLinks, bankLabel],
-  );
+  // A card is named the one way on every page (display only): "… ••4410 minimum" reads with the card's short name.
+  const { inLabel } = useCardNames();
+  const { kinded, bank } = useMemo(() => {
+    const m = dayItems ? kindDayItems(dayItems, ctx.debtLinks, bankLabel) : { kinded: kindEvents(events ?? [], ctx.debtLinks), bank: NO_BANK };
+    return { kinded: m.kinded.map((e) => ({ ...e, label: inLabel(e.label) })), bank: m.bank };
+  }, [dayItems, events, ctx.debtLinks, bankLabel, inLabel]);
   const markers = useMemo(() => {
     const byDate = new Map(ctx.dailySeries.map((d) => [d.rawDate, d.balance]));
     return groupMarkers(kinded, byDate);
@@ -99,7 +100,7 @@ export function ChartPanel({
       return !on;
     });
   }, []);
-  const label = `${ctx.bankAccountName}${ctx.bankAccountMask ? ` ••${ctx.bankAccountMask}` : ""}`;
+  const label = nameWithMask(ctx.bankAccountName, ctx.bankAccountMask);
   const noCurve = ctx.dailySeries.length === 0 || ctx.proj?.status === "no_data";
   // ⭐ (C2) Where the curve starts, in ONE moment: the day the window opens, the balance at the START of that
   // day (`cashSignal.opening.balance`), the first plotted point = that day's CLOSE (`daily[0]`), and the reading

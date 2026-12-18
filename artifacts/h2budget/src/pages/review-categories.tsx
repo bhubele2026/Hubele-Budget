@@ -197,7 +197,7 @@ export default function ReviewCategoriesPage() {
                         </div>
                         {amount != null && (
                           <data value={centsValue(amount)} className="shrink-0 fig text-label font-medium text-foreground">
-                            {amount > 0 ? `+${fmtMoney(amount)}` : fmtMoney(amount)}
+                            {fmtMoney(amount, { signed: true })}
                           </data>
                         )}
                       </div>

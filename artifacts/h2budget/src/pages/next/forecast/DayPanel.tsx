@@ -9,6 +9,7 @@ import {
 import { buildDraggingPlans, tooltipPlanLine } from "@/lib/forecastPastDue";
 import { MARKER } from "@/lib/chartTokens";
 import type { ForecastNextCtx } from "./types";
+import { weekdayDate } from "@/lib/dates";
 
 const NO_BANK: BankDayRow[] = [];
 
@@ -74,7 +75,7 @@ export function DayPanel({
     <div data-testid="day-panel" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-label font-medium text-brand-navy" data-testid="day-panel-date">
-          {formatDate(selectedDate)}
+          {weekdayDate(selectedDate)}
         </div>
         <button
           type="button"
@@ -99,6 +100,7 @@ export function DayPanel({
         <Row label="Card payments" value={money(sum.outflows.card)} testid="day-out-card" />
         <Row label="Debt payments" value={money(sum.outflows.debt)} testid="day-out-debt" />
         {sum.bankOut !== 0 && <Row label="Bank activity out" value={money(sum.bankOut)} testid="day-bank-out" />}
+        {sum.carried !== 0 && <Row label="Carried" value={money(sum.carried)} testid="day-carried" />}
         <Row label="Projected close" value={money(sum.close)} tone={belowZero ? "bad" : undefined} testid="day-close" />
       </dl>
       {belowZero ? (
@@ -140,8 +142,8 @@ export function DayPanel({
                     </span>
                   </div>
                   <div className="mt-0.5 text-micro text-neutral-600">
-                    {MARKER_LABEL[ev.kind]}
-                    {ev.dragged && ev.originalDate ? ` · past due since ${formatDate(ev.originalDate)}` : " · scheduled"}
+                    {ev.oneTime ? "Deposit" : MARKER_LABEL[ev.kind]}
+                    {ev.curveDate ? " · Due today" : ev.dragged && ev.originalDate ? ` · past due since ${formatDate(ev.originalDate)}` : " · scheduled"}
                     {locked ? " · partly paid" : ""}
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">

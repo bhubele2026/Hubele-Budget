@@ -15,6 +15,10 @@ const h = vi.hoisted(() => ({
   pay: [] as string[],
   undo: [] as string[],
 }));
+// The card's one name is pinned in lib/cardName.test.ts and cardNamesOneName.test.tsx; this file is about something else.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n }),
+}));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 // "We paid it" / Undo: the shared hook (its writes are pinned in useAvalancheWeekPay.test.tsx).
 vi.mock("@/hooks/useAvalancheWeekPay", () => ({

@@ -152,7 +152,9 @@ Chase register; other pages move in Step 2.)
   nowhere else** (`components/shell-sync.tsx`, its own chunk). **No sidebar, no
   drawer, no breadcrumb:** on a phone the six buttons scroll sideways in the
   bar. **The first button is "Overview"; "Home" is never a label** (the mark
-  and Overview both go to `/home`). `Needs you N` is the spine's `reviewCount`,
+  and Overview both go to `/home`). **`/banking` opens Reconcile, on a fresh
+  open and a reload alike** (owner, 2026-12-18; the 2026-11-12 rule that sent a
+  fresh open of bare `/banking` to Overview is gone). `Needs you N` is the spine's `reviewCount`,
   read once; no tab carries a count. Pages on the Stage 12 sunset list (Ask,
   Suggestions, …) are in no menu but their routes keep working. An old route's
   redirect to its new home is registered as data in `lib/legacyRoutes.ts`

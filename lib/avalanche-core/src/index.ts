@@ -276,6 +276,7 @@ export {
   checkedAdjustmentCents,
   computePosition,
   selectPayday,
+  selectNextPaycheck,
   type MoneyPosition,
   type PositionWeekAdjustment,
   type PositionEstimate,

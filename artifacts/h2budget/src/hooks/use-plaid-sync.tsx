@@ -18,6 +18,7 @@ import {
 import { dispatchPlaidReconnect } from "@/components/plaid-reconnect-listener";
 import { formatRelativeTimeFromNow } from "@/lib/plaidPreparing";
 import { formatCurrency } from "@/lib/utils";
+import { dateWords } from "@/lib/dates";
 
 /**
  * (#357) Per-item Plaid failure detail surfaced through the sync response.
@@ -535,10 +536,7 @@ export function usePlaidSync() {
                     if (!maxDate) return "";
                     const parsed = new Date(`${maxDate}T00:00:00`);
                     if (Number.isNaN(parsed.getTime())) return "";
-                    const label = parsed.toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    });
+                    const label = dateWords(maxDate);
                     return ` through ${label}`;
                   })();
                   // (#720) Surface when a previously-stuck bank caught up

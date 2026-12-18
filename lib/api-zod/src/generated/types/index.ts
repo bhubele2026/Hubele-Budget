@@ -260,6 +260,7 @@ export * from "./cashSignalListedPlan";
 export * from "./cashSignalMatchesItem";
 export * from "./cashSignalMatchesItemTier";
 export * from "./cashSignalOpening";
+export * from "./cashSignalPayday";
 export * from "./cashSignalSavingsDeposit";
 export * from "./cashSignalStatus";
 export * from "./categorizationAccuracyWindow";

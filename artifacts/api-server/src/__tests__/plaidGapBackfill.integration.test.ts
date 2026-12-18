@@ -550,7 +550,7 @@ describe("(WP5d) the gap backfill's fill and categorization", () => {
       expect.objectContaining({
         source: "rule",
         band: "queue",
-        categoryId: cat!.id,
+        categoryId: null,
         ruleId: rule!.id,
         explanation: "Money in, but this would file it under an expense category.",
       }),

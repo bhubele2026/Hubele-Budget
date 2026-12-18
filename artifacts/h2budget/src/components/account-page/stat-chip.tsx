@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
@@ -44,9 +45,7 @@ export function StatChip({
     ? "Loading…"
     : isMissing
       ? "Unavailable"
-      : signed && shown > 0
-        ? `+${formatCurrency(shown)}`
-        : formatCurrency(shown);
+      : fmtMoney(shown, { signed });
   const body = (
     <div
       className={cn(

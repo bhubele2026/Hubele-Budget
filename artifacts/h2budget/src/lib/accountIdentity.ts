@@ -70,6 +70,21 @@ export function cardOrderOf(accounts: readonly IdentityInput[]): string[] {
   return seen;
 }
 
+/**
+ * ⭐ THE ONE ACCOUNT MASK. "••4410": two bullets and the last four digits, no space ("··", "•••• 4410" and
+ * "•• 4410" are gone). "" when there are no digits, so a caller can drop it. Display only.
+ */
+export function mask(raw: string | null | undefined): string {
+  const digits = (raw ?? "").replace(/\D/g, "").slice(-4);
+  return digits ? `••${digits}` : "";
+}
+
+/** "Platinum ••4410": a name followed by its mask (just the name when there is no mask). */
+export function nameWithMask(name: string, raw: string | null | undefined): string {
+  const m = mask(raw);
+  return m ? `${name} ${m}` : name;
+}
+
 export function identityOf(
   a: IdentityInput,
   opts: { cardOrder?: readonly string[] } = {},

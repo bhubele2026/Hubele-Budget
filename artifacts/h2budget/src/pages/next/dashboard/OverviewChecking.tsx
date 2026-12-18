@@ -1,10 +1,10 @@
 import { lazy, Suspense, useMemo } from "react";
 import { useSpine } from "@/hooks/useSpine";
 import { bankMatches } from "@/lib/bankMatches";
+import { shortDateOfInstant } from "@/lib/dates";
 import { bankBalanceView } from "@/lib/bankBalance";
 import { lastKnown } from "@/lib/lastKnown";
 import { lowPointView } from "@/lib/lowPoint";
-import { householdToday } from "@/lib/householdDay";
 import { BigNumber, Card, Chip, Label, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { useCashSignalQ } from "./queries";
@@ -16,22 +16,9 @@ const ForecastLine = lazy(() => import("./ForecastLine"));
 
 const LINE_H = "h-[190px]";
 
-/** The next paycheck on or after `today`: an income item the cash signal walked (a positive planned amount). */
-export function nextPayday(
-  proj: { dayItems?: ReadonlyArray<{ date: string; amount: string; kind?: string }> | null; events?: ReadonlyArray<{ date: string; amount: string }> | null } | undefined,
-  today: string,
-): string | null {
-  if (!proj) return null;
-  const items = (proj.dayItems ?? proj.events ?? []) as ReadonlyArray<{ date: string; amount: string; kind?: string }>;
-  let best: string | null = null;
-  for (const it of items) {
-    if (it.kind === "bank_row") continue;
-    const a = Number(it.amount);
-    if (!Number.isFinite(a) || a <= 0) continue;
-    const d = it.date.slice(0, 10);
-    if (d >= today && (best == null || d < best)) best = d;
-  }
-  return best;
+/** The next paycheck: the cash signal's own answer (one payday rule; one-time deposits never count), or null. */
+export function nextPayday(proj: { payday?: { date: string } | null } | undefined): string | null {
+  return proj?.payday ? proj.payday.date.slice(0, 10) : null;
 }
 
 /**
@@ -43,7 +30,6 @@ export default function OverviewChecking() {
   const spine = useSpine();
   const s = spine.data;
   const cash = useCashSignalQ(90);
-  const today = householdToday(new Date());
   // The device's last numbers (lib/lastKnown.ts) are painted at once and said to be updating until the fresh spine lands.
   const lk = lastKnown();
   const updating = !!s && ((!!lk && spine.updatedAt === new Date(lk.t).toISOString()) || spine.older);
@@ -55,13 +41,13 @@ export default function OverviewChecking() {
 
   const match = useMemo(() => {
     const bc = s?.bankConfidence;
-    return bc ? bankMatches({ status: bc.check.status, difference: bc.check.difference, bank: bc.bankBalance, h2: bc.h2Balance }) : null;
+    return bc ? bankMatches({ status: bc.check.status, difference: bc.check.difference, checkedAt: bc.check.checkedAt, bank: bc.bankBalance, h2: bc.h2Balance }) : null;
   }, [s]);
 
   const f = s?.forecast;
   const low = f && s ? lowPointView(f, { buffer: f.cashBuffer, stale: s.bank.stale }) : null;
   const lowDay = low?.date ? dayLabel(low.date) : null;
-  const payday = nextPayday(cash.data, today);
+  const payday = nextPayday(cash.data);
 
   const proj = cash.data;
   const points = useMemo(
@@ -88,10 +74,13 @@ export default function OverviewChecking() {
             <Chip tone="good" data-testid="overview-matches">Matches bank</Chip>
           ) : match?.state === "off" ? (
             <Chip tone="bad" data-testid="overview-matches">Off {whole(match.difference)}</Chip>
-          ) : match?.state === "differs" ? (
-            <Chip data-testid="overview-matches">Differs</Chip>
           ) : match ? (
             <Chip data-testid="overview-matches">Not checked</Chip>
+          ) : null}
+          {match?.history ? (
+            <span className="self-center text-micro text-hero-ink" data-testid="overview-check-history">
+              Earlier check{match.history.checkedAt ? ` ${shortDateOfInstant(match.history.checkedAt)}` : ""}: off {whole(match.history.difference)}
+            </span>
           ) : null}
           {low && low.kind !== "none" && low.value != null && lowDay ? (
             <Chip tone={low.value < 0 ? "bad" : "plain"} data-testid="overview-low">Low {whole(low.value)} · {lowDay}</Chip>

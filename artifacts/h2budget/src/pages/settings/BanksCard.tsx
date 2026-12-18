@@ -41,9 +41,10 @@ import {
 import { PlaidSyncHistory } from "@/components/plaid-sync-history";
 import { OwnerBankHealthSweepSection } from "@/components/owner-bank-health-sweep";
 import { invalidateForecastFamily } from "@/lib/invalidateForecast";
-import { cardOrderOf, identityOf } from "@/lib/accountIdentity";
+import { cardOrderOf, identityOf, nameWithMask } from "@/lib/accountIdentity";
 import { Card, Chip } from "@/ui";
 import { btnLink, btnLinkDanger, btnSecondarySm, errorBanner, fieldLabel, input, table, td, th } from "@/ui";
+import { stampDate } from "@/lib/dates";
 
 /**
  * SETTINGS · BANKS (Stage 8). One card: a row per bank (name, accounts, when it synced, Sync) and under the rows the
@@ -64,7 +65,7 @@ function clock(iso: string | null | undefined): string {
   const sameDay = d.toDateString() === new Date().toDateString();
   return sameDay
     ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : d.toLocaleDateString([], { month: "short", day: "numeric" });
+    : stampDate(d);
 }
 
 export function BanksCard() {
@@ -243,9 +244,10 @@ export function BanksCard() {
       title="Banks"
       aside={
         <span className="flex items-center gap-2">
-          {plaidEnv?.env ? (
+          {/* (Owner, 2026-12-18) Only a test environment is worth a chip; "production" is the normal state and says nothing. */}
+          {plaidEnv?.env && plaidEnv.env !== "production" ? (
             <span data-testid="badge-plaid-env" title={`Plaid is running in ${plaidEnv.env} mode`}>
-              <Chip tone={plaidEnv.env === "production" ? "good" : "bad"}>{plaidEnv.env}</Chip>
+              <Chip tone="bad">{plaidEnv.env}</Chip>
             </span>
           ) : null}
           <PlaidLinkButton label="Link a bank" />
@@ -284,7 +286,7 @@ export function BanksCard() {
                   isPlaidReauthCode(item.lastSyncErrorCode) && !isSyntheticPlaidItem({ itemId: item.itemId });
                 const isOpen = open === item.id;
                 const accounts = item.accounts
-                  .map((a) => `${a.name || a.officialName || "Account"}${a.mask ? ` ··${a.mask}` : ""}`)
+                  .map((a) => nameWithMask(a.name || a.officialName || "Account", a.mask))
                   .join(" · ");
                 return (
                   <Fragment key={item.id}>
@@ -329,7 +331,7 @@ export function BanksCard() {
                         <span
                           title={
                             item.lastSyncedAt
-                              ? `${new Date(item.lastSyncedAt).toLocaleString()} · ${formatRelativeTimeFromNow(new Date(item.lastSyncedAt), nowTick)}`
+                              ? `${stampDate(item.lastSyncedAt, { time: true })} · ${formatRelativeTimeFromNow(new Date(item.lastSyncedAt), nowTick)}`
                               : undefined
                           }
                         >
@@ -381,12 +383,12 @@ export function BanksCard() {
                                     data-testid={`text-consent-refreshed-${item.id}`}
                                     title={
                                       item.consentExpirationAt
-                                        ? `Disconnect date on file: ${new Date(item.consentExpirationAt).toLocaleString()}`
+                                        ? `Disconnect date on file: ${stampDate(item.consentExpirationAt, { time: true })}`
                                         : "Plaid does not report a disconnect date for this item."
                                     }
                                   >
                                     <span>
-                                      Disconnect date checked {new Date(item.consentExpirationLastRefreshedAt).toLocaleString()}
+                                      Disconnect date checked {stampDate(item.consentExpirationLastRefreshedAt, { time: true })}
                                     </span>
                                     {isStale && (
                                       <span
@@ -498,7 +500,7 @@ export function BanksCard() {
             )}
             {checkedAt && (
               <Chip data-testid="chip-signins-checked">
-                Sign-ins checked {new Date(checkedAt).toLocaleDateString([], { month: "short", day: "numeric" })}
+                Sign-ins checked {stampDate(checkedAt)}
               </Chip>
             )}
           </div>

@@ -3,6 +3,7 @@ import { and, eq, ne, sql, asc, desc, lt, gte, inArray, isNull, notInArray } fro
 import { findSupersededPendingForRange } from "../lib/supersededPending";
 import { uncategorizedCategoryIds } from "../lib/pendingFiling";
 import { aggregateBudgetMonth } from "../lib/budgetActuals";
+import { loadPaymentTwins, withSkipped } from "../lib/paymentTwins";
 import { patchRows, patchSupersede, type CorrectionOverlay } from "../lib/correctionOverlay";
 import { reconcileMonthSpend, type MonthSpendReconciliation } from "../lib/spendingReconcile";
 import { TRACKING_START } from "../lib/spendingFacts";
@@ -2159,8 +2160,16 @@ export async function buildBudgetMonthView(
               sql`${transactionsTable.occurredOn} < ${monthEndStr}`,
             ),
           );
+        // ⭐ (F1 item 3) A hand-recorded payment and the bank's row for it are one
+        // payment: the bank twin counts nowhere here (`lib/paymentTwins.ts`), so
+        // the month's Spent, every line and the reconciliation count it once,
+        // under the envelope the hand-recorded payment was filed in.
+        const twins = await loadPaymentTwins(householdId, monthStart, addDaysISO(monthEndStr, -1), tx);
         // (Q2) A dry run reads the rows and the pairs' filing as a proposed fix would leave them.
-        return { supersede: patchSupersede(supersede, opts.overlay), monthRows: patchRows(monthRows, opts.overlay) };
+        return {
+          supersede: withSkipped(patchSupersede(supersede, opts.overlay), twins.skipIds),
+          monthRows: patchRows(monthRows, opts.overlay),
+        };
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );

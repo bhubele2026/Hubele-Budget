@@ -29,6 +29,8 @@ vi.mock("@/hooks/use-plaid-sync", () => ({
 vi.mock("./settings/MoneyCard", () => ({ MoneyCard: () => <div data-testid="stub-money" /> }));
 
 const updateSettings = vi.hoisted(() => vi.fn());
+// The bank environment the mocked `GET /plaid/environment` answers; a test sets it, `beforeEach` puts it back.
+const plaidEnvName = vi.hoisted(() => ({ value: "production" }));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -62,7 +64,7 @@ vi.mock("@workspace/api-client-react", () => {
       },
     ],
   };
-  const PLAID_ENV_RESULT = { data: { env: "production", configured: true, nonProdItemCount: 0, nonProdItems: [] } };
+  const plaidEnvResult = () => ({ data: { env: plaidEnvName.value, configured: true, nonProdItemCount: 0, nonProdItems: [] } });
   const CATEGORIES_RESULT = { data: [] as unknown[] };
   return {
     useGetSettings: () => SETTINGS_RESULT,
@@ -70,7 +72,7 @@ vi.mock("@workspace/api-client-react", () => {
     useImportWorkbook: () => mutation,
     useListPlaidItems: () => PLAID_ITEMS_RESULT,
     useDeletePlaidItem: () => mutation,
-    useGetPlaidEnvironment: () => PLAID_ENV_RESULT,
+    useGetPlaidEnvironment: () => plaidEnvResult(),
     useCleanupNonProdPlaidItems: () => mutation,
     useRefreshPlaidConsentExpirations: () => mutation,
     useListCategories: () => CATEGORIES_RESULT,
@@ -106,6 +108,7 @@ function open(path: string) {
 beforeEach(() => {
   cleanup();
   runSync.mockClear();
+  plaidEnvName.value = "production";
 });
 afterEach(() => {
   cleanup();
@@ -138,14 +141,21 @@ describe("(Stage 8) Settings — one page", () => {
     for (const id of ["panel-allowances", "panel-bucket-names", "panel-trackers"]) expect(screen.queryByTestId(id)).toBeNull();
   });
 
+  it("Banks: a test environment still shows its chip (sandbox)", () => {
+    plaidEnvName.value = "sandbox";
+    open("/settings");
+    expect(screen.getByTestId("badge-plaid-env").textContent).toBe("sandbox");
+  });
+
   it("Banks: a row per bank with its accounts and Sync; the bank opens in place for the rest", () => {
     open("/settings");
     const banks = screen.getByTestId("panel-banks");
     expect(within(banks).getByTestId("button-link-bank")).toBeTruthy();
-    expect(screen.getByTestId("badge-plaid-env").textContent).toBe("production");
+    // (Owner, 2026-12-18) "production" is the normal state: no chip. Only a test environment shows one.
+    expect(screen.queryByTestId("badge-plaid-env")).toBeNull();
     const chase = screen.getByTestId("plaid-item-item-chase");
     expect(chase.textContent).toContain("Chase");
-    expect(chase.textContent).toContain("Total Checking ··4321");
+    expect(chase.textContent).toContain("Total Checking ••4321");
     expect(screen.getByTestId("button-sync-item-chase")).toBeTruthy();
     expect(screen.getByTestId("button-sync-item-amex")).toBeTruthy();
     // Rarely used controls sit under the bank, not in its row.

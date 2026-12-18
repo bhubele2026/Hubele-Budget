@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { fmtMoney } from "@/lib/money";
 import { Link } from "wouter";
 import {
   type PlaidLiabilityAccount,
@@ -25,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { invalidateForecastFamily } from "@/lib/invalidateForecast";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 
 type Candidate = {
   plaidAccountId: string;
@@ -39,7 +41,7 @@ function buildDefaultName(a: PlaidLiabilityAccount): string {
   const suggestedName = a.suggestedDebt?.name?.trim();
   if (suggestedName) return suggestedName;
   const inst = a.institutionName?.trim() || a.name?.trim() || "Account";
-  return a.mask ? `${inst} ••${a.mask}` : inst;
+  return nameWithMask(inst, a.mask);
 }
 
 export function PostLinkDebtDialog({
@@ -218,9 +220,9 @@ export function PostLinkDebtDialog({
                     data-testid={`input-post-link-name-${c.plaidAccountId}`}
                   />
                   <div className="text-xs text-muted-foreground flex gap-3 flex-wrap">
-                    {c.mask && <span>••{c.mask}</span>}
+                    {c.mask && <span>{maskOf(c.mask)}</span>}
                     {c.balance && (
-                      <span>Balance: ${Number(c.balance).toFixed(2)}</span>
+                      <span>Balance: {fmtMoney(c.balance)}</span>
                     )}
                     {c.apr && (
                       <span>APR: {(Number(c.apr) * 100).toFixed(2)}%</span>

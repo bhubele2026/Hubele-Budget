@@ -7,8 +7,8 @@ import React from "react";
  * (Q6a) CALM AMEX ROWS through the REAL page (synthetic `plaid:amex` rows).
  *   - No financial row is faded: reviewed / ignored read as a small chip.
  *   - The checkbox name carries the merchant.
- *   - Amounts are signed ("-$64.00" a purchase, "+$10.00" a refund); a workbook
- *     charge is flipped for display ("-$40.00").
+ *   - Amounts are signed ("−$64.00" a purchase, "+$10.00" a refund); a workbook
+ *     charge is flipped for display ("−$40.00").
  *   - A day total shows money out and money in apart, never a sum of absolutes.
  *   - (P1) One row per transaction, phone and desktop alike (no "-mobile-" copy).
  *   - (P1) The card-payment flag and the date moves live in the row's Details.
@@ -224,13 +224,13 @@ describe("(Q6a) calm Amex rows", () => {
   it("amounts are signed; a day total is money out and money in, apart", async () => {
     renderAt(`?card=${PLAT}&month=2026-09-01&mode=week`);
     await waitFor(() => expect(screen.getByTestId("row-amex-p1")).toBeTruthy());
-    expect(screen.getByTestId("amount-p1").textContent).toBe("-$64.00");
+    expect(screen.getByTestId("amount-p1").textContent).toBe("−$64.00");
     expect(screen.getByTestId("amount-p1r").textContent).toBe("+$10.00");
     // Sep 15: one purchase of 64.00 and one refund of 10.00 (not 74.00, not 54.00).
     const total = screen.getByTestId("day-total-2026-09-15").textContent;
-    expect(total).toBe("-$64.00 out · +$10.00 in");
+    expect(total).toBe("−$64.00 out · +$10.00 in");
     // Sep 13: a lone card payment of -52.10 here reads as money out.
-    expect(screen.getByTestId("day-total-2026-09-13").textContent).toBe("-$52.10 out");
+    expect(screen.getByTestId("day-total-2026-09-13").textContent).toBe("−$52.10 out");
   });
 
   it("(F6 ⇄ Q6) an expired hold is listed with its own label (not \"Pending\" too) and adds nothing to its day's out / in", async () => {
@@ -243,7 +243,7 @@ describe("(Q6a) calm Amex rows", () => {
     renderAt(`?card=${PLAT}&month=2026-09-01&mode=week`);
     await waitFor(() => expect(screen.getByTestId("row-amex-hx")).toBeTruthy());
     // The out / in still leave the hold out: 64.00 + 7.00 out, 10.00 in (not 221.00 out).
-    expect(screen.getByTestId("day-total-2026-09-15").textContent).toBe("-$71.00 out · +$10.00 in");
+    expect(screen.getByTestId("day-total-2026-09-15").textContent).toBe("−$71.00 out · +$10.00 in");
     // One label says what it is, on desktop and phone; "Pending" stays on the young row only.
     expect(within(screen.getByTestId("row-amex-hx")).getByTestId("label-expired-hold-hx").textContent).toBe("Expired hold · not counted");
     expect(screen.queryByTestId("chip-pending-hx")).toBeNull();
@@ -251,14 +251,14 @@ describe("(Q6a) calm Amex rows", () => {
     // (P1) Its spending cell says nothing more: the label already says "not counted".
     expect(screen.queryByTestId("spending-hx")).toBeNull();
     // The row and its amount stay visible (nothing hidden, nothing deleted).
-    expect(screen.getByTestId("amount-hx").textContent).toBe("-$150.00");
+    expect(screen.getByTestId("amount-hx").textContent).toBe("−$150.00");
   });
 
   it("a workbook charge (stored positive) reads as money out on All cards", async () => {
     renderAt(`?card=all&month=2026-09-01&mode=week`);
     await waitFor(() => expect(screen.getByTestId("amount-w1")).toBeTruthy());
-    expect(screen.getByTestId("amount-w1").textContent).toBe("-$40.00");
-    expect(screen.getByTestId("day-total-2026-09-14").textContent).toBe("-$78.75 out");
+    expect(screen.getByTestId("amount-w1").textContent).toBe("−$40.00");
+    expect(screen.getByTestId("day-total-2026-09-14").textContent).toBe("−$78.75 out");
   });
 
   it("(P1) a transfer row says Transfer; marking a card payment lives in its details", async () => {

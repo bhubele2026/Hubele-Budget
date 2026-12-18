@@ -18,6 +18,7 @@ import {
   type Transaction,
 } from "@workspace/api-client-react";
 import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CategorySelect, Chip, ChoiceChips, Label, BigNumber, MediumNumber, table, td, tdNum, th, whole, cents } from "@/ui";
 import { ChargeBars, BalanceHistory, OwedCardLine, RowMore } from "@/components/cards-parts";
 import { AddToAvalanche } from "@/components/add-card-to-avalanche";
@@ -29,7 +30,8 @@ import { useBulkRecategorizePrompt, bulkRuleFromRepointed, bulkRuleFromRuleActio
 import { ledgerLoaded, useTxDeepLink } from "@/hooks/useTxDeepLink";
 import { currentRowDeepLink } from "@/lib/rowDeepLink";
 import { TRACKING_START } from "@/pages/spending/periodDates";
-import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
+import { useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
+import { needsYouWords } from "@/lib/needsYouWords";
 import { useToast } from "@/hooks/use-toast";
 import { useUrlState } from "@/hooks/useUrlState";
 import { useReadyMark } from "@/lib/perfMarks";
@@ -41,9 +43,10 @@ import { relevantAmexPlaidItemIds } from "@/pages/amexPlaidScope";
 import { modeParam, monthParam, pickParam } from "@/lib/ledgerUrl";
 import { monthFirstISO } from "@/components/account-page";
 import { addDaysISO, householdDayOfAt, householdToday } from "@/lib/householdDay";
-import { cardsPeriodOf, cardsPeriodLabel, chargeBars, dayWords, shiftCardsAnchor } from "@/lib/cardsPeriod";
+import { cardsPeriodOf, cardsPeriodLabel, chargeBars, shiftCardsAnchor } from "@/lib/cardsPeriod";
 import { displayAmount, formatDisplayAmount } from "@/lib/amountDisplay";
 import type { RangeMode } from "@/lib/timeRange";
+import { shortDate } from "@/lib/dates";
 
 /**
  * ⭐ CARDS (Stage 4, mockup 04): one page for every card, in place of the per-card pages.
@@ -180,8 +183,8 @@ export default function CardsPage() {
     deps: [shown.length],
   });
 
-  // ── Needs you: the SAME count the top bar reads (`useReviewInboxCount`, the spine's `reviewCount`).
-  const needsYou = useReviewInboxCount();
+  // ── Needs you: this page's own share of the inbox (the card rows); the top bar keeps the whole count.
+  const needsYou = useReviewInboxSplit()?.card ?? null;
 
   // ── Writes (the existing mutations).
   const updateTx = useUpdateTransaction();
@@ -291,7 +294,7 @@ export default function CardsPage() {
 
   const bars = charged ? chargeBars(mode, charged.purchasesByDay) : [];
   const owedTotal = all?.owed.current ?? null;
-  const owedOn = all?.owed.asOf ? dayWords(householdDayOfAt(all.owed.asOf)).short : null;
+  const owedOn = all?.owed.asOf ? shortDate(householdDayOfAt(all.owed.asOf)) : null;
 
   const dataTestId = "amex-page";
   return (
@@ -384,7 +387,7 @@ export default function CardsPage() {
             </div>
             {needsYou != null && needsYou > 0 ? (
               <Chip tone="bad" data-testid="cards-needs-you">
-                {needsYou} needs you
+                {needsYouWords(needsYou)}
               </Chip>
             ) : null}
           </div>
@@ -410,11 +413,10 @@ export default function CardsPage() {
               <thead>
                 <tr>
                   <th scope="col" className={`${th} w-6 !px-1 sm:w-8`}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label="Select all shown"
                       checked={allShownSelected}
-                      onChange={(e) => setSelected(e.target.checked ? new Set(shown.map((t) => t.id)) : new Set())}
+                      onCheckedChange={(v) => setSelected(v === true ? new Set(shown.map((t) => t.id)) : new Set())}
                     />
                   </th>
                   <th scope="col" className={`${head} hidden sm:table-cell`}>Date</th>
@@ -435,7 +437,7 @@ export default function CardsPage() {
                   </tr>
                 ) : (
                   shown.map((t) => {
-                    const d = dayWords(t.occurredOn.slice(0, 10));
+                    const day = shortDate(t.occurredOn.slice(0, 10));
                     const merchant = t.displayName || t.description;
                     const noCategory = !t.categoryId || t.categoryId === uncategorizedId;
                     const open = openRow === t.id;
@@ -447,14 +449,13 @@ export default function CardsPage() {
                           className={focusId === t.id ? "outline outline-2 -outline-offset-2 outline-brand-fill" : undefined}
                         >
                           <td className={`${td} !px-1`}>
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               aria-label={`Select ${merchant}`}
                               checked={selected.has(t.id)}
-                              onChange={() => toggleOne(t.id)}
+                              onCheckedChange={() => toggleOne(t.id)}
                             />
                           </td>
-                          <td className={`${cell} hidden whitespace-nowrap sm:table-cell`}>{d.long}</td>
+                          <td className={`${cell} hidden whitespace-nowrap sm:table-cell`}>{day}</td>
                           <td className={cell}>
                             <button
                               type="button"
@@ -467,7 +468,7 @@ export default function CardsPage() {
                             </button>
                             {t.pending ? <span className="ml-2 hidden sm:inline-block"><Chip>Pending</Chip></span> : null}
                             <span className="block text-micro text-secondary-ink sm:hidden">
-                              {d.short}
+                              {day}
                               {t.pending ? " · Pending" : ""}
                             </span>
                           </td>

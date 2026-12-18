@@ -23,7 +23,7 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/amex", vi.fn()] as const,
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: () => ({ id: "t", update: () => {} }) }) }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => state.needs }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => state.needs, useReviewInboxSplit: () => { const v = (state.needs) as number | null; return v == null ? null : { card: v, other: v }; }}));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: ({ label }: { label: string }) => <button>{label}</button> }));
 vi.mock("@/components/post-link-progress", () => ({ PostLinkProgressBanner: () => null }));
 vi.mock("@/components/plaid-reauth-banner", () => ({ PlaidReauthBannerView: () => null }));
@@ -190,9 +190,9 @@ describe("Cards page (Stage 4)", () => {
     expect(text).not.toMatch(/Weekly|Monthly|Unplanned|Reimbursable|Owed by/);
   });
 
-  it("needs you reads the top bar's count; unknown or zero shows no chip", () => {
+  it("needs you reads this page's own count of the inbox (card rows), one wording; unknown or zero shows no chip", () => {
     renderPage();
-    expect(screen.getByTestId("cards-needs-you").textContent).toBe("3 needs you");
+    expect(screen.getByTestId("cards-needs-you").textContent).toBe("3 need you");
     cleanup();
     state.needs = null;
     renderPage();

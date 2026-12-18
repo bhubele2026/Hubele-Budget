@@ -14,6 +14,7 @@
 // weekday and month stay purchases. `refunds` reports what was netted:
 //   householdSpend = realSpend + uncategorized − (refunds.total − refunds.fromCategories)
 
+import { loadPaymentTwins } from "./paymentTwins";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db, transactionsTable, budgetCategoriesTable } from "@workspace/db";
 import { cleanMerchant } from "./merchantNameExtract";
@@ -273,6 +274,10 @@ async function buildSpendingFactsUncached(
   // `isTransferUserOverridden` flag, never by re-reading mapping rules.
   const uncategorizedIds = uncategorizedCategoryIds(cats);
   const filingCtx: FilingContext = { uncategorizedIds };
+  // ⭐ (F1 item 3) A hand-recorded payment and the bank's row for it are one payment. The
+  // hand-recorded claim is a debt payment (rule 2); its bank twin is the same payment, so it
+  // is a debt payment here too, whatever its description or category says.
+  const paymentTwinIds = (await loadPaymentTwins(householdId, start, end)).skipIds;
   // (PR-A) Splits, for the category totals only (`expandSplits`).
   const splitParts = expandSplits(txns, await loadSplitsByTxn(householdId, { from: start, to: end }));
 
@@ -346,6 +351,11 @@ async function buildSpendingFactsUncached(
     const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
     const tx: SpendTxn = t;
     const spend = spendAmount(tx);
+
+    if (paymentTwinIds.has(row.id)) {
+      if (spend > 0) debtPaymentsTotal += spend;
+      continue;
+    }
 
     const c = classifyOutflow(tx, ctx);
 

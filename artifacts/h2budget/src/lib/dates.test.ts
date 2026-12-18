@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayWord, longDate, relativeTime, shortDate, shortDateOfInstant, weekdayDate } from "./dates";
+import { dateWords, dayWord, longDate, relativeTime, shortDate, shortDateOfInstant, stampDate, weekdayDate } from "./dates";
 
 /** Runs under four TZs in CI; every answer here must be the same in all four. */
 describe("dates — words for household calendar dates, in any device zone", () => {
@@ -39,15 +39,40 @@ describe("relativeTime — ported words", () => {
 });
 
 describe("dates — weekday forms and today/tomorrow words (S1)", () => {
-  it("'Fri, Oct 9' for a date, in any device zone", () => {
-    expect(weekdayDate("2026-10-09")).toBe("Fri, Oct 9");
+  it("'Fri Oct 9' (no comma) for a date, in any device zone", () => {
+    expect(weekdayDate("2026-10-09")).toBe("Fri Oct 9");
   });
 
   it("today, tomorrow and yesterday are words; anything else is the date", () => {
     expect(dayWord("2026-10-07", "2026-10-07")).toBe("today");
     expect(dayWord("2026-10-08", "2026-10-07")).toBe("tomorrow");
     expect(dayWord("2026-10-06", "2026-10-07")).toBe("yesterday");
-    expect(dayWord("2026-10-12", "2026-10-07")).toBe("Mon, Oct 12");
+    expect(dayWord("2026-10-12", "2026-10-07")).toBe("Mon Oct 12");
     expect(dayWord("2026-11-01", "2026-10-31")).toBe("tomorrow");
+  });
+});
+
+describe("dates — one form (F3)", () => {
+  const now = new Date("2026-12-18T18:00:00Z");
+
+  it("a date in a row is 'Dec 17'; the weekday form has no comma", () => {
+    expect(shortDate("2026-12-17")).toBe("Dec 17");
+    expect(weekdayDate("2026-12-17")).toBe("Thu Dec 17");
+  });
+
+  it("the year is said only when it is not this one", () => {
+    expect(dateWords("2026-07-14", now)).toBe("Jul 14");
+    expect(dateWords("2025-07-14", now)).toBe("Jul 14, 2025");
+    expect(dateWords("nope", now)).toBe("");
+  });
+
+  it("an instant reads 'Jul 14' (or 'Jul 14, 2025'); with a time, 'Jul 14, 3:11 PM'", () => {
+    const t = new Date("2026-07-14T20:11:00Z");
+    expect(stampDate(t, { now, timeZone: "America/Chicago" })).toBe("Jul 14");
+    expect(stampDate(t, { now, timeZone: "America/Chicago", time: true })).toBe("Jul 14, 3:11 PM");
+    const old = new Date("2025-07-14T20:11:00Z");
+    expect(stampDate(old, { now, timeZone: "America/Chicago" })).toBe("Jul 14, 2025");
+    expect(stampDate(old, { now, timeZone: "America/Chicago", time: true })).toBe("Jul 14, 2025, 3:11 PM");
+    expect(stampDate("bad")).toBe("");
   });
 });

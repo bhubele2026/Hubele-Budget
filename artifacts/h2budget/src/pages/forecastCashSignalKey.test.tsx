@@ -394,3 +394,8 @@ describe("(PR-K follow-up, NIT) the ACTUAL query key, not just the params object
     expect(lastKey()).toStrictEqual(["/api/forecast/cash-signal", { horizonDays: 90 }]);
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

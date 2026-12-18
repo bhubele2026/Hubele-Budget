@@ -65,6 +65,7 @@ import {
 import avalancheRouter from "../routes/avalanche";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
 import { createTestHousehold } from "./_helpers/testHousehold";
+import { syncDebtBudgetAfterWrite } from "../lib/budgetDebtSync";
 
 // Tuesday 2026-11-10, midday in Chicago.
 const NOW = new Date("2026-11-10T18:00:00Z");
@@ -306,6 +307,22 @@ describe("POST /avalanche/weekly/pay", () => {
       targets: res.body.payment.targets,
       undoable: true,
     });
+  });
+
+  it("(F1 item 7) the claim is filed in the Avalanche payment envelope, not the paid debt's own line", async () => {
+    await seed({ cardA: "20000.00" });
+    const [aval] = await db
+      .insert(budgetCategoriesTable)
+      .values({ userId: OWNER, householdId: HH, name: "Avalanche payment", groupName: "Avalanche — Extra to Highest APR", kind: "expense", sourceKind: "manual", sortOrder: 1 })
+      .returning();
+    const res = await call("POST", "/avalanche/weekly/pay", { date: FRIDAY });
+    expect(res.status).toBe(201);
+    const [claim] = await claims();
+    expect(claim!.categoryId).toBe(aval!.id);
+    // The budget sync that follows every debt write leaves a filed claim where it is.
+    await syncDebtBudgetAfterWrite(HH, OWNER);
+    const [again] = await claims();
+    expect(again!.categoryId).toBe(aval!.id);
   });
 
   it("a manual debt drops by exactly what the week paid it", async () => {

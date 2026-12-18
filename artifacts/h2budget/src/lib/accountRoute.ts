@@ -7,6 +7,7 @@ import {
 } from "./accountIdentity";
 import { accountPageHref } from "./accountPage";
 import { AMEX_SOURCES } from "./amexSources";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 export { accountPageHref } from "./accountPage";
 
@@ -110,7 +111,7 @@ function ledgerQuery(
 }
 
 function labelWithMask(identity: ResolvedTxnAccount): string {
-  return identity.mask4 ? `${identity.label} ••${identity.mask4}` : identity.label;
+  return nameWithMask(identity.label, identity.mask4);
 }
 
 const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();

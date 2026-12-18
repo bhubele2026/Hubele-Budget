@@ -9,27 +9,25 @@
 // file picks the state and the words, it never adds, rounds or re-derives a
 // payment. Type-only imports: nothing here reaches the landing chunk.
 
+import { weekdayDate } from "@/lib/dates";
 import type { AvalancheWeeklyLastPaid, AvalancheWeeklyPlan, AvalancheWeeklyWeek } from "@workspace/api-client-react";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-const SHORT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 export function dayName(weekday: number): string {
   return DAY_NAMES[weekday] ?? "Friday";
 }
 
 /** Where a week's money goes, as words: the debts it pays, else the debt next in line. */
-export function weekCardLabel(w: Pick<AvalancheWeeklyWeek, "targets" | "nextTarget">): string {
-  if (w.targets.length > 0) return w.targets.map((t) => t.name).join(" + ");
-  return w.nextTarget?.name ?? "—";
+export function weekCardLabel(w: Pick<AvalancheWeeklyWeek, "targets" | "nextTarget">, nameOf: (saved: string) => string = (s) => s): string {
+  if (w.targets.length > 0) return w.targets.map((t) => nameOf(t.name)).join(" + ");
+  return w.nextTarget ? nameOf(w.nextTarget.name) : "—";
 }
 
-/** "Today", else "Friday, Nov 13" — a household day, with no timezone in the way. */
+/** "Today", else "Fri Nov 13" (the weekday is the point of a payment day) — a household day, with no timezone in the way. */
 export function payDayLabel(iso: string, todayISO: string): string {
   if (iso === todayISO) return "Today";
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${dayName(d.getUTCDay())}, ${SHORT.format(d)}`;
+  return weekdayDate(iso.slice(0, 10)) || iso;
 }
 
 /**
@@ -65,8 +63,8 @@ export function weekPayView(plan: AvalancheWeeklyPlan | null | undefined): WeekP
 }
 
 /** The debts a press paid, as words ("Card A + Card B"). */
-export function paidCardLabel(p: Pick<AvalancheWeeklyLastPaid, "targets">): string {
-  return p.targets.map((t) => t.name).join(" + ") || "—";
+export function paidCardLabel(p: Pick<AvalancheWeeklyLastPaid, "targets">, nameOf: (saved: string) => string = (s) => s): string {
+  return p.targets.map((t) => nameOf(t.name)).join(" + ") || "—";
 }
 
 /**

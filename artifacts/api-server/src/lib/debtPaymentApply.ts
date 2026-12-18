@@ -33,6 +33,13 @@ export interface DebtPaymentInput {
   occurredOn: string;
   account?: string | null;
   notes?: string | null;
+  /**
+   * (F1 item 7) The envelope the claim is filed under. Omitted, the claim has
+   * none and the budget sync files it under the debt's own category
+   * (`lib/budgetDebtSync.ts`), as before. "We paid it" passes the Avalanche
+   * payment category.
+   */
+  categoryId?: string | null;
 }
 
 export interface DebtPaymentWrite {
@@ -80,6 +87,7 @@ export async function applyDebtPayment(tx: Exec, input: DebtPaymentInput): Promi
       source: "manual",
       member: null,
       debtId,
+      categoryId: input.categoryId ?? null,
       // (PR-D) A payment logged here is a CLAIM until a bank row confirms
       // it (`lib/debtPaymentConfirm.ts`). The balance still drops now, as
       // it always has.

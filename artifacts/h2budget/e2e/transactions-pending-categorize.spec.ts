@@ -133,7 +133,7 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
     // is present on the pending row and reads "Uncategorized".
     const pickerTrigger = row.getByTestId("button-category-picker");
     await expect(pickerTrigger).toBeVisible();
-    await expect(pickerTrigger).toHaveText("Uncategorized");
+    await expect(pickerTrigger.locator("option:checked")).toHaveText("Uncategorized");
 
     const patchPromise = page.waitForResponse(
       (res) =>
@@ -141,13 +141,8 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
         new URL(res.url()).pathname === `/api/transactions/${seeded.id}`,
       { timeout: 10_000 },
     );
-    await pickerTrigger.click();
-    // Command items are rendered by the cmdk library with role="option";
-    // each category is listed once (`.first()` is belt and braces).
-    await page
-      .getByRole("option", { name: targetCategory.name, exact: true })
-      .first()
-      .click();
+    // The picker is the app's one select: pick by the visible category name.
+    await pickerTrigger.selectOption({ label: targetCategory.name });
 
     const patchRes = await patchPromise;
     expect(patchRes.status()).toBe(200);
@@ -159,7 +154,7 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
       .getByTestId(`row-tx-${seeded.id}`)
       .getByTestId("button-category-picker");
     await expect(assignedBadge).toBeVisible({ timeout: 5_000 });
-    await expect(assignedBadge).toHaveText(targetCategory.name, { timeout: 5_000 });
+    await expect(assignedBadge.locator("option:checked")).toHaveText(targetCategory.name, { timeout: 5_000 });
     await expect(row).toHaveAttribute("data-pending", "true");
 
     // Server-side persistence — the category really landed on the

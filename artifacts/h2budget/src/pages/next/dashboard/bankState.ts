@@ -2,6 +2,7 @@ import type { PlaidItemDetail } from "@workspace/api-client-react";
 import { isSyntheticPlaidItem } from "@/lib/plaidReauth";
 import { agoShort } from "@/lib/accountFreshness";
 import { FRESH_STATUS } from "@/lib/bankFreshWords";
+import { mask as maskOf } from "@/lib/accountIdentity";
 
 // (WP3) `agoShort` moved to `lib/accountFreshness.ts` with the account
 // freshness stamps; re-exported so existing callers keep their import.
@@ -63,7 +64,7 @@ export function bankLines(items: readonly PlaidItemDetail[] | undefined, now: nu
     const inst = (it.institutionName ?? "").trim() || "Bank";
     const first = it.accounts?.[0];
     const shared = (seen.get((it.institutionName ?? "").trim().toLowerCase()) ?? 0) > 1;
-    const which = shared && first ? [first.name?.trim(), first.mask ? `••${first.mask.slice(-4)}` : null].filter(Boolean).join(" ") : "";
+    const which = shared && first ? [first.name?.trim(), maskOf(first.mask) || null].filter(Boolean).join(" ") : "";
     out.push({ itemId: it.id, institution: which ? `${inst} ${which}` : inst, state, words });
   }
   return out;

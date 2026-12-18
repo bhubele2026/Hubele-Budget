@@ -1,20 +1,19 @@
 import { GhostDiv } from "@/components/ui/skeleton";
 import type { ReactNode } from "react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { emptyNote } from "@/ui";
 // (WP3, bundle) `shortDate` from `lib/dates`, not the `components/next` barrel:
 // that copy lives in `TxnTable.tsx`, and importing it here kept the WHOLE
 // table module (3.4 KB) in the entry chunk — Rollup keeps a shared module in
 // the chunk that statically imports it, and the table is only drawn by the
 // lazy Recent activity panel. Same "Oct 7" for every YYYY-MM-DD.
-import { shortDate } from "@/lib/dates";
+import { shortDate, weekdayDate } from "@/lib/dates";
 import { householdDayOfAt } from "@/lib/householdDay";
 
 /** Money for a figure that may be missing: an em dash, never $0. */
-export function money(v: string | number | null | undefined): string {
-  if (v == null || v === "") return "—";
-  const n = Number(v);
-  return Number.isFinite(n) ? formatCurrency(n) : "—";
+export function money(v: string | number | null | undefined, opts: { signed?: boolean } = {}): string {
+  return fmtMoney(v, opts);
 }
 
 /** "Oct 7" from a timestamp or date, on the household calendar. */
@@ -84,12 +83,10 @@ export const LINK = "font-medium text-brand-navy underline-offset-2 hover:underl
 /** The label voice: 12 px, medium, readable grey, sentence case (2026-11-12: no shouting caps). */
 export const LABEL = "text-micro font-medium text-neutral-600";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** "Fri Oct 9" from a household ISO day, with no timezone in the way. */
 export function weekdayLabel(iso: string | null | undefined): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return `${WEEKDAYS[d.getUTCDay()]} ${shortDate(iso.slice(0, 10))}`;
+  return weekdayDate(iso.slice(0, 10));
 }
 
 /**

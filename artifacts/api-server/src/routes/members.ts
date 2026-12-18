@@ -5,7 +5,7 @@ import {
   profilesTable,
   householdMembersTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   requireOwner,
   isOwnerEmail,
@@ -15,14 +15,39 @@ import { evictHouseholdCacheFor } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-router.get("/members", requireOwner, async (_req: Request, res: Response): Promise<void> => {
+/**
+ * (Owner, 2026-12-18) The members of THIS household: users who hold a `household_members` row here, plus the
+ * owner. It used to list every user of the sign-in service, so any old test login in that service showed up in the
+ * household. The sign-in service is asked only for those ids, and its answer is cut to them again here.
+ */
+async function householdUserIds(req: Request): Promise<Set<string>> {
+  const ids = new Set<string>();
+  if (req.householdId) {
+    const rows = await db
+      .select({ userId: householdMembersTable.userId })
+      .from(householdMembersTable)
+      .where(eq(householdMembersTable.householdId, req.householdId));
+    for (const r of rows) ids.add(r.userId);
+  }
+  if (req.householdOwnerId) ids.add(req.householdOwnerId);
+  return ids;
+}
+
+router.get("/members", requireOwner, async (req: Request, res: Response): Promise<void> => {
+  const allowed = await householdUserIds(req);
+  if (allowed.size === 0) {
+    res.json([]);
+    return;
+  }
   const result = await clerkClient.users.getUserList({
+    userId: Array.from(allowed),
     orderBy: "-created_at",
     limit: 200,
   });
-  const users = Array.isArray(result)
+  const listed = Array.isArray(result)
     ? result
     : (result as { data: typeof result.data }).data;
+  const users = listed.filter((u) => allowed.has(u.id));
   type ClerkUser = (typeof users)[number];
   type ClerkEmail = ClerkUser["emailAddresses"][number];
   const members = users.map((u: ClerkUser) => {
@@ -139,6 +164,19 @@ router.delete(
       return;
     }
     try {
+      // (Owner, 2026-12-18) Only a member of THIS household can be removed here. Without this, any user id of the
+      // sign-in service could be deleted from it (and its invitations revoked) through this route.
+      const [inHousehold] = req.householdId
+        ? await db
+            .select({ userId: householdMembersTable.userId })
+            .from(householdMembersTable)
+            .where(and(eq(householdMembersTable.userId, id), eq(householdMembersTable.householdId, req.householdId)))
+            .limit(1)
+        : [];
+      if (!inHousehold) {
+        res.status(404).json({ error: "Not a member of this household" });
+        return;
+      }
       const targetEmail = await loadUserEmail(id);
       if (isOwnerEmail(targetEmail)) {
         res.status(400).json({ error: "Cannot remove the owner" });

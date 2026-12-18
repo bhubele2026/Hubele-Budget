@@ -15,4 +15,5 @@ export const ReviewProposalActionCode = {
   file_as_transfer: "file_as_transfer",
   confirm_bill_match: "confirm_bill_match",
   file_under_income_category: "file_under_income_category",
+  link_same_payment: "link_same_payment",
 } as const;

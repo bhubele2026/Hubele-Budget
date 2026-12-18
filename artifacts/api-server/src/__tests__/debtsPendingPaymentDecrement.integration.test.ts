@@ -498,7 +498,8 @@ describe("(#421) pending tagged-payment decrement on debts API", () => {
     expect(body.liabilityAsOf).toBe(fetchedAt.toISOString());
     expect(body.statement).toEqual({ date: "2026-09-27", balance: "2980.44", minPayment: "85.00", dueDate: "2026-10-22" });
     // The current balance is not the statement: two different figures, both served.
-    expect(body.balance).toBe("3842.98");
+    // (F1 item 4) the bank-linked card serves the bank's own figure (the seeded liability 1000), never the saved 3842.98.
+    expect(body.balance).toBe("1000.00");
     const none = await getDebt(quiet!.id);
     expect(none.statement).toBeNull();
     expect(none.liabilityAsOf).toBeNull();

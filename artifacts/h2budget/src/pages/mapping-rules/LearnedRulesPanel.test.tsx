@@ -349,7 +349,7 @@ describe("LearnedRulesPanel (F2)", () => {
     expect(preview.textContent).toContain("7 past charges will move into Groceries.");
     expect(within(screen.getByTestId("learned-rule-sample-r1")).getAllByRole("listitem")).toHaveLength(5);
     expect(preview.textContent).toContain("Sep 1");
-    expect(preview.textContent).toContain("-$10.50");
+    expect(preview.textContent).toContain("−$10.50");
     expect(preview.textContent).toContain("Showing the 5 most recent of 7.");
     // The dry run writes nothing, so it refreshes nothing app-wide.
     expect(invalidated(invalidate, ["/api/spine"])).toBe(false);

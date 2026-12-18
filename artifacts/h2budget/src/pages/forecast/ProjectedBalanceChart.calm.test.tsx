@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup, act, screen, fireEvent } from "@testing-library/react";
 import React from "react";
 
@@ -94,6 +94,8 @@ function motionOn() {
 const last = () => areas[areas.length - 1]!;
 const wrapper = (c: HTMLElement) => c.firstElementChild as HTMLElement;
 
+// A date prints without its year in the current year; the clock is pinned so these dates stay "Nov 12" in any year.
+beforeEach(() => { vi.setSystemTime(new Date("2026-11-01T12:00:00Z")); });
 afterEach(() => { cleanup(); areas.length = 0; grids.length = 0; lines.length = 0; tips.length = 0; tooltipAt = null; vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("ProjectedBalanceChart — calm (readable forecast)", () => {
@@ -186,7 +188,7 @@ describe("ProjectedBalanceChart — calm (readable forecast)", () => {
     expect(lines.find((l) => l["data-testid"] === "ref-cash-buffer")!.strokeWidth).toBe(1.5);
     expect(screen.getByTestId("ref-cash-buffer").textContent).toBe("Cash buffer $500.00");
     expect(screen.queryByTestId("chart-today-plate")).toBeNull();
-    expect(screen.getByTestId("chart-low-plate").textContent).toBe("Lowest $900.00 · Nov 12, 2026");
+    expect(screen.getByTestId("chart-low-plate").textContent).toBe("Lowest $900.00 · Nov 12");
   });
 
   it("off (default) the expanded chart is unchanged: markers and rings as before", () => {
@@ -208,17 +210,17 @@ describe("ProjectedBalanceChart — calm (readable forecast)", () => {
     render(<ProjectedBalanceChart {...props} calm />);
     const tip = screen.getByTestId("tooltip-calm");
     expect(tip.getAttribute("data-date")).toBe("2026-11-12");
-    expect(tip.textContent).toBe("Nov 12, 2026Balance$900.00In $0.00 · Out $1,400.00");
+    expect(tip.textContent).toBe("Nov 12Balance$900.00In $0.00 · Out $1,400.00");
     expect(tip.querySelector("button")).toBeNull();
     cleanup();
     // A payday: the same three lines, money in first. A day with nothing moving: date and balance only.
     tooltipAt = { rawDate: "2026-11-13", balance: 3350 };
     render(<ProjectedBalanceChart {...props} calm />);
-    expect(screen.getByTestId("tooltip-calm").textContent).toBe("Nov 13, 2026Balance$3,350.00In $2,450.00 · Out $0.00");
+    expect(screen.getByTestId("tooltip-calm").textContent).toBe("Nov 13Balance$3,350.00In $2,450.00 · Out $0.00");
     cleanup();
     tooltipAt = { rawDate: "2026-11-11", balance: 2300 };
     render(<ProjectedBalanceChart {...props} calm showBills />);
-    expect(screen.getByTestId("tooltip-calm").textContent).toBe("Nov 11, 2026Balance$2,300.00");
+    expect(screen.getByTestId("tooltip-calm").textContent).toBe("Nov 11Balance$2,300.00");
     cleanup();
     // The full tooltip (off) still lists the dragged plan with its Mark missed.
     tooltipAt = { rawDate: "2026-11-12", balance: 900 };

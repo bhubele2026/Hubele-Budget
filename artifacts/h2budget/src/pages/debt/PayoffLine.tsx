@@ -9,16 +9,17 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { monotoneArea, monotonePath } from "@/lib/monotone";
 import { whole } from "@/ui";
+import { dateWords } from "@/lib/dates";
 
 /** "Jan 2028" → "Jan '28". */
 const shortLabel = (m: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(m)
     ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(/ (\d{2})$/, " '$1")
     : m.replace(/ (\d{2})(\d{2})$/, " '$2");
-/** A day key reads "Dec 10, 2027"; a month key stays as it is. */
+/** A day key reads "Dec 10" ("Dec 10, 2027" in another year); a month key stays as it is. */
 const longLabel = (m: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(m)
-    ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    ? dateWords(m)
     : m;
 
 const PAD = { top: 12, right: 22, bottom: 26, left: 22 };

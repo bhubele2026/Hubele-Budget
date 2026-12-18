@@ -4,10 +4,13 @@ import { useListPlaidItems, type BankBalanceExplain, type BankBalanceExplainRow 
 import { FreshnessLine, RefreshBanner, moneyFace } from "@/components/data-state";
 import { dataState, type QueryLike } from "@/lib/queryState";
 import { formatDate } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { dayTimeOf } from "@/lib/checkingWords";
 import { txnRoute } from "@/lib/accountRoute";
 import { buildEntries } from "@/pages/next/accounts/entries";
 import { btnLink } from "@/ui";
+import { mask as maskOf } from "@/lib/accountIdentity";
+import { shortDate } from "@/lib/dates";
 
 /**
  * The body of "Why this number?" (`bank-balance-why.tsx`), its own LAZY chunk:
@@ -56,11 +59,10 @@ export default function BankBalanceWhyBody({ query, onReviewDifference }: { quer
   return <p className="text-micro text-neutral-500">Loading…</p>;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-10-14" → "Oct 14": the row's household day, as the server sent it. */
-const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}` : iso);
-/** "+$3,500.00" · "-$125.40" · "$0.00": a row's signed figure. */
-const signed = (v: string) => `${Number(v) > 0 ? "+" : ""}${moneyFace(v)}`;
+const shortDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? shortDate(iso) : iso);
+/** "+$3,500.00" · "−$125.40" · "$0.00": a row's signed figure. */
+const signed = (v: string) => fmtMoney(v, { signed: true });
 
 /**
  * ⭐ (Task 4, D) WHY A ROW IS NOT IN CHECKING TODAY — the cash rule's own verdict
@@ -98,7 +100,7 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
       ? null
       : rowsTie && cents(snapshot.balance) + (since ? cents(since.net) : 0) === cents(displayed.bankToday);
   // (T1) The account it was read from; the reading's own name says where it came from.
-  const where = [snapshot.name, snapshot.mask ? `••${snapshot.mask}` : null].filter(Boolean).join(" · ");
+  const where = [snapshot.name, maskOf(snapshot.mask) || null].filter(Boolean).join(" · ");
   const typed = snapshot.source === "manual";
   const readingName = typed ? "Typed balance (not from the bank)" : "Bank's last reading";
   // The reading's time on the household clock (a typed balance is dated by its day only).
@@ -146,8 +148,7 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
                   {since.rowCount} row{since.rowCount === 1 ? "" : "s"} since then
                 </dt>
                 <dd className="fig text-neutral-700">
-                  {net > 0 ? "+" : ""}
-                  {moneyFace(since.net)}
+                  {fmtMoney(since.net, { signed: net > 0 })}
                 </dd>
               </div>
             )}

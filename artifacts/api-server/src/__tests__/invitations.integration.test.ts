@@ -279,7 +279,7 @@ describe("Owner-only invitation endpoints", () => {
     expect(body.status).toBe("revoked");
   });
 
-  it("owner sees themselves as Owner in /members", async () => {
+  it("owner sees themselves as Owner in /members, and not an account of another household", async () => {
     currentUserId = OWNER_USER;
     listUsersResult = [
       {
@@ -313,9 +313,10 @@ describe("Owner-only invitation endpoints", () => {
       isOwner: boolean;
     }>;
     const owner = body.find((m) => m.id === OWNER_USER)!;
-    const other = body.find((m) => m.id === NON_OWNER_USER)!;
     expect(owner.isOwner).toBe(true);
-    expect(other.isOwner).toBe(false);
+    // (2026-12-18) NON_OWNER_USER has an account but its own household, not this one: it is not listed.
+    // (membersHouseholdScope.integration.test.ts covers a real member and an outsider side by side.)
+    expect(body.find((m) => m.id === NON_OWNER_USER)).toBeUndefined();
   });
 });
 

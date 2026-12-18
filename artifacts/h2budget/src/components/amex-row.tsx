@@ -129,11 +129,7 @@ export function AmexLedgerRow({
           categories={categories}
           description={t.description}
           onChange={onCategoryChange}
-          // Review: a quiet trigger (the name, a hairline on hover) — still one click.
-          triggerClassName={cn(
-            "@6xl:w-full",
-            "w-auto max-w-52 bg-transparent px-2 ring-transparent hover:bg-white hover:ring-brand-line",
-          )}
+          triggerClassName="@6xl:w-full"
         />
       }
       bucketsNode={

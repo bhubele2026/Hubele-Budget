@@ -49,6 +49,7 @@ function signal(over: Record<string, unknown> = {}) {
     account: { rowId: "r1", externalId: "e1", name: "Everyday Checking", mask: "4821", subtype: "checking", via: "pointer" },
     daily: DAYS.map((date, i) => ({ date, balance: BAL[i].toFixed(2) })),
     events: [],
+    payday: { date: "2026-11-13", itemId: "pay-j", label: "Paycheck · Jordan", amount: "2450.00" },
     dayItems: [
       { date: "2026-11-10", kind: "bank_row", amount: "-6.50", txnId: "t-coffee" },
       { date: "2026-11-11", kind: "expense", amount: "-64.00", label: "Water & Sewer", itemId: "water", originalDate: "2026-11-01" },
@@ -224,7 +225,7 @@ describe("Readable forecast — Next 14 days", () => {
       "next-day-2026-11-13",
       "next-day-2026-11-17",
     ]);
-    expect(text("next-day-date-2026-11-13")).toBe("Fri, Nov 13");
+    expect(text("next-day-date-2026-11-13")).toBe("Fri Nov 13");
     expect(text("next-day-in-2026-11-13")).toBe("In$2,450.00Paycheck · Jordan");
     expect(text("next-day-out-2026-11-13")).toBe("Out$620.00Avalanche → Maple Rewards Card");
     expect(text("next-day-balance-2026-11-13")).toBe("$4,120.90");
@@ -338,3 +339,8 @@ describe("Readable forecast — the calm chart's 'Show bills'", () => {
     expect(totals.get("2026-11-10")).toEqual({ moneyIn: 0, moneyOut: -6.5 });
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

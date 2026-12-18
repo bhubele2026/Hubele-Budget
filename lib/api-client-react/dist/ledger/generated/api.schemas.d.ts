@@ -797,6 +797,10 @@ export interface Spine {
     debt: SpineDebt;
     /** computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET /banking/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once) */
     reviewCount: number;
+    /** Of reviewCount, the charges on a card's own ledger (isCardLedgerRow). Cards shows this one. */
+    reviewCountCard: number;
+    /** reviewCount minus reviewCountCard. Register shows this one. */
+    reviewCountOther: number;
     bankConfidence: SpineBankConfidence;
     /** (SAVINGS) The money an active goal holds in checking; null when none */
     savings: SpineSavings | null;
@@ -4628,6 +4632,18 @@ export type CashSignalEventsItem = {
     /** (PR6) The occurrence's own date (before any reschedule), which resolutions are keyed on. */
     occurrenceDate?: string;
 };
+/**
+ * The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+own amount, not the day's total. Null when there is none.
+
+ */
+export type CashSignalPayday = null | {
+    date: string;
+    itemId: string;
+    label: string;
+    amount: string;
+};
 export type CashSignalHookAmountIgnoredItemCadence = (typeof CashSignalHookAmountIgnoredItemCadence)[keyof typeof CashSignalHookAmountIgnoredItemCadence];
 export declare const CashSignalHookAmountIgnoredItemCadence: {
     readonly weekly: "weekly";
@@ -4763,6 +4779,8 @@ export interface CashSignalDayItem {
     originalDate?: string;
     /** @nullable */
     assumption?: string | null;
+    /** Present (true) on income from a one-time plan; money in, never a paycheck. */
+    oneTime?: boolean;
     txnId?: string;
     matched?: boolean;
 }
@@ -4855,6 +4873,11 @@ export interface CashSignal {
   Σ the rest, negated = `projectedExpenses`.
    */
     dayItems?: CashSignalDayItem[];
+    /** The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+  and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+  own amount, not the day's total. Null when there is none.
+   */
+    payday?: CashSignalPayday;
     /** (PR-B2, decision 7) The everyday hooks in force: the Weekly / Monthly
   Spend items whose occurrences the forecast replaces with the card
   payoff (the period's card charges plus what is left of the
@@ -6389,6 +6412,7 @@ export declare const ReviewProposalKind: {
     readonly transfer: "transfer";
     readonly bill_match: "bill_match";
     readonly income_category: "income_category";
+    readonly same_payment: "same_payment";
 };
 /**
  * The account the row is on; all null for a row with no linked account
@@ -6452,6 +6476,7 @@ export declare const ReviewProposalActionCode: {
     readonly file_as_transfer: "file_as_transfer";
     readonly confirm_bill_match: "confirm_bill_match";
     readonly file_under_income_category: "file_under_income_category";
+    readonly link_same_payment: "link_same_payment";
 };
 export type ReviewProposalTargetKind = (typeof ReviewProposalTargetKind)[keyof typeof ReviewProposalTargetKind];
 export declare const ReviewProposalTargetKind: {
@@ -6634,6 +6659,7 @@ export declare const CorrectionProposalRefKind: {
     readonly transfer: "transfer";
     readonly bill_match: "bill_match";
     readonly income_category: "income_category";
+    readonly same_payment: "same_payment";
 };
 export type CorrectionProposalRefAction = (typeof CorrectionProposalRefAction)[keyof typeof CorrectionProposalRefAction];
 export declare const CorrectionProposalRefAction: {
@@ -6642,6 +6668,7 @@ export declare const CorrectionProposalRefAction: {
     readonly file_as_transfer: "file_as_transfer";
     readonly confirm_bill_match: "confirm_bill_match";
     readonly file_under_income_category: "file_under_income_category";
+    readonly link_same_payment: "link_same_payment";
 };
 export interface CorrectionProposalRef {
     key: string;
@@ -6777,6 +6804,7 @@ export declare const AppliedCorrectionsItemsItemKind: {
     readonly transfer: "transfer";
     readonly bill_match: "bill_match";
     readonly income_category: "income_category";
+    readonly same_payment: "same_payment";
 };
 export type AppliedCorrectionsItemsItem = {
     id: string;

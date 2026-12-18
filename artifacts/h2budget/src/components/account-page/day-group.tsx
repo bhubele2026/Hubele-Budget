@@ -1,15 +1,10 @@
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { dateWords } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 export function formatDayHeader(iso: string) {
-  const d = new Date(iso + "T00:00:00");
-  return d.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return dateWords(iso);
 }
 
 /**

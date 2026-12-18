@@ -51,6 +51,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ruleActionMessage } from "@/lib/ruleActionMessage";
 import { useRuleActionUndo } from "@/lib/useRuleActionUndo";
 import { formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { householdToday } from "@/lib/householdDay";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
@@ -107,7 +108,7 @@ import {
 } from "@/lib/amexSummaryView";
 import { categoryProvenance, spendingWords } from "@/lib/amexRowWords";
 import { PageGrid } from "@/components/next/PageGrid";
-import { cardOrderOf, identityOf, type AccountAccentName, type AccountIdentity } from "@/lib/accountIdentity";
+import { cardOrderOf, identityOf, type AccountAccentName, type AccountIdentity, mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 import { TimeRangeToggle } from "@/components/time-range-toggle";
 import { currentWeekRange, type RangeMode } from "@/lib/timeRange";
 import { buildBalanceWindow } from "@/lib/amexBalanceWindow";
@@ -848,9 +849,9 @@ export default function AmexPage({
         const name = (a.name ?? a.officialName ?? "").trim();
         const mask = (a.mask ?? "").trim();
         let label: string;
-        if (name && mask) label = `${name} ••${mask}`;
+        if (name && mask) label = nameWithMask(name, mask);
         else if (name) label = name;
-        else if (mask) label = `••${mask}`;
+        else if (mask) label = maskOf(mask);
         else continue;
         m.set(a.accountId, label);
       }
@@ -1814,7 +1815,7 @@ export default function AmexPage({
     const m = new Map<string, string>();
     for (const c of summaryQ.data?.scope.cards ?? []) {
       const mask = cardMasks.get(c.accountId) || c.mask || "";
-      m.set(c.accountId, mask ? `${c.name} ••${mask}` : c.name);
+      m.set(c.accountId, nameWithMask(c.name, mask));
     }
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2215,9 +2216,9 @@ export default function AmexPage({
                 onToggleAll={(on) => toggleDay(ids, on)}
                 totalNode={
                   <span className="tabular-nums" data-testid={`day-total-${dayKey}`}>
-                    {dayFlow.out > 0 && <span>-{formatCurrency(dayFlow.out)} out</span>}
+                    {dayFlow.out > 0 && <span>{fmtMoney(-dayFlow.out)} out</span>}
                     {dayFlow.out > 0 && dayFlow.in > 0 && <span> · </span>}
-                    {dayFlow.in > 0 && <span>+{formatCurrency(dayFlow.in)} in</span>}
+                    {dayFlow.in > 0 && <span>{fmtMoney(dayFlow.in, { signed: true })} in</span>}
                     {dayFlow.out === 0 && dayFlow.in === 0 && <span>{formatCurrency(0)}</span>}
                   </span>
                 }

@@ -26,7 +26,7 @@ import { resetDataAsOf } from "@/lib/dataAsOf";
 
 vi.mock("recharts", () => import("@/test-recharts-stub"));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0 }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0, useReviewInboxSplit: () => { const v = (0) as number | null; return v == null ? null : { card: v, other: v }; }}));
 vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
   useBulkRecategorizePrompt: () => ({ offerBulkRecategorize: vi.fn(), previewDialog: null }),
 }));
@@ -192,7 +192,9 @@ describe("(H3) the owner's stored $432.00 difference, after the Sync re-anchored
     serve(OWNER);
     at("/banking", <BankingReviewPage />);
     expect((await screen.findByTestId("br-balance")).textContent).toBe("$0.00");
-    expect(screen.getByTestId("br-tie").textContent).toBe("Off $432.00");
+    // The two figures on screen are equal, so the verdict is Matches; the old $432.00 check is a history line.
+    expect(screen.getByTestId("br-tie").textContent).toBe("Matches");
+    expect(screen.getByTestId("br-check-history").textContent).toContain("off $432.00");
   });
 });
 
@@ -268,14 +270,14 @@ describe("⭐ (C3) the Forecast screen and the detail tell one forecast: same lo
     at("/forecast?horizon=90", <ForecastPage />);
     const kpi = await screen.findByTestId("kpi-lowest-point", undefined, { timeout: 3000 });
     const detailLow = kpi.textContent ?? "";
-    expect(detailLow).toContain("-$40.00");
+    expect(detailLow).toContain("−$40.00");
     expect(detailLow).toContain("Below zero on Oct 22");
     cleanup(); qc.clear();
 
     at("/forecast?horizon=90", <ForecastPage screen />);
     await waitFor(() => expect(screen.getByTestId("chip-ends").textContent).toContain("$85"));
     const low = screen.getByTestId("forecast-lowest");
-    expect(low.textContent).toContain("-$40");
+    expect(low.textContent).toContain("−$40");
     expect(low.textContent).toContain("Oct 22");
     // Orange (on the navy hero tile) only below zero.
     expect(low.querySelector(".text-brand-orange")).not.toBeNull();

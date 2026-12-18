@@ -72,3 +72,23 @@ export interface AvalancheWeekPaymentDebt {
 }
 
 export type AvalancheWeekPayment = typeof avalancheWeekPaymentsTable.$inferSelect;
+
+// ⭐ (F1 item 7) THE OLD FILING OF A PAST "WE PAID IT" CLAIM, saved before
+// migration 0255 moved it to the household's Avalanche payment category. One
+// row per moved claim transaction: the category it was filed under before
+// (null: none) and when it moved, so the move can be put back (the reverse SQL
+// is in the migration's header). The SQL twin is
+// lib/db/migrations/0255_avalanche_claim_refile.sql.
+export const avalancheClaimRefilesTable = pgTable(
+  "avalanche_claim_refiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => householdsTable.id, { onDelete: "cascade" }),
+    transactionId: uuid("transaction_id").notNull(),
+    oldCategoryId: uuid("old_category_id"),
+    movedAt: timestamp("moved_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("avalanche_claim_refiles_txn_uq").on(t.transactionId)],
+);

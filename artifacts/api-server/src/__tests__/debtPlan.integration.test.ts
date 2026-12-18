@@ -187,8 +187,9 @@ describe("payment claims → confirmed by a bank row", () => {
     expect(claimedOnly).toBe(4750); // the claim alone: the payment, once
     // The bank's own debit arrives (a sync would run the pass; run it by hand).
     const bank = await addTxn({ occurredOn: addDaysISO(TODAY, -1), amount: "-250.00", description: "VISA ONLINE PMT", debtId: visa.id });
-    // Pre-PR-D shape: both rows count — the same payment left cash twice.
-    expect(await bankToday()).toBe(4500);
+    // (F1 review fix 1) Before the confirm pass the pair is already ONE payment at read time (same debt, same cents,
+    // a day apart): cash counts it once. (Pre-PR-D both rows counted: 4500.)
+    expect(await bankToday()).toBe(4750);
     const r = await confirmDebtPaymentClaims(HH);
     expect(r.confirmed).toHaveLength(1);
     expect(r.confirmed[0]).toMatchObject({ bankTxnId: bank.id, evidence: "debt_tag" });

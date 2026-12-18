@@ -14,4 +14,5 @@ export const AppliedCorrectionsItemsItemKind = {
   transfer: "transfer",
   bill_match: "bill_match",
   income_category: "income_category",
+  same_payment: "same_payment",
 } as const;

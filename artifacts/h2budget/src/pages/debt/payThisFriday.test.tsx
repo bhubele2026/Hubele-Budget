@@ -13,6 +13,10 @@ vi.mock("@workspace/api-client-react/features", () => ({
   useUndoAvalancheWeekPay: () => ({ mutate: undoMutate, isPending: false }),
   getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
 }));
+// The card's one name is pinned in lib/cardName.test.ts and cardNamesOneName.test.tsx; this file is about something else.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n }),
+}));
 const settings: { cadence: "weekly" | "monthly" } = { cadence: "weekly" };
 vi.mock("@workspace/api-client-react", () => ({
   useGetAvalancheSettings: () => ({ data: { extraCadence: settings.cadence, extraWeekday: 5 } }),

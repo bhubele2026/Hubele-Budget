@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardOrderOf, identityOf, resolveTxnAccount, type TxnAccountEntry } from "./accountIdentity";
+import { cardOrderOf, identityOf, mask, nameWithMask, resolveTxnAccount, type TxnAccountEntry } from "./accountIdentity";
 
 const base = { id: "a", name: null, mask: null, type: null, subtype: null, institutionName: null, institutionSlug: null, liabilityKind: null };
 
@@ -77,5 +77,21 @@ describe("resolveTxnAccount (dash-accuracy)", () => {
   });
   it("free-text `account` is never trusted as an identity", () => {
     expect(resolveTxnAccount({ plaidAccountId: null, source: null, account: "Chase Total Checking" }, entries).label).toBe("Unknown account");
+  });
+});
+
+describe("mask — one account mask (F3)", () => {
+  it("two bullets and the last four digits, no space, whatever the bank sent", () => {
+    expect(mask("4410")).toBe("••4410");
+    expect(mask("••4410")).toBe("••4410");
+    expect(mask("xxxx 5526")).toBe("••5526");
+    expect(mask("1234567890")).toBe("••7890");
+    expect(mask("")).toBe("");
+    expect(mask(null)).toBe("");
+    expect(mask("ab")).toBe("");
+  });
+  it("a name then its mask; just the name without one", () => {
+    expect(nameWithMask("Platinum", "4410")).toBe("Platinum ••4410");
+    expect(nameWithMask("Platinum", null)).toBe("Platinum");
   });
 });

@@ -9,6 +9,7 @@ import { formatCurrency } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
 import { rangeWords } from "./reviewDates";
 import { BUCKETS, dayWords } from "./words";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * (Q5) The words of the correction workflow: what a fix does to each row, which
@@ -68,7 +69,7 @@ export function figureChanges(p: CorrectionPreview, today: string = householdTod
   }
   for (const b of f.banking) {
     if (!b.after) continue;
-    const name = [b.account.institution, b.account.name].filter(Boolean).join(" ") + (b.account.mask ? ` ••${b.account.mask.slice(-4)}` : "");
+    const name = nameWithMask([b.account.institution, b.account.name].filter(Boolean).join(" "), b.account.mask);
     // The dry run reads this fix's own rows' dates, not the page's range: the dates are said, so a count
     // of 6 here is never read against the 5 on the page.
     const when = b.from === b.to ? dayWords(b.from) : rangeWords({ from: b.from, to: b.to }, today);
@@ -84,6 +85,7 @@ export function rowChangeWords(row: CorrectionRow, proposal: Pick<ReviewProposal
   const target = proposal.action.target.categoryName ?? proposal.action.target.label;
   if (row.after.categoryId !== row.before.categoryId) out.push(`Filed under ${target}${was ? ` (was ${was})` : ""}`);
   if (row.after.isTransfer !== row.before.isTransfer) out.push(row.after.isTransfer ? "Counted as a transfer" : "No longer a transfer");
+  if (proposal.action.code === "link_same_payment") out.push("Counted as one payment");
   if (row.resolution) out.push(`Matched to ${proposal.action.target.label} on ${dayWords(row.resolution.occurrenceDate)}`);
   else if (row.resolutionSkipped === "occurrence_shared") out.push("Another row answers this bill");
   else if (row.resolutionSkipped === "no_occurrence") out.push("No bill in reach to match");

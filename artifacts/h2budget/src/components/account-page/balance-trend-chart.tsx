@@ -16,7 +16,15 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Panel } from "@/components/next/Panel";
 import type { AccountAccentName } from "@/lib/accountIdentity";
+import { MINUS, fmtMoney } from "@/lib/money";
 import { cn, formatCurrency } from "@/lib/utils";
+import { stampDate } from "@/lib/dates";
+
+/** "$12k" / "−$3k": a y-axis tick, rounded to thousands, with the app's one minus. */
+const kTick = (v: number): string => {
+  const r = Math.round(v / 1000);
+  return `${r < 0 ? MINUS : ""}$${Math.abs(r)}k`;
+};
 
 export type TrendPoint = {
   key: string;
@@ -276,7 +284,7 @@ function SingleSeriesBalanceTrendChart({
                 />
                 <YAxis
                   tick={TICK}
-                  tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
+                  tickFormatter={kTick}
                   width={44}
                   tickLine={false}
                   axisLine={false}
@@ -310,7 +318,7 @@ function SingleSeriesBalanceTrendChart({
                     value="Today"
                     position="insideTopRight"
                     fill="hsl(var(--muted-foreground))"
-                    fontSize={10}
+                    fontSize={11}
                   />
                 </ReferenceLine>
                 <Line
@@ -363,7 +371,7 @@ function SingleSeriesBalanceTrendChart({
               />
               <YAxis
                 tick={TICK}
-                tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
+                tickFormatter={kTick}
                 width={44}
                 tickLine={false}
                 axisLine={false}
@@ -543,7 +551,7 @@ function MultiSeriesBalanceTrendChart({
               />
               <YAxis
                 tick={TICK}
-                tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
+                tickFormatter={kTick}
                 width={44}
                 tickLine={false}
                 axisLine={false}
@@ -570,15 +578,7 @@ function MultiSeriesBalanceTrendChart({
                     ? (row.actual as number) - (row.forecast as number)
                     : NaN;
                   const [y, m, d] = row.date.split("-").map(Number);
-                  const labelDate = new Date(
-                    y,
-                    (m || 1) - 1,
-                    d || 1,
-                  ).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  });
+                  const labelDate = stampDate(new Date(y, (m || 1) - 1, d || 1));
                   return (
                     <div
                       style={{
@@ -632,8 +632,7 @@ function MultiSeriesBalanceTrendChart({
                               <span
                                 style={{ fontVariantNumeric: "tabular-nums" }}
                               >
-                                {delta >= 0 ? "+" : ""}
-                                {formatCurrency(delta)}
+                                {fmtMoney(delta, { signed: true })}
                               </span>
                             </div>
                           )}

@@ -79,7 +79,7 @@ describe("future date cash lookup — the month-end default", () => {
     // $275.55 is under the $500 buffer: calm, not rust.
     expect(screen.getByText("$275.55").className).not.toMatch(/text-bad/);
     fireEvent.change(screen.getByLabelText("How much will we have?"), { target: { value: "2026-09-12" } });
-    expect(screen.getByText("-$4.00").className).toMatch(/text-bad/);
+    expect(screen.getByText("−$4.00").className).toMatch(/text-bad/);
     // No methodology footnote under the figure.
     expect(screen.getByTestId("forecast-date-balance").textContent).not.toMatch(/Based on recorded/);
   });

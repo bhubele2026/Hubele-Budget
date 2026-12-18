@@ -101,6 +101,7 @@ export function positionEventsOf(ledger: DetailedCashSignal["ledger"]): Position
           label: it.label,
           assumption: it.assumption ?? null,
           amountKind: it.amountKind,
+          ...(it.oneTime ? { oneTime: true } : {}),
         }
       : { date: it.date, amount: it.amount, kind: "actual" as const, itemId: it.txnId, label: "" },
   );

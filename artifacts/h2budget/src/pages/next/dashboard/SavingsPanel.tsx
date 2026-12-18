@@ -146,7 +146,7 @@ function Moves({ goalId, enabled }: { goalId: string; enabled: boolean }) {
               <span className="w-14 shrink-0 text-label text-neutral-600">{dayLabel(m.movedOn)}</span>
               <span className={cn("min-w-0 flex-1 truncate", m.undoneAt && "text-neutral-500 line-through")}>{moveWords(m)}</span>
               <span className={cn("fig shrink-0 font-medium", m.undoneAt && "text-neutral-500 line-through")}>
-                {Number(m.amount) > 0 ? "+" : ""}{money(m.amount)}
+                {money(m.amount, { signed: true })}
               </span>
               {m.undoneAt ? (
                 <span className="w-14 shrink-0 text-right text-label text-neutral-600">Undone</span>

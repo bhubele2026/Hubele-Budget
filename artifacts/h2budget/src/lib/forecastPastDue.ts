@@ -22,6 +22,7 @@ export type SignalEvent = {
   itemId?: string;
   originalDate?: string;
   occurrenceDate?: string;
+  assumption?: string | null;
 };
 
 export type DayEvent = {

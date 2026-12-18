@@ -177,10 +177,10 @@ describe("Why this number? — the server's lines", () => {
     expect(snap).toContain("Bank's last reading");
     expect(snap).toContain("(Checking · ••1111)");
     // (Task 4) …and its time on the household clock (14:00Z = 9:00 AM Central).
-    expect(snap).toContain("Sep 10, 2026, 9:00 AM");
+    expect(snap).toContain("Sep 10, 9:00 AM");
     const since = screen.getByTestId("bank-why-since").textContent ?? "";
     expect(since).toContain("2 rows since then");
-    expect(since).toContain("-$40.00");
+    expect(since).toContain("−$40.00");
     expect(screen.getByTestId("bank-why-next-sync").textContent).toBe(
       "The next Sync asks the bank for this balance.",
     );
@@ -197,7 +197,7 @@ describe("Why this number? — the server's lines", () => {
     render(<BankBalanceWhy />);
     await open();
     const snap = screen.getByTestId("bank-why-snapshot").textContent ?? "";
-    expect(snap).toContain("Sep 10, 2026");
+    expect(snap).toContain("Sep 10");
     expect(snap).not.toContain("Sep 11");
   });
 
@@ -355,7 +355,7 @@ describe("(Task 4) Why this number? — the counted rows, the sum, what was left
     const items = Array.from(list.querySelectorAll("[data-testid=bank-why-row]"));
     expect(items.map((li) => li.getAttribute("data-row-id"))).toEqual(["t-pay", "t-hw"]);
     expect(items[0]!.textContent).toBe("Sep 11PAYROLL DEPOSITPendingmay still change+$3,500.00");
-    expect(items[1]!.textContent).toBe("Sep 11HARDWARE DEPOT 0099Pendingmay still change-$125.40");
+    expect(items[1]!.textContent).toBe("Sep 11HARDWARE DEPOT 0099Pendingmay still change−$125.40");
     // ⭐ Sum line: the reading + the counted rows = Checking today, to the cent (the server's figures, summed once to check).
     expect(screen.getByTestId("bank-why-sum").textContent).toBe("Bank's last reading $0.00 + 2 rows = Checking today$3,374.60");
     // A reading of $0.00 is a real $0.00, plain.
@@ -414,7 +414,7 @@ describe("(Task 4) Why this number? — the counted rows, the sum, what was left
     await open();
     const li = screen.getByTestId("bank-why-rows").querySelector("[data-testid=bank-why-row]")!;
     expect(li.textContent).toContain("Adds the change from its pending charge");
-    expect(li.querySelector("[data-testid=bank-why-row-amount]")!.textContent).toBe("-$6.80");
+    expect(li.querySelector("[data-testid=bank-why-row-amount]")!.textContent).toBe("−$6.80");
   });
 
   it("⚠️ rows that do not add up to the server's own figure: no sum line, the 'do not add up' note instead", async () => {

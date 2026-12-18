@@ -1,7 +1,8 @@
 import { RollIf, reducedMotion, useRise } from "@/lib/motion";
 import { fmtMoney } from "@/lib/money";
 import { useGrow } from "@/lib/useGrow";
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Link } from "wouter";
 
 /**
@@ -276,9 +277,11 @@ export function Field(props: { label: string; children: ReactNode; className?: s
    ══════════════════════════════════════════════════════════════════════════ */
 
 /** CENTS RULE. Whole dollars on big numbers, bars and chips: `whole(2275.4)` → "$2,275". "—" when missing. */
-export const whole = (amount: string | number | null | undefined): string => fmtMoney(amount, { whole: true });
+export const whole = (amount: string | number | null | undefined, opts: { signed?: boolean } = {}): string =>
+  fmtMoney(amount, { whole: true, signed: opts.signed });
 /** CENTS RULE. Cents in tables, on Reconcile's two balances and on "Pay this Friday": `cents(1881.47)` → "$1,881.47". "—" when missing. */
-export const cents = (amount: string | number | null | undefined): string => fmtMoney(amount);
+export const cents = (amount: string | number | null | undefined, opts: { signed?: boolean } = {}): string =>
+  fmtMoney(amount, { signed: opts.signed });
 
 /**
  * `<Money value={n} />` whole dollars (default); `<Money value={n} cents />` for a table or the two cases above.
@@ -484,6 +487,9 @@ export function ChoiceChips<T extends string>(props: {
   );
 }
 
+/** The shared columns of a list of bar rows (pass `shared` to each `BarRow`): name and date to their content, the bar the rest, the amount right. */
+export const barGrid = "grid grid-cols-[fit-content(70%)_minmax(2.5rem,1fr)_auto] gap-x-3 sm:gap-x-4";
+
 /**
  * ONE ranked bar row: name, bar, amount. `value` and `max` size the bar (`max` is the longest row of the list);
  * `amount` is the ready text (`whole(...)`). `tone`: "over" orange, "money" teal (money in, cards), "ink" navy.
@@ -491,12 +497,16 @@ export function ChoiceChips<T extends string>(props: {
  */
 export function BarRow(props: {
   name: ReactNode;
+  /** A second piece beside the name (a date): never cut. It stays on the name's line when both fit, else drops under it. */
+  note?: ReactNode;
   value: number;
   max: number;
   amount: ReactNode;
   tone?: "over" | "money" | "ink";
   index?: number;
   onClick?: () => void;
+  /** Inside a `RankedBars` list: the rows share the list's columns (one grid, the same edges on every row). */
+  shared?: boolean;
   "data-testid"?: string;
 }) {
   const hero = useHero();
@@ -504,13 +514,39 @@ export function BarRow(props: {
   const pct = props.max > 0 ? Math.max(0, Math.min(100, (props.value / props.max) * 100)) : 0;
   const grow = useGrow(pct, props.index ?? 0);
   const Tag = props.onClick ? "button" : "div";
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const noteRef = useRef<HTMLSpanElement>(null);
+  const [dropped, setDropped] = useState(false);
+  useLayoutEffect(() => {
+    const n = nameRef.current;
+    const d = noteRef.current;
+    if (!n || !d) return;
+    const check = () => setDropped(d.offsetTop >= n.offsetTop + n.offsetHeight - 2);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(n);
+    ro.observe(d);
+    return () => ro.disconnect();
+  }, [props.name, props.note]);
+  const layout = props.shared
+    ? "col-span-3 grid-cols-subgrid"
+    : "grid-cols-[fit-content(70%)_minmax(2.5rem,1fr)_auto] gap-3 sm:gap-4";
   return (
     <Tag
       {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
       data-testid={props["data-testid"]}
-      className={`grid w-full grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-3 rounded-control py-1.5 text-left text-body sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4 ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
+      className={`grid w-full items-center rounded-control py-1.5 text-left text-body ${layout} ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
     >
-      <span className={`min-w-0 break-words sm:truncate ${hero ? "text-hero-ink" : "text-foreground"}`}>{props.name}</span>
+      <span className={`flex min-w-0 flex-wrap items-baseline gap-x-2 ${hero ? "text-hero-ink" : "text-foreground"}`}>
+        <span ref={nameRef} className="min-w-0 break-words">{props.name}</span>
+        {props.note != null ? (
+          <span ref={noteRef} className="relative shrink-0 whitespace-nowrap">
+            <span aria-hidden className={`absolute -left-1 top-0 -translate-x-1/2 ${dropped ? "invisible" : ""}`}>·</span>
+            {props.note}
+          </span>
+        ) : null}
+      </span>
       <span className={`h-1.5 rounded-full ${hero ? "bg-hero-track" : "bg-track"}`} aria-hidden>
         <span className={`bar-sweep block h-full rounded-full ${tone}`} style={grow.style} onTransitionEnd={grow.onTransitionEnd} />
       </span>
@@ -524,16 +560,16 @@ export function BarRow(props: {
  * and sizes every bar against the longest.
  */
 export function RankedBars(props: {
-  rows: ReadonlyArray<{ key: string; name: ReactNode; value: number; amount: ReactNode; onClick?: () => void }>;
+  rows: ReadonlyArray<{ key: string; name: ReactNode; note?: ReactNode; value: number; amount: ReactNode; onClick?: () => void }>;
   tone?: "over" | "money" | "ink";
   className?: string;
 }) {
   const rows = [...props.rows].sort((a, b) => b.value - a.value);
   const max = rows.length > 0 ? rows[0]!.value : 0;
   return (
-    <div className={props.className} data-testid="ranked-bars">
+    <div className={`${barGrid} ${props.className ?? ""}`} data-testid="ranked-bars">
       {rows.map((r, i) => (
-        <BarRow key={r.key} name={r.name} value={r.value} max={max} amount={r.amount} tone={props.tone} index={i} onClick={r.onClick} />
+        <BarRow key={r.key} name={r.name} note={r.note} value={r.value} max={max} amount={r.amount} tone={props.tone} index={i} onClick={r.onClick} shared />
       ))}
     </div>
   );
@@ -595,24 +631,32 @@ export const categorySelect =
 export const categorySelectUnsure = "bg-bad-bg ring-1 ring-bad";
 export function CategorySelect(props: {
   value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string; disabled?: boolean; title?: string }>;
   onChange: (v: string) => void;
   unsure?: boolean;
   ariaLabel?: string;
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
+  title?: string;
+  testId?: string;
+  onClick?: (e: MouseEvent<HTMLSelectElement>) => void;
 }) {
   return (
     <select
       value={props.value}
       onChange={(e) => props.onChange(e.target.value)}
+      onClick={props.onClick}
+      disabled={props.disabled}
+      title={props.title}
       aria-label={props.ariaLabel ?? "Category"}
+      data-testid={props.testId}
       data-unsure={props.unsure ? "" : undefined}
-      className={`${categorySelect} ${props.unsure ? categorySelectUnsure : ""} ${props.className ?? ""}`}
+      className={cn(categorySelect, props.unsure && categorySelectUnsure, props.className)}
     >
       {props.placeholder != null ? <option value="">{props.placeholder}</option> : null}
       {props.options.map((o) => (
-        <option key={o.value} value={o.value}>
+        <option key={o.value} value={o.value} disabled={o.disabled} title={o.title}>
           {o.label}
         </option>
       ))}

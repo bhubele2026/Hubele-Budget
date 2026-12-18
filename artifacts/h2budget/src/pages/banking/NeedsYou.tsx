@@ -1,5 +1,5 @@
 import { rowExitRef } from "@/lib/motion-page";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,15 +28,18 @@ import { toast } from "@/hooks/use-toast";
 import { useCategoryFollowUps } from "@/hooks/useCategoryFollowUps";
 import { formatDisplayAmount } from "@/lib/amountDisplay";
 import { shortDateOfInstant } from "@/lib/dates";
+import { householdToday } from "@/lib/householdDay";
+import { AddBillFromRowDialog, seedFromBankRow, type AddBillSeed } from "@/components/add-bill-from-row-dialog";
 import { isTyping } from "@/lib/reviewQueue";
 import { cn } from "@/lib/utils";
-import { btnLink, btnSecondarySm, btnSm, Card, cents, categorySelect, categorySelectUnsure, Chip, emptyNote } from "@/ui";
+import { btnLink, btnSecondarySm, btnSm, Card, cents, CategorySelect, Chip, emptyNote } from "@/ui";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
 import { ProposedFixes } from "./ProposedFixes";
 import { getAutoDoneQueryKey, getNeedsYouQueryKey, planOccurrenceOf, useAutoDone, useNeedsYou, type AutoDoneItem, type NeedsYouItem } from "./needsYouApi";
 import { TxDrawer, type DrawerRow } from "./TxDrawer";
 import { dayWords } from "./words";
 import { useReadyMark } from "@/lib/perfMarks";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ NEEDS YOU — Banking's one task list (owner, 2026-11-12: "it isn't clear to
@@ -59,9 +62,9 @@ import { useReadyMark } from "@/lib/perfMarks";
 export const NEEDS_YOU_HINT = "Keys: j / k move, a or Enter OK, c change, s skip.";
 
 /** (2026-11-12) The list's columns on a desktop — the head row and every row share this one track list. */
-const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(0,1.1fr)_minmax(0,15rem)_6.5rem_3.5rem] md:gap-x-4";
+const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(9rem,var(--ny-name,14rem))_minmax(15rem,1fr)_6.5rem_3.5rem] md:gap-x-4";
 
-const accountOf = (i: NeedsYouItem) => `${i.accountName}${i.mask ? ` ••${i.mask.slice(-4)}` : ""}`;
+const accountOf = (i: NeedsYouItem) => nameWithMask(i.accountName, i.mask);
 /** The suggestion in words (its label is written to follow "Looks like "), else why it waits — for the drawer and the
  *  OK button's name. */
 const thinkWords = (i: NeedsYouItem) => (i.suggestion ? `Looks like ${i.suggestion.label}` : i.reason);
@@ -252,12 +255,33 @@ export function NeedsYou({
   const [seeDone, setSeeDone] = useState(false);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [addBill, setAddBill] = useState<AddBillSeed | null>(null);
+  const [confirmAllUnplanned, setConfirmAllUnplanned] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const moved = useRef(false);
 
   const cats: readonly Category[] = categories.data ?? [];
   const names = useMemo(() => new Map(cats.map((c) => [c.id, c.name] as const)), [cats]);
   const items = useMemo(() => (q.data?.items ?? []).filter((i) => !gone.has(i.id)), [q.data, gone]);
+  // ONE name-column width for every row: the longest name (plus its account tag) in the list, measured once, so the
+  // columns share their edges and the picker takes everything the names do not need.
+  const [nameCol, setNameCol] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const first = listRef.current?.querySelector<HTMLElement>('[data-testid^="ny-open-"]');
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!first || !ctx) return;
+    const cs = getComputedStyle(first);
+    let widest = 0;
+    for (const it of items) {
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const nameW = ctx.measureText(it.name).width;
+      ctx.font = `400 11px ${cs.fontFamily}`;
+      const tagW = ctx.measureText(`${it.mask ? `••${it.mask.slice(-4)}` : it.accountName}${it.pending ? " · pending" : ""}`).width;
+      widest = Math.max(widest, nameW + 6 + tagW + 4);
+    }
+    const next = widest > 0 ? Math.ceil(widest) : null;
+    setNameCol((c) => (c === next ? c : next));
+  }, [items]);
   const cursor = Math.min(at, Math.max(0, items.length - 1));
   const count = oneCount ?? Math.max(0, (q.data?.count ?? 0) - ((q.data?.items ?? []).length - items.length));
 
@@ -341,6 +365,9 @@ export function NeedsYou({
   const valueOf = (item: NeedsYouItem): string => {
     const p = picked[item.id];
     if (p !== undefined) return p;
+    // Only an answer H2 stands behind is preselected: a "low" one (a queue-band category, an amount-off plan) is not what
+    // Register shows either, so the row says "Pick a ..." with the unsure border and OK off. It stays in the list.
+    if (item.suggestion?.confidence === "low") return "";
     if (item.kind === "match") return canOk(item) ? "sug" : "";
     return item.suggestion?.categoryId ?? "";
   };
@@ -378,6 +405,51 @@ export function NeedsYou({
     refresh();
     void qc.invalidateQueries();
     if (done > 0) toast({ title: `OK ${done} ${done === 1 ? "row" : "rows"}` });
+  };
+
+  /** A bank row that is still unmatched: no planned item is paired with it (the old "Mark all not planned" set). */
+  const unmatched = items.filter((i) => i.kind === "match" && !canOk(i));
+  const markAllUnplanned = async () => {
+    setConfirmAllUnplanned(false);
+    if (busy || unmatched.length === 0) return;
+    setBusy(true);
+    const CONCURRENCY = 6;
+    let next = 0;
+    let done = 0;
+    const failed: string[] = [];
+    const worker = async () => {
+      while (next < unmatched.length) {
+        const item = unmatched[next++]!;
+        if (await resolve(item, { status: "ignored_unforecasted", matchedTxnId: item.txId }, "Not a planned payment", true)) done += 1;
+        else failed.push(item.id);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, unmatched.length) }, worker));
+    setBusy(false);
+    refresh();
+    void qc.invalidateQueries();
+    if (failed.length === 0) toast({ title: `Marked ${done} not planned` });
+    else toast({ title: `${done} updated, ${failed.length} failed`, variant: "destructive" });
+  };
+
+  /** Take a bank row out of the forecast. Past or today: it already moved money, so it is "not a planned payment" (the same
+   *  answer as the picker's). Later than today: the row's forecast flag is cleared. (The old embed's `onRemoveFromForecast`.) */
+  const removeFromForecast = async (item: NeedsYouItem) => {
+    if (item.date <= householdToday()) {
+      await resolve(item, { status: "ignored_unforecasted", matchedTxnId: item.txId }, "Marked not planned");
+      return;
+    }
+    setOpened(null);
+    leave(item.id, true);
+    try {
+      await update.mutateAsync({ id: item.txId, data: { forecastFlag: false } });
+      refresh();
+      void qc.invalidateQueries();
+      toast({ title: "Removed from Forecast" });
+    } catch {
+      leave(item.id, false);
+      toast({ title: "Couldn't remove that one. It's still in the list.", variant: "destructive" });
+    }
   };
 
   const skipItem = async (item: NeedsYouItem) => {
@@ -467,6 +539,33 @@ export function NeedsYou({
       >
         Change
       </button>
+      {item.kind === "match" ? (
+        <>
+          <button
+            type="button"
+            className={btnSecondarySm}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpened(null);
+              setAddBill(seedFromBankRow({ id: item.txId, description: item.name, amount: Number(item.amount), date: item.date }));
+            }}
+            data-testid={`ny-add-bill-${item.id}`}
+          >
+            Add as bill
+          </button>
+          <button
+            type="button"
+            className={btnSecondarySm}
+            onClick={(e) => {
+              e.stopPropagation();
+              void removeFromForecast(item);
+            }}
+            data-testid={`ny-remove-forecast-${item.id}`}
+          >
+            Remove from forecast
+          </button>
+        </>
+      ) : null}
     </div>
   );
 
@@ -481,33 +580,25 @@ export function NeedsYou({
     return (
       <div className="relative min-w-0" data-testid={`ny-cat-${item.id}`} data-sure={sureDot ? "" : undefined}>
         {sureDot ? <span aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-2 -translate-y-1/2 rounded-full bg-chip-good-ink" data-testid={`ny-sure-${item.id}`} /> : null}
-        <select
+        <CategorySelect
           value={v}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
           onClick={(e) => e.stopPropagation()}
-          aria-label={`${label}: ${item.name}`}
-          data-unsure={unsure ? "" : undefined}
-          className={cn(categorySelect, "h-9 w-full", sureDot && "pl-6", unsure && categorySelectUnsure)}
-          data-testid={`ny-pick-${item.id}`}
-        >
-          {item.kind === "match" ? (
-            <>
-              <option value="">Pick a match</option>
-              {item.suggestion && canOk(item) ? <option value="sug">{shortMatchLabel(item.suggestion, planned)}</option> : null}
-              {candidates.map((p) => (
-                <option key={p.key} value={`plan:${p.key}`}>{p.label} · {dayWords(p.scheduledDate)}</option>
-              ))}
-              <option value="none">Not a planned payment</option>
-            </>
-          ) : (
-            <>
-              <option value="">Pick a category</option>
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </>
-          )}
-        </select>
+          ariaLabel={`${label}: ${item.name}`}
+          unsure={unsure}
+          testId={`ny-pick-${item.id}`}
+          className={cn("w-full", sureDot && "pl-6")}
+          placeholder={item.kind === "match" ? "Pick a match" : "Pick a category"}
+          options={
+            item.kind === "match"
+              ? [
+                  ...(item.suggestion && canOk(item) ? [{ value: "sug", label: shortMatchLabel(item.suggestion, planned) }] : []),
+                  ...candidates.map((p) => ({ value: `plan:${p.key}`, label: `${p.label} · ${dayWords(p.scheduledDate)}` })),
+                  { value: "none", label: "Not a planned payment" },
+                ]
+              : cats.map((c) => ({ value: c.id, label: c.name }))
+          }
+        />
       </div>
     );
   };
@@ -526,11 +617,18 @@ export function NeedsYou({
               Needs you
               {q.data ? <Chip tone="bad" data-testid="ny-count">{count}</Chip> : null}
             </h2>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {unmatched.length > 0 ? (
+              <button type="button" className={btnLink} onClick={() => setConfirmAllUnplanned(true)} disabled={busy} data-testid="ny-all-unplanned">
+                Mark all not planned
+              </button>
+            ) : null}
             {sure.length > 0 ? (
               <button type="button" className={cn(btnSm, "px-3.5 py-2 text-label")} onClick={() => void okSure()} disabled={busy} data-testid="ny-ok-sure">
                 OK the {sure.length} sure
               </button>
             ) : null}
+            </div>
           </div>
           {cold ? (
             <div className="space-y-2 p-5" aria-busy="true" data-testid="ny-loading">
@@ -547,7 +645,7 @@ export function NeedsYou({
             </div>
           ) : (
             <>
-              <ul ref={listRef} className="list-none p-0" data-testid="ny-items">
+              <ul ref={listRef} className="list-none p-0" data-testid="ny-items" style={nameCol ? ({ "--ny-name": `${nameCol}px` } as CSSProperties) : undefined}>
                 {items.map((item, i) => {
                   const here = i === cursor;
                   const amount = Number(item.amount);
@@ -577,7 +675,7 @@ export function NeedsYou({
                             {item.name}
                           </button>
                           <span className="ml-1.5 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
-                            {item.mask ? `••${item.mask.slice(-4)}` : item.accountName}{item.pending ? " · pending" : ""}
+                            {maskOf(item.mask) || item.accountName}{item.pending ? " · pending" : ""}
                           </span>
                         </div>
                         <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>
@@ -585,7 +683,7 @@ export function NeedsYou({
                           className={cn("fig col-start-3 row-start-1 text-right text-body font-medium md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
                           data-testid={`ny-amount-${item.id}`}
                         >
-                          {amount > 0 ? "+" : amount < 0 ? "−" : ""}{cents(Math.abs(amount))}
+                          {cents(amount, { signed: true })}
                         </span>
                         <div className="col-start-3 row-start-2 justify-self-end md:col-start-auto md:row-start-auto">{okButton(item, "row")}</div>
                       </div>
@@ -626,6 +724,24 @@ export function NeedsYou({
           </div>
         ) : null}
       </TxDrawer>
+
+      <AddBillFromRowDialog seed={addBill} onClose={() => setAddBill(null)} />
+      <Dialog open={confirmAllUnplanned} onOpenChange={setConfirmAllUnplanned}>
+        <DialogContent data-testid="ny-all-unplanned-confirm">
+          <DialogHeader>
+            <DialogTitle>Mark {unmatched.length} not planned?</DialogTitle>
+            <DialogDescription>Rows with no planned match. You can undo each in Planned items.</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <button type="button" className={btnSecondarySm} onClick={() => setConfirmAllUnplanned(false)} data-testid="ny-all-unplanned-cancel">
+              Cancel
+            </button>
+            <button type="button" className={btnSm} onClick={() => void markAllUnplanned()} data-testid="ny-all-unplanned-yes">
+              Mark {unmatched.length} not planned
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <MatchChangeDialog
         item={changing?.kind === "match" ? changing : null}

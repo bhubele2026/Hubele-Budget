@@ -551,7 +551,12 @@ describe("Forecast — everyday hook weeks are never 'missed' while owed (F5)", 
     expect(screen.getByTestId("missed-owed-res-ws-23").textContent).toBe("Weekly Spend of May 23, due Jun 1: card purchases $180.00 still owed");
     expect(screen.getByTestId("missed-undo-res-ws-16")).toBeTruthy();
     // Only Gym is missed: its −$40.00, never the card weeks' stored $300s.
-    expect(screen.getByTestId("missed-bucket-total").textContent).toBe("-$40.00");
+    expect(screen.getByTestId("missed-bucket-total").textContent).toBe("−$40.00");
     expect(screen.getByTestId("missed-row-res-gym-missed").textContent).toContain("Missed");
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

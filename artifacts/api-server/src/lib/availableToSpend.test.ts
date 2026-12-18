@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import {
   computePosition,
   selectPayday,
+  selectNextPaycheck,
   addDaysISO,
   POSITION_ASSUMPTIONS,
   PAYDAY_MAX_DAYS,
@@ -120,6 +121,62 @@ describe("payday — the window's end", () => {
 
   it("selectPayday ignores a non-positive income event", () => {
     expect(selectPayday(TODAY, [paycheck("2026-10-08", 0)], [{ id: "pay", amount: 2000, frequency: "monthly", active: true }])).toBeNull();
+  });
+
+  describe("one-time income is money in, never a payday", () => {
+    const items = [
+      { id: "pay", amount: 2000, frequency: "biweekly", active: true },
+      { id: "sold1", amount: 900, frequency: "onetime", active: true },
+      { id: "sold2", amount: 372, frequency: "onetime", active: true },
+    ];
+    const sold = (date: string, itemId: string, amount: number) => paycheck(date, amount, { itemId, label: "Sold item", oneTime: true });
+    it("skips two one-time deposits that land before the next paycheck, and names the paycheck at its own amount", () => {
+      const events = [sold("2026-10-09", "sold1", 900), sold("2026-10-09", "sold2", 372), paycheck("2026-10-16")];
+      const p = selectPayday(TODAY, events, items);
+      expect(p?.date).toBe("2026-10-16");
+      expect(p?.amount).toBe(2000);
+    });
+    it("reads the household's own plans too, so an event without the flag is still skipped", () => {
+      const events = [paycheck("2026-10-09", 900, { itemId: "sold1" }), paycheck("2026-10-16")];
+      expect(selectPayday(TODAY, events, items)?.date).toBe("2026-10-16");
+    });
+    it("a large one-time plan does not raise the 25% threshold that decides which deposits are paydays", () => {
+      const withBig = [...items, { id: "house", amount: 40000, frequency: "onetime", active: true }];
+      expect(selectPayday(TODAY, [paycheck("2026-10-16", 600)], withBig)?.date).toBe("2026-10-16");
+    });
+    it("no repeating paycheck in the window reads null", () => {
+      expect(selectPayday(TODAY, [sold("2026-10-09", "sold1", 900)], items)).toBeNull();
+    });
+    it("available until payday: the window runs to the real paycheck, and the deposits still count as money in (before -> after)", () => {
+      // 10/7 1,500 · 10/8 1,100 · 10/9 +1,272 = 2,300 · 10/12 1,300 (bills) · 10/16 paycheck day reads 3,000 - 2,000 = 1,000.
+      const daily = curve(TODAY, [1500, 1100, 2372, 2372, 2372, 1372, 1372, 1372, 3372]);
+      const events = [sold("2026-10-09", "sold1", 900), sold("2026-10-09", "sold2", 372), bill("2026-10-12", 1000), paycheck("2026-10-15")];
+      const before = computePosition(inputs({ daily, events: events.map((e) => ({ ...e, oneTime: undefined })), incomeItems: [{ id: "pay", amount: 2000, frequency: "biweekly", active: true }] }));
+      const after = computePosition(inputs({ daily, events, incomeItems: items }));
+      expect(before.paydayDate).toBe("2026-10-09");
+      expect(after.paydayDate).toBe("2026-10-15");
+      expect(after.payday?.amount).toBe("2000.00");
+      // The deposits are on the curve in both; only the window's end moved.
+      expect(before.lowestUntilPayday).toBe("1100.00");
+      expect(after.lowestUntilPayday).toBe("1100.00");
+    });
+    it("pins the window end and the figures: two deposits then a bill, then the paycheck (before -> after)", () => {
+      // 10/7 1,500 · 10/8 1,100 · 10/9 +1,272 deposits = 2,372 · 10/12 bill -1,500 = 872 · 10/15 paycheck +2,000 = 2,872.
+      const daily = curve(TODAY, [1500, 1100, 2372, 2372, 2372, 872, 872, 872, 2872]);
+      const events = [sold("2026-10-09", "sold1", 900), sold("2026-10-09", "sold2", 372), bill("2026-10-12", 1500), paycheck("2026-10-15")];
+      const old = computePosition(inputs({
+        daily,
+        events: events.map((e) => ({ ...e, oneTime: undefined })),
+        incomeItems: items.map((i) => ({ ...i, frequency: i.frequency === "onetime" ? "monthly" : i.frequency })),
+      }));
+      const now = computePosition(inputs({ daily, events, incomeItems: items }));
+      // Before: the window ended on the deposit day (10/9, paycheck-less), so the 10/12 bill was outside it.
+      expect([old.paydayDate, old.lowestUntilPayday, old.availableUntilPayday]).toEqual(["2026-10-09", "1100.00", "600.00"]);
+      // After: it ends on the real paycheck (10/15), so the bill counts and the figure is lower.
+      expect([now.paydayDate, now.horizon.endDate, now.lowestUntilPayday, now.lowestUntilPaydayDate, now.availableUntilPayday]).toEqual([
+        "2026-10-15", "2026-10-15", "872.00", "2026-10-12", "372.00",
+      ]);
+    });
   });
 });
 
@@ -394,5 +451,28 @@ describe("⚠️ the credit / debt law", () => {
         expect(k, k).not.toMatch(/debt|(?<!all)owed|balance/i);
       }
     }
+  });
+});
+
+describe("the next paycheck the chips name (today's unposted paycheck first)", () => {
+  const items = [
+    { id: "pay", amount: 2000, frequency: "biweekly", active: true },
+    { id: "sold", amount: 900, frequency: "onetime", active: true },
+  ];
+  const todays = (over: Partial<PositionEvent> = {}): PositionEvent => paycheck(TODAY, 2000, over);
+  it("a repeating paycheck due today and not posted is the answer, at its own amount", () => {
+    const p = selectNextPaycheck(TODAY, [paycheck("2026-10-21")], items, [todays()]);
+    expect(p?.date).toBe(TODAY);
+    expect(p?.amount).toBe(2000);
+  });
+  it("once it has posted (nothing held for today) the chip names the next one", () => {
+    expect(selectNextPaycheck(TODAY, [paycheck("2026-10-21")], items, [])?.date).toBe("2026-10-21");
+  });
+  it("a one-time deposit today is ignored", () => {
+    const sold = todays({ itemId: "sold", amount: 900, oneTime: true });
+    expect(selectNextPaycheck(TODAY, [paycheck("2026-10-21")], items, [sold])?.date).toBe("2026-10-21");
+  });
+  it("selectPayday itself (the position window) still starts after today", () => {
+    expect(selectPayday(TODAY, [todays(), paycheck("2026-10-21")], items)?.date).toBe("2026-10-21");
   });
 });

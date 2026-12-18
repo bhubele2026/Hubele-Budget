@@ -192,8 +192,7 @@ test.describe("Ignore'd row dimming (#629)", () => {
     // --- Pick Ignore through the row's category picker.
     {
       const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-      await row.getByTestId("button-category-picker").click();
-      await page.getByTestId("option-ignore").click();
+      await row.getByTestId("button-category-picker").selectOption({ label: "Ignore" });
       const req = await reqP;
       const sent = JSON.parse(req.postData() ?? "{}") as Record<
         string,
@@ -211,8 +210,7 @@ test.describe("Ignore'd row dimming (#629)", () => {
     // --- Restoring to a non-Ignore category clears the dim.
     {
       const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-      await row.getByTestId("button-category-picker").click();
-      await page.getByRole("option", { name: diningName }).click();
+      await row.getByTestId("button-category-picker").selectOption({ label: diningName });
       const req = await reqP;
       const sent = JSON.parse(req.postData() ?? "{}") as Record<
         string,
@@ -317,8 +315,7 @@ test.describe("Ignore'd row dimming (#629)", () => {
       // --- Pick Ignore through the row's CategoryPicker.
       {
         const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-        await row.getByTestId("button-category-picker").click();
-        await page.getByTestId("option-ignore").click();
+        await row.getByTestId("button-category-picker").selectOption({ label: "Ignore" });
         const req = await reqP;
         const sent = JSON.parse(req.postData() ?? "{}") as Record<
           string,
@@ -335,11 +332,8 @@ test.describe("Ignore'd row dimming (#629)", () => {
       // --- Restore to the non-Ignore category clears the dim.
       {
         const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-        await row.getByTestId("button-category-picker").click();
-        // The user-pickable category names appear as command items —
-        // pick by visible text since the picker doesn't expose
-        // per-category testids.
-        await page.getByRole("option", { name: otherCat.name }).click();
+        // The picker is a select: pick by the visible category name.
+        await row.getByTestId("button-category-picker").selectOption({ label: otherCat.name });
         const req = await reqP;
         const sent = JSON.parse(req.postData() ?? "{}") as Record<
           string,

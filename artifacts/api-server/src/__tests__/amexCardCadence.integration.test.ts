@@ -73,7 +73,7 @@ beforeAll(async () => {
     account(OWNER, HH, amex, BLUE_WEEKLY, "Blue Business Cash", "2004", "credit"),
     account(OWNER, HH, amexSecondLogin, GOLD, "Gold Card", "2005", "credit"),
     account(OWNER, HH, amex, REWARDS, "Membership Rewards", "2006", "depository"),
-    account(OWNER, HH, amex, LOAN, "Personal Loan", "2007", "credit", "student"),
+    account(OWNER, HH, amex, LOAN, "Personal Loan", "4410", "credit", "student"),
     account(OWNER, HH, otherBank, OTHER_BANK_CARD, "Freedom Card", "2008", "credit"),
     account(OTHER_OWNER, OTHER_HH, otherHouseholdAmex, OTHER_HOUSEHOLD_CARD, "Blue Cash Everyday", "2009", "credit"),
   ]);

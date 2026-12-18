@@ -286,7 +286,8 @@ export function AccountTransactionRow({
             description={tx.description}
             onChange={onCategoryChange}
             // Fills the 12rem category column on a wide ledger.
-            triggerClassName={cn("@6xl:w-full", unsure && "ring-2 ring-bad")}
+            triggerClassName="@6xl:w-full"
+            unsure={unsure}
           />
         )}
         {chipsNode}

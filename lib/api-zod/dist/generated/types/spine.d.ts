@@ -29,6 +29,10 @@ export interface Spine {
     debt: SpineDebt;
     /** computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET /banking/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once) */
     reviewCount: number;
+    /** Of reviewCount, the charges on a card's own ledger (isCardLedgerRow). Cards shows this one. */
+    reviewCountCard: number;
+    /** reviewCount minus reviewCountCard. Register shows this one. */
+    reviewCountOther: number;
     bankConfidence: SpineBankConfidence;
     /** (SAVINGS) The money an active goal holds in checking; null when none */
     savings: SpineSavings | null;

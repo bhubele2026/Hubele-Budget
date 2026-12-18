@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card, Chip, GrowFill, whole } from "@/ui";
 import type { EnvelopeRow } from "@/lib/envelopeOver";
+import { useCardNames } from "@/hooks/use-card-names";
 
 /** A 6 px track with a fill (orange over, teal money in, navy otherwise) and the thin tick at today's share. It grows from zero once. */
 export function MiniBar(props: { spent: number; plan: number; todayShare?: number; tone?: "ink" | "money"; over?: boolean; index?: number }) {
@@ -31,6 +32,7 @@ export function NoBudgetChip() {
  */
 export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; onToggle: () => void; index?: number }) {
   const { row } = props;
+  const cardNames = useCardNames();
   const pct = props.max > 0 ? Math.max(0, Math.min(100, (row.over / props.max) * 100)) : 0;
   return (
     <button
@@ -41,7 +43,7 @@ export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; o
       className="press grid w-full grid-cols-[minmax(0,1.5fr)_minmax(2rem,1fr)_auto] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4"
     >
       <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground ${props.open ? "font-medium" : ""}`}>
-        {row.name}
+        {cardNames.savedName(row.name)}
         {row.noBudget ? <NoBudgetChip /> : null}
       </span>
       <span className="h-1.5 rounded-full bg-track" aria-hidden>
@@ -67,6 +69,7 @@ export function AllRow(props: {
   index?: number;
 }) {
   const { row } = props;
+  const cardNames = useCardNames();
   const over = row.over > 0;
   return (
     <button
@@ -77,7 +80,7 @@ export function AllRow(props: {
       className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
     >
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-foreground">
-        <span className="truncate">{row.name}</span>
+        <span className="truncate">{cardNames.savedName(row.name)}</span>
         {props.note}
       </span>
       <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} index={props.index} />

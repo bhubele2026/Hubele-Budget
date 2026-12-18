@@ -1,4 +1,5 @@
 import { formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { fmtMonth } from "@/lib/avalanche";
 import type { PayoffTransition } from "@/lib/forecastDebts";
 
@@ -36,7 +37,7 @@ export function CashFreedBanner({ transition }: { transition: PayoffTransition }
         </div>
       </div>
       <span className="fig text-label font-medium text-foreground">
-        +{formatCurrency(transition.freedAmount)}/mo
+        {fmtMoney(transition.freedAmount, { signed: true })}/mo
       </span>
     </div>
   );

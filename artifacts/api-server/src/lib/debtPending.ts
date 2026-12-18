@@ -4,6 +4,7 @@ import { db, debtsTable, plaidAccountsTable, transactionsTable } from "@workspac
 import { classifyLiabilityRow } from "@workspace/avalanche-core";
 import { householdDayOf } from "./householdClock";
 import { findExpiredHoldsAmong } from "./supersededPending";
+import { loadLinkedCards, type LinkedCard } from "./linkedCardBalance";
 
 /**
  * ⭐ THE SERVER'S ONE VIEW OF "PAID BUT NOT YET POSTED".
@@ -185,7 +186,20 @@ export async function loadPendingPayments(
   householdId: string,
   debts: DebtRow[],
 ): Promise<Map<string, PendingEntry>> {
-  if (debts.length === 0) return new Map();
+  return (await loadPendingPaymentsDetailed(householdId, debts)).pending;
+}
+
+/**
+ * ⭐ (F1 item 4) The pending totals AND the bank-linked cards' one balance
+ * (`lib/linkedCardBalance.ts`): for a bank-linked card the balance is the bank's
+ * liability figure (read at its own time) and the pending total adds the payments
+ * recorded in H2 that the card has not posted yet. Every other debt is as before.
+ */
+export async function loadPendingPaymentsDetailed(
+  householdId: string,
+  debts: DebtRow[],
+): Promise<{ pending: Map<string, PendingEntry>; linked: Map<string, LinkedCard> }> {
+  if (debts.length === 0) return { pending: new Map(), linked: new Map() };
   const ids = debts.map((d) => d.id);
   const t = transactionsTable;
   // The claim a row confirmed, if any: one claim per confirming row (a unique
@@ -222,8 +236,14 @@ export async function loadPendingPayments(
       ),
     loadBalanceAsOf(householdId, debts),
   ]);
+  const linked = await loadLinkedCards(householdId, debts);
   const asOfDay = new Map<string, string | null>();
-  for (const [id, at] of asOf) asOfDay.set(id, at ? householdDayOf(at) : null);
+  for (const [id, at] of asOf) {
+    // A bank-linked card's balance IS the bank's figure: it was read when the liability was fetched.
+    const l = linked.get(id);
+    const readAt = l ? (l.fetchedAt ?? at) : at;
+    asOfDay.set(id, readAt ? householdDayOf(readAt) : null);
+  }
   // (F6 round 4) Which of the rows that could net (dated after their debt's
   // as-of day) are expired holds: one range read over their pending days, none
   // when none of them is pending (the usual case).
@@ -232,12 +252,19 @@ export async function loadPendingPayments(
     return !!r.debtId && day !== undefined && (day === null || r.occurredOn.slice(0, 10) > day);
   });
   const expired = await findExpiredHoldsAmong(householdId, afterAsOf);
-  return pendingFromRows(
+  const pending = pendingFromRows(
     rows
       .filter((r): r is typeof r & { debtId: string } => !!r.debtId)
       .map((r) => ({ ...r, confirmsClaim: r.confirmsClaim === true, expiredHold: expired.has(r.id) })),
     asOfDay,
   );
+  // A recorded payment the card has not posted is paid, not posted: it nets the bank's figure.
+  for (const [id, l] of linked) {
+    if (l.unposted.count === 0) continue;
+    const cur = pending.get(id) ?? { total: 0, count: 0 };
+    pending.set(id, { total: cur.total + l.unposted.total, count: cur.count + l.unposted.count });
+  }
+  return { pending, linked };
 }
 
 /**
@@ -253,11 +280,14 @@ export async function withPendingPayments(
   householdId: string,
   debts: DebtRow[],
 ): Promise<Array<DebtRow & { pendingPaymentTotal: string | null }>> {
-  const pendingByDebt = await loadPendingPayments(householdId, debts);
+  const { pending: pendingByDebt, linked } = await loadPendingPaymentsDetailed(householdId, debts);
   return debts.map((d) => {
     const pending = pendingByDebt.get(d.id) ?? null;
+    const card = linked.get(d.id);
     return {
       ...d,
+      // ⭐ (F1 item 4) A bank-linked card reads the bank's figure; the pending total nets what H2 recorded and the card has not posted.
+      ...(card ? { balance: card.bank.toFixed(2) } : {}),
       pendingPaymentTotal:
         pending && pending.total > 0 ? pending.total.toFixed(2) : null,
     };

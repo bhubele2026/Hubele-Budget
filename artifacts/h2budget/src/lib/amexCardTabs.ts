@@ -1,6 +1,7 @@
 import type { AmexWeeklyPayoffCard } from "@workspace/api-client-react";
 import { BRAND_LABEL, cardBrandOverrides, effectiveBrand } from "@/lib/amexBrand";
 import { amexCardHref, type SectionTab } from "@/lib/navModel";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /** What the tabs read of a linked Plaid item: external account id → last four. */
 export interface MaskSource {
@@ -33,7 +34,7 @@ export function amexCardTabs(
     const name = names[c.accountId] || BRAND_LABEL[tier] || c.name;
     const mask = masks.get(c.accountId);
     return {
-      name: mask ? `${name} ••${mask}` : name,
+      name: nameWithMask(name, mask),
       href: amexCardHref(c.accountId),
       testId: `amex-card-${c.accountId}`,
     };

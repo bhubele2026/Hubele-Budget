@@ -16,7 +16,7 @@ describe("fmtMoney — blank, never zero", () => {
       expect(fmtMoney(v)).toBe(formatCurrency(v));
     }
     expect(fmtMoney(1234.5)).toBe("$1,234.50");
-    expect(fmtMoney("-82.10")).toBe("-$82.10");
+    expect(fmtMoney("-82.10")).toBe("−$82.10");
   });
 
   it("a real zero is $0.00 — and never negative zero", () => {
@@ -33,8 +33,8 @@ describe("fmtMoney { whole } — h2's whole dollars, half away from zero", () =>
     [0.5, "$1"],
     [0.49, "$0"],
     [12345.67, "$12,346"],
-    [-2.5, "-$3"],
-    [-2.49, "-$2"],
+    [-2.5, "−$3"],
+    [-2.49, "−$2"],
     [1_000_000, "$1,000,000"],
   ])("%s → %s", (n, out) => {
     expect(fmtMoney(n, { whole: true })).toBe(out);
@@ -70,5 +70,27 @@ describe("centsValue — the exact value a figure stands for", () => {
     expect(centsValue(12345.67)).toBe("12345.67");
     expect(centsValue(412.4)).toBe("412.40");
     expect(centsValue(-2.5)).toBe("-2.50");
+  });
+});
+
+describe("fmtMoney — one sign (F3)", () => {
+  it("money out prints a true minus (U+2212), never an ASCII hyphen", () => {
+    for (const out of [fmtMoney(-20), fmtMoney(-20, { whole: true }), fmtMoney("-1234.5"), formatCurrency(-20)]) {
+      expect(out.startsWith("\u2212$")).toBe(true);
+      expect(out).not.toContain("-");
+    }
+    expect(fmtMoney(-20)).toBe("\u2212$20.00");
+  });
+
+  it("`signed` puts + on money in only; a zero has no sign at all", () => {
+    expect(fmtMoney(20, { signed: true })).toBe("+$20.00");
+    expect(fmtMoney(1234.5, { signed: true, whole: true })).toBe("+$1,235");
+    expect(fmtMoney(-20, { signed: true })).toBe("\u2212$20.00");
+    expect(fmtMoney(0, { signed: true })).toBe("$0.00");
+    expect(fmtMoney(0.004, { signed: true })).toBe("$0.00");
+    expect(fmtMoney(-0.004, { signed: true })).toBe("$0.00");
+    expect(fmtMoney(0.2, { signed: true, whole: true })).toBe("$0");
+    expect(fmtMoney(20)).toBe("$20.00");
+    expect(fmtMoney(null, { signed: true })).toBe(MISSING);
   });
 });

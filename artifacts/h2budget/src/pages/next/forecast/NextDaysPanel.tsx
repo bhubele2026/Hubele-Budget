@@ -4,17 +4,7 @@ import { formatCurrency } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
 import { upcomingDays, type BankDayRow, type KindedEvent, type UpcomingDay } from "@/lib/forecastEventKinds";
 import type { ForecastNextCtx } from "./types";
-
-/**
- * "Fri, Nov 13" for a YYYY-MM-DD day. Local on purpose: `lib/dates`' `weekdayDate` says the same, but that
- * module sits on the open path, and using its export from here would pull the formatter into the landing
- * chunk (the entry-graph budget). Calendar day, no time zone.
- */
-const WEEKDAY_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
-function weekdayDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return y && m && d ? WEEKDAY_DAY.format(new Date(Date.UTC(y, m - 1, d))) : "";
-}
+import { weekdayDate } from "@/lib/dates";
 
 /** At most this many names on a line; the rest read "+N more" (the day panel lists them all). */
 const NAMES_SHOWN = 3;

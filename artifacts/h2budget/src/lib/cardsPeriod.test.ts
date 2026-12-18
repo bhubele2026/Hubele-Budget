@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardsPeriodOf, cardsPeriodLabel, chargeBars, dayWords, shiftCardsAnchor } from "./cardsPeriod";
+import { cardsPeriodOf, cardsPeriodLabel, chargeBars, shiftCardsAnchor } from "./cardsPeriod";
 
 describe("Cards period", () => {
   it("a week is Sunday to Saturday, a month and a year are the calendar's", () => {
@@ -18,7 +18,6 @@ describe("Cards period", () => {
     expect(cardsPeriodLabel("wk", { from: "2026-12-27", to: "2027-01-02" })).toBe("Dec 27 – Jan 2");
     expect(cardsPeriodLabel("mo", { from: "2026-12-01", to: "2026-12-31" })).toBe("December 2026");
     expect(cardsPeriodLabel("yr", { from: "2026-01-01", to: "2026-12-31" })).toBe("2026");
-    expect(dayWords("2026-12-17")).toEqual({ long: "Thu Dec 17", short: "Dec 17" });
   });
   it("bars: a week is a bar a day, a year sums the server's days by month", () => {
     const days = [

@@ -263,7 +263,7 @@ vi.mock("@/hooks/useSpine", () => ({
 
 import ForecastPage from "./forecast";
 
-function renderPage(mode: "overall" | "review" = "overall") {
+function renderPage(mode: "overall" = "overall") {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -355,47 +355,6 @@ describe("Forecast — big-bill marker click jumps to plan row (#335 / #388)", (
     expect(gymRow.className).not.toMatch(/ring-primary/);
   });
 
-  it("clicking a bill inside the marker tooltip jumps to that specific plan row", async () => {
-    // The full tooltip with its bill names is the /review chart's (on /forecast the day panel's
-    // "Open in register" does this — below).
-    renderPage("review");
-
-    // The Tooltip mock renders the content render-prop for every daily
-    // point, so the tooltip-bill button for the May 15 gym marker is in
-    // the DOM and clickable.
-    const tooltipBill = screen.getByTestId("tooltip-bill-2026-05-15-gym");
-    expect(tooltipBill).toBeTruthy();
-    expect((tooltipBill as HTMLButtonElement).disabled).toBe(false);
-
-    // Sanity: the gym row starts un-highlighted.
-    expect(
-      screen.getByTestId("plan-row-gym-2026-05-15").className,
-    ).not.toMatch(/ring-primary/);
-
-    fireEvent.click(tooltipBill);
-
-    await act(async () => {
-      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
-    });
-
-    // The gym plan row is now ringed and was scrolled into view.
-    const gymRowAfter = screen.getByTestId("plan-row-gym-2026-05-15");
-    expect(gymRowAfter.className).toMatch(/ring-primary/);
-
-    expect(scrollIntoViewMock).toHaveBeenCalled();
-    const lastCall =
-      scrollIntoViewMock.mock.instances[
-        scrollIntoViewMock.mock.instances.length - 1
-      ];
-    expect((lastCall as HTMLElement).getAttribute("data-plan-key")).toBe(
-      "gym|2026-05-15",
-    );
-
-    // The unrelated rent row stays un-highlighted.
-    expect(
-      screen.getByTestId("plan-row-rent-2026-05-01").className,
-    ).not.toMatch(/ring-primary/);
-  });
 
   it("(Readable forecast) /forecast: the day panel's 'Open in register' opens the folded Planned items and jumps to the row", async () => {
     window.history.replaceState(null, "", "/forecast?day=2026-05-15");
@@ -417,3 +376,8 @@ describe("Forecast — big-bill marker click jumps to plan row (#335 / #388)", (
     window.history.replaceState(null, "", "/forecast");
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, Link2, Copy, Check } from "lucide-react";
 import { dispatchPlaidReconnect } from "@/components/plaid-reconnect-listener";
 import { useToast } from "@/hooks/use-toast";
+import { stampDate } from "@/lib/dates";
 
 function CopyRequestIdButton({
   attemptId,
@@ -312,7 +313,7 @@ export function PlaidSyncHistory({
                     data-testid={`sync-attempt-row-${a.id}`}
                   >
                     <td className="px-2 py-1.5 whitespace-nowrap text-neutral-500">
-                      {new Date(a.attemptedAt).toLocaleString()}
+                      {stampDate(a.attemptedAt, { time: true })}
                     </td>
                     <td className="px-2 py-1.5">{kindLabel(a.kind)}</td>
                     <td className="px-2 py-1.5">

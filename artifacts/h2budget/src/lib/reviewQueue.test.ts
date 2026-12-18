@@ -32,10 +32,10 @@ describe("reviewFlags", () => {
 });
 
 describe("dayHeader", () => {
-  it("says Today, Yesterday, else the weekday and date", () => {
+  it("says Today, Yesterday, else the date", () => {
     expect(dayHeader("2026-10-07", "2026-10-07")).toBe("Today");
     expect(dayHeader("2026-10-06", "2026-10-07")).toBe("Yesterday");
-    expect(dayHeader("2026-10-02", "2026-10-07")).toBe("Fri, Oct 2");
+    expect(dayHeader("2026-10-02", "2026-10-07")).toBe("Oct 2");
   });
 });
 

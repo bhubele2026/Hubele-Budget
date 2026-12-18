@@ -76,7 +76,7 @@ vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
 vi.mock("@/hooks/useReviewInboxCount", () => ({
-  useReviewInboxCount: () => 0,
+  useReviewInboxCount: () => 0, useReviewInboxSplit: () => { const v = (0) as number | null; return v == null ? null : { card: v, other: v }; },
 }));
 vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
   useBulkRecategorizePrompt: () => ({

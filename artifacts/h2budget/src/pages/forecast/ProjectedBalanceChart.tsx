@@ -795,7 +795,7 @@ export function ProjectedBalanceChart({
                     }}
                   />
                 ) : (
-                  <RechartsLabel value="Today" position="insideTopLeft" fill={CHART.steel} fontSize={10} />
+                  <RechartsLabel value="Today" position="insideTopLeft" fill={CHART.steel} fontSize={11} />
                 )}
               </ReferenceLine>
           )}
@@ -839,7 +839,7 @@ export function ProjectedBalanceChart({
                   value={bufText}
                   position={expanded ? (bufAbove ? "insideBottomRight" : "insideTopRight") : "insideTopLeft"}
                   fill={CHART.badInk}
-                  fontSize={10}
+                  fontSize={11}
                 />
               )}
             </ReferenceLine>
@@ -938,9 +938,9 @@ export function ProjectedBalanceChart({
                   const cy = vb.cy ?? vb.y ?? 0;
                   // Anchored inward from the left edge; below the dot when the low point's label sits above it.
                   return (
-                    <text x={cx + 6} y={lowIdx === 0 ? cy + 20 : cy - 10 - (startLines.length - 1) * 13} textAnchor="start" fill={CHART.navy} fontSize={11} fontWeight={600} data-testid="chart-start-label">
+                    <text x={cx + 6} y={lowIdx === 0 ? cy + 20 : cy - 10 - (startLines.length - 1) * 13} textAnchor="start" fill={CHART.navy} fontSize={11} fontWeight={500} data-testid="chart-start-label">
                       {startLines.map((line, i) => (
-                        <tspan key={i} x={cx + 6} dy={i === 0 ? 0 : 13} fontWeight={i === 0 ? 600 : 500} data-testid={`chart-start-line-${i}`}>
+                        <tspan key={i} x={cx + 6} dy={i === 0 ? 0 : 13} fontWeight={500} data-testid={`chart-start-line-${i}`}>
                           {line}
                         </tspan>
                       ))}
@@ -1016,7 +1016,7 @@ export function ProjectedBalanceChart({
                       data-tone={lowNegative ? "bad" : "neutral"}
                       data-testid="chart-low-label"
                       fontSize={11}
-                      fontWeight={600}
+                      fontWeight={500}
                       // (Readable forecast) A halo in the panel's own white, so the curve's walls never run
                       // through the words on a narrow chart.
                       style={calm ? { paintOrder: "stroke", stroke: "var(--color-platinum-0)", strokeWidth: 3, strokeLinejoin: "round" } : undefined}
@@ -1102,7 +1102,7 @@ function MarkerShape({
         <path d={`M${cx} ${cy - 7} L${cx + 7} ${cy} L${cx} ${cy + 7} L${cx - 7} ${cy} Z`} {...common} />
       )}
       {showCount && group.count > 1 && (
-        <text x={cx + 8} y={cy - 7} fontSize={10} fontWeight={700} fill={CHART.navy}>
+        <text x={cx + 8} y={cy - 7} fontSize={11} fontWeight={500} fill={CHART.navy}>
           {group.count}
         </text>
       )}
@@ -1139,7 +1139,7 @@ function LabelPlate({
   text,
   fill,
   testid,
-  size = 10,
+  size = 11,
   textTestid,
   tone,
 }: {
@@ -1154,7 +1154,7 @@ function LabelPlate({
   return (
     <g data-testid={testid} data-plate="" pointerEvents="none">
       <rect x={box.x0} y={box.y0} width={box.x1 - box.x0} height={box.y1 - box.y0} rx={3} style={{ fill: "var(--color-platinum-0)" }} />
-      <text x={(box.x0 + box.x1) / 2} y={(box.y0 + box.y1) / 2 + size * 0.36} textAnchor="middle" fill={fill} fontSize={size} fontWeight={600} data-testid={textTestid} data-tone={tone}>
+      <text x={(box.x0 + box.x1) / 2} y={(box.y0 + box.y1) / 2 + size * 0.36} textAnchor="middle" fill={fill} fontSize={size} fontWeight={500} data-testid={textTestid} data-tone={tone}>
         {text}
       </text>
     </g>

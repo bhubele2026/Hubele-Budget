@@ -85,6 +85,7 @@ import transactionsLedgerRouter from "../routes/transactionsLedger";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import { householdTodayDate } from "../lib/householdClock";
+import { computeReviewCounts } from "../lib/reviewCount";
 // (PR-H round 2) The classifier's view of the spine's spend windows — test-only
 // until PR8r/PR10 switch a figure onto it.
 import { findSupersededPendingForRange } from "../lib/supersededPending";
@@ -563,6 +564,8 @@ type Spine = {
     newChargesMtd: number;
   };
   reviewCount: number;
+  reviewCountCard: number;
+  reviewCountOther: number;
   bankConfidence: {
     fetchedAt: string | null;
     bankBalance: string | null;
@@ -1197,6 +1200,15 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     expect(spine.reviewCount).toBe(2 + 1 + 1 + alreadyHappened);
   });
 
+  it("reviewCountCard + reviewCountOther are the owning count's split of the one list, and add up to reviewCount (to the unit)", async () => {
+    const spine = await get<Spine>("/spine");
+    const owning = await computeReviewCounts(TEST_HOUSEHOLD_ID, TEST_USER);
+    expect(spine.reviewCountCard).toBe(owning.card);
+    expect(spine.reviewCountOther).toBe(owning.other);
+    expect(spine.reviewCountCard + spine.reviewCountOther).toBe(spine.reviewCount);
+    expect(spine.reviewCount).toBe(owning.total);
+  });
+
   it("the spine carries no `position` and no `monthAllowance`: the money position is GET /money/position's alone", async () => {
     const spine = await get<Record<string, unknown>>("/spine");
     expect(spine).not.toHaveProperty("position");
@@ -1425,6 +1437,8 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
         status: expect.any(String),
       },
       reviewCount: expect.any(Number),
+      reviewCountCard: expect.any(Number),
+      reviewCountOther: expect.any(Number),
     });
   });
 });

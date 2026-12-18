@@ -1,4 +1,4 @@
-import { countNeedsYou } from "./needsYou";
+import { countNeedsYou, countNeedsYouSplit, type NeedsYouCounts } from "./needsYou";
 
 /**
  * The Review-inbox count: unresolved BANK txns in the current calendar month
@@ -51,4 +51,9 @@ export async function computeReviewCount(
   ownerUserId: string,
 ): Promise<number> {
   return countNeedsYou(householdId, ownerUserId);
+}
+
+/** The same count split into card rows and the rest (the spine's `reviewCount` and `reviewCountCard`). */
+export async function computeReviewCounts(householdId: string, ownerUserId: string): Promise<NeedsYouCounts> {
+  return countNeedsYouSplit(householdId, ownerUserId);
 }

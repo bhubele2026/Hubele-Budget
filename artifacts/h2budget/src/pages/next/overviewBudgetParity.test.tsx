@@ -19,6 +19,10 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/budget", vi.fn()],
   Link: (p: { children?: React.ReactNode; href?: string; className?: string }) => <a href={p.href} className={p.className}>{p.children}</a>,
 }));
+// The card's one name is pinned in lib/cardName.test.ts and cardNamesOneName.test.tsx; this file is about something else.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n }),
+}));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@workspace/api-client-react", () => ({
   useGetBudgetMonth: () => ({ data: monthData, isLoading: false, isFetching: false, isLoadingError: false, isRefetchError: false, dataUpdatedAt: 1_700_000_000_000, refetch: vi.fn() }),

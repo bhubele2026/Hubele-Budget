@@ -7,7 +7,7 @@ import { getGetBankingReviewQueryKey, useGetBankingReview } from "@workspace/api
 import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParams";
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
-import { shortDate } from "@/lib/dates";
+import { shortDate, weekdayDate } from "@/lib/dates";
 import { addDaysIso, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
 import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
@@ -29,12 +29,6 @@ const SavingsPanel = lazy(() => import("../next/dashboard/SavingsPanel"));
  * "biggest ahead" sorts the walk's outflows. Sorting and grouping are the only work done.
  */
 
-const DAY_NAME = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
-/** "Sat Dec 19" for a YYYY-MM-DD day. */
-function dayName(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return y && m && d ? DAY_NAME.format(new Date(Date.UTC(y, m - 1, d))).replace(",", "") : "";
-}
 
 function readShowBills(): boolean {
   try {
@@ -82,19 +76,12 @@ export function ForecastScreen({
   const lowest = proj?.lowestProjected != null ? num(proj.lowestProjected) : NaN;
   const lowShown = projReady && Number.isFinite(lowest);
   const ended = !!proj && proj.status !== "no_data";
+  // The next paycheck, as the cash signal names it (one payday rule; one-time deposits never count): its own amount.
   const payday = useMemo(() => {
-    let date: string | null = null;
-    let amount = 0;
-    for (const e of kinded) {
-      if (e.kind !== "payday" || e.date < today) continue;
-      if (date == null || e.date < date) {
-        date = e.date;
-        amount = 0;
-      }
-      if (e.date === date) amount += e.amount;
-    }
-    return date ? { date, amount } : null;
-  }, [kinded, today]);
+    const p = proj?.payday;
+    const amount = p ? num(p.amount) : NaN;
+    return p && Number.isFinite(amount) ? { date: p.date, amount } : null;
+  }, [proj]);
 
   return (
     <div className="space-y-4" data-testid="forecast-screen">
@@ -158,7 +145,7 @@ export function ForecastScreen({
           <Chip data-testid="chip-today">Today {ctx.bankBalance != null ? whole(ctx.bankBalance) : "—"}</Chip>
           {payday ? (
             <Chip tone="good" data-testid="chip-payday">
-              Payday {shortDate(payday.date)} · +{whole(payday.amount)}
+              Payday {shortDate(payday.date)} · {whole(payday.amount, { signed: true })}
             </Chip>
           ) : null}
           {ended ? (
@@ -343,7 +330,7 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number };
+type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; due?: boolean };
 
 function NextDays({
   ctx,
@@ -366,13 +353,20 @@ function NextDays({
   const rows = useMemo<DayRow[]>(() => {
     if (noCurve) return [];
     const end = addDaysIso(today, days);
-    const items = new Map<string, Array<{ name: string; amount: number }>>();
-    const put = (date: string, name: string, amount: number) => {
+    const items = new Map<string, Array<{ name: string; amount: number; due?: boolean }>>();
+    const put = (date: string, name: string, amount: number, due?: boolean) => {
       const list = items.get(date) ?? [];
-      list.push({ name, amount });
+      list.push({ name, amount, due });
       items.set(date, list);
     };
-    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount);
+    // The unpaid Friday payment is named on its Friday only, with "Due today": the money has not left the bank yet.
+    // The day the curve applies it gets one unnamed "Carried" row, so that day's rows still add up to its close.
+    const carried = new Map<string, number>();
+    for (const e of kinded) {
+      put(e.date, shortEventLabel(e), e.amount, !!e.curveDate);
+      if (e.curveDate) carried.set(e.curveDate, (carried.get(e.curveDate) ?? 0) + e.amount);
+    }
+    for (const [date, amount] of carried) put(date, "Carried", amount);
     for (const b of bank) put(b.date, b.label, b.amount);
     const out: DayRow[] = [];
     for (const d of ctx.dailySeries) {
@@ -382,7 +376,7 @@ function NextDays({
       // Money in first, then the larger outflows first; the day's last row carries the curve's close.
       list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
       list.forEach((it, i) =>
-        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance }),
+        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, due: it.due }),
       );
     }
     return out;
@@ -432,14 +426,18 @@ function NextDays({
                   className={`cursor-pointer hover:bg-chrome-hover ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
                 >
                   <td className={`${td} whitespace-nowrap ${r.first ? "" : "text-secondary-ink"}`}>
-                    {dayName(r.date)}
+                    {weekdayDate(r.date)}
                     {/* A phone has no room for a column of names: the name sits under the day. */}
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
-                  <td className={`${td} hidden max-w-[16rem] truncate sm:table-cell`}>{r.name}</td>
+                  <td className={`${td} hidden max-w-[20rem] sm:table-cell`}>
+                    <div className="flex items-baseline gap-2">
+                      <span className="min-w-0 truncate">{r.name}</span>
+                      {r.due ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-today">Due today</span> : null}
+                    </div>
+                  </td>
                   <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
-                    {r.amount > 0 ? "+" : "−"}
-                    {cents(Math.abs(r.amount))}
+                    {cents(r.amount, { signed: true })}
                   </td>
                   <td className={`${tdNum} whitespace-nowrap font-medium ${r.last && r.close < 0 ? "text-bad-ink" : ""}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
                     {r.last ? cents(r.close) : ""}
@@ -462,7 +460,8 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
         .filter((e) => e.amount < 0 && e.date >= today)
         .map((e, i) => ({
           key: `${e.date}-${e.itemId ?? e.label}-${i}`,
-          name: `${shortEventLabel(e)} · ${shortDate(e.date)}`,
+          name: shortEventLabel(e),
+          note: shortDate(e.date),
           value: Math.abs(e.amount),
           amount: whole(Math.abs(e.amount)),
           onClick: () => onSelect(e.date),
@@ -569,7 +568,7 @@ function SavingsCard() {
         size="medium"
         data-testid="forecast-savings-held"
         value={whole(sv.held)}
-        unit={add > 0 && sv.nextOn ? `+${whole(sv.perPaycheck)} ${shortDate(sv.nextOn)}` : undefined}
+        unit={add > 0 && sv.nextOn ? `${whole(sv.perPaycheck, { signed: true })} ${shortDate(sv.nextOn)}` : undefined}
       />
       {ever ? (
         <Suspense fallback={null}>

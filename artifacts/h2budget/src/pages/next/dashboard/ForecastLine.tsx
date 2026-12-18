@@ -9,6 +9,7 @@
 // The classes sit on nodes that stay mounted, so a refetch or a resize never replays them.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { shortDate } from "@/lib/dates";
+import { MINUS } from "@/lib/money";
 import { monotoneArea, monotonePath } from "@/lib/monotone";
 import { whole } from "@/ui";
 
@@ -28,7 +29,7 @@ const STEPS = [250, 500, 1000, 1500, 2000, 2500, 5000, 10000, 25000, 50000, 1000
 /** "$1.5K", "$6K", "$750", "$0": a short axis label. */
 export function tickLabel(v: number): string {
   const a = Math.abs(v);
-  const sign = v < 0 ? "-" : "";
+  const sign = v < 0 ? MINUS : "";
   if (a >= 1000) return `${sign}$${String(Math.round((a / 1000) * 10) / 10)}K`;
   return `${sign}$${Math.round(a)}`;
 }

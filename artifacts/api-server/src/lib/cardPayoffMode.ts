@@ -38,6 +38,7 @@
 //
 // ⚠️ READ-ONLY. No write here; no default is ever stored.
 
+import { loadLinkedCards } from "./linkedCardBalance";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, debtsTable, recurringItemsTable, settingsTable } from "@workspace/db";
 import { readEverydayHooks, type HookCadence } from "@workspace/avalanche-core";
@@ -243,8 +244,14 @@ export async function loadCardPayoffModes(
     })
     .from(debtsTable)
     .where(and(eq(debtsTable.householdId, householdId), inArray(debtsTable.plaidAccountId, internalIds)));
+  // ⭐ (F1 review fix 3) The presence test ("does this card still owe?") reads the ONE balance of a bank-linked
+  // card, the bank's figure (`lib/linkedCardBalance.ts`), not the saved row, which stops following the bank.
+  // It is the figure before pending netting on purpose: `isActiveDebt` asks whether the card owes at all, as it
+  // always did on `debts.balance`; every displayed amount nets pending through `withPendingPayments`.
+  const bankCards = await loadLinkedCards(householdId, debts);
+  const resolved = debts.map((d) => ({ ...d, balance: bankCards.has(d.id) ? bankCards.get(d.id)!.bank.toFixed(2) : d.balance }));
   return roster.cardRows.map((c) => {
-    const linked = debts.filter((d) => d.plaidAccountId === c.internalId);
+    const linked = resolved.filter((d) => d.plaidAccountId === c.internalId);
     const answer = resolvePayoffMode(explicitPayoffMode(preferences, c.accountId), linked);
     const cadence = roster.cadenceFor(c.accountId);
     return {

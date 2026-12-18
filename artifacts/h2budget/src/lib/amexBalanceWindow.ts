@@ -32,6 +32,7 @@ import type {
   WindowPoint,
 } from "@/components/account-page/balance-trend-chart";
 import { cardOwedMoves, type CardMoveInput } from "./cardBalanceWalk";
+import { stampDate } from "@/lib/dates";
 
 // The product's data horizon (kept for callers; the window no longer floors on it).
 export const MAY_2026: MonthKey = { year: 2026, month: 4 };
@@ -169,11 +170,7 @@ export function buildBalanceWindow(
     series.push({
       x: sat.getTime(),
       balance: pointAt(prevMonthEnd, intraMonthThrough(satMk, satDay)),
-      label: sat.toLocaleDateString("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
+      label: stampDate(sat),
     });
     sat = addDays(sat, 7);
   }
@@ -204,11 +201,7 @@ export function buildBalanceWindow(
       series.push({
         x: todayMidMs,
         balance: pointAt(prevMonthEnd, intraMonthThrough(todayMk, todayDay)),
-        label: todayMid.toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
+        label: stampDate(todayMid),
       });
     }
   }

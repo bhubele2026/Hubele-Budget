@@ -461,10 +461,13 @@ describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
     expect(document.body.textContent).not.toMatch(/Weekly|Monthly|Reimbursable|In Review/);
   });
 
-  it("Bank and H2 are two figures with = between them when the check matches; In and Out are the range's", () => {
-    h.review = review({ balanceCheck: check({ status: "matches", checkedAt: "2026-10-14T15:00:00.000Z" }) });
+  it("Bank and H2 are two figures with = between them when they are equal; In and Out are the range's", () => {
+    h.review = review({
+      balance: { today: "3170.00", asOf: "2026-10-14T13:00:00.000Z", reading: "3170.00", start: "3000.00", end: "3170.00", unavailableReason: null },
+      balanceCheck: check({ status: "matches", checkedAt: "2026-10-14T15:00:00.000Z" }),
+    });
     mount();
-    expect(text("br-balance")).toBe("$3,205.81");
+    expect(text("br-balance")).toBe("$3,170.00");
     expect(text("br-bank")).toBe("$3,170.00");
     expect(text("br-equal")).toBe("=");
     expect(text("br-tie")).toBe("Matches");
@@ -495,11 +498,24 @@ describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
     expect(text("probe-forecast-late")).toBe("2");
   });
 
-  it("off by a difference: the sign is not-equal and the chip says how much", () => {
+  it("off by a difference: the sign is not-equal and the chip says the difference of the two figures on screen", () => {
     h.review = review({ balanceCheck: check({ status: "off_by", checkedAt: "2026-10-14T15:00:00.000Z", difference: "432.00" }) });
     mount();
     expect(text("br-equal")).toBe("≠");
-    expect(text("br-tie")).toBe("Off $432.00");
+    // $3,205.81 − $3,170.00: the pair shown, not the stored check's $432.00 (that is a dated history line).
+    expect(text("br-tie")).toBe("Off $35.81");
+    expect(text("br-check-history")).toContain("off $432.00");
+  });
+
+  it("two equal figures never say Off, even when the stored check is off_by (it is history only)", () => {
+    h.review = review({
+      balance: { today: "3170.00", asOf: "2026-10-14T13:00:00.000Z", reading: "3170.00", start: "3000.00", end: "3170.00", unavailableReason: null },
+      balanceCheck: check({ status: "off_by", checkedAt: "2026-10-13T15:00:00.000Z", difference: "20.00", stale: true, staleReason: "anchor_changed" }),
+    });
+    mount();
+    expect(text("br-equal")).toBe("=");
+    expect(text("br-tie")).toBe("Matches");
+    expect(text("br-check-history")).toContain("off $20.00");
   });
 
   it("Planned this month: done of total, and the server's skipped / not in / late counts", () => {

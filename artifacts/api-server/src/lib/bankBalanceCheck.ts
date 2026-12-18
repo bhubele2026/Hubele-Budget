@@ -18,6 +18,7 @@
 //
 // ⚠️ READ-TIME RECOMPUTE: one query over the rows, no Plaid call.
 
+import { markPairedClaims } from "./pairedClaimCash";
 import { eq, sql } from "drizzle-orm";
 import {
   db,
@@ -105,7 +106,7 @@ export async function readBankCheckLedger(opts: {
         upperISO: addDaysISO(opts.checkDay, SUPERSEDE_MAX_DAYS),
       }),
     );
-  const cashRows = rows.map(toCashRow);
+  const cashRows = await markPairedClaims(opts.householdId, rows.map(toCashRow), { accountExternalId: opts.accountExternalId, todayISO: opts.checkDay });
   const ruleOn = expiredHoldsRuleOn();
   const { rows: outcomes } = classifyCashRows(cashRows, {
     anchor: { at: opts.prevAnchor.at, day: anchorDay },

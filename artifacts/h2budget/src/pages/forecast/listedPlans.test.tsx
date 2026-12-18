@@ -154,11 +154,11 @@ describe("T3 — Unpaid items, Paid by a bank row, Older than 14 days, Income no
     expect(within(unpaid).getByTestId("dragging-plans-list").children).toHaveLength(1);
     const paid = screen.getByTestId("section-paid-by-bank") as HTMLDetailsElement;
     expect(paid.open).toBe(false);
-    expect(within(paid).getByTestId("section-paid-by-bank-summary").textContent).toBe("Paid by a bank row1-$60.00");
+    expect(within(paid).getByTestId("section-paid-by-bank-summary").textContent).toBe("Paid by a bank row1−$60.00");
     expect(within(paid).getByTestId("assumed-paid-list").children).toHaveLength(1);
     const older = screen.getByTestId("section-older-unpaid") as HTMLDetailsElement;
     expect(older.open).toBe(false);
-    expect(within(older).getByTestId("section-older-unpaid-summary").textContent).toBe("Older than 14 days · off the curve1-$40.00");
+    expect(within(older).getByTestId("section-older-unpaid-summary").textContent).toBe("Older than 14 days · off the curve1−$40.00");
     expect(within(older).getByTestId("older-unpaid-list").children).toHaveLength(1);
     expect(screen.getByTestId("older-unpaid-group").id).toBe("forecast-older-unpaid");
     const incomeSection = screen.getByTestId("section-income-not-arrived") as HTMLDetailsElement;
@@ -216,3 +216,8 @@ describe("T3 — Unpaid items, Paid by a bank row, Older than 14 days, Income no
     expect(lastUndo().getAttribute("data-testid")).toBe("toast-undo-not_match");
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

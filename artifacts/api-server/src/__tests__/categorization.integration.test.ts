@@ -440,7 +440,7 @@ describe("categorization pipeline (integration)", () => {
       expect.objectContaining({
         source: "rule",
         band: "queue",
-        categoryId: dining!.id,
+        categoryId: null, // a deposit is never suggested a spending category; the rule stays named
         ruleId: rule!.id,
         explanation: "Money in, but this would file it under an expense category.",
       }),

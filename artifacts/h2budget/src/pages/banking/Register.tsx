@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
-import { useListPlaidItems } from "@workspace/api-client-react";
+import { useGetSettings, useListPlaidItems } from "@workspace/api-client-react";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { useSpine } from "@/hooks/useSpine";
 import { useAccountBalances } from "@/lib/accountBalances";
@@ -10,6 +10,8 @@ import { AccountPageSkeleton } from "@/components/account-page/account-page-skel
 import { accountViewOf, buildEntries, type AccountEntry } from "@/pages/next/accounts/entries";
 import { CardRegister } from "./CardRegister";
 import { dayWords } from "./words";
+import { nameWithMask } from "@/lib/accountIdentity";
+import { cardNamePrefs } from "@/lib/cardName";
 
 /**
  * ⭐ BANKING › REGISTER (Stage 3, mockup 03) — one tile per account (checking, each card, savings) and the picked
@@ -28,11 +30,11 @@ const TransactionsLedger = lazy(() => import("@/pages/transactions"));
 
 const str: UrlCodec<string> = { read: (raw) => (raw ? raw : null), write: (v) => v || null };
 
-/** "Everyday Checking ··4821": the account's own name (its bank's name, when it starts with it, is left off) and its last four. */
+/** "Everyday Checking ••4821": the account's own name (its bank's name, when it starts with it, is left off) and its last four. */
 const labelOf = (e: AccountEntry) => {
   const bank = e.institutionName?.trim() ?? "";
   const name = bank && e.identity.label.toLowerCase().startsWith(bank.toLowerCase()) ? e.identity.label.slice(bank.length).trim() : e.identity.label;
-  return `${name || e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}`;
+  return nameWithMask(name || e.identity.label, e.identity.mask4);
 };
 
 /** "$2,275" + ".33": weight 500, tight, the cents a step dimmer; white on the selected (navy) tile. */
@@ -60,7 +62,8 @@ function Rise({ children }: { children: (r: { className?: string; style?: CSSPro
 export default function RegisterPage() {
   const [accountParam, setAccount] = useUrlState<string>("account", str, "");
   const itemsQ = useListPlaidItems();
-  const entries = useMemo(() => buildEntries(itemsQ.data), [itemsQ.data]);
+  const { data: settings } = useGetSettings();
+  const entries = useMemo(() => buildEntries(itemsQ.data, cardNamePrefs(settings)), [itemsQ.data, settings]);
   const { balances, bankFor } = useAccountBalances(entries);
   const spine = useSpine();
   const savings = spine.data?.savings ?? null;
@@ -115,7 +118,7 @@ export default function RegisterPage() {
                   <TileFigure value={cents(savings.held)} />
                   {Number(savings.perPaycheck) > 0 && savings.nextOn ? (
                     <span className="fig text-micro text-secondary-ink" data-testid="register-savings-next">
-                      +{cents(savings.perPaycheck).replace(/\.00$/, "")} {dayWords(savings.nextOn)}
+                      {cents(savings.perPaycheck, { signed: true }).replace(/\.00$/, "")} {dayWords(savings.nextOn)}
                     </span>
                   ) : null}
                 </div>

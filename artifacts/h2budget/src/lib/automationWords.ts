@@ -14,6 +14,7 @@ import type {
   CategorizationSettingsModelMode,
 } from "@workspace/api-client-react/features";
 import { householdDateOf } from "@workspace/avalanche-core/householdTime";
+import { dateWords } from "@/lib/dates";
 
 
 export const MODE_LADDER: ReadonlyArray<{ key: CategorizationSettingsModelMode; text: string }> = [
@@ -29,11 +30,9 @@ export const JUDGED_NOTE =
 export const unreviewedLine = (n: number): string => `Left unchanged, not verified: ${n}`;
 export const UNREVIEWED_HINT = "Left unchanged 14 days. Not verified.";
 
-const FULL = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
-/** "Oct 7, 2026" for a YYYY-MM-DD date. */
+/** "Oct 7" for a YYYY-MM-DD date ("Oct 7, 2025" when it is not this year). */
 export function fullDate(iso: string): string {
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(d.getTime()) ? "" : FULL.format(d);
+  return dateWords(iso.slice(0, 10));
 }
 
 /** (V7) The Backlog section. */

@@ -1,4 +1,5 @@
 import { and, eq, gt, gte, lt, lte } from "drizzle-orm";
+import { markPairedClaims } from "./pairedClaimCash";
 import { db, transactionsTable } from "@workspace/db";
 import {
   addDaysISO,
@@ -168,7 +169,7 @@ export async function classifyLedgerRowsThroughToday(opts: {
         upperISO: addDaysISO(todayISO, SUPERSEDE_MAX_DAYS),
       }),
     );
-  const cashRows = rows.map(toCashRow);
+  const cashRows = await markPairedClaims(householdId, rows.map(toCashRow), { accountExternalId, todayISO });
   const ruleOn = expiredHoldsRuleOn();
   // (F6 round 4) The holds before the lower edge a reversal here can pair with — the ledger's own read.
   const priorRows = await readReversalHoldRows({ householdId, anchorDay: anchor.day, accountExternalId, todayISO, rows: cashRows, ruleOn });

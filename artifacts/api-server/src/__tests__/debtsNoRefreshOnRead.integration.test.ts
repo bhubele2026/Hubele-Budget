@@ -164,9 +164,10 @@ describe("(P3) GET /debts never refreshes from Plaid", () => {
     // The whole row: balance, APR, minimum, sync stamp, updatedAt — nothing moved.
     expect(after).toEqual(before);
     const served = new Map(body.map((d) => [d.id, d]));
-    expect(served.get(owned.id)!.balance).toBe("1500.00");
+    // (F1 item 4) A bank-linked card serves the bank's liability figure; the saved row (asserted unchanged above) keeps 1500.
+    expect(served.get(owned.id)!.balance).toBe("900.00");
     expect(served.get(owned.id)!.plaidLastSyncedAt).toBe(before[0]!.plaidLastSyncedAt!.toISOString());
-    expect(served.get(never.id)!.balance).toBe("300.00");
+    expect(served.get(never.id)!.balance).toBe("900.00");
     expect(served.get(never.id)!.plaidLastSyncedAt).toBeNull();
   });
 

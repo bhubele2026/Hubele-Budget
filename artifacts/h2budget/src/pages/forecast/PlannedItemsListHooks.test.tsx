@@ -78,13 +78,13 @@ describe("PlannedItemsList — everyday hook words (WP8)", () => {
     expect(screen.getByTestId("plan-hook-ws-2026-10-03").textContent).toBe("paid on evidence by AMERICAN EXPRESS ACH PMT · plan $450");
     expect(screen.queryByTestId("plan-hook-mort-2026-10-12")).toBeNull();
     // The row's own amount is the forecast's: $477.57, never the item's $450.
-    expect(screen.getByTestId("plan-amount-ws-2026-10-10").textContent).toBe("-$477.57");
+    expect(screen.getByTestId("plan-amount-ws-2026-10-10").textContent).toBe("−$477.57");
     expect(screen.getByTestId("plan-row-ws-2026-10-10").textContent).not.toContain("$450.00");
     // Off the curve (paid on evidence): the forecast takes nothing — "—", never "$0.00".
     expect(screen.getByTestId("plan-amount-ws-2026-10-03").textContent).toBe("—");
     expect(screen.getByTestId("plan-row-ws-2026-10-03").textContent).not.toContain("$0.00");
     // Not a hook: its own amount, as before.
-    expect(screen.getByTestId("plan-amount-mort-2026-10-12").textContent).toBe("-$1,650.00");
+    expect(screen.getByTestId("plan-amount-mort-2026-10-12").textContent).toBe("−$1,650.00");
   });
 
   it("(Task 4) a hook row off the curve with nothing to say still says it: \"—\" · Nothing on the forecast", () => {
@@ -146,7 +146,7 @@ describe("PlannedItemsList — everyday hook words (WP8)", () => {
     show(hookPayoffsOf(planned as never), [hookRow("ws", "2026-10-10", "Weekly Spend", -240, -450)]);
     expect(screen.queryByTestId("plan-hook-set-plan")).toBeNull();
     // (Task 4, D) The row shows the forecast's $240; the words are its parts.
-    expect(screen.getByTestId("plan-amount-ws-2026-10-10").textContent).toBe("-$240.00");
+    expect(screen.getByTestId("plan-amount-ws-2026-10-10").textContent).toBe("−$240.00");
     expect(screen.getByTestId("plan-hook-ws-2026-10-10").textContent).toBe("Weekly Spend: card purchases $120.00 + left to spend $120.00");
     // ⭐ The item's stored amount, once, behind Details: a template the plan replaces. The saved item is untouched.
     const details = screen.getByTestId("plan-hook-details-ws-2026-10-10");
@@ -189,7 +189,7 @@ describe("PlannedItemsList — everyday hook words (WP8)", () => {
       "Monthly Spend: card purchases $0.00 + left to spend $620.00",
     ]);
     // (Task 4, D) Each row headlines its own occurrence's figure.
-    expect(screen.getAllByTestId("plan-amount-ms-2026-11-01").map((e) => e.textContent)).toEqual(["-$574.50", "-$620.00"]);
+    expect(screen.getAllByTestId("plan-amount-ms-2026-11-01").map((e) => e.textContent)).toEqual(["−$574.50", "−$620.00"]);
   });
 
   it("without hook payoffs the rows are unchanged", () => {

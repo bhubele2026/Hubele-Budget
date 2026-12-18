@@ -44,18 +44,6 @@ describe("the page sticky heads read the shell's geometry", () => {
     });
   }
 
-  it("forecast (C13): the pinned inbox sits under the head via the variable, spanning the sticky-safe register panel", () => {
-    const src = read("pages/forecast.tsx");
-    expect(src).toContain('{ top: "var(--page-sticky-top, 0px)" }');
-    // It bleeds over the register panel's own p-4, not the shell's padding.
-    expect(src).toMatch(/"-mx-4 px-4 sticky z-20 /);
-    expect(src).not.toMatch(/-mx-4 md:-mx-8/);
-    expect(src).not.toContain("page-bleed-x");
-    // The register panel is sticky-safe, so the inbox sticks to <main>.
-    expect(read("pages/forecast/ForecastBody.tsx")).toMatch(
-      /variant=\{\["sticky-safe", "static"\]\}[\s\S]*data-testid="register-panel"/,
-    );
-  });
 
   it.each([
     ["pages/transactions.tsx", "C9"],

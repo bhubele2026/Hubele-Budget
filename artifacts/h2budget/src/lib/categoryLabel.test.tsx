@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { categoryCell, categoryLabel } from "./categoryLabel";
 import { CategoryPicker } from "@/components/category-picker";
 import { TxnTable, type TxnRow } from "@/components/next/TxnTable";
@@ -34,23 +34,33 @@ describe("categoryLabel", () => {
 
 afterEach(() => cleanup());
 
-describe("CategoryPicker trigger", () => {
-  const trigger = () => screen.getByRole("combobox");
-  it("list loading: a skeleton, no 'Unknown'", () => {
+describe("CategoryPicker (the one select)", () => {
+  const picker = () => screen.getByRole("combobox") as HTMLSelectElement;
+  const shown = () => picker().selectedOptions[0]?.textContent ?? "";
+  it("list loading: blank and disabled, no 'Unknown'", () => {
     render(<CategoryPicker value="c1" categories={undefined} onChange={() => {}} />);
-    expect(screen.getByTestId("category-picker-loading")).toBeTruthy();
-    expect(trigger().textContent).toBe("");
-    expect(trigger().getAttribute("aria-label")).toBe("Category");
+    expect(picker().disabled).toBe(true);
+    expect(picker().options.length).toBe(0);
+    expect(picker().getAttribute("aria-label")).toBe("Category");
   });
   it("loaded: the name; missing: 'Deleted category'; none: 'Uncategorized'", () => {
     const { rerender } = render(<CategoryPicker value="c1" categories={cats} onChange={() => {}} />);
-    expect(trigger().textContent).toBe("Groceries");
+    expect(shown()).toBe("Groceries");
     rerender(<CategoryPicker value="gone" categories={cats} onChange={() => {}} />);
-    expect(trigger().textContent).toBe("Deleted category");
+    expect(shown()).toBe("Deleted category");
     rerender(<CategoryPicker value={null} categories={cats} onChange={() => {}} />);
-    expect(trigger().textContent).toBe("Uncategorized");
-    rerender(<CategoryPicker value={null} categories={undefined} onChange={() => {}} />);
-    expect(trigger().textContent).toBe("Uncategorized");
+    expect(shown()).toBe("Uncategorized");
+  });
+  it("every category is an option; Transfer and Ignore are disabled until they exist; a pick reports id and pattern", () => {
+    const f = vi.fn();
+    render(<CategoryPicker value={null} categories={cats} description="SHOP #123" onChange={f} />);
+    const labels = Array.from(picker().options).map((o) => o.textContent);
+    expect(labels).toEqual(["Uncategorized", "Transfer", "Ignore", "Groceries"]);
+    expect(Array.from(picker().options).filter((o) => o.disabled).map((o) => o.textContent)).toEqual(["Transfer", "Ignore"]);
+    fireEvent.change(picker(), { target: { value: "c1" } });
+    expect(f).toHaveBeenCalledWith("c1", "SHOP");
+    fireEvent.change(picker(), { target: { value: "__none" } });
+    expect(f).toHaveBeenLastCalledWith(null);
   });
 });
 

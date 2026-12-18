@@ -1,10 +1,12 @@
-import { and, countDistinct, desc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { db, budgetCategoriesTable, categoryDecisionsTable, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
-import { addDaysISO } from "@workspace/avalanche-core";
+import { addDaysISO, isCardLedgerRow } from "@workspace/avalanche-core";
 import { loadAnnotatedRows } from "./bankLedger";
-import { OPEN_DECISION } from "./categorizer/review";
+import { OPEN_DECISION, directionConflictsOf } from "./categorizer/review";
+import { DIRECTION_EXPLANATION } from "./categorizer/direction";
 import { readUnresolvedBankRows } from "./unresolvedBankRows";
 import { planBankMatches, listAutoDone, type MatchSuggestion } from "./bankAutoSort";
+import { loadConfirmedPairIds } from "./paymentTwins";
 
 /**
  * ⭐ (BANK-AUTO) ONE LIST, ONE COUNT — `GET /banking/needs-you`.
@@ -71,24 +73,59 @@ export interface NeedsYou {
 async function readNeedsYouIds(householdId: string, ownerUserId: string) {
   const waiting = await readUnresolvedBankRows(householdId, ownerUserId);
   const matchIds = waiting.rows.map((r) => r.id);
-  const [row] = await db
-    .select({ n: countDistinct(categoryDecisionsTable.transactionId) })
+  // ⭐ (F1 item 3) Both rows of a confirmed payment pair are answered: the queue does not hold them either.
+  const pairIds = [...(await loadConfirmedPairIds(householdId, addDaysISO(waiting.today, -120), waiting.today))];
+  const rows = await db
+    .selectDistinct({ id: categoryDecisionsTable.transactionId })
     .from(categoryDecisionsTable)
     .where(
       and(
         eq(categoryDecisionsTable.householdId, householdId),
         OPEN_DECISION,
         matchIds.length > 0 ? notInArray(categoryDecisionsTable.transactionId, matchIds) : undefined,
+        pairIds.length > 0 ? notInArray(categoryDecisionsTable.transactionId, pairIds) : undefined,
       ),
     );
-  return { waiting, matchIds, categoryOnly: Number(row?.n ?? 0) };
+  const categoryIds = rows.map((r) => r.id);
+  return { waiting, matchIds, pairIds, categoryIds, categoryOnly: categoryIds.length };
+}
+
+export interface NeedsYouCounts {
+  /** Every charge on the list: the whole inbox (the top bar's number). */
+  total: number;
+  /** Of those, charges on a card's own ledger (Cards' number). */
+  card: number;
+  /** The rest (Register's number): `total - card`. */
+  other: number;
+}
+
+/** How many of these charges sit on a card's own ledger (`isCardLedgerRow`: a credit account, or a card ledger source). */
+async function countCardRows(householdId: string, ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const rows = await db
+    .select({ source: transactionsTable.source, type: plaidAccountsTable.type })
+    .from(transactionsTable)
+    .leftJoin(
+      plaidAccountsTable,
+      and(eq(plaidAccountsTable.accountId, transactionsTable.plaidAccountId), eq(plaidAccountsTable.householdId, householdId)),
+    )
+    .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, ids)));
+  return rows.filter((r) => isCardLedgerRow(r.source, r.type)).length;
 }
 
 /**
  * ⭐ THE COUNT every badge shows: charges waiting for a match, plus charges only
  * the categorization queue holds (a charge on both counts once). Cheap: no
- * forecast ledger, no item detail.
+ * forecast ledger, no item detail. The split is done here, over the whole list,
+ * because `items` is capped.
  */
+export async function countNeedsYouSplit(householdId: string, ownerUserId: string): Promise<NeedsYouCounts> {
+  const { matchIds, categoryIds } = await readNeedsYouIds(householdId, ownerUserId);
+  const ids = [...matchIds, ...categoryIds];
+  const card = await countCardRows(householdId, ids);
+  return { total: ids.length, card, other: ids.length - card };
+}
+
 export async function countNeedsYou(householdId: string, ownerUserId: string): Promise<number> {
   const { matchIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
   return matchIds.length + categoryOnly;
@@ -153,7 +190,7 @@ export async function computeNeedsYou(
   opts: { limit?: number; since?: string } = {},
 ): Promise<NeedsYou> {
   const limit = Math.min(Math.max(1, opts.limit ?? NEEDS_YOU_DEFAULT_LIMIT), NEEDS_YOU_MAX_LIMIT);
-  const { waiting, matchIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
+  const { waiting, matchIds, pairIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
   const throughDate = waiting.today;
   const since = opts.since ?? addDaysISO(throughDate, -7);
   const count = matchIds.length + categoryOnly;
@@ -188,6 +225,7 @@ export async function computeNeedsYou(
           eq(transactionsTable.householdId, householdId),
           OPEN_DECISION,
           matchIds.length > 0 ? notInArray(cd.transactionId, matchIds) : undefined,
+          pairIds.length > 0 ? notInArray(cd.transactionId, pairIds) : undefined,
         ),
       )
       .orderBy(desc(transactionsTable.occurredOn), desc(cd.createdAt), desc(cd.id))
@@ -231,18 +269,30 @@ export async function computeNeedsYou(
         .where(eq(budgetCategoriesTable.householdId, householdId))
     ).map((c) => [c.id, c.name] as const),
   );
+  // READ-PATH GUARD (no data write): a saved suggestion that goes against the money's direction (a deposit filed under an
+  // expense category, a payment under an income one) is not offered, whatever it was saved as. Same rule the engine applies
+  // when it decides (`guardDirection`), so Reconcile and Register give the same answer.
+  const conflictOf = new Map<string, keyof typeof DIRECTION_EXPLANATION>();
+  const byCategory = new Map<string, string[]>();
   for (const d of queueByTxn.values()) {
-    const name = d.suggestedCategoryId ? catNames.get(d.suggestedCategoryId) : undefined;
+    if (d.suggestedCategoryId) byCategory.set(d.suggestedCategoryId, [...(byCategory.get(d.suggestedCategoryId) ?? []), d.transactionId]);
+  }
+  for (const [categoryId, txnIds] of byCategory) {
+    for (const [txnId, c] of await directionConflictsOf(householdId, txnIds, categoryId)) conflictOf.set(txnId, c);
+  }
+  for (const d of queueByTxn.values()) {
+    const conflict = conflictOf.get(d.transactionId);
+    const name = d.suggestedCategoryId && !conflict ? catNames.get(d.suggestedCategoryId) : undefined;
     drafts.push({
       id: `category:${d.transactionId}`,
       txId: d.transactionId,
       date: d.occurredOn,
       kind: "category",
       suggestion:
-        d.suggestedCategoryId && name
+        d.suggestedCategoryId && name && !conflict
           ? { label: name, categoryId: d.suggestedCategoryId, reviewItemId: d.decisionId, confidence: bandConfidence(d.band) }
           : null,
-      reason: categoryWhy(d.source, d.explanation, d.suggestedCategoryId),
+      reason: conflict ? DIRECTION_EXPLANATION[conflict] : categoryWhy(d.source, d.explanation, d.suggestedCategoryId),
     });
   }
   drafts.sort(

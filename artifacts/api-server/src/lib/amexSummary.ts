@@ -33,9 +33,10 @@
 //
 // ⚠️ READ-ONLY. No write, no Plaid call, no AI.
 
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { db, debtsTable, plaidAccountsTable, plaidItemsTable, settingsTable, transactionsTable } from "@workspace/db";
 import { withPendingPayments } from "./debtPending";
+import { loadLinkedCards } from "./linkedCardBalance";
 import {
   HOUSEHOLD_TZ,
   addDaysISO,
@@ -285,6 +286,36 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
   const institutionOf = new Map(institutions.map((r) => [r.id, r.institution ?? null]));
   // A card is debt-linked when a debt row points at its account — `computeWeeklyPayoff`'s own test.
   const debtByInternal = new Map(debts.filter((d) => d.plaidAccountId).map((d) => [d.plaidAccountId!, d]));
+  // ⭐ (F1 item 4) One balance for a bank-linked card: the bank's figure less the payments recorded
+  // in H2 that the card has not posted yet (`lib/linkedCardBalance.ts`) — the figure GET /debts serves.
+  const linkedCards = await loadLinkedCards(householdId, debts);
+  const unpostedOf = (internalId: string): number => {
+    const d = debtByInternal.get(internalId);
+    return d ? (linkedCards.get(d.id)?.unposted.total ?? 0) : 0;
+  };
+  // ⭐ (F1 review fix 3) ONE CODE PATH: a debt-linked card's figure is the one GET /debts serves (`withPendingPayments`
+  // + `effectiveDebtBalance`: bank figure, less card payment rows after the liability's day, less unposted claims).
+  const nettedDebts = new Map(
+    (
+      await withPendingPayments(
+        householdId,
+        await db.select().from(debtsTable).where(and(eq(debtsTable.householdId, householdId), isNotNull(debtsTable.plaidAccountId))),
+      )
+    ).map((d) => [d.id, d] as const),
+  );
+  const debtOwedOf = (internalId: string): number | null => {
+    const d = debtByInternal.get(internalId);
+    if (!d || !linkedCards.has(d.id)) return null;
+    const n = nettedDebts.get(d.id);
+    return n ? Math.round(effectiveDebtBalance(n) * 100) / 100 : null;
+  };
+  const netOfUnposted = (a: AmexAnchorAnswer, internalIds: readonly string[]): number | null => {
+    if (a.amexEndingBalance == null) return null;
+    if (a.source !== "plaid") return a.amexEndingBalance;
+    // One debt-linked card: the /debts figure.
+    if (internalIds.length === 1 && debtOwedOf(internalIds[0]!) != null) return debtOwedOf(internalIds[0]!);
+    return Math.max(0, Math.round((a.amexEndingBalance - internalIds.reduce((s, id) => s + unpostedOf(id), 0)) * 100) / 100);
+  };
   const brands = (prefs.amexCardBrands as Record<string, string> | undefined) ?? null;
   const anchors = new Map<string, AmexAnchorAnswer>();
   const cards: CardView[] = await Promise.all(
@@ -302,7 +333,7 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
         cadence: roster.cadenceFor(c.accountId),
         debtLinked: debt != null,
         debtId: debt?.id ?? null,
-        owed: own.amexEndingBalance == null ? null : money(toCents(own.amexEndingBalance)),
+        owed: netOfUnposted(own, [c.internalId]) == null ? null : money(toCents(netOfUnposted(own, [c.internalId])!)),
         payoffMode: (() => {
           const m = modeById.get(c.accountId);
           return m ? { mode: m.mode, source: m.source, reason: m.reason } : { mode: null, source: "default" as const, reason: "debt_terms_missing" as const };
@@ -333,8 +364,15 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
       };
     }
   }
+  const scopeIdsOwed = (one ? scopeRows.filter((r) => r.accountId === one.accountId) : scopeRows).map((r) => r.internalId);
+  // "All cards": when any card is debt-linked, the sum of each card's own figure (a debt-linked card's is the /debts one).
+  const allSum =
+    !one && anchor.source === "plaid" && scopeIdsOwed.some((id) => debtOwedOf(id) != null) && cards.every((c) => c.owed != null)
+      ? cards.reduce((s, c) => s + toCents(Number(c.owed)), 0) / 100
+      : null;
+  const owedNow = allSum ?? netOfUnposted(anchor, scopeIdsOwed);
   const owed = {
-    current: anchor.amexEndingBalance == null ? null : money(toCents(anchor.amexEndingBalance)),
+    current: owedNow == null ? null : money(toCents(owedNow)),
     statement: one?.debtId ? (statements?.get(one.debtId)?.balance ?? null) : null,
     asOf: anchor.source === "missing" ? null : anchor.asOf,
     source: anchor.source,

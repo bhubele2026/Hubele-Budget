@@ -44,7 +44,7 @@ vi.mock("@/lib/accountBalances", () => ({
   }),
 }));
 vi.mock("@/hooks/useSpine", () => ({ useSpine: () => ({ data: { savings: h.spineSavings, reviewCount: h.needsYou } }) }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => h.needsYou }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => h.needsYou, useReviewInboxSplit: () => { const v = (h.needsYou) as number | null; return v == null ? null : { card: v, other: v }; }}));
 vi.mock("@/pages/transactions", () => ({
   default: (p: { accountKey: string }) => <div data-testid="bank-ledger">{p.accountKey}</div>,
 }));
@@ -74,7 +74,7 @@ describe("Register: tiles", () => {
   it("one tile per bank account and card, each with its own figure; the bank opens first", async () => {
     mount();
     expect(screen.getByTestId("register-tile-ext-chk").textContent).toContain("$2,275");
-    expect(screen.getByTestId("register-tile-ext-chk").textContent).toContain("Everyday Checking ··4821");
+    expect(screen.getByTestId("register-tile-ext-chk").textContent).toContain("Everyday Checking ••4821");
     expect(screen.getByTestId("register-tile-ext-crd").textContent).toContain("$412.10");
     await waitFor(() => expect(screen.getByTestId("bank-ledger").textContent).toBe("chk"));
   });

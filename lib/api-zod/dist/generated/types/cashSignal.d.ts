@@ -15,6 +15,7 @@ import type { CashSignalHookReservesItem } from "./cashSignalHookReservesItem";
 import type { CashSignalListedPlan } from "./cashSignalListedPlan";
 import type { CashSignalMatchesItem } from "./cashSignalMatchesItem";
 import type { CashSignalOpening } from "./cashSignalOpening";
+import type { CashSignalPayday } from "./cashSignalPayday";
 import type { CashSignalSavingsDeposit } from "./cashSignalSavingsDeposit";
 import type { CashSignalStatus } from "./cashSignalStatus";
 import type { DataAsOf } from "./dataAsOf";
@@ -68,6 +69,11 @@ export interface CashSignal {
   Σ the rest, negated = `projectedExpenses`.
    */
     dayItems?: CashSignalDayItem[];
+    /** The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+  and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+  own amount, not the day's total. Null when there is none.
+   */
+    payday?: CashSignalPayday;
     /** (PR-B2, decision 7) The everyday hooks in force: the Weekly / Monthly
   Spend items whose occurrences the forecast replaces with the card
   payoff (the period's card charges plus what is left of the

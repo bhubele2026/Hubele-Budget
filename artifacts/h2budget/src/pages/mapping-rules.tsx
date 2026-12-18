@@ -1811,7 +1811,7 @@ export default function MappingRulesPage() {
               </SelectContent>
             </Select>
             <input
-              className={`${input} h-9 w-44 py-0 font-mono md:w-52`}
+              className={`${input} h-9 w-44 py-0 md:w-52`}
               placeholder="STARBUCKS"
               value={pattern}
               onChange={(e) => setPattern(e.target.value)}
@@ -1935,7 +1935,7 @@ export default function MappingRulesPage() {
           <Card title="Test" data-testid="panel-test-description">
             <div className="flex items-center gap-2">
               <input
-                className={`${input} min-w-0 flex-1 font-mono`}
+                className={`${input} min-w-0 flex-1`}
                 placeholder="AMAZON FRESH 4732 SEATTLE WA"
                 value={testInput}
                 onChange={(e) => setTestInput(e.target.value)}
@@ -2246,7 +2246,7 @@ export default function MappingRulesPage() {
                                         onChange={(e) =>
                                           setEditPattern(e.target.value)
                                         }
-                                        className={`${input} py-1 font-mono`}
+                                        className={`${input} py-1`}
                                         autoFocus
                                         aria-label="Rule pattern"
                                       />

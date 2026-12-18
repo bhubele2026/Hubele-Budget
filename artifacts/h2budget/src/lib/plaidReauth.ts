@@ -1,3 +1,4 @@
+import { stampDate } from "@/lib/dates";
 /**
  * Plaid re-authentication words and predicates, PURE (no React, no hooks).
  *
@@ -92,14 +93,7 @@ export function formatPlaidConsentExpirationDate(
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const sameYear = d.getFullYear() === now.getFullYear();
-  return sameYear
-    ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" })
-    : d.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
+  return stampDate(d, { now });
 }
 
 /**

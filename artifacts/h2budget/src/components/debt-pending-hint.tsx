@@ -49,7 +49,7 @@ export function DebtPendingHint({
           data-testid={`debt-pending-${debt.id}`}
           className="mt-0.5 cursor-help fig text-micro text-neutral-500 underline decoration-dotted underline-offset-2"
         >
-          −{fmt(pendingTotal)} pending
+          {fmt(-pendingTotal)} pending
         </button>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-[260px] text-left">

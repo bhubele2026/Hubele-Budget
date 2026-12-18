@@ -44,6 +44,7 @@ import { round2 } from "@workspace/avalanche-core";
 import type { Exec } from "./categorizer/db";
 import { cadenceOf, loadWeeklyAvalanchePlan, SETTLING_ANSWERS } from "./avalancheWeeklyPlan";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "./debtMinSchedule";
+import { findAvalanchePaymentCategoryId } from "./avalanchePaymentCategory";
 import { applyDebtPayment } from "./debtPaymentApply";
 import { recordBalanceSnapshot } from "./debtLiabilityApply";
 import { confirmDebtPaymentClaims } from "./debtPaymentConfirm";
@@ -258,6 +259,7 @@ export async function payAvalancheWeek(
     const byId = new Map(rows.map((d) => [d.id, d] as const));
 
     const debts: AvalancheWeekPaymentDebt[] = [];
+    const avalancheCategoryId = await findAvalanchePaymentCategoryId(tx, householdId);
     for (const t of targets) {
       const debt = byId.get(t.debtId);
       if (!debt) throw new WeekPayRefusal(409, "changed_since");
@@ -294,6 +296,8 @@ export async function payAvalancheWeek(
         amount: t.amount,
         occurredOn: today,
         notes: WEEK_PAY_NOTE,
+        // ⭐ (F1 item 7) The week's payment lands in the Avalanche payment envelope, not the paid debt's own line.
+        categoryId: avalancheCategoryId,
       });
       if (!paid) throw new WeekPayRefusal(409, "changed_since");
       await recordBalanceSnapshot(actorUserId, householdId, t.debtId, paid.debt.balance, tx);

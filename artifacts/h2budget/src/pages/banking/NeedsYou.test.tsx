@@ -146,9 +146,11 @@ describe("Needs you — the list", () => {
     await waitFor(() => expect(rows().length).toBe(4));
     const pick = screen.getByTestId("ny-pick-n2") as HTMLSelectElement;
     expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(["Pick a category", "Groceries", "Fuel"]);
-    // Only a confident suggestion is 'sure' (a green dot); a low guess is plain; only "no guess" is outlined.
+    // Only a confident suggestion is 'sure' (a green dot) and preselected; a low guess is not offered as the answer:
+    // it says "Pick a category" with the unsure border, like "no guess".
     expect(screen.queryByTestId("ny-sure-n4")).toBeNull();
-    expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBeNull();
+    expect((screen.getByTestId("ny-pick-n4") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBe("");
     expect(screen.getByTestId("ny-pick-n3").getAttribute("data-unsure")).toBe("");
   });
 
@@ -237,6 +239,8 @@ describe("Needs you — OK writes the right answer per kind", () => {
   it("a category without a review item: the register's own hand pick (PATCH the row's category)", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
+    // The low guess is not preselected: the person picks the category, then OK.
+    fireEvent.change(screen.getByTestId("ny-pick-n4"), { target: { value: "cat-f" } });
     fireEvent.click(screen.getByTestId("ny-ok-n4"));
     await waitFor(() => expect(writes("PATCH", /^\/api\/transactions\/tx-4$/).length).toBe(1));
     expect(writes("PATCH", /^\/api\/transactions\/tx-4$/)[0]!.body).toEqual({ categoryId: "cat-f" });
@@ -340,7 +344,7 @@ describe("Needs you — keys and the drawer", () => {
     expect(within(drawer).getByTestId("tx-drawer-name").textContent).toBe("Corner Market");
     expect(within(drawer).getByTestId("tx-drawer-meta").textContent).toBe("Nov 4 · Card A ••9876");
     expect(within(drawer).getByTestId("tx-drawer-state").textContent).toBe("Posted");
-    expect(within(drawer).getByTestId("tx-drawer-amount").textContent).toBe("-$42.10");
+    expect(within(drawer).getByTestId("tx-drawer-amount").textContent).toBe("−$42.10");
     // The row's own day, bounded, only now.
     await waitFor(() => expect(calls.some((c) => c.path === "/api/transactions")).toBe(true));
     // The reason in full, and the suggestion beside it (the reason does not already say it).

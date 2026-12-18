@@ -1,4 +1,7 @@
 import type { CashSignal } from "@workspace/api-client-react";
+// Relative, not "@/": the API's tests load this module by path, where the alias does not resolve.
+import { fmtMoney } from "./money";
+import { shortDate } from "./dates";
 
 /**
  * ⭐ (WP8) THE EVERYDAY HOOKS ON THE FORECAST REGISTER — what the curve really
@@ -129,13 +132,12 @@ export function hookCurveOf(signal: HookSignal | null | undefined): HookCurve | 
   return { items, amountByKey: new Map([...cents].map(([k, c]) => [k, c / 100] as const)) };
 }
 
-const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const money = (n: number) => fmtMoney(n);
 /** "$450" for a round plan, "$451.20" otherwise — the dashboard's plan money. */
 const planMoney = (n: number) => money(n).replace(/\.00$/, "");
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "2026-10-15" → "Oct 15". */
-const shortDay = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+const shortDay = (iso: string) => shortDate(iso);
 /** Whole cents of a server string or a number; null when it is not a number. */
 const centsOf = (v: string | number | null | undefined): number | null => {
   if (v == null || v === "") return null;

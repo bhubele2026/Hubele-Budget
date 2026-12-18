@@ -13,6 +13,7 @@ import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
 import { readPausedReview } from "./oneTimeBillMove";
 import { countsNowhere, expiredHoldsRuleOn, findSupersededPendingForRange } from "./supersededPending";
 import { cachedLedgerRead } from "./ledgerCache";
+import { loadConfirmedPairIds } from "./paymentTwins";
 
 /**
  * ⭐ (BANK-AUTO) THE BANK ROWS STILL WAITING FOR A MATCH — the body of
@@ -89,7 +90,7 @@ async function readUnresolvedBankRowsUncached(
   const today = householdTodayISO();
   const { start: monthStart, end: monthEnd } = range ? { start: range.from, end: range.to } : monthBounds(today);
 
-  const [txns, supersede] = await Promise.all([
+  const [txns, supersede, confirmedPairIds] = await Promise.all([
     db
       .select({
         id: transactionsTable.id,
@@ -112,6 +113,8 @@ async function readUnresolvedBankRowsUncached(
       ),
     // (S6) Which pending rows a posted row replaced — exact for every row of the range.
     findSupersededPendingForRange(householdId, monthStart, monthEnd, db, { today }),
+    // ⭐ (F1 item 3) Both rows of a confirmed payment pair are answered: neither asks again.
+    loadConfirmedPairIds(householdId, monthStart, monthEnd),
   ]);
 
   const stored = await db
@@ -165,6 +168,7 @@ async function readUnresolvedBankRowsUncached(
     // (S6) The pending half of a pair counts once, on its posted row.
     // ⭐ (F6 round 3) An expired hold (or its reversal) counts nowhere: it never asks for review.
     if (countsNowhere(supersede, t.id)) continue;
+    if (confirmedPairIds.has(t.id)) continue;
     if (resolved(t.id)) continue;
     rows.push(t);
   }

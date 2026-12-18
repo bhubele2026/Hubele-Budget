@@ -281,7 +281,7 @@ describe("(WP5d) the sync's insert-time fill and the direction guard", () => {
     expect(d).toMatchObject({
       source: "rule",
       band: "queue",
-      categoryId: RULE_CAT,
+      categoryId: null,
       ruleId,
       explanation: "Money in, but this would file it under an expense category.",
     });

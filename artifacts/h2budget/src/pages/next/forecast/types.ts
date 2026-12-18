@@ -26,7 +26,7 @@ export type ForecastHorizonApi = {
 };
 
 export type ForecastNextCtx = {
-  mode: "review" | "overall";
+  mode: "overall";
   horizonDays: number;
   horizonControls: ReactNode;
   /** (Stage 7) The same horizon and look-back acts as `horizonControls`, as handlers. Present on `ForecastPage`'s own render. */

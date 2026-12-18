@@ -235,11 +235,10 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     const inlineBadge = xferCatRowEl.getByTestId("button-category-picker");
     await expect(inlineBadge).toBeVisible();
-    await expect(inlineBadge).toHaveText(transfersName);
-    await inlineBadge.click();
+    await expect(inlineBadge.locator("option:checked")).toHaveText(transfersName);
     // (2026-11-12) No "Remember" switch any more: the server learns from every hand pick
-    // (it always ignored `rememberPattern`), and the picker says so.
-    await expect(page.getByTestId("note-remember-picker")).toContainText("Every pick teaches H2 this merchant");
+    // (it always ignored `rememberPattern`), and the picker says so in its title.
+    await expect(inlineBadge).toHaveAttribute("title", /Every pick teaches H2 this merchant/);
 
     const pickReqPromise = page.waitForRequest(
       (req) =>
@@ -247,7 +246,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
         new URL(req.url()).pathname === `/api/transactions/${xferCatRow.id}`,
       { timeout: 10_000 },
     );
-    await page.getByRole("option", { name: groceriesName }).click();
+    await inlineBadge.selectOption({ label: groceriesName });
 
     const pickReq = await pickReqPromise;
     const pickBody = JSON.parse(pickReq.postData() ?? "{}");

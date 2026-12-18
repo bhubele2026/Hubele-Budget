@@ -39,7 +39,7 @@ describe("Automation words", () => {
     expect(requirementFigure({ key: "judged", current: 18, target: 30 })).toBe("18 of 30 verified");
     expect(requirementFigure({ key: "accuracy", current: 16, target: 18 })).toBe("16 of 18 right");
     expect(requirementFigure({ key: "ai", current: 1, target: 1 })).toBeNull();
-    expect(fullDate("2026-03-04")).toBe("Mar 4, 2026");
+    expect(fullDate("2020-03-04")).toBe("Mar 4, 2020");
     expect(backlogLine({ unfiled: 1, oldestUnfiledOn: "2025-12-31" })).toBe("Unfiled charges: 1 · oldest Dec 31, 2025");
     expect(backlogLine({ unfiled: 0, oldestUnfiledOn: "2025-12-31" })).toBe("Unfiled charges: 0");
     expect(runResultLine({ filed: 0, suggested: 1, queued: 2, unreviewed: 3 })).toBe(
@@ -50,8 +50,8 @@ describe("Automation words", () => {
     );
     // (WP3) Two dates, each named: the newest bank row, and the last sync on the
     // household's calendar (03:00 UTC on Oct 8 is still Oct 7 in Chicago).
-    expect(bankLine({ name: "Chase", lastDataOn: "2026-10-05", lastSyncedAt: "2026-10-08T03:00:00Z", autoUpdates: { on: true, reason: "ok" } })).toBe(
-      "Chase · data through Oct 5, 2026 · last synced Oct 7, 2026 · Automatic updates On",
+    expect(bankLine({ name: "Chase", lastDataOn: "2020-10-05", lastSyncedAt: "2020-10-08T03:00:00Z", autoUpdates: { on: true, reason: "ok" } })).toBe(
+      "Chase · data through Oct 5, 2020 · last synced Oct 7, 2020 · Automatic updates On",
     );
     expect(engineLine({ rules: 0, learned: 1, recurring: 2 })).toBe(
       "Rules you wrote: 0 · Learned from your corrections: 1 · Recurring bills: 2",

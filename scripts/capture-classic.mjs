@@ -19,6 +19,7 @@
  *
  *   CLERK_PUBLISHABLE_KEY=pk_test_… CLERK_SECRET_KEY=sk_test_… \
  *   CAPTURE_BASE_URL=http://localhost:3098 \
+ *   DATABASE_URL=postgresql://localhost:5432/<a local or _test database> \
  *   [CAPTURE_EMAIL=someone+clerk_test@example.com] \
  *   node scripts/capture-classic.mjs
  *
@@ -59,11 +60,49 @@ const ROUTES = [
   "/settings",
 ];
 
+// (Owner, 2026-12-18) THE SAME RULE AS artifacts/h2budget/e2e/helpers/localOnly.ts: this script creates a sign-in user and
+// signs in through the app, which opens a household for it. It throws, before anything is created, unless DATABASE_URL
+// is set to a local (`localhost`, `127.0.0.1`, `::1`) or `_test` database AND the app it captures (CAPTURE_BASE_URL) is
+// localhost. The live app's sign-in service is a development instance, so a test key alone proves nothing.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+function assertLocalCaptureTarget(env = process.env) {
+  const hostOf = (v) => {
+    try {
+      return new URL(v).hostname;
+    } catch {
+      return null;
+    }
+  };
+  const dbUrl = env.DATABASE_URL;
+  let dbLocal = false;
+  if (dbUrl) {
+    const host = hostOf(dbUrl);
+    let name = "";
+    try {
+      name = decodeURIComponent(new URL(dbUrl).pathname.replace(/^\//, ""));
+    } catch {
+      /* unreadable: not local */
+    }
+    dbLocal = (host !== null && LOCAL_HOSTS.has(host)) || /_test$/.test(name);
+  }
+  const base = env.CAPTURE_BASE_URL ?? "http://localhost:3098";
+  const baseLocal = LOCAL_HOSTS.has(hostOf(base) ?? "");
+  const problems = [];
+  if (!dbLocal) problems.push("DATABASE_URL is not set to a local or _test database");
+  if (!baseLocal) problems.push("CAPTURE_BASE_URL is not localhost");
+  if (problems.length > 0) {
+    throw new Error(
+      `Refusing to run capture-classic: ${problems.join(" and ")}. It creates a sign-in user and a household, so it only runs against a local database and a localhost app.`,
+    );
+  }
+}
+
 function slug(route) {
   return route.replace(/^\//, "").replace(/\//g, "-") || "root";
 }
 
 async function main() {
+  assertLocalCaptureTarget();
   if (!process.env.CLERK_PUBLISHABLE_KEY || !process.env.CLERK_SECRET_KEY) {
     throw new Error("CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY (a development instance) must be set.");
   }

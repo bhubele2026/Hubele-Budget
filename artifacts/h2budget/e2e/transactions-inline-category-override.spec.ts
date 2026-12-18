@@ -156,12 +156,11 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
     // place (no edit dialog needed).
     const badge = row.getByTestId("button-category-picker");
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveText(groceriesName);
+    await expect(badge.locator("option:checked")).toHaveText(groceriesName);
 
-    await badge.click();
     // (2026-11-12) No "Remember" switch any more: the server learns from every hand pick
-    // (it always ignored `rememberPattern`), and the picker says so.
-    await expect(page.getByTestId("note-remember-picker")).toContainText("Every pick teaches H2 this merchant");
+    // (it always ignored `rememberPattern`), and the picker says so in its title.
+    await expect(badge).toHaveAttribute("title", /Every pick teaches H2 this merchant/);
 
     // Picker opens with all categories searchable. Pick the second one.
     const patchPromise = page.waitForRequest(
@@ -176,7 +175,7 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
         new URL(res.url()).pathname === `/api/transactions/${seeded.id}`,
       { timeout: 10_000 },
     );
-    await page.getByRole("option", { name: diningName }).click();
+    await badge.selectOption({ label: diningName });
 
     const patchReq = await patchPromise;
     const patchRes = await resPromise;

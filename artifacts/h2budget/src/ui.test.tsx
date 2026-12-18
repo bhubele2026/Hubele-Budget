@@ -27,7 +27,7 @@ describe("cents rule: whole dollars on big numbers, bars and chips; cents in tab
     expect(whole(2275.4)).toBe("$2,275");
     expect(whole(2274.5)).toBe("$2,275");
     expect(whole("1880.99")).toBe("$1,881");
-    expect(whole(-1234.5)).toBe("-$1,235");
+    expect(whole(-1234.5)).toBe("−$1,235");
     expect(whole(0)).toBe("$0");
   });
   it("cents() always prints two decimals", () => {
@@ -144,8 +144,15 @@ describe("ranked bars: longest first, sized against the longest", () => {
     );
     const names = Array.from(screen.getByTestId("ranked-bars").children).map((r) => r.children[0]!.textContent);
     expect(names).toEqual(["Shopping", "Utilities", "Dining"]);
-    const widths = Array.from(screen.getByTestId("ranked-bars").querySelectorAll("span > span")).map((s) => (s as HTMLElement).style.width);
+    const widths = Array.from(screen.getByTestId("ranked-bars").querySelectorAll(".bar-sweep")).map((s) => (s as HTMLElement).style.width);
     expect(widths).toEqual(["100%", "50%", "25%"]);
+  });
+  it("a row with a note keeps both pieces whole: the date beside the name, never cut", () => {
+    render(<RankedBars rows={[{ key: "a", name: "Mortgage (long name here)", note: "Dec 5", value: 10, amount: "$10" }]} />);
+    const row = screen.getByTestId("ranked-bars").children[0]!;
+    expect(row.children[0]!.textContent).toBe("Mortgage (long name here)·Dec 5");
+    expect(row.children[0]!.className).not.toContain("truncate");
+    expect(row.children[0]!.children[1]!.className).toContain("whitespace-nowrap");
   });
   it("one row on its own: tone picks the token colour; an empty list draws nothing; max 0 is not a divide by zero", () => {
     render(<BarRow name="Vibee" value={5} max={0} amount="$5" tone="money" />);

@@ -84,6 +84,8 @@ export interface PositionEvent {
   assumption?: string | null;
   /** "estimate" when the plan's amount is expected to vary. Absent reads "fixed". */
   amountKind?: "fixed" | "estimate";
+  /** True for income from a one-time plan (a sold item, a refund): money in, never a paycheck. */
+  oneTime?: boolean;
 }
 
 export interface PositionIncomeItem {
@@ -287,7 +289,8 @@ const money = (cents: number): string => (cents / 100).toFixed(2);
 /**
  * The payday the window closes on, or null: the earliest INCOME event on the
  * curve dated after today and within 45 days whose amount is at least 25% of
- * the largest active income plan. A paycheck a bank row already matched away
+ * the largest active repeating income plan. One-time income (a sold item, a
+ * refund) is never a payday. A paycheck a bank row already matched away
  * (confirmed, or a tier-1/2 pair) is not on the curve, so it can never be
  * chosen — the next one is.
  */
@@ -298,14 +301,17 @@ export function selectPayday(
 ): PositionEvent | null {
   let largest = 0;
   for (const item of incomeItems) {
-    if (!item.active) continue;
+    if (!item.active || item.frequency === "onetime") continue;
     const c = Math.abs(toCents(item.amount) ?? 0);
     if (c > largest) largest = c;
   }
+  const oneTimeIds = new Set(incomeItems.filter((i) => i.frequency === "onetime").map((i) => i.id));
   const lastISO = addDaysISO(todayISO, PAYDAY_MAX_DAYS);
   let best: PositionEvent | null = null;
   for (const e of events) {
     if (e.kind !== "income") continue;
+    // A one-time deposit is money in, never a paycheck.
+    if (e.oneTime || oneTimeIds.has(e.itemId)) continue;
     if (e.date <= todayISO || e.date > lastISO) continue;
     const c = toCents(e.amount) ?? 0;
     // ≥ 25% of the largest active income plan, in whole cents (a quarter of an
@@ -314,6 +320,35 @@ export function selectPayday(
     if (!best || e.date < best.date) best = e;
   }
   return best;
+}
+
+/**
+ * THE NEXT PAYCHECK THE CHIPS NAME: a repeating paycheck due TODAY that has not posted yet (`dueToday`: today's
+ * income the ledger still holds as "not arrived"; one that posted or was answered is not in it) comes first, at its
+ * own amount; otherwise `selectPayday`'s answer, the next one after today. One-time income never counts, and the
+ * same 25% rule applies. `computePosition`'s window keeps using `selectPayday` alone.
+ */
+export function selectNextPaycheck(
+  todayISO: string,
+  events: readonly PositionEvent[],
+  incomeItems: readonly PositionIncomeItem[],
+  dueToday: readonly PositionEvent[] = [],
+): PositionEvent | null {
+  let largest = 0;
+  for (const item of incomeItems) {
+    if (!item.active || item.frequency === "onetime") continue;
+    const c = Math.abs(toCents(item.amount) ?? 0);
+    if (c > largest) largest = c;
+  }
+  const oneTimeIds = new Set(incomeItems.filter((i) => i.frequency === "onetime").map((i) => i.id));
+  let today: PositionEvent | null = null;
+  for (const e of dueToday) {
+    if (e.kind !== "income" || e.date !== todayISO || e.oneTime || oneTimeIds.has(e.itemId)) continue;
+    const c = toCents(e.amount) ?? 0;
+    if (c <= 0 || c < largest * PAYDAY_MIN_SHARE) continue;
+    if (!today || c > (toCents(today.amount) ?? 0)) today = e;
+  }
+  return today ?? selectPayday(todayISO, events, incomeItems);
 }
 
 /**

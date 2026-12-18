@@ -18,7 +18,7 @@ import { resolutionNeighbours, writeForecastResolution } from "./forecastResolut
 import { ENGINE_ACTOR } from "./categorizer/db";
 import { AUTO_MIN } from "./categorizer/bands";
 import { rowsWithSignatures } from "./categorizer/memory";
-import { directionConflictsOf } from "./categorizer/review";
+import { OPEN_DECISION, directionConflictsOf } from "./categorizer/review";
 import { PROMOTE_HASH_LIKE, promoteHashOf } from "./categorizer/promote";
 import { memoryDirectionOf, merchantSignature } from "./merchantNameExtract";
 
@@ -202,6 +202,10 @@ export interface MatchPlanning {
   sure: Array<{ row: UnresolvedBankRow; plan: MatchSuggestion; why: "ledger" | "one_obvious" }>;
 }
 
+/** A plan is offered as the answer for a row only when its amount equals the row's, to the cent. */
+export const amountsMatchToCent = (planAmount: number | null | undefined, rowAmount: number | string): boolean =>
+  planAmount != null && Math.round(Math.abs(planAmount) * 100) === Math.round(Math.abs(Number(rowAmount)) * 100);
+
 const toSuggestion = (o: LedgerPlanOccurrence, confidence: PickConfidence): MatchSuggestion => ({
   planKey: o.planKey,
   recurringItemId: o.itemId,
@@ -267,7 +271,7 @@ export async function planBankMatches(
     const o = occByKey.get(m.planKey);
     if (!o) continue;
     pairedTxns.add(m.txnId);
-    if (!suggestionByTxn.has(m.txnId) && !rejectedPairs.has(`${m.planKey}#${m.txnId}`)) {
+    if (!suggestionByTxn.has(m.txnId) && !rejectedPairs.has(`${m.planKey}#${m.txnId}`) && amountsMatchToCent(m.planAmount, m.txnAmount)) {
       suggestionByTxn.set(m.txnId, toSuggestion(o, m.tier <= 2 && !m.ambiguous ? "high" : m.confidence));
     }
     const unambiguous =
@@ -303,10 +307,11 @@ export async function planBankMatches(
     const open = rejectedPairs.size === 0 ? openPlans : openPlans.filter((p) => !rejectedPairs.has(`${p.key}#${r.id}`));
     const sugs = suggestPlansForRow({ id: r.id, date: r.occurredOn, amount: Number(r.amount), description: r.description }, open);
     picks.set(r.id, sugs);
-    const best = sugs[0];
-    if (best && !suggestionByTxn.has(r.id)) {
-      const o = occByKey.get(best.plan.key);
-      if (o) suggestionByTxn.set(r.id, toSuggestion(o, best.confidence));
+    // Only a plan whose amount equals the row's to the cent is offered; the others stay in the picker's list.
+    const exact = sugs.find((x) => amountsMatchToCent(x.plan.amount, r.amount));
+    if (exact && !suggestionByTxn.has(r.id)) {
+      const o = occByKey.get(exact.plan.key);
+      if (o) suggestionByTxn.set(r.id, toSuggestion(o, exact.confidence));
     }
   }
   const obvious = pickOneObvious(picks);
@@ -437,6 +442,77 @@ export async function planCategoryPromotions(householdId: string): Promise<Promo
   return out.filter((c) => !conflicted.has(c.txnId));
 }
 
+// ── Category: the planned paycheck the row is matched to ─────────────────────
+
+export interface PaycheckFiling {
+  txnId: string;
+  categoryId: string;
+  label: string;
+  /** The open decisions on the row, closed when the category is filed. */
+  decisionIds: string[];
+}
+
+/**
+ * ⭐ A money-in row the forecast ledger paired with a planned income item at the very same amount (to the cent) takes
+ * that item's category and leaves the inbox. Only rows still holding an open category decision, never a hand-locked
+ * one, never a category that goes against the money's direction. Reads only.
+ */
+export async function planPaycheckFilings(householdId: string, ledger: ForecastLedger): Promise<PaycheckFiling[]> {
+  const occByKey = new Map(ledger.planOccurrences.map((o) => [o.planKey, o] as const));
+  const pairOf = new Map<string, { itemId: string; label: string }>();
+  const pairCount = new Map<string, number>();
+  for (const m of ledger.matches) {
+    pairCount.set(m.txnId, (pairCount.get(m.txnId) ?? 0) + 1);
+    const o = occByKey.get(m.planKey);
+    if (!o || m.tier > 2 || m.ambiguous) continue;
+    if (!(m.txnAmount > 0) || !amountsMatchToCent(o.amount, m.txnAmount) || !(o.amount! > 0)) continue;
+    pairOf.set(m.txnId, { itemId: o.itemId, label: o.label });
+  }
+  // A pair the household (or the auto-sort) already confirmed, or the ledger counts as paid on evidence.
+  for (const o of ledger.planOccurrences) {
+    if (!o.txnId || (o.fate !== "matched" && o.fate !== "paid_on_evidence")) continue;
+    if (!(o.amount != null && o.amount > 0) || !(o.txnAmount != null && o.txnAmount > 0) || !amountsMatchToCent(o.amount, o.txnAmount)) continue;
+    if (!pairOf.has(o.txnId)) pairOf.set(o.txnId, { itemId: o.itemId, label: o.label });
+    if (!pairCount.has(o.txnId)) pairCount.set(o.txnId, 1);
+  }
+  const txnIds = [...pairOf.keys()].filter((id) => pairCount.get(id) === 1);
+  if (txnIds.length === 0) return [];
+  const itemIds = [...new Set(txnIds.map((id) => pairOf.get(id)!.itemId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+  if (itemIds.length === 0) return [];
+  const [items, rows, decisions] = await Promise.all([
+    db
+      .select({ id: recurringItemsTable.id, categoryId: recurringItemsTable.categoryId, kind: recurringItemsTable.kind, active: recurringItemsTable.active })
+      .from(recurringItemsTable)
+      .where(and(eq(recurringItemsTable.householdId, householdId), inArray(recurringItemsTable.id, itemIds))),
+    db
+      .select({ id: transactionsTable.id, locked: transactionsTable.categoryLockedByUser })
+      .from(transactionsTable)
+      .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, txnIds))),
+    db
+      .select({ id: categoryDecisionsTable.id, txnId: categoryDecisionsTable.transactionId })
+      .from(categoryDecisionsTable)
+      .where(and(eq(categoryDecisionsTable.householdId, householdId), OPEN_DECISION, inArray(categoryDecisionsTable.transactionId, txnIds))),
+  ]);
+  const itemById = new Map(items.map((i) => [i.id, i] as const));
+  const lockedIds = new Set(rows.filter((r) => r.locked).map((r) => r.id));
+  const decisionsByTxn = new Map<string, string[]>();
+  for (const d of decisions) decisionsByTxn.set(d.txnId, [...(decisionsByTxn.get(d.txnId) ?? []), d.id]);
+  const out: PaycheckFiling[] = [];
+  for (const [txnId, pair] of pairOf) {
+    const item = itemById.get(pair.itemId);
+    // (F1 review fix 7b) An income item that is no longer active files nothing.
+    if (!item?.categoryId || item.active !== "true" || lockedIds.has(txnId) || !decisionsByTxn.has(txnId) || pairCount.get(txnId) !== 1) continue;
+    out.push({ txnId, categoryId: item.categoryId, label: pair.label, decisionIds: decisionsByTxn.get(txnId)! });
+  }
+  const byCategory = new Map<string, PaycheckFiling[]>();
+  for (const f of out) byCategory.set(f.categoryId, [...(byCategory.get(f.categoryId) ?? []), f]);
+  const conflicted = new Set<string>();
+  for (const [categoryId, list] of byCategory) {
+    for (const id of (await directionConflictsOf(householdId, list.map((f) => f.txnId), categoryId)).keys()) conflicted.add(id);
+  }
+  return out.filter((f) => !conflicted.has(f.txnId));
+}
+
 // ── The run ──────────────────────────────────────────────────────────────────
 
 export interface AutoSortMatched {
@@ -484,6 +560,7 @@ export async function runBankAutoSort(
     planBankMatches(householdId, ownerUserId, opts.ledger ? { ledger: opts.ledger } : {}),
     planCategoryPromotions(householdId),
   ]);
+  const filings = await planPaycheckFilings(householdId, plan.ledger);
   const matched: AutoSortMatched[] = [];
   const categorized: AutoSortCategorized[] = [];
   const toMatched = (s: MatchPlanning["sure"][number], resolutionId: string | null): AutoSortMatched => ({
@@ -505,6 +582,9 @@ export async function runBankAutoSort(
     }
     for (const p of promotions) {
       categorized.push({ decisionId: null, promotedDecisionId: p.decisionId, txnId: p.txnId, categoryId: p.categoryId, confirmed: p.confirmed });
+    }
+    for (const f of filings) {
+      categorized.push({ decisionId: null, promotedDecisionId: f.decisionIds[0]!, txnId: f.txnId, categoryId: f.categoryId, confirmed: 0 });
     }
     return { dryRun, matched, categorized };
   }
@@ -592,6 +672,50 @@ export async function runBankAutoSort(
       return ins.id;
     });
     if (done) categorized.push({ decisionId: done, promotedDecisionId: p.decisionId, txnId: p.txnId, categoryId: p.categoryId, confirmed: p.confirmed });
+  }
+  for (const f of filings) {
+    const done = await db.transaction(async (tx) => {
+      await lockHousehold(tx, householdId);
+      const [t] = await tx
+        .select({ categoryId: transactionsTable.categoryId, locked: transactionsTable.categoryLockedByUser })
+        .from(transactionsTable)
+        .where(and(eq(transactionsTable.id, f.txnId), eq(transactionsTable.householdId, householdId)))
+        .for("update");
+      if (!t || t.locked) return null;
+      const open = await tx
+        .select({ id: categoryDecisionsTable.id })
+        .from(categoryDecisionsTable)
+        .where(and(eq(categoryDecisionsTable.householdId, householdId), OPEN_DECISION, eq(categoryDecisionsTable.transactionId, f.txnId)));
+      if (open.length === 0) return null;
+      const now = new Date();
+      const [ins] = await tx
+        .insert(categoryDecisionsTable)
+        .values({
+          householdId,
+          transactionId: f.txnId,
+          source: "recurring",
+          categoryId: f.categoryId,
+          previousCategoryId: t.categoryId,
+          confidence: AUTO_MIN.toFixed(3),
+          band: "auto",
+          explanation: `Filed automatically: matched to the planned ${f.label}.`,
+          inputHash: promoteHashOf(open[0]!.id),
+          createdAt: now,
+        })
+        .onConflictDoNothing({ target: [categoryDecisionsTable.transactionId, categoryDecisionsTable.inputHash] })
+        .returning({ id: categoryDecisionsTable.id });
+      if (!ins) return null;
+      await tx
+        .update(categoryDecisionsTable)
+        .set({ resolvedAt: now, resolvedBy: ENGINE_ACTOR, resolution: "skipped" })
+        .where(inArray(categoryDecisionsTable.id, open.map((o) => o.id)));
+      await tx
+        .update(transactionsTable)
+        .set({ categoryId: f.categoryId, categoryProvisional: false })
+        .where(and(eq(transactionsTable.id, f.txnId), eq(transactionsTable.householdId, householdId)));
+      return ins.id;
+    });
+    if (done) categorized.push({ decisionId: done, promotedDecisionId: f.decisionIds[0]!, txnId: f.txnId, categoryId: f.categoryId, confirmed: 0 });
   }
   return { dryRun, matched, categorized };
 }

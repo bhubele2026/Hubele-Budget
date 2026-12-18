@@ -40,6 +40,7 @@
  */
 
 import { isDarkNow, quietly } from "./themeNow";
+import { MINUS } from "./money";
 
 // ── Light and dark ─────────────────────────────────────────────────────────
 /**
@@ -413,7 +414,7 @@ export function compactUSD(value: number): string {
   const n = Number(value);
   if (!Number.isFinite(n)) return "$0";
   const abs = Math.abs(n);
-  const sign = n < 0 ? "-" : "";
+  const sign = n < 0 ? MINUS : "";
   if (abs >= 1_000_000) {
     return `${sign}$${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}M`;
   }

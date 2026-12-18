@@ -23,6 +23,8 @@ import { useAvalancheWeekPay } from "@/hooks/useAvalancheWeekPay";
 import { dayName, paidCardLabel, weekCardLabel, weekPayView } from "@/lib/avalancheWeekPay";
 import { fmtPct } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, GrowFill, Label, btn, btnSecondary, cents, whole } from "@/ui";
+import { shortDate } from "@/lib/dates";
+import { useCardNames } from "@/hooks/use-card-names";
 
 const MIN = 60_000;
 /** How many upcoming payments the card can list. */
@@ -30,11 +32,9 @@ export const NEXT_LIST_LENGTH = 12;
 /** How many it shows before "All N". */
 export const NEXT_LIST_SHOWN = 5;
 
-const SHORT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 /** "2026-12-25" → "Dec 25" (a household day, no timezone in the way). */
 export function shortDay(iso: string): string {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(d.getTime()) ? iso : SHORT.format(d);
+  return shortDate(iso.slice(0, 10)) || iso;
 }
 
 export function usePayThisFriday() {
@@ -46,13 +46,14 @@ export function usePayThisFriday() {
   });
   const plan = cadence === "weekly" ? q.data : undefined;
   const pay = useAvalancheWeekPay();
+  const cardNames = useCardNames();
   const view = weekPayView(plan);
   const paidHere = view.kind === "paid" ? view.paid : null;
   const week = view.kind === "hidden" || view.kind === "none" ? null : view.week;
   const weekday = plan?.weekday ?? settings?.extraWeekday ?? 5;
 
   const amount = paidHere ? paidHere.total : (week?.paid ?? 0);
-  const debtWords = paidHere ? paidCardLabel(paidHere) : week ? weekCardLabel(week) : "—";
+  const debtWords = paidHere ? paidCardLabel(paidHere, cardNames.savedName) : week ? weekCardLabel(week, cardNames.savedName) : "—";
   const firstId = paidHere ? paidHere.targets[0]?.debtId : (week?.targets[0]?.debtId ?? week?.nextTarget?.debtId);
   const apr = useMemo(() => {
     const d = (debts ?? []).find((x) => x.id === firstId);
@@ -159,6 +160,7 @@ export function PayThisFridayCard({
   monthly: { amount: number; debtWords: string; apr: string | null; pays: Array<{ id: string; name: string; onPay: () => void }> } | null;
 }) {
   const s = usePayThisFriday();
+  const cardNames = useCardNames();
   const [all, setAll] = useState(false);
   const weekly = s.cadence === "weekly";
   const amount = weekly ? s.amount : (monthly?.amount ?? 0);
@@ -245,7 +247,7 @@ export function PayThisFridayCard({
                 className="grid grid-cols-[3.5rem_minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3 py-1.5 text-body"
               >
                 <span className="text-secondary-ink">{shortDay(w.date)}</span>
-                <span className="truncate text-foreground">{weekCardLabel(w)}</span>
+                <span className="truncate text-foreground">{weekCardLabel(w, cardNames.savedName)}</span>
                 <span className="h-1.5 rounded-full bg-track" aria-hidden>
                   <GrowFill pct={max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0} index={i} className="bg-brand-fill" />
                 </span>

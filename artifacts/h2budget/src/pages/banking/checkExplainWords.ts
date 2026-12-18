@@ -1,7 +1,9 @@
 import type { BankingCheckExplain, BankingCheckExplainRow } from "@workspace/api-client-react/features";
 import { dayOf } from "@/lib/accountFreshness";
 import { dayTimeOf } from "@/lib/checkingWords";
+import { fmtMoney } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ (T2) "REVIEW DIFFERENCE", IN WORDS — what the last balance check compared,
@@ -40,7 +42,7 @@ export interface ExplainWords {
 export function signedMoney(v: string | number): string {
   const n = Number(v);
   if (!Number.isFinite(n)) return "—";
-  return n === 0 ? formatCurrency(0) : `${n < 0 ? "−" : "+"}${formatCurrency(Math.abs(n))}`;
+  return fmtMoney(n, { signed: true });
 }
 
 const NONE = "none";
@@ -72,7 +74,7 @@ export function checkExplainWords(e: BankingCheckExplain): ExplainWords {
   const when = dayTimeOf(at);
   const title = `Balance check${when ? ` · ${when}` : ""}`;
   const name = [e.account.institution, e.account.name].filter(Boolean).join(" ");
-  const account = name ? `${name}${e.account.mask ? ` ••${e.account.mask.slice(-4)}` : ""}` : null;
+  const account = name ? nameWithMask(name, e.account.mask) : null;
 
   if (!rec) {
     return { title, account, lines: [], verdict: null };

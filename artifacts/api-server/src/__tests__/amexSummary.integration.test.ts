@@ -401,14 +401,14 @@ describe("S5 · the debt-linked card and every card", () => {
     expect(s.planLink).toEqual({ ...e.plan, debtId: debtId.gold, payoff: null, payoffDate: null, basis: null });
   });
 
-  it("⭐ (Task 6, matrix) a TYPED debt balance is a second measure: Owed stays the card's figure, `tracked` says the plan's, typed", async () => {
+  it("⭐ (Task 6, matrix) a TYPED debt balance is a second measure: Owed stays the card's figure, `tracked` is the same one figure (F1 item 4: a bank-linked card has ONE balance)", async () => {
     // A balance edit in the debt dialog makes the row manual; no Sync overwrites it after that.
     await db.update(debtsTable).set({ balance: "2875.40", balanceSource: "manual", lastBalanceUpdate: new Date("2026-09-01T15:00:00Z") }).where(eq(debtsTable.id, debtId.gold!));
     try {
       const s = await summary(ext.gold!);
       expect(s.owed.current).toBe(S5_EXPECTED.gold.owed);
       expect(s.owed.source).toBe("plaid");
-      expect(s.owed.tracked).toEqual({ debtId: debtId.gold, name: S5_DEBTS.gold.name, balance: "2875.40", source: "manual", asOf: "2026-09-01T15:00:00.000Z" });
+      expect(s.owed.tracked).toEqual({ debtId: debtId.gold, name: S5_DEBTS.gold.name, balance: S5_EXPECTED.gold.owed, source: "manual", asOf: "2026-09-01T15:00:00.000Z" });
       // "All cards" has no single debt: nothing tracked.
       expect((await summary("all")).owed.tracked).toBeNull();
     } finally {

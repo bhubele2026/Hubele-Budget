@@ -26,9 +26,10 @@ import {
 } from "../lib/debtLiabilityApply";
 import {
   balanceAsOfForDebt,
-  loadPendingPayments,
+  loadPendingPaymentsDetailed,
   type PendingEntry,
 } from "../lib/debtPending";
+import type { LinkedCard } from "../lib/linkedCardBalance";
 import { loadLatestStatements, type DebtStatementFact } from "../lib/debtLedger";
 import { confirmDebtPaymentClaims } from "../lib/debtPaymentConfirm";
 import { applyDebtPayment } from "../lib/debtPaymentApply";
@@ -100,15 +101,19 @@ function shapeDebt(
   itemById: Map<string, ItemRow>,
   pendingByDebt: Map<string, PendingEntry> = new Map(),
   statementByDebt: Map<string, DebtStatementFact> = new Map(),
+  linkedByDebt: Map<string, LinkedCard> = new Map(),
 ) {
   const acct = d.plaidAccountId ? accountById.get(d.plaidAccountId) : null;
+  // ⭐ (F1 item 4) A bank-linked card: the one balance (`lib/linkedCardBalance.ts`), read-time only.
+  const card = linkedByDebt.get(d.id) ?? null;
   const item = acct ? itemById.get(acct.itemId) : null;
   const pending = pendingByDebt.get(d.id) ?? null;
   // (WP2) The instant the pending rule cuts at: payments dated after its
   // household day are "paid, not posted" (`lib/debtPending.ts`).
-  const asOf = balanceAsOfForDebt(d, acct?.liabilityLastFetchedAt ?? null);
+  const asOf = (card ? card.fetchedAt : null) ?? balanceAsOfForDebt(d, acct?.liabilityLastFetchedAt ?? null);
   return {
     ...d,
+    ...(card ? { balance: card.bank.toFixed(2) } : {}),
     pendingPaymentTotal: pending && pending.total > 0 ? pending.total.toFixed(2) : null,
     pendingPaymentCount: pending && pending.count > 0 ? pending.count : null,
     liabilityAsOf: asOf ? asOf.toISOString() : null,
@@ -180,12 +185,12 @@ function shapeDebt(
  */
 async function shapeDebts(householdId: string, rows: DebtRow[]) {
   const accountIds = rows.map((r) => r.plaidAccountId).filter((v): v is string => !!v);
-  const [{ accountById, itemById }, pendingByDebt, statementByDebt] = await Promise.all([
+  const [{ accountById, itemById }, { pending: pendingByDebt, linked }, statementByDebt] = await Promise.all([
     loadAccountContext(householdId, accountIds),
-    loadPendingPayments(householdId, rows),
+    loadPendingPaymentsDetailed(householdId, rows),
     loadLatestStatements(householdId, rows.map((r) => r.id)),
   ]);
-  return rows.map((r) => shapeDebt(r, accountById, itemById, pendingByDebt, statementByDebt));
+  return rows.map((r) => shapeDebt(r, accountById, itemById, pendingByDebt, statementByDebt, linked));
 }
 
 async function refreshLinkedDebt(

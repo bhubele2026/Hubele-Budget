@@ -5,15 +5,14 @@
 // The 4 UI formatters below stay client-side because they touch Intl/locale.
 
 export * from "@workspace/avalanche-core";
+import { fmtMoney as formatMoney } from "@/lib/money";
 
-export function fmtMoney(n: number): string {
-  return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+export function fmtMoney(n: number, opts: { signed?: boolean } = {}): string {
+  return formatMoney(n, opts);
 }
 
 export function fmtMoneyCompact(n: number): string {
-  if (Math.abs(n) >= 10000) {
-    return n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-  }
+  if (Math.abs(n) >= 10000) return formatMoney(n, { whole: true });
   return fmtMoney(n);
 }
 

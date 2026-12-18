@@ -226,6 +226,8 @@ interface CorrectionPlan {
   neighbours: ForecastResolutionRow[];
   /** The listed row merchant memory learns from (the first one filed), or null. */
   teachRowId: string | null;
+  /** (F1 item 3) "Same payment": the hand-recorded claim and the bank row it is linked to. */
+  link: { claimId: string; twinId: string } | null;
 }
 
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
@@ -311,7 +313,15 @@ async function planCorrection(
     stored,
     neighbours: [...seen.values()].sort((a, b) => a.id.localeCompare(b.id)),
     teachRowId: teach ? teach.out.id : null,
+    link: linkOf(proposal),
   };
+}
+
+/** (F1 item 3) `same_payment:<claimId>:<twinId>` — the pair the key names. */
+function linkOf(p: ReviewProposal): CorrectionPlan["link"] {
+  if (p.kind !== "same_payment") return null;
+  const [, claimId, twinId] = p.key.split(":");
+  return claimId && twinId ? { claimId, twinId } : null;
 }
 
 function resolutionInput(userId: string, householdId: string, r: PlannedRow): ForecastResolutionInput {
@@ -683,6 +693,23 @@ export async function applyCorrection(
       const a = now.get(id);
       if (!a || !sameState(a, plan.stored.get(id)!)) throw refuse(409, "proposal_changed", { proposalHash: plan.proposal.proposalHash });
     }
+    // ⭐ (F1 item 3) "Same payment": the link the confirm pass would write — the claim is
+    // confirmed by the bank's row. Refused (nothing written) when either side moved since.
+    if (plan.link) {
+      const done = await tx
+        .update(transactionsTable)
+        .set({ paymentState: "confirmed", confirmedByTxnId: plan.link.twinId })
+        .where(
+          and(
+            eq(transactionsTable.id, plan.link.claimId),
+            eq(transactionsTable.householdId, householdId),
+            eq(transactionsTable.paymentState, "claimed"),
+            isNull(transactionsTable.confirmedByTxnId),
+          ),
+        )
+        .returning({ id: transactionsTable.id });
+      if (done.length === 0) throw refuse(409, "proposal_changed", { proposalHash: plan.proposal.proposalHash });
+    }
     // The queue items the fix answers, reopened by its undo. ⭐ (Final #8) Only
     // the FILED rows' open items: `recordUserDecisions` closes those and no
     // other. A row the fix only marks matched keeps its question open; reading
@@ -783,7 +810,7 @@ export async function applyCorrection(
         label: plan.proposal.action.target.label,
         actorUserId: userId,
         rows: records,
-        resolutions: jsonOf({ created, deleted }),
+        resolutions: jsonOf({ created, deleted, ...(plan.link ? { link: plan.link } : {}) }),
         reopenedDecisionIds: reopened,
         memory,
       })
@@ -845,7 +872,23 @@ export async function undoCorrection(householdId: string, userId: string, applic
     if (!app) throw refuse(404, "not_found");
     if (app.undoneAt) throw refuse(409, "already_undone", { undoneAt: app.undoneAt.toISOString() });
     const records = app.rows as CorrectionRecordRow[];
-    const resolutions = app.resolutions as { created: ForecastResolutionRow[]; deleted: ForecastResolutionRow[] };
+    const resolutions = app.resolutions as {
+      created: ForecastResolutionRow[];
+      deleted: ForecastResolutionRow[];
+      link?: { claimId: string; twinId: string };
+    };
+    // ⭐ (F1 item 3) "Same payment": put the claim back to `claimed`, or refuse when it was changed since.
+    const link = resolutions.link ?? null;
+    if (link) {
+      const [claim] = await tx
+        .select({ state: transactionsTable.paymentState, by: transactionsTable.confirmedByTxnId })
+        .from(transactionsTable)
+        .where(and(eq(transactionsTable.id, link.claimId), eq(transactionsTable.householdId, householdId)))
+        .for("update");
+      if (!claim || claim.state !== "confirmed" || claim.by !== link.twinId) {
+        throw refuse(409, "changed_since", { rows: [link.claimId], answers: [] });
+      }
+    }
     const memory = app.memory as CorrectionRecordMemory | null;
 
     // ── Has anything it wrote changed since?
@@ -883,6 +926,12 @@ export async function undoCorrection(householdId: string, userId: string, applic
         // Put back the category, lock and transfer flags.
         .set(stateOf(r.before))
         .where(and(eq(transactionsTable.id, r.txnId), eq(transactionsTable.householdId, householdId)));
+    }
+    if (link) {
+      await tx
+        .update(transactionsTable)
+        .set({ paymentState: "claimed", confirmedByTxnId: null })
+        .where(and(eq(transactionsTable.id, link.claimId), eq(transactionsTable.householdId, householdId)));
     }
     if (createdIds.length > 0) {
       await tx.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, householdId), inArray(forecastResolutionsTable.id, createdIds)));

@@ -12,5 +12,6 @@ export declare const ReviewProposalActionCode: {
     readonly file_as_transfer: "file_as_transfer";
     readonly confirm_bill_match: "confirm_bill_match";
     readonly file_under_income_category: "file_under_income_category";
+    readonly link_same_payment: "link_same_payment";
 };
 //# sourceMappingURL=reviewProposalActionCode.d.ts.map

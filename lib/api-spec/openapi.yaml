@@ -4079,7 +4079,7 @@ components:
     Spine:
       type: object
       required:
-        [asOf, bank, spentMonth, spentWeek, nextBill, billsDueCount, forecast, debt, reviewCount,
+        [asOf, bank, spentMonth, spentWeek, nextBill, billsDueCount, forecast, debt, reviewCount, reviewCountCard, reviewCountOther,
          bankConfidence, savings]
       properties:
         asOf: { type: string, description: ISO timestamp the snapshot was read }
@@ -4192,6 +4192,14 @@ components:
             GET /banking/needs-you .count (bank rows this household month still
             waiting for a match, plus charges only the categorization queue
             holds; a charge on both counts once)
+        reviewCountCard:
+          type: integer
+          description: >-
+            Of reviewCount, the charges on a card's own ledger (isCardLedgerRow). Cards shows this one.
+        reviewCountOther:
+          type: integer
+          description: >-
+            reviewCount minus reviewCountCard. Register shows this one.
         bankConfidence: { $ref: "#/components/schemas/SpineBankConfidence" }
         savings:
           description: "(SAVINGS) The money an active goal holds in checking; null when none"
@@ -7869,6 +7877,20 @@ components:
             before the first day); Σ positive amounts = `projectedIncome`;
             Σ the rest, negated = `projectedExpenses`.
           items: { $ref: "#/components/schemas/CashSignalDayItem" }
+        payday:
+          description: |
+            The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+            and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+            own amount, not the day's total. Null when there is none.
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [date, itemId, label, amount]
+              properties:
+                date: { type: string }
+                itemId: { type: string }
+                label: { type: string }
+                amount: { type: string }
         hookAmountIgnored:
           type: array
           description: |
@@ -8094,6 +8116,9 @@ components:
         occurrenceDate: { type: string }
         originalDate: { type: string }
         assumption: { type: ["string", "null"] }
+        oneTime:
+          type: boolean
+          description: "Present (true) on income from a one-time plan; money in, never a paycheck."
         txnId: { type: string }
         matched: { type: boolean }
     CashSignalListedPlan:
@@ -9842,7 +9867,7 @@ components:
             (Q2) A fingerprint of what the fix would do (key, kind, action, target,
             and each listed row's id, amount, pending state, category and
             occurrence). POST /review/proposals/{key}/apply echoes it.
-        kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category] }
+        kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category, same_payment] }
         rows:
           type: array
           description: Newest first, at most 20
@@ -9997,11 +10022,11 @@ components:
       required: [key, kind, proposalHash, action, label]
       properties:
         key: { type: string }
-        kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category] }
+        kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category, same_payment] }
         proposalHash: { type: string }
         action:
           type: string
-          enum: [file_as_bill_payment, file_as_debt_payment, file_as_transfer, confirm_bill_match, file_under_income_category]
+          enum: [file_as_bill_payment, file_as_debt_payment, file_as_transfer, confirm_bill_match, file_under_income_category, link_same_payment]
         label: { type: string }
 
 
@@ -10170,7 +10195,7 @@ components:
             properties:
               id: { type: string }
               proposalKey: { type: string }
-              kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category] }
+              kind: { type: string, enum: [loan_payment, transfer, bill_match, income_category, same_payment] }
               label: { type: string }
               rowCount: { type: integer }
               filedCount: { type: integer }
@@ -10202,7 +10227,7 @@ components:
       properties:
         code:
           type: string
-          enum: [file_as_bill_payment, file_as_debt_payment, file_as_transfer, confirm_bill_match, file_under_income_category]
+          enum: [file_as_bill_payment, file_as_debt_payment, file_as_transfer, confirm_bill_match, file_under_income_category, link_same_payment]
         target: { $ref: "#/components/schemas/ReviewProposalTarget" }
 
     ReviewProposalTarget:

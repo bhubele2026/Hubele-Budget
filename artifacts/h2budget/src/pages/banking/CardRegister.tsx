@@ -14,8 +14,9 @@ import { AccountTransactionRow } from "@/components/account-page/transaction-row
 import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
-import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
+import { useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
 import { cn, formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { shiftedRange } from "@/lib/registerRange";
 import type { RangeMode } from "@/lib/timeRange";
 import { Chip, CategorySelect, emptyNote } from "@/ui";
@@ -55,7 +56,7 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
   const rows = listQ.data;
   const categoriesQ = useListCategories();
   const categories = categoriesQ.data;
-  const needsYou = useReviewInboxCount();
+  const needsYou = useReviewInboxSplit()?.card ?? null;
   const updateTx = useUpdateTransaction();
   const bulk = useBulkUpdateTransactions();
 
@@ -165,7 +166,7 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
                   unsure={!t.categoryId}
                   amountNode={
                     <span className={cn("fig font-medium", amount > 0 ? "text-chip-good-ink" : "text-foreground")} data-testid={`amount-${t.id}`}>
-                      {amount > 0 ? "+" : ""}{formatCurrency(amount)}
+                      {fmtMoney(amount, { signed: true })}
                     </span>
                   }
                   menuExtra={

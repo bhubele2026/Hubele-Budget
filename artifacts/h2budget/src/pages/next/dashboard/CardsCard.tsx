@@ -14,7 +14,7 @@ import { isCountedSpend } from "@/lib/countedRows";
 import { cardsPeriodLabel } from "@/lib/cardsPeriod";
 import { scoped, amexSummaryMatches } from "@/lib/queryState";
 import { amexFirstParams } from "@/pages/amexQueries";
-import { BarRow, Card, whole } from "@/ui";
+import { BarRow, Card, barGrid, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { GoCard } from "./overviewParts";
 
@@ -55,7 +55,7 @@ export default function CardsCard() {
         {summary == null && !raw.isError ? (
           <GhostDiv className="skeleton h-24 w-full rounded-control" aria-busy="true" />
         ) : (
-          <div data-testid="overview-cards-owed" className="body-in">
+          <div data-testid="overview-cards-owed" className={`body-in ${barGrid}`}>
             {cards.map((c, i) => (
               <BarRow
                 key={c.accountId}
@@ -65,6 +65,7 @@ export default function CardsCard() {
                 amount={whole(c.owed)}
                 tone="money"
                 index={i}
+                shared
                 data-testid={`overview-card-${c.accountId}`}
               />
             ))}
@@ -77,9 +78,9 @@ export default function CardsCard() {
               {period} · {whole(weekTotal)}
             </div>
           </div>
-          <div data-testid="overview-cards-charges" className="body-in">
+          <div data-testid="overview-cards-charges" className={`body-in ${barGrid}`}>
             {charges.map((c, i) => (
-              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" index={i} />
+              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" index={i} shared />
             ))}
           </div>
         </div>

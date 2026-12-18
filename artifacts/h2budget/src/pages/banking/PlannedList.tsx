@@ -1,0 +1,493 @@
+import { useDeferredValue, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useDeleteForecastResolution,
+  useGetAvalancheExtra,
+  useGetAvalancheSettings,
+  useGetForecast,
+  useGetForecastCashSignal,
+  useListDebts,
+  useListRecurringItems,
+  useUpsertForecastResolution,
+} from "@workspace/api-client-react";
+import { undoForecastResolution } from "@workspace/api-client-react/features";
+import { toastWithActions } from "@/components/ui/action-toast";
+import { toast } from "@/hooks/use-toast";
+import { MoveOccurrenceDialog, type MoveTarget } from "@/components/move-occurrence-dialog";
+import { simulate, type SimDebt } from "@/lib/avalanche";
+import { debtToSim } from "@/lib/debtBalance";
+import { card, cardHead, cents, btnLink, emptyNote, table, td, th } from "@/ui";
+import { cn } from "@/lib/utils";
+import { DEFAULT_HORIZON, storedHorizon } from "@/lib/forecastHorizon";
+import {
+  computePayoffsByDebt,
+  linkRecurringToDebts,
+  type DebtLite,
+  type RecurringLite,
+} from "@/lib/forecastDebts";
+import { buildBucket, canRecordPartial, partialRemainder, type PlanLine, type Resolution } from "@/lib/forecastMatch";
+import { hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
+import { buildPlannedRegister, checkingAccountIds, resolvedBankRows } from "@/lib/forecastRegister";
+import { withResolutionWrite } from "@/lib/forecastResolutionCache";
+import { householdToday } from "@/lib/householdDay";
+import { AmountDifference, curveLabel, DayDelta, RemainderNote, type SuggestionAnswer } from "@/pages/forecast/probablyPaidText";
+import { dayWords } from "./words";
+import { useCardNames } from "@/hooks/use-card-names";
+import { buildPlannedRows, skippedInMonth, STATE_TONE, STATE_WORD, type PlannedRow } from "./plannedRows";
+
+/**
+ * ⭐ BANKING › RECONCILE › "PLANNED ITEMS" — a plain list: date, item, amount, state, and what a person can do to it.
+ *
+ * It replaces the old forecast screen that used to open in this place (range pills, a chart, a second inbox). Matching a
+ * bank row to a plan happens only in Needs you. What is left here is the planned item itself:
+ *   - an open plan: Move (to another day within 30), Mark missed, Skip; a plan a bank row probably paid also gets
+ *     Confirm / Not this / Partial, exactly as before;
+ *   - a missed one: Set new date, Skip, Undo; a moved one, a skipped one, a matched or not-planned bank row: Undo.
+ * The rows, their states and every amount come from the same register the forecast reads (`lib/forecastRegister.ts`);
+ * every write is the one it always was (`POST /forecast/resolutions`, `DELETE /forecast/resolutions/:id`).
+ */
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthWords = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+function usePlannedData(month: string) {
+  const horizonDays = storedHorizon() ?? DEFAULT_HORIZON;
+  const today = useMemo(() => new Date(), []);
+  const lastMonth = monthOf(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const deferredMonth = useDeferredValue(month);
+  // (Round 3) The register's data starts at the first of last month; an older month asks the server to start there.
+  const fromMonth = deferredMonth < lastMonth ? deferredMonth : undefined;
+  const forecastQuery = useGetForecast({ days: horizonDays, ...(fromMonth ? { fromMonth } : {}) });
+  const cashQuery = useGetForecastCashSignal({ horizonDays });
+  const { data } = forecastQuery;
+  const cashProjection = cashQuery.data;
+  const { data: debts } = useListDebts();
+  const { data: recurringItems } = useListRecurringItems();
+  const { data: avaSettings } = useGetAvalancheSettings();
+  const { data: resolvedExtra } = useGetAvalancheExtra();
+
+  const model = useMemo(() => {
+    if (!data) return null;
+    const extra = Number(resolvedExtra?.amount);
+    const extraPerMonth = Number.isFinite(extra) ? extra : Number(avaSettings?.manualExtra ?? 0) || 0;
+    const sim = simulate({ debts: (debts ?? []).map(debtToSim) as SimDebt[], extraPerMonth });
+    const debtLinks = linkRecurringToDebts((debts ?? []) as DebtLite[], (recurringItems ?? []) as RecurringLite[]);
+    const payoffsByDebt = computePayoffsByDebt(sim);
+    const checkingIds = checkingAccountIds(data);
+    const closedMonths = new Set<string>(data.closedMonths ?? []);
+    const hookSignal = cashProjection ?? data.cashSignal ?? null;
+    const register = buildPlannedRegister({
+      data,
+      debtLinks,
+      payoffsByDebt,
+      checkingPlaidAccountIds: checkingIds,
+      closedMonths,
+      todayIso: data.today ?? householdToday(),
+      today,
+      visibleFromISO: householdToday(),
+      // Overdue plans stay on the list until they are matched, missed, skipped or moved.
+      lingerPastDuePlans: true,
+      matches: cashProjection?.matches ?? null,
+      hookSignal,
+    });
+    const descriptionById = new Map(((data.transactions ?? []) as Array<{ id: string; description?: string | null }>).map((t) => [t.id, t.description ?? null]));
+    const hookPayoffs = hookPayoffsOf(hookSignal, (id) => descriptionById.get(id) ?? null);
+    const resolutions = (data.resolutions ?? []) as Resolution[];
+    const bucket = buildBucket({ allPlan: register.allPlan, allBank: register.allBank, resolutions, closedMonths, monthFilter: deferredMonth });
+    const rows = buildPlannedRows({
+      open: register.rows.filter((r): r is PlanLine => r.kind === "plan"),
+      bucket,
+      resolved: resolvedBankRows(register, deferredMonth, checkingIds),
+      skipped: skippedInMonth(resolutions, deferredMonth, (recurringItems ?? []) as Array<{ id: string; name: string; amount: string | number; kind: string }>),
+      hookPayoffs,
+    });
+    return { rows, register, closed: closedMonths.has(deferredMonth), hookSignal };
+  }, [data, cashProjection, debts, recurringItems, avaSettings?.manualExtra, resolvedExtra?.amount, deferredMonth, today]);
+
+  return { model, isPending: data === undefined && !forecastQuery.isError, isError: forecastQuery.isError, switching: deferredMonth !== month };
+}
+
+export default function PlannedList() {
+  const today = useMemo(() => new Date(), []);
+  const thisMonth = monthOf(today);
+  const months = useMemo(() => Array.from({ length: 6 }, (_, i) => monthOf(new Date(today.getFullYear(), today.getMonth() - i, 1))), [today]);
+  const [month, setMonth] = useState(thisMonth);
+  const { model, isPending, isError, switching } = usePlannedData(month);
+  const qc = useQueryClient();
+  const upsert = useUpsertForecastResolution();
+  const del = useDeleteForecastResolution();
+  const [moveTarget, setMoveTarget] = useState<{ target: MoveTarget; itemId: string; occurrenceDate: string; blank: boolean } | null>(null);
+  // Rows answered a moment ago leave the list at once; a failed write puts them back.
+  const [gone, setGone] = useState<Set<string>>(() => new Set());
+
+  const refresh = () => void qc.invalidateQueries();
+  const hide = (k: string) => setGone((s) => new Set(s).add(k));
+  const show = (k: string) =>
+    setGone((s) => {
+      const n = new Set(s);
+      n.delete(k);
+      return n;
+    });
+
+  const partialKeys = useMemo(() => {
+    const s = new Set<string>();
+    for (const p of model?.register.allPlan ?? []) {
+      if (p.status !== "partial") continue;
+      s.add(`${p.itemId}|${p.date}`);
+      if (p.originalDate) s.add(`${p.itemId}|${p.originalDate}`);
+    }
+    return s;
+  }, [model]);
+  // (PR5b) Would a write keyed on `<itemId>|<writeDate>` replace a partial answer? Never over one.
+  const writeKeyIsPartial = (itemId: string, writeDate: string) => {
+    const lines = model?.register.allPlan ?? [];
+    const owner = lines.find((p) => p.itemId === itemId && (p.originalDate ?? p.date) === writeDate);
+    if (owner) return owner.status === "partial";
+    return lines.some((p) => p.itemId === itemId && p.date === writeDate && p.status === "partial");
+  };
+
+  const undo = (id: string, rowKey?: string) => {
+    del.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          refresh();
+          toast({ title: "Undone" });
+        },
+        onError: () => {
+          if (rowKey) show(rowKey);
+          toast({ title: "Couldn't undo that. Nothing was changed.", variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  /** Skip or mark missed: writes the answer, offers Undo. `occurrenceDate` is the occurrence's own key, never its moved-to day. */
+  const answer = async (opts: { rowKey: string; status: "skipped" | "missed"; itemId: string; occurrenceDate: string; label: string; date: string }) => {
+    hide(opts.rowKey);
+    try {
+      const r = await upsert.mutateAsync({ data: { status: opts.status, recurringItemId: opts.itemId, occurrenceDate: opts.occurrenceDate } });
+      refresh();
+      toastWithActions({
+        title: opts.status === "skipped" ? "Skipped" : "Marked missed",
+        description: `${opts.label || "Occurrence"} · ${dayWords(opts.date)}`,
+        duration: 15_000,
+        actions: [
+          {
+            label: "Undo",
+            altText: `Undo ${opts.status === "skipped" ? "skip" : "mark missed"}: ${opts.label}`,
+            onClick: () => {
+              void undoForecastResolution(r.id, { restore: r.replaced ?? [] }).then(() => {
+                show(opts.rowKey);
+                refresh();
+              });
+            },
+            "data-testid": opts.status === "skipped" ? "toast-undo-skip" : "toast-undo-mark-missed",
+          },
+        ],
+      });
+    } catch {
+      show(opts.rowKey);
+      toast({ title: opts.status === "skipped" ? "Couldn't skip that one." : "Couldn't mark that missed.", variant: "destructive" });
+    }
+  };
+
+  const skipPlan = (p: PlanLine) => {
+    // (PR6) The occurrence key, never the moved-to date. (PR5b) Never over a partial: the skip would replace it.
+    const occurrenceDate = p.originalDate ?? p.date;
+    if (writeKeyIsPartial(p.itemId, occurrenceDate)) return;
+    void answer({ rowKey: `${p.itemId}-${p.date}`, status: "skipped", itemId: p.itemId, occurrenceDate, label: p.label, date: p.date });
+  };
+  const markMissed = (p: PlanLine) => {
+    if (p.status !== "pending_plan" && p.status !== "future") return;
+    const occurrenceDate = p.originalDate ?? p.date;
+    if (writeKeyIsPartial(p.itemId, occurrenceDate)) return;
+    void answer({ rowKey: `${p.itemId}-${p.date}`, status: "missed", itemId: p.itemId, occurrenceDate, label: p.label, date: p.date });
+  };
+
+  // The three answers to a "Suggested" pair: Confirm (matched), Not this (not_match), Partial. Each posts the pair's own key.
+  const answerPair = (plan: PlanLine, a: SuggestionAnswer) => {
+    const pp = plan.probablyPaid;
+    if (!pp) return;
+    upsert.mutate(
+      { data: { status: a, recurringItemId: plan.itemId, occurrenceDate: pp.planDate, matchedTxnId: pp.txnId } },
+      {
+        onSuccess: (created: { id?: string } | undefined) => {
+          // (PR5b second review N2) The answer goes into the cached bundle BEFORE the refetch, so a cash signal that
+          // lands first cannot rebuild a rejected pair as a suggestion.
+          const written: Resolution = {
+            id: created?.id ?? `pending:${plan.itemId}|${pp.planDate}#${pp.txnId}:${a}`,
+            recurringItemId: plan.itemId,
+            occurrenceDate: pp.planDate,
+            status: a,
+            matchedTxnId: pp.txnId,
+            rescheduledTo: null,
+            txnDate: pp.txnDate,
+            txnDescription: pp.txnDescription,
+            txnAmount: String(pp.txnAmount),
+          };
+          qc.setQueriesData({ predicate: (q) => q.queryKey[0] === "/api/forecast" }, (old: unknown) => withResolutionWrite(old, written));
+          refresh();
+          const newId = created?.id;
+          if (a === "matched") toast({ title: `Matched to ${plan.label}` });
+          else
+            toastWithActions({
+              title: a === "not_match" ? "Not this row" : "Partial payment",
+              description: a === "not_match" ? `${plan.label || "Occurrence"} · ${dayWords(plan.date)} stays planned` : `${cents(partialRemainder(plan.amount, pp.txnAmount))} still planned`,
+              actions: newId ? [{ label: "Undo", altText: "Undo", onClick: () => undo(newId), "data-testid": `toast-undo-${a}` }] : ([{ label: "OK", onClick: () => undefined }] as const),
+            });
+        },
+      },
+    );
+  };
+
+  const saveMove = async (date: string) => {
+    if (!moveTarget) return;
+    try {
+      await upsert.mutateAsync({ data: { status: "rescheduled", recurringItemId: moveTarget.itemId, occurrenceDate: moveTarget.occurrenceDate, rescheduledTo: date } });
+    } catch (e) {
+      const message = (e as Error).message ?? "Failed to move occurrence";
+      toast({ title: message, variant: "destructive" });
+      throw new Error(message);
+    }
+    refresh();
+    toast({ title: `Moved to ${dayWords(date)}` });
+    setMoveTarget(null);
+  };
+
+  const rows = (model?.rows ?? []).filter((r) => !gone.has(r.key));
+
+  return (
+    <div data-testid="planned-list" className={cn(card, switching && "opacity-70")}>
+      <div className={cn(cardHead, "justify-end")}>
+        <label className="sr-only" htmlFor="planned-month">
+          Month
+        </label>
+        <select
+          id="planned-month"
+          data-testid="planned-month"
+          className="press soft-select h-8 rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+        >
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {monthWords(m)}
+            </option>
+          ))}
+        </select>
+        {model?.closed ? (
+          <span className="chip gray" data-testid="planned-closed">
+            Closed
+          </span>
+        ) : null}
+      </div>
+      {isError ? (
+        <div className={emptyNote} role="alert" data-testid="planned-error">
+          Couldn't load the planned items.
+        </div>
+      ) : isPending ? (
+        <div className="skeleton h-40 w-full rounded-card" aria-busy="true" data-testid="planned-loading" />
+      ) : rows.length === 0 ? (
+        <div className={emptyNote} data-testid="planned-empty">
+          Nothing planned.
+        </div>
+      ) : (
+        <table className={table} data-testid="planned-table">
+          <thead>
+            <tr>
+              <th className={th}>Date</th>
+              <th className={th}>Item</th>
+              <th className={cn(th, "text-right")}>Amount</th>
+              <th className={th}>State</th>
+              <th className={th}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <Row
+                key={`${r.group}:${r.key}`}
+                r={r}
+                busy={upsert.isPending}
+                partialLocked={r.plan ? partialKeys.has(`${r.plan.itemId}|${r.plan.date}`) : false}
+                onMove={(p) => setMoveTarget({ target: { label: p.label, date: p.date, amount: p.amount }, itemId: p.itemId, occurrenceDate: p.originalDate ?? p.date, blank: false })}
+                onSetNewDate={(b) =>
+                  b.recurringItemId && b.occurrenceDate
+                    ? setMoveTarget({ target: { label: b.label, date: b.date, amount: b.amount }, itemId: b.recurringItemId, occurrenceDate: b.occurrenceDate, blank: true })
+                    : undefined
+                }
+                onSkipPlan={skipPlan}
+                onMissed={markMissed}
+                onSkipEntry={(b) =>
+                  b.recurringItemId && b.occurrenceDate
+                    ? void answer({ rowKey: r.key, status: "skipped", itemId: b.recurringItemId, occurrenceDate: b.occurrenceDate, label: b.label, date: b.date })
+                    : undefined
+                }
+                onAnswerPair={answerPair}
+                onUndo={(id) => {
+                  hide(r.key);
+                  undo(id, r.key);
+                }}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+      <MoveOccurrenceDialog
+        target={moveTarget?.target ?? null}
+        initialDate={moveTarget?.blank ? "" : undefined}
+        pending={upsert.isPending}
+        onClose={() => setMoveTarget(null)}
+        onSave={saveMove}
+      />
+    </div>
+  );
+}
+
+function Row({
+  r,
+  busy,
+  partialLocked,
+  onMove,
+  onSetNewDate,
+  onSkipPlan,
+  onMissed,
+  onSkipEntry,
+  onAnswerPair,
+  onUndo,
+}: {
+  r: PlannedRow;
+  busy: boolean;
+  partialLocked: boolean;
+  onMove: (p: PlanLine) => void;
+  onSetNewDate: (b: NonNullable<PlannedRow["entry"]>) => void;
+  onSkipPlan: (p: PlanLine) => void;
+  onMissed: (p: PlanLine) => void;
+  onSkipEntry: (b: NonNullable<PlannedRow["entry"]>) => void;
+  onAnswerPair: (p: PlanLine, a: SuggestionAnswer) => void;
+  onUndo: (id: string) => void;
+}) {
+  const { inLabel } = useCardNames();
+  const p = r.plan;
+  const pp = p?.probablyPaid;
+  const offCurveSuggestion = !!pp?.offCurve;
+  const hasRemainder = !!pp && pp.remainderAmount !== undefined;
+  const canMove = !!p && !offCurveSuggestion && !hasRemainder && (p.status === "pending_plan" || p.status === "future" || p.status === "partial");
+  const open = !!p && (p.status === "pending_plan" || p.status === "future");
+  const canMissed = !!p && !offCurveSuggestion && open;
+  const canSkip = !!p && !offCurveSuggestion && open && !partialLocked;
+  const canPartial = !!p && !!pp && canRecordPartial(p, pp);
+  const partialFirst = !!pp && pp.needsReview === "partial" && canPartial;
+  const testKey = r.plan ? `${r.plan.itemId}-${r.plan.date}` : r.key;
+  const amount = r.amount;
+  const note = r.hook ? hookPayoffWords(r.hook, { face: Math.abs(amount ?? r.plan?.amount ?? 0) }) : null;
+  const rowId = r.plan ? `plan-row-${testKey}` : `planned-row-${r.state}-${r.key}`;
+  const btn = `${btnLink} whitespace-nowrap`;
+  const undoId = r.undoId;
+  const undoTestId = r.state === "missed" || r.state === "carried" || r.state === "still_owed" ? `missed-undo-${r.key}` : r.state === "moved" ? `rescheduled-undo-${r.key}` : r.state === "skipped" ? `skipped-undo-${r.key}` : `undo-resolution-${r.key}`;
+  return (
+    <tr data-testid={rowId} data-state={r.state} className="align-top">
+      <td className={cn(td, "whitespace-nowrap fig")} data-testid={`planned-date-${testKey}`}>
+        {dayWords(r.date)}
+        {r.movedTo ? ` → ${dayWords(r.movedTo)}` : ""}
+      </td>
+      <td className={cn(td, "min-w-0")}>
+        <div className="text-foreground">{inLabel(r.label)}</div>
+        {note ? (
+          <div className="text-micro text-secondary-ink" data-testid={`plan-hook-${testKey}`}>
+            {note}
+          </div>
+        ) : r.amount === null ? (
+          <div className="text-micro text-secondary-ink" data-testid={`plan-hook-${testKey}`}>
+            Nothing on the forecast
+          </div>
+        ) : null}
+        {pp ? (
+          <div className="flex flex-wrap items-center gap-x-2 text-micro text-secondary-ink" data-testid={`plan-probably-paid-${testKey}`}>
+            <span className="max-w-[180px] truncate">{pp.txnDescription ?? "Bank row"}</span>
+            <span>{dayWords(pp.txnDate)}</span>
+            <span className="fig">{cents(pp.txnAmount)}</span>
+            <span>·</span>
+            <AmountDifference difference={pp.difference} />
+            <span>·</span>
+            <DayDelta days={pp.dayDelta} />
+            <span>·</span>
+            <span data-testid={`plan-probably-paid-curve-${testKey}`}>
+              {pp.remainderAmount !== undefined ? <RemainderNote remainderAmount={pp.remainderAmount} /> : curveLabel(pp.offCurve)}
+            </span>
+          </div>
+        ) : null}
+        {p?.status === "partial" && p.plannedAmount != null ? (
+          <div className="text-micro text-secondary-ink" data-testid={`plan-partial-paid-${testKey}`}>
+            Paid <span className="fig">{p.paidAmount != null ? cents(Math.abs(p.paidAmount)) : "—"}</span> of <span className="fig">{cents(Math.abs(p.plannedAmount))}</span>
+          </div>
+        ) : null}
+      </td>
+      <td className={cn(td, "fig whitespace-nowrap text-right", amount === null ? "text-secondary-ink" : amount < 0 ? "text-foreground" : "text-brand-navy")} data-testid={`plan-amount-${testKey}`}>
+        {amount === null ? "—" : cents(amount, { signed: true })}
+      </td>
+      <td className={td}>
+        <span className={`chip ${STATE_TONE[r.state]}`} data-testid={`planned-state-${testKey}`}>
+          {STATE_WORD[r.state]}
+        </span>
+      </td>
+      <td className={td}>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {pp && p ? (
+            <>
+              {partialFirst ? (
+                <button type="button" className={btn} disabled={busy} onClick={() => onAnswerPair(p, "partial")} data-testid={`plan-partial-${testKey}`}>
+                  Partial
+                </button>
+              ) : null}
+              <button type="button" className={btn} disabled={busy} onClick={() => onAnswerPair(p, "matched")} data-testid={`plan-confirm-${testKey}`}>
+                {partialFirst ? "Confirm full" : "Confirm"}
+              </button>
+              <button type="button" className={btn} disabled={busy} onClick={() => onAnswerPair(p, "not_match")} data-testid={`plan-not-this-${testKey}`}>
+                Not this
+              </button>
+              {canPartial && !partialFirst ? (
+                <button type="button" className={btn} disabled={busy} onClick={() => onAnswerPair(p, "partial")} data-testid={`plan-partial-${testKey}`}>
+                  Partial
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          {p && canMove ? (
+            <button type="button" className={btn} onClick={() => onMove(p)} data-testid={`move-plan-${testKey}`} title="Move this occurrence to another day (next 30 days)">
+              Move
+            </button>
+          ) : null}
+          {p && canMissed ? (
+            <button type="button" className={btn} onClick={() => onMissed(p)} data-testid={`mark-missed-${testKey}`}>
+              Mark missed
+            </button>
+          ) : null}
+          {p && canSkip ? (
+            <button type="button" className={btn} onClick={() => onSkipPlan(p)} data-testid={`skip-plan-${testKey}`} title="Clear this occurrence: it won't return or affect the forecast">
+              Skip
+            </button>
+          ) : null}
+          {r.entry && r.state !== "moved" && r.entry.recurringItemId && r.entry.occurrenceDate ? (
+            <>
+              <button type="button" className={btn} onClick={() => onSetNewDate(r.entry!)} data-testid={`missed-set-new-date-${r.key}`}>
+                Set new date
+              </button>
+              <button type="button" className={btn} onClick={() => onSkipEntry(r.entry!)} data-testid={`missed-skip-${r.key}`}>
+                Skip
+              </button>
+            </>
+          ) : null}
+          {undoId ? (
+            <button type="button" className={btn} onClick={() => onUndo(undoId)} data-testid={undoTestId}>
+              Undo
+            </button>
+          ) : null}
+        </div>
+      </td>
+    </tr>
+  );
+}

@@ -1,5 +1,6 @@
 import { formatCurrency } from "@/lib/utils";
 import { dayOf } from "@/lib/accountFreshness";
+import { stampDate } from "@/lib/dates";
 
 /**
  * ⭐ (T1) THE CHECKING BALANCE, IN WORDS — docs/contracts/checking-balance.md.
@@ -20,15 +21,7 @@ export const TYPED_WORDS = "Typed balance (not from the bank)";
 /** "Oct 15, 7:02 AM" on the household's clock; null for no time. */
 export function dayTimeOf(iso: string | null | undefined): string | null {
   if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  // Composed from parts: engines disagree on the glue ("Oct 15, 7:02 AM" vs "Oct 15 at 7:02 AM" in WebKit).
-  const part = new Map(
-    new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Chicago" })
-      .formatToParts(d)
-      .map((x) => [x.type, x.value] as const),
-  );
-  return `${part.get("month")} ${part.get("day")}, ${part.get("hour")}:${part.get("minute")} ${part.get("dayPeriod")}`;
+  return stampDate(iso, { time: true, timeZone: "America/Chicago" }) || null;
 }
 
 /**

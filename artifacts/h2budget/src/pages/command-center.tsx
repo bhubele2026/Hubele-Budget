@@ -28,12 +28,14 @@ import { Collapse } from "@/components/collapse";
 import { useRise } from "@/lib/motion";
 import { useSpine } from "@/hooks/useSpine";
 import { bankMatches } from "@/lib/bankMatches";
+import { shortDateOfInstant } from "@/lib/dates";
 import { useReadyMark } from "@/lib/perfMarks";
 import { isDay, presetOf, presetRange, PRESETS, sanitizeRange, type Preset } from "./banking/reviewDates";
 import { bankingBase, bankingSummaryParams } from "./banking/reviewParams";
 import { NeedsYou } from "./banking/NeedsYou";
 import { CheckExplain } from "./banking/CheckExplain";
 import { dayWords } from "./banking/words";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ BANKING › RECONCILE (Stage 3) — one page that answers "does H2 agree with the bank, and what is left for us?".
@@ -41,8 +43,8 @@ import { dayWords } from "./banking/words";
  *   top      Bank and H2, to the cent, `=` when they match, and the month's money in and out
  *   left     the one inbox (`NeedsYou`): every row H2 is not sure about, an answer in the row, `OK`, `OK the N sure`
  *   right    Planned this month: done of total, what is late (`Skip`), `Close <month>`
- *   below    "Planned items": the full review of every planned item (partial payment and remainder, mark missed,
- *            move to, probably paid, look back, close and reopen a month), opened in place
+ *   below    "Planned items": every planned item as a plain list (date, item, amount, state; Move, Mark missed, Skip,
+ *            Undo), opened in place. Matching a bank row happens only in Needs you.
  *
  * Every figure is the server's string: `GET /banking/review` (the two balances, money in and out, planned this month).
  * Nothing here adds up money. The one Needs-you count is the spine's, read through `useReviewInboxCount`.
@@ -80,8 +82,8 @@ function Why({ children, testId, onReviewDifference, className }: { children: Re
   );
 }
 
-// The full review of every planned item stays one click away, in place (lazy: it is a whole page's code).
-const PlannedItems = lazy(() => import("./forecast"));
+// Every planned item, as a plain list, stays one click away, in place (lazy: it loads only when it is opened).
+const PlannedItems = lazy(() => import("./banking/PlannedList"));
 
 /** "Dec 1 – 17" (one month) from two days. */
 function spanWords(from: string, to: string): string {
@@ -131,8 +133,10 @@ function BankAndH2({
   const bank = d.balance.reading ?? check.bank?.balance ?? null;
   const h2 = d.balance.today ?? check.h2?.balance ?? null;
   const known = bank != null && h2 != null;
-  const same = bankMatches({ status: check.status, difference: check.difference, bank, h2 }).state === "matches";
-  const identity = [d.account.institution, d.account.mask ? `··${d.account.mask.slice(-4)}` : null].filter(Boolean).join(" ");
+  const verdict = bankMatches({ status: check.status, difference: check.difference, checkedAt: check.checkedAt, bank, h2 });
+  const same = verdict.state === "matches";
+  const ownDiff = verdict.state === "off" && verdict.difference != null ? cents(verdict.difference) : null;
+  const identity = [d.account.institution, maskOf(d.account.mask) || null].filter(Boolean).join(" ");
   const span = spanWords(range.from, range.to).toUpperCase();
   const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;
   return (
@@ -145,7 +149,7 @@ function BankAndH2({
               <div className="mt-2"><Why testId="br-why-bank" onReviewDifference={reviewDiff}><BigMoney value={bank} testId="br-bank" /></Why></div>
             </div>
             <span
-              aria-label={same ? "Matches" : check.difference != null ? `Does not match, off ${cents(Math.abs(Number(check.difference)))}` : "Does not match"}
+              aria-label={same ? "Matches" : ownDiff != null ? `Does not match, off ${ownDiff}` : "Does not match"}
               data-testid="br-equal"
               className={cn("grid size-11 shrink-0 place-items-center rounded-full text-title font-medium", same ? "bg-hero-chip text-hero-ink" : "bg-bad-bg text-bad-ink")}
             >
@@ -159,8 +163,8 @@ function BankAndH2({
           <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="br-chips">
             {same ? (
               <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="good" data-testid="br-tie">Matches</Chip></Why>
-            ) : known && check.status === "off_by" && check.difference != null ? (
-              <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="bad" data-testid="br-tie">Off {cents(Math.abs(Number(check.difference)))}</Chip></Why>
+            ) : ownDiff != null ? (
+              <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="bad" data-testid="br-tie">Off {ownDiff}</Chip></Why>
             ) : (
               <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip data-testid="br-tie">{known ? "Differs" : "Not checked"}</Chip></Why>
             )}
@@ -178,6 +182,11 @@ function BankAndH2({
               </select>
             ) : identity ? <Chip>{identity}</Chip> : null}
             {pending != null && pending > 0 ? <Chip data-testid="br-pending">{pending} pending</Chip> : null}
+            {verdict.history ? (
+              <span className="text-micro text-hero-ink" data-testid="br-check-history">
+                Earlier check{verdict.history.checkedAt ? ` ${shortDateOfInstant(verdict.history.checkedAt)}` : ""}: off {cents(verdict.history.difference)}
+              </span>
+            ) : null}
             {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} triggerClassName="text-micro text-hero-ink" /> : null}
           </div>
         </div>
@@ -337,7 +346,7 @@ function PlannedCard({ d }: { d: BankingReview }) {
                     <td className={cn(td, "px-0 text-body font-medium text-foreground")}>{l.label}</td>
                     <td className={cn(td, "whitespace-nowrap text-secondary-ink")}>{dayWords(l.dueDate)}</td>
                     <td className={cn(td, "fig text-right font-medium", l.planned != null && Number(l.planned) > 0 ? "text-chip-good-ink" : "text-foreground")}>
-                      {l.planned == null ? "—" : `${Number(l.planned) > 0 ? "+" : "−"}${cents(Math.abs(Number(l.planned)))}`}
+                      {l.planned == null ? "—" : cents(l.planned, { signed: true })}
                     </td>
                     <td className={cn(td, "pr-0 text-right")}>
                       <button type="button" className="press rounded-full px-3 py-1 text-label font-medium text-foreground hover:bg-chip-bg" onClick={() => void skip(l)} disabled={write.isPending} data-testid={`br-skip-${l.key}`}>
@@ -377,7 +386,7 @@ export default function BankingReconcilePage() {
   const entries = useMemo(() => buildEntries(items.data), [items.data]);
   const entriesKnown = items.data !== undefined;
   const banks = useMemo(
-    () => entries.filter((e) => accountViewOf(e) === "bank").map((e) => ({ id: e.rowId, label: `${e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}` })),
+    () => entries.filter((e) => accountViewOf(e) === "bank").map((e) => ({ id: e.rowId, label: nameWithMask(e.identity.label, e.identity.mask4) })),
     [entries],
   );
   const hrefOfTx = (t: { id: string; occurredOn: string; plaidAccountId?: string | null; source?: string | null }) =>
@@ -464,7 +473,7 @@ export default function BankingReconcilePage() {
           <Collapse open={itemsOpen} onClosed={() => setItemsShown(false)}>
             <div className="border-t border-brand-line p-3 md:p-4" data-testid="br-planned-items-body">
               <Suspense fallback={<div className="skeleton h-40 w-full rounded-card" aria-busy="true" />}>
-                <PlannedItems mode="review" embedded />
+                <PlannedItems />
               </Suspense>
             </div>
           </Collapse>

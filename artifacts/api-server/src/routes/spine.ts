@@ -15,7 +15,7 @@ import {
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { findSupersededPendingForRange } from "../lib/supersededPending";
 import { buildBillsSummary, pickNextBill, todayDate } from "../lib/billsSummary";
-import { computeReviewCount } from "../lib/reviewCount";
+import { computeReviewCounts } from "../lib/reviewCount";
 import { withPendingPayments } from "../lib/debtPending";
 import { computeBankFreshness } from "../lib/bankFreshness";
 import { computeDebtHeadline } from "../lib/debtPlan";
@@ -116,7 +116,7 @@ export async function warmSpineReads(householdId: string, ownerUserId: string, s
   await buildSpendingFacts(householdId, w.monthStartISO, w.todayISO, { supersede });
   await buildSpendingFacts(householdId, w.weekStartISO, w.weekEndISO, { supersede });
   step();
-  await computeReviewCount(householdId, ownerUserId);
+  await computeReviewCounts(householdId, ownerUserId);
 }
 
 router.get("/spine", requireAuth, async (req, res): Promise<void> => {
@@ -142,7 +142,7 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
   // fields below quote.
   const cashPromise = timed("sp.cash", computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: 90 }));
   const freshnessPromise = timed("sp.freshness", computeBankFreshness(householdId, ownerUserId));
-  const [cash, monthFacts, weekFacts, billsSummary, debtRows, reviewCount, freshness, bankConfidence] =
+  const [cash, monthFacts, weekFacts, billsSummary, debtRows, reviewCounts, freshness, bankConfidence] =
     await Promise.all([
       cashPromise,
       timed("sp.spentMonth", supersedePromise.then((supersede) =>
@@ -153,7 +153,7 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
       )),
       timed("sp.bills", buildBillsSummary(householdId, ownerUserId)),
       timed("sp.debts", Promise.resolve(db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)))),
-      timed("sp.reviewCount", computeReviewCount(householdId, ownerUserId)),
+      timed("sp.reviewCount", computeReviewCounts(householdId, ownerUserId)),
       freshnessPromise,
       // (Q1) Can the balance be trusted: the check, the pending rows, the bank's
       // own figure beside H2's — on THIS request's signal and freshness.
@@ -235,7 +235,10 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
       confirmedPaymentsMtd: debtHeadline.confirmedPaymentsMtd,
       newChargesMtd: debtHeadline.newChargesMtd,
     },
-    reviewCount,
+    reviewCount: reviewCounts.total,
+    // The same list split: card rows (Cards' number) and the rest (Register's). The top bar keeps `reviewCount`.
+    reviewCountCard: reviewCounts.card,
+    reviewCountOther: reviewCounts.other,
     // ⭐ (SAVINGS) Money an active goal holds in checking, hidden from the curve; null when none. The bank figure
     // above stays the bank's own: spendable = bank − held, short = max(0, held − bank).
     savings: spineSavingsOf(cash.ledger.savings, signal),

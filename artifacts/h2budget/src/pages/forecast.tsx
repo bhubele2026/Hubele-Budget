@@ -20,22 +20,13 @@ import {
   useCloseForecastMonth,
   useReopenForecastMonth,
   useUpdateForecastSettings,
-  useUpdateTransaction,
-  useListCategories,
   useListDebts,
   useListRecurringItems,
-  useCreateRecurringItem,
   useGetAvalancheSettings,
   useGetAvalancheExtra,
   useSetForecastBankSnapshot,
   useRefreshForecastBank,
-  getGetForecastQueryKey,
-  getGetForecastCashSignalQueryKey,
   getListTransactionsQueryKey,
-  getListRecurringItemsQueryKey,
-  getGetBillsSummaryQueryKey,
-  getGetDashboardQueryKey,
-  type RecurringItemInput,
   type CashSignalAssumedPaidPlan,
 } from "@workspace/api-client-react";
 import { Link, Redirect } from "wouter";
@@ -59,7 +50,6 @@ import {
   btnLink,
   emptyNote,
   errorBanner,
-  Foot,
   Help,
 } from "@/ui";
 import { ForecastDateBalance } from "@/components/forecast-date-balance";
@@ -74,69 +64,47 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  DndContext,
-  PointerSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-  DragOverlay,
-} from "@dnd-kit/core";
 import { useToast } from "@/hooks/use-toast";
 import { useSpine } from "@/hooks/useSpine";
 import { ToastAction } from "@/components/ui/toast";
 import { PlaidReauthBanner } from "@/components/plaid-reauth-banner";
 import { BankSnapshotFreshness } from "@/components/bank-snapshot-freshness";
-import { FreshnessLine, moneyFace } from "@/components/data-state";
+import { FreshnessLine } from "@/components/data-state";
 import { useOlderSnapshot } from "@/lib/dataAsOf";
 import { CheckingBalanceFull } from "@/components/checking-balance-note";
 import { dataState, scoped } from "@/lib/queryState";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { householdDayOfAt, householdToday } from "@/lib/householdDay";
+import { householdToday } from "@/lib/householdDay";
 import {
   asksForAnswer,
-  buildLineRegister,
-  filterForecastTxns,
   buildBucket,
+  type BankLine,
   type BucketEntry,
   monthKey,
-  isBankTxn,
-  buildClientSuggestions,
   partialRemainder,
-  filterDropdownPlans,
-  rankPlansForBank,
-  pickConfidentBankMatches,
-  pickOneClickBankMatches,
   shouldCelebrateClear,
-  type LineRow,
   type PlanLine,
-  type BankLine,
   type Resolution,
-  type Transaction as MatchTxn,
-  type PlanSuggestion,
 } from "@/lib/forecastMatch";
-import type { CashEvent } from "@/lib/forecast";
 import {
   buildDraggingPlans,
   buildEventsByDate,
   type DraggingPlanRow,
 } from "@/lib/forecastPastDue";
+import { listDateOf } from "@/lib/forecastEventKinds";
 import { computeBankReconcile, EMPTY_RECONCILE } from "@/lib/forecastReconcile";
+import { MoveOccurrenceDialog } from "@/components/move-occurrence-dialog";
+import { buildPlannedRegister, checkingAccountIds } from "@/lib/forecastRegister";
 import { withResolutionWrite } from "@/lib/forecastResolutionCache";
 import {
   linkRecurringToDebts,
   computePayoffsByDebt,
-  filterEventsByPayoff,
   payoffByRecurringItem,
   computePayoffTransitions,
   type DebtLite,
@@ -147,41 +115,31 @@ import { debtToSim } from "@/lib/debtBalance";
 import {
   Lock,
   Unlock,
-  X,
-  GripVertical,
   Inbox as InboxIcon,
-  Sparkles,
   RefreshCw,
   Landmark,
-  CheckCircle2,
   CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronUp,
 } from "lucide-react";
-import {
-  InboxCardView,
-  type InboxCard,
-} from "./forecast/InboxCardView";
-import { SuggestionStrip } from "./forecast/SuggestionStrip";
-import { ProbablyPaidStrip } from "./forecast/ProbablyPaidStrip";
 import type { SuggestionAnswer } from "./forecast/probablyPaidText";
 import {
   PlannedItemsList,
   type PlannedItem,
 } from "./forecast/PlannedItemsList";
 import { SavingsDepositRows } from "./forecast/SavingsDepositRows";
-import { hookCurveOf, hookLineOf, hookOwedStatus, hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
+import { hookLineOf, hookOwedStatus, hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
 import { afterScrollSettles } from "@/lib/afterScrollSettles";
 import { ForecastBody, TAB_OF_MODE, forecastTitle } from "./forecast/ForecastBody";
 import { ForecastScreen } from "./forecast/ForecastScreen";
 import { statusBadge, isPlanRowMatchEligible } from "./forecast/statusBadge";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 
 // Re-exported here so existing imports (and the Task #285 test) keep
 // working after the component moved to a shared location for use on the
 // Dashboard and Transactions pages too (Task #333).
 export { BankSnapshotFreshness } from "@/components/bank-snapshot-freshness";
+
+/** A bank row waiting for an answer (counted for the "to match" banner and the month close). */
+type InboxCard = { id: string; bank: BankLine };
 
 const RECONCILED_STORAGE_KEY = "h2budget:forecastReconciled";
 
@@ -274,22 +232,21 @@ export default function ForecastPage({
   mode = "overall",
   renderNext,
   screen = false,
-  embedded = false,
 }: {
-  mode?: "review" | "overall";
+  /** (2026-12-18) Only "overall": the review mode (and Reconcile's embed of it) is gone; Reconcile's Planned items is
+   *  its own list (`pages/banking/PlannedList.tsx`). */
+  mode?: "overall";
   /** ⭐ (Stage 7) The rebuilt Forecast screen (`ForecastScreen`): the same hooks, handlers and figures, a new layout.
    *  Only `/forecast` passes it; every other caller keeps the layout it had. */
   screen?: boolean;
-  /** (Stage 3) Reconcile's "Planned items": the same review without its own page title or links. */
-  embedded?: boolean;
   /** The `/next/forecast` layout. When given, the page keeps every hook and
    *  handler but hands the SAME sections (as ready-made JSX) and the SAME
    *  derived figures to this renderer instead of laying them out itself. */
   renderNext?: (ctx: ForecastNextCtx) => ReactNode;
 } = {}) {
   // ⭐ (Readable forecast) `/forecast` reads as one answer, the next 14 days and a calm chart, with its lists
-  // folded under count-and-total heads. `/review` and `/next/forecast` keep the layout they had.
-  const readable = mode === "overall" && !renderNext && !screen;
+  // folded under count-and-total heads.
+  const readable = !renderNext && !screen;
   // (Every click glides) The horizon's selection pill travels to the one picked.
   const horizonGroup = useRef<HTMLDivElement>(null);
   useSlidingPill(horizonGroup);
@@ -416,8 +373,7 @@ export default function ForecastPage({
     }
   }, [forecastFromDate]);
 
-  // (D6) Deep links `/forecast#bucket` and `/review#register` land on the
-  // route that shows them. (The old `activeTab` state was never read.)
+  // (D6) An old deep link `/forecast#bucket` lands on Reconcile, where that list now lives.
   const [hash, setHash] = useState(() =>
     typeof window === "undefined" ? "" : window.location.hash,
   );
@@ -427,19 +383,14 @@ export default function ForecastPage({
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  const hashRedirectTo = hashTabRedirect(mode, hash);
+  const hashRedirectTo = hashTabRedirect(hash);
 
   const today = useMemo(() => new Date(), []);
   const currentMonth = useMemo(
     () => `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`,
     [today],
   );
-  // (Q5 fix) `/review?month=2026-09`: the Banking page's to-review chip opens the month its count was for.
-  const [monthFilter, setMonthFilter] = useState(() => {
-    if (mode !== "review" || typeof window === "undefined") return currentMonth;
-    const m = new URLSearchParams(window.location.search).get("month");
-    return m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && m <= currentMonth ? m : currentMonth;
-  });
+  const [monthFilter, setMonthFilter] = useState(currentMonth);
   // (#621) Defer the month-bucket filter the same way we defer the
   // horizon and from-date — switching the active month should flip the
   // picker immediately while the heavy bucket/inbox/reconcile recompute
@@ -448,20 +399,12 @@ export default function ForecastPage({
   // subtle pending spinner instead of blocking the click.
   const deferredMonthFilter = useDeferredValue(monthFilter);
   const monthSwitchPending = deferredMonthFilter !== monthFilter;
-  // (Round 3) The register's data starts at the first of last month; a month the picker (or `/review?month=`) names
-  // before that asks the server to start there, so the page lists that month's rows too. Absent for this month and last.
-  const reviewFromMonth = mode === "review" && deferredMonthFilter < (() => { const lm = new Date(today.getFullYear(), today.getMonth() - 1, 1); return `${lm.getFullYear()}-${String(lm.getMonth() + 1).padStart(2, "0")}`; })() ? deferredMonthFilter : undefined;
-
-  const forecastQuery = useGetForecast({ days: deferredHorizonDays, ...(reviewFromMonth ? { fromMonth: reviewFromMonth } : {}) });
-  const { data, isLoading, isError: forecastError, refetch: refetchForecast } = forecastQuery;
+  const forecastQuery = useGetForecast({ days: deferredHorizonDays });
+  const { data, isError: forecastError, refetch: refetchForecast } = forecastQuery;
   useSwapDim(forecastQuery.isPlaceholderData === true); // (Every click glides) dim while another horizon loads
   // ⭐ (T1) The bundle is cached 5 minutes: an answer built on an older bank reading than the newest seen
   // (a Sync elsewhere re-read the bank) is labelled "Earlier reading … — updating…" and asked again once.
   const forecastOlder = useOlderSnapshot(forecastQuery);
-  // (Final W3) An older month asks for a longer window. While the previous window is held for it, the picked month's
-  // rows are not in it: say "Loading", never "Review is empty · 0 pending".
-  const monthWindowPending =
-    !!reviewFromMonth && data !== undefined && forecastQuery.isPlaceholderData && !(data.fromDate <= `${reviewFromMonth}-01`);
   // (Q5 fix) The register LIST is this query's. While it holds the previous horizon's answer (placeholder), the horizon it
   // belongs to is the last one it answered itself — said below, never a silent mismatch when the cash signal lands first.
   const listAnswered = useRef<number | null>(null);
@@ -505,7 +448,6 @@ export default function ForecastPage({
   // snapshot line. It shares the app-wide spine cache, so it adds no endpoint,
   // but mounting refetches a copy older than the spine's 60s staleTime.
   const { data: spineData } = useSpine();
-  const { data: categories } = useListCategories();
   const { data: debts } = useListDebts();
   const { data: recurringItems } = useListRecurringItems();
   const { data: avaSettings } = useGetAvalancheSettings();
@@ -518,108 +460,8 @@ export default function ForecastPage({
   const closeMonth = useCloseForecastMonth();
   const reopenMonth = useReopenForecastMonth();
   const updateSettings = useUpdateForecastSettings();
-  const updateTxn = useUpdateTransaction();
   const setBankSnapshot = useSetForecastBankSnapshot();
   const refreshBank = useRefreshForecastBank();
-  const createRecurring = useCreateRecurringItem();
-
-  // (#522) "Add as bill" flow: when the user wants to promote an inbox
-  // bank txn into a recurring item without leaving Review. We seed the
-  // dialog from the txn's description, amount, and date.
-  type AddBillSeed = {
-    txnId: string;
-    name: string;
-    amount: string;
-    kind: "bill" | "income";
-    frequency: "monthly" | "biweekly" | "weekly" | "semimonthly" | "onetime";
-    dayOfMonth: string;
-    anchorDate: string;
-  };
-  const [addBillSeed, setAddBillSeed] = useState<AddBillSeed | null>(null);
-
-  const openAddAsBill = (card: InboxCard) => {
-    const amt = card.bank.amount;
-    const isIncome = amt > 0;
-    const dateStr = card.bank.date;
-    const dom = dateStr ? Number(dateStr.slice(8, 10)) : NaN;
-    setAddBillSeed({
-      txnId: card.bank.txn.id,
-      name: (card.bank.txn.description ?? "").trim() || "Untitled",
-      amount: Math.abs(amt).toFixed(2),
-      kind: isIncome ? "income" : "bill",
-      frequency: "monthly",
-      dayOfMonth: Number.isFinite(dom) && dom >= 1 && dom <= 31 ? String(dom) : "1",
-      anchorDate: dateStr || "",
-    });
-  };
-
-  const submitAddAsBill = () => {
-    if (!addBillSeed) return;
-    const name = addBillSeed.name.trim();
-    if (!name) {
-      toast({ title: "Name is required", variant: "destructive" });
-      return;
-    }
-    const amt = parseFloat(addBillSeed.amount);
-    if (!Number.isFinite(amt) || amt < 0) {
-      toast({ title: "Amount must be a positive number", variant: "destructive" });
-      return;
-    }
-    if (addBillSeed.frequency === "onetime" && !addBillSeed.anchorDate) {
-      toast({
-        title: "Pick a date for the one-time item",
-        variant: "destructive",
-      });
-      return;
-    }
-    const payload: RecurringItemInput = {
-      name,
-      kind: addBillSeed.kind,
-      amount: amt.toFixed(2),
-      frequency: addBillSeed.frequency,
-      active: "true",
-      dayOfMonth: null,
-      anchorDate: null,
-    };
-    if (
-      addBillSeed.frequency === "monthly" ||
-      addBillSeed.frequency === "semimonthly"
-    ) {
-      const day = parseInt(addBillSeed.dayOfMonth, 10);
-      payload.dayOfMonth =
-        Number.isFinite(day) && day >= 1 && day <= 31 ? day : 1;
-      payload.anchorDate = addBillSeed.anchorDate || null;
-    } else if (addBillSeed.frequency === "onetime") {
-      payload.anchorDate = addBillSeed.anchorDate || null;
-    } else {
-      payload.anchorDate = addBillSeed.anchorDate || null;
-    }
-    createRecurring.mutate(
-      { data: payload },
-      {
-        onSuccess: () => {
-          qc.invalidateQueries({ queryKey: getGetForecastQueryKey() });
-          qc.invalidateQueries({ queryKey: getGetForecastCashSignalQueryKey() });
-          qc.invalidateQueries({ queryKey: getListRecurringItemsQueryKey() });
-          qc.invalidateQueries({ queryKey: getGetBillsSummaryQueryKey() });
-          qc.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
-          setAddBillSeed(null);
-          toast({
-            title: `Added "${name}" as a recurring ${addBillSeed.kind}`,
-            description:
-              "It now shows up in Planned forecast items so you can match this transaction to it.",
-          });
-        },
-        onError: (err) => {
-          toast({
-            title: "Couldn't add bill",
-            description: (err as Error).message,
-            variant: "destructive",
-          });
-        },
-      },
-    );
-  };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draftDays, setDraftDays] = useState("90");
@@ -627,60 +469,6 @@ export default function ForecastPage({
   const [draftBuffer, setDraftBuffer] = useState("500");
   // (T1) No "Set manually" here any more: the bank's reading is the only checking balance (owner, 10/15).
   // POST /forecast/bank-snapshot {balance} and the stored data are kept; the page no longer offers it.
-  const [activeDragId, setActiveDragId] = useState<string | null>(null);
-  // (#456) First-time hint above the bank inbox explaining the
-  // drag-to-match gesture. Persisted dismissal in localStorage so it never
-  // comes back once the user closes it.
-  const [dragHintDismissed, setDragHintDismissed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("h2budget:forecastDragHintDismissed") === "1";
-    } catch {
-      return false;
-    }
-  });
-  const dismissDragHint = () => {
-    setDragHintDismissed(true);
-    try {
-      localStorage.setItem("h2budget:forecastDragHintDismissed", "1");
-    } catch {
-      /* no-op */
-    }
-  };
-  // (#26) Tracks which inbox card is currently hovered/focused so the
-  // matching plan row can light up before the user picks the card up.
-  const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
-  // (#478) When matching the bank inbox to the forecast on the Active
-  // Register, show one pending row at a time so the forecast underneath stays
-  // visible. The index is clamped to the current `bankInbox` length below.
-  const [activeInboxIndex, setActiveInboxIndex] = useState(0);
-  // (#519) Allow users to collapse the pinned inbox card down to a compact
-  // one-line strip on shorter viewports. Persisted in localStorage so the
-  // choice survives navigation/reloads.
-  const [pinnedInboxCollapsed, setPinnedInboxCollapsed] = useState<boolean>(
-    () => {
-      try {
-        return (
-          localStorage.getItem("h2budget:pinnedInboxCollapsed") === "1"
-        );
-      } catch {
-        return false;
-      }
-    },
-  );
-  const togglePinnedInboxCollapsed = () => {
-    setPinnedInboxCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(
-          "h2budget:pinnedInboxCollapsed",
-          next ? "1" : "0",
-        );
-      } catch {
-        /* no-op */
-      }
-      return next;
-    });
-  };
   // (#335) Active highlight for a plan row that the user just deep-linked to
   // by clicking a big-bill marker (or a bill inside its tooltip). Cleared
   // automatically after a short pulse so the row settles back to normal.
@@ -713,18 +501,6 @@ export default function ForecastPage({
     const t = setTimeout(() => setDayParam(selectedDate), 250);
     return () => clearTimeout(t);
   }, [selectedDate, setDayParam, renderNext]);
-  // (#517) On short or narrow viewports, pinning would eat most of the screen
-  // and leave no room to scroll the planned list, so we fall back to the
-  // existing non-pinned behavior there.
-  const [canPinInbox, setCanPinInbox] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(min-height: 720px) and (min-width: 768px)");
-    const update = () => setCanPinInbox(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
   const jumpToPlan = (itemId: string, date: string) => {
     const key = `${itemId}|${date}`;
     setHighlightedPlanKey(key);
@@ -753,23 +529,8 @@ export default function ForecastPage({
   };
   const [reconciledNow, setReconciledNow] = useState(false);
   const [moveTarget, setMoveTarget] = useState<PlanLine | null>(null);
-  const [moveDateDraft, setMoveDateDraft] = useState<string>("");
-  const [moveError, setMoveError] = useState<string | null>(null);
-  // (#27) Per-row selection on the bank inbox so the user can bulk-resolve
-  // an arbitrary subset (not just "all").
-  const [selectedBankIds, setSelectedBankIds] = useState<Set<string>>(
-    () => new Set(),
-  );
-  const toggleBankSelected = (txnId: string) =>
-    setSelectedBankIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(txnId)) next.delete(txnId);
-      else next.add(txnId);
-      return next;
-    });
-  const clearBankSelection = () => setSelectedBankIds(new Set());
-
-
+  // The day the Move dialog opens on: the occurrence's own day, or empty for "Set new date" from the Missed bucket.
+  const [moveInitial, setMoveInitial] = useState<string | undefined>(undefined);
   const closedMonths = useMemo(
     () => new Set(data?.closedMonths ?? []),
     [data?.closedMonths],
@@ -779,12 +540,6 @@ export default function ForecastPage({
     () => data?.monthSnapshots ?? {},
     [data?.monthSnapshots],
   );
-
-  const categoryById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const c of categories ?? []) m.set(c.id, c.name);
-    return m;
-  }, [categories]);
 
   const extraPerMonth = useMemo(() => {
     const r = Number(resolvedExtra?.amount);
@@ -829,28 +584,7 @@ export default function ForecastPage({
   // even if other depository accounts were linked, and even if a legacy
   // row still has `forecastFlag = true`. The server already filters the
   // same way; this is a belt-and-braces guard.
-  const checkingPlaidAccountIds = useMemo(() => {
-    const s = new Set<string>();
-    // The server resolves the account exactly as the balance roll-forward
-    // does, so a dangling snapshot pointer can't empty Review while the curve
-    // keeps moving. The local lookup below is only for an older bundle.
-    if (data?.checkingAccountExternalId) {
-      s.add(data.checkingAccountExternalId);
-      return s;
-    }
-    const snapshotRowId = data?.bankSnapshot?.accountId ?? null;
-    if (snapshotRowId) {
-      const acct = (data?.plaidCheckingAccounts ?? []).find(
-        (a) => a.id === snapshotRowId,
-      );
-      if (acct?.accountId) s.add(acct.accountId);
-    }
-    return s;
-  }, [
-    data?.checkingAccountExternalId,
-    data?.bankSnapshot?.accountId,
-    data?.plaidCheckingAccounts,
-  ]);
+  const checkingPlaidAccountIds = useMemo(() => checkingAccountIds(data), [data]);
 
   // The calendar date the inbox treats as "already happened" (`inForecast`).
   // The server's date, sent with the bundle, so this inbox always agrees with
@@ -863,47 +597,19 @@ export default function ForecastPage({
   const hookSignal = cashProjection ?? data?.cashSignal ?? null;
   const register = useMemo(() => {
     if (!data) return null;
-    const rawEvents = (data.events ?? []) as CashEvent[];
-    const events = filterEventsByPayoff(rawEvents, debtLinks, payoffsByDebt);
-    const txns = filterForecastTxns(
-      (data.transactions ?? []) as unknown as MatchTxn[],
+    // The register is built by `lib/forecastRegister.ts`, the same function Reconcile's Planned items list reads.
+    return buildPlannedRegister({
+      data,
+      debtLinks,
+      payoffsByDebt,
       checkingPlaidAccountIds,
-      todayIso,
-    );
-    const resolutions = (data.resolutions ?? []) as Resolution[];
-    const snapshot = data.bankSnapshot ?? null;
-    const startBalance = snapshot
-      ? Number(snapshot.balance) || 0
-      : Number(data.settings.startingBalance) || 0;
-    // The household calendar day of the snapshot, matching the server's
-    // roll-forward — a 9pm Central snapshot belongs to that day, not tomorrow.
-    const snapshotISO = snapshot?.at ? householdDayOfAt(snapshot.at) : null;
-    return buildLineRegister({
-      events,
-      txns,
-      resolutions,
       closedMonths,
-      startBalance,
-      fromISO: data.fromDate,
-      toISO: data.toDate,
+      todayIso,
       today,
-      snapshotISO,
-      // Hide stale prior-month plan/bank rows from the active register.
-      // The API still returns events back to the first of last month so
-      // the month-close + rescheduled-bucket flows (which read from
-      // `register.allPlan`/`allBank`) keep working; we only narrow what
-      // the user sees in the default view.
       visibleFromISO: deferredForecastFromDate,
-      // Review page only: keep overdue unresolved plans on the list until
-      // the user matches/skips/marks-missed them, instead of letting them
-      // drop off the moment today passes their date. The forward-looking
-      // /forecast (overall) view leaves this off.
-      lingerPastDuePlans: mode === "review",
-      // (PR5) Plans a bank row probably paid. They show as "Suggested" until
-      // the user answers; only `offCurve` pairs are off the server's curve.
+      lingerPastDuePlans: false,
       matches: cashProjection?.matches ?? null,
-      // ⭐ (Task 4, D) A Weekly / Monthly Spend row is what the curve takes for it, not the item's stored amount.
-      hookCurve: hookCurveOf(hookSignal),
+      hookSignal,
     });
   }, [
     data,
@@ -914,7 +620,6 @@ export default function ForecastPage({
     debtLinks,
     payoffsByDebt,
     deferredForecastFromDate,
-    mode,
     cashProjection?.matches,
     hookSignal,
   ]);
@@ -968,72 +673,6 @@ export default function ForecastPage({
       inbox.filter((c) => monthKey(c.bank.date) === deferredMonthFilter),
     [inbox, deferredMonthFilter],
   );
-
-  // (#27) Keep `selectedBankIds` honest: drop any txn ids that are no
-  // longer present in the visible inbox (post-resolve refetch, month
-  // change, fresh data). Otherwise the bulk bar can show "N selected"
-  // while the bulk action silently no-ops against a stale Set.
-  const bankInboxIdSet = useMemo(
-    () => new Set(bankInbox.map((c) => c.bank.txn.id)),
-    [bankInbox],
-  );
-  useEffect(() => {
-    setSelectedBankIds((prev) => {
-      let changed = false;
-      const next = new Set<string>();
-      for (const id of prev) {
-        if (bankInboxIdSet.has(id)) next.add(id);
-        else changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [bankInboxIdSet]);
-
-  // (#478) Keep `activeInboxIndex` valid as `bankInbox` shrinks (rows being
-  // matched, marked unplanned, or removed) or grows. We don't advance the
-  // index when the visible row resolves — the next pending row naturally
-  // takes that slot — but we clamp it so it never falls off the end.
-  useEffect(() => {
-    setActiveInboxIndex((idx) => {
-      if (bankInbox.length === 0) return 0;
-      if (idx > bankInbox.length - 1) return bankInbox.length - 1;
-      if (idx < 0) return 0;
-      return idx;
-    });
-  }, [bankInbox.length]);
-
-  // Bank rows already resolved (matched or marked unplanned) in the current
-  // month — used for an undo affordance directly on the bank card.
-  // (PR5) The resolution id comes from the register, which ignores "Not this"
-  // answers — a rejection recorded after a row's match must not put its id
-  // behind this Undo (that would delete the rejection, not the match).
-  const bankResolvedThisMonth = useMemo(() => {
-    const out: Array<{
-      bank: BankLine;
-      resolutionId: string;
-      kind: "matched" | "partial" | "unplanned";
-    }> = [];
-    if (!register) return out;
-    for (const b of register.allBank) {
-      if (!isBankTxn(b.txn, checkingPlaidAccountIds)) continue;
-      if (monthKey(b.date) !== deferredMonthFilter) continue;
-      if (b.status !== "matched" && b.status !== "ignored_unforecasted")
-        continue;
-      if (!b.resolutionId) continue;
-      out.push({
-        bank: b,
-        resolutionId: b.resolutionId,
-        kind:
-          b.status !== "matched"
-            ? "unplanned"
-            : b.resolutionStatus === "partial"
-              ? "partial"
-              : "matched",
-      });
-    }
-    out.sort((a, b) => (a.bank.date < b.bank.date ? 1 : -1));
-    return out;
-  }, [register, deferredMonthFilter, checkingPlaidAccountIds]);
 
   // Bank reconciliation stats scoped to the selected month.
   //
@@ -1177,81 +816,6 @@ export default function ForecastPage({
     return out;
   }, [planRows, payoffTransitionsByMonth]);
 
-  // Per-bank-card top suggestions (uses pure scorer; never auto-applies).
-  // Source from `register.allPlan` (not the visible `planRows`) so that bank
-  // rows in a selected month or near a window edge can still match planned
-  // occurrences that fall just outside the active register view.
-  // (PR5) Server pairs win: a row the server paired, and a plan it paired,
-  // get no client suggestion — so the confident bulk match and the one-click
-  // button below never offer a second, different pick for the same plan.
-  const bankSuggestions = useMemo(() => {
-    if (!register) return new Map<string, PlanSuggestion[]>();
-    return buildClientSuggestions(
-      bankInbox.map((c) => c.bank),
-      register.allPlan,
-      register.rejectedPairs,
-    );
-  }, [bankInbox, register]);
-
-  // Greedy uniqueness pass: how many of the pending bank rows have a `high`
-  // confidence top suggestion that wouldn't collide with another. This drives
-  // the "Match all confident" bulk action label & enabled state.
-  const confidentMatches = useMemo(
-    () => pickConfidentBankMatches(bankSuggestions),
-    [bankSuggestions],
-  );
-
-  // (#28) Per-card "one-click match" picks: a card qualifies only when it
-  // has exactly one high-confidence suggestion AND that plan isn't also
-  // high-confidence for some other card. Lets the obvious cards confirm
-  // with a single button while keeping ties/contests on the dropdown.
-  const oneClickByTxnId = useMemo(
-    () => pickOneClickBankMatches(bankSuggestions),
-    [bankSuggestions],
-  );
-
-  // (#26) When an inbox card is being dragged OR hovered/focused, derive the
-  // plan key (`itemId|date`) of its best suggestion so the matching plan row
-  // can render with a tinted ring even before the cursor enters it. Drag wins
-  // over hover so the highlight stays anchored to whatever's actively moving.
-  const bestSuggestionPlanKey: string | null = useMemo(() => {
-    const cardId = activeDragId ?? hoveredCardId;
-    if (!cardId) return null;
-    const card = bankInbox.find((c) => c.id === cardId);
-    if (!card) return null;
-    const serverPlan = card.bank.suggestedPlan;
-    if (serverPlan) return `${serverPlan.itemId}|${serverPlan.date}`;
-    const sugs = bankSuggestions.get(card.bank.txn.id) ?? [];
-    const top = sugs.find(
-      (s) => s.confidence === "high" || s.confidence === "medium",
-    );
-    if (!top) return null;
-    return `${top.plan.itemId}|${top.plan.date}`;
-  }, [activeDragId, hoveredCardId, bankInbox, bankSuggestions]);
-
-  // (#26) Per-bank-card pre-sorted plan options for the "Match to…" dropdown.
-  // We rank ALL pending plans by best match (amount → date → label nudge) so
-  // the obvious choice is always at the top of the list. Falls back to the
-  // empty list shape `Map.get` returns when a card isn't keyed.
-  const sortedPlansByCard = useMemo(() => {
-    const m = new Map<string, PlanLine[]>();
-    if (!register) return m;
-    // (#457) Narrow the dropdown source list before ranking: keep only
-    // pending/future plans, dropping anything outside the current-month
-    // / today+3w window or already matched to another bank txn. `today`
-    // is computed once per render so all cards share the same window.
-    const pendingPlans = filterDropdownPlans(
-      register.allPlan.filter(
-        (r) => r.status === "pending_plan" || r.status === "future",
-      ),
-      today,
-    );
-    for (const c of bankInbox) {
-      m.set(c.bank.txn.id, rankPlansForBank(c.bank, pendingPlans));
-    }
-    return m;
-  }, [bankInbox, register, today]);
-
   // Window key for reconciled-state persistence: YYYY-MM (current calendar
   // month). One-shot per session per month per task spec.
   const windowKey = (() => {
@@ -1309,13 +873,6 @@ export default function ForecastPage({
     });
     qc.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
   };
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 150, tolerance: 5 },
-    }),
-  );
 
   const matchInboxToPlan = (txnId: string, planRow: PlanLine) => {
     upsertResolution.mutate(
@@ -1406,237 +963,6 @@ export default function ForecastPage({
     );
   };
 
-  const onDragStart = (e: DragStartEvent) => {
-    setActiveDragId(String(e.active.id));
-  };
-  const onDragEnd = (e: DragEndEvent) => {
-    setActiveDragId(null);
-    const overData = e.over?.data?.current as
-      | { kind?: string; planRow?: PlanLine }
-      | undefined;
-    const activeData = e.active.data.current as
-      | { txnId?: string }
-      | undefined;
-    if (overData?.kind === "plan" && overData.planRow && activeData?.txnId) {
-      const planRow = overData.planRow;
-      // (#456) Plan rows that aren't pending/future stay registered as
-      // droppable so this branch can surface a clear rejection toast
-      // instead of silently dropping the user's gesture on the floor.
-      // Mirrors the `isEligible` predicate in `PlanDropRow` so the visual
-      // "blocked" state and the actual drop handler can never disagree.
-      if (!isPlanRowMatchEligible(planRow)) {
-        const reason =
-          planRow.status === "matched"
-            ? "already matched"
-            : planRow.status === "missed"
-              ? "marked missed"
-              : planRow.status === "partial"
-                ? "partly paid"
-                : `not available (${planRow.status})`;
-        toast({
-          title: `Can't match here`,
-          description: `${planRow.label} on ${formatDate(planRow.date)} is ${reason}.`,
-          variant: "destructive",
-        });
-        return;
-      }
-      matchInboxToPlan(activeData.txnId, planRow);
-    }
-  };
-
-  const onMarkUnplannedTxn = (txnId: string) => {
-    upsertResolution.mutate(
-      { data: { status: "ignored_unforecasted", matchedTxnId: txnId } },
-      {
-        onSuccess: () => {
-          invalidate();
-          toast({ title: "Marked not planned" });
-        },
-      },
-    );
-  };
-
-  // Writes "not a planned payment" (`ignored_unforecasted`) for each txn, six
-  // at a time. Shared by every bulk "unplanned" action on the inbox.
-  const markTxnsUnplanned = async (
-    ids: string[],
-  ): Promise<{ ok: number; failures: string[] }> => {
-    const CONCURRENCY = 6;
-    let cursor = 0;
-    let ok = 0;
-    const failures: string[] = [];
-    const worker = async () => {
-      while (cursor < ids.length) {
-        const i = cursor++;
-        const txnId = ids[i];
-        try {
-          await upsertResolution.mutateAsync({
-            data: { status: "ignored_unforecasted", matchedTxnId: txnId },
-          });
-          ok += 1;
-        } catch (e) {
-          failures.push((e as Error).message);
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, ids.length) }, worker),
-    );
-    return { ok, failures };
-  };
-
-  const toastUnplannedResult = ({
-    ok,
-    failures,
-  }: {
-    ok: number;
-    failures: string[];
-  }) => {
-    if (!failures.length) {
-      toast({ title: `Marked ${ok} not planned` });
-    } else {
-      toast({
-        title: `${ok} updated, ${failures.length} failed`,
-        description: failures[0],
-        variant: "destructive",
-      });
-    }
-  };
-
-  // (PR5b) Every bulk "unplanned" action leaves out rows the server paired
-  // with a plan: they wait for Confirm / Not this, and marking one unplanned
-  // would put an off-curve plan back on the curve.
-  const bulkMarkBankUnplanned = async () => {
-    const ids = bankInbox
-      .filter((c) => !c.bank.suggestedPlan)
-      .map((c) => c.bank.txn.id);
-    if (!ids.length) return;
-    const result = await markTxnsUnplanned(ids);
-    invalidate();
-    toastUnplannedResult(result);
-  };
-
-  // (#27) Bulk-mark just the selected inbox cards as unplanned.
-  const bulkMarkBankUnplannedSelected = async () => {
-    const ids = Array.from(selectedBankIds).filter((id) =>
-      bankInbox.some((c) => c.bank.txn.id === id && !c.bank.suggestedPlan),
-    );
-    if (!ids.length) return;
-    const result = await markTxnsUnplanned(ids);
-    invalidate();
-    clearBankSelection();
-    toastUnplannedResult(result);
-  };
-
-  // Posted rows whose forecast flag is off — taken out of the forecast
-  // earlier, or backfilled after a bank reconnect — are back in Review
-  // because they moved real money (`inForecast`, 2026-09-10). One action
-  // clears the ones the household had already decided weren't planned.
-  // Transfers and card payments are left out on purpose: they are the rows
-  // most likely to pay a planned bill or debt minimum, so they stay in the
-  // inbox to be matched rather than swept into "not planned".
-  // (PR5) For the same reason a row the server paired with a plan is left out:
-  // it is waiting for Confirm / Not this, and marking it unplanned would put an
-  // off-curve plan back on the curve.
-  const returnedUnflaggedIds = bankInbox
-    .filter(
-      (c) =>
-        c.bank.txn.forecastFlag === false &&
-        !c.bank.txn.isTransfer &&
-        !c.bank.suggestedPlan,
-    )
-    .map((c) => c.bank.txn.id);
-  const bulkMarkReturnedUnplanned = async () => {
-    if (!returnedUnflaggedIds.length) return;
-    const result = await markTxnsUnplanned(returnedUnflaggedIds);
-    invalidate();
-    toastUnplannedResult(result);
-  };
-
-  // (#27) Bulk-match the confident-pickable subset of selected inbox cards.
-  const bulkMatchConfidentSelected = async () => {
-    const items = confidentMatches.filter((m) => selectedBankIds.has(m.txnId));
-    if (!items.length) return;
-    const CONCURRENCY = 6;
-    let cursor = 0;
-    let ok = 0;
-    const failures: string[] = [];
-    const worker = async () => {
-      while (cursor < items.length) {
-        const i = cursor++;
-        const it = items[i];
-        try {
-          await upsertResolution.mutateAsync({
-            data: {
-              status: "matched",
-              recurringItemId: it.plan.itemId,
-              occurrenceDate: it.plan.originalDate ?? it.plan.date,
-              matchedTxnId: it.txnId,
-            },
-          });
-          ok += 1;
-        } catch (e) {
-          failures.push((e as Error).message);
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker),
-    );
-    invalidate();
-    clearBankSelection();
-    if (!failures.length) {
-      toast({ title: `Matched ${ok} confident bank row${ok === 1 ? "" : "s"}` });
-    } else {
-      toast({
-        title: `${ok} matched, ${failures.length} failed`,
-        description: failures[0],
-        variant: "destructive",
-      });
-    }
-  };
-
-  const bulkMatchConfident = async () => {
-    const items = confidentMatches;
-    if (!items.length) return;
-    const CONCURRENCY = 6;
-    let cursor = 0;
-    let ok = 0;
-    const failures: string[] = [];
-    const worker = async () => {
-      while (cursor < items.length) {
-        const i = cursor++;
-        const it = items[i];
-        try {
-          await upsertResolution.mutateAsync({
-            data: {
-              status: "matched",
-              recurringItemId: it.plan.itemId,
-              occurrenceDate: it.plan.originalDate ?? it.plan.date,
-              matchedTxnId: it.txnId,
-            },
-          });
-          ok += 1;
-        } catch (e) {
-          failures.push((e as Error).message);
-        }
-      }
-    };
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker),
-    );
-    invalidate();
-    if (!failures.length) {
-      toast({ title: `Matched ${ok} confident bank row${ok === 1 ? "" : "s"}` });
-    } else {
-      toast({
-        title: `${ok} matched, ${failures.length} failed`,
-        description: failures[0],
-        variant: "destructive",
-      });
-    }
-  };
-
   // (#480) Mark a pending plan occurrence as missed. The previous
   // implementation used a blocking `window.confirm()`; we now mutate
   // immediately and surface a toast with an Undo action so the flow
@@ -1694,62 +1020,40 @@ export default function ForecastPage({
 
   const onMoveStart = (row: PlanLine) => {
     setMoveTarget(row);
-    setMoveDateDraft(row.date);
-    setMoveError(null);
+    setMoveInitial(undefined);
   };
-  const onMoveSave = () => {
-    if (!moveTarget) return;
-    if (!moveDateDraft) {
-      setMoveError("Pick a date.");
-      return;
-    }
-    // (#888) Window guard: the picked day must fall within the forecast
-    // window — from today (inclusive) through today+30 days (inclusive) —
-    // and not equal the day it's currently on (that would be a no-op).
-    // Earlier-than-original is now allowed inside the window.
-    const isoOf = (d: Date) =>
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const todayIso = isoOf(new Date());
-    const maxDate = new Date();
-    maxDate.setDate(maxDate.getDate() + 30);
-    const maxIso = isoOf(maxDate);
-    if (moveDateDraft < todayIso || moveDateDraft > maxIso) {
-      setMoveError("Pick a day within the next 30 days.");
-      return;
-    }
-    if (moveDateDraft === moveTarget.date) {
-      setMoveError("That's already its current day.");
-      return;
-    }
-    const occurrenceDate = moveTarget.originalDate ?? moveTarget.date;
-    upsertResolution.mutate(
-      {
-        data: {
-          status: "rescheduled",
-          recurringItemId: moveTarget.itemId,
-          occurrenceDate,
-          rescheduledTo: moveDateDraft,
+  // The dialog (`components/move-occurrence-dialog.tsx`) checks the day (today .. +30, not its own day); this writes it.
+  const onMoveSave = (moveDate: string): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+      if (!moveTarget) {
+        resolve();
+        return;
+      }
+      const occurrenceDate = moveTarget.originalDate ?? moveTarget.date;
+      upsertResolution.mutate(
+        {
+          data: {
+            status: "rescheduled",
+            recurringItemId: moveTarget.itemId,
+            occurrenceDate,
+            rescheduledTo: moveDate,
+          },
         },
-      },
-      {
-        onSuccess: () => {
-          invalidate();
-          toast({
-            title: `Moved to ${formatDate(moveDateDraft)}`,
-          });
-          setMoveTarget(null);
-          setMoveDateDraft("");
-          setMoveError(null);
+        {
+          onSuccess: () => {
+            invalidate();
+            toast({ title: `Moved to ${formatDate(moveDate)}` });
+            setMoveTarget(null);
+            resolve();
+          },
+          onError: (e: unknown) => {
+            const message = (e as Error).message ?? "Failed to move occurrence";
+            toast({ title: message, variant: "destructive" });
+            reject(new Error(message));
+          },
         },
-        onError: (e: unknown) => {
-          const message =
-            (e as Error).message ?? "Failed to move occurrence";
-          setMoveError(message);
-          toast({ title: message, variant: "destructive" });
-        },
-      },
-    );
-  };
+      );
+    });
 
   // (#480) From the Missed bucket: open the existing Move-to date
   // picker pre-filled for that occurrence. Saving routes through the
@@ -1769,8 +1073,7 @@ export default function ForecastPage({
       status: "missed",
       originalDate: b.occurrenceDate,
     });
-    setMoveDateDraft("");
-    setMoveError(null);
+    setMoveInitial("");
   };
   // (#480) Skip a Missed-bucket occurrence: persist a `skipped`
   // resolution that hides the row from the register, the bucket, and
@@ -1864,28 +1167,6 @@ export default function ForecastPage({
     );
   };
 
-  const onRemoveFromForecast = (txnId: string) => {
-    // A row that has already happened moved real money, so it stays on the
-    // cash curve whatever its flag says (`inForecast`). Taking it out of
-    // Review means deciding it was not a planned payment — the resolution
-    // "Mark unplanned" writes — not flipping a flag that no longer removes it
-    // from anything.
-    const txn = (data?.transactions ?? []).find((t) => t.id === txnId);
-    if (!txn || txn.occurredOn <= todayIso) {
-      onMarkUnplannedTxn(txnId);
-      return;
-    }
-    updateTxn.mutate(
-      { id: txnId, data: { forecastFlag: false } },
-      {
-        onSuccess: () => {
-          invalidate();
-          toast({ title: "Removed from Forecast" });
-        },
-      },
-    );
-  };
-
   const onCloseMonth = () => {
     // Only attach a reconcile result when the live evaluation is
     // meaningful — i.e. the snapshot still falls within (or after) the
@@ -1974,7 +1255,7 @@ export default function ForecastPage({
       | undefined;
     const acct = data?.account ?? null;
     const acctLabel = acct
-      ? [acct.name ?? "this account", acct.mask ? `••${acct.mask}` : null]
+      ? [acct.name ?? "this account", maskOf(acct.mask) || null]
           .filter(Boolean)
           .join(" ")
       : "this account";
@@ -2036,9 +1317,6 @@ export default function ForecastPage({
   }
 
   const isClosed = closedMonths.has(monthFilter);
-  const activeCard = activeDragId
-    ? inbox.find((c) => c.id === activeDragId) ?? null
-    : null;
 
   const proj = cashProjection;
   // (PR-K follow-up, NIT; round 2, L2) The "Bank balance" card names the
@@ -2095,8 +1373,13 @@ export default function ForecastPage({
   // whose total outflow is large enough to actually move the chart — at
   // least half the cash buffer (or $100 when no buffer is set), capped to
   // the top 5 by amount so a long horizon doesn't get peppered with dots.
+  // One date for the weekly avalanche payment due today: its Friday (`listDateOf`), as on the list and the day panel.
+  const shownEvents = (proj?.events ?? []).map((e) => {
+    const date = listDateOf(e);
+    return date === e.date ? e : { ...e, date };
+  });
   const bigBillMarkers = (() => {
-    const evs = proj?.events ?? [];
+    const evs = shownEvents;
     if (evs.length === 0 || dailySeries.length === 0) return [];
     const dailyByDate = new Map(dailySeries.map((d) => [d.rawDate, d.balance]));
     const byDate = new Map<
@@ -2139,7 +1422,7 @@ export default function ForecastPage({
   // affecting the line?" confusion.
   // (PR6) Built in lib/forecastPastDue, which also carries each event's
   // occurrence key for the tooltip's Mark missed.
-  const eventsByDate = buildEventsByDate(proj?.events ?? []);
+  const eventsByDate = buildEventsByDate(shownEvents);
 
   // (#683) Past-due plans dragging tomorrow's projection. The cash signal
   // collapses every still-pending pre-snapshot/today expense onto
@@ -2367,11 +1650,6 @@ export default function ForecastPage({
   // `?tx=` / `?month=` deep link into the review. Nothing here changes a handler or a figure.
   const bucketHasHighlight = (rows: ReadonlyArray<{ recurringItemId?: string | null; occurrenceDate?: string | null }>) =>
     !!highlightedPlanKey && rows.some((b) => b.recurringItemId && b.occurrenceDate && `${b.recurringItemId}|${b.occurrenceDate}` === highlightedPlanKey);
-  const registerDeepLinked = () => {
-    if (typeof window === "undefined") return false;
-    const q = new URLSearchParams(window.location.search);
-    return q.has("tx") || q.has("month");
-  };
 
   const bankGrid = (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2411,7 +1689,7 @@ export default function ForecastPage({
               data-testid="text-bank-snapshot-meta"
             >
               {data.bankSnapshot ? (
-                <div data-testid="text-bank-account">{`${bankAccountName}${bankAccountMask ? ` ••${bankAccountMask}` : ""}`}</div>
+                <div data-testid="text-bank-account">{nameWithMask(bankAccountName, bankAccountMask)}</div>
               ) : null}
               {forecastOlder.older ? null : data.bankSnapshot ? (
                 // The server's verdict when the spine describes this same reading; until it answers, or if
@@ -2442,7 +1720,7 @@ export default function ForecastPage({
                     {data.plaidCheckingAccounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
                         {a.institutionName ?? a.name ?? "Bank"}
-                        {a.mask ? ` ••${a.mask}` : ""}
+                        {a.mask ? ` ${maskOf(a.mask)}` : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2522,46 +1800,6 @@ export default function ForecastPage({
 
   const registerBlock = (
 <>
-      {mode === "review" && (
-        <div
-          className="flex flex-wrap items-center gap-3"
-          data-testid="review-month-row"
-        >
-          {monthPicker}
-        </div>
-      )}
-      {mode === "review" && monthWindowPending && (
-        <section className={kitCard} data-testid="review-month-loading" aria-busy="true" role="status">
-          <div className="px-4 py-4 text-body text-neutral-600">Loading {monthFilter}…</div>
-        </section>
-      )}
-      {mode === "review" && !monthWindowPending && bankInbox.length === 0 && (
-        // Single-flow restore: a forecast-flagged checking txn IS in
-        // Review, so an empty Review just means nothing's flagged /
-        // everything's matched. One honest empty state, pointing back
-        // to Chase to send more to Forecast.
-        <section className={kitCard} data-testid="review-empty-state">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-            <span className="flex items-center gap-2">
-              <CheckCircle2
-                className="h-4 w-4 text-brand-navy"
-                aria-hidden="true"
-              />
-              <span className="text-body font-medium text-neutral-700">
-                Review is empty
-              </span>
-            </span>
-            <Link
-              href={proj?.account?.rowId ? `/transactions?account=${encodeURIComponent(proj.account.rowId)}` : "/transactions"}
-              data-testid="link-open-chase"
-              className={btnLink}
-            >
-              Open Chase
-            </Link>
-          </div>
-        </section>
-      )}
-
       {mode === "overall" && bankInbox.length > 0 && (
         <section className={kitCard} data-testid="banner-review-waiting">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
@@ -2573,486 +1811,15 @@ export default function ForecastPage({
               <span className="chip info" data-testid="review-waiting-count">{bankInbox.length} to match</span>
             </span>
             <Link
-              href={`/review?month=${encodeURIComponent(monthFilter)}`}
+              href="/banking"
               data-testid="link-go-to-review"
               className={btnLink}
             >
-              Go to Review
+              Open Reconcile
             </Link>
           </div>
         </section>
       )}
-
-      <DndContext
-        sensors={sensors}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
-        onDragCancel={() => setActiveDragId(null)}
-      >
-        {mode === "review" && !monthWindowPending && (
-          <CollapsibleSection id="from-bank" title={`From Chase · ${monthFilter}`} count={`${bankReconcile.pending} pending`} chipClass="chip warn" forceOpen={bankInbox.length > 0 || registerDeepLinked()}>
-          <section className={kitCard} data-testid="card-from-bank">
-              <div className={`${cardHead} flex-wrap`}>
-                <Landmark
-                  className="h-4 w-4 text-neutral-500"
-                  aria-hidden="true"
-                />
-                <h2 className="sr-only text-title font-medium text-foreground">
-                  From Chase · {monthFilter}
-                </h2>
-                <span className="chip warn">{bankReconcile.pending} pending</span>
-                <span className="chip ok">{bankReconcile.matched} matched</span>
-                <span className="chip gray">
-                  {bankReconcile.unplanned} unplanned
-                </span>
-                <div className="ml-auto flex flex-wrap items-center gap-2">
-                  {/* (T3) No browser "Forecast $X · Bank $Y" here: the hero, KPIs and date card are the one
-                      calculation (the cash signal). computeBankReconcile still feeds the counts above, the
-                      "Inbox cleared" badge and the month-close record. */}
-                  {bankReconcile.isPriorMonth && (
-                    <span className="chip gray">Prior period</span>
-                  )}
-                  {confidentMatches.length > 0 && (
-                    <Button
-                      size="sm"
-                      onClick={bulkMatchConfident}
-                      disabled={upsertResolution.isPending}
-                      data-testid="bulk-match-confident"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 mr-1" />
-                      Match all confident ({confidentMatches.length})
-                    </Button>
-                  )}
-                  {bankInbox.length > 0 && (
-                    <button
-                      type="button"
-                      className={btnLink}
-                      onClick={bulkMarkBankUnplanned}
-                      disabled={upsertResolution.isPending}
-                      data-testid="bulk-mark-unplanned"
-                    >
-                      Mark all not planned
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-2 px-4 py-3">
-                {/* (#456) First-time drag-to-match callout. Only shown when
-                    the user has at least one unresolved inbox row to act on
-                    AND hasn't dismissed the hint yet. */}
-                {!dragHintDismissed && bankInbox.length > 0 && (
-                  <div
-                    className="flex items-center gap-2 rounded-control bg-neutral-50 px-3 py-1.5 ring-1 ring-brand-line"
-                    data-testid="drag-to-match-hint"
-                    role="note"
-                  >
-                    <GripVertical
-                      className="h-3.5 w-3.5 shrink-0 text-neutral-500"
-                      aria-hidden="true"
-                    />
-                    <span className="flex-1 text-micro text-neutral-500">
-                      Drag a row onto any planned item to match it
-                    </span>
-                    <button
-                      type="button"
-                      className={btnLink}
-                      onClick={dismissDragHint}
-                      data-testid="drag-to-match-hint-dismiss"
-                      aria-label="Dismiss drag-to-match tip"
-                    >
-                      Got it
-                    </button>
-                  </div>
-                )}
-                {/* Posted rows with the forecast flag off moved real money, so
-                    they are back in Review (`inForecast`). Most were already
-                    decided on; one click records that. */}
-                {returnedUnflaggedIds.length > 0 && (
-                  <div
-                    className="flex items-center gap-2 rounded-control bg-neutral-50 px-3 py-1.5 ring-1 ring-brand-line"
-                    data-testid="returned-unflagged-note"
-                    role="note"
-                  >
-                    <span className="flex flex-1 items-center gap-1.5 text-micro text-neutral-500">
-                      Back in review
-                      <span className="fig text-foreground">
-                        {returnedUnflaggedIds.length}
-                      </span>
-                      <Help>
-                        Posted rows count toward cash even with the forecast flag off; mark the ones that were not planned.
-                      </Help>
-                    </span>
-                    <button
-                      type="button"
-                      className={btnLink}
-                      onClick={bulkMarkReturnedUnplanned}
-                      disabled={upsertResolution.isPending}
-                      data-testid="returned-unflagged-mark-unplanned"
-                    >
-                      Mark {returnedUnflaggedIds.length} not planned
-                    </button>
-                  </div>
-                )}
-                {/* (#27) Selection-scoped bulk bar */}
-                {selectedBankIds.size > 0 && (
-                  <div
-                    className="flex flex-wrap items-center gap-2 rounded-control bg-white px-3 py-2 ring-1 ring-brand-navy/25"
-                    data-testid="bank-inbox-selection-bar"
-                  >
-                    <span className="chip info">
-                      {selectedBankIds.size} selected
-                    </span>
-                    {(() => {
-                      const matchableCount = confidentMatches.filter((m) =>
-                        selectedBankIds.has(m.txnId),
-                      ).length;
-                      return matchableCount > 0 ? (
-                        <Button
-                          size="sm"
-                          className="h-7 text-xs"
-                          onClick={bulkMatchConfidentSelected}
-                          disabled={upsertResolution.isPending}
-                          data-testid="bulk-match-confident-selected"
-                        >
-                          <Sparkles className="w-3 h-3 mr-1" />
-                          Match {matchableCount} confident
-                        </Button>
-                      ) : null;
-                    })()}
-                    <button
-                      type="button"
-                      className={btnLink}
-                      onClick={bulkMarkBankUnplannedSelected}
-                      disabled={upsertResolution.isPending}
-                      data-testid="bulk-mark-unplanned-selected"
-                    >
-                      Mark {selectedBankIds.size} not planned
-                    </button>
-                    <button
-                      type="button"
-                      className={`${btnLink} ml-auto`}
-                      onClick={clearBankSelection}
-                      data-testid="bank-inbox-clear-selection"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                )}
-                {bankInbox.length === 0 && (
-                  <div className="py-2.5 text-center text-micro text-neutral-500">
-                    {isReconciledToBank ? (
-                      <span className="chip ok">
-                        Reconciled to bank · {monthFilter}
-                      </span>
-                    ) : (
-                      <>Send a Chase transaction to Forecast to start</>
-                    )}
-                  </div>
-                )}
-                {bankResolvedThisMonth.length > 0 && (
-                  <div
-                    className="mt-3 border-t border-brand-line pt-3"
-                    data-testid="bank-resolved-list"
-                  >
-                    <div className="mb-1 text-micro font-medium text-neutral-500">
-                      Resolved this month
-                    </div>
-                    <div
-                      className="max-h-[7.5rem] space-y-1 overflow-y-auto pr-1"
-                      data-testid="bank-resolved-list-scroll"
-                    >
-                    {bankResolvedThisMonth.map((r) => (
-                      <div
-                        key={r.resolutionId}
-                        className="flex items-center gap-2 rounded-control bg-white px-2 py-1 text-micro ring-1 ring-brand-line"
-                      >
-                        <span
-                          className={`chip ${r.kind === "matched" ? "ok" : r.kind === "partial" ? "warn" : "gray"}`}
-                        >
-                          {r.kind}
-                        </span>
-                        <span className="flex-1 truncate text-neutral-600">
-                          {r.bank.txn.description}
-                        </span>
-                        <span className="text-neutral-500">
-                          {formatDate(r.bank.date)}
-                        </span>
-                        <span
-                          className={`fig ${
-                            r.bank.amount < 0 ? "text-foreground" : "text-brand-navy"
-                          }`}
-                        >
-                          {formatCurrency(r.bank.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          className={btnLink}
-                          onClick={() => onUndo(r.resolutionId)}
-                          data-testid={`undo-resolution-${r.resolutionId}`}
-                        >
-                          Undo
-                        </button>
-                      </div>
-                    ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          </CollapsibleSection>
-        )}
-
-        {mode === "review" && bankInbox.length > 0 && (() => {
-              // (#517) Pinned active inbox row: pager + InboxCardView +
-              // SuggestionStrip stay visible just below the page sticky
-              // header while the planned-items list scrolls underneath.
-              // (#478) Show one pending row at a time so the forecast
-              // underneath stays visible. The pager lets users skip
-              // around manually; resolving the visible row naturally
-              // advances because the next pending row takes its slot.
-              const safeIndex = Math.min(
-                Math.max(activeInboxIndex, 0),
-                bankInbox.length - 1,
-              );
-              const card = bankInbox[safeIndex];
-              const sugs = bankSuggestions.get(card.bank.txn.id) ?? [];
-              const txnId = card.bank.txn.id;
-              const isSelected = selectedBankIds.has(txnId);
-              // `--page-sticky-top` is set on the page wrapper from the
-              // measured head (the shell contract, index.css).
-              const stickyStyle = canPinInbox
-                ? { top: "var(--page-sticky-top, 0px)" }
-                : undefined;
-              return (
-                <div
-                  className={
-                    canPinInbox
-                      ? "-mx-4 px-4 sticky z-20 py-2 bg-background/95 supports-[backdrop-filter]:bg-background/80 backdrop-blur border-b shadow-sm"
-                      : ""
-                  }
-                  style={stickyStyle}
-                  data-testid="pinned-inbox-area"
-                  data-pinned={canPinInbox ? "true" : "false"}
-                  data-collapsed={pinnedInboxCollapsed ? "true" : "false"}
-                >
-                  <div className="surface space-y-2 rounded-card p-2 ring-1 ring-brand-line">
-                    <div
-                      className="flex items-center justify-between gap-2 px-1"
-                      data-testid="bank-inbox-pager"
-                    >
-                      <button
-                        type="button"
-                        className={btnLink}
-                        onClick={() =>
-                          setActiveInboxIndex((i) => Math.max(0, i - 1))
-                        }
-                        disabled={safeIndex === 0}
-                        data-testid="bank-inbox-pager-prev"
-                        aria-label="Previous pending inbox row"
-                      >
-                        <ChevronLeft className="h-3 w-3" aria-hidden="true" />
-                        Prev
-                      </button>
-                      <span
-                        className="fig text-micro text-neutral-500"
-                        data-testid="bank-inbox-pager-indicator"
-                      >
-                        {safeIndex + 1} of {bankInbox.length}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          className={btnLink}
-                          onClick={() =>
-                            setActiveInboxIndex((i) =>
-                              Math.min(bankInbox.length - 1, i + 1),
-                            )
-                          }
-                          disabled={safeIndex >= bankInbox.length - 1}
-                          data-testid="bank-inbox-pager-next"
-                          aria-label="Next pending inbox row"
-                        >
-                          Next
-                          <ChevronRight className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className="press grid h-6 w-6 place-items-center rounded-control text-neutral-500 ring-1 ring-brand-line hover:bg-neutral-50 hover:text-brand-navy"
-                          onClick={togglePinnedInboxCollapsed}
-                          data-testid="pinned-inbox-collapse-toggle"
-                          aria-label={
-                            pinnedInboxCollapsed
-                              ? "Expand pinned inbox card"
-                              : "Collapse pinned inbox card"
-                          }
-                          aria-expanded={!pinnedInboxCollapsed}
-                          title={
-                            pinnedInboxCollapsed
-                              ? "Expand pinned inbox card"
-                              : "Collapse pinned inbox card"
-                          }
-                        >
-                          {pinnedInboxCollapsed ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                    {pinnedInboxCollapsed ? (
-                      <div
-                        key={card.id}
-                        className="flex items-center gap-2 px-1 py-1"
-                        data-testid="pinned-inbox-collapsed-row"
-                      >
-                        <span
-                          className="flex-1 truncate text-body text-neutral-700"
-                          title={card.bank.txn.description}
-                        >
-                          {card.bank.txn.description}
-                        </span>
-                        <span className="fig text-label text-neutral-500">
-                          {formatCurrency(card.bank.amount)}
-                        </span>
-                        {(() => {
-                          // (PR5) The server's pair, when there is one, is
-                          // the only suggestion this row carries.
-                          const serverPlan = card.bank.suggestedPlan;
-                          const oneClick = oneClickByTxnId.get(
-                            card.bank.txn.id,
-                          );
-                          const canMatch = !!serverPlan || !!oneClick;
-                          return (
-                            <button
-                              type="button"
-                              className={btnLink}
-                              disabled={!canMatch}
-                              onClick={() => {
-                                if (serverPlan) {
-                                  answerSuggestion(serverPlan, "matched");
-                                } else if (oneClick) {
-                                  matchInboxToPlan(
-                                    card.bank.txn.id,
-                                    oneClick.plan,
-                                  );
-                                }
-                              }}
-                              data-testid="pinned-inbox-collapsed-match"
-                              title={
-                                canMatch
-                                  ? "Match to the suggested plan row"
-                                  : "Expand to match this row"
-                              }
-                            >
-                              Match
-                            </button>
-                          );
-                        })()}
-                      </div>
-                    ) : (
-                    <div key={card.id} className="space-y-1">
-                      <div className="flex items-stretch gap-2">
-                        <div className="flex items-start pt-3 pl-1">
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleBankSelected(txnId)}
-                            aria-label={
-                              isSelected
-                                ? `Unselect ${card.bank.txn.description}`
-                                : `Select ${card.bank.txn.description}`
-                            }
-                            data-testid={`select-bank-${txnId}`}
-                          />
-                        </div>
-                        <div className="flex-1">
-                          <InboxCardView
-                            card={card}
-                            categoryName={
-                              card.bank.txn.categoryId
-                                ? categoryById.get(card.bank.txn.categoryId) ??
-                                  null
-                                : null
-                            }
-                            onUnplanned={() =>
-                              onMarkUnplannedTxn(card.bank.txn.id)
-                            }
-                            onMatchPick={(p) =>
-                              matchInboxToPlan(card.bank.txn.id, p)
-                            }
-                            onAddAsBill={() => openAddAsBill(card)}
-                            onHoverChange={(hovered) =>
-                              setHoveredCardId((cur) =>
-                                hovered ? card.id : cur === card.id ? null : cur,
-                              )
-                            }
-                            planRows={
-                              sortedPlansByCard.get(card.bank.txn.id) ??
-                              planRows.filter(
-                                (r) =>
-                                  r.status === "pending_plan" ||
-                                  r.status === "future",
-                              )
-                            }
-                            oneClickSuggestion={
-                              oneClickByTxnId.get(card.bank.txn.id)?.plan ??
-                              null
-                            }
-                            serverSuggested={!!card.bank.suggestedPlan}
-                          />
-                          {card.bank.suggestedPlan ? (
-                            <ProbablyPaidStrip
-                              plan={card.bank.suggestedPlan}
-                              txnId={card.bank.txn.id}
-                              disabled={upsertResolution.isPending}
-                              onAnswer={(answer) =>
-                                answerSuggestion(
-                                  card.bank.suggestedPlan!,
-                                  answer,
-                                )
-                              }
-                            />
-                          ) : (
-                            <SuggestionStrip
-                              suggestions={sugs}
-                              txnId={card.bank.txn.id}
-                              onPick={(p) =>
-                                matchInboxToPlan(card.bank.txn.id, p)
-                              }
-                            />
-                          )}
-                        </div>
-                        {/* The single flow, in reverse. Send-to-Forecast puts a
-                            Chase row straight into Review; this puts it back.
-                            There is no gate in either direction. A row that has
-                            already happened is cash either way, so for it this
-                            records "not a planned payment" instead. */}
-                        <button
-                          type="button"
-                          className="press grid h-7 w-7 shrink-0 place-items-center self-start rounded-control text-neutral-500 hover:bg-neutral-50 hover:text-brand-navy"
-                          onClick={() =>
-                            onRemoveFromForecast(card.bank.txn.id)
-                          }
-                          title={
-                            card.bank.txn.occurredOn <= todayIso
-                              ? "Not a planned payment"
-                              : "Un-send back to Bank list"
-                          }
-                          aria-label={
-                            card.bank.txn.occurredOn <= todayIso
-                              ? "Not a planned payment"
-                              : "Un-send back to Bank list"
-                          }
-                        >
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
 
             {(() => {
               const plannedCard = (
@@ -3076,9 +1843,9 @@ export default function ForecastPage({
                         items={plannedItems}
                         payoffsByItem={payoffsByItem}
                         hookPayoffs={hookPayoffs}
-                        bestSuggestionPlanKey={bestSuggestionPlanKey}
+                        bestSuggestionPlanKey={null}
                         highlightedPlanKey={highlightedPlanKey}
-                        activeDragId={activeDragId}
+                        activeDragId={null}
                         onSelectPlan={onSelectPlan}
                         onMoveStart={onMoveStart}
                         onMarkMissed={onMarkMissed}
@@ -3287,23 +2054,6 @@ export default function ForecastPage({
               );
             })()}
 
-            <DragOverlay>
-              {activeCard && (
-                <InboxCardView
-                  card={activeCard}
-                  categoryName={
-                    activeCard.bank.txn.categoryId
-                      ? categoryById.get(activeCard.bank.txn.categoryId) ?? null
-                      : null
-                  }
-                  onUnplanned={() => undefined}
-                  onMatchPick={() => undefined}
-                  planRows={[]}
-                  isOverlay
-                />
-              )}
-            </DragOverlay>
-      </DndContext>
 </>
   );
 
@@ -3494,243 +2244,14 @@ export default function ForecastPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={moveTarget !== null}
-        onOpenChange={(o) => {
-          if (!o) {
-            setMoveTarget(null);
-            setMoveDateDraft("");
-            setMoveError(null);
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Move occurrence to another day</DialogTitle>
-          </DialogHeader>
-          {moveTarget && (
-            <div className="space-y-4">
-              <div className="text-body text-neutral-500">
-                <div className="truncate font-medium text-neutral-700">
-                  {moveTarget.label || "—"}
-                </div>
-                <div>
-                  Planned for {formatDate(moveTarget.date)} ·{" "}
-                  <span
-                    className={`fig ${
-                      moveTarget.amount < 0 ? "text-foreground" : "text-brand-navy"
-                    }`}
-                  >
-                    {formatCurrency(moveTarget.amount)}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="move-date">New date</Label>
-                <Input
-                  id="move-date"
-                  type="date"
-                  value={moveDateDraft}
-                  min={(() => {
-                    const t = new Date();
-                    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-                  })()}
-                  max={(() => {
-                    const t = new Date();
-                    t.setDate(t.getDate() + 30);
-                    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-                  })()}
-                  onChange={(e) => {
-                    setMoveDateDraft(e.target.value);
-                    setMoveError(null);
-                  }}
-                  data-testid="input-move-date"
-                />
-                <p className="mt-1 text-micro text-neutral-500">
-                  Any day in the next 30. Overrides this occurrence only.
-                </p>
-                {moveError && (
-                  <p
-                    className="mt-1 text-micro text-bad"
-                    data-testid="move-error"
-                  >
-                    {moveError}
-                  </p>
-                )}
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setMoveTarget(null);
-                    setMoveDateDraft("");
-                    setMoveError(null);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={onMoveSave}
-                  disabled={upsertResolution.isPending}
-                  data-testid="button-save-move"
-                >
-                  Move occurrence
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <MoveOccurrenceDialog
+        target={moveTarget}
+        initialDate={moveInitial}
+        pending={upsertResolution.isPending}
+        onClose={() => setMoveTarget(null)}
+        onSave={onMoveSave}
+      />
 
-      <Dialog
-        open={addBillSeed !== null}
-        onOpenChange={(o) => {
-          if (!o) setAddBillSeed(null);
-        }}
-      >
-        <DialogContent
-          className="sm:max-w-md"
-          data-testid="dialog-add-as-bill"
-        >
-          <DialogHeader>
-            <DialogTitle>Add as recurring bill</DialogTitle>
-          </DialogHeader>
-          {addBillSeed && (
-            <div className="space-y-3">
-              <div>
-                <Label className="text-xs">Name</Label>
-                <Input
-                  value={addBillSeed.name}
-                  onChange={(e) =>
-                    setAddBillSeed({ ...addBillSeed, name: e.target.value })
-                  }
-                  data-testid="input-add-bill-name"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">Amount</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={addBillSeed.amount}
-                    onChange={(e) =>
-                      setAddBillSeed({ ...addBillSeed, amount: e.target.value })
-                    }
-                    data-testid="input-add-bill-amount"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs">Type</Label>
-                  <Select
-                    value={addBillSeed.kind}
-                    onValueChange={(v) =>
-                      setAddBillSeed({
-                        ...addBillSeed,
-                        kind: v as "bill" | "income",
-                      })
-                    }
-                  >
-                    <SelectTrigger data-testid="select-add-bill-kind">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="bill">Bill (expense)</SelectItem>
-                      <SelectItem value="income">Income</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">Frequency</Label>
-                  <Select
-                    value={addBillSeed.frequency}
-                    onValueChange={(v) =>
-                      setAddBillSeed({
-                        ...addBillSeed,
-                        frequency: v as AddBillSeed["frequency"],
-                      })
-                    }
-                  >
-                    <SelectTrigger data-testid="select-add-bill-frequency">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="semimonthly">Semi-monthly</SelectItem>
-                      <SelectItem value="biweekly">Biweekly</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="onetime">One-time</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                {(addBillSeed.frequency === "monthly" ||
-                  addBillSeed.frequency === "semimonthly") && (
-                  <div>
-                    <Label className="text-xs">Day of month</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      max="31"
-                      value={addBillSeed.dayOfMonth}
-                      onChange={(e) =>
-                        setAddBillSeed({
-                          ...addBillSeed,
-                          dayOfMonth: e.target.value,
-                        })
-                      }
-                      data-testid="input-add-bill-day"
-                    />
-                  </div>
-                )}
-                {(addBillSeed.frequency === "biweekly" ||
-                  addBillSeed.frequency === "weekly" ||
-                  addBillSeed.frequency === "onetime") && (
-                  <div>
-                    <Label className="text-xs">
-                      {addBillSeed.frequency === "onetime"
-                        ? "Date"
-                        : "Anchor date"}
-                    </Label>
-                    <Input
-                      type="date"
-                      value={addBillSeed.anchorDate}
-                      onChange={(e) =>
-                        setAddBillSeed({
-                          ...addBillSeed,
-                          anchorDate: e.target.value,
-                        })
-                      }
-                      data-testid="input-add-bill-anchor"
-                    />
-                  </div>
-                )}
-              </div>
-              <p className="text-micro text-neutral-500">
-                Appears in Planned items, ready to match this transaction to.
-              </p>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setAddBillSeed(null)}
-              disabled={createRecurring.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={submitAddAsBill}
-              disabled={createRecurring.isPending}
-              data-testid="button-add-bill-save"
-            >
-              {createRecurring.isPending ? "Adding…" : "Add"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 </>
   );
 
@@ -3754,7 +2275,6 @@ export default function ForecastPage({
         setSelectedDate={setSelectedDate}
         title={forecastTitle(mode)}
         readable={readable}
-        embedded={embedded}
       />
     ));
 

@@ -1,5 +1,7 @@
 import { clsx, type ClassValue } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
+import { fmtMoney } from "@/lib/money"
+import { dateWords, stampDate } from "@/lib/dates"
 
 /**
  * ⚠️⚠️ tailwind-merge MUST BE TAUGHT THE DESIGN TOKENS, AND THE FAILURE IS SILENT.
@@ -34,10 +36,7 @@ export function formatCurrency(amount: string | number | undefined | null) {
   if (amount === undefined || amount === null) return "$0.00";
   const num = typeof amount === "string" ? parseFloat(amount) : amount;
   if (isNaN(num)) return "$0.00";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(num);
+  return fmtMoney(num);
 }
 
 // Returns the Tailwind class for positive / negative / zero money values,
@@ -98,15 +97,9 @@ export function formatDate(dateStr: string | undefined | null) {
     // Date-only strings (YYYY-MM-DD) parse as UTC midnight but format in the
     // local zone, which shifts them a day early anywhere west of UTC — build
     // them as local dates instead.
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-    const date = m
-      ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-      : new Date(dateStr);
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    }).format(date);
+    // ⭐ ONE FORM: "Dec 17" (the year only when it is not this one) — `lib/dates`.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateWords(dateStr) || dateStr;
+    return stampDate(dateStr) || dateStr;
   } catch (e) {
     return dateStr;
   }

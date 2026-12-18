@@ -45,6 +45,7 @@ import {
   isSyntheticPlaidItem,
 } from "@/components/plaid-reconnect-button";
 import { householdMonthStartOf } from "@/lib/householdDay";
+import { shortDate } from "@/lib/dates";
 
 export const PLAID_LINK_TOKEN_STORAGE_KEY = "h2:plaid:link_token";
 export const PLAID_RETURN_TO_STORAGE_KEY = "h2:plaid:return_to";
@@ -774,14 +775,7 @@ export function PlaidLinkButton({
 // (#403) "YYYY-MM-DD" → "May 5". Uses UTC parts to stay timezone-stable
 // so the displayed range matches what landed in occurred_on.
 function formatYmdShort(ymd: string): string {
-  const [y, m, d] = ymd.split("-").map((s) => Number(s));
-  if (!y || !m || !d) return ymd;
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return dt.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return shortDate(ymd) || ymd;
 }
 
 export function formatImportedDateRange(min: string, max: string): string {

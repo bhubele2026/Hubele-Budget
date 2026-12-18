@@ -21,7 +21,7 @@ import { resetDataAsOf } from "@/lib/dataAsOf";
 
 vi.mock("recharts", () => import("@/test-recharts-stub"));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0 }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0, useReviewInboxSplit: () => { const v = (0) as number | null; return v == null ? null : { card: v, other: v }; }}));
 vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
   useBulkRecategorizePrompt: () => ({ offerBulkRecategorize: vi.fn(), previewDialog: null }),
 }));
@@ -117,13 +117,13 @@ describe("(Task 6) the forecast low point at 90 days — detail KPI = the Foreca
     serve(LOW);
     at("/forecast?horizon=90", <ForecastPage />);
     const kpi = await screen.findByTestId("kpi-lowest-point", undefined, { timeout: 3000 });
-    expect(kpi.textContent).toContain("-$40.00");
+    expect(kpi.textContent).toContain("−$40.00");
     expect(kpi.textContent).toContain("Below zero on Oct 22");
     cleanup(); qc.clear();
 
     // (Stage 7) The Forecast screen's big number is the same low point in whole dollars, with its day.
     at("/forecast?horizon=90", <ForecastPage screen />);
-    await waitFor(() => expect(screen.getByTestId("forecast-lowest").textContent).toContain("-$40"));
+    await waitFor(() => expect(screen.getByTestId("forecast-lowest").textContent).toContain("−$40"));
     expect(screen.getByTestId("forecast-lowest").textContent).toContain("Oct 22");
   });
 });

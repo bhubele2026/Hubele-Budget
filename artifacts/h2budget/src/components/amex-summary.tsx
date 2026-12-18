@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { figLabel } from "@/ui";
 import { householdDayOfAt } from "@/lib/householdDay";
 import { amexPlanLine, type AmexFigure } from "@/lib/amexSummaryView";
+import { shortDate } from "@/lib/dates";
 
 /**
  * ⭐ (W4 → P1) THE AMEX PAGE'S ONE SUMMARY, titled by its period. What is owed,
@@ -26,7 +27,7 @@ const LINK = "font-medium text-brand-navy underline";
 export function asOfWords(asOf: string | null): string | null {
   if (!asOf) return null;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? asOf : householdDayOfAt(asOf);
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  return shortDate(day);
 }
 
 function countWord(n: number) {

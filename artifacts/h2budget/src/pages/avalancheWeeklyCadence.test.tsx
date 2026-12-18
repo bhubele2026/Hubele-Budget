@@ -87,6 +87,7 @@ vi.mock("@workspace/api-client-react", () => {
     useCreateDebtPayment: () => mutation,
     useListCategories: () => ({ data: [] }),
     useGetSettings: () => ({ data: undefined }),
+    useListPlaidItems: () => ({ data: undefined }),
     useGetForecastAvalancheSchedule: () => {
       cad.schedule += 1;
       return { data: undefined, isLoading: false };

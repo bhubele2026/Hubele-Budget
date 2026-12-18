@@ -1,6 +1,7 @@
 import type { AmexSummary, AmexSummaryCard } from "@workspace/api-client-react";
 import { moneyFace } from "@/components/data-state";
 import { payWordShort } from "@/components/amex-pay-mode";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ (Q3) "ALL CARDS" SHOWS EACH CARD'S BALANCE — never one combined running
@@ -76,7 +77,7 @@ export function AmexCardBalances({
           <ul className="m-0 list-none divide-y divide-brand-line p-0">
             {cards.map((c) => {
               const mask = masks?.get(c.accountId) || c.mask || "";
-              const label = mask ? `${c.name} ••${mask}` : c.name;
+              const label = nameWithMask(c.name, mask);
               const word = payWord(c);
               const owed = moneyFace(c.owed);
               const bought = moneyFace(c.purchases?.amount);

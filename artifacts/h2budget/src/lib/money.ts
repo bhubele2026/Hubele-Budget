@@ -40,19 +40,32 @@ export function wholeDollars(amount: number): number {
   return amount < 0 && dollars !== 0 ? -dollars : dollars;
 }
 
+/** The one minus: U+2212, never an ASCII hyphen. */
+export const MINUS = "\u2212";
+
 /**
  * "$1,234.50" (or "$1,235" with `whole`) — or "—" when there is no amount.
- * Accepts the API's money strings. Never prints a negative zero.
+ * Accepts the API's money strings. Money out prints a true minus ("−$20.00");
+ * `signed` puts "+" on money in only ("+$20.00"). A figure that shows as zero
+ * prints no sign at all (never "−$0.00", never "+$0.00").
+ *
+ * ⭐ THE ONE MONEY FORMATTER. `cents` / `whole` (ui.tsx), `formatCurrency`,
+ * `formatDisplayAmount`, `MoneyText` and every page helper call this, so a sign
+ * is written one way everywhere. Display only: money typed into an input and
+ * money sent to the API never go through it (a true minus must never reach a
+ * number parser).
  */
 export function fmtMoney(
   amount: string | number | null | undefined,
-  opts: { whole?: boolean } = {},
+  opts: { whole?: boolean; signed?: boolean } = {},
 ): string {
   const n = toAmount(amount);
   if (n == null) return MISSING;
-  if (opts.whole) return USD_WHOLE.format(wholeDollars(n));
-  const shown = USD.format(n);
-  return shown === "-$0.00" ? "$0.00" : shown;
+  const shown = opts.whole ? USD_WHOLE.format(Math.abs(wholeDollars(n))) : USD.format(Math.abs(n));
+  const zero = opts.whole ? wholeDollars(n) === 0 : shown === "$0.00";
+  if (zero) return shown;
+  if (n < 0) return `${MINUS}${shown}`;
+  return opts.signed ? `+${shown}` : shown;
 }
 
 /** The exact value a figure stands for, to the cent ("1234.56"), for `<data value>`. */

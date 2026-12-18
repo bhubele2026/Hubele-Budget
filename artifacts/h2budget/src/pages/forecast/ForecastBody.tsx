@@ -13,12 +13,12 @@ import { ChartPanel, useChartModel } from "../next/forecast/ChartPanel";
 import { DayPanel } from "../next/forecast/DayPanel";
 import { NextDaysPanel } from "../next/forecast/NextDaysPanel";
 import type { KindedEvent } from "@/lib/forecastEventKinds";
-import { householdToday } from "@/lib/householdDay";
 import type { ForecastNextCtx } from "../next/forecast/types";
 import { lowPointView } from "@/lib/lowPoint";
 import { CheckingBalanceFull } from "@/components/checking-balance-note";
 import { scrollBehavior } from "@/lib/reducedMotion";
 import { shortDate } from "@/lib/dates";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ THE FORECAST SCREEN (C13) — `/forecast`, `/review` and `/next/forecast`
@@ -56,12 +56,11 @@ import { shortDate } from "@/lib/dates";
 export type RegisterTab = "register" | "plan";
 
 export const TAB_OF_MODE: Record<ForecastNextCtx["mode"], RegisterTab> = {
-  review: "register",
   overall: "plan",
 };
 
 const TABS: Array<{ id: RegisterTab; label: string; href: string }> = [
-  { id: "register", label: "Register & review", href: "/review" },
+  { id: "register", label: "Register & review", href: "/banking" },
   { id: "plan", label: "Month & bank", href: "/forecast" },
 ];
 
@@ -210,7 +209,7 @@ function SummaryStrip({ ctx, onSeeDay }: { ctx: ForecastNextCtx; onSeeDay: (date
   const low = lowPointView(
     proj ? { lowPoint: proj.lowestProjected, lowPointDate: proj.lowestDate, status: proj.status, cashBuffer: proj.cashBuffer } : null,
   );
-  const account = `${ctx.bankAccountName}${ctx.bankAccountMask ? ` ••${ctx.bankAccountMask}` : ""}`;
+  const account = nameWithMask(ctx.bankAccountName, ctx.bankAccountMask);
   return (
     <Panel title="Where the money lands" span={8} variant="static" data-testid="forecast-kpis">
       <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3">
@@ -307,19 +306,9 @@ function AnswerLine({ ctx, kinded, onSeeDay }: { ctx: ForecastNextCtx; kinded: K
   const ended = proj && proj.status !== "no_data";
   // The next payday on the curve: the first day from today with money in from a planned income; its amount is
   // that day's planned income (the day panel's "Money in" before bank rows).
-  const today = householdToday();
-  let payDate: string | null = null;
-  let payAmount = 0;
-  if (projReady) {
-    for (const e of kinded) {
-      if (e.kind !== "payday" || e.date < today) continue;
-      if (payDate == null || e.date < payDate) {
-        payDate = e.date;
-        payAmount = 0;
-      }
-      if (e.date === payDate) payAmount += e.amount;
-    }
-  }
+  // The cash signal's own answer (one payday rule; one-time deposits never count), with that paycheck's own amount.
+  const payDate: string | null = projReady && proj?.payday ? proj.payday.date : null;
+  const payAmount = projReady && proj?.payday ? Number(proj.payday.amount) : 0;
   const label = "text-label text-neutral-600";
   const fig = "fig text-title font-medium sm:text-display";
   const item = "flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:border-l sm:border-brand-line sm:pl-5 sm:first:border-l-0 sm:first:pl-0";
@@ -419,7 +408,6 @@ export function ForecastBody({
   setSelectedDate,
   title,
   readable = false,
-  embedded = false,
 }: {
   ctx: ForecastNextCtx;
   tab: RegisterTab;
@@ -435,8 +423,6 @@ export function ForecastBody({
    * as it was — `/review` and `/next/forecast` keep it.
    */
   readable?: boolean;
-  /** (Stage 3) Inside Reconcile's "Planned items": no page title, no Bills / Settings links, and a head that does not stick. */
-  embedded?: boolean;
 }) {
   const { kinded, bank, markers, incomeByDate, dayTotals } = useChartModel(ctx);
   // (Every click glides) The register's view tabs: the selection pill travels.
@@ -518,23 +504,21 @@ export function ForecastBody({
     <div style={stickyTop} data-testid="forecast-screen">
       <div
         ref={headRef}
-        className={embedded ? "space-y-2 border-b border-brand-line pb-2" : "page-sticky-head z-30 space-y-2 border-b border-brand-line bg-background pt-2 pb-2 md:sticky md:top-0 md:pt-3"}
+        className="page-sticky-head z-30 space-y-2 border-b border-brand-line bg-background pt-2 pb-2 md:sticky md:top-0 md:pt-3"
         data-testid="forecast-sticky-head"
       >
-        {embedded ? null : (
-          <div className="flex flex-wrap items-center gap-2">
-            {/* ⭐ The head just names the screen; the register says the rest. */}
-            <h1 className="text-display font-medium text-foreground">{title}</h1>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Link href="/bills" data-testid="link-manage-bills" className={btnLink}>
-                Bills
-              </Link>
-              <button type="button" onClick={ctx.openSettings} className={btnLink} data-testid="button-forecast-settings">
-                <SettingsIcon className="h-3 w-3" aria-hidden="true" /> Settings
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* ⭐ The head just names the screen; the register says the rest. */}
+          <h1 className="text-display font-medium text-foreground">{title}</h1>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Link href="/bills" data-testid="link-manage-bills" className={btnLink}>
+              Bills
+            </Link>
+            <button type="button" onClick={ctx.openSettings} className={btnLink} data-testid="button-forecast-settings">
+              <SettingsIcon className="h-3 w-3" aria-hidden="true" /> Settings
+            </button>
           </div>
-        )}
+        </div>
         <div data-testid="forecast-controls">{ctx.horizonControls}</div>
       </div>
 
@@ -700,7 +684,7 @@ export function ForecastBody({
   );
 }
 
-/** The route's view of the page: its mode decides the register view. */
-export function forecastTitle(mode: ForecastNextCtx["mode"]): string {
-  return mode === "review" ? "Review" : "Forecast";
+/** The page's title (it has one mode now: the Review page is Reconcile's Planned items list). */
+export function forecastTitle(_mode: ForecastNextCtx["mode"]): string {
+  return "Forecast";
 }

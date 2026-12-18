@@ -1,4 +1,5 @@
 import { addDaysISO, monthBounds, weekBounds } from "@/lib/householdDay";
+import { shortDate } from "@/lib/dates";
 
 /**
  * (W3) The date range of the Banking review: three presets, all on the household
@@ -15,7 +16,6 @@ export const PRESETS: Array<{ key: Preset; label: string }> = [
 ];
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const isDay = (raw: string | null | undefined): raw is string =>
   !!raw && ISO.test(raw) && !Number.isNaN(Date.parse(`${raw}T00:00:00Z`));
@@ -48,7 +48,7 @@ export function presetOf(range: { from: string; to: string }, today: string): Pr
   return null;
 }
 
-const day = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+const day = (iso: string) => shortDate(iso);
 
 /** "Oct 1 – Oct 14"; the year is added when the range is not in the current year. */
 export function rangeWords(range: { from: string; to: string }, today: string): string {

@@ -26,6 +26,8 @@ export interface CashSignalDayItem {
     originalDate?: string;
     /** @nullable */
     assumption?: string | null;
+    /** Present (true) on income from a one-time plan; money in, never a paycheck. */
+    oneTime?: boolean;
     txnId?: string;
     matched?: boolean;
 }

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { markPairedClaims } from "./pairedClaimCash";
 import { withoutStoredTags } from "./retiredTags";
 import { dataAsOfOf, type DataAsOf } from "./dataAsOf";
 import {
@@ -587,7 +588,7 @@ export async function loadRegister(scope: LedgerScope): Promise<Register> {
     .orderBy(asc(t.occurredOn), sql`${t.occurredAt} asc nulls first`, asc(t.id));
 
   // The fields `toCashRow` (lib/ledgerCashRows.ts) maps, read from the columns selected above.
-  const cashRows: CashRow[] = rows.map((r) => ({
+  const cashRowsRaw: CashRow[] = rows.map((r) => ({
     id: r.id,
     occurredOn: r.occurredOn,
     amount: Number(r.amount) || 0,
@@ -605,7 +606,9 @@ export async function loadRegister(scope: LedgerScope): Promise<Register> {
     pfcPrimary: r.pfcPrimary,
     pfcDetailed: r.pfcDetailed,
   }));
+  // (F1 review fix 1) A claim paired with its bank row at read time, not yet linked, counts 0 like a confirmed one.
   const today = scope.anchor.today;
+  const cashRows = await markPairedClaims(scope.householdId, cashRowsRaw, { accountExternalId: scope.accountExternalId, todayISO: today });
   // The snapshot the bank balance rolls from (null without one). Read before the
   // runs below: (F6 round 5) their reversal pairing prefers the charges it does
   // not hold, as the anchored rule does (`pairingAnchor`).

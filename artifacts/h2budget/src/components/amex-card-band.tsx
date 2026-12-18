@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { scoped, amexSummaryMatches } from "@/lib/queryState";
 import { moneyFace } from "@/components/data-state";
 import { fieldLabel } from "@/ui";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 
 /** The period the Summary below reads; the band asks the server for the same one. */
 export interface BandPeriod {
@@ -224,7 +225,7 @@ export function AmexCardBand({
                     </span>
                     {mask ? (
                       <span className="shrink-0 fig normal-case tracking-normal text-neutral-500">
-                        ••{mask}
+                        {maskOf(mask)}
                       </span>
                     ) : null}
                   </span>
@@ -267,7 +268,7 @@ export function AmexCardBand({
                 {names[c.accountId] || BRAND_LABEL[tier] || c.name}
               </span>
               {mask ? (
-                <span className="shrink-0 fig normal-case tracking-normal text-neutral-500">••{mask}</span>
+                <span className="shrink-0 fig normal-case tracking-normal text-neutral-500">{maskOf(mask)}</span>
               ) : null}
             </span>
               }
@@ -313,5 +314,5 @@ export function useAmexCardName(
 export function useAmexCardTitle(selected: string, masks?: ReadonlyMap<string, string>): string | null {
   const n = useAmexCardName(selected, masks);
   if (!n) return null;
-  return `${n.name}${n.mask ? ` ••${n.mask}` : ""}`;
+  return nameWithMask(n.name, n.mask);
 }

@@ -237,39 +237,6 @@ const CASH_SIGNAL = {
   ],
 };
 
-// ---------------------------------------------------------------------------
-// Freed-cash fixture (test c). One debt with a $100 balance, 0% APR and a
-// $100 minimum pays off in month 1 of the avalanche simulation (which
-// starts on the first of the frozen current month = 2026-05-01). A linked
-// recurring bill named "Visa" (amount 100) frees up, so the page should
-// interleave a Cash Freed banner for that debt into the planned-items list.
-// ---------------------------------------------------------------------------
-
-const DEBT = {
-  id: "debt-visa",
-  name: "Visa",
-  apr: "0",
-  balance: "100",
-  minPayment: "100",
-  status: "active",
-};
-
-const RECURRING_VISA = {
-  id: "rec-visa",
-  name: "Visa",
-  amount: "100",
-  kind: "bill",
-  active: "true",
-  debtId: "debt-visa",
-};
-
-// A May plan row so the planned-items list has a row in the payoff month —
-// the banner is interleaved at that month's boundary.
-const FORECAST_WITH_DEBT = {
-  ...FORECAST_BASE,
-  events: [{ itemId: "rec-visa", date: RENT_DATE, label: "Visa", amount: -100 }],
-};
-
 let forecastData: typeof FORECAST_BASE = FORECAST_BASE;
 let cashSignal: typeof CASH_SIGNAL = CASH_SIGNAL;
 let debtsData: unknown[] = [];
@@ -329,7 +296,7 @@ vi.mock("@/hooks/useSpine", () => ({
 
 import ForecastPage from "./forecast";
 
-function renderPage(props?: { mode?: "review" | "overall" }) {
+function renderPage(props?: { mode?: "overall" }) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
@@ -405,33 +372,7 @@ describe("Forecast accuracy — 90-day projection reflects bills + income (a)", 
 });
 
 describe("Forecast accuracy — a bill is event-based, full amount in its due week (b)", () => {
-  it("rent's full $1,500 lands on its due date as a big-bill marker", () => {
-    // The full tooltip and the always-on markers are the /review chart's; /forecast is checked below.
-    renderPage({ mode: "review" });
 
-    // The big-bill marker exists exactly on the rent due date.
-    expect(screen.getByTestId(`big-bill-marker-${RENT_DATE}`)).toBeTruthy();
-
-    // The chart tooltip for that same day surfaces the rent bill with its
-    // FULL amount (event-based: the whole bill lands on its due day, not
-    // smeared across the month).
-    const rentBill = screen.getByTestId(`tooltip-bill-${RENT_DATE}-rent`);
-    expect(rentBill.textContent).toContain("Rent");
-    expect(rentBill.textContent).toContain("$1,500.00");
-  });
-
-  it("a smaller bill still posts its full amount on its own due date", () => {
-    renderPage({ mode: "review" });
-
-    // The $200 Visa min is under the big-bill threshold so it gets NO
-    // marker, but it still appears (full amount) in its due-day tooltip —
-    // confirming each bill is an independent dated event.
-    expect(screen.queryByTestId(`big-bill-marker-${CARD_DATE}`)).toBeNull();
-
-    const cardBill = screen.getByTestId(`tooltip-bill-${CARD_DATE}-card-min`);
-    expect(cardBill.textContent).toContain("Visa Card");
-    expect(cardBill.textContent).toContain("$200.00");
-  });
 
   it("(Readable forecast) /forecast: the same full amounts, in the calm tooltip's Out and behind 'Show bills'", () => {
     renderPage();
@@ -443,34 +384,6 @@ describe("Forecast accuracy — a bill is event-based, full amount in its due we
     fireEvent.click(screen.getByTestId("chart-show-bills"));
     expect(screen.getByTestId(`big-bill-marker-${RENT_DATE}`)).toBeTruthy();
     expect(screen.queryByTestId(`big-bill-marker-${CARD_DATE}`)).toBeNull();
-  });
-});
-
-describe("Forecast accuracy — freed cash appears when a debt is paid off (c)", () => {
-  it("renders a Cash Freed banner for the freed minimum after payoff", () => {
-    forecastData = FORECAST_WITH_DEBT;
-    debtsData = [DEBT];
-    recurringData = [RECURRING_VISA];
-
-    // The banner is interleaved into the planned-items list, which only
-    // renders in review mode.
-    renderPage({ mode: "review" });
-
-    const banner = screen.getByTestId("cash-freed-debt-visa");
-    expect(banner).toBeTruthy();
-    // $100 minimum frees up once the Visa debt is gone.
-    expect(banner.textContent).toContain("Visa is gone");
-    expect(banner.textContent).toContain("$100.00");
-  });
-
-  it("shows no Cash Freed banner when there are no debts", () => {
-    forecastData = FORECAST_WITH_DEBT;
-    debtsData = [];
-    recurringData = [RECURRING_VISA];
-
-    renderPage({ mode: "review" });
-
-    expect(screen.queryByTestId("cash-freed-debt-visa")).toBeNull();
   });
 });
 
@@ -733,3 +646,8 @@ describe("Forecast — the error banner says load or refresh, truthfully", () =>
     expect(screen.getByRole("button", { name: "Retry forecast" })).toBeTruthy();
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

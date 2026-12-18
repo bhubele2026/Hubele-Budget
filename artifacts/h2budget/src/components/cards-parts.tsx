@@ -7,6 +7,7 @@ import { useGrow } from "@/lib/useGrow";
 import { Chip, GrowFill, useHero, whole } from "@/ui";
 import { fmtPct } from "@/lib/avalanche";
 import type { DayBar } from "@/lib/cardsPeriod";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * (Stage 4) The Cards page's pieces: one card's line in "Owed", the by-day bars, the balance history that opens under a
@@ -19,7 +20,7 @@ const ACTION =
 
 /** The card's name ••last4, as its tab and the summary word it. */
 export function cardLabelOf(c: Pick<AmexSummaryCard, "name" | "mask">): string {
-  return c.mask ? `${c.name} ••${c.mask}` : c.name;
+  return nameWithMask(c.name, c.mask);
 }
 
 /** One card in the Owed card: name, balance (click for its history), bar, then the chips. A missing figure stays blank. */

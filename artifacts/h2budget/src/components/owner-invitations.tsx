@@ -16,6 +16,7 @@ import * as z from "zod";
 import { Card, Chip } from "@/ui";
 import { useToast } from "@/hooks/use-toast";
 import { btnLink, btnLinkDanger, btnSecondary, input, table, td, th } from "@/ui";
+import { stampDate } from "@/lib/dates";
 
 const inviteSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -26,7 +27,7 @@ type InviteFormValues = z.infer<typeof inviteSchema>;
 function formatDate(epoch: number | null | undefined): string {
   if (!epoch) return "—";
   try {
-    return new Date(epoch).toLocaleDateString();
+    return stampDate(epoch) || "—";
   } catch {
     return "—";
   }

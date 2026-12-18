@@ -49,13 +49,6 @@ export function cardsPeriodLabel(mode: RangeMode, p: CardsPeriod): string {
   return a.m === b.m ? `${MONTHS[a.m]} ${a.d} – ${b.d}` : `${MONTHS[a.m]} ${a.d} – ${MONTHS[b.m]} ${b.d}`;
 }
 
-/** "Thu Dec 17" and "Dec 17", from a YYYY-MM-DD, never moved by the browser's time zone. */
-export function dayWords(iso: string): { long: string; short: string } {
-  const { y, m, d } = parts(iso);
-  const wk = new Date(Date.UTC(y, m, d)).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
-  return { long: `${wk} ${MONTHS[m]} ${d}`, short: `${MONTHS[m]} ${d}` };
-}
-
 export interface DayBar {
   key: string;
   label: string;

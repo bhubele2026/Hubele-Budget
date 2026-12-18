@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { needsYouWords } from "@/lib/needsYouWords";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { Chip, ChoiceChips, input } from "@/ui";
@@ -68,7 +69,7 @@ export function RegisterToolbar({
       <div className="ml-auto flex flex-wrap items-center gap-3">
         {needsYou != null && needsYou > 0 ? (
           <Link href="/banking#needs-you" className="press" data-testid="register-needs-you">
-            <Chip tone="bad">{needsYou} need you</Chip>
+            <Chip tone="bad">{needsYouWords(needsYou)}</Chip>
           </Link>
         ) : null}
         <span className="fig text-micro text-secondary-ink" data-testid="register-rows">{rows}</span>

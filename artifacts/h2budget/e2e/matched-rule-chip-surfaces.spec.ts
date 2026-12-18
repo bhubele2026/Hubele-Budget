@@ -258,15 +258,11 @@ test.describe("MatchedRuleChip on extra transaction-list surfaces (#208)", () =>
     const triggerRow = page.getByTestId(`row-tx-${triggerB.id}`);
     await expect(triggerRow).toBeVisible({ timeout: 15_000 });
     // The row's CategoryPicker; the server's own auto-relearn repoints ruleB.
-    await triggerRow.getByTestId("button-category-picker").click();
+    const categoryPick = triggerRow.getByTestId("button-category-picker");
     // (2026-11-12) No "Remember" switch any more: the server learns from every hand pick
-    // (it always ignored `rememberPattern`), and the picker says so.
-    await expect(page.getByTestId("note-remember-picker")).toContainText("Every pick teaches H2 this merchant");
-
-    const picker = page.getByPlaceholder(/^search/i);
-    await expect(picker).toBeVisible();
-    await picker.fill(reimbName);
-    await page.getByRole("option", { name: reimbName }).first().click();
+    // (it always ignored `rememberPattern`), and the picker says so in its title.
+    await expect(categoryPick).toHaveAttribute("title", /Every pick teaches H2 this merchant/);
+    await categoryPick.selectOption({ label: reimbName });
 
     // Toast offers the "Show matches" link → opens the preview Dialog.
     const showMatchesLink = page.getByTestId("link-show-rule-matches");

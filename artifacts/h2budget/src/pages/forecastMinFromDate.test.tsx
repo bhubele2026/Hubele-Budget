@@ -290,3 +290,8 @@ describe("Forecast — 'Forecast from' anchored at 2026-05-01 (#418)", () => {
     expect(after.value).toBe("2026-07-04");
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

@@ -917,6 +917,10 @@ export interface Spine {
   debt: SpineDebt;
   /** computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET /banking/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once) */
   reviewCount: number;
+  /** Of reviewCount, the charges on a card's own ledger (isCardLedgerRow). Cards shows this one. */
+  reviewCountCard: number;
+  /** reviewCount minus reviewCountCard. Register shows this one. */
+  reviewCountOther: number;
   bankConfidence: SpineBankConfidence;
   /** (SAVINGS) The money an active goal holds in checking; null when none */
   savings: SpineSavings | null;
@@ -5218,6 +5222,19 @@ day like the overdue sibling above.
   occurrenceDate?: string;
 };
 
+/**
+ * The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+own amount, not the day's total. Null when there is none.
+
+ */
+export type CashSignalPayday = null | {
+  date: string;
+  itemId: string;
+  label: string;
+  amount: string;
+};
+
 export type CashSignalHookAmountIgnoredItemCadence =
   (typeof CashSignalHookAmountIgnoredItemCadence)[keyof typeof CashSignalHookAmountIgnoredItemCadence];
 
@@ -5378,6 +5395,8 @@ export interface CashSignalDayItem {
   originalDate?: string;
   /** @nullable */
   assumption?: string | null;
+  /** Present (true) on income from a one-time plan; money in, never a paycheck. */
+  oneTime?: boolean;
   txnId?: string;
   matched?: boolean;
 }
@@ -5473,6 +5492,11 @@ before the first day); Σ positive amounts = `projectedIncome`;
 Σ the rest, negated = `projectedExpenses`.
  */
   dayItems?: CashSignalDayItem[];
+  /** The next paycheck, by the one payday rule (`selectPayday`): the earliest repeating income after today
+and within 45 days. One-time deposits (sold items, refunds) never count. `amount` is that paycheck's
+own amount, not the day's total. Null when there is none.
+ */
+  payday?: CashSignalPayday;
   /** (PR-B2, decision 7) The everyday hooks in force: the Weekly / Monthly
 Spend items whose occurrences the forecast replaces with the card
 payoff (the period's card charges plus what is left of the
@@ -7251,6 +7275,7 @@ export const ReviewProposalKind = {
   transfer: "transfer",
   bill_match: "bill_match",
   income_category: "income_category",
+  same_payment: "same_payment",
 } as const;
 
 /**
@@ -7324,6 +7349,7 @@ export const ReviewProposalActionCode = {
   file_as_transfer: "file_as_transfer",
   confirm_bill_match: "confirm_bill_match",
   file_under_income_category: "file_under_income_category",
+  link_same_payment: "link_same_payment",
 } as const;
 
 export type ReviewProposalTargetKind =
@@ -7542,6 +7568,7 @@ export const CorrectionProposalRefKind = {
   transfer: "transfer",
   bill_match: "bill_match",
   income_category: "income_category",
+  same_payment: "same_payment",
 } as const;
 
 export type CorrectionProposalRefAction =
@@ -7553,6 +7580,7 @@ export const CorrectionProposalRefAction = {
   file_as_transfer: "file_as_transfer",
   confirm_bill_match: "confirm_bill_match",
   file_under_income_category: "file_under_income_category",
+  link_same_payment: "link_same_payment",
 } as const;
 
 export interface CorrectionProposalRef {
@@ -7711,6 +7739,7 @@ export const AppliedCorrectionsItemsItemKind = {
   transfer: "transfer",
   bill_match: "bill_match",
   income_category: "income_category",
+  same_payment: "same_payment",
 } as const;
 
 export type AppliedCorrectionsItemsItem = {

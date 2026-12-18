@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { figLabel } from "@/ui";
 import { RollIf } from "@/lib/motion";
@@ -31,8 +32,7 @@ export function StatBlock(props: {
       </div>
       {d != null && Number.isFinite(d) && d !== 0 ? (
         <div className="fig text-micro text-neutral-600" data-testid="stat-delta">
-          {d > 0 ? "+" : "-"}
-          {formatCurrency(Math.abs(d))}
+          {fmtMoney(d, { signed: true })}
         </div>
       ) : null}
       {props.hint ? <div className="mt-0.5 text-micro text-neutral-500">{props.hint}</div> : null}

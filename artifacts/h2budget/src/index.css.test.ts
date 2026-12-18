@@ -386,11 +386,11 @@ describe("index.css — a picked-up surface still lifts (review #8)", () => {
     const v = raised!.value.replace(/\s+/g, " ");
     expect(v).toBe("var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--shadow-milled-lift)");
   });
-  it("the three drag sites use it", async () => {
+  it("the drag sites use it", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const root = CSS_PATH!.replace(/index\.css$/, "");
-    for (const f of ["pages/mapping-rules.tsx", "pages/forecast/InboxCardView.tsx", "pages/mapping-rules/SortableRuleRow.tsx"]) {
+    for (const f of ["pages/mapping-rules.tsx", "pages/mapping-rules/SortableRuleRow.tsx"]) {
       const src = readFileSync(resolve(root, f), "utf8");
       expect(src, f).toContain("surface-raised");
     }

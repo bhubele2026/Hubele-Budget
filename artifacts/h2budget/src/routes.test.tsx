@@ -66,7 +66,7 @@ vi.mock("@workspace/api-client-react", () => ({
   listCategories: vi.fn(),
   getListCategoriesQueryKey: () => ["/api/budget/categories"],
 }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => null }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => null, useReviewInboxSplit: () => { const v = (null) as number | null; return v == null ? null : { card: v, other: v }; }}));
 
 // Each lazy page is a stub that names itself (and, for the shared Forecast
 // page, the mode it was asked to render in).
@@ -249,6 +249,22 @@ describe("every old route still works, and lands where it should", () => {
       expect(within(screen.getByTestId("app-header")).queryByText(/^home$/i)).toBeNull();
     },
   );
+
+  it("a fresh open of /banking stays on Reconcile (owner, 2026-12-18: no redirect to Overview)", async () => {
+    // A typed, bookmarked or restored open: no referrer, a plain navigation. It used to be sent to /home.
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type: "navigate" }] as unknown as PerformanceEntryList);
+    open("/banking");
+    expect(await screen.findByTestId("page-command-center")).toBeTruthy();
+    expect(window.location.pathname).toBe("/banking");
+    expect(screen.queryByTestId("page-next-dashboard")).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it("nothing rewrites a bare /banking open any more (App.tsx holds no fresh-open redirect)", () => {
+    const source = readFileSync(join(import.meta.dirname, "App.tsx"), "utf8");
+    expect(source).not.toContain("landingRedirect");
+    expect(source).not.toContain("sendFreshBankingOpenHome");
+  });
 
   it("the mark and Overview both go to /home", async () => {
     open("/banking");

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useToast } from "@/hooks/use-toast";
 import { btn, btnSecondary, useHero } from "@/ui";
 import { planErrorWords } from "@/lib/planWords";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * (F4) "How this card is paid" — In full (weekly / monthly) or Paying down
@@ -169,7 +170,7 @@ export function CardPayMode({
   const [error, setError] = useState<string | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
-  const label = `${card.name}${card.mask ? ` ••${card.mask}` : ""}`;
+  const label = nameWithMask(card.name, card.mask);
 
   const close = () => {
     setPick(null);

@@ -1,3 +1,4 @@
+import "./requireLocal";
 import { expect, type Page } from "@playwright/test";
 import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import { createClerkClient } from "@clerk/backend";

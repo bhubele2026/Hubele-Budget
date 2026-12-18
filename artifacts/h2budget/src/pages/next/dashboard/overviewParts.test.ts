@@ -7,13 +7,17 @@ describe("bankMatches (Banking's `=` rule, over the spine's copy of its check)",
   it("a matching check matches", () => {
     expect(bankMatches({ status: "matches", difference: "0.00", bank: "10.00", h2: "10.00" }).state).toBe("matches");
   });
-  it("two figures that agree to the cent match unless the check says off_by", () => {
+  it("two equal figures match even when the stored check says off_by; the old check is history only", () => {
+    const r = bankMatches({ status: "off_by", difference: "20.00", checkedAt: "2030-01-01T10:00:00Z", bank: "100.00", h2: "100" });
+    expect(r.state).toBe("matches");
+    expect(r.difference).toBeNull();
+    expect(r.history).toEqual({ checkedAt: "2030-01-01T10:00:00Z", difference: 20 });
     expect(bankMatches({ status: "not_checked", difference: null, bank: "10.00", h2: "10" }).state).toBe("matches");
-    expect(bankMatches({ status: "off_by", difference: "0.00", bank: "10.00", h2: "10.00" }).state).not.toBe("matches");
   });
-  it("off by a difference says how much; known but unlike says differs; unknown says unknown", () => {
-    expect(bankMatches({ status: "off_by", difference: "35.00", bank: "90", h2: "125" })).toEqual({ state: "off", difference: 35 });
-    expect(bankMatches({ status: "not_checked", difference: null, bank: "90", h2: "125" }).state).toBe("differs");
+  it("unequal figures are off by their own difference, whatever the stored check says", () => {
+    expect(bankMatches({ status: "off_by", difference: "20.00", bank: "90", h2: "125" })).toMatchObject({ state: "off", difference: 35 });
+    expect(bankMatches({ status: "not_checked", difference: null, bank: "90", h2: "125" })).toMatchObject({ state: "off", difference: 35, history: null });
+    expect(bankMatches({ status: "matches", difference: null, bank: "90", h2: "125" })).toMatchObject({ state: "off", difference: 35 });
     expect(bankMatches({ status: "not_checked", difference: null, bank: null, h2: "125" }).state).toBe("unknown");
   });
 });
@@ -30,17 +34,10 @@ describe("the forecast line's helpers", () => {
     expect(t.length).toBeLessThanOrEqual(6);
     expect(niceTicks(-400, 900)[0]).toBeLessThanOrEqual(-400);
   });
-  it("the next payday is the soonest positive planned item on or after today (bank rows are not paydays)", () => {
-    const items = [
-      { date: "2030-01-09", amount: "1900.00" },
-      { date: "2030-01-12", amount: "-1200.00" },
-      { date: "2030-01-14", amount: "50.00", kind: "bank_row" },
-      { date: "2030-01-25", amount: "1900.00" },
-      { date: "2030-01-16", amount: "1500.00" },
-    ];
-    expect(nextPayday({ dayItems: items }, "2030-01-10")).toBe("2030-01-16");
-    expect(nextPayday({ events: items }, "2030-01-17")).toBe("2030-01-25");
-    expect(nextPayday({ events: [] }, "2030-01-10")).toBeNull();
-    expect(nextPayday(undefined, "2030-01-10")).toBeNull();
+  it("the next payday is the cash signal's own paycheck answer (one-time deposits never name it); none reads null", () => {
+    expect(nextPayday({ payday: { date: "2030-01-16" } })).toBe("2030-01-16");
+    expect(nextPayday({ payday: null })).toBeNull();
+    expect(nextPayday({})).toBeNull();
+    expect(nextPayday(undefined)).toBeNull();
   });
 });

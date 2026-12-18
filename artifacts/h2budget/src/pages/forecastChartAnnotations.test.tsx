@@ -300,3 +300,8 @@ describe("Forecast — chart cash-buffer line and lowest-point dot", () => {
     expect(screen.queryByTestId("ref-lowest-point")).toBeNull();
   });
 });
+
+// The card namer reads app-wide queries this file does not mount; names pass through unchanged here.
+vi.mock("@/hooks/use-card-names", () => ({
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
+}));

@@ -82,13 +82,64 @@ const WEEKDAY_SHORT = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
-/** "Fri, Oct 9" for a YYYY-MM-DD date. */
+/**
+ * "Fri Oct 9" for a YYYY-MM-DD date: the weekday form, with no comma. ⭐ Only where the weekday is the point
+ * (Forecast's next days and its day panel, the Friday payment's words). Everywhere else a date is `shortDate`.
+ */
 export function weekdayDate(iso: string): string {
   const d = utcDate(iso);
-  return d ? WEEKDAY_SHORT.format(d) : "";
+  return d ? WEEKDAY_SHORT.format(d).replace(",", "") : "";
 }
 
-/** "today" / "tomorrow" / "yesterday", else "Fri, Oct 9" — `today` is the household's date. */
+const YEAR_SHORT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/**
+ * "Oct 7" for a YYYY-MM-DD date in the current year, "Oct 7, 2025" in any other: the year is said only when it is
+ * not this one (the household's calendar year).
+ */
+export function dateWords(iso: string, now: Date = new Date()): string {
+  const d = utcDate(iso);
+  if (!d) return "";
+  return d.getUTCFullYear() === Number(householdDateOf(now).slice(0, 4)) ? SHORT.format(d) : YEAR_SHORT.format(d);
+}
+
+/**
+ * "Jul 14" (or "Jul 14, 2025" in another year) for an instant. `time` adds the clock: "Jul 14, 3:11 PM". The day is
+ * the device's own unless a `timeZone` is given (the household's clock is "America/Chicago"). Composed from parts,
+ * because engines disagree on the glue ("Oct 15, 7:02 AM" vs "Oct 15 at 7:02 AM" in WebKit).
+ */
+export function stampDate(
+  instant: Date | string | number,
+  opts: { time?: boolean; now?: Date; timeZone?: string } = {},
+): string {
+  const t = instant instanceof Date ? instant : new Date(instant);
+  if (Number.isNaN(t.getTime())) return "";
+  const { timeZone } = opts;
+  const yearOf = (d: Date) => new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone }).format(d);
+  const sameYear = yearOf(t) === yearOf(opts.now ?? new Date());
+  const part = new Map(
+    new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone,
+    })
+      .formatToParts(t)
+      .map((x) => [x.type, x.value] as const),
+  );
+  const day = `${part.get("month")} ${part.get("day")}${sameYear ? "" : `, ${part.get("year")}`}`;
+  return opts.time ? `${day}, ${part.get("hour")}:${part.get("minute")} ${part.get("dayPeriod")}` : day;
+}
+
+/** "today" / "tomorrow" / "yesterday", else "Fri Oct 9" — `today` is the household's date. */
 export function dayWord(iso: string, today: string): string {
   const a = utcDate(iso);
   const b = utcDate(today);

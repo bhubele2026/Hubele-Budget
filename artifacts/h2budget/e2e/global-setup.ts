@@ -1,3 +1,4 @@
+import { assertLocalTestTarget } from "./helpers/localOnly";
 import { clerkSetup } from "@clerk/testing/playwright";
 import { createClerkClient } from "@clerk/backend";
 
@@ -40,6 +41,8 @@ async function purgeStaleTestUsers(): Promise<void> {
 }
 
 export default async function globalSetup() {
+  // (Owner, 2026-12-18) First of all, before the purge below deletes anything: local database and localhost app only.
+  assertLocalTestTarget();
   if (
     !process.env.CLERK_PUBLISHABLE_KEY ||
     !process.env.CLERK_SECRET_KEY

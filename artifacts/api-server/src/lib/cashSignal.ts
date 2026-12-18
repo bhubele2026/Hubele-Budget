@@ -1,5 +1,5 @@
 import { recurringItemsTable } from "@workspace/db";
-import { curveStartBalance, walkLedger } from "@workspace/avalanche-core";
+import { curveStartBalance, selectNextPaycheck, walkLedger } from "@workspace/avalanche-core";
 import { savingsDepositsOf } from "./savingsLedger";
 import { buildForecastLedger, type ForecastLedger, type LedgerItem } from "./forecastLedger";
 import type { HookPayoff } from "./everydayHooks";
@@ -296,6 +296,11 @@ export type CashSignal = {
    * opening + in − out = close.
    */
   dayItems?: CashSignalDayItem[];
+  /**
+   * The next paycheck: `selectPayday`'s answer (the earliest repeating income after today, within 45 days; one-time
+   * deposits never count), with that paycheck's own amount. Null when none. One answer for both payday chips.
+   */
+  payday?: { date: string; itemId: string; label: string; amount: string } | null;
   /** (PR6) Expenses overdue by more than 14 days: off the curve, never dropped silently. */
   overdueOutsideForecast?: CashSignalListedPlan[];
   /** (PR6) Income due before today that has not arrived (`income_not_arrived`): off the curve. */
@@ -365,6 +370,8 @@ export type CashSignalDayItem =
       occurrenceDate: string;
       originalDate: string;
       assumption: string | null;
+      /** Income from a one-time plan: money in, never a paycheck. Absent otherwise. */
+      oneTime?: true;
     }
   | {
       date: string;
@@ -649,6 +656,7 @@ async function buildCashSignalDetailed(
       };
     }),
     dayItems: applied.map(dayItemOf).sort(byDayThenKey),
+    payday: paydayOf(ledger),
     overdueOutsideForecast: ledger.overdueOutsideForecast.map(listedPlan),
     incomeNotArrived: ledger.incomeNotArrived.map(listedPlan),
     overdueAssumedPaid: ledger.overdueAssumedPaid.map((p) => ({
@@ -806,6 +814,22 @@ export function bankBalanceParts(ledger: ForecastLedger): {
   return { snapshot, sinceSnapshot };
 }
 
+/** The next paycheck on the curve, by the one payday rule (`selectPayday`). */
+function paydayOf(ledger: ForecastLedger): NonNullable<CashSignal["payday"]> | null {
+  const events = ledger.items.flatMap((it) =>
+    it.kind === "plan"
+      ? [{ date: it.date, amount: it.amount, kind: it.eventKind, itemId: it.itemId, label: it.label, ...(it.oneTime ? { oneTime: true } : {}) }]
+      : [],
+  );
+  // Today's paycheck that has not posted: the ledger holds it off the curve as "not arrived" (a posted one is
+  // `paid_on_evidence`, an answered one `matched` / `skipped` / `missed`), so only that fate counts.
+  const dueToday = ledger.planOccurrences
+    .filter((o) => o.eventKind === "income" && o.fate === "income_not_arrived" && o.dueDate === ledger.todayISO && (o.amount ?? 0) > 0)
+    .map((o) => ({ date: o.dueDate, amount: o.amount ?? 0, kind: "income" as const, itemId: o.itemId, label: o.label }));
+  const p = selectNextPaycheck(ledger.todayISO, events, ledger.incomeItems, dueToday);
+  return p ? { date: p.date, itemId: p.itemId, label: p.label, amount: r2(p.amount) } : null;
+}
+
 /** (T3) One applied ledger item as `CashSignal.dayItems` serves it: the walk's sign rule, `r2` amounts. */
 function dayItemOf(it: LedgerItem): CashSignalDayItem {
   if (it.kind === "actual") {
@@ -821,6 +845,7 @@ function dayItemOf(it: LedgerItem): CashSignalDayItem {
     occurrenceDate: it.occurrenceDate,
     originalDate: it.originalDate,
     assumption: it.assumption ?? null,
+    ...(it.oneTime ? { oneTime: true as const } : {}),
   };
 }
 

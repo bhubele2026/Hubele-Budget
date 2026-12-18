@@ -171,7 +171,7 @@ describe("a refund with no prior charge", () => {
     const own = context({ memory: [memoryRow("in:delta air lines", "shopping", 4)] });
     expect(decideRow(row({ description: "DELTA AIR LINES", ...chk }), own)).toEqual({
       source: "memory",
-      categoryId: "shopping",
+      categoryId: null,
       confidence: 0.5,
       explanation: "Money in, but this would file it under an expense category.",
       memoryId: "m-in:delta air lines",

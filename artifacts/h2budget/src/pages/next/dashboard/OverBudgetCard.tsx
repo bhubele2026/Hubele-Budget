@@ -6,7 +6,7 @@ import { Link } from "wouter";
 import { useGetBudgetMonth, useGetWeeklySplit } from "@workspace/api-client-react";
 import { householdToday } from "@/lib/householdDay";
 import { envelopesFromLines, summarizeEnvelopes, weeklyCategoryIdsOf } from "@/lib/envelopeOver";
-import { BarRow, Card, whole } from "@/ui";
+import { BarRow, Card, barGrid, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { monthWord } from "@/pages/budget/monthMath";
 import { GoCard } from "./overviewParts";
@@ -49,12 +49,12 @@ export default function OverBudgetCard() {
         ) : rows.length === 0 ? (
           <div className="py-3 text-body text-secondary-ink" data-testid="overview-over-none">Nothing over</div>
         ) : (
-          <div data-testid="overview-over-list" className="body-in">
+          <div data-testid="overview-over-list" className={`body-in ${barGrid}`}>
             {shown.map((r, i) => (
-              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} data-testid={`overview-over-${r.id}`} />
+              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} shared data-testid={`overview-over-${r.id}`} />
             ))}
             {more > 0 ? (
-              <Link href="/budget" className="mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
+              <Link href="/budget" className="col-span-3 mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
                 {more} more
               </Link>
             ) : null}

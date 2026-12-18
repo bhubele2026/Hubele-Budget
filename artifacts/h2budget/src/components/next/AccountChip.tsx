@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { AccountIdentity } from "@/lib/accountIdentity";
+import { mask as maskOf } from "@/lib/accountIdentity";
 
 const DOT: Record<AccountIdentity["accent"], string> = {
   checking: "bg-acct-checking",
@@ -21,7 +22,7 @@ const TINT: Record<AccountIdentity["accent"], string> = {
 export function AccountChip({ identity, size = "md", wrap = false }: { identity: AccountIdentity; size?: "sm" | "md"; wrap?: boolean }) {
   const text = size === "sm" ? identity.shortLabel : identity.label;
   const mask = identity.mask4 ? (
-    <span className="fig shrink-0 whitespace-nowrap text-neutral-600">••{identity.mask4}</span>
+    <span className="fig shrink-0 whitespace-nowrap text-neutral-600">{maskOf(identity.mask4)}</span>
   ) : null;
   if (wrap) {
     // The dot stays beside the FIRST line; name and mask flow as one run of

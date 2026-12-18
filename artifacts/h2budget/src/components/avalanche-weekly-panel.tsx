@@ -28,6 +28,7 @@ import { householdToday } from "@/lib/householdDay";
 import { dayName, linkedNote, paidCardLabel, weekCardLabel, weekPayView } from "@/lib/avalancheWeekPay";
 import { useAvalancheWeekPay } from "@/hooks/useAvalancheWeekPay";
 import { WeekPayButton, WeekPayError, WeekUndoButton } from "@/components/avalanche-week-pay";
+import { useCardNames } from "@/hooks/use-card-names";
 
 export { dayName, weekCardLabel };
 
@@ -55,6 +56,7 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
 
   const thisWeek = plan?.weeks[0] ?? null;
   const pay = useAvalancheWeekPay();
+  const cardNames = useCardNames();
   const view = weekPayView(plan);
   // Marked paid here: the week reads as answered (it pays $0 more), so the
   // amount and the cards are the press's own.
@@ -151,9 +153,9 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
                   </span>
                   <span className="text-body text-neutral-600">
                     {paidHere
-                      ? `paid to ${paidCardLabel(paidHere)}`
+                      ? `paid to ${paidCardLabel(paidHere, cardNames.savedName)}`
                       : thisWeek!.paid > 0
-                        ? `→ ${weekCardLabel(thisWeek!)}`
+                        ? `→ ${weekCardLabel(thisWeek!, cardNames.savedName)}`
                         : thisWeek!.answered
                           ? "answered on the Forecast"
                           : "nothing is safe to pay this week"}
@@ -216,7 +218,7 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
                         <tr key={w.date} data-testid={`avalanche-week-${w.date}`}>
                           <td className={cn(td, "whitespace-nowrap text-neutral-500")}>{formatDate(w.date)}</td>
                           <td className={tdNum}>{formatCurrency(w.paid)}</td>
-                          <td className={cn(td, "text-neutral-600")}>{weekCardLabel(w)}</td>
+                          <td className={cn(td, "text-neutral-600")}>{weekCardLabel(w, cardNames.savedName)}</td>
                           <td className={cn(td, "text-micro")}>
                             <span className="flex flex-wrap items-center gap-1.5">
                               {w.paidOff.map((p) => (

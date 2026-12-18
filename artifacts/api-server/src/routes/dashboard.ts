@@ -10,7 +10,8 @@ import {
 import { requireAuth } from "../middlewares/requireAuth";
 import { findMatchedRuleId, loadUserRules } from "../lib/autoCategorize";
 import { withPendingPayments } from "../lib/debtPending";
-import { householdTodayISO, monthBounds } from "../lib/householdClock";
+import { loadPaymentTwins, notSkipped } from "../lib/paymentTwins";
+import { addDaysISO, householdTodayISO, monthBounds } from "../lib/householdClock";
 import { effectiveDebtBalance } from "@workspace/avalanche-core";
 
 const router: IRouter = Router();
@@ -125,6 +126,10 @@ router.get("/dashboard", requireAuth, async (req, res): Promise<void> => {
       ),
     );
 
+  // ⭐ (F1 item 3) A hand-recorded payment and the bank's row for it are one payment:
+  // the month's spend and its top categories count it once (the bank twin is left out).
+  const twins = await loadPaymentTwins(householdId, monthStart, addDaysISO(monthEnd, -1));
+  const notTwin = notSkipped(twins.skipIds);
   const [txAgg] = await db
     .select({
       income: sql<string>`coalesce(sum(case when ${transactionsTable.amount} > 0 then ${transactionsTable.amount} else 0 end)::text, '0')`,
@@ -137,6 +142,7 @@ router.get("/dashboard", requireAuth, async (req, res): Promise<void> => {
         eq(transactionsTable.householdId, householdId),
         sql`${transactionsTable.occurredOn} >= ${monthStart}`,
         sql`${transactionsTable.occurredOn} < ${monthEnd}`,
+        notTwin,
       ),
     );
 
@@ -177,6 +183,7 @@ router.get("/dashboard", requireAuth, async (req, res): Promise<void> => {
         sql`${transactionsTable.occurredOn} >= ${monthStart}`,
         sql`${transactionsTable.occurredOn} < ${monthEnd}`,
         sql`${transactionsTable.amount} < 0`,
+        notTwin,
       ),
     )
     .groupBy(transactionsTable.categoryId, budgetCategoriesTable.name)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { fmtMoney } from "@/lib/money";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListPlaidLiabilityAccounts,
@@ -46,6 +47,8 @@ import {
 } from "@/components/plaid-reconnect-button";
 import { formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { btnLink, errorBanner } from "@/ui";
+import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
+import { stampDate } from "@/lib/dates";
 
 function relTime(iso: string | null | undefined): string {
   if (!iso) return "never";
@@ -114,7 +117,7 @@ export function DebtLastSynced({ debt }: { debt: Debt }) {
         data-testid={`text-debt-sync-error-${debt.id}`}
         title={`Sync failing: ${debt.plaidLastSyncError}\nLast healthy sync: ${
           debt.plaidLastSyncedAt
-            ? new Date(debt.plaidLastSyncedAt).toLocaleString()
+            ? stampDate(debt.plaidLastSyncedAt, { time: true })
             : "never"
         }\nFix: Settings → Linked banks → Re-link`}
       >
@@ -128,13 +131,15 @@ export function DebtLastSynced({ debt }: { debt: Debt }) {
       </div>
     );
   }
+  // (F1 item 4) A bank-linked card's balance is the bank's figure, read at the liability's own time.
+  const syncedAt = debt.liabilityAsOf ?? debt.plaidLastSyncedAt;
   return (
     <div
       className="text-[10px] text-neutral-500"
       data-testid={`text-debt-synced-${debt.id}`}
-      title={debt.plaidLastSyncedAt ?? ""}
+      title={syncedAt ?? ""}
     >
-      synced {relTime(debt.plaidLastSyncedAt)}
+      synced {relTime(syncedAt)}
     </div>
   );
 }
@@ -144,7 +149,7 @@ export function DebtPlaidSource({ debt }: { debt: Debt }) {
   const a = debt.plaidAccount;
   const inst = a.institutionName ?? null;
   if (!a.mask && !inst) return null;
-  const fullLabel = `${inst ?? "Account"}${a.mask ? ` ••${a.mask}` : ""}`;
+  const fullLabel = nameWithMask(inst ?? "Account", a.mask);
   return (
     <span
       className="inline-flex items-center gap-1.5 min-w-0"
@@ -158,7 +163,7 @@ export function DebtPlaidSource({ debt }: { debt: Debt }) {
       ) : null}
       {a.mask ? (
         <span className="text-[11px] text-neutral-500 tabular-nums whitespace-nowrap">
-          •• {a.mask}
+          {maskOf(a.mask)}
         </span>
       ) : null}
     </span>
@@ -729,14 +734,14 @@ function PlaidAccountPicker({
                         {a.name ?? a.officialName ?? "Account"}{" "}
                         {a.mask ? (
                           <span className="text-neutral-500">
-                            •••• {a.mask}
+                            {maskOf(a.mask)}
                           </span>
                         ) : null}
                       </div>
                       <div className="text-xs text-neutral-500 truncate">
                         {a.institutionName ?? ""}
                         {a.subtype ? ` · ${a.subtype}` : ""}
-                        {a.balance ? ` · bal $${Number(a.balance).toFixed(2)}` : ""}
+                        {a.balance ? ` · bal ${fmtMoney(a.balance)}` : ""}
                         {a.apr ? ` · APR ${(Number(a.apr) * 100).toFixed(2)}%` : ""}
                       </div>
                       {taken ? (

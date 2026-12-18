@@ -72,7 +72,7 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/transactions", vi.fn()],
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0 }));
+vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => 0, useReviewInboxSplit: () => { const v = (0) as number | null; return v == null ? null : { card: v, other: v }; }}));
 vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
   useBulkRecategorizePrompt: () => ({ offerBulkRecategorize: vi.fn(), previewDialog: null }),
 }));

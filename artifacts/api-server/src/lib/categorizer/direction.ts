@@ -63,15 +63,18 @@ export const DIRECTION_EXPLANATION: Readonly<Record<DirectionConflict, string>> 
 /**
  * ⭐ (WP5c) A memory, rule or recurring pick that would file money in under an
  * expense category, or money out under an income one, is never written: it
- * becomes a QUEUE decision (confidence 0.5) that still names the category and
- * still carries the rule / memory / recurring item that proposed it, so a
+ * becomes a QUEUE decision (confidence 0.5) that names NO category (`categoryId`
+ * null: Reconcile says "Pick a category") and still carries the rule / memory / recurring item that proposed it, so a
  * person sees which one and can fix it. Anything else passes through unchanged.
  */
 export function guardDirection(row: EngineRow, result: StageResult, ctx: DirectionContext): StageResult {
   const conflict = directionConflictOf(row, result.categoryId, ctx);
   if (!conflict) return result;
+  // The category is NOT kept: a pick that goes against the money's direction is not offered as an answer (the reason
+  // and the rule / memory id that proposed it stay on the decision, so a person can see which one).
   return {
     ...result,
+    categoryId: null,
     confidence: DIRECTION_CONFLICT_CONFIDENCE,
     explanation: DIRECTION_EXPLANATION[conflict],
   };

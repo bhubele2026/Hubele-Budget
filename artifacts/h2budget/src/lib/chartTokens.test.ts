@@ -199,7 +199,7 @@ describe("compactUSD — short money for axis ticks", () => {
   });
 
   it("signs negatives and survives junk", () => {
-    expect(compactUSD(-1_200)).toBe("-$1.2K");
+    expect(compactUSD(-1_200)).toBe("−$1.2K");
     expect(compactUSD(Number.NaN)).toBe("$0");
   });
 });

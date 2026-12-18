@@ -1,5 +1,6 @@
 import { monthBounds } from "@/lib/householdDay";
 import { monthShare } from "@/ui";
+import { shortDate } from "@/lib/dates";
 
 /**
  * "Day 17 of 31" and the today tick, from the app's own month boundaries (`monthBounds`) and the
@@ -26,9 +27,7 @@ export function monthWord(monthStart: string, style: "short" | "long"): string {
 
 /** "Dec 17" from a YYYY-MM-DD. */
 export function dayWord(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(
-    new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))),
-  );
+  return shortDate(iso);
 }
 
 /** Percent of the plan spent, whole number; null when there is no plan. */

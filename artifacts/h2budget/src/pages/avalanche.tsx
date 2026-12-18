@@ -58,6 +58,7 @@ import { PayThisFridayCard, usePayThisFriday } from "./debt/PayThisFriday";
 import { PlanSettings } from "./debt/PlanSettings";
 import { usePayoffPlan, MANUAL_EXTRA_CAP } from "./debt/usePayoffPlan";
 import { useClosedDebts } from "./debt/closedDebts";
+import { useCardNames } from "@/hooks/use-card-names";
 
 type Filter = "open" | "paid" | "archived";
 const PAID_OFF_EPSILON = 0.005;
@@ -82,8 +83,10 @@ function ChipButton({ children, open, onClick, testId }: { children: React.React
 function staleWords(d: Debt): string | null {
   if (!d.plaidAccountId) return null;
   if (d.plaidLastSyncError) return "sync failing";
-  if (!d.plaidLastSyncedAt) return null;
-  const days = Math.floor((Date.now() - new Date(d.plaidLastSyncedAt).getTime()) / 86400000);
+  // (F1 item 4) A bank-linked card's balance is the bank's figure, read at the liability's own time.
+  const syncedAt = d.liabilityAsOf ?? d.plaidLastSyncedAt;
+  if (!syncedAt) return null;
+  const days = Math.floor((Date.now() - new Date(syncedAt).getTime()) / 86400000);
   return Number.isFinite(days) && days >= STALE_DAYS ? `synced ${days} d ago` : null;
 }
 
@@ -102,6 +105,7 @@ export default function AvalanchePage() {
   const { toast } = useToast();
   const { data: categories } = useListCategories();
   const { data: appSettings } = useGetSettings();
+  const cardNames = useCardNames();
 
   const invalidateForecast = () => invalidateForecastFamily(qc);
 
@@ -261,11 +265,11 @@ export default function AvalanchePage() {
             planTargets.length > 1
               ? planTargets.reduce((sum, t) => sum + t.minPayment + t.extraForTarget, 0)
               : primary.minPayment + extra,
-          debtWords: planTargets.map((t) => t.name).join(" + "),
+          debtWords: planTargets.map((t) => cardNames.savedName(t.name)).join(" + "),
           apr: isBlank(primaryDebt.apr) ? null : fmtPct(Number(primaryDebt.apr)),
           pays: planTargets.flatMap((t) => {
             const dbt = debtById.get(t.id);
-            return dbt ? [{ id: t.id, name: t.name, onPay: () => setPaying(dbt) }] : [];
+            return dbt ? [{ id: t.id, name: cardNames.debtName(dbt), onPay: () => setPaying(dbt) }] : [];
           }),
         }
       : null;
@@ -409,8 +413,8 @@ export default function AvalanchePage() {
                         <td className={cn(td, "text-secondary-ink", PHONE_CELL, "max-sm:order-1 max-sm:col-span-1")}>{i + 1}</td>
                         <td className={cn(td, isNow && "font-medium", PHONE_CELL, "max-sm:order-1 max-sm:col-span-6")}>
                           <div className="flex min-w-[9.5rem] flex-wrap items-center gap-2 sm:min-w-0">
-                            <span className="truncate" title={d.name}>
-                              {d.name}
+                            <span className="truncate" title={dbt ? cardNames.debtName(dbt) : d.name}>
+                              {dbt ? cardNames.debtName(dbt) : d.name}
                             </span>
                             {isNow ? (
                               <span className="inline-flex rounded-full bg-choice-on-bg px-2.5 py-0.5 text-micro font-medium text-choice-on-ink" data-testid="chip-now">
@@ -459,15 +463,15 @@ export default function AvalanchePage() {
               {openDebts.length > 0 && (
                 <tfoot className="max-sm:block">
                   <tr className="font-medium max-sm:grid max-sm:grid-cols-10 max-sm:items-end max-sm:gap-x-2 max-sm:gap-y-2 max-sm:px-1 max-sm:pt-3">
-                    <td className="max-sm:hidden" />
+                    <td className={cn(td, "max-sm:hidden")} />
                     <td className={cn(td, PHONE_CELL, "max-sm:order-1 max-sm:col-span-7")}>
                       {openDebts.length} {openDebts.length === 1 ? "debt" : "debts"}
                     </td>
-                    <td className="max-sm:hidden" />
-                    <td className="max-sm:hidden" />
+                    <td className={cn(td, "max-sm:hidden")} />
+                    <td className={cn(td, "max-sm:hidden")} />
                     <td className={cn(tdNum, PHONE_CELL, "max-sm:order-1 max-sm:col-span-3 max-sm:!text-right")}>{cents(totalBalance)}</td>
                     <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-3 max-sm:!text-left", PHONE_LABEL)} data-label="Minimum">{cents(totalMin)}</td>
-                    <td className="max-sm:hidden" />
+                    <td className={cn(td, "max-sm:hidden")} />
                     <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-7 max-sm:!text-left", PHONE_LABEL)} data-label="A day">{cents(totalDaily)}</td>
                     <td className={cn(tdNum, "whitespace-nowrap", PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-9 max-sm:!text-left", PHONE_LABEL)} data-label="Gone">
                       {serverPayoff
@@ -584,13 +588,14 @@ function DebtDetail({
   onArchive: () => void;
   onClose: () => void;
 }) {
+  const cardNames = useCardNames();
   const sim = debtToSim(debt);
   const minOnly = monthsIfMinOnly(sim);
   const minInterest = interestIfMinOnly(sim);
   return (
     <div className="sticky left-0 w-[calc(100vw-4.5rem)] max-w-full space-y-3 md:w-auto" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-2 text-title font-medium text-foreground">{debt.name}</h3>
+        <h3 className="mr-2 text-title font-medium text-foreground">{cardNames.debtName(debt)}</h3>
         <button type="button" className={btn} onClick={onPay} data-testid="btn-pay-debt">
           Pay
         </button>
@@ -666,6 +671,7 @@ function ClosedList({
   kind: Filter;
   onRestore: (id: string) => void;
 }) {
+  const cardNames = useCardNames();
   return (
     <div className="overflow-x-auto px-5 pb-4 md:px-6">
       <table className={cn(table, "min-w-[560px]")}>
@@ -692,7 +698,7 @@ function ClosedList({
             const archived = d.status !== "active";
             return (
               <tr key={d.id} data-testid={kind === "paid" ? "debt-card-paid-off" : "debt-card-archived"} data-debt-id={d.id}>
-                <td className={td}>{d.name}</td>
+                <td className={td}>{cardNames.debtName(d)}</td>
                 <td className={cn(tdNum, "text-secondary-ink")}>{isBlank(d.apr) ? "—" : fmtPct(Number(d.apr))}</td>
                 <td className={tdNum}>{kind === "paid" ? cents(0) : closed.words(d) == null ? "" : cents(effectiveDebtBalance(d))}</td>
                 <td className={cn(td, "text-right text-secondary-ink")} data-testid="debt-card-paid-off-month" data-debt-id={d.id}>
@@ -984,7 +990,7 @@ function PayDialog({
             {isTarget && recommendedTopUp > 0 && (
               <tr>
                 <td className={cn(td, "text-neutral-500")}>Avalanche top-up</td>
-                <td className={cn(tdNum, "text-brand-navy")}>+{fmtMoney(recommendedTopUp)}</td>
+                <td className={cn(tdNum, "text-brand-navy")}>{fmtMoney(recommendedTopUp, { signed: true })}</td>
               </tr>
             )}
           </tbody>

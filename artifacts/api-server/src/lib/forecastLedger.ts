@@ -1,4 +1,5 @@
 import { and, eq, inArray, gte, lte } from "drizzle-orm";
+import { markPairedClaims } from "./pairedClaimCash";
 import { buildLedgerSavings, type LedgerSavings } from "./savingsLedger";
 import {
   db,
@@ -100,6 +101,8 @@ export type LedgerPlan = {
    * carry it (the golden snapshot pins that output); the money position reads it.
    */
   amountKind: "fixed" | "estimate";
+  /** Income from a one-time plan (a sold item, a refund): money in, never a paycheck. Absent otherwise. */
+  oneTime?: true;
   /**
    * (PR6) The date resolutions are keyed on: the occurrence's own date, before any
    * reschedule. For a moved bill `originalDate` is the moved-to date and this is
@@ -317,6 +320,8 @@ export type ForecastLedger = {
    * actuals are capped at `toISO`. Consumers window the items themselves.
    */
   items: LedgerItem[];
+  /** The household's income plans (every frequency), as `selectPayday` reads them. */
+  incomeItems: Array<{ id: string; amount: string; frequency: string; active: boolean }>;
   /**
    * (PR5) Plans a bank row probably paid — suggestions, never written. Each one
    * took its plan off the curve (`items`); the row itself still counts.
@@ -959,7 +964,7 @@ async function buildForecastLedgerUntimed(
   //     (F6 round 4) A reversal comes up to 31 days after its hold: the holds
   //     before the read's lower edge are read too when one can matter
   //     (`readReversalHoldRows`; usually no query).
-  const actualCashRows = actualRowsAll.map(toCashRow);
+  const actualCashRows = await markPairedClaims(householdId, actualRowsAll.map(toCashRow), { accountExternalId: configuredCheckingExternalId, todayISO });
   const expiredRuleOn = expiredHoldsRuleOn();
   const cashAnchor = snapshotISO && snapshotAt ? { at: snapshotAt, day: snapshotISO } : null;
   const cash = classifyCashRows(actualCashRows, {
@@ -1419,7 +1424,7 @@ async function buildForecastLedgerUntimed(
       // (Q1) A dry run's candidates carry the columns the fix writes (a category the matcher reads).
       overlay,
     );
-    const candidateCashRows = candidateRowsAll.map(toCashRow);
+    const candidateCashRows = await markPairedClaims(householdId, candidateRowsAll.map(toCashRow), { accountExternalId: configuredCheckingExternalId, todayISO });
     const classified = classifyCashRows(candidateCashRows, {
       anchor: null,
       accountExternalId: configuredCheckingExternalId,
@@ -2212,6 +2217,10 @@ async function buildForecastLedgerUntimed(
   overdueAssumedPaid.sort(byDueDate);
 
   for (const a of actuals) a.matched = matchedTxnIds.has(a.txnId);
+  // A one-time deposit is money in, never a paycheck: the plan says so, so every reader names paydays the same way.
+  for (const p of plans) {
+    if (p.amount > 0 && recurringById.get(p.itemId)?.frequency === "onetime") p.oneTime = true;
+  }
   const items: LedgerItem[] = [...plans, ...actuals];
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 
@@ -2243,6 +2252,10 @@ async function buildForecastLedgerUntimed(
     // count, dated on or before today — and only with a snapshot.
     cashThroughToday: snapshotISO ? { ...cash.throughToday } : { rowCount: 0, net: 0 },
     items,
+    // The household's income plans, for the payday rule (`selectPayday`).
+    incomeItems: recurring
+      .filter((r) => r.kind === "income")
+      .map((r) => ({ id: r.id, amount: r.amount, frequency: r.frequency, active: r.active === "true" })),
     matches,
     skippedSuggestions,
     remainderByPlanKey,

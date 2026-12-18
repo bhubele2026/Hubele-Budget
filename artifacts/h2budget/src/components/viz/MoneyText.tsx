@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/utils";
+import { fmtMoney } from "@/lib/money";
 
 /**
  * The standard money renderer: always `tabular-nums`, optionally colored by
@@ -43,13 +43,8 @@ export function MoneyText({
     else if (safe < 0) colorClass = "text-[hsl(var(--negative))]";
   }
 
-  const body = formatCurrency(shown);
-  const prefix = signed && safe > 0 && !abs ? "+" : "";
+  // Missing or unreadable stays "$0.00" here (as before); the sign is the one formatter's.
+  const body = fmtMoney(shown, { signed: signed && !abs });
 
-  return (
-    <span className={cn("tabular-nums", colorClass, className)}>
-      {prefix}
-      {body}
-    </span>
-  );
+  return <span className={cn("tabular-nums", colorClass, className)}>{body}</span>;
 }

@@ -24,3 +24,9 @@ export function useReviewInboxCount(): number | null {
   const { data } = useSpine();
   return data ? data.reviewCount : null;
 }
+
+/** The inbox split: card rows (Cards, a card's register) and the rest (Register). Null while unknown, never 0. */
+export function useReviewInboxSplit(): { card: number; other: number } | null {
+  const { data } = useSpine();
+  return data ? { card: data.reviewCountCard, other: data.reviewCountOther } : null;
+}
