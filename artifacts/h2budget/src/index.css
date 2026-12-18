@@ -186,6 +186,9 @@
   --color-count-ink: #ffffff;
   /* The rule under the header. (The orange tab glow is gone, 2026-11-12.) */
   --inset-shadow-chrome-edge: inset 0 -1px 0 var(--color-chrome-rule);
+  /* Stage 9: the lit tab's underline and a segmented control's 1px outline, as tokens (were literal shadow-[...]). */
+  --inset-shadow-chrome-ink: inset 0 -2px 0 var(--color-chrome-ink);
+  --shadow-hairline: 0 0 0 1px var(--color-brand-line);
 
   /* The gap between panels on the 12-column grid. */
   --grid-gap: 1rem;

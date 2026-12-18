@@ -50,8 +50,8 @@ export function StatChip({
   const body = (
     <div
       className={cn(
-        "rounded-lg border px-4 py-3.5 flex flex-col gap-1.5 transition-colors hover:border-foreground/15",
-        accent ?? "bg-card",
+        "rounded-card ring-1 ring-brand-line px-4 py-3.5 flex flex-col gap-1.5 transition-colors hover:ring-brand-navy/20",
+        accent ?? "surface",
       )}
       data-testid={testId}
     >
@@ -124,7 +124,7 @@ export function StatChipUnavailable({
 }) {
   return (
     <div
-      className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3.5 text-warning flex flex-col gap-1.5"
+      className="rounded-card bg-warning/10 px-4 py-3.5 text-warning flex flex-col gap-1.5"
       data-testid={testId}
     >
       <div className="text-[11px] font-medium tracking-[0.1em] text-warning flex items-center gap-1">

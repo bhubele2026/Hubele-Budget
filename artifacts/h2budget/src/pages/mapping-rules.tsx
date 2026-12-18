@@ -2445,7 +2445,7 @@ export default function MappingRulesPage() {
                     data-testid="rule-drag-overlay"
                   >
                     <GripVertical className="h-4 w-4 text-neutral-400" />
-                    <span className="rounded-[4px] bg-platinum-3 px-2 py-0.5 font-mono text-micro text-foreground">
+                    <span className="rounded-full bg-platinum-3 px-2 py-0.5 font-mono text-micro text-foreground">
                       {activeDragRule.pattern}
                     </span>
                     <span className={fieldLabel}>

@@ -35,7 +35,7 @@ function SetPlanLink({ view }: { view: "week" | "month" }) {
   const owner = useOwner();
   const word = view === "week" ? "weekly" : "monthly";
   if (owner === "unknown") {
-    return <span className="skeleton inline-block h-3 w-28 rounded align-middle" aria-busy="true" data-testid="plan-hook-set-plan-unknown" />;
+    return <span className="skeleton inline-block h-3 w-28 rounded-card align-middle" aria-busy="true" data-testid="plan-hook-set-plan-unknown" />;
   }
   if (owner === false) {
     return (
@@ -221,7 +221,7 @@ export function PlanDropRow({
           <div className="flex items-center gap-2 truncate text-body font-medium text-neutral-700">
             <button
               type="button"
-              className="min-w-0 truncate text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="min-w-0 truncate text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(row);

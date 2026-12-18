@@ -35,7 +35,7 @@ function Tint({ opacity }: { opacity: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-block h-3 w-4 rounded-sm"
+      className="inline-block h-3 w-4 rounded-full"
       style={{ background: washOf(CHART.orangeDeep), opacity }}
     />
   );

@@ -141,7 +141,7 @@ export function ForecastScreen({
               data-testid="input-forecast-from"
               data-pending={api.fromPending ? "true" : undefined}
               aria-busy={api.fromPending || undefined}
-              className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
             />
           </div>
         ) : null}
@@ -533,7 +533,7 @@ function OnDay({ ctx, today, selectedDate }: { ctx: ForecastNextCtx; today: stri
           max={last}
           disabled={!daily.length}
           onChange={(e) => setPicked(e.target.value)}
-          className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+          className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
         />
       </div>
       <BigNumber className="mt-3" size="medium" data-testid="forecast-date-balance-figure" value={Number.isFinite(amount) ? whole(amount) : "—"} tone={Number.isFinite(amount) && amount < 0 ? "bad" : "ink"} />

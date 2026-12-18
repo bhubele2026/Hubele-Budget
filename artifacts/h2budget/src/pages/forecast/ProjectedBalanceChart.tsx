@@ -578,7 +578,7 @@ export function ProjectedBalanceChart({
                         return (
                           <div
                             key={`${b.itemId ?? "_"}-${idx}`}
-                            className="flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-neutral-50"
+                            className="flex items-center gap-1.5 rounded-control px-1 py-0.5 hover:bg-neutral-50"
                           >
                             <button
                               type="button"

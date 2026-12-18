@@ -59,7 +59,7 @@ export function MonthNavigator({
   onChange: (next: MonthKey) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border bg-card px-1 py-1">
+    <div className="inline-flex items-center gap-0.5 rounded-full surface ring-1 ring-brand-line px-1 py-1">
       <Button
         variant="ghost"
         size="icon"

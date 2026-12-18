@@ -284,11 +284,11 @@ function SingleSeriesBalanceTrendChart({
                 <RechartsTooltip
                   contentStyle={{
                     background: "hsl(var(--card))",
-                    border: "1px solid hsl(var(--card-border))",
+                    border: "1px solid var(--card-edge)",
                     color: "hsl(var(--card-foreground))",
-                    borderRadius: 6,
+                    borderRadius: "var(--radius-card)",
                     fontSize: 12,
-                    boxShadow: "var(--shadow-md)",
+                    boxShadow: "var(--shadow-card)",
                   }}
                   labelFormatter={(_label: unknown, payload: any) => {
                     const p = payload?.[0]?.payload as
@@ -371,11 +371,11 @@ function SingleSeriesBalanceTrendChart({
               <RechartsTooltip
                 contentStyle={{
                   background: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--card-border))",
+                  border: "1px solid var(--card-edge)",
                   color: "hsl(var(--card-foreground))",
-                  borderRadius: 6,
+                  borderRadius: "var(--radius-card)",
                   fontSize: 12,
-                  boxShadow: "var(--shadow-md)",
+                  boxShadow: "var(--shadow-card)",
                 }}
                 labelFormatter={(_label: unknown, payload: any) => {
                   const p = payload?.[0]?.payload as
@@ -508,7 +508,7 @@ function MultiSeriesBalanceTrendChart({
         <div className="flex items-center gap-4" data-testid="trend-legend">
           <span className="flex items-center gap-1.5 text-micro text-neutral-600">
             <span
-              className="inline-block h-[2px] w-5 rounded"
+              className="inline-block h-[2px] w-5 rounded-full"
               style={{ background: actualColor }}
             />
             Actual
@@ -583,13 +583,13 @@ function MultiSeriesBalanceTrendChart({
                     <div
                       style={{
                         background: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--card-border))",
+                        border: "1px solid var(--card-edge)",
                         color: "hsl(var(--card-foreground))",
-                        borderRadius: 6,
+                        borderRadius: "var(--radius-card)",
                         fontSize: 12,
                         padding: "8px 10px",
                         minWidth: 150,
-                        boxShadow: "var(--shadow-md)",
+                        boxShadow: "var(--shadow-card)",
                       }}
                     >
                       <div style={{ fontWeight: 500 }}>{labelDate}</div>

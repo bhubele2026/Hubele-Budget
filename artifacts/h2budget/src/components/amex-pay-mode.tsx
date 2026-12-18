@@ -227,7 +227,7 @@ export function CardPayMode({
             Change
           </button>
         ) : owner === "unknown" ? (
-          <span className="inline-block h-4 w-12 animate-pulse rounded bg-platinum-2 align-middle" aria-hidden data-testid="amex-paymode-owner-unknown" />
+          <span className="inline-block h-4 w-12 animate-pulse rounded-card bg-platinum-2 align-middle" aria-hidden data-testid="amex-paymode-owner-unknown" />
         ) : null}
       </div>
       <p className="text-label text-neutral-600" data-testid="amex-paymode-meaning">{payMeaning(card)}</p>

@@ -55,8 +55,8 @@ export function AmexCardBalances({
           </p>
         ) : pending ? (
           <div className="space-y-2" aria-busy="true" data-testid="amex-card-balances-loading">
-            <span className="block h-4 w-2/3 animate-pulse rounded bg-platinum-2" />
-            <span className="block h-4 w-1/2 animate-pulse rounded bg-platinum-2" />
+            <span className="block h-4 w-2/3 animate-pulse rounded-card bg-platinum-2" />
+            <span className="block h-4 w-1/2 animate-pulse rounded-card bg-platinum-2" />
           </div>
         ) : null
       ) : cards.length === 0 ? (

@@ -52,7 +52,7 @@ export class PageErrorBoundary extends Component<Props, State> {
         role="alert"
         data-testid="page-error-boundary"
       >
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 space-y-3">
+        <div className="rounded-card bg-destructive/5 p-6 space-y-3">
           <div className="flex items-center gap-2 text-destructive font-medium">
             <AlertTriangle className="h-5 w-5" />
             This page hit a snag
@@ -65,7 +65,7 @@ export class PageErrorBoundary extends Component<Props, State> {
             <summary className="cursor-pointer select-none">
               Technical detail
             </summary>
-            <pre className="mt-1 bg-muted/50 rounded p-2 overflow-auto max-h-40 whitespace-pre-wrap">
+            <pre className="mt-1 bg-muted/50 rounded-control p-2 overflow-auto max-h-40 whitespace-pre-wrap">
               {error.message}
             </pre>
           </details>

@@ -386,7 +386,7 @@ function ReauthPopover({
           {items.map((it) => (
             <li
               key={it.id}
-              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-accent"
+              className="flex items-center justify-between gap-2 rounded-control px-2 py-1.5 hover:bg-accent"
               data-testid={`row-plaid-reconnect-${it.id}`}
             >
               <span

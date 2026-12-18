@@ -312,7 +312,7 @@ function SeriesTooltip({
   if (rows.length === 0) return null;
   return (
     <div
-      className="rounded-lg border bg-card px-3 py-2 text-xs shadow-lg"
+      className="surface rounded-card ring-1 ring-brand-line px-3 py-2 text-xs"
       style={{ minWidth: 150 }}
     >
       {label != null && (
@@ -325,7 +325,7 @@ function SeriesTooltip({
           <div key={r.key} className="flex items-center justify-between gap-4">
             <span className="flex min-w-0 items-center gap-1.5">
               <span
-                className="h-2 w-2 shrink-0 rounded-sm"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{ background: r.color }}
               />
               <span className="truncate text-muted-foreground" title={r.name}>
@@ -678,7 +678,7 @@ export function Donut({
               <button
                 type="button"
                 onClick={() => onSlice(d.label)}
-                className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-0.5 text-sm hover:bg-muted/60"
+                className="flex w-full items-center justify-between gap-2 rounded-control px-1.5 py-0.5 text-sm hover:bg-muted/60"
               >
                 <DonutLegendRow item={d} fmt={fmt} />
               </button>
@@ -705,7 +705,7 @@ function DonutLegendRow({
     <>
       <span className="flex min-w-0 items-center gap-2">
         <span
-          className="h-2.5 w-2.5 shrink-0 rounded-sm"
+          className="h-2.5 w-2.5 shrink-0 rounded-full"
           style={{ background: item.color }}
         />
         <span className="truncate text-muted-foreground" title={item.label}>

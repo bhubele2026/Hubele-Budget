@@ -3260,7 +3260,7 @@ export default function TransactionsPage({
             if ((e.currentTarget as HTMLDetailsElement).open) setHouseholdOpen(true);
           }}
         >
-          <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card border border-brand-line bg-white px-4 text-body font-medium text-foreground hover:bg-brand-tint [&::-webkit-details-marker]:hidden">
+          <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 surface rounded-card ring-1 ring-brand-line px-4 text-body font-medium text-foreground hover:ring-brand-navy/20 [&::-webkit-details-marker]:hidden">
             <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-500 transition-transform group-open/household:rotate-90" />
             Household · all accounts
           </summary>

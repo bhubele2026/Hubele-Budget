@@ -288,7 +288,7 @@ export function CssBars({
             tabIndex={onPick && active ? 0 : -1}
             title={`${r.label} — ${format(v)}`}
             className={cn(
-              "absolute inset-x-0 flex items-center gap-3 rounded px-1 text-left",
+              "absolute inset-x-0 flex items-center gap-3 rounded-control px-1 text-left",
               onPick && "hover:bg-muted/60 active:bg-muted",
               selected && "bg-brand-wash/[0.06] ring-1 ring-inset ring-primary/20",
             )}
@@ -315,7 +315,7 @@ export function CssBars({
             <span className="relative h-[14px] flex-1">
               {isDelta ? (
                 <span
-                  className="absolute inset-y-0 rounded-sm"
+                  className="absolute inset-y-0 rounded-full"
                   style={{
                     background: color,
                     left: v >= 0 ? "50%" : `${50 - drawn / 2}%`,
@@ -325,7 +325,7 @@ export function CssBars({
                 />
               ) : (
                 <span
-                  className="absolute inset-y-0 left-0 rounded-sm"
+                  className="absolute inset-y-0 left-0 rounded-full"
                   style={{
                     background: color,
                     width: `${drawn}%`,

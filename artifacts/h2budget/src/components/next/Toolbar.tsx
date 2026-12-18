@@ -66,7 +66,7 @@ export function Segmented({
 /** One segment of a `Segmented` group. Pair with `aria-pressed`. */
 export const segment = (on: boolean) =>
   cn(
-    "press inline-flex h-9 items-center justify-center whitespace-nowrap rounded-[4px] px-3 text-label font-medium sm:h-7",
+    "press inline-flex h-9 items-center justify-center whitespace-nowrap rounded-control px-3 text-label font-medium sm:h-7",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40",
-    on ? "bg-white text-brand-navy shadow-[0_0_0_1px_var(--color-brand-line)]" : "text-neutral-600 hover:text-foreground",
+    on ? "bg-white text-brand-navy shadow-hairline" : "text-neutral-600 hover:text-foreground",
   );

@@ -339,7 +339,7 @@ export function AmexRowDetails({
                   void onQuickDate(draft);
                 }
               }}
-              className="min-h-8 rounded-control bg-white px-2 text-label ring-1 ring-brand-line focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="min-h-8 rounded-control bg-white px-2 text-label ring-1 ring-brand-line focus:outline-none focus:ring-2 focus:ring-brand-navy/40"
               data-testid={`input-inline-date-${t.id}`}
             />
             <button

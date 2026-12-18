@@ -39,7 +39,7 @@ function CopyRequestIdButton({
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-0.5 ml-1 px-1 py-0.5 rounded hover:bg-platinum-3 text-neutral-500 hover:text-brand-navy"
+      className="inline-flex items-center gap-0.5 ml-1 px-1 py-0.5 rounded-control hover:bg-platinum-3 text-neutral-500 hover:text-brand-navy"
       data-testid={`sync-attempt-copy-request-id-${attemptId}`}
       aria-label="Copy request id"
       title="Copy request id"
@@ -112,7 +112,7 @@ function PendingCleanupDetail({
       </button>
       {open && (
         <div
-          className="mt-1 rounded border border-brand-line bg-platinum-1 overflow-hidden"
+          className="mt-1 surface rounded-card ring-1 ring-brand-line overflow-hidden"
           data-testid={`sync-attempt-cleanup-details-${attemptId}`}
         >
           <table className="w-full text-[11px]">
@@ -245,7 +245,7 @@ export function PlaidSyncHistory({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div
-          className="mt-2 ml-4 rounded-control border border-brand-line bg-white overflow-hidden"
+          className="mt-2 ml-4 surface rounded-card ring-1 ring-brand-line overflow-hidden"
           data-testid={`sync-history-${itemId}`}
         >
           {isLoading && (

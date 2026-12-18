@@ -176,7 +176,7 @@ export function TabRibbon({
                   /* ⚠️ NOT ORANGE (2026-11-12). Items waiting to be reviewed
                      are a queue, not a fault: a small navy count, squared
                      like every badge. Orange is kept for warnings. */
-                  <span className="fig ml-1.5 rounded-[4px] bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
+                  <span className="fig ml-1.5 rounded-full bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
                     {t.count}
                   </span>
                 )}

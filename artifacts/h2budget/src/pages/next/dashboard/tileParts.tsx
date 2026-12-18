@@ -80,7 +80,7 @@ export function Tile({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {status ? (
-            <span data-testid={`tile-${testid}-status`} data-tone={status.tone} className={cn("rounded-[4px] px-1.5 py-px text-micro font-medium", CHIP[status.tone])}>
+            <span data-testid={`tile-${testid}-status`} data-tone={status.tone} className={cn("rounded-full px-1.5 py-px text-micro font-medium", CHIP[status.tone])}>
               {status.word}
             </span>
           ) : null}
@@ -120,7 +120,7 @@ export const FOUR_BOX_BAR = "min-h-[7.75rem] lg:min-h-[7.5rem]";
 /** On a phone the four boxes are two by two and a title may take two lines: the number and its line sit at the bottom, level across the row. */
 export const FOUR_BODY = "max-lg:justify-end";
 
-export const Skel = () => <span className="skeleton block h-7 w-28 rounded" aria-busy="true" />;
+export const Skel = () => <span className="skeleton block h-7 w-28 rounded-card" aria-busy="true" />;
 
 export function Why({ children }: { children: ReactNode }) {
   return (

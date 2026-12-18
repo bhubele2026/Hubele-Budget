@@ -77,7 +77,7 @@ function TileFigures({
         <div className="min-w-0">
           {head}
           <div className="mt-2 fig text-title font-medium leading-none text-foreground" data-testid={`amex-owed-${accountId}`}>
-            {loading ? <span className="inline-block h-5 w-24 animate-pulse rounded bg-platinum-2 align-middle" aria-busy="true" /> : moneyFace(figures.owed)}
+            {loading ? <span className="inline-block h-5 w-24 animate-pulse rounded-card bg-platinum-2 align-middle" aria-busy="true" /> : moneyFace(figures.owed)}
           </div>
           <div className="mt-1 text-micro text-neutral-500">Owed</div>
           {showPurchases ? (

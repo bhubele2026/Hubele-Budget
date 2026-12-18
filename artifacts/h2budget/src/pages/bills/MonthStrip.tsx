@@ -30,10 +30,10 @@ export function MonthStrip({ bars }: { bars: ReadonlyArray<DayBar> }) {
           className="relative min-w-0 flex-1"
         >
           <div className="flex items-end justify-center" style={{ height: UP }}>
-            {b.moneyIn > 0 ? <span className={`day-rise block w-full max-w-7 rounded-t-md ${inFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, b.moneyIn * k), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
+            {b.moneyIn > 0 ? <span className={`day-rise block w-full max-w-7 rounded-t-full ${inFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, b.moneyIn * k), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
           </div>
           <div className="flex items-start justify-center" style={{ height: DOWN }}>
-            {b.moneyOut > 0 ? <span className={`day-rise day-rise-down block w-full max-w-7 rounded-b-md ${outFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, Math.min(DOWN, b.moneyOut * k)), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
+            {b.moneyOut > 0 ? <span className={`day-rise day-rise-down block w-full max-w-7 rounded-b-full ${outFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, Math.min(DOWN, b.moneyOut * k)), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
           </div>
           <div className="h-5 text-center text-micro leading-5">
             {b.isToday ? (

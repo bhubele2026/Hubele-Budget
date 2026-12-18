@@ -99,7 +99,7 @@ export function CategoryPicker({
           {current ? (
             <span className="truncate">{current}</span>
           ) : (
-            <span className="h-3 w-20 animate-pulse rounded bg-platinum-2" aria-hidden data-testid="category-picker-loading" />
+            <span className="h-3 w-20 animate-pulse rounded-card bg-platinum-2" aria-hidden data-testid="category-picker-loading" />
           )}
           <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
         </Button>

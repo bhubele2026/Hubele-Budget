@@ -360,7 +360,7 @@ export function useBulkRecategorizePrompt(): {
         </DialogHeader>
         {previewState && (previewState.sampleTransactions ?? []).length > 0 && (
           <div
-            className="max-h-[320px] overflow-y-auto rounded-md border divide-y divide-border"
+            className="max-h-[320px] overflow-y-auto rounded-card ring-1 ring-brand-line surface divide-y divide-border"
             data-testid="list-rule-matches"
           >
             {(previewState.sampleTransactions ?? []).map((s) => (

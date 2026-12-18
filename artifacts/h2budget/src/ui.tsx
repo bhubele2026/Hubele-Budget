@@ -58,9 +58,9 @@ export const cardButton =
   "press group relative flex h-full flex-col overflow-hidden rounded-card surface text-left hover:-translate-y-0.5 hover:shadow-lift hover:ring-brand-navy/25";
 
 export const input =
-  "w-full rounded-control bg-white px-3 py-2 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy";
+  "w-full rounded-control bg-white px-3 py-2 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy/40";
 export const inputInline =
-  "fig rounded-md bg-transparent px-1.5 py-0.5 text-label ring-1 ring-transparent transition-colors hover:ring-brand-line focus:bg-white focus:ring-brand-navy focus:outline-none";
+  "fig rounded-control bg-transparent px-1.5 py-0.5 text-label ring-1 ring-transparent transition-colors hover:ring-brand-line focus:bg-white focus:ring-brand-navy/40 focus:outline-none";
 /** A form field's label: 12 px, medium, readable grey, sentence case. (The capital label above a big number is `label`.) */
 export const fieldLabel =
   "text-micro font-medium text-neutral-600";
@@ -131,7 +131,7 @@ export function Crumbs(props: {
           {c.href ? (
             <Link
               href={c.href}
-              className={`press rounded px-1 py-0.5 font-medium hover:bg-neutral-100 hover:text-brand-navy ${strong ? "text-brand-navy" : "text-neutral-500"}`}
+              className={`press rounded-control px-1 py-0.5 font-medium hover:bg-neutral-100 hover:text-brand-navy ${strong ? "text-brand-navy" : "text-neutral-500"}`}
             >
               {c.label}
             </Link>
@@ -586,7 +586,7 @@ export const table = "w-full border-collapse";
  * (A row's real picker with search and "new category" is `components/category-picker.tsx`; this is the look it takes.)
  */
 export const categorySelect =
-  "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy";
+  "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
 /** Not sure: a tinted ground and one thin orange ring (never a heavy outline; neutral tint in dark, so never brown). */
 export const categorySelectUnsure = "bg-bad-bg ring-1 ring-bad";
 export function CategorySelect(props: {

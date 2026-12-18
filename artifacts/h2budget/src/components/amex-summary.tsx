@@ -75,7 +75,7 @@ function Figure({
       onClick={onClick}
       aria-pressed={active}
       data-testid={testId}
-      className={cn(FIG_BASE, "hover:bg-brand-tint", active && "bg-brand-tint shadow-[inset_0_-2px_0_var(--color-chrome-ink)]")}
+      className={cn(FIG_BASE, "hover:bg-brand-tint", active && "bg-brand-tint inset-shadow-chrome-ink")}
     >
       {body}
     </button>

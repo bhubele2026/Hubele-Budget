@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 // palette `ok` is the same navy as body text and can no longer carry meaning
 // on its own.
 const badgeVariants = cva(
-  "chip inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+  "chip inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40",
   {
     variants: {
       variant: {
