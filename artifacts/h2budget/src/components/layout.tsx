@@ -49,6 +49,7 @@ import { BAR_SECTIONS, MORE_ITEMS, litTabOf, moreItemOf, pathOf, sectionFor } fr
 
 // Sync is its own chunk (the sync hook and the reconnect popover must not ride
 // the landing path); the row reserves its room so nothing shifts when it lands.
+const SYNC_NOTE_SLOT = "shell-sync-note";
 const ShellSync = lazy(() => import("@/components/shell-sync"));
 /** How many of the section's other tabs the idle warm takes. */
 const NEXT_LIKELY_TABS = 3;
@@ -70,7 +71,7 @@ function reviewPillWords(total: number, queue: number | null | undefined): strin
  * the same glide plays. Under `···` (no lit button) it is simply hidden. The strip's soft edge fades show
  * only on the side that still has buttons beyond it.
  */
-function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.RefObject<HTMLElement | null>, key: string | null) {
+export function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.RefObject<HTMLElement | null>, key: string | null) {
   const place = () => {
     const nav = navRef.current;
     const pill = pillRef.current;
@@ -90,15 +91,22 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
   // soft fades sit over the buttons' own padding, so no glyph is ever dimmed. The lit button is always inside the window.
   const trimming = useRef(false);
   const lastRoom = useRef(0);
-  const trim = () => {
+  // Where the strip last came to rest (our own set), and whether a person has moved it since the section last changed.
+  const prevL = useRef(0);
+  const userMoved = useRef(false);
+  // `bringLit`: put the lit button fully in view. Only a section change, first mount or a resize does that; after a
+  // person's own scroll the strip is only trimmed to whole buttons, toward where they were going, never back.
+  const trim = (bringLit: boolean) => {
     const nav = navRef.current;
     if (!nav || trimming.current) return;
     trimming.current = true;
     try {
+      const L0 = nav.scrollLeft;
       nav.style.maxWidth = "";
       const W = nav.clientWidth;
       if (nav.scrollWidth <= W + 1) {
         nav.scrollLeft = 0;
+        prevL.current = 0;
         return;
       }
       const btns = Array.from(nav.querySelectorAll<HTMLElement>(".bar-btn"));
@@ -114,18 +122,46 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
         });
         return first < 0 ? null : { left: btns[first].offsetLeft, right: btns[last].offsetLeft + btns[last].offsetWidth, first, last };
       };
-      let L = nav.scrollLeft;
-      // Snap L to the start of the first button at or after it, unless that loses the lit button.
+      let L = bringLit ? nav.scrollLeft : L0;
+      if (!bringLit) {
+        // A person's own scroll: snap to the whole-button edge in the direction they were going (nearest if still).
+        const end = btns[btns.length - 1];
+        let jmax = btns.length - 1;
+        while (jmax > 0 && end.offsetLeft + end.offsetWidth - btns[jmax - 1].offsetLeft <= W + 0.5) jmax--;
+        const d = L0 - prevL.current;
+        let j = 0;
+        if (Math.abs(d) < 0.5) {
+          let best = Infinity;
+          btns.forEach((b, i) => {
+            const dist = Math.abs(b.offsetLeft - L0);
+            if (dist < best) {
+              best = dist;
+              j = i;
+            }
+          });
+        } else if (d > 0) {
+          j = btns.findIndex((b) => b.offsetLeft >= L0 - 0.5);
+          if (j < 0) j = btns.length - 1;
+        } else {
+          btns.forEach((b, i) => {
+            if (b.offsetLeft <= L0 + 0.5) j = i;
+          });
+        }
+        L = btns[Math.min(j, jmax)].offsetLeft;
+      }
+      // Snap L to the start of the first button at or after it, unless that loses the lit button (section change only).
       let w = fit(L);
-      if (on && (!w || on.offsetLeft < w.left - 0.5 || on.offsetLeft + on.offsetWidth > w.right + 0.5)) {
+      if (bringLit && on && (!w || on.offsetLeft < w.left - 0.5 || on.offsetLeft + on.offsetWidth > w.right + 0.5)) {
         L = on.offsetLeft;
         w = fit(L);
       }
       if (!w) return;
       // 10 px of blank past the last whole button (the next button's word starts 14 px on): the fade lives in it.
       const more = w.last < btns.length - 1;
-      nav.style.maxWidth = `${w.right - w.left + (more ? 10 : 0)}px`;
+      const mw = `${w.right - w.left + (more ? 10 : 0)}px`;
+      if (nav.style.maxWidth !== mw) nav.style.maxWidth = mw;
       nav.scrollLeft = w.left;
+      prevL.current = nav.scrollLeft;
     } finally {
       trimming.current = false;
     }
@@ -142,12 +178,15 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
   const settled = () => {
     window.clearTimeout(settle);
     settle = window.setTimeout(() => {
-      trim();
+      // Our own trim fires a scroll too: only a move away from where we left it is a person's.
+      const nav = navRef.current;
+      if (nav && Math.abs(nav.scrollLeft - prevL.current) > 0.5) userMoved.current = true;
+      trim(!userMoved.current);
       fades();
     }, 140);
   };
   useLayoutEffect(() => {
-    trim();
+    trim(true);
     place();
     fades();
     const pill = pillRef.current;
@@ -157,7 +196,9 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useLayoutEffect(() => {
-    trim();
+    // A new section: its lit button comes into view, and the strip is ours again.
+    userMoved.current = false;
+    trim(true);
     place();
     fades();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,24 +206,56 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
-    const ro = new ResizeObserver(() => {
-      // The strip's own trimmed width changes the observed box: only a change of the AVAILABLE room re-trims.
+    let raf = 0;
+    let gone = false;
+    // The observed boxes are never the ones this callback resizes: the pill is placed (it is not observed), and a
+    // re-trim, which sets the strip's width, is deferred to the next frame and only runs when room or a button changed.
+    const retrim = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (gone) return;
+        trim(!userMoved.current);
+        place();
+        fades();
+      });
+    };
+    const btnW = new Map<Element, number>();
+    const ro = new ResizeObserver((entries) => {
+      let changed = false;
       const room = nav.parentElement?.clientWidth ?? 0;
       if (room !== lastRoom.current) {
         lastRoom.current = room;
-        trim();
+        changed = true;
+      }
+      for (const e of entries) {
+        if (e.target === nav || e.target === nav.parentElement) continue;
+        const w = (e.target as HTMLElement).offsetWidth;
+        if (btnW.get(e.target) !== w) {
+          btnW.set(e.target, w);
+          changed = true;
+        }
       }
       place();
       fades();
+      if (changed) retrim();
     });
     ro.observe(nav);
     if (nav.parentElement) ro.observe(nav.parentElement);
+    nav.querySelectorAll(".bar-btn").forEach((b) => ro.observe(b));
+    // A late web font changes every label's width: place again once fonts are ready.
+    void document.fonts?.ready?.then(() => {
+      if (gone) return;
+      place();
+      retrim();
+    });
     const onScroll = () => {
       fades();
       settled();
     };
     nav.addEventListener("scroll", onScroll, { passive: true });
     return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
       ro.disconnect();
       window.clearTimeout(settle);
       nav.removeEventListener("scroll", onScroll);
@@ -313,6 +386,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* ── The thin row (40 px): this button's tabs, then Synced · Sync. ───── */}
+      <div className="shrink-0">
       <div
         data-testid="section-nav"
         data-vt-tabs=""
@@ -333,6 +407,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <ShellSync />
           </Suspense>
         </div>
+      </div>
+      {/* A failed sync's line on a phone: its own line under the tab row (sync-button.tsx puts it here; empty = hidden). */}
+      <div id={SYNC_NOTE_SLOT} className="border-b border-brand-line bg-card empty:hidden sm:hidden" />
       </div>
 
       {/* ── Body: single full-width content column. ─────────────────────── */}
