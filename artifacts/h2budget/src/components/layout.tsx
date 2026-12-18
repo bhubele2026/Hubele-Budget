@@ -119,7 +119,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [sectionId]);
 
-  const tabRibbon: RibbonTab[] = (section?.tabs ?? []).map((t) => ({ href: t.href, label: t.name }));
+  // Under `···` the row names the open page only (Rules, or Settings): the two are
+  // menu entries, not a pair of tabs. A sunset page under `···` shows no tab.
+  const rowTabs = section?.id === "more" ? section.tabs.filter((t) => t.href === moreItem?.href) : (section?.tabs ?? []);
+  const tabRibbon: RibbonTab[] = rowTabs.map((t) => ({ href: t.href, label: t.name }));
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">

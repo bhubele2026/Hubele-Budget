@@ -178,8 +178,8 @@ const ROUTES: Array<[string, string | null, string[], string | null]> = [
   ["/debt", "Debt", [ONE.Debt!], "/debt"],
   ["/forecast", "Forecast", ["Forecast /forecast", "Bills /bills"], "/forecast"],
   ["/bills", "Forecast", ["Forecast /forecast", "Bills /bills"], "/bills"],
-  ["/mapping-rules", null, ["Rules /mapping-rules", "Settings /settings"], "/mapping-rules"],
-  ["/settings", null, ["Rules /mapping-rules", "Settings /settings"], "/settings"],
+  ["/mapping-rules", null, ["Rules /mapping-rules"], "/mapping-rules"],
+  ["/settings", null, ["Settings /settings"], "/settings"],
   // Old routes that still render their own page (their redirect waits for its stage) light the button they will land in.
   ["/review", "Banking", ["Reconcile /banking", "Register /transactions"], "/banking"],
   ["/review/categories", "Banking", ["Reconcile /banking", "Register /transactions"], "/banking"],
@@ -201,8 +201,8 @@ const ROUTES: Array<[string, string | null, string[], string | null]> = [
   ["/next/forecast", "Forecast", ["Forecast /forecast", "Bills /bills"], "/forecast"],
   ["/bills/all", "Forecast", ["Forecast /forecast", "Bills /bills"], "/bills"],
   // Sunset pages are in no menu: no button lit, the row has no tab lit.
-  ["/ask", null, ["Rules /mapping-rules", "Settings /settings"], null],
-  ["/review/suggestions", null, ["Rules /mapping-rules", "Settings /settings"], null],
+  ["/ask", null, [], null],
+  ["/review/suggestions", null, [], null],
 ];
 
 describe("six buttons on every route, one lit", () => {
