@@ -112,7 +112,6 @@ export type EvidenceClass = "known_purchase" | "confirmed_payment" | "unresolved
 
 export type EvidenceReason =
   // known_purchase
-  | "household_flag"
   | "purchase_category"
   | "atm_withdrawal"
   | "person_to_person"

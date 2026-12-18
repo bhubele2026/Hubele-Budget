@@ -20,7 +20,6 @@ export const GET_EXACT = {
   "/api/banking/review": (q) => sp.bankingReview(q),
   "/api/banking/needs-you": () => needsYou(),
   "/api/banking/auto-done": () => autoDone(),
-  "/api/money/period-breakdown": (q) => sp.periodBreakdown(q),
   "/api/amex/weekly-payoff": (q) => sp.amexWeeklyPayoff(q),
   "/api/amex/summary": (q) => sp.amexSummary(q),
   "/api/plaid/items": () => L.plaidItems,
@@ -33,16 +32,11 @@ export const GET_EXACT = {
   "/api/debts/balance-history": () => plan.debtBalanceHistory(),
   "/api/debt-plan": () => plan.debtPlan(),
   "/api/bills/summary": (q) => plan.billsSummary(q),
-  "/api/dashboard": () => plan.dashboard(),
   "/api/reports/spending-facts": (q) => plan.spendingFacts(q),
-  "/api/reports/budget-facts": (q) => plan.budgetFacts(q),
-  "/api/reports/behavior-facts": (q) => plan.behaviorFacts(q),
   "/api/mapping-rules": () => plan.mappingRules,
   "/api/categorization/review": () => plan.categorizationReview(),
   "/api/categorization/review/count": () => ({ total: plan.categorizationReview().total }),
-  // Ask and the agent
-  "/api/ai/conversations": () => ({ conversations: ai.conversations }),
-  "/api/agent/proposals": (q) => ai.proposals(q),
+  // The agent
   "/api/agent/findings": () => ai.findings,
   "/api/agent/actions": () => ai.actions,
   ...st.GET_EXACT,
@@ -50,7 +44,6 @@ export const GET_EXACT = {
 /** GET with a path parameter: [RegExp, (match, query) => body | undefined (→ 404)] */
 export const GET_PATTERNS = [
   [/^\/api\/budget\/months\/(\d{4}-\d{2}-\d{2})$/, (m) => plan.budgetMonth(m[1])],
-  [/^\/api\/ai\/conversations\/([^/]+)$/, (m) => ai.conversation(decodeURIComponent(m[1]))],
   [/^\/api\/transactions\/([^/]+)$/, (m) => (L.byId(decodeURIComponent(m[1])) ? L.pub(L.byId(decodeURIComponent(m[1]))) : undefined)],
   ...st.GET_PATTERNS,
 ];
@@ -63,7 +56,6 @@ export const QUIET_EMPTY = {
 export const WRITES = {
   exact: {
     "POST /api/whats-new/read": (body) => ({ ids: Array.isArray(body.ids) ? body.ids : [] }),
-    "POST /api/ai/conversations": () => ai.conversations[0],
   },
   patterns: [],
 };

@@ -21,12 +21,12 @@ const EXACT: Readonly<Record<string, string>> = {
   "/plan/categories": "/budget",
   "/plan/wishlist": "/budget",
   "/plan/proposals": "/home",
-  "/ask/memory": "/settings?tab=memory",
+  "/ask/memory": "/settings",
   "/household": "/settings?tab=household",
   "/household/members": "/settings?tab=household",
-  "/household/ai": "/settings?tab=ai",
-  "/household/automation": "/settings?tab=automation",
-  "/recap": "/settings?tab=morning-text",
+  "/household/ai": "/settings",
+  "/household/automation": "/settings",
+  "/recap": "/settings",
 };
 
 /**

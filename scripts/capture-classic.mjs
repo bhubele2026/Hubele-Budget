@@ -49,16 +49,12 @@ const VIEWPORTS = [
 const ROUTES = [
   "/home",
   "/banking",
-  "/forecast/overview",
   "/forecast",
-  "/review",
   "/bills",
-  "/bills/all",
   "/budget",
   "/transactions",
   "/amex",
-  "/debts",
-  "/avalanche",
+  "/debt",
   "/mapping-rules",
   "/settings",
 ];

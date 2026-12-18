@@ -57,7 +57,6 @@ export const LEDGER_READ_TABLES = [
   "recurring_items",
   "debts",
   "avalanche_settings",
-  "allowance_plans",
   "budget_categories",
   "settings",
   "plaid_accounts",

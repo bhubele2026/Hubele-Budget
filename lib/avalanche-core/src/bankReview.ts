@@ -75,9 +75,9 @@ export type BankReviewKind = (typeof BANK_REVIEW_KINDS)[number];
 
 /**
  * A row's kind, from its `classifyMovement` coverage (which runs the core
- * spending rule, `classifyOutflow`, first). Every purchase placement — a weekly,
- * monthly or unplanned flag, reimbursable, unfiled, a bill — is "spending"; an
- * excluded category or an unmarked deposit is "other".
+ * spending rule, `classifyOutflow`, first). Every purchase placement — a bill
+ * match or any other purchase — is "spending"; an excluded category or an
+ * unmarked deposit is "other".
  */
 export function bankReviewKindOf(coverage: MovementCoverage): BankReviewKind {
   switch (coverage) {

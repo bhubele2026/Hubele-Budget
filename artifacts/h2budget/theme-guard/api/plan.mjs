@@ -265,34 +265,6 @@ export function budgetMonth(month) {
     const ls = lines.filter((l) => l.planSource === src);
     return { planned: money(tot(ls, "plannedAmount")), actual: money(tot(ls, "actualAmount")), lineCount: ls.length };
   };
-  // Allowances: the cards' flagged purchases this month.
-  const inMonth = L.ALL.filter((t) => t.occurredOn >= ms && t.occurredOn <= me && t.occurredOn <= TODAY && !L.isPayment(t));
-  const allowLine = (bucketName, pick, planned) => {
-    const rows = inMonth.filter(pick);
-    const posted = r2(-sum(rows.filter((t) => !t.pending)));
-    const pending = r2(-sum(rows.filter((t) => t.pending)));
-    const subs = ["groceries", "dining", "alcohol", "entertainment", "misc"].map((b) => {
-      const rs = rows.filter((t) => t.weeklyBucket === b);
-      return { bucket: b, actual: money(-sum(rs)), count: rs.length };
-    });
-    return {
-      bucket: bucketName,
-      planned: money(planned),
-      actual: money(posted + pending),
-      posted: money(posted),
-      pending: money(pending),
-      combined: money(posted + pending),
-      count: rows.length,
-      subBuckets: bucketName === "weekly" ? subs.filter((s) => s.count > 0) : [],
-    };
-  };
-  const weeks = 4.43;
-  const aLines = [
-    allowLine("weekly", (t) => t.weeklyAllowance, 325 * weeks),
-    allowLine("monthly", (t) => t.monthlyAllowance, 400),
-    allowLine("unplanned", (t) => t.unplannedAllowance, 0),
-  ];
-  const aTot = (f) => money(sum(aLines, (l) => Number(l[f])));
   const uncat = actuals.get("cat-uncat");
   return {
     monthStart: ms,
@@ -315,7 +287,6 @@ export function budgetMonth(month) {
       actualTotal: money(eA),
       net: money(iB - eB),
     },
-    allowance: { lines: aLines, planned: aTot("planned"), actual: aTot("actual"), posted: aTot("posted"), pending: aTot("pending"), combined: aTot("combined"), weeksInMonth: String(weeks) },
     replacedPendingIds: [],
     inheritedCategories: [],
     spendingReconciliation: {
@@ -328,7 +299,6 @@ export function budgetMonth(month) {
         cardPayments: "0.00",
         debtPayments: "0.00",
         excludedNames: "0.00",
-        reimbursable: "0.00",
         bankNoise: "0.00",
         splitsOutsideLines: "0.00",
         uncategorized: money(uncat ? -(uncat.posted + uncat.pending) : 0),
@@ -337,32 +307,6 @@ export function budgetMonth(month) {
       },
       unexplained: "0.00",
     },
-  };
-}
-
-// ── the old dashboard summary (the reports hub still reads it) ──────────────
-export function dashboard() {
-  const ms = monthStart(TODAY);
-  const month = L.ALL.filter((t) => t.occurredOn >= ms && t.occurredOn <= TODAY);
-  const income = sum(month.filter(L.isIncome));
-  const spendRows = month.filter(L.isSpend);
-  const spend = -sum(spendRows);
-  const byCat = new Map();
-  for (const t of spendRows) byCat.set(t.categoryId ?? "cat-uncat", r2((byCat.get(t.categoryId ?? "cat-uncat") ?? 0) - Number(t.amount)));
-  const paid = -sum(month.filter((t) => t.debtId));
-  return {
-    totalDebt: money(sum(ACTIVE, (d) => Number(d.balance))),
-    monthlyIncome: money(income),
-    monthlySpend: money(spend),
-    netCashflow: money(income - spend),
-    debtCount: debts.length,
-    activeDebtCount: ACTIVE.length,
-    paidThisMonth: money(paid),
-    paidLifetime: money(sum(ACTIVE, (d) => Number(d.originalBalance) - Number(d.balance)) + 1800),
-    transactionCount: L.ALL.length,
-    recentTransactions: L.ALL.filter((t) => t.occurredOn <= TODAY).slice(0, 8).map(L.pub),
-    topCategories: [...byCat].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, total]) => ({ categoryName: L.categoryName(id) ?? "Uncategorized", total: money(total) })),
-    upcomingBills: fx.recurringItems.filter((r) => r.kind !== "income").slice(0, 6),
   };
 }
 
@@ -375,11 +319,10 @@ export function spendingFacts(q) {
   const wanted = q.get("from") || addDays(end, -30);
   const start = wanted < L.HISTORY_FROM ? L.HISTORY_FROM : wanted;
   const rows = L.ALL.filter((t) => t.occurredOn >= start && t.occurredOn <= end);
-  const spendRows = rows.filter((t) => L.isSpend(t) && !t.reimbursable);
+  const spendRows = rows.filter((t) => L.isSpend(t));
   const real = -sum(spendRows);
   const refunds = rows.filter((t) => Number(t.amount) > 0 && !L.isIncome(t) && !L.isPayment(t));
   const incomeRows = rows.filter(L.isIncome);
-  const unplanned = rows.filter((t) => t.unplannedAllowance);
   const uncat = spendRows.filter((t) => !t.categoryId);
   const group = (list, keyOf) => {
     const m = new Map();
@@ -425,22 +368,16 @@ export function spendingFacts(q) {
   const monthlyTrends = [];
   for (let m = addMonths(monthStart(end), -5); m <= monthStart(end); m = addMonths(m, 1)) {
     const hi = monthEnd(m) > TODAY ? TODAY : monthEnd(m);
-    const rs = L.ALL.filter((t) => t.occurredOn >= m && t.occurredOn <= hi && L.isSpend(t) && !t.reimbursable);
+    const rs = L.ALL.filter((t) => t.occurredOn >= m && t.occurredOn <= hi && L.isSpend(t));
     monthlyTrends.push({
       month: m.slice(0, 7),
       total: r2(-sum(rs)),
       byTopCategory: group(rs.filter((t) => t.categoryId), (t) => t.categoryId).slice(0, 5).map(([id, e]) => ({ name: L.categoryName(id), total: e.total })),
     });
   }
-  const reimb = rows.filter((t) => t.reimbursable && !t.reimbursed);
   return {
     range: { start, end, daysCovered: days, trackingStart: L.HISTORY_FROM, floorApplied: wanted < L.HISTORY_FROM },
     householdSpend: { total: real, transactionCount: spendRows.length },
-    unplanned: {
-      total: r2(-sum(unplanned)),
-      transactionCount: unplanned.length,
-      transactions: unplanned.map((t) => ({ id: t.id, date: t.occurredOn, description: t.displayName, amount: -Number(t.amount) })),
-    },
     realSpend: { total: real, transactionCount: spendRows.length },
     refunds: { total: sum(refunds), transactionCount: refunds.length, fromCategories: new Set(refunds.map((t) => t.categoryId)).size },
     realIncome: { total: sum(incomeRows), transactionCount: incomeRows.length },
@@ -455,7 +392,6 @@ export function spendingFacts(q) {
       reimbursementTotal: 0,
       ignoreTotal: 0,
       cardPayments: r2(-sum(rows.filter((t) => t.isExternalCardPayment && Number(t.amount) < 0))),
-      reimbursable: r2(-sum(reimb)),
       replacedPending: 0,
       expiredHolds: 0,
     },
@@ -465,7 +401,6 @@ export function spendingFacts(q) {
     dailyNet,
     dayOfWeek,
     monthlyTrends,
-    reimbursable: { personalTotal: real, outstandingReimbursableTotal: r2(-sum(reimb)) },
   };
 }
 
@@ -512,150 +447,3 @@ export const mappingRules = [
   ["mr-10", "PAYROLL", "contains", "cat-income"],
 ].map(([id, pattern, matchType, categoryId], i) => ({ id, pattern, matchType, categoryId, priority: 100 - i * 5, updatedAt: "2026-09-14T15:00:00.000Z" }));
 
-// ── the two smaller reports (budget, habits) ────────────────────────────────
-const statusOf = (pct, kind) => (kind === "income" ? (pct >= 95 ? "good" : pct >= 60 ? "watch" : "miss") : pct <= 100 ? "good" : pct <= 115 ? "watch" : "miss");
-
-/** GET /api/reports/budget-facts?monthStart=&monthsBack= */
-export function budgetFacts(q) {
-  const ms = monthStart(q.get("monthStart") || TODAY);
-  const me = monthEnd(ms);
-  const back = Number(q.get("monthsBack") ?? 6) || 6;
-  const passed = me < TODAY;
-  const daysInMonth = Number(me.slice(8, 10));
-  const daysElapsed = passed ? daysInMonth : Math.max(1, Number(TODAY.slice(8, 10)));
-  const classOf = (l) => (l.kind === "income" ? "income" : l.categoryId === "cat-debt" ? "debt" : l.planSource === "bills" && !l.pinned ? "bill" : "flex");
-  const factsOf = (month) =>
-    budgetMonth(month)
-      .lines.filter((l) => l.categoryId !== "cat-uncat")
-      .map((l) => {
-        const planned = Number(l.plannedAmount);
-        const actual = Number(l.actualAmount);
-        const pct = planned > 0 ? Math.round((actual / planned) * 100) : actual > 0 ? 999 : 0;
-        return { categoryId: l.categoryId, name: l.categoryName, class: classOf(l), planned, actual, pct, status: statusOf(pct, l.kind) };
-      });
-  const lines = factsOf(ms);
-  const section = (cls) => {
-    const ls = lines.filter((l) => l.class === cls);
-    return { paidCount: ls.filter((l) => l.actual >= l.planned && l.planned > 0).length, totalCount: ls.length, lines: ls };
-  };
-  const flex = lines.filter((l) => l.class === "flex").map((l) => ({ ...l, unbudgeted: l.planned === 0 }));
-  const plannedTotal = sum(flex, (l) => l.planned);
-  const actualTotal = sum(flex, (l) => l.actual);
-  const flexIds = new Set(flex.map((l) => l.categoryId));
-  const burndown = [];
-  let cum = 0;
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = `${ms.slice(0, 8)}${String(day).padStart(2, "0")}`;
-    if (date <= TODAY) cum = r2(cum - sum(L.ALL.filter((t) => t.occurredOn === date && flexIds.has(t.categoryId) && !L.isPayment(t))));
-    burndown.push({ day, date, plannedCumulative: r2((plannedTotal * day) / daysInMonth), actualCumulative: date <= TODAY ? cum : null });
-  }
-  const paceToDate = r2((plannedTotal * daysElapsed) / daysInMonth);
-  const projected = r2((actualTotal / daysElapsed) * daysInMonth);
-  const monthKeys = [];
-  for (let m = addMonths(ms, -(back - 1)); m <= ms; m = addMonths(m, 1)) monthKeys.push(m.slice(0, 7));
-  const perMonth = monthKeys.map((k) => (`${k}-01` < L.HISTORY_FROM ? null : factsOf(`${k}-01`)));
-  const rows = lines.map((l) => {
-    const cells = perMonth.map((f) => {
-      const hit = f?.find((x) => x.categoryId === l.categoryId);
-      return hit ? { status: hit.status, pct: hit.pct } : null;
-    });
-    let current = 0;
-    for (let i = cells.length - 1; i >= 0 && cells[i]?.status === "good"; i--) current++;
-    let longest = 0;
-    let runLen = 0;
-    for (const c of cells) {
-      runLen = c?.status === "good" ? runLen + 1 : 0;
-      longest = Math.max(longest, runLen);
-    }
-    return { categoryId: l.categoryId, name: l.name, class: l.class, currentStreakGood: current, longestStreakGood: longest, cells };
-  });
-  return {
-    range: { monthStart: ms, monthEnd: me, daysInMonth, daysElapsed, monthHasPassed: passed, monthLabel: L.monthLabel(ms), monthsBack: back },
-    income: section("income"),
-    bills: section("bill"),
-    debts: section("debt"),
-    flex: {
-      paidCount: flex.filter((l) => l.status === "good").length,
-      totalCount: flex.length,
-      lines: flex,
-      plannedTotal,
-      actualTotal,
-      pacePlanToDate: paceToDate,
-      paceStatus: actualTotal > paceToDate * 1.05 ? "over" : actualTotal < paceToDate * 0.9 ? "under" : "on_track",
-      projectedMonthEnd: projected,
-      projectedVsPlan: r2(projected - plannedTotal),
-      burndown,
-    },
-    streak: { monthKeys, rows },
-  };
-}
-
-/** GET /api/reports/behavior-facts?from=&to= */
-export function behaviorFacts(q) {
-  const end = q.get("to") && q.get("to") < TODAY ? q.get("to") : TODAY;
-  const wanted = q.get("from") || addDays(end, -30);
-  const start = wanted < L.HISTORY_FROM ? L.HISTORY_FROM : wanted;
-  const rows = L.ALL.filter((t) => t.occurredOn >= start && t.occurredOn <= end);
-  const spend = rows.filter((t) => L.isSpend(t));
-  const ref = (t) => (t ? { amount: Math.abs(Number(t.amount)), date: t.occurredOn, merchant: t.displayName, categoryName: L.categoryName(t.categoryId) } : null);
-  const since = (pick) => {
-    const t = L.ALL.find((x) => x.occurredOn <= end && L.isSpend(x) && pick(x));
-    return t ? { days: L.daysBetween(t.occurredOn, end), lastDate: t.occurredOn, lastMerchant: t.displayName, lastAmount: Math.abs(Number(t.amount)) } : null;
-  };
-  const byDay = new Map();
-  for (const t of spend) byDay.set(t.occurredOn, r2((byDay.get(t.occurredOn) ?? 0) - Number(t.amount)));
-  const dayRef = (e) => (e ? { date: e[0], total: e[1], dayOfWeek: DOW[L.dow(e[0])] } : null);
-  const days = [...byDay].sort((a, b) => a[1] - b[1]);
-  const visits = new Map();
-  for (const t of spend) {
-    const e = visits.get(t.displayName) ?? { count: 0, total: 0, sample: t };
-    e.count++;
-    e.total = r2(e.total - Number(t.amount));
-    visits.set(t.displayName, e);
-  }
-  const top = [...visits].sort((a, b) => b[1].count - a[1].count)[0];
-  const biggest = [...spend].sort((a, b) => Number(a.amount) - Number(b.amount))[0];
-  const biggestIn = [...rows.filter(L.isIncome)].sort((a, b) => Number(b.amount) - Number(a.amount))[0];
-  const impulse = spend.filter((t) => t.unplannedAllowance || !t.categoryId);
-  // The bank gives no time of day: spread the day's purchases over shop hours by a fixed rule.
-  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, total: 0, count: 0 }));
-  spend.forEach((t, i) => {
-    const h = hours[8 + ((i * 7 + t.description.length) % 13)];
-    h.total = r2(h.total - Number(t.amount));
-    h.count++;
-  });
-  const subs = fx.ITEMS.filter((i) => i.categoryId === "cat-subs" || i.id === "ri-gym");
-  return {
-    range: { start, end, daysCovered: L.daysBetween(start, end) + 1, trackingStart: L.HISTORY_FROM, floorApplied: wanted < L.HISTORY_FROM },
-    daysSinceLast: {
-      dining: since((t) => t.weeklyBucket === "dining" || /BISTRO/.test(t.description)),
-      amazon: null,
-      coffee: since((t) => /COFFEE/.test(t.description)),
-      gasStation: since((t) => t.categoryId === "cat-fuel" && /FUEL/.test(t.description)),
-      groceries: since((t) => t.categoryId === "cat-groceries"),
-      onlineShopping: since((t) => /CLOUDNEST|THREADLINE/.test(t.description)),
-    },
-    streaks: {
-      noDining: { currentDays: 1, longestDays: 6, longestEndDate: "2026-09-19" },
-      coffeeFree: { currentDays: 0, longestDays: 11, longestEndDate: "2026-08-02" },
-    },
-    funFacts: {
-      biggestSplurge: ref(biggest),
-      mostVisitedMerchant: top ? { name: top[0], count: top[1].count, total: top[1].total, sampleCategoryName: L.categoryName(top[1].sample.categoryId) } : null,
-      quietestDay: dayRef(days[0]),
-      mostExpensiveDay: dayRef(days.at(-1)),
-      impulseBuyCount: { count: impulse.length, total: r2(-sum(impulse)), exampleMerchants: [...new Set(impulse.map((t) => t.displayName))].slice(0, 3) },
-      subscriptionsCount: { count: subs.length + 2, monthlyTotal: sum(subs, (s) => s.amount) + 21.99, topThree: subs.slice(0, 3).map((s) => ({ name: s.name, amount: s.amount, frequency: s.frequency })) },
-      nextPaycheckCountdown: { days: 3, paycheckLabel: "Paycheck · Jordan", expectedAmount: 2450, expectedDate: "2026-11-13" },
-    },
-    hourlySpendingClock: hours,
-    dayOfWeekSpend: DOW.map((label, i) => {
-      const rs = spend.filter((t) => L.dow(t.occurredOn) === i);
-      let n = 0;
-      for (let d = start; d <= end; d = addDays(d, 1)) if (L.dow(d) === i) n++;
-      const total = r2(-sum(rs));
-      return { dow: i, label, total, count: rs.length, avgPerDay: n ? r2(total / n) : 0 };
-    }),
-    hallOfFame: { biggestExpense: ref(biggest), biggestIncome: ref(biggestIn) },
-  };
-}

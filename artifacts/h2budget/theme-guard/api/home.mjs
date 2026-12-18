@@ -8,22 +8,7 @@ const has = (w) => state.scenario.split(",").includes(w);
 
 export function spine() {
   const s = fx.spine();
-  const position = has("over")
-    ? { ...s.position, knownWeek: "505.61", remainingWeekKnown: "-180.61", remainingWeek: "-180.61", safeToSpendNow: "0.00", withinPlan: "over" }
-    : s.position;
-  return { ...s, position, debt: { ...s.debt, paidDownMtd: 400, confirmedPaymentsMtd: 400 } };
-}
-
-export function moneyPosition() {
-  const p = spine().position;
-  return {
-    todayISO: fx.TODAY, status: "ok", paydayDate: p.paydayDate, payday: null, horizon: { kind: "payday", through: p.paydayDate },
-    lowestUntilPayday: "1740.00", lowestUntilPaydayDate: "2026-11-12", committedUntilPayday: "0.00", cashBuffer: String(fx.CASH_BUFFER),
-    reservesHeld: "0.00", availableUntilPayday: p.availableUntilPayday, weekStart: "2026-11-08", weekEnd: "2026-11-14",
-    weekCap: "325.00", weekAdjustment: null, spentWeekDiscretionary: p.knownWeek, needsClassificationWeek: "0.00", unplannedWeek: "0.00", monthlyWeek: "0.00",
-    remainingWeek: p.remainingWeek, knownWeek: p.knownWeek, unresolvedWeek: p.unresolvedWeek, provisional: false, remainingWeekKnown: p.remainingWeekKnown,
-    paceAllowedToday: null, withinPlan: p.withinPlan, safeToSpendNow: p.safeToSpendNow, confidence: "firm", estimates: [], assumptions: [],
-  };
+  return { ...s, debt: { ...s.debt, paidDownMtd: 400, confirmedPaymentsMtd: 400 } };
 }
 
 export const settings = { preferences: {} };
@@ -51,4 +36,3 @@ export function avalancheWeekly() {
 }
 
 export const amexSummary = { purchases: { amount: null } };
-export const recapPreview = { text: "Good morning. Checking has what this week needs." };

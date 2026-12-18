@@ -34,10 +34,10 @@
 //   - only the curve's own events count, so an unconfirmed guess never raises
 //     the figure (a paycheck a bank row matched away is already off the curve);
 //   - available credit is never counted — a card's open-to-buy is not money;
-//   - money that has not been filed yet (`needs_classification`) counts AGAINST
-//     the weekly cap until someone files it. Deliberate: an unfiled purchase is
-//     still a purchase, and leaving it out would let the cap read high. Filing
-//     it unplanned (or matching it to a bill) gives that room back;
+//   - a purchase the evidence rule still calls unresolved (coverage `spending`)
+//     counts AGAINST the weekly cap until it is resolved. Deliberate: an
+//     unresolved purchase is still a purchase, and leaving it out would let the
+//     cap read high. Matching it to a bill gives that room back;
 //   - (B6) a refund (`classifyRefund`) takes its credit off the pool it nets,
 //     on its own account and inside this week, never below zero
 //     (`allowanceTotals`). It is bank-confirmed money back, so the room it

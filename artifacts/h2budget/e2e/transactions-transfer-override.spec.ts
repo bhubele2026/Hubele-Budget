@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import {
   cleanupTestUsers,
   createTestUser,
@@ -13,8 +13,8 @@ import {
  * was only verified by hand. This spec exercises the entry
  * points the operator uses on the transactions page:
  *
- *   1. A Transfer row is marked on the row: it carries no allowance
- *      bucket marks (CH-29 hides them on transfers).
+ *   1. A Transfer row is stored as one (`isTransfer`); the row itself
+ *      carries no visible mark on /transactions.
  *   2. Picking a category on a Transfer row routes through the same
  *      `handleQuickCategorize` PATCH used by uncategorized rows.
  *      The server flips `isTransfer` to false as a side-effect (see
@@ -32,7 +32,7 @@ import {
  * the pill's handler is dead code there; the Amex rows keep theirs). So:
  * the pill pass became the row-marker check (1), the category is picked in
  * the row's CategoryPicker with "Remember" unticked (the old badge sent the
- * category alone), and "is a transfer" is read from the row's bucket marks.
+ * category alone), and "is a transfer" is read from the stored row (`GET /api/transactions`).
  */
 
 const provisionedUserIds: string[] = [];
@@ -121,13 +121,10 @@ function actualForCategory(month: BudgetMonth, categoryId: string): number {
   return 0;
 }
 
-/**
- * A Chase row is a transfer when it carries no allowance bucket marks: the
- * shared row hides WK/MO/UN/RE on transfer rows (CH-29), and shows all four
- * otherwise.
- */
-async function isTransferRow(row: Locator): Promise<boolean> {
-  return (await row.getByRole("button", { name: /weekly bucket/i }).count()) === 0;
+/** Whether the stored row is a transfer. The row on /transactions shows no mark for it. */
+async function isTransferRow(page: Page, id: string): Promise<boolean> {
+  const list = await apiCall<Array<{ id: string; isTransfer: boolean }>>(page, "GET", "/api/transactions");
+  return list.find((t) => t.id === id)?.isTransfer === true;
 }
 
 test.describe("Transfer override flow on the transactions page (#494)", () => {
@@ -169,8 +166,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
       { name: groceriesName, kind: "expense", groupName: "Food" },
     );
 
-    // ===== Pass 1: a Transfer row shows as one on the row — no allowance
-    // bucket marks (CH-29) — and has no clear-pill on /transactions (CH-64).
+    // ===== Pass 1: a Transfer row is stored as one, and has no clear-pill on /transactions (CH-64).
     const pillRow = await apiCall<{
       id: string;
       isTransfer: boolean;
@@ -191,7 +187,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     const pillRowEl = page.getByTestId(`row-tx-${pillRow.id}`);
     await expect(pillRowEl).toBeVisible({ timeout: 15_000 });
-    expect(await isTransferRow(pillRowEl)).toBe(true);
+    expect(await isTransferRow(page, pillRow.id)).toBe(true);
     await expect(
       page.getByTestId(`button-clear-transfer-${pillRow.id}`),
     ).toHaveCount(0);
@@ -235,7 +231,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     const xferCatRowEl = page.getByTestId(`row-tx-${xferCatRow.id}`);
     await expect(xferCatRowEl).toBeVisible({ timeout: 15_000 });
-    expect(await isTransferRow(xferCatRowEl)).toBe(true);
+    expect(await isTransferRow(page, xferCatRow.id)).toBe(true);
 
     const inlineBadge = xferCatRowEl.getByTestId("button-category-picker");
     await expect(inlineBadge).toBeVisible();
@@ -313,7 +309,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     ).toBeVisible({ timeout: 15_000 });
     const dialogRowEl = page.getByTestId(`row-tx-${dialogRow.id}`);
     await expect(dialogRowEl).toBeVisible({ timeout: 15_000 });
-    expect(await isTransferRow(dialogRowEl)).toBe(false);
+    expect(await isTransferRow(page, dialogRow.id)).toBe(false);
 
     await page.getByTestId(`button-edit-tx-${dialogRow.id}`).click();
     const dialog = page.getByRole("dialog");
@@ -350,7 +346,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     await expect(dialog).toBeHidden();
 
-    // Reload — the row should now read as a Transfer (no bucket marks), and
+    // Reload — the row should now be stored as a Transfer, and
     // the server-side row should reflect the override flag.
     await page.reload();
     await expect(
@@ -358,7 +354,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     ).toBeVisible({ timeout: 15_000 });
     await expect(dialogRowEl).toBeVisible({ timeout: 15_000 });
     await expect
-      .poll(() => isTransferRow(dialogRowEl), { timeout: 10_000 })
+      .poll(() => isTransferRow(page, dialogRow.id), { timeout: 10_000 })
       .toBe(true);
 
     const afterToggleOnList = await apiCall<
@@ -389,7 +385,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     await expect(dialog).toBeHidden();
     await expect
-      .poll(() => isTransferRow(dialogRowEl), { timeout: 10_000 })
+      .poll(() => isTransferRow(page, dialogRow.id), { timeout: 10_000 })
       .toBe(false);
 
     const finalList = await apiCall<
