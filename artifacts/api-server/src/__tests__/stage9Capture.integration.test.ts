@@ -107,7 +107,7 @@ afterEach(async () => {
 });
 
 describe("Stage 9 capture", () => {
-  for (const mode of ["mixed", "agreeing", "none"] as S9Mode[]) {
+  for (const mode of ["mixed", "agreeing", "none", "liveShape"] as S9Mode[]) {
     it(`reads every endpoint the stage can move (${mode})`, async () => {
       const h = await seedStage9Household(OWNER, mode);
       HH = h.householdId;

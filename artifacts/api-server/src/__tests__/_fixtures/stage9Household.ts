@@ -54,7 +54,7 @@ export function s9Id(name: string): string {
 
 export const S9_NOW = new Date("2026-12-17T18:00:00Z"); // Thu 12:00 Central
 
-export type S9Mode = "mixed" | "agreeing" | "none";
+export type S9Mode = "mixed" | "agreeing" | "none" | "liveShape";
 type Tag = "W" | "M" | "U" | "R" | null;
 type Acct = "checking" | "platinum" | "gold" | "blue";
 
@@ -78,6 +78,7 @@ export interface S9Row {
   tag: Tag;
   reviewed?: boolean;
   transfer?: boolean;
+  pending?: boolean;
 }
 
 export const S9_ROWS: S9Row[] = [
@@ -109,6 +110,29 @@ export const S9_ROWS: S9Row[] = [
   { key: "c5", on: "2026-12-11", desc: "AMEX EPAYMENT ACH PMT", amt: "-300.00", acct: "checking", cat: null, tag: null, reviewed: true },
   { key: "c6", on: "2026-12-08", desc: "ONLINE TRANSFER 4410", amt: "-500.00", acct: "checking", cat: null, tag: null, reviewed: true, transfer: true },
   { key: "c7", on: "2026-12-17", desc: "DEBIT MARKET", amt: "-36.00", acct: "checking", cat: "Groceries", tag: null },
+];
+
+// "liveShape" mode: the shape of the real household, for the IDENTITY proof. NO weekly
+// plan, a weekly split present, a monthly plan equal to the monthly item's stored
+// $450, every monthly-tagged row in the monthly item's own category and nothing
+// else in that category untagged EXCEPT a transfer and a card payment (which carry
+// the category but are not spending), an in-full card with purchases in the open
+// week and month, a refund inside each open period, and one pending row.
+const LIVE_EDITS: Record<string, Partial<S9Row>> = {
+  p5: { tag: null },
+  p7: { on: "2026-12-15" }, // refund inside the OPEN week
+  p10: { tag: null },
+  p11: { tag: null },
+  b3: { tag: "M", reviewed: true },
+  b4: { tag: null },
+  c3: { tag: null },
+  c5: { cat: "Monthly Extras" }, // a card payment carrying the monthly category
+  c6: { cat: "Monthly Extras" }, // a transfer carrying the monthly category
+};
+export const S9_LIVE_ROWS: S9Row[] = [
+  ...S9_ROWS.map((r) => ({ ...r, ...(LIVE_EDITS[r.key] ?? {}) })),
+  { key: "b5", on: "2026-12-15", desc: "GADGETS FOUR REFUND", amt: "20.00", acct: "blue", cat: "Monthly Extras", tag: "M", reviewed: true }, // a refund inside the OPEN month
+  { key: "d1", on: "2026-12-17", desc: "MARKET ONE", amt: "-18.00", acct: "platinum", cat: "Groceries", tag: "W", pending: true },
 ];
 
 export interface S9Household {
@@ -195,7 +219,7 @@ export async function seedStage9Household(ownerUserId: string, mode: S9Mode): Pr
   await db.insert(weeklySplitLinesTable).values(S9_SPLIT.map((s) => ({ householdId, categoryId: categories[s.name]!, amount: s.amount, effectiveFrom: "2026-01-01" })));
   // NO weekly plan. A monthly plan in effect: $500 (mixed) or the stored $450 (agreeing).
   await db.insert(allowancePlansTable).values([
-    { householdId, memberUserId: null, period: "monthly", amount: mode === "agreeing" ? "450.00" : "500.00", effectiveFrom: "2026-05-01", source: "owner" },
+    { householdId, memberUserId: null, period: "monthly", amount: mode === "agreeing" || mode === "liveShape" ? "450.00" : "500.00", effectiveFrom: "2026-05-01", source: "owner" },
     ...(mode === "agreeing"
       ? [{ householdId, memberUserId: null, period: "weekly", amount: "350.00", effectiveFrom: "2026-05-01", source: "owner" }]
       : []),
@@ -223,7 +247,7 @@ export async function seedStage9Household(ownerUserId: string, mode: S9Mode): Pr
   const out = await db
     .insert(transactionsTable)
     .values(
-      S9_ROWS.map((r, i) => {
+      (mode === "liveShape" ? S9_LIVE_ROWS : S9_ROWS).map((r, i) => {
         const t: Tag = mode === "none" ? null : mode === "agreeing" ? (r.cat && !r.transfer ? agreeingTag(r.cat) : null) : r.tag;
         return {
           id: s9Id(`txn:${r.key}`),
@@ -234,7 +258,7 @@ export async function seedStage9Household(ownerUserId: string, mode: S9Mode): Pr
           plaidAccountId: ext[r.acct],
           source: r.acct === "checking" ? "plaid:lakeside" : "plaid:amex",
           plaidTransactionId: `s9-${tag}-${i}`,
-          pending: false,
+          pending: r.pending === true,
           forecastFlag: r.acct === "checking",
           categoryId: r.cat ? categories[r.cat]! : null,
           isTransfer: r.transfer === true,
@@ -249,7 +273,7 @@ export async function seedStage9Household(ownerUserId: string, mode: S9Mode): Pr
     )
     .returning({ id: transactionsTable.id });
   const txn: Record<string, string> = {};
-  S9_ROWS.forEach((r, i) => (txn[r.key] = out[i]!.id));
+  (mode === "liveShape" ? S9_LIVE_ROWS : S9_ROWS).forEach((r, i) => (txn[r.key] = out[i]!.id));
   return { ownerUserId, householdId, categories, weeklySpendId: ws!.id, monthlySpendId: ms!.id, accounts: ext, txn };
 }
 
