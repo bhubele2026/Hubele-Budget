@@ -1,4 +1,4 @@
-import { whole } from "@/ui";
+import { useHero, whole } from "@/ui";
 import { shortDate } from "@/lib/dates";
 import type { DayBar } from "./billsView";
 
@@ -16,9 +16,12 @@ export function MonthStrip({ bars }: { bars: ReadonlyArray<DayBar> }) {
   const maxOut = Math.max(0, ...bars.map((b) => b.moneyOut));
   const scale = Math.min(maxIn > 0 ? UP / maxIn : Infinity, maxOut > 0 ? DOWN / maxOut : Infinity);
   const k = Number.isFinite(scale) ? scale : 0;
+  const hero = useHero();
+  const inFill = hero ? "bg-hero-good" : "bg-money-in";
+  const outFill = hero ? "bg-hero-fill" : "bg-brand-fill";
   return (
     <div className="flex w-full items-stretch gap-[3px]" role="img" aria-label="Month by day, money in and bills out" data-testid="month-strip">
-      {bars.map((b) => (
+      {bars.map((b, i) => (
         <div
           key={b.date}
           data-testid={`strip-day-${b.date}`}
@@ -27,16 +30,16 @@ export function MonthStrip({ bars }: { bars: ReadonlyArray<DayBar> }) {
           className="relative min-w-0 flex-1"
         >
           <div className="flex items-end justify-center" style={{ height: UP }}>
-            {b.moneyIn > 0 ? <span className={`block w-full rounded-sm bg-money-in ${b.future ? "opacity-35" : ""}`} style={{ height: Math.max(2, b.moneyIn * k) }} /> : null}
+            {b.moneyIn > 0 ? <span className={`bar-rise block w-full rounded-t-md ${inFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, b.moneyIn * k), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
           </div>
           <div className="flex items-start justify-center" style={{ height: DOWN }}>
-            {b.moneyOut > 0 ? <span className={`block w-full rounded-sm bg-brand-fill ${b.future ? "opacity-35" : ""}`} style={{ height: Math.max(2, Math.min(DOWN, b.moneyOut * k)) }} /> : null}
+            {b.moneyOut > 0 ? <span className={`bar-rise bar-rise-down block w-full rounded-b-md ${outFill} ${b.future ? "opacity-40" : ""}`} style={{ height: Math.max(3, Math.min(DOWN, b.moneyOut * k)), ["--bar-i" as string]: Math.min(i, 31) }} /> : null}
           </div>
           <div className="h-5 text-center text-micro leading-5">
             {b.isToday ? (
-              <span className="relative z-10 -mx-3 inline-block whitespace-nowrap font-semibold text-foreground">Today</span>
+              <span className={`relative z-10 -mx-3 inline-block whitespace-nowrap font-medium ${hero ? "text-hero-ink" : "text-foreground"}`}>Today</span>
             ) : LABEL_DAYS.has(b.day) ? (
-              <span className="text-secondary-ink">{b.day}</span>
+              <span className={hero ? "text-hero-ink-2" : "text-secondary-ink"}>{b.day}</span>
             ) : null}
           </div>
         </div>
