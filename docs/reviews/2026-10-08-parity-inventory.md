@@ -92,7 +92,7 @@ The map is six buttons (Overview, Banking, Cards, Budget, Debt, Forecast), eight
 | Activity review queue, learned rules, agent trail and undo | lives at Banking › Reconcile and Rules |
 | Transaction splits | lives at Banking › Register (edit a row) |
 | Automation and backlog run | lives at Settings |
-| Goals | check |
+| Goals | sunset Dec 2026 with the Wish list; Savings lives at Forecast › Savings and Banking › Register |
 
 ## 1. How to read this
 
