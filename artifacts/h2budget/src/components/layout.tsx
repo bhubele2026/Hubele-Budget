@@ -88,8 +88,19 @@ function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.
   const fades = () => {
     const nav = navRef.current;
     if (!nav) return;
-    nav.style.setProperty("--fade-l", nav.scrollLeft > 4 ? "12px" : "0px");
-    nav.style.setProperty("--fade-r", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 ? "28px" : "0px");
+    // A fade shows only where a button is actually cut by that edge (a lit button flush at the left needs none).
+    const l = nav.scrollLeft;
+    const r = l + nav.clientWidth;
+    let cutL = false;
+    let cutR = false;
+    for (const b of Array.from(nav.querySelectorAll<HTMLElement>(".bar-btn"))) {
+      const a = b.offsetLeft;
+      const z = a + b.offsetWidth;
+      if (a < l - 1 && z > l + 1) cutL = true;
+      if (a < r - 1 && z > r + 1) cutR = true;
+    }
+    nav.style.setProperty("--fade-l", cutL ? "20px" : "0px");
+    nav.style.setProperty("--fade-r", cutR ? "24px" : "0px");
   };
   useLayoutEffect(() => {
     place();

@@ -353,11 +353,12 @@ function ReauthPopover({
           size={size}
           title={triggerTitle}
           data-testid="button-plaid-reconnect-trigger"
+          className="max-sm:px-2.5"
           onMouseEnter={handleHoverOpen}
           onMouseLeave={handleHoverClose}
           onFocus={clearTimers}
         >
-          <Link2 className="w-3.5 h-3.5 mr-1" />
+          <Link2 className="w-3.5 h-3.5 mr-1 max-sm:hidden" />
           Reconnect
           {count > 1 ? (
             <span

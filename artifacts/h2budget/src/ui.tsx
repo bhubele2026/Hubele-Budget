@@ -321,7 +321,7 @@ export function Card(props: {
   const head =
     props.title != null || props.aside != null ? (
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className={`text-title font-semibold ${hero ? "text-hero-ink" : "text-foreground"}`}>{props.title}</h2>
+        <h2 className={`text-title font-medium ${hero ? "text-hero-ink" : "text-foreground"}`}>{props.title}</h2>
         {props.aside != null ? <div className={`fig text-micro ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>{props.aside}</div> : null}
       </div>
     ) : null;
@@ -452,7 +452,7 @@ export function ChoiceChips<T extends string>(props: {
 }) {
   const hero = useHero();
   return (
-    <div role="group" aria-label={props.ariaLabel} className={`flex flex-wrap items-center gap-1.5 ${props.className ?? ""}`}>
+    <div role="group" aria-label={props.ariaLabel} className={`scrollbar-none flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:chip-scroll max-sm:[&>button]:flex-none ${props.className ?? ""}`}>
       {props.options.map((o) => {
         const on = o.value === props.value;
         return (
