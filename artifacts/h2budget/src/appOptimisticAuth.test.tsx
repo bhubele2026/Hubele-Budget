@@ -45,7 +45,7 @@ vi.mock("./lib/routePrefetch", async () => {
     "importCommandCenter", "importForecast", "importForecastOverview", "importReports",
     "importReportsDebt", "importReportsCashFlow", "importReportsSpending", "importReportsBudget",
     "importReportsBehavior", "importDebts", "importAvalanche", "importReviewCategories",
-    "importTransactions", "importBills", "importBillsOverview", "importBudget",
+    "importTransactions", "importRegister", "importBills", "importBillsOverview", "importBudget",
     "importAllowances", "importSpendingPeriod", "importWishlist", "importMappingRules",
     "importSettings", "importAsk", "importSuggestions", "importNextForecast", "importNextAccounts",
   ];

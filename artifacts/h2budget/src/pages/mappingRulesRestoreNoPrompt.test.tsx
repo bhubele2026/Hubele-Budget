@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 import {
   render,
   screen,
@@ -133,6 +134,7 @@ vi.mock("@workspace/api-client-react", async () => {
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories(rulesState);
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },

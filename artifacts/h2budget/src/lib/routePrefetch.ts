@@ -35,6 +35,8 @@ export const importAvalanche = () => import("../pages/avalanche");
 export const importReviewCategories = () => import("../pages/review-categories");
 export const importAmex = () => import("../pages/amexCards");
 export const importTransactions = () => import("../pages/transactions");
+// (Stage 3) Banking › Register: the account tiles over the account's rows.
+export const importRegister = () => import("../pages/banking/Register");
 export const importBills = () => import("../pages/bills");
 export const importBudget = () => import("../pages/budget");
 export const importAllowances = () => import("../pages/allowances");
@@ -57,19 +59,21 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/banking": importCommandCenter,
   "/bills": importBills,
   "/forecast": importForecast,
-  "/review": importForecast,
-  "/review/categories": importReviewCategories,
+  // (Stage 3) /review and /review/categories redirect to Reconcile: warm that page.
+  "/review": importCommandCenter,
+  "/review/categories": importCommandCenter,
   "/review/suggestions": importSuggestions,
   "/debt": importAvalanche,
   "/avalanche": importAvalanche,
   "/amex": importAmex,
-  "/transactions": importTransactions,
+  "/transactions": importRegister,
   "/budget": importBudget,
   "/allowances": importAllowances,
   "/spending/week": importSpendingPeriod,
   "/spending/month": importSpendingPeriod,
   "/wishlist": importWishlist,
-  "/debts": importDebts,
+  // Stage 6: /debts lands on /debt, so hovering it warms the one Debt page.
+  "/debts": importAvalanche,
   "/reports": importReports,
   "/reports/debt": importReportsDebt,
   "/reports/cashflow": importReportsCashFlow,
@@ -79,7 +83,8 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/settings": importSettings,
   "/ask": importAsk,
   "/mapping-rules": importMappingRules,
-  "/next/accounts": importNextAccounts,
+  // (Stage 3) /next/accounts redirects to the Register.
+  "/next/accounts": importRegister,
 };
 
 // ── Which routes' chunks STATICALLY pull the chart library (vendor-charts) ───
@@ -89,11 +94,7 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
 // walks each page's static imports and keeps this list exact.
 export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/forecast",
-  "/review",
-  "/debt",
-  "/avalanche",
   "/amex",
-  "/transactions",
   "/reports",
   "/reports/debt",
   "/reports/cashflow",

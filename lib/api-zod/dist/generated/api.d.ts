@@ -5101,6 +5101,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
             name: string;
             freedWeekly: number;
         }>, "many">;
+        owedAfter: zod.ZodNumber;
     }, "strip", zod.ZodTypeAny, {
         date: string;
         planned: number;
@@ -5125,6 +5126,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
             name: string;
             freedWeekly: number;
         }[];
+        owedAfter: number;
     }, {
         date: string;
         planned: number;
@@ -5149,6 +5151,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
             name: string;
             freedWeekly: number;
         }[];
+        owedAfter: number;
     }>, "many">;
     payoffs: zod.ZodArray<zod.ZodObject<{
         debtId: zod.ZodString;
@@ -5169,6 +5172,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
     debtFreeDate: zod.ZodNullable<zod.ZodString>;
     curveThrough: zod.ZodNullable<zod.ZodString>;
     ranOutOfTime: zod.ZodBoolean;
+    totalInterest: zod.ZodNumber;
     lastPaid: zod.ZodUnion<[zod.ZodObject<{
         id: zod.ZodString;
         date: zod.ZodString;
@@ -5248,6 +5252,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
             name: string;
             freedWeekly: number;
         }[];
+        owedAfter: number;
     }[];
     payoffs: {
         date: string;
@@ -5258,6 +5263,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
     debtFreeDate: string | null;
     curveThrough: string | null;
     ranOutOfTime: boolean;
+    totalInterest: number;
     lastPaid: {
         date: string;
         id: string;
@@ -5301,6 +5307,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
             name: string;
             freedWeekly: number;
         }[];
+        owedAfter: number;
     }[];
     payoffs: {
         date: string;
@@ -5311,6 +5318,7 @@ export declare const GetAvalancheWeeklyResponse: zod.ZodObject<{
     debtFreeDate: string | null;
     curveThrough: string | null;
     ranOutOfTime: boolean;
+    totalInterest: number;
     lastPaid: {
         date: string;
         id: string;
@@ -5478,6 +5486,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }>, "many">;
+            owedAfter: zod.ZodNumber;
         }, "strip", zod.ZodTypeAny, {
             date: string;
             planned: number;
@@ -5502,6 +5511,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }, {
             date: string;
             planned: number;
@@ -5526,6 +5536,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }>, "many">;
         payoffs: zod.ZodArray<zod.ZodObject<{
             debtId: zod.ZodString;
@@ -5546,6 +5557,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
         debtFreeDate: zod.ZodNullable<zod.ZodString>;
         curveThrough: zod.ZodNullable<zod.ZodString>;
         ranOutOfTime: zod.ZodBoolean;
+        totalInterest: zod.ZodNumber;
         lastPaid: zod.ZodUnion<[zod.ZodObject<{
             id: zod.ZodString;
             date: zod.ZodString;
@@ -5625,6 +5637,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }[];
         payoffs: {
             date: string;
@@ -5635,6 +5648,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
         debtFreeDate: string | null;
         curveThrough: string | null;
         ranOutOfTime: boolean;
+        totalInterest: number;
         lastPaid: {
             date: string;
             id: string;
@@ -5678,6 +5692,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }[];
         payoffs: {
             date: string;
@@ -5688,6 +5703,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
         debtFreeDate: string | null;
         curveThrough: string | null;
         ranOutOfTime: boolean;
+        totalInterest: number;
         lastPaid: {
             date: string;
             id: string;
@@ -5749,6 +5765,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }[];
         payoffs: {
             date: string;
@@ -5759,6 +5776,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
         debtFreeDate: string | null;
         curveThrough: string | null;
         ranOutOfTime: boolean;
+        totalInterest: number;
         lastPaid: {
             date: string;
             id: string;
@@ -5820,6 +5838,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
                 name: string;
                 freedWeekly: number;
             }[];
+            owedAfter: number;
         }[];
         payoffs: {
             date: string;
@@ -5830,6 +5849,7 @@ export declare const UndoAvalancheWeekPayResponse: zod.ZodObject<{
         debtFreeDate: string | null;
         curveThrough: string | null;
         ranOutOfTime: boolean;
+        totalInterest: number;
         lastPaid: {
             date: string;
             id: string;
@@ -19313,17 +19333,17 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
                 month: string;
             }>, zod.ZodNull]>;
         }, "strip", zod.ZodTypeAny, {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         }, {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -19344,17 +19364,17 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
                 month: string;
             }>, zod.ZodNull]>;
         }, "strip", zod.ZodTypeAny, {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         }, {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -19427,18 +19447,18 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         }>;
     }, "strip", zod.ZodTypeAny, {
         avalanche: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         };
         snowball: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -19465,18 +19485,18 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         };
     }, {
         avalanche: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         };
         snowball: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -19513,13 +19533,13 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
             debtFreeMonth: zod.ZodNullable<zod.ZodString>;
             totalInterest: zod.ZodNullable<zod.ZodNumber>;
         }, "strip", zod.ZodTypeAny, {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }, {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }>, "many">;
         assumptions: zod.ZodArray<zod.ZodObject<{
             key: zod.ZodString;
@@ -19538,9 +19558,9 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         interestHigh: number | null;
         newChargesPerMonth: number;
         runs: {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }[];
         assumptions: {
             text: string;
@@ -19553,9 +19573,9 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         interestHigh: number | null;
         newChargesPerMonth: number;
         runs: {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }[];
         assumptions: {
             text: string;
@@ -19697,9 +19717,9 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         interestHigh: number | null;
         newChargesPerMonth: number;
         runs: {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }[];
         assumptions: {
             text: string;
@@ -19709,18 +19729,18 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
     extraMonthly: number;
     comparison: {
         avalanche: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         };
         snowball: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -19791,9 +19811,9 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         interestHigh: number | null;
         newChargesPerMonth: number;
         runs: {
+            totalInterest: number | null;
             key: "base" | "half_extra" | "new_charges";
             debtFreeMonth: string | null;
-            totalInterest: number | null;
         }[];
         assumptions: {
             text: string;
@@ -19803,18 +19823,18 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
     extraMonthly: number;
     comparison: {
         avalanche: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
             } | null;
         };
         snowball: {
+            totalInterest: number | null;
             monthsToFreedom: number | null;
             debtFreeMonth: string | null;
-            totalInterest: number | null;
             firstKill: {
                 debtId: string;
                 month: string;
@@ -24854,6 +24874,69 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         varianceKind: "less_than_expected" | "more_than_expected" | "over_planned" | "under_planned" | null;
         outcome: "received" | "skipped" | "paid" | "carried" | "suggested" | "missed" | "not_due" | "received_different" | "not_received_yet" | "paid_different" | "not_paid_yet" | "not_decided";
     }>, "many">;
+    plannedMonth: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
+        month: zod.ZodString;
+        total: zod.ZodNumber;
+        done: zod.ZodNumber;
+        skipped: zod.ZodNumber;
+        notIn: zod.ZodNumber;
+        late: zod.ZodNumber;
+        upcoming: zod.ZodNumber;
+        lateItems: zod.ZodArray<zod.ZodObject<{
+            key: zod.ZodString;
+            itemId: zod.ZodString;
+            occurrenceDate: zod.ZodString;
+            label: zod.ZodString;
+            dueDate: zod.ZodString;
+            planned: zod.ZodNullable<zod.ZodString>;
+        }, "strip", zod.ZodTypeAny, {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }, {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        skipped: number;
+        total: number;
+        month: string;
+        upcoming: number;
+        done: number;
+        notIn: number;
+        late: number;
+        lateItems: {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }[];
+    }, {
+        skipped: number;
+        total: number;
+        month: string;
+        upcoming: number;
+        done: number;
+        notIn: number;
+        late: number;
+        lateItems: {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }[];
+    }>, zod.ZodNull]>>;
     notInPlan: zod.ZodObject<{
         amountDifference: zod.ZodObject<{
             count: zod.ZodNumber;
@@ -32994,6 +33077,23 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         snapshotAt: string | null;
         computedAt: string;
     } | undefined;
+    plannedMonth?: {
+        skipped: number;
+        total: number;
+        month: string;
+        upcoming: number;
+        done: number;
+        notIn: number;
+        late: number;
+        lateItems: {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }[];
+    } | null | undefined;
 }, {
     account: {
         id: string | null;
@@ -33966,6 +34066,23 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         snapshotAt: string | null;
         computedAt: string;
     } | undefined;
+    plannedMonth?: {
+        skipped: number;
+        total: number;
+        month: string;
+        upcoming: number;
+        done: number;
+        notIn: number;
+        late: number;
+        lateItems: {
+            dueDate: string;
+            itemId: string;
+            planned: string | null;
+            label: string;
+            occurrenceDate: string;
+            key: string;
+        }[];
+    } | null | undefined;
 }>;
 /**
  * After the bank auto-sort did what it was sure of: `match` items are the bank rows still waiting for a match (exactly what the Review badge counts: this household month, the forecast's account, in the forecast, no deciding answer); `category` items are the categorization review queue, one per charge. A charge on both is one `match` item whose reason mentions the category. `count` is the figure every badge shows (the spine's reviewCount, GET /forecast/review-count, the banking review's badgeCount). Items are newest first and capped at `limit`; `truncated` says when the cap cut the list (otherwise count = items.length). A match suggestion's `planOccurrenceId` is `<recurringItemId>|<occurrenceDate>` (answer it with POST /forecast/resolutions); a category suggestion's `reviewItemId` is the queue decision (POST /categorization/review/{decisionId}/accept). Read-only.
@@ -40131,8 +40248,8 @@ export declare const AiChatResponse: zod.ZodObject<{
     message: zod.ZodOptional<zod.ZodString>;
     retryable: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
-    type: "error" | "tool" | "token" | "done";
-    status?: "error" | "running" | "done" | undefined;
+    type: "error" | "done" | "tool" | "token";
+    status?: "error" | "done" | "running" | undefined;
     code?: string | undefined;
     message?: string | undefined;
     text?: string | undefined;
@@ -40143,8 +40260,8 @@ export declare const AiChatResponse: zod.ZodObject<{
     grounded?: boolean | undefined;
     retryable?: boolean | undefined;
 }, {
-    type: "error" | "tool" | "token" | "done";
-    status?: "error" | "running" | "done" | undefined;
+    type: "error" | "done" | "tool" | "token";
+    status?: "error" | "done" | "running" | undefined;
     code?: string | undefined;
     message?: string | undefined;
     text?: string | undefined;

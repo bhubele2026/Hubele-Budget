@@ -18,6 +18,12 @@ const h = vi.hoisted(() => {
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: h.toast }),
 }));
+vi.mock("./settings/MoneyCard", () => ({ MoneyCard: () => <div data-testid="stub-money" /> }));
+vi.mock("@/components/owner-bank-health-sweep", () => ({ OwnerBankHealthSweepSection: () => null }));
+vi.mock("./settings/DataCard", () => ({
+  DataCard: () => <div data-testid="stub-data" />,
+  AppearanceCard: () => <div data-testid="stub-appearance" />,
+}));
 vi.mock("@/components/owner-invitations", () => ({
   OwnerInvitationsSection: () => null,
 }));

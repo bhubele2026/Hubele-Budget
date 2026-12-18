@@ -1,0 +1,138 @@
+// ⭐ STAGE 6 — THE CLOSED DEBTS (Paid off / Archived) of the one Debt page.
+//
+// The decisions are the old Debts page's, moved here unchanged so the one page
+// and the old page cannot disagree: a debt is "Paid off" at a best-known $0.00
+// (Plaid's stored figure when linked, else the row), "Archived" when it is off
+// the plan but still owes or has no known balance. (WP3c) / (WP6 live check).
+
+import { useMemo } from "react";
+import {
+  getListPlaidLiabilityAccountsQueryKey,
+  useListDebtBalanceHistory,
+  useListPlaidLiabilityAccounts,
+} from "@workspace/api-client-react";
+import type { Debt, DebtBalanceHistoryEntry } from "@workspace/api-client-react";
+import { CARD_WORDS, archivedCardWords } from "@/lib/cardBalance";
+import { effectiveDebtBalance } from "@/lib/debtBalance";
+import { fmtMonth } from "@/lib/avalanche";
+
+// Treat anything within half a cent as paid off so floating-point dust
+// from rate or rounding never keeps a card stuck in the "active" layout.
+const PAID_OFF_EPSILON = 0.005;
+
+export function isPaidOff(balance: number): boolean {
+  return Number.isFinite(balance) && Math.abs(balance) < PAID_OFF_EPSILON;
+}
+
+// Parse a YYYY-MM-DD snapshot date in the local calendar so the rendered
+// month never shifts due to UTC offsets.
+function parseRecordedOn(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (!y || !mo || !d) return null;
+  return new Date(y, mo - 1, d);
+}
+
+// The "kill month" is the earliest snapshot date on/after which the
+// balance is $0 AND stays $0 through the end of recorded history,
+// provided we have at least one earlier snapshot showing a positive
+// balance (so we can prove a transition). If the debt was already $0
+// the very first time we recorded it, return null and let the UI fall
+// back to "Paid off" with no month.
+export function killMonthForHistory(
+  history: DebtBalanceHistoryEntry[],
+): Date | null {
+  if (history.length === 0) return null;
+  const sorted = [...history].sort((a, b) =>
+    a.recordedOn < b.recordedOn ? -1 : a.recordedOn > b.recordedOn ? 1 : 0,
+  );
+  let firstZeroIdx = -1;
+  for (let i = 0; i < sorted.length; i++) {
+    if (!isPaidOff(Number(sorted[i].balance))) continue;
+    let allZeroAfter = true;
+    for (let j = i + 1; j < sorted.length; j++) {
+      if (!isPaidOff(Number(sorted[j].balance))) {
+        allZeroAfter = false;
+        break;
+      }
+    }
+    if (allZeroAfter) {
+      firstZeroIdx = i;
+      break;
+    }
+  }
+  if (firstZeroIdx <= 0) return null;
+  const hadPositive = sorted
+    .slice(0, firstZeroIdx)
+    .some((h) => Number(h.balance) > PAID_OFF_EPSILON);
+  if (!hadPositive) return null;
+  return parseRecordedOn(sorted[firstZeroIdx].recordedOn);
+}
+
+
+export interface ClosedDebts {
+  /** Paid in full: active at $0, or archived at a best-known $0.00. */
+  paidOff: Debt[];
+  /** Off the plan but still owing, or no balance known. */
+  archived: Debt[];
+  /** Plaid's figure for a linked archived debt is still on its way. */
+  pending: boolean;
+  /** Month a paid-off debt reached $0, from balance history (null when unproven). */
+  killLabel: (id: string) => string | null;
+  /** The shared words of an archived debt, or null while pending. */
+  words: (d: Debt) => string | null;
+}
+
+export function useClosedDebts(debts: Debt[] | undefined): ClosedDebts {
+  const { data: balanceHistory } = useListDebtBalanceHistory();
+  // The dashboard's and the cards page's read of Plaid's stored figures: same key,
+  // never `refresh`, asked only when an archived debt is linked to an account.
+  const needLiabilities = (debts ?? []).some((d) => d.status !== "active" && !!d.plaidAccountId);
+  const { data: liabs, isError: liabsFailed } = useListPlaidLiabilityAccounts(undefined, {
+    query: { queryKey: getListPlaidLiabilityAccountsQueryKey(), staleTime: 30 * 60_000, enabled: needLiabilities },
+  });
+  const liabsPending = needLiabilities && liabs === undefined && !liabsFailed;
+  const killMonthByDebtId = useMemo(() => {
+    const byDebt = new Map<string, DebtBalanceHistoryEntry[]>();
+    for (const h of balanceHistory ?? []) {
+      const arr = byDebt.get(h.debtId) ?? [];
+      arr.push(h);
+      byDebt.set(h.debtId, arr);
+    }
+    const m = new Map<string, Date | null>();
+    for (const [id, arr] of byDebt) m.set(id, killMonthForHistory(arr));
+    return m;
+  }, [balanceHistory]);
+
+  return useMemo(() => {
+    const words = (d: Debt): string | null => {
+      if (d.plaidAccountId && liabsPending) return null;
+      const liability = d.plaidAccountId ? (liabs ?? []).find((l) => l.id === d.plaidAccountId) ?? null : null;
+      return archivedCardWords({ debt: d, liability });
+    };
+    const paidOff: Debt[] = [];
+    const archived: Debt[] = [];
+    for (const d of debts ?? []) {
+      if (d.status === "active") {
+        if (isPaidOff(effectiveDebtBalance(d))) paidOff.push(d);
+        continue;
+      }
+      const w = words(d);
+      if (w === CARD_WORDS.archived) paidOff.push(d);
+      else archived.push(d);
+    }
+    return {
+      paidOff,
+      archived,
+      pending: liabsPending,
+      killLabel: (id: string) => {
+        const k = killMonthByDebtId.get(id) ?? null;
+        return k ? fmtMonth(k) : null;
+      },
+      words,
+    };
+  }, [debts, liabs, liabsPending, killMonthByDebtId]);
+}

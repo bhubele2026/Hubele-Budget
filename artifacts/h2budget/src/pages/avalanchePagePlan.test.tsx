@@ -84,6 +84,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
 // One shared stub, so a page picking up another recharts primitive does not
 // break four test files at once. See src/test-recharts-stub.tsx.
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -91,6 +98,9 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
@@ -144,81 +154,51 @@ beforeEach(() => {
   cleanup();
 });
 
-describe("Avalanche page — seeded plan with mixed solvable + underwater debts", () => {
-  it("shows finite stat-strip numbers (not ∞) and an 'excludes N underwater' caption", () => {
+describe("Debt page — seeded plan with mixed solvable + underwater debts", () => {
+  it("lists the underwater debt last with no payoff month (blank), and never first", () => {
     renderPage();
-
-    // The "Months to freedom" cell must NOT show ∞ — the page should fall back
-    // to the solvable subset when the full sim runs out of time.
-    const stat = screen.getByText("Months to freedom");
-    const cellText = stat.parentElement?.textContent ?? "";
-    expect(cellText).not.toContain("∞");
-    expect(cellText).toMatch(/excludes 1 underwater debt/i);
+    const rows = screen.getAllByTestId(/^row-debt-/);
+    expect(rows).toHaveLength(3);
+    // The naive APR sort puts Mattress Firm @ 34.99% first, but it is underwater and never dies under this plan.
+    expect(rows[0]!.textContent).not.toContain("Mattress");
+    const last = rows[rows.length - 1]!;
+    expect(last.textContent).toContain("Mattress");
+    expect(last.querySelectorAll(":scope > td")[8]!.textContent?.trim()).toBe("—");
+    // No infinity anywhere: the footer's debt-free month falls back to the solvable plan.
+    expect(document.body.textContent).not.toContain("∞");
   });
 
-  it("'This month' panel shows the full plan total (every min + extra) and the strategy target as the target", () => {
+  it("'Pay this month' names the strategy target and its payment to the cent", () => {
     renderPage();
-    const panel = screen.getByTestId("panel-this-month");
-    const text = panel.textContent ?? "";
-    // 50 + 30 + 33 + 0 extra = $113.00 plan total (sums every active min,
-    // including the underwater debt's $33 — the user still owes that).
-    expect(text).toContain("$113.00");
-    // Avalanche target on the solvable subset = highest APR of {0.2849,
-    // 0.18} = Amex. This is where extra *would* go, even though Chase
-    // (smaller balance) would actually die first under minimums alone.
-    expect(text).toContain("Amex Delta");
-    expect(text).toMatch(/minimums on every debt/i);
-    expect(text).toMatch(/projected kill/i);
+    const card = screen.getByTestId("pay-friday-card");
+    // Avalanche target on the solvable subset = highest APR of {0.2849, 0.18} = Amex Delta: its $50 minimum + $0 extra.
+    expect(card.textContent).toContain("Pay this month");
+    expect(screen.getByTestId("pay-friday-debt").textContent).toContain("Amex Delta");
+    expect(screen.getByTestId("pay-friday-amount").textContent).toContain("$50.00");
   });
 
-  it("'Your next 3 moves' uses the simulator's payoff cascade, not raw APR sort (underwater debt is not card 1)", () => {
-    renderPage();
-    const heading = screen.getByText("Your next 3 moves");
-    // SectionHeader nests the title, so climb to the section wrapper that
-    // holds both the header and the cards grid.
-    const section = heading.closest(".space-y-3")!;
-    const cards = section.querySelectorAll(".grid > div");
-    expect(cards.length).toBeGreaterThan(0);
-    const firstCardText = cards[0]?.textContent ?? "";
-    // The naive APR sort puts Mattress Firm @ 34.99% first, but it's
-    // underwater and never actually dies under this plan.
-    expect(firstCardText).not.toContain("Mattress");
-  });
-
-  it("strategy comparison reports the solvable-portion finishing copy when minimums-only never finishes (excludes underwater)", () => {
-    renderPage();
-    // minOnlyForever ⇒ comparison sentence acknowledges the underwater
-    // debt explicitly instead of fabricating a savings number.
-    const finishes = screen.getByText(/finishes the solvable portion/i);
-    expect(finishes).toBeTruthy();
-    expect(finishes.textContent ?? "").toMatch(/excludes 1 underwater debt/i);
-  });
-
-  it("'Pay [target]' button points at the strategy target (avalanche → highest solvable APR), not the first debt to die", () => {
+  it("'Pay' points at the strategy target (avalanche → highest solvable APR), not the first debt to die", () => {
     renderPage();
     const button = screen.getByTestId("btn-pay-target");
-    // First-to-die under minimums-only is Chase (smaller balance), but the
-    // avalanche extra-payment target is Amex (higher APR) — and that's the
-    // debt the user should be aiming the extra at, regardless of who dies
-    // first under the current plan.
-    expect(button.textContent ?? "").toContain("Amex Delta");
-    expect(button.textContent ?? "").not.toContain("Mattress");
+    // First-to-die under minimums-only is Chase (smaller balance), but the avalanche target is Amex.
     fireEvent.click(button);
-    const amountInput = document.querySelector(
-      'input[type="number"]',
-    ) as HTMLInputElement | null;
+    expect(document.body.textContent).toContain("Pay Amex Delta");
+    const amountInput = document.querySelector('input[type="number"]') as HTMLInputElement | null;
     expect(amountInput).not.toBeNull();
     // Amex min $50 + $0 extra = $50.00.
     expect(amountInput!.value).toBe("50.00");
   });
 });
 
-describe("Avalanche page — C6 grid placement", () => {
-  it("lays the hero at span-8, the this-month panel and the next-3 column at span-6 inside the grid", () => {
+describe("Debt page — one page, three parts", () => {
+  it("draws Debt paid off, Pay this month and Payoff order, and no sidebar of old panels", () => {
     renderPage();
-    expect(screen.getByTestId("avalanche-hero").className).toContain("span-8");
-    expect(screen.getByTestId("avalanche-hero").parentElement?.className).toContain("grid-12");
-    expect(screen.getByTestId("panel-this-month").className).toMatch(/span-(6|12)/);
-    expect(screen.getByText("Your next 3 moves").closest(".space-y-3")?.className).toContain("span-6");
+    expect(screen.getByTestId("avalanche-hero")).toBeTruthy();
+    expect(screen.getByTestId("pay-friday-card")).toBeTruthy();
+    expect(screen.getByTestId("payoff-order")).toBeTruthy();
+    // The order choice, the comparison and the what-if are not on screen.
+    expect(screen.queryByText(/Snowball/i)).toBeNull();
+    expect(screen.queryByText(/What-if/i)).toBeNull();
+    expect(screen.queryByText("Your next 3 moves")).toBeNull();
   });
 });

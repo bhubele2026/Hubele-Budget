@@ -176,8 +176,8 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     mount();
     await numbersIn();
     await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
-    // Banking and Bills carry no charts; Forecast, Review, Spending and the payoff plan do.
-    expect(hrefsWarmed()).toEqual(["/banking", "/bills"]);
+    // Banking, Bills and the Debt page (its payoff line is a lazy chunk) carry no static charts; Review and Spending do.
+    expect(hrefsWarmed()).toEqual(["/banking", "/bills", "/debt"]);
     // Their DATA is still warmed, under the pages' own keys: /forecast's default horizon, the debts, Banking's Needs you.
     expect(keys).toContain(JSON.stringify(getGetForecastQueryKey({ days: 90 })));
     expect(keys).toContain(JSON.stringify(getListDebtsQueryKey()));
@@ -189,7 +189,7 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     mount();
     await numbersIn();
     await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
-    expect(hrefsWarmed()).toEqual(["/banking", "/bills", "/forecast", "/reports/spending", "/debt"]);
+    expect(hrefsWarmed()).toEqual(["/banking", "/bills", "/reports/spending", "/debt"]);
   });
 
   it("the forecast warm is exactly the key /forecast asks at its default horizon", () => {

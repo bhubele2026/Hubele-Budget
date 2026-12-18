@@ -29,7 +29,12 @@ import {
 } from "@workspace/api-client-react";
 import { MerchantRenamePopover } from "@/components/merchant-rename-popover";
 import { RowDateControls } from "@/components/row-date-controls";
-import { AccountTransactionRow } from "@/components/account-page/transaction-row";
+import { AccountTransactionRow, type AccountTransactionRowProps } from "@/components/account-page/transaction-row";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { RegisterFrame, RegisterGroup } from "@/pages/banking/RegisterFrame";
+import { RegisterToolbar } from "@/pages/banking/RegisterToolbar";
+import { shiftedRange } from "@/lib/registerRange";
+import { dayWords } from "@/pages/banking/words";
 import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
 import { AccountPageSkeleton } from "@/components/account-page/account-page-skeleton";
 import {
@@ -97,7 +102,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import { PlaidReauthBanner } from "@/components/plaid-reauth-banner";
-import { card, cardHead, emptyNote, fieldLabel, Help, errorBanner, btnLink } from "@/ui";
+import { card, cardHead, emptyNote, fieldLabel, Help, errorBanner, btnLink, btnSm, input, Chip, ChoiceChips, CategorySelect } from "@/ui";
 import {
   AccountPageHeader,
   AccountFilterBar,
@@ -106,8 +111,10 @@ import {
   LedgerColumns,
   LedgerPanel,
   LEDGER_GRID_WIDE_ACTIONS,
+  LEDGER_GRID_REGISTER,
   usePaneHeight,
   MonthNavigator,
+  shiftMonth,
   monthKeyOf,
   monthKeyFromISO,
   compareMonth,
@@ -230,7 +237,16 @@ export default function TransactionsPage({
   embedded = false,
   accountKey,
   lead,
-}: { embedded?: boolean; accountKey?: string; lead?: ReactNode; params?: unknown } = {}) {
+  presentation,
+}: {
+  embedded?: boolean;
+  accountKey?: string;
+  lead?: ReactNode;
+  /** (Stage 3) "register": Banking › Register's look — one toolbar, flat rows with a date, a running balance and no tags. */
+  presentation?: "register";
+  params?: unknown;
+} = {}) {
+  const reg = presentation === "register";
   // Auto Plaid refresh on mount is DISABLED to avoid per-pull Plaid
   // charges — banks sync only on the manual Sync button now.
   //
@@ -513,8 +529,17 @@ export default function TransactionsPage({
   const [rangeMode, setRangeMode] = useUrlState<RangeMode>("mode", modeParam, () =>
     monthPinnedFromUrlRef.current ? "mo" : "wk",
   );
+  // (Stage 3) How many whole weeks / years back the Register's window is (the month keeps its own navigator state).
+  const [shift, setShift] = useState(0);
   const [householdOpen, setHouseholdOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  // (Stage 3) The Register's search: the ledger's own `search` (description or category), after a short pause.
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setSearch(searchText), 250);
+    return () => clearTimeout(t);
+  }, [searchText]);
   const categoryUrlApplied = useRef(false);
   useEffect(() => {
     if (categoryUrlApplied.current || !categories?.length) return;
@@ -561,8 +586,8 @@ export default function TransactionsPage({
               `${selectedMonth.year}-${String(selectedMonth.month + 1).padStart(2, "0")}-01T12:00:00Z`,
             ),
           )
-        : rangeForMode(rangeMode),
-    [rangeMode, selectedMonth],
+        : shiftedRange(rangeMode, shift),
+    [rangeMode, selectedMonth, shift],
   );
   // The household's today (Chicago): the day the ledger splits the range at.
   const ledgerToday = householdToday();
@@ -581,7 +606,9 @@ export default function TransactionsPage({
       : categoryFilter === "uncategorized"
         ? { uncategorized: true }
         : { categoryId: categoryFilter }),
-    ...(hideReviewed ? { reviewed: false } : {}),
+    // (Stage 3) The Register has no "hide reviewed" switch, so it never applies a saved one.
+    ...(hideReviewed && !reg ? { reviewed: false } : {}),
+    ...(reg && search.trim() ? { search: search.trim() } : {}),
   };
   // The register: the range through today. Its counts, totals and balances are
   // the page's.
@@ -2727,6 +2754,116 @@ export default function TransactionsPage({
     </>
   );
 
+  // ── (Stage 3) Banking › Register: one toolbar, flat rows (a date, a category, an amount, a running balance), no tags.
+  const Ledger = (reg ? RegisterFrame : LedgerPanel) as typeof LedgerPanel;
+  const Group = (reg ? RegisterGroup : DayGroup) as typeof DayGroup;
+  const needsYouCount = awaitingMatchCount;
+  const regColumns = (
+    <LedgerColumns gridClass={LEDGER_GRID_REGISTER} cardLabel={null} bucketsLabel={null} dateLabel="Date" amountLabel="Amount" balanceLabel="Balance" caps />
+  );
+  const regRow = (tx: LedgerRow, pending: boolean): Partial<AccountTransactionRowProps> => {
+    if (!reg) return {};
+    const inForecast = isInForecastRow(tx);
+    const canSend = !inForecast && canSendToForecast(tx) && !!tx.categoryId;
+    // What the old "×" on the status chip did, now in `⋯`: a future row leaves the forecast; a posted row still waiting
+    // for a match is marked "not a planned payment". A matched or partly paid row offers neither.
+    const resolved = resolutionByTxnId.get(tx.id);
+    const removal =
+      !inForecast || resolved?.status === "partial" || resolved?.status === "matched" || resolved?.status === "ignored_unforecasted" || resolved?.status === "unplanned"
+        ? null
+        : !isPostedCheckingRow(tx)
+          ? { label: "Remove from forecast", onClick: () => handleToggleForecast(tx) }
+          : { label: "Not a planned payment", onClick: () => handleNotPlanned(tx) };
+    return {
+      gridClass: `${LEDGER_GRID_REGISTER} min-h-12 border-t border-brand-line`,
+      metaNode: null,
+      nameRenames: true,
+      showCard: false,
+      bucketsNode: null,
+      hideRename: false,
+      dateNode: pending ? <Chip>Pending</Chip> : <span className="fig">{dayWords(tx.occurredOn.slice(0, 10))}</span>,
+      balanceNode: !pending && tx.runningBalance != null ? moneyFace(tx.runningBalance) : null,
+      // H2 is not sure: no category yet, or one it only guessed.
+      unsure: !tx.categoryId || tx.categoryProvisional === true,
+      amountNode: (
+        <span className={cn("fig font-semibold", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
+          {parseSigned(tx.amount) > 0 ? "+" : ""}{formatCurrency(parseSigned(tx.amount))}
+        </span>
+      ),
+      actionsNode: null,
+      menuExtra: (
+        <>
+          <DropdownMenuItem data-testid={`button-split-tx-${tx.id}`} onSelect={() => setSplitTx(tx)}>
+            Split
+          </DropdownMenuItem>
+          {canSend ? (
+            <DropdownMenuItem data-testid={`button-send-forecast-${tx.id}`} onSelect={() => handleToggleForecast(tx)}>
+              Send to forecast
+            </DropdownMenuItem>
+          ) : null}
+          {removal ? (
+            <DropdownMenuItem data-testid={`button-remove-forecast-${tx.id}`} onSelect={removal.onClick}>
+              {removal.label}
+            </DropdownMenuItem>
+          ) : null}
+          {!pending ? (
+            <DropdownMenuItem data-testid={`button-review-${tx.id}`} onSelect={() => void setReviewed([tx], !tx.reviewed)}>
+              {tx.reviewed ? "Mark unreviewed" : "Mark reviewed"}
+            </DropdownMenuItem>
+          ) : null}
+        </>
+      ),
+    };
+  };
+  const bulkCategory = async (categoryId: string) => {
+    const rows = filtered.filter((t) => selected.has(t.id));
+    let ok = 0;
+    for (const t of rows) {
+      try {
+        await updateTx.mutateAsync({ id: t.id, data: { categoryId } });
+        ok += 1;
+      } catch {
+        /* counted below */
+      }
+    }
+    void queryClient.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
+    void invalidateBankLedger(queryClient);
+    toast({
+      title: ok === rows.length ? `Filed ${ok} ${ok === 1 ? "row" : "rows"}` : `Filed ${ok}, ${rows.length - ok} failed`,
+      ...(ok === rows.length ? {} : { variant: "destructive" as const }),
+    });
+    clearSelection();
+  };
+  const stepRange = (dir: -1 | 1) => {
+    if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
+    else setShift((n) => Math.min(0, n + dir));
+  };
+  const nowMonth = { year: Number(ledgerToday.slice(0, 4)), month: Number(ledgerToday.slice(5, 7)) - 1 };
+  const registerToolbar = reg ? (
+    <RegisterToolbar
+      mode={rangeMode}
+      onMode={(m) => {
+        setRangeMode(m);
+        setShift(0);
+      }}
+      label={range.label}
+      onPrev={() => stepRange(-1)}
+      onNext={() => stepRange(1)}
+      nextDisabled={rangeMode === "mo" ? selectedMonth.year * 12 + selectedMonth.month >= nowMonth.year * 12 + nowMonth.month : shift >= 0}
+      search={searchText}
+      onSearch={setSearchText}
+      needsYou={needsYouCount}
+      rows={matchingCount == null ? "" : `${matchingCount} ${matchingCount === 1 ? "row" : "rows"}`}
+    >
+      <Button variant="ghost" size="sm" onClick={selectPage} disabled={pageIds.length === 0} data-testid="chase-select-page">
+        Select page
+      </Button>
+      <button type="button" className={cn(btnSm, "px-4 py-2 text-label")} onClick={handleOpenNew} data-testid="button-add-transaction">
+        Add
+      </button>
+    </RegisterToolbar>
+  ) : null;
+
   return (
     <div
       className="space-y-4"
@@ -2751,7 +2888,7 @@ export default function TransactionsPage({
           panel. The same layout standalone and embedded (`/next/accounts/:id`),
           where the account's own page supplies the title. */}
       <PageGrid>
-        <div className="span-12">
+        {reg ? null : <div className="span-12">
           {embedded ? (
             <div className="flex flex-wrap items-start justify-end gap-2" data-testid="chase-embedded-actions">
               {pageActions}
@@ -2765,11 +2902,11 @@ export default function TransactionsPage({
               actions={pageActions}
             />
           )}
-        </div>
+        </div>}
 
         {/* Weekly-first range control (Month stepper only in Month mode), the
             account picker and the Review drilldown: ONE toolbar row (2026-11-12). */}
-        <div className="span-12 flex flex-wrap items-center justify-between gap-3" data-testid="chase-controls">
+        {reg ? null : <div className="span-12 flex flex-wrap items-center justify-between gap-3" data-testid="chase-controls">
           <div className="flex flex-wrap items-center gap-3">
             <TimeRangeToggle value={rangeMode} onChange={setRangeMode} />
             <span className="fig text-label font-medium text-neutral-700">
@@ -2791,20 +2928,20 @@ export default function TransactionsPage({
             {accountPicker}
             {bucketSummary}
           </div>
-        </div>
+        </div>}
 
         {lead}
 
         {/* (C9) Beside a host's `lead` (the account page) the figures stay one row of three, above the ledger. */}
         {lead ? figures : null}
 
-        <LedgerPanel
+        <Ledger
           title="Transactions"
           accent="checking"
           paneRef={paneRef}
           data-testid="chase-ledger"
           pane={
-            <ChaseReviewControls
+            reg ? registerToolbar : <ChaseReviewControls
               toReview={toReviewCount}
               hideReviewed={hideReviewed}
               onToggleHide={() => {
@@ -2886,6 +3023,16 @@ export default function TransactionsPage({
                   The separate bulk Send-to-Review button (#762 Phase B) is
                   gone — a forecast-flagged row shows up in the Review tab
                   and on the curve immediately. */}
+              {reg && !allMatching ? (
+                <CategorySelect
+                  value=""
+                  placeholder="Category"
+                  ariaLabel="Change category of the selected rows"
+                  options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                  onChange={(id) => id && void bulkCategory(id)}
+                  className="h-8"
+                />
+              ) : null}
               <Button variant="ghost" size="sm" onClick={clearSelection} className="ml-auto">
                 Clear selection
               </Button>
@@ -2934,7 +3081,7 @@ export default function TransactionsPage({
               </span>
             );
             return (
-              <DayGroup
+              <Group
                 key="pending"
                 dayKey="pending"
                 headerLabel="Pending"
@@ -2948,7 +3095,7 @@ export default function TransactionsPage({
                 }
                 onToggleAll={(on) => toggleDay(ids, on)}
                 totalNode={dayNetNode}
-                columnHeader={<LedgerColumns gridClass={LEDGER_GRID_WIDE_ACTIONS} />}
+                columnHeader={reg ? regColumns : <LedgerColumns gridClass={LEDGER_GRID_WIDE_ACTIONS} />}
               >
                 <div
                   className="divide-y divide-brand-line/70"
@@ -2994,6 +3141,7 @@ export default function TransactionsPage({
                           }
                           chipsNode={<LedgerRowLabels row={tx} />}
                           actionsNode={<>{renderSendForecastAction(tx)}<Button variant="ghost" size="sm" disabled={reviewWrites.isPending} onClick={() => void setReviewed([tx], !tx.reviewed)}>{tx.reviewed ? "Reviewed" : "Mark reviewed"}</Button></>}
+                          {...regRow(tx, true)}
                         />
                       );
                     })}
@@ -3011,7 +3159,7 @@ export default function TransactionsPage({
                       </div>
                     )}
                 </div>
-              </DayGroup>
+              </Group>
             );
           })()}
 
@@ -3065,7 +3213,7 @@ export default function TransactionsPage({
               );
             return (
               <div key={dayKey} data-day-group-key={dayKey}>
-              <DayGroup
+              <Group
                 dayKey={dayKey}
                 count={items.length}
                 isToday={isToday}
@@ -3083,7 +3231,7 @@ export default function TransactionsPage({
                 // the column heads when it is present.
                 columnHeader={
                   groupIndex === 0 && pendingItems.length === 0 ? (
-                    <LedgerColumns gridClass={LEDGER_GRID_WIDE_ACTIONS} />
+                    reg ? regColumns : <LedgerColumns gridClass={LEDGER_GRID_WIDE_ACTIONS} />
                   ) : undefined
                 }
               >
@@ -3147,11 +3295,12 @@ export default function TransactionsPage({
                               <Button variant="ghost" size="sm" disabled={reviewWrites.isPending} onClick={() => void setReviewed([tx], !tx.reviewed)}>{tx.reviewed ? "Reviewed" : "Mark reviewed"}</Button>
                             </>
                           }
+                          {...regRow(tx, false)}
                         />
                       );
                     })}
                 </div>
-              </DayGroup>
+              </Group>
               </div>
             );
           })}
@@ -3167,16 +3316,16 @@ export default function TransactionsPage({
               />
             </div>
           )}
-        </LedgerPanel>
+        </Ledger>
 
         {/* (2026-11-12) The Chase register opens on its LIST: a row a link names (?tx=) lands in view, not under two
             chart cards. The range figures and the actual-vs-forecast chart follow the ledger; nothing was removed. */}
-        {lead ? null : figures}
+        {lead || reg ? null : figures}
 
         {/* (W3) The HOUSEHOLD's week, every account (CH-15): it is not this
             account, so it comes after the Chase-only panels, closed, and says
             so in its title. Its reads start only once it is opened. */}
-        <details
+        {reg ? null : <details
           className="group/household span-12"
           data-testid="chase-household"
           onToggle={(e) => {
@@ -3188,7 +3337,7 @@ export default function TransactionsPage({
             Household · all accounts
           </summary>
           <div className="mt-3">{householdOpen ? <ChaseInsightStrip range={range} /> : null}</div>
-        </details>
+        </details>}
       </PageGrid>
 
       <TransactionEditDialog

@@ -274,11 +274,14 @@ export default function ForecastPage({
   mode = "overall",
   renderNext,
   screen = false,
+  embedded = false,
 }: {
   mode?: "review" | "overall";
   /** ⭐ (Stage 7) The rebuilt Forecast screen (`ForecastScreen`): the same hooks, handlers and figures, a new layout.
    *  Only `/forecast` passes it; every other caller keeps the layout it had. */
   screen?: boolean;
+  /** (Stage 3) Reconcile's "Planned items": the same review without its own page title or links. */
+  embedded?: boolean;
   /** The `/next/forecast` layout. When given, the page keeps every hook and
    *  handler but hands the SAME sections (as ready-made JSX) and the SAME
    *  derived figures to this renderer instead of laying them out itself. */
@@ -3752,6 +3755,7 @@ export default function ForecastPage({
         setSelectedDate={setSelectedDate}
         title={forecastTitle(mode)}
         readable={readable}
+        embedded={embedded}
       />
     ));
 

@@ -6035,6 +6035,13 @@ components:
           type: array
           description: Plan occurrences due in the period (forecast account only), by due date
           items: { $ref: "#/components/schemas/BankingReviewPlanned" }
+        plannedMonth:
+          description: >-
+            (Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of
+            `period.to`; null when plans are not compared for this account
+          oneOf:
+            - $ref: "#/components/schemas/BankingReviewPlannedMonth"
+            - type: "null"
         notInPlan: { $ref: "#/components/schemas/BankingReviewNotInPlan" }
         asPlanned: { $ref: "#/components/schemas/BankingReviewAsPlanned" }
         reconciliation: { $ref: "#/components/schemas/BankingReviewReconciliation" }
@@ -6402,6 +6409,34 @@ components:
         rowsPlaced: { type: integer }
         rowsUnexplained: { type: integer, description: "cashFlow.count − rowsPlaced − excluded rows − (F6 round 4) counted expired holds; always 0" }
         unexplained: { type: string, description: "(Σ buckets' net + asPlanned.net + (F6 round 4) counted expired holds' net) − cashFlow.net; always \"0.00\". A counted expired hold is one the bank snapshot held, and its reversal: the balance counts the pair (net 0), no bucket lists it." }
+
+    BankingReviewPlannedMonth:
+      type: object
+      description: >-
+        (Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done =
+        matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open;
+        upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).
+      required: [month, total, done, skipped, notIn, late, upcoming, lateItems]
+      properties:
+        month: { type: string, description: "YYYY-MM" }
+        total: { type: integer }
+        done: { type: integer }
+        skipped: { type: integer }
+        notIn: { type: integer }
+        late: { type: integer }
+        upcoming: { type: integer }
+        lateItems:
+          type: array
+          items:
+            type: object
+            required: [key, itemId, occurrenceDate, label, dueDate, planned]
+            properties:
+              key: { type: string, description: "<itemId>|<occurrenceDate>" }
+              itemId: { type: string }
+              occurrenceDate: { type: string }
+              label: { type: string }
+              dueDate: { type: string }
+              planned: { type: ["string", "null"], description: Signed, two decimals; null when not sized }
 
     BankingReviewInbox:
       type: object
@@ -8274,7 +8309,7 @@ components:
           description: What its freed minimum adds to the weekly target pace (minimum × 12 ÷ 52).
     AvalancheWeeklyWeek:
       type: object
-      required: [date, planned, room, due, paid, basis, answered, nextTarget, targets, paidOff]
+      required: [date, planned, room, due, paid, basis, answered, nextTarget, targets, paidOff, owedAfter]
       properties:
         date: { type: string }
         planned: { type: number, description: The target pace for the week (target × 12 ÷ 52 plus freed minimums). }
@@ -8298,10 +8333,11 @@ components:
         paidOff:
           type: array
           items: { $ref: "#/components/schemas/AvalancheWeeklyPayoff" }
+        owedAfter: { type: number, description: Everything still owed across all debts after that day's payment. }
     AvalancheWeeklyPlan:
       type: object
       required:
-        [cadence, weekday, monthlyTarget, targetWeekly, cashBuffer, weeks, payoffs, debtFreeDate, curveThrough, ranOutOfTime, lastPaid]
+        [cadence, weekday, monthlyTarget, targetWeekly, cashBuffer, weeks, payoffs, debtFreeDate, curveThrough, ranOutOfTime, totalInterest, lastPaid]
       properties:
         cadence: { type: string, enum: [monthly, weekly] }
         weekday: { type: integer }
@@ -8320,6 +8356,7 @@ components:
           type: ["string", "null"]
           description: The last payment day priced from the forecast.
         ranOutOfTime: { type: boolean }
+        totalInterest: { type: number, description: The interest the plan accrues on due days, from today to the end of the plan (0 with the monthly cadence). }
         lastPaid:
           description: The household's latest "We paid it" not undone; null when there is none.
           oneOf:

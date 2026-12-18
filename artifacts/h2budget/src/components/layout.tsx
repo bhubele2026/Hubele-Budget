@@ -116,8 +116,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // The lit button scrolls into view in the phone's sideways strip.
   const barRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [sectionId]);
+    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "center", block: "nearest" });
+    // Again when the Needs-you chip arrives: it narrows the strip after the first scroll.
+  }, [sectionId, hasReviewCount]);
 
   // Under `···` the row names the open page only (Rules, or Settings): the two are
   // menu entries, not a pair of tabs. A sunset page under `···` shows no tab.

@@ -4,10 +4,8 @@ import {
   useRunPlaidMalformedTokenSweep,
   type PlaidMalformedTokenSweepResult,
 } from "@workspace/api-client-react";
-import { Panel } from "@/components/next";
 import { useToast } from "@/hooks/use-toast";
-import { btnSecondary, fieldLabel, Help } from "@/ui";
-import { RefreshCw } from "lucide-react";
+import { btnSecondarySm, fieldLabel } from "@/ui";
 
 const SAMPLE_LIMIT = 5;
 
@@ -64,32 +62,17 @@ export function OwnerBankHealthSweepSection() {
 
   // (C8) A Settings › Banks panel on the h2budget kit; test ids unchanged.
   return (
-    <Panel
-      title="Bank-login health check"
-      sub="Owner only"
-      span={12}
-      variant="static"
-      data-testid="card-owner-bank-health-sweep"
-      actions={
-        <Help>
-          Re-runs the same daily malformed-access-token sweep that runs
-          unattended at 03:02 UTC. Use it after investigating a spike alert to
-          confirm the fix now instead of waiting for tomorrow morning.
-        </Help>
-      }
-    >
-      <div className="space-y-4">
+    <div className="space-y-3" data-testid="card-owner-bank-health-sweep">
+      <div className="space-y-3">
         <button
           type="button"
-          className={btnSecondary}
+          className={btnSecondarySm}
           onClick={() => runSweep.mutate()}
           disabled={runSweep.isPending}
+          title="Re-runs the daily malformed-access-token sweep now."
           data-testid="button-run-bank-health-sweep"
         >
-          <RefreshCw
-            className={`mr-1.5 inline h-4 w-4 align-[-3px] ${runSweep.isPending ? "animate-spin" : ""}`}
-          />
-          {runSweep.isPending ? "Running…" : "Run health check now"}
+          {runSweep.isPending ? "Running…" : "Health check"}
         </button>
 
         {result && (
@@ -149,6 +132,6 @@ export function OwnerBankHealthSweepSection() {
           </div>
         )}
       </div>
-    </Panel>
+    </div>
   );
 }

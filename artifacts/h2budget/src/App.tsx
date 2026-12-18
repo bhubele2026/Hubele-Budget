@@ -67,7 +67,7 @@ import {
   importAvalanche,
   importAmex,
   importReviewCategories,
-  importTransactions,
+  importRegister,
   importBills,
   importBudget,
   importAllowances,
@@ -99,7 +99,7 @@ const DebtsPage = lazyWithPreload(importDebts);
 const AvalanchePage = lazyWithPreload(importAvalanche);
 const ReviewCategoriesPage = lazyWithPreload(importReviewCategories);
 const AmexPage = lazyWithPreload(importAmex);
-const TransactionsPage = lazyWithPreload(importTransactions);
+const RegisterPage = lazyWithPreload(importRegister);
 const BillsPage = lazyWithPreload(importBills);
 const BudgetPage = lazyWithPreload(importBudget);
 const AllowancesPage = lazyWithPreload(importAllowances);
@@ -634,7 +634,7 @@ function ProtectedShell() {
             <Route path="/reports/spending" component={ReportsSpendingPage} />
             <Route path="/reports/budget" component={ReportsBudgetPage} />
             <Route path="/reports/behavior" component={ReportsBehaviorPage} />
-            <Route path="/transactions" component={TransactionsPage} />
+            <Route path="/transactions" component={RegisterPage} />
             <Route path="/amex" component={AmexPage} />
             <Route path="/debts" component={DebtsPage} />
             <Route path="/debt" component={AvalanchePage} />

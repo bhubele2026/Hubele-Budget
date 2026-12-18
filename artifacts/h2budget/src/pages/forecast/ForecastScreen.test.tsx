@@ -12,11 +12,16 @@ vi.mock("./ProjectedBalanceChart", () => ({
     <div data-testid="chart-stub" data-show-bills={String(p.showBills)} data-selected={String(p.selectedDate)} />
   ),
 }));
-vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-11-10" }));
+vi.mock("@/lib/householdDay", async (orig) => ({ ...(await orig<typeof import("@/lib/householdDay")>()), householdToday: () => "2026-11-10" }));
 vi.mock("@/hooks/useSpine", () => ({
   useSpine: () => ({ data: { savings: { goalId: "g1", name: "Trip fund", held: 120 } } }),
 }));
 vi.mock("../next/dashboard/SavingsPanel", () => ({ default: () => <div data-testid="savings-panel-stub" /> }));
+const late = vi.hoisted(() => ({ review: undefined as unknown }));
+vi.mock("@workspace/api-client-react/features", async (orig) => ({
+  ...(await orig<typeof import("@workspace/api-client-react/features")>()),
+  useGetBankingReview: () => ({ data: late.review }),
+}));
 vi.mock("wouter", () => ({
   Link: ({ children, href, ...rest }: { children?: React.ReactNode; href?: string; [k: string]: unknown }) => (
     <a href={href} {...rest}>{children}</a>
@@ -121,6 +126,7 @@ const text = (id: string) => screen.getByTestId(id).textContent ?? "";
 
 beforeEach(() => {
   try { localStorage.clear(); } catch { /* jsdom has it */ }
+  late.review = { plannedMonth: { late: 4 } };
 });
 afterEach(() => cleanup());
 
@@ -162,10 +168,16 @@ describe("ForecastScreen", () => {
     expect(text("forecast-date-balance-figure")).toBe("$2,291");
   });
 
-  it("Late counts carried plus older unpaid and links to Banking", () => {
+  it("Late is Reconcile's own count (plannedMonth.late), in the mockup's words, and links to Banking", () => {
+    late.review = { plannedMonth: { late: 4 } };
     show({ listCounts: { unpaid: 2, incomeNotArrived: 0, olderUnpaid: 1 } });
-    expect(text("forecast-late-count")).toBe("3items");
+    expect(text("forecast-late-count")).toBe("4off the line");
+    late.review = undefined;
     expect(screen.getByTestId("link-reconcile").getAttribute("href")).toBe("/banking");
+    cleanup();
+    late.review = undefined;
+    show();
+    expect(text("forecast-late-count")).toBe("—");
   });
 
   it("horizon chips and look back call the ctx api", () => {

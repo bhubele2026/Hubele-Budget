@@ -171,6 +171,9 @@ function learnedServer(db: Array<ReturnType<typeof rule>>): Route[] {
   ];
 }
 
+/** Stage 8: a row is one line (merchant, category, Forget); pressing the merchant opens its controls in place. */
+const openRow = async (id: string) => fireEvent.click(await screen.findByTestId(`learned-rule-name-${id}`));
+
 describe("LearnedRulesPanel (F2)", () => {
   it("lists merchant, times confirmed and last date, category and scope; off rules last with an Off chip", async () => {
     setup([
@@ -188,13 +191,15 @@ describe("LearnedRulesPanel (F2)", () => {
     const rows = within(list).getAllByRole("listitem").filter((li) => li.dataset.testid?.startsWith("learned-rule-"));
     expect(rows.map((r) => r.dataset.testid)).toEqual(["learned-rule-r2", "learned-rule-r1", "learned-rule-off"]);
     expect(screen.getByTestId("learned-rule-name-r1").textContent).toBe("Corner Market");
+    await openRow("r1");
+    await openRow("r2");
     expect(screen.getByTestId("learned-rule-confirmed-r1").textContent).toBe("Confirmed 6 times · last Oct 5");
     expect(screen.getByTestId("learned-rule-confirmed-r2").textContent).toBe("Confirmed 1 time · last Oct 6");
     expect((screen.getByTestId("learned-rule-category-r1") as HTMLSelectElement).value).toBe("c1");
     expect((screen.getByTestId("learned-rule-scope-r1") as HTMLSelectElement).value).toBe("merchant");
     expect(screen.getByTestId("learned-rule-off").dataset.disabled).toBe("true");
     expect(within(screen.getByTestId("learned-rule-off")).getByText("Off")).toBeTruthy();
-    expect(screen.getByTestId("learned-rules-count").textContent).toBe("3 learned · 2 on");
+    expect(screen.getByTestId("learned-rules-count").textContent).toBe("3");
     // Only the one read: no account lookup when no rule is narrowed to an account.
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET /api/learned-rules"]);
   });
@@ -204,6 +209,7 @@ describe("LearnedRulesPanel (F2)", () => {
       ...learnedServer([rule("r1", { plaidAccountId: "acc_1" })]),
       { method: "GET", path: /\/api\/plaid\/items$/, body: [] },
     ]);
+    await openRow("r1");
     const scope = (await screen.findByTestId("learned-rule-scope-r1")) as HTMLSelectElement;
     fireEvent.change(scope, { target: { value: "merchant_account" } });
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
@@ -229,6 +235,7 @@ describe("LearnedRulesPanel (F2)", () => {
       { method: "GET", path: LIST, body: [rule("r1")] },
       { method: "PATCH", path: /\/api\/learned-rules\/r1$/, status: 400, body: { error: "nope" } },
     ]);
+    await openRow("r1");
     fireEvent.change(await screen.findByTestId("learned-rule-category-r1"), { target: { value: "c2" } });
     await waitFor(() =>
       expect(toastMock).toHaveBeenCalledWith({
@@ -250,6 +257,8 @@ describe("LearnedRulesPanel (F2)", () => {
         ],
       },
     ]);
+    await openRow("bare");
+    await openRow("band");
     const bare = (await screen.findByTestId("learned-rule-scope-bare")) as HTMLSelectElement;
     const opt = (sel: HTMLSelectElement, v: string) =>
       Array.from(sel.options).find((o) => o.value === v)!;
@@ -279,12 +288,14 @@ describe("LearnedRulesPanel (F2)", () => {
         ],
       },
     ]);
+    await openRow("r1");
     const chip = await screen.findByTestId("learned-rule-account-r1");
     expect(chip.textContent).toContain("4321");
   });
 
   it("a rule pointing at a category outside the list still shows that category's name", async () => {
     setup([{ method: "GET", path: LIST, body: [rule("r1", { categoryId: "cx" })] }]);
+    await openRow("r1");
     const sel = (await screen.findByTestId("learned-rule-category-r1")) as HTMLSelectElement;
     expect(sel.value).toBe("cx");
     expect(sel.selectedOptions[0]!.textContent).toBe("Uncategorized");
@@ -292,16 +303,17 @@ describe("LearnedRulesPanel (F2)", () => {
 
   it("Turn off PATCHes disabled; an off rule cannot file past charges", async () => {
     setup(learnedServer([rule("r1")]));
+    await openRow("r1");
     fireEvent.click(await screen.findByTestId("learned-rule-toggle-r1"));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ disabled: true }));
     await waitFor(() => expect(screen.getByTestId("learned-rule-toggle-r1").textContent).toBe("Turn on"));
     expect((screen.getByTestId("learned-rule-apply-r1") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("Delete asks first; Keep backs out; Delete removes the rule", async () => {
+  it("Forget asks first; Keep backs out; Forget removes the rule", async () => {
     setup(learnedServer([rule("r1")]));
     fireEvent.click(await screen.findByTestId("learned-rule-delete-r1"));
-    expect(screen.getByTestId("learned-rule-delete-ask-r1").textContent).toContain("Delete this rule?");
+    expect(screen.getByTestId("learned-rule-delete-ask-r1").textContent).toContain("Forget this?");
     fireEvent.click(screen.getByTestId("learned-rule-delete-keep-r1"));
     expect(screen.queryByTestId("learned-rule-delete-ask-r1")).toBeNull();
     expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(0);
@@ -328,6 +340,7 @@ describe("LearnedRulesPanel (F2)", () => {
           url.includes("dryRun=true") ? { updated: 0, dryRun: true, count: 7, sample } : { updated: 7 },
       },
     ]);
+    await openRow("r1");
     fireEvent.click(await screen.findByTestId("learned-rule-apply-r1"));
     const preview = await screen.findByTestId("learned-rule-preview-r1");
     const posts = () => calls.filter((c) => c.method === "POST");
@@ -364,6 +377,7 @@ describe("LearnedRulesPanel (F2)", () => {
         body: () => ({ updated: 0, dryRun: true, count, sample: [] }),
       },
     ]);
+    await openRow("r1");
     fireEvent.click(await screen.findByTestId("learned-rule-apply-r1"));
     await screen.findByTestId("learned-rule-preview-r1");
     fireEvent.click(screen.getByTestId("learned-rule-preview-cancel-r1"));
@@ -378,16 +392,23 @@ describe("LearnedRulesPanel (F2)", () => {
 
   it("empty: says nothing is learned yet", async () => {
     setup([{ method: "GET", path: LIST, body: [] }]);
-    expect((await screen.findByTestId("learned-rules-empty")).textContent).toContain(
-      "H2 hasn't learned a merchant yet",
-    );
+    expect((await screen.findByTestId("learned-rules-empty")).textContent).toContain("Nothing learned yet");
     expect(screen.queryByTestId("learned-rules-count")).toBeNull();
-    // (C8/F5) How filing works lives on Settings › Automation.
-    const foot = screen.getByTestId("automation-link");
-    expect(foot.textContent).toContain("How filing works and what the model may do");
-    expect(within(foot).getByRole("link", { name: "Settings › Automation" }).getAttribute("href")).toBe(
-      "/settings?tab=automation",
-    );
+  });
+
+  it("shows the first three merchants and the rest under All", async () => {
+    setup([
+      {
+        method: "GET",
+        path: LIST,
+        body: [rule("r1"), rule("r2", { signature: "bean town" }), rule("r3", { signature: "cafe uno" }), rule("r4", { signature: "dale deli" })],
+      },
+    ]);
+    await screen.findByTestId("learned-rules");
+    expect(screen.queryByTestId("learned-rule-r4")).toBeNull();
+    fireEvent.click(screen.getByTestId("learned-rules-all"));
+    expect(screen.getByTestId("learned-rule-r4")).toBeTruthy();
+    expect(screen.getByTestId("learned-rules-count").textContent).toBe("4");
   });
 
   it("a failed load says so — never 'nothing learned' — and Try again asks again", async () => {

@@ -97,6 +97,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
   DebtReauthBanner: () => null,
 }));
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -260,7 +267,7 @@ describe("Debt balance parity — Debts page vs Avalanche page (owner-authorized
     renderPage(<AvalanchePage />);
     const avalanchePayoff = cellUnderHeader(
       screen.getByTestId("row-debt-amex"),
-      "Payoff",
+      "Gone",
     );
 
     expect(debtsPayoff).toBeTruthy();
@@ -272,8 +279,9 @@ describe("Debt balance parity — Debts page vs Avalanche page (owner-authorized
 describe("⭐ The amount left — dashboard debt tile vs Avalanche vs Reports (owner's decision, 2026-10-09)", () => {
   it("the dashboard's \"$X left on your payoff plan (…)\" equals the Avalanche page's Totals row, to the cent", () => {
     renderPage(<AvalanchePage />);
-    const totals = screen.getByText("Totals").closest("tr")!;
-    const avalancheTotal = (totals.querySelectorAll("td")[1]?.textContent ?? "").trim();
+    // Stage 6: the footer row of the payoff-order table; Balance is its 5th cell.
+    const totals = document.querySelector("tfoot tr")!;
+    const avalancheTotal = (totals.querySelectorAll("td")[4]?.textContent ?? "").trim();
     cleanup();
 
     spineHolder.data = {
@@ -328,9 +336,9 @@ describe("⭐ The amount left — dashboard debt tile vs Avalanche vs Reports (o
     const rows = Array.from(document.querySelectorAll('tr[data-testid^="row-debt-"]'));
     expect(rows.map((r) => r.getAttribute("data-testid")).sort()).toEqual(["row-debt-amex", "row-debt-chase", "row-debt-zero-anchor"]);
     const money = (t: string) => Number(t.replace(/[$,]/g, ""));
-    const rowSum = rows.reduce((s, r) => s + money(r.querySelectorAll("td")[2]?.querySelector("div")?.textContent ?? "0"), 0);
-    const totals = screen.getByText("Totals").closest("tr")!;
-    const totalText = (totals.querySelectorAll("td")[1]?.textContent ?? "").trim();
+    const rowSum = rows.reduce((s, r) => s + money(r.querySelectorAll("td")[4]?.querySelector("div")?.textContent ?? "0"), 0);
+    const totals = document.querySelector("tfoot tr")!;
+    const totalText = (totals.querySelectorAll("td")[4]?.textContent ?? "").trim();
     expect(totalText).toBe("$9,304.67"); // 8,120.55 + 500.00 + 684.12
     expect(money(totalText)).toBeCloseTo(rowSum, 2);
   });

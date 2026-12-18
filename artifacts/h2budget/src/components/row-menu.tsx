@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,7 @@ export function RowMenu({
   onEdit,
   onDelete,
   disabled,
+  extra,
 }: {
   tx: Transaction;
   /** The row's merchant, for the button's accessible name. */
@@ -46,13 +47,15 @@ export function RowMenu({
   onEdit?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
+  /** (Stage 3) More menu items, first (`DropdownMenuItem`s: split, send to the forecast, mark reviewed). */
+  extra?: ReactNode;
 }) {
   const [dateOpen, setDateOpen] = useState(false);
   const [draft, setDraft] = useState(tx.occurredOn.slice(0, 10));
   useEffect(() => {
     if (dateOpen) setDraft(tx.occurredOn.slice(0, 10));
   }, [dateOpen, tx.occurredOn]);
-  if (!onMove && !onEdit && !onDelete) return null;
+  if (!onMove && !onEdit && !onDelete && !extra) return null;
   const submit = async () => {
     if (!onMove) return;
     const ok = await onMove(draft);
@@ -91,6 +94,7 @@ export function RowMenu({
               </DropdownMenuItem>
             </>
           )}
+          {extra ? <>{extra}{(onMove || onEdit || onDelete) && <DropdownMenuSeparator />}</> : null}
           {onMove && (onEdit || onDelete) && <DropdownMenuSeparator />}
           {onEdit && (
             <DropdownMenuItem data-testid={`button-edit-tx-${tx.id}`} onSelect={() => onEdit()}>

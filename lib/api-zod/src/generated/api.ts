@@ -3132,6 +3132,11 @@ export const GetAvalancheWeeklyResponse = zod.object({
               ),
           }),
         ),
+        owedAfter: zod
+          .number()
+          .describe(
+            "Everything still owed across all debts after that day's payment.",
+          ),
       }),
     )
     .describe("Every payment day from today (empty with the monthly cadence)."),
@@ -3153,6 +3158,9 @@ export const GetAvalancheWeeklyResponse = zod.object({
     .nullable()
     .describe("The last payment day priced from the forecast."),
   ranOutOfTime: zod.boolean(),
+  totalInterest: zod
+    .number()
+    .describe("The interest the plan accrues on due days"),
   lastPaid: zod
     .union([
       zod.object({
@@ -3300,6 +3308,11 @@ export const UndoAvalancheWeekPayResponse = zod.object({
                 ),
             }),
           ),
+          owedAfter: zod
+            .number()
+            .describe(
+              "Everything still owed across all debts after that day's payment.",
+            ),
         }),
       )
       .describe(
@@ -3323,6 +3336,9 @@ export const UndoAvalancheWeekPayResponse = zod.object({
       .nullable()
       .describe("The last payment day priced from the forecast."),
     ranOutOfTime: zod.boolean(),
+    totalInterest: zod
+      .number()
+      .describe("The interest the plan accrues on due days"),
     lastPaid: zod
       .union([
         zod.object({
@@ -12039,6 +12055,37 @@ export const GetBankingReviewResponse = zod
       )
       .describe(
         "Plan occurrences due in the period (forecast account only), by due date",
+      ),
+    plannedMonth: zod
+      .union([
+        zod
+          .object({
+            month: zod.string().describe("YYYY-MM"),
+            total: zod.number(),
+            done: zod.number(),
+            skipped: zod.number(),
+            notIn: zod.number(),
+            late: zod.number(),
+            upcoming: zod.number(),
+            lateItems: zod.array(
+              zod.object({
+                key: zod.string().describe("<itemId>|<occurrenceDate>"),
+                itemId: zod.string(),
+                occurrenceDate: zod.string(),
+                label: zod.string(),
+                dueDate: zod.string(),
+                planned: zod.string().nullable().describe("Signed"),
+              }),
+            ),
+          })
+          .describe(
+            "(Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done = matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open; upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).",
+          ),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "(Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of `period.to`; null when plans are not compared for this account",
       ),
     notInPlan: zod.object({
       amountDifference: zod.object({

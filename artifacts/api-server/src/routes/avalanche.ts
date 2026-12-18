@@ -607,6 +607,7 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
       debtFreeDate: null,
       curveThrough: null,
       ranOutOfTime: false,
+      totalInterest: 0,
       lastPaid,
     };
   }
@@ -621,6 +622,7 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
     debtFreeDate: plan.debtFreeDate,
     curveThrough: plan.curveThrough,
     ranOutOfTime: plan.ranOutOfTime,
+    totalInterest: plan.totalInterest,
     lastPaid,
   };
 }

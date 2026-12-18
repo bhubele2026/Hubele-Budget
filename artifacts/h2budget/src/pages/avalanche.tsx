@@ -1,16 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { PageHeader } from "@/components/next/PageHeader";
+// ⭐ STAGE 6 — THE ONE DEBT PAGE (`/debt`). Three parts, one page: Debt paid off,
+// Pay this Friday, and the Payoff order (every debt, in the avalanche's order).
+// `/avalanche` and `/debts` land here. A debt opens in place (its month-by-month
+// schedule and its actions); nothing opens a new route.
+//
+// Every figure is an existing one: the percent from the spine, the Friday amount
+// from the weekly plan, the order, the daily cost and the payoff month from the
+// shared simulator the page always ran (`usePayoffPlan`). Nothing is computed
+// anew. The payoff order is highest interest first (the stored setting, checked
+// 2026-12-17), so there is no order choice on screen; the smallest-balance
+// option stays in code, settings and the API until Stage 11.
+
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useListDebts,
   useCreateDebt,
   useUpdateDebt,
   useDeleteDebt,
-  useGetAvalancheSettings,
   useUpdateAvalancheSettings,
   useSyncDebtMinimums,
-  useGetAvalancheExtra,
   useCreateDebtPayment,
   useListCategories,
   useGetSettings,
@@ -18,19 +26,10 @@ import {
   getGetAvalancheSettingsQueryKey,
   getGetAvalancheExtraQueryKey,
   getGetBillsSummaryQueryKey,
-  getGetForecastQueryKey,
 } from "@workspace/api-client-react";
 import type { Debt } from "@workspace/api-client-react";
-import { Slider } from "@/components/ui/slider";
 import { invalidateForecastFamily } from "@/lib/invalidateForecast";
 import { PageSkeleton } from "@/components/page-skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -38,175 +37,72 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { useSpine } from "@/hooks/useSpine";
-import { AvalancheCardConfig } from "@/components/avalanche-card-config";
-import { DebtRangePanel } from "@/components/plan/DebtRangePanel";
-import { AvalancheScheduleCard } from "@/components/avalanche-schedule-card";
-import { AvalancheWeeklyPanel } from "@/components/avalanche-weekly-panel";
-import { PillToggle } from "@/components/pill-toggle";
-import {
-  DebtPlaidActions,
-  DebtLastSynced,
-  DebtPlaidSource,
-  DebtReauthBanner,
-  DebtsLoadFailed,
-} from "@/components/debt-plaid-link";
-import {
-  Stat,
-  Help,
-  Foot,
-  Field,
-  btn,
-  btnSecondary,
-  btnLink,
-  btnLinkDanger,
-  input,
-  fieldLabel,
-  th,
-  td,
-  tdNum,
-  emptyNote,
-} from "@/ui";
-import { PageGrid, StatBlock } from "@/components/next";
-import { LineTrend, CHART, type SeriesDef } from "@/lib/charts";
-import { CssBars, type CssBarRow } from "@/lib/cssBars";
+import { DebtPlaidActions, DebtLastSynced, DebtPlaidSource, DebtReauthBanner, DebtsLoadFailed } from "@/components/debt-plaid-link";
+import { Stat, Field, btn, btnSecondary, btnLink, btnLinkDanger, input, th, td, tdNum, emptyNote, Card, ChoiceChips, Chip, cents, whole, table } from "@/ui";
 import { cn } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
 import {
-  simulate,
-  simulateWithSolvableFallback,
-  simulateMinimumsOnly,
-  monthsIfMinOnly,
-  interestIfMinOnly,
   dailyInterest,
   fmtMoney,
-  fmtMoneyCompact,
   fmtMonth,
   fmtPct,
-  sortDebts,
-  type SimDebt,
-  type Strategy,
+  interestIfMinOnly,
+  monthsIfMinOnly,
 } from "@/lib/avalanche";
-import { debtToSim, effectiveDebtBalance, remainingDebtTotal } from "@/lib/debtBalance";
+import { debtToSim, effectiveDebtBalance } from "@/lib/debtBalance";
 import { DebtPendingHint } from "@/components/debt-pending-hint";
 import { Trash2, Plus, RefreshCw, X, ClipboardPaste } from "lucide-react";
+import { DebtPaidOffCard, monthOfIso } from "./debt/DebtPaidOffCard";
+import { PayThisFridayCard, usePayThisFriday } from "./debt/PayThisFriday";
+import { PlanSettings } from "./debt/PlanSettings";
+import { usePayoffPlan, MANUAL_EXTRA_CAP } from "./debt/usePayoffPlan";
+import { useClosedDebts } from "./debt/closedDebts";
 
-const MANUAL_EXTRA_CAP = 5000;
+type Filter = "open" | "paid" | "archived";
+const PAID_OFF_EPSILON = 0.005;
+const STALE_DAYS = 7;
 
-// (#421/C10) The pending-payment netting basis and the `Debt` → `SimDebt`
-// mapper both live in `@/lib/debtBalance` now, so every page's simulation
-// enters through the same function — see that module's header for why.
-
-// Single, row-level source chip for the Debts table. The source is shown once
-// per row in the creditor cell, never repeated in the APR/Balance/Min columns.
-function DebtSourceChip({ debt }: { debt: Debt }) {
-  const linked = !!debt.plaidAccountId;
+/** A plan chip that opens the plan settings (not a fact, so it is a button). */
+function ChipButton({ children, open, onClick, testId }: { children: React.ReactNode; open: boolean; onClick: () => void; testId?: string }) {
   return (
-    <span
-      className="chip gray shrink-0"
-      title={linked ? "Synced from Plaid" : "Manually entered"}
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onClick}
+      data-testid={testId}
+      className="press fig inline-flex items-center whitespace-nowrap rounded-full bg-chip-bg px-3 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press"
     >
-      {linked ? "Plaid" : "Manual"}
-    </span>
+      {children}
+    </button>
   );
 }
 
-/** The strategy verdict, as ONE plain sentence. It used to be five nested
- *  `<strong>`s inside a coloured callout; the numbers are the emphasis. */
-function strategyVerdict(args: {
-  strategy: Strategy;
-  totalExtra: number;
-  bothInfinite: boolean;
-  minOnlyForever: boolean;
-  ranOutOfTime: boolean;
-  usingSolvableSubset: boolean;
-  excludedUnderwaterCount: number;
-  interestSavedVsMin: number | null;
-  monthsSavedVsMin: number | null;
-  interestDelta: number;
-  monthsDelta: number;
-}): string {
-  const {
-    strategy,
-    totalExtra,
-    bothInfinite,
-    minOnlyForever,
-    ranOutOfTime,
-    usingSolvableSubset,
-    excludedUnderwaterCount,
-    interestSavedVsMin,
-    monthsSavedVsMin,
-    interestDelta,
-    monthsDelta,
-  } = args;
-  const name = strategy === "avalanche" ? "Avalanche" : "Snowball";
-  const other = strategy === "avalanche" ? "snowball" : "avalanche";
-  const extra = `${fmtMoney(totalExtra)}/mo`;
-  const plural = excludedUnderwaterCount === 1 ? "" : "s";
+/** "synced 37 d ago" in orange when a linked debt has not synced for a week, or "sync failing". Blank when fresh. */
+function staleWords(d: Debt): string | null {
+  if (!d.plaidAccountId) return null;
+  if (d.plaidLastSyncError) return "sync failing";
+  if (!d.plaidLastSyncedAt) return null;
+  const days = Math.floor((Date.now() - new Date(d.plaidLastSyncedAt).getTime()) / 86400000);
+  return Number.isFinite(days) && days >= STALE_DAYS ? `synced ${days} d ago` : null;
+}
 
-  if (bothInfinite) {
-    return `Neither strategy beats minimums at ${extra} extra. Raise the extra or refinance the underwater debt.`;
-  }
-  if (minOnlyForever && !ranOutOfTime) {
-    const scope = usingSolvableSubset
-      ? `the solvable portion (excludes ${excludedUnderwaterCount} underwater debt${plural} above)`
-      : "the plan";
-    return `${name} with ${extra} extra finishes ${scope}. Minimums alone never do.`;
-  }
-  if (
-    interestSavedVsMin !== null &&
-    monthsSavedVsMin !== null &&
-    (interestSavedVsMin > 0 || monthsSavedVsMin > 0)
-  ) {
-    const time = monthsSavedVsMin > 0 ? ` and ${monthsSavedVsMin} mo` : "";
-    return `${name} with ${extra} extra saves ${fmtMoney(interestSavedVsMin)}${time} vs minimums only.`;
-  }
-  if (interestDelta > 0 || monthsDelta > 0) {
-    const time = monthsDelta > 0 ? ` and ${monthsDelta} mo` : "";
-    return `${name} saves ${fmtMoney(Math.max(0, interestDelta))}${time} vs ${other}.`;
-  }
-  if (interestDelta < 0 || monthsDelta < 0) {
-    const time = monthsDelta < 0 ? ` and ${-monthsDelta} mo` : "";
-    return `Switching to ${other} would save ${fmtMoney(Math.max(0, -interestDelta))}${time}.`;
-  }
-  return `Both strategies cost the same at ${extra} extra.`;
+/** A value the debt does not have yet is blank, never zero. */
+function isBlank(v: string | null | undefined): boolean {
+  return v == null || v === "" || !Number.isFinite(Number(v));
 }
 
 export default function AvalanchePage() {
-  const { data: debts, isLoading, isError: debtsFailed, refetch: refetchDebts } = useListDebts();
-  const { data: settings } = useGetAvalancheSettings();
+  const [manualExtraDraft, setManualExtraDraft] = useState<number | null>(null);
+  const plan = usePayoffPlan(manualExtraDraft);
+  const { debts, settings, resolvedExtra, sim, activeDebts, payoffOrder, killById, planTargets, planTargetIds, extra, manualExtra, totalBalance } = plan;
+  const fri = usePayThisFriday();
+  const closed = useClosedDebts(debts);
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { data: categories } = useListCategories();
+  const { data: appSettings } = useGetSettings();
 
-  // ⭐ THE HERO NUMBER COMES FROM THE SPINE, NOT FROM THIS PAGE.
-  //
-  // `debt.payoffPct` is computed server-side by `payoffPct()` in
-  // @workspace/avalanche-core over the same `/debts` rows this page lists, and
-  // a CI integration test asserts the two agree. Recomputing it here is how the
-  // landing tile and this page would come to quote two different percentages
-  // for the same household — the exact failure /api/spine exists to prevent.
-  const { data: spine } = useSpine();
-  const payoffPct = spine?.debt?.payoffPct ?? null;
-
-  // ⚠️ CssBars' label and value columns are FIXED PIXEL widths, and the bar is
-  // whatever is left over. At the desktop widths those two columns eat a phone
-  // card whole and the bars collapse to nothing — the list silently stops being
-  // a chart. Narrow both on small screens so the bar always has room to mean
-  // something.
-  const isMobile = useIsMobile();
-
-  // (#823) Debt changes shift the forecast (debt minimums are bills) and
-  // the cash-signal "lowest balance" projection. Broadly invalidate the whole
-  // forecast namespace so every cached horizon + cash-signal refreshes after a
-  // debt mutation, matching the prefix-based invalidation used on Forecast.
   const invalidateForecast = () => invalidateForecastFamily(qc);
 
   const updateSettings = useUpdateAvalancheSettings({
@@ -214,37 +110,20 @@ export default function AvalanchePage() {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getGetAvalancheSettingsQueryKey() });
         qc.invalidateQueries({ queryKey: getGetAvalancheExtraQueryKey() });
-        // The slider amount also drives the synthetic "Avalanche extra
-        // payment" row on Bills + Forecast — invalidate those so the
-        // UI stays in sync the moment the slider commits.
+        // The slider amount also drives the synthetic "Avalanche extra payment" row on Bills + Forecast.
         qc.invalidateQueries({ queryKey: getGetBillsSummaryQueryKey() });
-        // ⚠️ The FAMILY, not just the bundle. This line used to invalidate
-        // `getGetForecastQueryKey()` alone, which does not match
-        // `/api/forecast/cash-signal` — where the ending balance, the low point
-        // and the runway come from. So moving the slider changed the projection
-        // on the server and nothing on screen for five minutes, and the only
-        // way to see your own change was a hard reload.
+        // ⚠️ The FAMILY, not just the bundle: the cash signal is in it (see git history of this line).
         invalidateForecast();
-        // The slider commit also writes the current month's "Avalanche
-        // payment" budget line on the server, so invalidate every cached
-        // getBudgetMonth so the Budget page card refreshes immediately.
-        // The query key is `[`/api/budget/months/${monthStart}`]`, so we
-        // match the family by URL prefix rather than a fixed key.
+        // The commit also writes the current month's "Avalanche payment" budget line on the server.
         qc.invalidateQueries({
           predicate: (q) => {
             const first = q.queryKey[0];
-            return (
-              typeof first === "string" &&
-              first.startsWith("/api/budget/months/")
-            );
+            return typeof first === "string" && first.startsWith("/api/budget/months/");
           },
         });
       },
     },
   });
-  const { data: resolvedExtra } = useGetAvalancheExtra();
-  const { data: categories } = useListCategories();
-  const { data: appSettings } = useGetSettings();
   const createPayment = useCreateDebtPayment({
     mutation: {
       onSuccess: () => {
@@ -254,30 +133,17 @@ export default function AvalanchePage() {
       },
     },
   });
-  const createDebt = useCreateDebt({
+  const debtWrite = {
     mutation: {
       onSuccess: () => {
         qc.invalidateQueries({ queryKey: getListDebtsQueryKey() });
         invalidateForecast();
       },
     },
-  });
-  const updateDebt = useUpdateDebt({
-    mutation: {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListDebtsQueryKey() });
-        invalidateForecast();
-      },
-    },
-  });
-  const deleteDebt = useDeleteDebt({
-    mutation: {
-      onSuccess: () => {
-        qc.invalidateQueries({ queryKey: getListDebtsQueryKey() });
-        invalidateForecast();
-      },
-    },
-  });
+  };
+  const createDebt = useCreateDebt(debtWrite);
+  const updateDebt = useUpdateDebt(debtWrite);
+  const deleteDebt = useDeleteDebt(debtWrite);
   const syncMinimums = useSyncDebtMinimums({
     mutation: {
       onSuccess: (res) => {
@@ -286,13 +152,7 @@ export default function AvalanchePage() {
         const n = res?.updated?.length ?? 0;
         toast({
           title: n > 0 ? `Synced ${n} debt${n === 1 ? "" : "s"}` : "Already in sync",
-          description:
-            n > 0
-              ? res.updated
-                  .slice(0, 3)
-                  .map((u) => `${u.name}: $${u.oldMin} → $${u.newMin}`)
-                  .join("\n")
-              : "No recent payments suggest a different minimum.",
+          description: n > 0 ? res.updated.slice(0, 3).map((u) => `${u.name}: $${u.oldMin} → $${u.newMin}`).join("\n") : undefined,
         });
       },
     },
@@ -300,205 +160,65 @@ export default function AvalanchePage() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<Debt | null>(null);
-  const [drillDown, setDrillDown] = useState<string | null>(null);
-  const [showAllMonths, setShowAllMonths] = useState(false);
-  const [whatIf, setWhatIf] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [paying, setPaying] = useState<Debt | null>(null);
-  const [highlightedDebtId, setHighlightedDebtId] = useState<string | null>(null);
-  const rowRefs = useRef<Map<string, HTMLTableRowElement | null>>(new Map());
+  const [showSettings, setShowSettings] = useState(false);
   const [killedBanner, setKilledBanner] = useState<{ id: string; name: string } | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement | null>>(new Map());
 
   const search = useSearch();
-  const focusDebtId = useMemo(() => {
-    const params = new URLSearchParams(search);
-    return params.get("focus");
-  }, [search]);
-  const initialTab = useMemo(() => {
-    const params = new URLSearchParams(search);
-    const t = params.get("tab");
-    if (t === "debts" || t === "projection" || t === "chart" || t === "archived") return t;
-    return "debts";
-  }, [search]);
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
+  const focusDebtId = useMemo(() => new URLSearchParams(search).get("focus"), [search]);
+  const initialFilter: Filter = useMemo(
+    () => (new URLSearchParams(search).get("tab") === "archived" ? "archived" : "open"),
+    [search],
+  );
+  const [filter, setFilter] = useState<Filter>(initialFilter);
+  useEffect(() => setFilter(initialFilter), [initialFilter]);
 
+  // A link that names a debt (`?focus=<id>`) opens it in place and scrolls to it.
   useEffect(() => {
-    if (!focusDebtId || isLoading) return;
-    setActiveTab("debts");
-    const tryScroll = () => {
-      const row = rowRefs.current.get(focusDebtId);
-      if (row) {
-        row.scrollIntoView({ behavior: "smooth", block: "center" });
-        setHighlightedDebtId(focusDebtId);
-        return true;
-      }
-      return false;
-    };
-    if (!tryScroll()) {
-      const t = setTimeout(tryScroll, 80);
-      return () => clearTimeout(t);
-    }
-    return undefined;
-  }, [focusDebtId, isLoading]);
-
-  useEffect(() => {
-    if (!highlightedDebtId) return;
-    const t = setTimeout(() => setHighlightedDebtId(null), 2200);
+    if (!focusDebtId || plan.isLoading) return;
+    setFilter("open");
+    setOpenId(focusDebtId);
+    const t = setTimeout(() => rowRefs.current.get(focusDebtId)?.scrollIntoView({ behavior: "smooth", block: "center" }), 80);
     return () => clearTimeout(t);
-  }, [highlightedDebtId]);
+  }, [focusDebtId, plan.isLoading]);
 
-  const strategy: Strategy = (settings?.strategy as Strategy) ?? "avalanche";
-  const clampManual = (n: number) =>
-    Number.isFinite(n) ? Math.max(0, Math.min(MANUAL_EXTRA_CAP, n)) : 0;
-  const rawManualExtra = Number(settings?.manualExtra ?? 0);
-  const manualExtra = clampManual(rawManualExtra);
-  // Local drag state for the Avalanche budget slider. While the user is
-  // dragging the thumb we read from this so the UI tracks the cursor; on
-  // release we persist via `onValueCommit` and clear local state once the
-  // server-backed `manualExtra` catches up (see effect below).
-  const [manualExtraDraft, setManualExtraDraft] = useState<number | null>(null);
-  useEffect(() => {
-    setManualExtraDraft(null);
-  }, [manualExtra]);
   const liveManualExtra = manualExtraDraft ?? manualExtra;
-  const rawResolvedExtraAmount = Number(resolvedExtra?.amount ?? manualExtra);
-  // When the source is manual, the API echoes the raw saved manualExtra back
-  // as `resolvedExtra.amount`. Clamp it here too so a stale > $5k value can't
-  // drive the headline or the simulation past the cap.
-  const isManualSource =
-    (resolvedExtra?.source ?? settings?.extraSource ?? "manual") === "manual";
-  // (#652) While the user is actively dragging the Avalanche budget slider,
-  // drive the simulation/projection/What-if math from the *live* draft value
-  // instead of waiting for the server-side `resolvedExtra` to round-trip.
-  const resolvedExtraAmount = isManualSource
-    ? clampManual(manualExtraDraft ?? rawResolvedExtraAmount)
-    : Number.isFinite(rawResolvedExtraAmount)
-      ? Math.max(0, rawResolvedExtraAmount)
-      : 0;
-  const totalExtra = resolvedExtraAmount + whatIf;
+  useEffect(() => setManualExtraDraft(null), [manualExtra]);
 
-  const simDebts: SimDebt[] = useMemo(
-    () => (debts ?? []).map(debtToSim),
-    [debts],
+  const weeklyOn = settings?.extraCadence === "weekly";
+  // A weekly household's payoff days are the server's (`/avalanche/weekly`: each debt's payoff day and the
+  // debt-free day), so the order, the Gone column and the debt-free chip all read one plan. Monthly: the simulator's.
+  const serverPayoff = useMemo(
+    () => (weeklyOn && fri.payoffs ? new Map(fri.payoffs.map((p) => [p.debtId, p.date])) : null),
+    [weeklyOn, fri.payoffs],
   );
+  const openDebts = useMemo(() => {
+    const open = payoffOrder.filter((d) => d.balance > PAID_OFF_EPSILON);
+    if (!serverPayoff) return open;
+    return [...open].sort((a, b) => (serverPayoff.get(a.id) ?? "9999").localeCompare(serverPayoff.get(b.id) ?? "9999"));
+  }, [payoffOrder, serverPayoff]);
+  // "Now": the debt(s) this week's payment goes to (weekly), else this month's targets.
+  const nowIds = useMemo(() => {
+    if (weeklyOn && fri.week) {
+      const ids = fri.week.targets.map((t) => t.debtId);
+      if (ids.length === 0 && fri.week.nextTarget) ids.push(fri.week.nextTarget.debtId);
+      if (ids.length > 0) return new Set(ids);
+    }
+    return planTargetIds;
+  }, [weeklyOn, fri.week, planTargetIds]);
+  const debtById = useMemo(() => new Map((debts ?? []).map((d) => [d.id, d])), [debts]);
+  const maxBalance = Math.max(0, ...openDebts.map((d) => d.balance));
+  const totalMin = openDebts.reduce((s, d) => s + d.minPayment, 0);
+  const totalDaily = openDebts.reduce((s, d) => s + dailyInterest(d), 0);
 
-  const fallback = useMemo(
-    () =>
-      simulateWithSolvableFallback({
-        debts: simDebts,
-        extraPerMonth: totalExtra,
-        strategy,
-      }),
-    [simDebts, totalExtra, strategy],
-  );
-  const sim = fallback.sim;
-  const usingSolvableSubset = fallback.usingSolvableSubset;
-  const excludedUnderwaterCount = fallback.excludedUnderwaterCount;
-  const effectiveDebts = fallback.effectiveDebts;
-
-  const minOnlyBaseline = useMemo(
-    () =>
-      simulateMinimumsOnly({
-        debts: simDebts,
-        strategy,
-      }),
-    [simDebts, strategy],
-  );
-  const minOnlyForever = minOnlyBaseline.ranOutOfTime;
-
-  const otherSim = useMemo(
-    () =>
-      simulate({
-        debts: effectiveDebts,
-        extraPerMonth: totalExtra,
-        strategy: strategy === "avalanche" ? "snowball" : "avalanche",
-      }),
-    [effectiveDebts, totalExtra, strategy],
-  );
-  const bothInfinite = sim.ranOutOfTime && otherSim.ranOutOfTime;
-  const interestDelta = otherSim.totalInterestPaid - sim.totalInterestPaid;
-  const monthsDelta = (otherSim.ranOutOfTime ? 600 : otherSim.monthsToFreedom) - (sim.ranOutOfTime ? 600 : sim.monthsToFreedom);
-
-  // Null when minimums-only never finishes — the UI renders that case
-  // explicitly rather than displaying an unbounded "savings" number.
-  const interestSavedVsMin = minOnlyForever
-    ? null
-    : Math.max(0, minOnlyBaseline.totalInterestPaid - sim.totalInterestPaid);
-  const monthsSavedVsMin = minOnlyForever
-    ? null
-    : Math.max(
-        0,
-        minOnlyBaseline.monthsToFreedom -
-          (sim.ranOutOfTime ? 600 : sim.monthsToFreedom),
-      );
-
-  const whatIfBaselineSim = useMemo(
-    () =>
-      simulate({
-        debts: effectiveDebts,
-        extraPerMonth: resolvedExtraAmount,
-        strategy,
-      }),
-    [effectiveDebts, resolvedExtraAmount, strategy],
-  );
-  const whatIfInterestSaved = Math.max(
-    0,
-    whatIfBaselineSim.totalInterestPaid - sim.totalInterestPaid,
-  );
-  const whatIfMonthsSaved = Math.max(
-    0,
-    (whatIfBaselineSim.ranOutOfTime ? 600 : whatIfBaselineSim.monthsToFreedom) -
-      (sim.ranOutOfTime ? 600 : sim.monthsToFreedom),
-  );
-
-  const activeDebts = simDebts.filter((d) => (d.status ?? "active") === "active");
-  const archivedDebts = (debts ?? []).filter((d) => d.status === "archived");
-  // The one "what is left" total (lib/debtBalance): the same sum, shared with
-  // the dashboard's debt tile and the Reports Debt page, so they cannot drift.
-  const totalBalance = remainingDebtTotal(debts);
-  const totalMin = activeDebts.reduce((s, d) => s + d.minPayment, 0);
-  const sortedActive = useMemo(
-    () => sortDebts(activeDebts, strategy),
-    [activeDebts, strategy],
-  );
-
-  const killById = useMemo(() => {
-    const m = new Map<string, { date: Date; monthIndex: number }>();
-    for (const k of sim.killedOrder) m.set(k.id, { date: k.date, monthIndex: k.monthIndex });
-    return m;
-  }, [sim]);
-
-  // Cumulative balance / interest series for the chart
-  const chartData = useMemo(() => {
-    let cumInt = 0;
-    return sim.months.slice(0, 120).map((m) => {
-      cumInt += m.totalInterest;
-      return {
-        month: fmtMonth(m.date),
-        balance: Math.round(m.totalBalanceEnd),
-        interest: Math.round(cumInt),
-      };
-    });
-  }, [sim]);
-
-  // ⚠️ A FRESH `lines` ARRAY ON EVERY RENDER RESTARTS THE RECHARTS DRAW.
-  // Held steady here so the payoff line finishes growing instead of snapping.
-  const chartLines: SeriesDef[] = useMemo(
-    () => [
-      { key: "balance", name: "Balance left", color: CHART.navy },
-      { key: "interest", name: "Interest paid", color: CHART.orangeDeep },
-    ],
-    [],
-  );
-
-  const drillDebt = drillDown ? (debts ?? []).find((d) => d.id === drillDown) : null;
+  const drillDebt = openId ? debtById.get(openId) ?? null : null;
   const drillSchedule = useMemo(() => {
-    if (!drillDown) return [];
+    if (!openId) return [];
     return sim.months
       .map((m) => {
-        const snap = m.perDebt.find((p) => p.id === drillDown);
+        const snap = m.perDebt.find((p) => p.id === openId);
         if (!snap || snap.startBalance <= 0) return null;
         return {
           date: m.date,
@@ -511,211 +231,109 @@ export default function AvalanchePage() {
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
-  }, [sim, drillDown]);
+  }, [sim, openId]);
 
-  // Drive next-3 from the sim's payoff cascade so underwater debts (no
-  // real payoff date) aren't promoted to card #1.
-  const next3 = useMemo(() => {
-    if (sim.killedOrder.length > 0) {
-      return sim.killedOrder
-        .slice(0, 3)
-        .map((k) => activeDebts.find((d) => d.id === k.id))
-        .filter((d): d is NonNullable<typeof d> => Boolean(d));
-    }
-    return sortedActive.slice(0, 3);
-  }, [sim.killedOrder, activeDebts, sortedActive]);
-
-  // Every debt the sim is throwing extra at this month, in cascade order
-  // (the first one is the primary target; subsequent entries appear when
-  // extra is large enough to wipe out earlier debts and spill over). With
-  // $0 extra this month, falls back to a single strategy-sorted debt so
-  // the UI always shows a "next target."
-  const planTargets = useMemo(() => {
-    const monthTargets = sim.months[0]?.targets ?? [];
-    if (monthTargets.length > 0) {
-      return monthTargets
-        .map((t) => {
-          const d = activeDebts.find((x) => x.id === t.id);
-          if (!d) return null;
-          return {
-            ...d,
-            extraForTarget: t.extraPaid,
-            killedThisMonth: t.killedThisMonth,
-          };
-        })
-        .filter((d): d is NonNullable<typeof d> => Boolean(d));
-    }
-    const sortedSolvable = sortDebts(
-      effectiveDebts.filter((d) => d.balance > 0),
-      strategy,
-    );
-    const fallback = sortedSolvable[0] ?? sortedActive[0] ?? null;
-    if (!fallback) return [];
-    return [{ ...fallback, extraForTarget: 0, killedThisMonth: false }];
-  }, [sim.months, activeDebts, effectiveDebts, sortedActive, strategy]);
-
-  const planTargetIds = useMemo(
-    () => new Set(planTargets.map((d) => d.id)),
-    [planTargets],
-  );
-
-  const underwaterIds = useMemo(
-    () => new Set(sim.underwater.map((u) => u.id)),
-    [sim.underwater],
-  );
-
-  // ── The payoff-order bar list ──────────────────────────────────────────────
-  // Rank is the month each debt dies, NOT how big it is — see `rankBy` on
-  // CssBars. Rows are held in a stable id order so the component can glide a
-  // rank change instead of tearing the row down and rebuilding it.
-  const payoffRank = useMemo(() => {
-    const m = new Map<string, number>();
-    sim.killedOrder.forEach((k, i) => m.set(k.id, i));
-    return m;
-  }, [sim.killedOrder]);
-
-  const originalById = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const d of debts ?? []) {
-      const orig = d.originalBalance != null ? Number(d.originalBalance) : 0;
-      if (Number.isFinite(orig) && orig > 0) m.set(d.id, orig);
-    }
-    return m;
-  }, [debts]);
-
-  const payoffRows: CssBarRow[] = useMemo(() => {
-    const stable = [...activeDebts].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return stable.map((d) => {
-      const orig = originalById.get(d.id) ?? 0;
-      const pct = orig > 0 ? Math.round(Math.max(0, Math.min(1, (orig - d.balance) / orig)) * 100) : null;
-      // ⚠️ THE STATE IS A WORD. The ramp encodes payoff order and nothing else,
-      // so "this one is unpayable" has to be readable without reading a colour.
-      const state = underwaterIds.has(d.id)
-        ? "underwater"
-        : planTargetIds.has(d.id)
-          ? "target"
-          : pct != null
-            ? `${pct}% paid`
-            : "";
-      return { id: d.id, label: d.name, value: d.balance, hint: state };
-    });
-  }, [activeDebts, originalById, underwaterIds, planTargetIds]);
-
-  const rankOfRow = useMemo(
-    () => (row: CssBarRow) => payoffRank.get(row.id) ?? Number.MAX_SAFE_INTEGER,
-    [payoffRank],
-  );
-
-  // Stale-while-revalidate: only skeleton on a genuine cold load (no cached
-  // debts yet); once data exists, render it and revalidate in the background.
-  if (isLoading && !debts) {
-    return <PageSkeleton />;
-  }
-  // A failed read is not "0 active debts" and not "Add a debt to see which one dies first".
-  if (debtsFailed && !debts) {
+  // Stale-while-revalidate: skeleton only on a genuine cold load.
+  if (plan.isLoading && !debts) return <PageSkeleton />;
+  // A failed read is not "0 debts".
+  if (plan.isError && !debts) {
     return (
       <div className="space-y-4">
-        <PageHeader title="Debt" />
-        <DebtsLoadFailed onRetry={() => void refetchDebts()} />
+        <DebtsLoadFailed onRetry={() => void plan.refetch()} />
       </div>
     );
   }
 
   const handleSave = async (id: string, patch: Partial<Debt>) => {
     try {
-      await updateDebt.mutateAsync({
-        id,
-        data: patch,
-      });
+      await updateDebt.mutateAsync({ id, data: patch });
     } catch (e) {
-      toast({
-        title: "Couldn't save",
-        description: (e as Error).message,
-        variant: "destructive",
-      });
+      toast({ title: "Couldn't save", description: (e as Error).message, variant: "destructive" });
     }
   };
 
-  // Slider is hard-capped at $5k/mo regardless of budget headroom — keeps the
-  // control useful for real-life planning. `manualExtra` is already clamped on
-  // read above, so the slider value is guaranteed to be within range.
-  const availableMoney = Number(resolvedExtra?.availableMoney ?? 0);
-  const budgetCap = MANUAL_EXTRA_CAP;
-  const roomLeft = availableMoney - liveManualExtra;
-  const overBudget = roomLeft < 0;
+  const primary = planTargets[0] ?? null;
+  const primaryDebt = primary ? debtById.get(primary.id) ?? null : null;
+  const monthly =
+    primary && primaryDebt
+      ? {
+          amount:
+            planTargets.length > 1
+              ? planTargets.reduce((sum, t) => sum + t.minPayment + t.extraForTarget, 0)
+              : primary.minPayment + extra,
+          debtWords: planTargets.map((t) => t.name).join(" + "),
+          apr: isBlank(primaryDebt.apr) ? null : fmtPct(Number(primaryDebt.apr)),
+          pays: planTargets.flatMap((t) => {
+            const dbt = debtById.get(t.id);
+            return dbt ? [{ id: t.id, name: t.name, onPay: () => setPaying(dbt) }] : [];
+          }),
+        }
+      : null;
 
-  const budgetMode = (settings?.budgetMode ?? "budgeted") as "budgeted" | "actual";
-  const verdict = strategyVerdict({
-    strategy,
-    totalExtra,
-    bothInfinite,
-    minOnlyForever,
-    ranOutOfTime: sim.ranOutOfTime,
-    usingSolvableSubset,
-    excludedUnderwaterCount,
-    interestSavedVsMin,
-    monthsSavedVsMin,
-    interestDelta,
-    monthsDelta,
-  });
+  const counts = { open: openDebts.length, paid: closed.paidOff.length, archived: closed.archived.length };
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Debt" />
       <DebtReauthBanner debts={debts} />
 
-      <PageGrid>
       {killedBanner && (
-        <div className="panel span-12 flex items-center gap-3 px-4 py-3">
-          <span className="chip ok">Paid off</span>
-          <span className="text-body text-neutral-600">
-            <span className="font-medium text-brand-navy">{killedBanner.name}</span> is
-            paid in full and archived.
-          </span>
-          <button
-            type="button"
-            className={cn(btnLink, "ml-auto")}
-            onClick={() => setKilledBanner(null)}
-            aria-label="Dismiss"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <Card>
+          <div className="flex items-center gap-3">
+            <Chip tone="good">Paid off</Chip>
+            <span className="font-medium text-foreground">{killedBanner.name}</span>
+            <button type="button" className={cn(btnLink, "ml-auto")} onClick={() => setKilledBanner(null)} aria-label="Dismiss">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </Card>
       )}
 
-      {/* ══ THE ONE BIG NUMBER ═══════════════════════════════════════════════
-          This app exists to get the household out of debt, so the screen leads
-          with how much of it is gone — a percentage, never an amount owed. The
-          balance is real detail and lives further down, in the table that can
-          disclose what it is counting. */}
-      <section className="panel span-8" data-testid="avalanche-hero">
-        <div className="flex flex-col gap-4 px-5 pb-5 pt-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className={fieldLabel}>Debt paid off</div>
-            <div
-              data-testid="avalanche-payoff-pct"
-              className="mt-1 fig text-hero font-semibold leading-none text-foreground"
-            >
-              {payoffPct != null ? `${Math.round(payoffPct)}%` : "—"}
-            </div>
-            <div className="mt-2 flex items-center gap-1.5 text-label text-neutral-500">
-              <span data-testid="avalanche-debt-free-hint">
-                {sim.ranOutOfTime
-                  ? "No payoff date at this extra"
-                  : sim.debtFreeDate
-                    ? `Debt-free ${fmtMonth(sim.debtFreeDate)} · ${sim.monthsToFreedom} mo`
-                    : "No payoff date yet"}
-              </span>
-              <Help>
-                Percent paid is the share of the original balances that is gone,
-                across every debt that has a recorded starting balance. It comes
-                from the shared snapshot the front door reads, so the two always
-                agree.
-              </Help>
-            </div>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DebtPaidOffCard draftManualExtra={manualExtraDraft} />
+        <PayThisFridayCard
+          monthly={monthly}
+          chips={
+            <>
+              <Chip>Avalanche</Chip>
+              <ChipButton open={showSettings} onClick={() => setShowSettings((v) => !v)} testId="chip-pay-day">
+                {weeklyOn ? `${fri.dayWord}s` : "Monthly"}
+              </ChipButton>
+              <ChipButton open={showSettings} onClick={() => setShowSettings((v) => !v)} testId="chip-extra">
+                Extra {whole(extra)} a month ▾
+              </ChipButton>
+            </>
+          }
+          below={
+            showSettings ? (
+              <PlanSettings
+                settings={settings}
+                resolvedExtra={resolvedExtra}
+                categories={categories}
+                extra={extra}
+                liveManualExtra={liveManualExtra}
+                onDraft={setManualExtraDraft}
+                onUpdate={(data) => updateSettings.mutate({ data })}
+                saving={updateSettings.isPending}
+              />
+            ) : null
+          }
+        />
+      </div>
 
-          <div className="flex flex-wrap gap-2">
+      <Card bare data-testid="payoff-order">
+        <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-5 md:px-6">
+          <h2 className="text-title font-semibold text-foreground">Payoff order</h2>
+          <ChoiceChips<Filter>
+            ariaLabel="Which debts"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "open", label: `Open ${counts.open}` },
+              { value: "paid", label: `Paid off ${counts.paid}` },
+              { value: "archived", label: `Archived ${counts.archived}` },
+            ]}
+          />
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
               className={cn(btnSecondary, "inline-flex items-center gap-1.5")}
@@ -724,856 +342,159 @@ export default function AvalanchePage() {
               title="Sync minimums from recent payments"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", syncMinimums.isPending && "animate-spin")} />
-              <span className="hidden sm:inline">Sync minimums</span>
+              Sync minimums
             </button>
             <button
               type="button"
               className={cn(btnSecondary, "inline-flex items-center gap-1.5")}
               onClick={() => setAddOpen(true)}
+              aria-label="Paste debts"
+              title="Paste debts"
             >
               <ClipboardPaste className="h-3.5 w-3.5" />
-              Paste debts
             </button>
-            <button
-              type="button"
-              className={cn(btn, "inline-flex items-center gap-1.5")}
-              onClick={() => setAddOpen(true)}
-            >
+            <button type="button" className={cn(btn, "inline-flex items-center gap-1.5")} onClick={() => setAddOpen(true)}>
               <Plus className="h-3.5 w-3.5" />
               Add debt
             </button>
           </div>
         </div>
 
-        {/* The percentage, drawn. Track is platinum, fill is navy — one bar,
-            no second colour, and it sweeps on the kit's move curve. */}
-        <div
-          className="h-1.5 w-full bg-platinum-4"
-          role="img"
-          aria-label={
-            payoffPct != null
-              ? `${Math.round(payoffPct)} percent of the original debt is paid off`
-              : "Payoff progress not available"
-          }
-        >
-          <div
-            className="bar-sweep h-full bg-brand-fill"
-            style={{ width: `${payoffPct != null ? Math.max(0, Math.min(100, payoffPct)) : 0}%` }}
-          />
-        </div>
-      </section>
-
-      {/* Headline detail. `Months to freedom` carries the underwater caveat as
-          its hint — a drill has to disclose what it is leaving out. */}
-      <div className="panel span-4 grid grid-cols-2 content-start gap-4 p-4">
-        <StatBlock
-          label="Months to freedom"
-          value={sim.ranOutOfTime ? "∞" : String(sim.monthsToFreedom)}
-          hint={
-            sim.ranOutOfTime
-              ? sim.underwater.length > 0
-                ? `${sim.underwater[0]!.name} interest > minimum`
-                : "raise the extra"
-              : excludedUnderwaterCount > 0
-                ? `excludes ${excludedUnderwaterCount} underwater debt${excludedUnderwaterCount === 1 ? "" : "s"}`
-                : `${(sim.monthsToFreedom / 12).toFixed(1)} yrs`
-          }
-        />
-        <StatBlock
-          label="Debt-free date"
-          value={sim.debtFreeDate ? fmtMonth(sim.debtFreeDate) : "—"}
-        />
-        <StatBlock
-          label="Total interest"
-          value={sim.ranOutOfTime ? "∞" : fmtMoneyCompact(sim.totalInterestPaid)}
-          hint="remaining, at this plan"
-        />
-        <StatBlock
-          label="Total debt"
-          value={fmtMoneyCompact(totalBalance)}
-          hint={`${activeDebts.length} active`}
-        />
-      </div>
-
-      {/* Payoff order — bars are CSS, never recharts: this list re-reads itself
-          whenever the extra changes, and a recharts list would restart its draw
-          on every keystroke of the slider. */}
-      {payoffRows.length > 0 && (
-        <div className={cn("panel", planTargets.length > 0 ? "span-6" : "span-12")}>
-          <div className="panel-head">
-            <span className="text-title font-semibold text-foreground">Payoff order</span>
-            <span className="text-micro text-neutral-500">
-              Balance left
-            </span>
-            <Help className="ml-auto">
-              Ordered by the month each debt is projected to be paid off, darkest
-              first — not by size. Bar length is the balance still owed.
-            </Help>
-          </div>
-          <div className="px-4 py-3">
-            <CssBars
-              rows={payoffRows}
-              format={fmtMoney}
-              ramp
-              rankBy={rankOfRow}
-              rowHeight={30}
-              labelWidth={isMobile ? 84 : 130}
-              valueWidth={isMobile ? 132 : 150}
-              ariaLabel="Balance remaining by debt, in projected payoff order"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* This month — full plan amount + target debt(s) + projected kill date. */}
-      {(() => {
-        if (planTargets.length === 0) return null;
-        const allMins = activeDebts.reduce((s, d) => s + d.minPayment, 0);
-        const planTotal = allMins + totalExtra;
-        const isMulti = planTargets.length > 1;
-        const primary = planTargets[0]!;
-        const primaryDebt = (debts ?? []).find((x) => x.id === primary.id);
-        return (
-          <div
-            className={cn("panel", payoffRows.length > 0 ? "span-6" : "span-12")}
-            data-testid="panel-this-month"
-          >
-            <div className="panel-head">
-              <span className="text-title font-semibold text-foreground">This month</span>
-              <span className="ml-auto fig text-label font-semibold text-foreground">
-                {fmtMoney(planTotal)}
-              </span>
-            </div>
-            <div className="flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between">
-              <div className="min-w-0 flex-1">
-                {isMulti ? (
-                  <>
-                    <p className="text-body text-neutral-600">
-                      {fmtMoney(allMins)} in minimums on every debt plus{" "}
-                      {fmtMoney(totalExtra)} extra split across {planTargets.length} debts
-                    </p>
-                    <ul className="mt-3 space-y-1.5" data-testid="this-month-targets">
-                      {planTargets.map((t) => {
-                        const killDate =
-                          sim.killedOrder.find((k) => k.id === t.id)?.date ?? null;
-                        return (
-                          <li
-                            key={t.id}
-                            data-testid={`this-month-target-${t.id}`}
-                            className="flex flex-wrap items-baseline gap-x-2 text-label"
-                          >
-                            <span className="font-medium text-brand-navy">{t.name}</span>
-                            <span className="fig text-neutral-600">
-                              {fmtMoney(t.minPayment + t.extraForTarget)}
-                            </span>
-                            <span className="text-micro text-neutral-500">
-                              {fmtMoney(t.minPayment)} min + {fmtMoney(t.extraForTarget)} extra
-                            </span>
-                            {t.killedThisMonth ? (
-                              <span className="chip ok">Killed this month</span>
-                            ) : killDate ? (
-                              <span className="text-micro text-neutral-500">
-                                projected kill{" "}
-                                <span className="fig text-neutral-600">
-                                  {fmtMonth(killDate)}
-                                </span>
-                              </span>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                ) : (
-                  (() => {
-                    const target = primary;
-                    const targetPayment = target.minPayment + totalExtra;
-                    const dailyCost = dailyInterest(target);
-                    const killDate =
-                      sim.killedOrder.find((k) => k.id === target.id)?.date ?? null;
-                    return (
-                      <>
-                        <p className="text-body text-neutral-600">
-                          {fmtMoney(allMins)} in minimums on every debt plus{" "}
-                          {fmtMoney(totalExtra)} extra onto{" "}
-                          <span className="font-medium text-brand-navy">{target.name}</span>
-                        </p>
-                        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
-                          <div>
-                            <dt className={fieldLabel}>Target gets</dt>
-                            <dd className="fig text-label text-foreground">
-                              {fmtMoney(targetPayment)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className={fieldLabel}>Interest / day</dt>
-                            <dd className="fig text-label text-foreground">
-                              {fmtMoney(dailyCost)}
-                            </dd>
-                          </div>
-                          {killDate && (
-                            <div>
-                              <dt className={fieldLabel}>Projected kill</dt>
-                              <dd className="fig text-label text-foreground">
-                                {fmtMonth(killDate)}
-                              </dd>
-                            </div>
-                          )}
-                        </dl>
-                      </>
-                    );
-                  })()
+        {filter === "open" ? (
+          <div className="overflow-x-auto px-5 pb-4 md:px-6">
+            <table className={cn(table, "min-w-[760px]")}>
+              <thead>
+                <tr>
+                  <th className={th}>#</th>
+                  <th className={th}>Debt</th>
+                  <th className={cn(th, "text-right")}>APR</th>
+                  <th className={th}>
+                    <span className="sr-only">Balance bar</span>
+                  </th>
+                  <th className={cn(th, "text-right")}>Balance</th>
+                  <th className={cn(th, "text-right")}>Minimum</th>
+                  <th className={cn(th, "text-right")}>Due</th>
+                  <th className={cn(th, "text-right")}>A day</th>
+                  <th className={cn(th, "text-right")}>Gone</th>
+                </tr>
+              </thead>
+              <tbody>
+                {openDebts.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className={emptyNote}>
+                      No open debts
+                    </td>
+                  </tr>
                 )}
-              </div>
-              {isMulti ? (
-                <div
-                  className="flex shrink-0 flex-col gap-2 md:items-end"
-                  data-testid="this-month-pay-buttons"
-                >
-                  {planTargets.map((t) => {
-                    const dbt = (debts ?? []).find((x) => x.id === t.id);
-                    if (!dbt) return null;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        className={t.id === primary.id ? btn : btnSecondary}
-                        data-testid={`btn-pay-target-${t.id}`}
-                        onClick={() => setPaying(dbt)}
-                      >
-                        Pay {t.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                primaryDebt && (
-                  <button
-                    type="button"
-                    className={cn(btn, "shrink-0")}
-                    data-testid="btn-pay-target"
-                    onClick={() => setPaying(primaryDebt)}
-                  >
-                    Pay {primary.name}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ⭐ (AVAL-W) How the avalanche goes out: monthly, or weekly at the most
-          that is safe (server-computed; the switch is the owner's). */}
-      <AvalancheWeeklyPanel
-        settings={settings}
-        saving={updateSettings.isPending}
-        onUpdate={(data) => updateSettings.mutate({ data })}
-      />
-
-      {/* Two cards: Extra per month + Strategy */}
-        {/* Extra per month */}
-        <div className="panel span-6">
-          <div className="panel-head">
-            <span className="text-title font-semibold text-foreground">
-              {settings?.extraCadence === "weekly" ? "Target per month" : "Extra per month"}
-            </span>
-            <span className="ml-auto fig text-label font-semibold text-foreground">
-              {fmtMoney(resolvedExtraAmount)}
-            </span>
-          </div>
-          <div className="space-y-3 p-4">
-            <Field label="Source">
-              <Select
-                value={settings?.extraSource ?? "manual"}
-                onValueChange={(v) =>
-                  updateSettings.mutate({
-                    data: { extraSource: v as "budget_net" | "budget_line" | "manual" },
-                  })
-                }
-              >
-                <SelectTrigger aria-label="Extra payment source">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manual">Manual amount</SelectItem>
-                  <SelectItem value="budget_net">Budget net</SelectItem>
-                  <SelectItem value="budget_line">Specific budget line</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-
-            {settings?.extraSource === "budget_line" && (
-              <>
-                <Field label="Budget category">
-                  <Select
-                    value={settings?.extraBudgetCategoryId ?? ""}
-                    onValueChange={(v) =>
-                      updateSettings.mutate({
-                        data: { extraBudgetCategoryId: v || null },
-                      })
-                    }
-                  >
-                    <SelectTrigger aria-label="Budget category">
-                      <SelectValue placeholder="Pick a category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(categories ?? []).map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <table className="w-full">
-                  <tbody>
-                    <tr>
-                      <td className={cn(td, "text-neutral-500")}>Planned</td>
-                      <td className={tdNum}>
-                        {resolvedExtra?.breakdown?.planned != null
-                          ? fmtMoney(Number(resolvedExtra.breakdown.planned))
-                          : "—"}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className={cn(td, "text-neutral-500")}>Actual</td>
-                      <td className={tdNum}>
-                        {resolvedExtra?.breakdown?.actual != null
-                          ? fmtMoney(Number(resolvedExtra.breakdown.actual))
-                          : "—"}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                <p className="text-micro text-neutral-500">
-                  {resolvedExtra?.mode === "actual" ? "Actual" : "Planned"} amount of{" "}
-                  {resolvedExtra?.breakdown?.categoryName ?? "—"} for{" "}
-                  {resolvedExtra?.monthStart?.slice(0, 7) ?? "this month"}.
-                </p>
-              </>
-            )}
-
-            {settings?.extraSource === "budget_net" && (
-              <table className="w-full">
-                <tbody>
-                  <tr>
-                    <td className={cn(td, "text-neutral-500")}>
-                      {resolvedExtra?.mode === "actual" ? "Actual" : "Planned"} income
-                    </td>
-                    <td className={tdNum}>
-                      {fmtMoney(Number(resolvedExtra?.breakdown?.income ?? 0))}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className={cn(td, "text-neutral-500")}>
-                      − {resolvedExtra?.mode === "actual" ? "Actual" : "Planned"} expenses
-                    </td>
-                    <td className={tdNum}>
-                      {fmtMoney(Number(resolvedExtra?.breakdown?.expenses ?? 0))}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className={cn(td, "font-medium text-neutral-600")}>Net surplus</td>
-                    <td className={cn(tdNum, "font-semibold text-brand-navy")}>
-                      {fmtMoney(resolvedExtraAmount)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-
-            {settings?.extraSource === "manual" && (
-              <>
-                <div className="pt-1">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className={fieldLabel}>Avalanche budget</span>
-                    <span
-                      className="fig text-label font-semibold text-foreground"
-                      data-testid="text-avalanche-budget-live"
-                    >
-                      {fmtMoney(Math.min(liveManualExtra, budgetCap))}
-                      <span className="font-normal text-neutral-500">
-                        {" / "}
-                        {fmtMoney(budgetCap)}
-                      </span>
-                    </span>
-                  </div>
-                  <Slider
-                    aria-label="Extra payment"
-                    value={[Math.min(liveManualExtra, budgetCap)]}
-                    min={0}
-                    max={budgetCap}
-                    step={25}
-                    onValueChange={(v) => setManualExtraDraft(v[0] ?? 0)}
-                    onValueCommit={(v) => {
-                      const next = v[0] ?? 0;
-                      setManualExtraDraft(next);
-                      updateSettings.mutate({
-                        data: { manualExtra: next.toFixed(2) },
-                      });
-                    }}
-                  />
-                  <div
-                    className={cn(
-                      "mt-2 text-micro",
-                      overBudget ? "font-medium text-bad" : "text-neutral-500",
-                    )}
-                    data-testid="text-room-left"
-                  >
-                    {overBudget ? (
-                      <>
-                        Over budget by{" "}
-                        <span className="fig">
-                          {fmtMoney(Math.abs(roomLeft))}
-                        </span>{" "}
-                        — <span className="fig">{fmtMoney(availableMoney)}</span>{" "}
-                        free this month
-                      </>
-                    ) : (
-                      <>
-                        Room left{" "}
-                        <span className="fig text-neutral-600">
-                          {fmtMoney(roomLeft)}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={btnLink}
-                  onClick={() => updateSettings.mutate({ data: { manualExtra: "0" } })}
-                >
-                  Reset to $0
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Strategy */}
-        <div className="panel span-6">
-          <div className="panel-head">
-            <span className="text-title font-semibold text-foreground">Strategy</span>
-            <Help className="ml-auto">
-              Avalanche pays the highest APR first and costs the least interest.
-              Snowball pays the smallest balance first and clears debts sooner.
-              Mode picks whether the extra comes from plan numbers or from real
-              transactions this month.
-            </Help>
-          </div>
-          <div className="space-y-3 p-4">
-            <PillToggle
-              value={strategy}
-              onChange={(v) => updateSettings.mutate({ data: { strategy: v as Strategy } })}
-              options={[
-                { value: "avalanche", label: "Avalanche", sub: "Highest APR first" },
-                { value: "snowball", label: "Snowball", sub: "Smallest balance first" },
-              ]}
-            />
-            <p className="text-body text-neutral-600" data-testid="strategy-verdict">
-              {verdict}
-            </p>
-            <div className={cn(fieldLabel, "pt-1")}>Mode</div>
-            <PillToggle
-              value={budgetMode}
-              onChange={(v) =>
-                updateSettings.mutate({ data: { budgetMode: v as "budgeted" | "actual" } })
-              }
-              options={[
-                { value: "budgeted", label: "Budgeted", sub: "Plan numbers" },
-                { value: "actual", label: "Actual", sub: "From transactions" },
-              ]}
-            />
-          </div>
-        </div>
-
-      {/* Your next 3 moves / Kill order.
-          ⚠️ `space-y-3` + a `.grid` of card divs is asserted by
-          avalanchePagePlan.test.tsx — keep both when restyling. */}
-      <div className={cn(settings?.extraCadence === "weekly" ? "span-12" : "span-6", "space-y-3")}>
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-title font-semibold text-foreground">Your next 3 moves</h2>
-          <span className="text-micro text-neutral-500">Kill order</span>
-        </div>
-        {next3.length === 0 ? (
-          <div className={cn("panel", emptyNote)}>Add a debt to see which one dies first.</div>
-        ) : (
-          <div className="grid gap-3">
-            {next3.map((d, i) => {
-              const k = killById.get(d.id);
-              const killEntry = sim.killedOrder.find((x) => x.id === d.id);
-              const cascadeFreed = killEntry?.minFreed ?? 0;
-              const nextDebt = next3[i + 1];
-              return (
-                <div key={d.id} className="panel p-4">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-navy fig text-[10px] font-bold text-white">
-                      {i + 1}
-                    </span>
-                    <span className="truncate font-medium text-brand-navy">{d.name}</span>
-                  </div>
-                  <dl className="mt-2.5 space-y-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className={fieldLabel}>APR</dt>
-                      <dd className="fig text-label text-neutral-600">
-                        {fmtPct(d.apr)}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className={fieldLabel}>Balance</dt>
-                      <dd className="fig text-label text-neutral-600">
-                        {fmtMoney(d.balance)}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className={fieldLabel}>Payoff</dt>
-                      <dd className="fig text-label text-foreground">
-                        {k ? fmtMonth(k.date) : "—"}
-                      </dd>
-                    </div>
-                  </dl>
-                  {cascadeFreed > 0 && (
-                    <p className="mt-2.5 border-t border-brand-line pt-2 text-micro text-neutral-500">
-                      <span className="fig text-neutral-600">
-                        +{fmtMoney(cascadeFreed)}
-                      </span>
-                      /mo rolls into {nextDebt ? nextDebt.name : "the next debt"}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Dated avalanche extra-payment schedule (server-computed). With the
-          weekly cadence the weekly panel above is the schedule. */}
-      {settings?.extraCadence !== "weekly" && (
-        <div className="span-6">
-          <AvalancheScheduleCard />
-        </div>
-      )}
-
-      {/* The server's debt plan as a range (F11). */}
-      <div className="span-12">
-        <DebtRangePanel />
-      </div>
-
-      {/* Amex cards → payoff: tier/name config + add-to-avalanche. */}
-      <div className="span-12">
-        <AvalancheCardConfig />
-      </div>
-
-      {/* Tabs: debts table + projection */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="span-12">
-        <TabsList>
-          <TabsTrigger value="debts">Debts ({activeDebts.length})</TabsTrigger>
-          <TabsTrigger value="projection">Projection</TabsTrigger>
-          <TabsTrigger value="chart">Chart</TabsTrigger>
-          {archivedDebts.length > 0 && (
-            <TabsTrigger value="archived">Archived ({archivedDebts.length})</TabsTrigger>
-          )}
-        </TabsList>
-
-        <TabsContent value="debts" className="mt-4">
-          <div className="panel">
-            <div className="panel-head">
-              <span className="text-title font-semibold text-foreground">Debts</span>
-              <span className="text-micro text-neutral-500">
-                Highest APR first
-              </span>
-              <Help className="ml-auto">
-                Balance nets out payments you have tagged but the creditor has
-                not reported yet. Daily is what this debt costs in interest per
-                day at its current balance.
-              </Help>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={th}>Creditor</th>
-                    <th className={cn(th, "text-right")}>APR</th>
-                    <th className={cn(th, "text-right")}>Balance</th>
-                    <th className={cn(th, "text-right")}>Min</th>
-                    <th className={th}>Due</th>
-                    <th className={cn(th, "text-right")}>Payoff</th>
-                    <th className={cn(th, "text-right")}>Daily</th>
-                    <th className={cn(th, "w-[1%] text-right")}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedActive.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className={emptyNote}>
-                        No active debts.
-                      </td>
-                    </tr>
-                  )}
-                  {sortedActive.map((d) => {
-                    const dbt = (debts ?? []).find((x) => x.id === d.id)!;
-                    const k = killById.get(d.id);
-                    const isTarget = planTargetIds.has(d.id);
-                    const isHighlighted = highlightedDebtId === d.id;
-                    const dueChip = renderDueChip(dbt.dueDay ?? null);
-                    return (
+                {openDebts.map((d, i) => {
+                  const dbt = debtById.get(d.id);
+                  if (!dbt) return null;
+                  const isNow = nowIds.has(d.id);
+                  const isOpen = openId === d.id;
+                  const k = killById.get(d.id);
+                  const stale = staleWords(dbt);
+                  const days = daysUntilDue(dbt.dueDay ?? null);
+                  const minBlank = isBlank(dbt.minPayment) || d.minPayment <= 0;
+                  return (
+                    <Fragment key={d.id}>
                       <tr
-                        key={d.id}
                         ref={(el) => {
                           rowRefs.current.set(d.id, el);
                         }}
                         data-testid={`row-debt-${d.id}`}
-                        className={cn(
-                          "cursor-pointer transition-colors duration-[--dur-soft] hover:bg-platinum-3",
-                          isHighlighted
-                            ? "bg-platinum-4 ring-1 ring-inset ring-brand-navy"
-                            : isTarget && "bg-brand-tint",
-                        )}
-                        onClick={() => setDrillDown(d.id)}
+                        aria-expanded={isOpen}
+                        className={cn("cursor-pointer transition-colors duration-[--dur-soft] hover:bg-chrome-hover", isNow && "bg-brand-tint")}
+                        onClick={() => setOpenId(isOpen ? null : d.id)}
                       >
-                        <td className={td}>
-                          <div className="flex min-w-0 items-center gap-2">
-                            {isTarget && <span className="chip bg-brand-navy text-white">Target</span>}
-                            <span className="truncate font-medium text-neutral-700" title={d.name}>
+                        <td className={cn(td, "text-secondary-ink")}>{i + 1}</td>
+                        <td className={cn(td, isNow && "font-semibold")}>
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className="truncate" title={d.name}>
                               {d.name}
                             </span>
-                            <DebtSourceChip debt={dbt} />
+                            {isNow ? (
+                              <span className="inline-flex rounded-full bg-choice-on-bg px-2.5 py-0.5 text-micro font-semibold text-choice-on-ink" data-testid="chip-now">
+                                Now
+                              </span>
+                            ) : null}
+                            {stale ? <Chip tone="bad">{stale}</Chip> : null}
                           </div>
-                          {(dbt.plaidAccountId || dbt.type) && (
-                            <div className="mt-0.5 flex min-w-0 items-center gap-2 text-micro text-neutral-500">
-                              {dbt.type && <span className="capitalize">{dbt.type}</span>}
-                              <DebtPlaidSource debt={dbt} />
-                              <DebtLastSynced debt={dbt} />
-                            </div>
-                          )}
                         </td>
-                        <td className={tdNum}>{fmtPct(d.apr)}</td>
+                        <td className={tdNum}>{isBlank(dbt.apr) ? "—" : fmtPct(d.apr)}</td>
+                        <td className={cn(td, "w-[22%] min-w-[110px]")} aria-hidden>
+                          <span className="block h-2.5 rounded-full bg-track">
+                            <span
+                              className={cn("block h-full rounded-full", isNow ? "bg-bad" : "bg-brand-fill")}
+                              style={{ width: `${maxBalance > 0 ? Math.max(1, (d.balance / maxBalance) * 100) : 0}%` }}
+                            />
+                          </span>
+                        </td>
                         <td className={tdNum}>
-                          <div>{fmtMoney(d.balance)}</div>
-                          {/* (#421) The displayed balance already nets tagged
-                              payments the creditor hasn't reflected; the hint
-                              shows the delta and the arithmetic. */}
-                          <DebtPendingHint debt={dbt} fmt={fmtMoney} />
+                          <div className="font-semibold">{cents(d.balance)}</div>
+                          {/* The balance already nets tagged payments the creditor has not reported; the hint shows the delta. */}
+                          <DebtPendingHint debt={dbt} fmt={cents} />
                         </td>
-                        <td className={tdNum}>{fmtMoney(d.minPayment)}</td>
-                        <td className={td}>{dueChip}</td>
-                        <td className={cn(tdNum, "whitespace-nowrap text-neutral-500")}>
-                          {k ? fmtMonth(k.date) : "—"}
-                        </td>
-                        <td className={cn(tdNum, "text-neutral-500")}>
-                          {fmtMoney(dailyInterest(d))}
-                        </td>
-                        <td
-                          className={cn(td, "whitespace-nowrap text-right")}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              className={btnLink}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPaying(dbt);
-                              }}
-                            >
-                              Pay
-                            </button>
-                            <DebtPlaidActions debt={dbt} onEdit={() => setEditing(dbt)} />
-                          </div>
+                        <td className={cn(tdNum, minBlank && "text-bad-ink font-semibold")}>{minBlank ? "—" : cents(d.minPayment)}</td>
+                        <td className={tdNum}>{days == null ? "—" : `${days} d`}</td>
+                        <td className={cn(tdNum, "text-secondary-ink")}>{cents(dailyInterest(d))}</td>
+                        <td className={cn(tdNum, "whitespace-nowrap font-semibold")}>
+                          {serverPayoff ? (serverPayoff.get(d.id) ? monthOfIso(serverPayoff.get(d.id)!) : "—") : k ? fmtMonth(k.date) : "—"}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-                {sortedActive.length > 0 && (
-                  <tfoot>
-                    <tr className="bg-platinum-3 font-semibold">
-                      <td className={cn(td, "text-micro text-neutral-500")} colSpan={2}>
-                        Totals
-                      </td>
-                      <td className={tdNum}>{fmtMoney(totalBalance)}</td>
-                      <td className={tdNum}>{fmtMoney(totalMin)}</td>
-                      <td className={td} colSpan={4} />
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-            <Foot>Click a row for its month-by-month payoff schedule.</Foot>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="projection" className="mt-4 space-y-4">
-          <div className="panel">
-            <div className="panel-head">
-              <span className="text-title font-semibold text-foreground">What-if extra</span>
-              <span className="ml-auto fig text-label font-semibold text-foreground">
-                +{fmtMoney(whatIf)}
-              </span>
-            </div>
-            <div className="space-y-2 p-4">
-              <Slider
-                aria-label="What-if extra"
-                min={0}
-                max={2000}
-                step={25}
-                value={[whatIf]}
-                onValueChange={([v]) => setWhatIf(v ?? 0)}
-              />
-              <div className="text-micro text-neutral-500">
-                {whatIf > 0 && whatIfInterestSaved > 0 ? (
-                  <>
-                    Adding {fmtMoney(whatIf)}/mo saves{" "}
-                    <span className="fig text-neutral-600">
-                      {fmtMoney(whatIfInterestSaved)}
-                    </span>
-                    {whatIfMonthsSaved > 0 ? <> and {whatIfMonthsSaved} mo</> : null} vs your
-                    baseline of {fmtMoney(resolvedExtraAmount)}/mo
-                  </>
-                ) : (
-                  <>Drag to test a bigger extra payment.</>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel-head">
-              <span className="text-title font-semibold text-foreground">Schedule</span>
-              <span className="text-micro text-neutral-500">
-                Month by month
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={th}>Month</th>
-                    <th className={th}>Target</th>
-                    <th className={cn(th, "text-right")}>Interest</th>
-                    <th className={cn(th, "text-right")}>Mins</th>
-                    <th className={cn(th, "text-right")}>Extra</th>
-                    <th className={cn(th, "text-right")}>Balance end</th>
-                    <th className={th}>Killed</th>
+                      {isOpen && drillDebt ? (
+                        <tr data-testid={`detail-debt-${d.id}`}>
+                          <td colSpan={9} className="border-b border-brand-line bg-chrome-hover p-4">
+                            <DebtDetail
+                              debt={drillDebt}
+                              schedule={drillSchedule}
+                              onPay={() => setPaying(drillDebt)}
+                              onEdit={() => setEditing(drillDebt)}
+                              onArchive={() => handleSave(drillDebt.id, { status: "archived" }).then(() => setOpenId(null))}
+                              onClose={() => setOpenId(null)}
+                            />
+                          </td>
+                        </tr>
+                      ) : null}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+              {openDebts.length > 0 && (
+                <tfoot>
+                  <tr className="font-semibold">
+                    <td className={td} />
+                    <td className={td}>
+                      {openDebts.length} {openDebts.length === 1 ? "debt" : "debts"}
+                    </td>
+                    <td className={td} />
+                    <td className={td} />
+                    <td className={tdNum}>{cents(totalBalance)}</td>
+                    <td className={tdNum}>{cents(totalMin)}</td>
+                    <td className={td} />
+                    <td className={tdNum}>{cents(totalDaily)}</td>
+                    <td className={tdNum}>
+                      {serverPayoff
+                        ? fri.debtFreeDate
+                          ? monthOfIso(fri.debtFreeDate)
+                          : "—"
+                        : sim.ranOutOfTime || !sim.debtFreeDate
+                          ? "—"
+                          : fmtMonth(sim.debtFreeDate)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {(showAllMonths ? sim.months : sim.months.slice(0, 24)).map((m) => (
-                    <tr key={m.monthIndex}>
-                      <td className={cn(td, "whitespace-nowrap fig text-label")}>
-                        {fmtMonth(m.date)}
-                      </td>
-                      <td className={cn(td, "text-neutral-500")}>
-                        {m.targets.length === 0 ? (
-                          m.activeTargetName ?? "—"
-                        ) : (
-                          <div className="flex flex-col gap-0.5">
-                            {m.targets.map((t) => (
-                              <span
-                                key={t.id}
-                                className={cn(
-                                  t.killedThisMonth && "line-through decoration-neutral-400",
-                                )}
-                                title={
-                                  t.killedThisMonth
-                                    ? `Paid off this month (+${fmtMoney(t.extraPaid)} extra)`
-                                    : `+${fmtMoney(t.extraPaid)} extra`
-                                }
-                              >
-                                {t.name}
-                                {t.extraPaid > 0 ? ` +${fmtMoney(t.extraPaid)}` : ""}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </td>
-                      <td className={tdNum}>{fmtMoney(m.totalInterest)}</td>
-                      <td className={tdNum}>{fmtMoney(m.totalMinsPaid)}</td>
-                      <td className={tdNum}>{fmtMoney(m.totalExtraPaid)}</td>
-                      <td className={tdNum}>{fmtMoney(m.totalBalanceEnd)}</td>
-                      <td className={cn(td, "text-micro text-neutral-500")}>
-                        {m.killedThisMonth.map((k) => k.name).join(", ")}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {sim.months.length > 24 && (
-              <div className="border-t border-brand-line p-3 text-center">
-                <button
-                  type="button"
-                  className={btnLink}
-                  onClick={() => setShowAllMonths((s) => !s)}
-                >
-                  {showAllMonths ? "Show first 24 months" : `Show all ${sim.months.length} months`}
-                </button>
-              </div>
-            )}
+                </tfoot>
+              )}
+            </table>
           </div>
-        </TabsContent>
-
-        <TabsContent value="chart" className="mt-4">
-          <div className="panel">
-            <div className="panel-head">
-              <span className="text-title font-semibold text-foreground">Payoff projection</span>
-              <Help className="ml-auto">
-                Balance left is what you still owe at the end of each month;
-                interest paid is the running total of interest since today. Both
-                come from the same simulation the schedule table lists.
-              </Help>
-            </div>
-            <div className="p-4">
-              <LineTrend
-                data={chartData}
-                xKey="month"
-                lines={chartLines}
-                height={320}
-                fmt="usd"
-                labelMode="none"
-                ariaLabel="Remaining balance and cumulative interest by month"
-              />
-            </div>
-          </div>
-        </TabsContent>
-
-        {archivedDebts.length > 0 && (
-          <TabsContent value="archived" className="mt-4">
-            <div className="panel">
-              <div className="panel-head">
-                <span className="text-title font-semibold text-foreground">Archived</span>
-              </div>
-              <table className="w-full">
-                <tbody>
-                  {archivedDebts.map((d) => (
-                    <tr key={d.id}>
-                      <td className={td}>{d.name}</td>
-                      {/* (C10) Netted like every other balance cell in the app —
-                          an archived row is still a debt row, and a reader
-                          comparing it to the active table must not find two
-                          bases side by side. */}
-                      <td className={tdNum}>{fmtMoney(effectiveDebtBalance(d))}</td>
-                      <td className={cn(td, "text-right")}>
-                        <button
-                          type="button"
-                          className={btnLink}
-                          onClick={() => handleSave(d.id, { status: "active" })}
-                        >
-                          Restore
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </TabsContent>
+        ) : (
+          <ClosedList
+            debts={filter === "paid" ? closed.paidOff : closed.archived}
+            closed={closed}
+            kind={filter}
+            onRestore={(id) => handleSave(id, { status: "active" })}
+          />
         )}
-      </Tabs>
-      </PageGrid>
+      </Card>
 
       {/* Add dialog */}
       <DebtDialog
@@ -1587,7 +508,7 @@ export default function AvalanchePage() {
         }}
       />
 
-      {/* Edit dialog */}
+      {/* Edit dialog (Archive and Delete live here) */}
       <DebtDialog
         open={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
@@ -1626,105 +547,163 @@ export default function AvalanchePage() {
         onOpenChange={(o) => !o && setPaying(null)}
         debt={paying}
         isTarget={paying ? planTargetIds.has(paying.id) : false}
-        suggestedExtra={
-          paying
-            ? planTargets.length > 1
-              ? planTargets.find((t) => t.id === paying.id)?.extraForTarget ?? 0
-              : totalExtra
-            : 0
-        }
+        suggestedExtra={paying ? (planTargets.length > 1 ? planTargets.find((t) => t.id === paying.id)?.extraForTarget ?? 0 : extra) : 0}
         defaultAccount={appSettings?.primaryAccount ?? ""}
         submitting={createPayment.isPending}
         onSubmit={async (data) => {
           if (!paying) return;
           try {
             const payingDebt = paying;
-            const result = await createPayment.mutateAsync({
-              id: payingDebt.id,
-              data,
-            });
+            const result = await createPayment.mutateAsync({ id: payingDebt.id, data });
             setPaying(null);
             if (result?.killed) {
               setKilledBanner({ id: payingDebt.id, name: payingDebt.name });
-              toast({
-                title: `${payingDebt.name} is paid off`,
-                description: "Archived automatically. The next target is set.",
-              });
+              toast({ title: `${payingDebt.name} is paid off`, description: "Archived. The next target is set." });
             } else {
               toast({ title: "Payment recorded" });
             }
           } catch (e) {
-            toast({
-              title: "Couldn't record payment",
-              description: (e as Error).message,
-              variant: "destructive",
-            });
+            toast({ title: "Couldn't record payment", description: (e as Error).message, variant: "destructive" });
           }
         }}
       />
+    </div>
+  );
+}
 
-      {/* Drill-down dialog */}
-      <Dialog open={!!drillDown} onOpenChange={(o) => !o && setDrillDown(null)}>
-        <DialogContent className="max-h-[80vh] max-w-3xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{drillDebt?.name} — payoff schedule</DialogTitle>
-          </DialogHeader>
-          {drillDebt && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-3">
-                <Stat
-                  label="If min only"
-                  value={(() => {
-                    const m = monthsIfMinOnly(debtToSim(drillDebt));
-                    return m === null ? "Never" : `${m} mo`;
-                  })()}
-                  hint="minimum < interest never clears"
-                />
-                <Stat
-                  label="Min-only interest"
-                  value={(() => {
-                    const i = interestIfMinOnly(debtToSim(drillDebt));
-                    return i === null ? "—" : fmtMoney(i);
-                  })()}
-                  tone="bad"
-                />
-                <Stat
-                  label="Interest / day"
-                  value={fmtMoney(dailyInterest(debtToSim(drillDebt)))}
-                />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr>
-                      <th className={th}>Month</th>
-                      <th className={cn(th, "text-right")}>Start</th>
-                      <th className={cn(th, "text-right")}>Interest</th>
-                      <th className={cn(th, "text-right")}>Min</th>
-                      <th className={cn(th, "text-right")}>Extra</th>
-                      <th className={cn(th, "text-right")}>End</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {drillSchedule.map((r, i) => (
-                      <tr key={i} className={cn(r.paidOff && "bg-platinum-3 font-medium")}>
-                        <td className={cn(td, "whitespace-nowrap fig text-label")}>
-                          {fmtMonth(r.date)}
-                        </td>
-                        <td className={tdNum}>{fmtMoney(r.startBalance)}</td>
-                        <td className={cn(tdNum, "text-bad")}>{fmtMoney(r.interest)}</td>
-                        <td className={tdNum}>{fmtMoney(r.minPaid)}</td>
-                        <td className={tdNum}>{fmtMoney(r.extraPaid)}</td>
-                        <td className={tdNum}>{r.paidOff ? fmtMoney(0) : fmtMoney(r.endBalance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+/** One debt, opened in place: what it costs, its month-by-month schedule, and what you can do to it. */
+function DebtDetail({
+  debt,
+  schedule,
+  onPay,
+  onEdit,
+  onArchive,
+  onClose,
+}: {
+  debt: Debt;
+  schedule: Array<{ date: Date; startBalance: number; interest: number; minPaid: number; extraPaid: number; endBalance: number; paidOff: boolean }>;
+  onPay: () => void;
+  onEdit: () => void;
+  onArchive: () => void;
+  onClose: () => void;
+}) {
+  const sim = debtToSim(debt);
+  const minOnly = monthsIfMinOnly(sim);
+  const minInterest = interestIfMinOnly(sim);
+  return (
+    <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-2 text-title font-semibold text-foreground">{debt.name}</h3>
+        <button type="button" className={btn} onClick={onPay} data-testid="btn-pay-debt">
+          Pay
+        </button>
+        <button type="button" className={btnSecondary} onClick={onEdit} data-testid="btn-edit-debt">
+          Edit
+        </button>
+        <DebtPlaidActions debt={debt} onEdit={onEdit} hideRefresh />
+        <button type="button" className={btnSecondary} onClick={onArchive} data-testid="btn-archive-debt">
+          Archive
+        </button>
+        <button type="button" className={cn(btnLink, "ml-auto")} onClick={onClose} aria-label="Close">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-micro text-secondary-ink">
+        {debt.type ? <span className="capitalize">{debt.type.replace(/_/g, " ")}</span> : null}
+        <DebtPlaidSource debt={debt} />
+        <DebtLastSynced debt={debt} />
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Stat label="Min only" value={minOnly === null ? "Never" : `${minOnly} mo`} />
+        <Stat label="Min-only interest" value={minInterest === null ? "—" : cents(minInterest)} tone="bad" />
+        <Stat label="A day" value={cents(dailyInterest(sim))} />
+      </div>
+      <div className="max-h-72 overflow-auto rounded-control bg-white ring-1 ring-brand-line">
+        <table className={table}>
+          <thead>
+            <tr>
+              <th className={th}>Month</th>
+              <th className={cn(th, "text-right")}>Start</th>
+              <th className={cn(th, "text-right")}>Interest</th>
+              <th className={cn(th, "text-right")}>Min</th>
+              <th className={cn(th, "text-right")}>Extra</th>
+              <th className={cn(th, "text-right")}>End</th>
+            </tr>
+          </thead>
+          <tbody>
+            {schedule.map((r, i) => (
+              <tr key={i} className={cn(r.paidOff && "font-semibold")}>
+                <td className={cn(td, "whitespace-nowrap")}>{fmtMonth(r.date)}</td>
+                <td className={tdNum}>{cents(r.startBalance)}</td>
+                <td className={tdNum}>{cents(r.interest)}</td>
+                <td className={tdNum}>{cents(r.minPaid)}</td>
+                <td className={tdNum}>{cents(r.extraPaid)}</td>
+                <td className={tdNum}>{r.paidOff ? cents(0) : cents(r.endBalance)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Paid off / Archived: the old Debts page's rows, in the same table style. */
+function ClosedList({
+  debts,
+  closed,
+  kind,
+  onRestore,
+}: {
+  debts: Debt[];
+  closed: ReturnType<typeof useClosedDebts>;
+  kind: Filter;
+  onRestore: (id: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto px-5 pb-4 md:px-6">
+      <table className={cn(table, "min-w-[560px]")}>
+        <thead>
+          <tr>
+            <th className={th}>Debt</th>
+            <th className={cn(th, "text-right")}>APR</th>
+            <th className={cn(th, "text-right")}>Balance</th>
+            <th className={cn(th, "text-right")}>{kind === "paid" ? "Paid off" : ""}</th>
+            <th className={th}>
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {debts.length === 0 && (
+            <tr>
+              <td colSpan={5} className={emptyNote} data-testid="text-debts-empty-state">
+                None
+              </td>
+            </tr>
           )}
-        </DialogContent>
-      </Dialog>
+          {debts.map((d) => {
+            const archived = d.status !== "active";
+            return (
+              <tr key={d.id} data-testid={kind === "paid" ? "debt-card-paid-off" : "debt-card-archived"} data-debt-id={d.id}>
+                <td className={td}>{d.name}</td>
+                <td className={cn(tdNum, "text-secondary-ink")}>{isBlank(d.apr) ? "—" : fmtPct(Number(d.apr))}</td>
+                <td className={tdNum}>{kind === "paid" ? cents(0) : closed.words(d) == null ? "" : cents(effectiveDebtBalance(d))}</td>
+                <td className={cn(td, "text-right text-secondary-ink")} data-testid="debt-card-paid-off-month" data-debt-id={d.id}>
+                  {kind === "paid" ? (closed.killLabel(d.id) ?? "") : ""}
+                </td>
+                <td className={cn(td, "text-right")}>
+                  {archived ? (
+                    <button type="button" className={btnLink} onClick={() => onRestore(d.id)}>
+                      Restore
+                    </button>
+                  ) : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -1922,17 +901,6 @@ function daysUntilDue(dueDay: number | null): number | null {
   return Math.round(ms / 86400000);
 }
 
-/** Days-to-due as a `.chip`. The label is the state — "overdue" / "today" /
- *  "12d" — so the tone only reinforces what the word already says. */
-function renderDueChip(dueDay: number | null) {
-  const days = daysUntilDue(dueDay);
-  if (days === null) {
-    return <span className="text-micro text-neutral-500">—</span>;
-  }
-  const tone = days <= 2 ? "bad" : days <= 13 ? "warn" : "ok";
-  const label = days < 0 ? "overdue" : days === 0 ? "today" : `${days}d`;
-  return <span className={`chip ${tone}`}>{label}</span>;
-}
 
 function PayDialog({
   open,

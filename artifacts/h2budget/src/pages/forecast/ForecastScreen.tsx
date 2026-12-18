@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import { Maximize2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { getGetBankingReviewQueryKey, useGetBankingReview } from "@workspace/api-client-react/features";
+import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParams";
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate } from "@/lib/dates";
@@ -202,7 +204,7 @@ export function ForecastScreen({
         <div className="space-y-4">
           <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
           <SavingsCard />
-          <LateCard ctx={ctx} />
+          <LateCard />
         </div>
       </div>
     </div>
@@ -574,13 +576,20 @@ function SavingsCard() {
 }
 
 // ── Late: planned items still unpaid past their day; Reconcile is where they are answered ──────────────
-function LateCard({ ctx }: { ctx: ForecastNextCtx }) {
-  // The page's own counts: carried past-due plans plus the ones older than 14 days (off the curve).
-  const n = (ctx.listCounts?.unpaid ?? 0) + (ctx.listCounts?.olderUnpaid ?? 0);
+/** The count is Reconcile's own: `plannedMonth.late` on the Banking review's default call (this month, default account), under the
+ *  same query key the Banking page and its nav warm-up use, so the number matches the page it links to and nothing loads twice. */
+export function useReconcileLate(): number | null {
+  const params = useMemo(() => bankingDefaultSummaryParams(new Date()), []);
+  const q = useGetBankingReview(params, { query: { queryKey: getGetBankingReviewQueryKey(params), staleTime: BANKING_MIN } });
+  return q.data ? (q.data.plannedMonth?.late ?? 0) : null;
+}
+
+function LateCard() {
+  const n = useReconcileLate();
   return (
     <Card data-testid="forecast-late">
       <Label>Late</Label>
-      <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={String(n)} tone={n > 0 ? "bad" : "ink"} unit={n === 1 ? "item" : "items"} />
+      <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} unit={n == null ? undefined : "off the line"} />
       <Link href="/banking" className="press mt-2 inline-block text-label font-semibold text-brand-navy hover:underline" data-testid="link-reconcile">
         Reconcile →
       </Link>

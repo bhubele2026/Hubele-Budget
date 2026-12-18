@@ -1,0 +1,4492 @@
+{
+ "target": {
+  "weekday": 5,
+  "targetWeekly": 600,
+  "weeks": [
+   {
+    "date": "2026-11-13",
+    "planned": 600,
+    "room": 9999500,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-20",
+    "planned": 600,
+    "room": 9998900,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-27",
+    "planned": 600,
+    "room": 9998300,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-04",
+    "planned": 600,
+    "room": 9997700,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 141.67,
+      "paidOff": true
+     },
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 458.33,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "date": "2026-12-04",
+      "freedWeekly": 23.08
+     }
+    ]
+   },
+   {
+    "date": "2026-12-11",
+    "planned": 623.08,
+    "room": 9997200,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-18",
+    "planned": 623.08,
+    "room": 9996576.92,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-25",
+    "planned": 623.08,
+    "room": 9995953.84,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-01",
+    "planned": 623.08,
+    "room": 9995330.76,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 525.38,
+      "paidOff": true
+     },
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 97.7,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "date": "2027-01-01",
+      "freedWeekly": 46.15
+     }
+    ]
+   },
+   {
+    "date": "2027-01-08",
+    "planned": 669.23,
+    "room": 9994907.68,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-15",
+    "planned": 669.23,
+    "room": 9994338.45,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-22",
+    "planned": 669.23,
+    "room": 9993669.22,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-29",
+    "planned": 669.23,
+    "room": 9992999.99,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 497.77,
+      "paidOff": true
+     },
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 171.46,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "date": "2027-01-29",
+      "freedWeekly": 0
+     }
+    ]
+   },
+   {
+    "date": "2027-02-05",
+    "planned": 669.23,
+    "room": 9992530.76,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-12",
+    "planned": 669.23,
+    "room": 9991961.53,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-19",
+    "planned": 669.23,
+    "room": 9991292.3,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 606.18,
+      "paidOff": true
+     },
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 63.05,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "date": "2027-02-19",
+      "freedWeekly": 27.69
+     }
+    ]
+   },
+   {
+    "date": "2027-02-26",
+    "planned": 696.92,
+    "room": 9990623.07,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-05",
+    "planned": 696.92,
+    "room": 9990126.15,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-12",
+    "planned": 696.92,
+    "room": 9989649.23,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-19",
+    "planned": 696.92,
+    "room": 9988952.31,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-26",
+    "planned": 696.92,
+    "room": 9988255.39,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-02",
+    "planned": 696.92,
+    "room": 9987558.47,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-09",
+    "planned": 696.92,
+    "room": 9987181.55,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-16",
+    "planned": 696.92,
+    "room": 9986584.63,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-23",
+    "planned": 696.92,
+    "room": 9985887.71,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-30",
+    "planned": 696.92,
+    "room": 9985190.79,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-07",
+    "planned": 696.92,
+    "room": 9984693.87,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-14",
+    "planned": 696.92,
+    "room": 9984216.95,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-21",
+    "planned": 696.92,
+    "room": 9983520.03,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-28",
+    "planned": 696.92,
+    "room": 9982823.11,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-04",
+    "planned": 696.92,
+    "room": 9982126.19,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-11",
+    "planned": 696.92,
+    "room": 9981849.27,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-18",
+    "planned": 696.92,
+    "room": 9981152.35,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-25",
+    "planned": 696.92,
+    "room": 9980455.43,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-02",
+    "planned": 696.92,
+    "room": 9979758.51,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-09",
+    "planned": 696.92,
+    "room": 9979381.59,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-16",
+    "planned": 696.92,
+    "room": 9978784.67,
+    "due": 485.85,
+    "paid": 485.85,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 485.85,
+      "paidOff": true
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "date": "2027-07-16",
+      "freedWeekly": 184.62
+     }
+    ]
+   }
+  ],
+  "payoffs": [
+   {
+    "debtId": "a",
+    "name": "Card A",
+    "date": "2026-12-04",
+    "freedWeekly": 23.08
+   },
+   {
+    "debtId": "b",
+    "name": "Card B",
+    "date": "2027-01-01",
+    "freedWeekly": 46.15
+   },
+   {
+    "debtId": "e",
+    "name": "Card E",
+    "date": "2027-01-29",
+    "freedWeekly": 0
+   },
+   {
+    "debtId": "store",
+    "name": "Store loan",
+    "date": "2027-02-19",
+    "freedWeekly": 27.69
+   },
+   {
+    "debtId": "personal",
+    "name": "Personal loan",
+    "date": "2027-07-16",
+    "freedWeekly": 184.62
+   }
+  ],
+  "debtFreeDate": "2027-07-16",
+  "curveThrough": "2027-07-16",
+  "ranOutOfTime": false
+ },
+ "tightCurve": {
+  "weekday": 5,
+  "targetWeekly": 600,
+  "weeks": [
+   {
+    "date": "2026-11-13",
+    "planned": 600,
+    "room": 1027,
+    "due": 1027,
+    "paid": 1027,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 1027,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-20",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-27",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-04",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-11",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-18",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-25",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-01",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-08",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-15",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-22",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-29",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-05",
+    "planned": 600,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 43.58,
+      "paidOff": true
+     },
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 19.42,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "date": "2027-02-05",
+      "freedWeekly": 23.08
+     }
+    ]
+   },
+   {
+    "date": "2027-02-12",
+    "planned": 623.08,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-19",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-26",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-05",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-12",
+    "planned": 623.08,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-19",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-26",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-02",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-09",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-16",
+    "planned": 623.08,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-23",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-30",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-07",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-14",
+    "planned": 623.08,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-21",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-28",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-04",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-11",
+    "planned": 623.08,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-18",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-25",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-02",
+    "planned": 623.08,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-09",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "date": "2027-07-05",
+      "freedWeekly": 46.15
+     }
+    ]
+   },
+   {
+    "date": "2027-07-16",
+    "planned": 669.23,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-23",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-30",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-08-06",
+    "planned": 669.23,
+    "room": 263,
+    "due": 263,
+    "paid": 263,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 263,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-08-13",
+    "planned": 669.23,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-08-20",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-08-27",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-09-03",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-09-10",
+    "planned": 669.23,
+    "room": 363,
+    "due": 363,
+    "paid": 363,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 363,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-09-17",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-09-24",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-10-01",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-10-08",
+    "planned": 669.23,
+    "room": 263,
+    "due": 263,
+    "paid": 263,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 263,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-10-15",
+    "planned": 669.23,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-10-22",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-10-29",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-11-05",
+    "planned": 669.23,
+    "room": 263,
+    "due": 263,
+    "paid": 263,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 263,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-11-12",
+    "planned": 669.23,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-11-19",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-11-26",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-12-03",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-12-10",
+    "planned": 669.23,
+    "room": 363,
+    "due": 363,
+    "paid": 363,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 296.03,
+      "paidOff": true
+     },
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 66.97,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "date": "2027-12-10",
+      "freedWeekly": 0
+     }
+    ]
+   },
+   {
+    "date": "2027-12-17",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-12-24",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-12-31",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-01-07",
+    "planned": 669.23,
+    "room": 263,
+    "due": 263,
+    "paid": 263,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 263,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-01-14",
+    "planned": 669.23,
+    "room": 163,
+    "due": 163,
+    "paid": 163,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 163,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-01-21",
+    "planned": 669.23,
+    "room": 63,
+    "due": 63,
+    "paid": 63,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 63,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-01-28",
+    "planned": 669.23,
+    "room": null,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 280.86,
+      "paidOff": true
+     },
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 388.37,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "date": "2028-01-28",
+      "freedWeekly": 27.69
+     }
+    ]
+   },
+   {
+    "date": "2028-02-04",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-02-11",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-02-18",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-02-25",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-03-03",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-03-10",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-03-17",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-03-24",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-03-31",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-04-07",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-04-14",
+    "planned": 696.92,
+    "room": null,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2028-04-21",
+    "planned": 696.92,
+    "room": null,
+    "due": 344.79,
+    "paid": 344.79,
+    "basis": "target",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 344.79,
+      "paidOff": true
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "date": "2028-04-21",
+      "freedWeekly": 184.62
+     }
+    ]
+   }
+  ],
+  "payoffs": [
+   {
+    "debtId": "a",
+    "name": "Card A",
+    "date": "2027-02-05",
+    "freedWeekly": 23.08
+   },
+   {
+    "debtId": "b",
+    "name": "Card B",
+    "date": "2027-07-05",
+    "freedWeekly": 46.15
+   },
+   {
+    "debtId": "e",
+    "name": "Card E",
+    "date": "2027-12-10",
+    "freedWeekly": 0
+   },
+   {
+    "debtId": "store",
+    "name": "Store loan",
+    "date": "2028-01-28",
+    "freedWeekly": 27.69
+   },
+   {
+    "debtId": "personal",
+    "name": "Personal loan",
+    "date": "2028-04-21",
+    "freedWeekly": 184.62
+   }
+  ],
+  "debtFreeDate": "2028-04-21",
+  "curveThrough": "2028-01-21",
+  "ranOutOfTime": false
+ },
+ "answered": {
+  "weekday": 5,
+  "targetWeekly": 600,
+  "weeks": [
+   {
+    "date": "2026-11-13",
+    "planned": 600,
+    "room": 9999500,
+    "due": 600,
+    "paid": 0,
+    "basis": "curve",
+    "answered": true,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-20",
+    "planned": 600,
+    "room": 9999500,
+    "due": 600,
+    "paid": 0,
+    "basis": "curve",
+    "answered": true,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-27",
+    "planned": 600,
+    "room": 9999500,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-04",
+    "planned": 600,
+    "room": 9998900,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-11",
+    "planned": 600,
+    "room": 9998300,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 600,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-18",
+    "planned": 600,
+    "room": 9997700,
+    "due": 600,
+    "paid": 600,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 57.12,
+      "paidOff": true
+     },
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 542.88,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "date": "2026-12-18",
+      "freedWeekly": 23.08
+     }
+    ]
+   },
+   {
+    "date": "2026-12-25",
+    "planned": 623.08,
+    "room": 9997100,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-01",
+    "planned": 623.08,
+    "room": 9996476.92,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-08",
+    "planned": 623.08,
+    "room": 9995853.84,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 623.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-15",
+    "planned": 623.08,
+    "room": 9995330.76,
+    "due": 623.08,
+    "paid": 623.08,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "b",
+     "name": "Card B"
+    },
+    "targets": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "amount": 272.74,
+      "paidOff": true
+     },
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 350.34,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "b",
+      "name": "Card B",
+      "date": "2027-01-15",
+      "freedWeekly": 46.15
+     }
+    ]
+   },
+   {
+    "date": "2027-01-22",
+    "planned": 669.23,
+    "room": 9994707.68,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-29",
+    "planned": 669.23,
+    "room": 9994038.45,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-05",
+    "planned": 669.23,
+    "room": 9993569.22,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-12",
+    "planned": 669.23,
+    "room": 9992999.99,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "e",
+     "name": "Card E"
+    },
+    "targets": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "amount": 263.23,
+      "paidOff": true
+     },
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 406,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "e",
+      "name": "Card E",
+      "date": "2027-02-12",
+      "freedWeekly": 0
+     }
+    ]
+   },
+   {
+    "date": "2027-02-19",
+    "planned": 669.23,
+    "room": 9992330.76,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-26",
+    "planned": 669.23,
+    "room": 9991661.53,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 669.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-05",
+    "planned": 669.23,
+    "room": 9991192.3,
+    "due": 669.23,
+    "paid": 669.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "store",
+     "name": "Store loan"
+    },
+    "targets": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "amount": 382.15,
+      "paidOff": true
+     },
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 287.08,
+      "paidOff": false
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "store",
+      "name": "Store loan",
+      "date": "2027-03-05",
+      "freedWeekly": 27.69
+     }
+    ]
+   },
+   {
+    "date": "2027-03-12",
+    "planned": 696.92,
+    "room": 9990743.07,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-19",
+    "planned": 696.92,
+    "room": 9990046.15,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-26",
+    "planned": 696.92,
+    "room": 9989349.23,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-02",
+    "planned": 696.92,
+    "room": 9988652.31,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-09",
+    "planned": 696.92,
+    "room": 9988275.39,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-16",
+    "planned": 696.92,
+    "room": 9987678.47,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-23",
+    "planned": 696.92,
+    "room": 9986981.55,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-30",
+    "planned": 696.92,
+    "room": 9986284.63,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-07",
+    "planned": 696.92,
+    "room": 9985787.71,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-14",
+    "planned": 696.92,
+    "room": 9985310.79,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-21",
+    "planned": 696.92,
+    "room": 9984613.87,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-28",
+    "planned": 696.92,
+    "room": 9983916.95,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-04",
+    "planned": 696.92,
+    "room": 9983220.03,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-11",
+    "planned": 696.92,
+    "room": 9982943.11,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-18",
+    "planned": 696.92,
+    "room": 9982246.19,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-25",
+    "planned": 696.92,
+    "room": 9981549.27,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-02",
+    "planned": 696.92,
+    "room": 9980852.35,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-09",
+    "planned": 696.92,
+    "room": 9980475.43,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-16",
+    "planned": 696.92,
+    "room": 9979878.51,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-23",
+    "planned": 696.92,
+    "room": 9979181.59,
+    "due": 696.92,
+    "paid": 696.92,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 696.92,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-07-30",
+    "planned": 696.92,
+    "room": 9978484.67,
+    "due": 307.85,
+    "paid": 307.85,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "personal",
+     "name": "Personal loan"
+    },
+    "targets": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "amount": 307.85,
+      "paidOff": true
+     }
+    ],
+    "paidOff": [
+     {
+      "debtId": "personal",
+      "name": "Personal loan",
+      "date": "2027-07-30",
+      "freedWeekly": 184.62
+     }
+    ]
+   }
+  ],
+  "payoffs": [
+   {
+    "debtId": "a",
+    "name": "Card A",
+    "date": "2026-12-18",
+    "freedWeekly": 23.08
+   },
+   {
+    "debtId": "b",
+    "name": "Card B",
+    "date": "2027-01-15",
+    "freedWeekly": 46.15
+   },
+   {
+    "debtId": "e",
+    "name": "Card E",
+    "date": "2027-02-12",
+    "freedWeekly": 0
+   },
+   {
+    "debtId": "store",
+    "name": "Store loan",
+    "date": "2027-03-05",
+    "freedWeekly": 27.69
+   },
+   {
+    "debtId": "personal",
+    "name": "Personal loan",
+    "date": "2027-07-30",
+    "freedWeekly": 184.62
+   }
+  ],
+  "debtFreeDate": "2027-07-30",
+  "curveThrough": "2027-07-30",
+  "ranOutOfTime": false
+ },
+ "outOfTime": {
+  "weekday": 5,
+  "targetWeekly": 69.23,
+  "weeks": [
+   {
+    "date": "2026-11-13",
+    "planned": 69.23,
+    "room": 9999500,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-20",
+    "planned": 69.23,
+    "room": 9999430.77,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-27",
+    "planned": 69.23,
+    "room": 9999361.54,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-04",
+    "planned": 69.23,
+    "room": 9999292.31,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-11",
+    "planned": 69.23,
+    "room": 9999223.08,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-18",
+    "planned": 69.23,
+    "room": 9999153.85,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-25",
+    "planned": 69.23,
+    "room": 9999084.62,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-01",
+    "planned": 69.23,
+    "room": 9999015.39,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-08",
+    "planned": 69.23,
+    "room": 9998946.16,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-15",
+    "planned": 69.23,
+    "room": 9998876.93,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-22",
+    "planned": 69.23,
+    "room": 9998807.7,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-29",
+    "planned": 69.23,
+    "room": 9998738.47,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-05",
+    "planned": 69.23,
+    "room": 9998669.24,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-12",
+    "planned": 69.23,
+    "room": 9998600.01,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-19",
+    "planned": 69.23,
+    "room": 9998530.78,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-26",
+    "planned": 69.23,
+    "room": 9998461.55,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-05",
+    "planned": 69.23,
+    "room": 9998392.32,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-12",
+    "planned": 69.23,
+    "room": 9998323.09,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-19",
+    "planned": 69.23,
+    "room": 9998253.86,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-26",
+    "planned": 69.23,
+    "room": 9998184.63,
+    "due": 69.23,
+    "paid": 69.23,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [
+     {
+      "debtId": "a",
+      "name": "Card A",
+      "amount": 69.23,
+      "paidOff": false
+     }
+    ],
+    "paidOff": []
+   }
+  ],
+  "payoffs": [],
+  "debtFreeDate": null,
+  "curveThrough": "2027-03-26",
+  "ranOutOfTime": true
+ },
+ "minimumsOnly": {
+  "weekday": 5,
+  "targetWeekly": 0,
+  "weeks": [
+   {
+    "date": "2026-11-13",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-20",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-11-27",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-04",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-11",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-18",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2026-12-25",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-01",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-08",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-15",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-22",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-01-29",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-05",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-12",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-19",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-02-26",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-05",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-12",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-19",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-03-26",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-02",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-09",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-16",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-23",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-04-30",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-07",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-14",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-21",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-05-28",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   },
+   {
+    "date": "2027-06-04",
+    "planned": 0,
+    "room": 9999500,
+    "due": 0,
+    "paid": 0,
+    "basis": "curve",
+    "answered": false,
+    "nextTarget": {
+     "debtId": "a",
+     "name": "Card A"
+    },
+    "targets": [],
+    "paidOff": []
+   }
+  ],
+  "payoffs": [],
+  "debtFreeDate": null,
+  "curveThrough": "2027-06-04",
+  "ranOutOfTime": true
+ }
+}

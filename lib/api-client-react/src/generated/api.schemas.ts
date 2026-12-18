@@ -2517,6 +2517,35 @@ export interface BankingReviewPlanned {
   outcome: BankingReviewPlanOutcome;
 }
 
+export type BankingReviewPlannedMonthLateItemsItem = {
+  /** <itemId>|<occurrenceDate> */
+  key: string;
+  itemId: string;
+  occurrenceDate: string;
+  label: string;
+  dueDate: string;
+  /**
+   * Signed
+   * @nullable
+   */
+  planned: string | null;
+};
+
+/**
+ * (Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done = matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open; upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).
+ */
+export interface BankingReviewPlannedMonth {
+  /** YYYY-MM */
+  month: string;
+  total: number;
+  done: number;
+  skipped: number;
+  notIn: number;
+  late: number;
+  upcoming: number;
+  lateItems: BankingReviewPlannedMonthLateItemsItem[];
+}
+
 export interface BankingReviewRowCategory {
   id: string;
   /**
@@ -3011,6 +3040,8 @@ export interface BankingReview {
   planComparison: BankingReviewPlanComparison;
   /** Plan occurrences due in the period (forecast account only), by due date */
   planned: BankingReviewPlanned[];
+  /** (Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of `period.to`; null when plans are not compared for this account */
+  plannedMonth?: BankingReviewPlannedMonth | null;
   notInPlan: BankingReviewNotInPlan;
   asPlanned: BankingReviewAsPlanned;
   reconciliation: BankingReviewReconciliation;
@@ -5218,6 +5249,8 @@ export interface AvalancheWeeklyWeek {
   nextTarget: AvalancheWeeklyDebt | null;
   targets: AvalancheWeeklyTarget[];
   paidOff: AvalancheWeeklyPayoff[];
+  /** Everything still owed across all debts after that day's payment. */
+  owedAfter: number;
 }
 
 export type AvalancheWeeklyPlanCadence =
@@ -5267,6 +5300,8 @@ export interface AvalancheWeeklyPlan {
    */
   curveThrough: string | null;
   ranOutOfTime: boolean;
+  /** The interest the plan accrues on due days */
+  totalInterest: number;
   /** The household's latest "We paid it" not undone; null when there is none. */
   lastPaid: AvalancheWeeklyLastPaid | null;
 }

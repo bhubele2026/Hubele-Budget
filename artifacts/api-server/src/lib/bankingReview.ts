@@ -54,6 +54,7 @@ import { patchRows, tier2PairedAfter, type CorrectionOverlay } from "./correctio
 import { bankFetchedAt, computeBankFreshness } from "./bankFreshness";
 import { buildMoneyPosition, POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { computeReviewCount } from "./reviewCount";
+import { computePlannedMonth } from "./plannedMonth";
 import { loadMoneyContext } from "./moneyContext";
 import { carriedPfcEvidence, effectiveFiling } from "./pendingFiling";
 import { billSuggestionsOf, evidenceContextOf, evidenceView, rowEvidenceOf } from "./rowEvidence";
@@ -879,6 +880,8 @@ export async function buildBankingReview(
     },
     // (Q1) The two counts, each with its own scope: rows HERE no answer decides
     // (this account, this period) — and the Review badge (its own month and account).
+    // ⭐ (Stage 3) Planned this month: done, skipped, not in, late — the ledger's own fates, counted.
+    plannedMonth: comparisonAvailable ? computePlannedMonth(ledger.planOccurrences, today, q.to) : null,
     reviewInbox: {
       unresolvedInRange,
       unresolvedScope: INBOX_SCOPE,
