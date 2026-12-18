@@ -189,14 +189,19 @@ export function MoneyCard() {
           Auto-categorize
         </label>
         <span className="flex items-center gap-2">
-          <Switch
-            id="set-auto"
-            checked={s?.autoCategorize === true}
-            onCheckedChange={(v) => putAuto(v === true)}
-            disabled={!canSwitch}
-            aria-label="Auto-categorize"
-            data-testid="auto-file"
-          />
+          {s ? (
+            <Switch
+              id="set-auto"
+              checked={s.autoCategorize === true}
+              onCheckedChange={(v) => putAuto(v === true)}
+              disabled={!canSwitch}
+              aria-label="Auto-categorize"
+              data-testid="auto-file"
+            />
+          ) : (
+            // While the setting loads there is no state to show: the same "—" as the Backlog chip, never a switch that reads "off".
+            <Chip data-testid="auto-file-loading">—</Chip>
+          )}
         </span>
       </div>
 
