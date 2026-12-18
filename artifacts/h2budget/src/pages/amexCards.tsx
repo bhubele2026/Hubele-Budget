@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useBulkUpdateTransactions,
@@ -9,6 +9,7 @@ import {
   useListPlaidItems,
   useListTransactions,
   useUpdateTransaction,
+  listTransactions,
   getListTransactionsQueryKey,
   getGetBudgetMonthQueryKey,
   getListDebtsQueryKey,
@@ -25,6 +26,9 @@ import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import { PlaidReauthBannerView } from "@/components/plaid-reauth-banner";
 import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
 import { useBulkRecategorizePrompt, bulkRuleFromRepointed, bulkRuleFromRuleAction } from "@/hooks/use-bulk-recategorize-prompt";
+import { ledgerLoaded, useTxDeepLink } from "@/hooks/useTxDeepLink";
+import { currentRowDeepLink } from "@/lib/rowDeepLink";
+import { TRACKING_START } from "@/pages/spending/periodDates";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
 import { useToast } from "@/hooks/use-toast";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -36,7 +40,7 @@ import { amexSummaryParams, amexAllScope, CARDS_LIST_LIMIT } from "@/pages/amexQ
 import { relevantAmexPlaidItemIds } from "@/pages/amexPlaidScope";
 import { modeParam, monthParam, pickParam } from "@/lib/ledgerUrl";
 import { monthFirstISO } from "@/components/account-page";
-import { householdDayOfAt, householdToday } from "@/lib/householdDay";
+import { addDaysISO, householdDayOfAt, householdToday } from "@/lib/householdDay";
 import { cardsPeriodOf, cardsPeriodLabel, chargeBars, dayWords, shiftCardsAnchor } from "@/lib/cardsPeriod";
 import { displayAmount, formatDisplayAmount } from "@/lib/amountDisplay";
 import type { RangeMode } from "@/lib/timeRange";
@@ -74,7 +78,9 @@ export default function CardsPage() {
   const today = householdToday();
 
   // The view lives in the address: Week / Month / Year and the card (`?card=` from the old per-card links).
-  const [mode, setMode] = useUrlState<RangeMode>("mode", modeParam, "wk");
+  // A link to one row (`?tx=`, with its `?month=` and `?card=`) opens that month: a week would hide an earlier row.
+  const [rowLink] = useState(currentRowDeepLink);
+  const [mode, setMode] = useUrlState<RangeMode>("mode", modeParam, () => (rowLink.tx ? "mo" : "wk"));
   const [cardFilter, setCardFilter] = useUrlState<string>("card", pickParam, "all", { push: true });
   // A link from Budget (`?month=YYYY-MM-01`) opens that month.
   const [anchor, setAnchor] = useState<string>(() => {
@@ -83,6 +89,8 @@ export default function CardsPage() {
     return m ? monthFirstISO(m) : today;
   });
   const period = useMemo(() => cardsPeriodOf(mode, anchor), [mode, anchor]);
+  // The left arrow stops at the first period the summary can answer (it refuses one ending before tracking began).
+  const prevBlocked = cardsPeriodOf(mode, shiftCardsAnchor(mode, anchor, -1)).to < TRACKING_START;
   const nextBlocked = shiftCardsAnchor(mode, anchor, 1) > today && cardsPeriodOf(mode, shiftCardsAnchor(mode, anchor, 1)).from > today;
 
   // ── Figures: the summary of every card (the cards, owed) and, with one card picked, that card's own.
@@ -124,7 +132,51 @@ export default function CardsPage() {
   const rows = listQ.isPlaceholderData ? undefined : listQ.data;
   const [showAll, setShowAll] = useState(false);
   useEffect(() => setShowAll(false), [mode, anchor, cardFilter]);
+
   const shown = rows ? (showAll ? rows : rows.slice(0, SHOWN_FIRST)) : [];
+
+  // ── The row a link names: in the list (opened to "Show all" when it is past the first 13); if the month's 100 rows
+  // do not hold it, look for it a week at a time (each a bounded read) and open the week that does.
+  const linkTx = rowLink.tx;
+  const linkIdx = linkTx && rows ? rows.findIndex((t) => t.id === linkTx) : -1;
+  useEffect(() => {
+    if (linkIdx >= SHOWN_FIRST) setShowAll(true);
+  }, [linkIdx]);
+  const [searching, setSearching] = useState(false);
+  const searchedRef = useRef(false);
+  useEffect(() => {
+    if (!linkTx || !rows || linkIdx >= 0 || rows.length < LIST_LIMIT || searchedRef.current) return;
+    searchedRef.current = true;
+    setSearching(true);
+    void (async () => {
+      try {
+        const scope = cardFilter === "all" ? (amexAllScope() as { source: string }) : { plaidAccountId: cardFilter };
+        for (let from = period.from; from <= period.to; from = addDaysISO(from, 7)) {
+          const to = addDaysISO(from, 6) > period.to ? period.to : addDaysISO(from, 6);
+          const params = { limit: LIST_LIMIT, from, to, ...scope };
+          const got = await qc.fetchQuery({ queryKey: getListTransactionsQueryKey(params), queryFn: () => listTransactions(params) });
+          const hit = got.find((t) => t.id === linkTx);
+          if (hit) {
+            setMode("wk");
+            setAnchor(hit.occurredOn.slice(0, 10));
+            return;
+          }
+        }
+      } catch {
+        /* the link is dropped by the hook once the list has loaded and the row is not there */
+      } finally {
+        setSearching(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkTx, rows, linkIdx]);
+  const focusId = useTxDeepLink({
+    ready: rows !== undefined,
+    rowTestIds: (id) => [`row-amex-${id}`],
+    loaded: ledgerLoaded(listQ) && !searching,
+    scopeKey: cardFilter,
+    deps: [shown.length],
+  });
 
   // ── Needs you: the SAME count the top bar reads (`useReviewInboxCount`, the spine's `reviewCount`).
   const needsYou = useReviewInboxCount();
@@ -308,8 +360,9 @@ export default function CardsPage() {
                 <button
                   type="button"
                   aria-label="Earlier"
+                  disabled={prevBlocked}
                   onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, -1))}
-                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press"
+                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press disabled:opacity-40"
                 >
                   ‹
                 </button>
@@ -386,7 +439,11 @@ export default function CardsPage() {
                     const open = openRow === t.id;
                     return (
                       <Fragment key={t.id}>
-                        <tr data-testid={`row-amex-${t.id}`}>
+                        <tr
+                          data-testid={`row-amex-${t.id}`}
+                          data-focused={focusId === t.id ? "true" : undefined}
+                          className={focusId === t.id ? "outline outline-2 -outline-offset-2 outline-brand-fill" : undefined}
+                        >
                           <td className={`${td} !px-1`}>
                             <input
                               type="checkbox"

@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   listParams: [] as Array<Record<string, unknown>>,
   summaryParams: [] as Array<Record<string, unknown>>,
   needs: 3 as number | null,
+  rows: null as unknown[] | null,
 }));
 
 vi.mock("wouter", () => ({
@@ -80,12 +81,14 @@ const ROWS = [
 vi.mock("@workspace/api-client-react", () => ({
   getListTransactionsQueryKey: (p?: unknown) => ["/api/transactions", p],
   getGetBudgetMonthQueryKey: (m: string) => ["/api/budget", m],
+  listTransactions: async () => [],
   getListDebtsQueryKey: () => ["/api/debts"],
   getGetAmexWeeklyPayoffQueryKey: () => ["/api/amex/weekly-payoff"],
   useListTransactions: (p: Record<string, unknown>) => {
     state.listParams.push(p);
-    const rows = p.plaidAccountId ? ROWS.filter((r) => r.plaidAccountId === p.plaidAccountId) : ROWS;
-    return { data: rows, isLoading: false, isPlaceholderData: false };
+    const base = (state.rows ?? ROWS) as typeof ROWS;
+    const rows = p.plaidAccountId ? base.filter((r) => r.plaidAccountId === p.plaidAccountId) : base;
+    return { data: rows, isLoading: false, isSuccess: true, isFetching: false, isPlaceholderData: false };
   },
   useListCategories: () => ({ data: [{ id: "cat-dining", name: "Dining" }, { id: "cat-groc", name: "Groceries" }, { id: "cat-ent", name: "Entertainment" }] }),
   useListDebts: () => ({
@@ -137,6 +140,7 @@ describe("Cards page (Stage 4)", () => {
     state.listParams.length = 0;
     state.summaryParams.length = 0;
     state.needs = 3;
+    state.rows = null;
   });
   afterEach(() => {
     cleanup();
@@ -232,5 +236,52 @@ describe("Cards page (Stage 4)", () => {
     expect(state.summaryParams.at(-1)).toMatchObject({ from: "2026-12-01", to: "2026-12-31" });
     fireEvent.click(screen.getByRole("button", { name: "Year" }));
     expect(state.summaryParams.at(-1)).toMatchObject({ from: "2026-01-01", to: "2026-12-31" });
+  });
+
+  describe("a link to one row (?tx=)", () => {
+    const many = Array.from({ length: 20 }, (_, i) => tx(`r${i + 1}`, `Shop ${i + 1}`, "c-big", "cat-dining", "-5.00"));
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    it("a row in the first 13: its card and month open, it is marked, the link is stripped", async () => {
+      state.rows = many;
+      window.history.replaceState(null, "", "/amex?card=c-big&month=2026-12-01&tx=r4");
+      renderPage();
+      expect(state.listParams.at(-1)).toMatchObject({ plaidAccountId: "c-big", from: "2026-12-01", to: "2026-12-31" });
+      await waitFor(() => expect(screen.getByTestId("row-amex-r4").getAttribute("data-focused")).toBe("true"));
+      expect(screen.getAllByTestId(/^row-amex-/)).toHaveLength(13);
+      await waitFor(() => expect(window.location.search).not.toContain("tx="));
+      expect(window.location.search).toContain("card=c-big");
+    });
+
+    it("a row beyond the 13 opens Show all, then is scrolled to and marked", async () => {
+      state.rows = many;
+      window.history.replaceState(null, "", "/amex?month=2026-12-01&tx=r18");
+      renderPage();
+      await waitFor(() => expect(screen.getByTestId("row-amex-r18").getAttribute("data-focused")).toBe("true"));
+      expect(screen.getAllByTestId(/^row-amex-/)).toHaveLength(20);
+      await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    });
+
+    it("a tx that does not exist: the page renders, nothing is marked, and the link is dropped", async () => {
+      state.rows = many;
+      window.history.replaceState(null, "", "/amex?month=2026-12-01&tx=nope");
+      renderPage();
+      expect(screen.getAllByTestId(/^row-amex-/)).toHaveLength(13);
+      expect(document.querySelector("[data-focused]")).toBeNull();
+      await waitFor(() => expect(window.location.search).not.toContain("tx="), { timeout: 4000 });
+      expect(document.querySelector("[data-focused]")).toBeNull();
+    });
+  });
+
+  it("the Earlier arrow stops at the first period the summary can answer", () => {
+    window.history.replaceState(null, "", "/amex?mode=month&month=2026-05-01");
+    renderPage();
+    expect((screen.getByRole("button", { name: "Earlier" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    window.history.replaceState(null, "", "/amex?mode=month&month=2026-06-01");
+    renderPage();
+    expect((screen.getByRole("button", { name: "Earlier" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });
