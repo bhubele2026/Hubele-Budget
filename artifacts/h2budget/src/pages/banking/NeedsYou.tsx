@@ -557,7 +557,7 @@ export function NeedsYou({
                       ref={rowExitRef}
                       aria-current={here ? "true" : undefined}
                       onClick={() => setAt(i)}
-                      className={cn("border-t border-brand-line px-5 py-3 md:px-6", here && "bg-brand-tint")}
+                      className={cn("border-t border-brand-line px-5 py-3 [transition:background-color_var(--dur-in)_var(--ease-out)] hover:bg-brand-tint/60 md:px-6", here && "bg-brand-tint")}
                       data-testid="ny-item"
                       data-kind={item.kind}
                     >

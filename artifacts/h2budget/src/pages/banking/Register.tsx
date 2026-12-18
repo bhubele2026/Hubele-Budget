@@ -1,10 +1,11 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { useListPlaidItems } from "@workspace/api-client-react";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { useSpine } from "@/hooks/useSpine";
 import { useAccountBalances } from "@/lib/accountBalances";
 import { cn } from "@/lib/utils";
-import { cents, emptyNote, Label } from "@/ui";
+import { cents, emptyNote } from "@/ui";
+import { useRise } from "@/lib/motion";
 import { AccountPageSkeleton } from "@/components/account-page/account-page-skeleton";
 import { accountViewOf, buildEntries, type AccountEntry } from "@/pages/next/accounts/entries";
 import { CardRegister } from "./CardRegister";
@@ -34,19 +35,27 @@ const labelOf = (e: AccountEntry) => {
   return `${name || e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}`;
 };
 
-/** "$2,275" + ".33": the cents small, as the mockup draws a tile's figure. */
-function TileFigure({ value }: { value: string | null }) {
-  if (value == null) return <span className="fig text-medium font-bold text-secondary-ink">—</span>;
+/** "$2,275" + ".33": weight 500, tight, the cents a step dimmer; white on the selected (navy) tile. */
+function TileFigure({ value, on }: { value: string | null; on?: boolean }) {
+  const ink = on ? "text-hero-ink" : "text-foreground";
+  if (value == null) return <span className={cn("fig text-medium font-medium tracking-figure", on ? "text-hero-ink-2" : "text-secondary-ink")}>—</span>;
   const dot = value.lastIndexOf(".");
   return (
-    <span className="fig inline-flex items-baseline font-bold text-foreground">
+    <span className={cn("fig inline-flex items-baseline font-medium tracking-figure", ink)}>
       <span className="text-medium">{dot < 0 ? value : value.slice(0, dot)}</span>
-      {dot < 0 ? null : <span className="text-label text-secondary-ink">{value.slice(dot)}</span>}
+      {dot < 0 ? null : <span className={cn("text-label", on ? "opacity-80" : "opacity-55")}>{value.slice(dot)}</span>}
     </span>
   );
 }
 
+/** One account tile: the shared soft surface, lifting on the pointer; the picked account's is THE navy tile. It rises once with the row. */
+function TileName({ children, on }: { children: ReactNode; on?: boolean }) {
+  return <span className={cn("block truncate text-micro font-medium uppercase tracking-label", on ? "text-hero-ink-2" : "text-neutral-700")}>{children}</span>;
+}
 const TILE = "press surface block min-w-0 rounded-card p-4 text-left ring-1 md:p-5";
+function Rise({ children }: { children: (r: { className?: string; style?: CSSProperties }) => ReactNode }) {
+  return <>{children(useRise())}</>;
+}
 
 export default function RegisterPage() {
   const [accountParam, setAccount] = useUrlState<string>("account", str, "");
@@ -78,33 +87,41 @@ export default function RegisterPage() {
         {tiled.map((e) => {
           const on = selected?.rowId === e.rowId;
           return (
-            <button
-              key={e.rowId}
-              type="button"
-              onClick={() => setAccount(e.rowId)}
-              aria-current={on ? "true" : undefined}
-              data-testid={`register-tile-${e.plaidAccountId}`}
-              className={cn(TILE, on ? "ring-2 ring-brand-navy" : "ring-brand-line hover:ring-brand-navy/40")}
-            >
-              <Label className="truncate">{labelOf(e)}</Label>
-              <div className="mt-2">
-                <TileFigure value={balances[e.rowId]?.figure ?? null} />
-              </div>
-            </button>
+            <Rise key={e.rowId}>
+              {(r) => (
+                <button
+                  type="button"
+                  onClick={() => setAccount(e.rowId)}
+                  aria-current={on ? "true" : undefined}
+                  data-testid={`register-tile-${e.plaidAccountId}`}
+                  style={r.style}
+                  className={cn(TILE, r.className, on ? "hero-tile ring-0" : "surface-lift cursor-pointer ring-brand-line")}
+                >
+                  <TileName on={on}>{labelOf(e)}</TileName>
+                  <div className="mt-2">
+                    <TileFigure value={balances[e.rowId]?.figure ?? null} on={on} />
+                  </div>
+                </button>
+              )}
+            </Rise>
           );
         })}
         {savings ? (
-          <div className={cn(TILE, "ring-brand-line")} data-testid="register-tile-savings">
-            <Label className="truncate">{savings.name}</Label>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-              <TileFigure value={cents(savings.held)} />
-              {Number(savings.perPaycheck) > 0 && savings.nextOn ? (
-                <span className="fig text-micro text-secondary-ink" data-testid="register-savings-next">
-                  +{cents(savings.perPaycheck).replace(/\.00$/, "")} {dayWords(savings.nextOn)}
-                </span>
-              ) : null}
-            </div>
-          </div>
+          <Rise>
+            {(r) => (
+              <div className={cn(TILE, r.className, "ring-brand-line")} style={r.style} data-testid="register-tile-savings">
+                <TileName>{savings.name}</TileName>
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                  <TileFigure value={cents(savings.held)} />
+                  {Number(savings.perPaycheck) > 0 && savings.nextOn ? (
+                    <span className="fig text-micro text-secondary-ink" data-testid="register-savings-next">
+                      +{cents(savings.perPaycheck).replace(/\.00$/, "")} {dayWords(savings.nextOn)}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </Rise>
         ) : null}
       </nav>
       {selected && view === "bank" ? (

@@ -23,7 +23,9 @@ import { householdToday } from "@/lib/householdDay";
 import { txnRoute } from "@/lib/accountRoute";
 import { accountViewOf, buildEntries } from "@/pages/next/accounts/entries";
 import { cn } from "@/lib/utils";
-import { Card, Chip, Label, MediumNumber, btnSecondarySm, cents, table, td, th } from "@/ui";
+import { BigNumber, Card, Chip, GrowFill, Label, MediumNumber, cents, table, td, th, useHero } from "@/ui";
+import { Collapse } from "@/components/collapse";
+import { useRise } from "@/lib/motion";
 import { useSpine } from "@/hooks/useSpine";
 import { bankMatches } from "@/lib/bankMatches";
 import { useReadyMark } from "@/lib/perfMarks";
@@ -57,10 +59,11 @@ const BankBalanceWhy = lazy(() => import("@/components/bank-balance-why").then((
 /** A button around a figure or chip: the first press mounts the existing "Why this number?" popover, open, on it. */
 function Why({ children, testId, onReviewDifference, className }: { children: ReactNode; testId: string; onReviewDifference?: () => void; className?: string }) {
   const [opened, setOpened] = useState(false);
+  const hero = useHero();
   const button = (
     <button
       type="button"
-      className={cn("press rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40", className)}
+      className={cn("press rounded-control text-left focus-visible:outline-none focus-visible:ring-2", hero ? "focus-visible:ring-hero-ink/60" : "focus-visible:ring-brand-navy/40", className)}
       aria-label="Why this number?"
       data-testid={testId}
       onClick={opened ? undefined : () => setOpened(true)}
@@ -87,17 +90,9 @@ function spanWords(from: string, to: string): string {
   return from.slice(0, 7) === to.slice(0, 7) ? `${m(from)} ${d(from)} – ${d(to)}` : `${m(from)} ${d(from)} – ${m(to)} ${d(to)}`;
 }
 
-/** A money figure with its cents small and grey beside it: "$2,275" ".33". */
+/** A money figure: the one 48 px step, weight 500, its cents a step dimmer (BigNumber), white inside the hero. */
 function BigMoney({ value, testId }: { value: string | null | undefined; testId?: string }) {
-  if (value == null) return <span className="fig text-big font-bold text-secondary-ink" data-testid={testId}>—</span>;
-  const full = cents(value);
-  const dot = full.lastIndexOf(".");
-  return (
-    <span className="fig inline-flex items-baseline font-bold text-foreground" data-testid={testId}>
-      <span className="text-big">{dot < 0 ? full : full.slice(0, dot)}</span>
-      {dot < 0 ? null : <span className="text-medium text-secondary-ink">{full.slice(dot)}</span>}
-    </span>
-  );
+  return <BigNumber value={value == null ? "—" : cents(value)} data-testid={testId} />;
 }
 
 function TopSkeleton() {
@@ -141,10 +136,10 @@ function BankAndH2({
   const span = spanWords(range.from, range.to).toUpperCase();
   const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;
   return (
-    <Card data-testid="br-summary" className="md:p-8">
+    <Card hero data-testid="br-summary" className="md:p-8">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:justify-between lg:gap-10">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 md:gap-x-8">
+          <div className="flex flex-col items-start gap-x-6 gap-y-3 sm:flex-row sm:flex-wrap sm:items-center md:gap-x-8">
             <div>
               <Label>Bank</Label>
               <div className="mt-2"><Why testId="br-why-bank" onReviewDifference={reviewDiff}><BigMoney value={bank} testId="br-bank" /></Why></div>
@@ -152,7 +147,7 @@ function BankAndH2({
             <span
               aria-label={same ? "Matches" : check.difference != null ? `Does not match, off ${cents(Math.abs(Number(check.difference)))}` : "Does not match"}
               data-testid="br-equal"
-              className={cn("grid size-11 shrink-0 place-items-center rounded-full text-title font-bold", same ? "bg-chip-good-bg text-chip-good-ink" : "bg-bad-bg text-bad-ink")}
+              className={cn("grid size-11 shrink-0 place-items-center rounded-full text-title font-medium", same ? "bg-hero-chip text-hero-ink" : "bg-bad-bg text-bad-ink")}
             >
               {same ? "=" : "≠"}
             </span>
@@ -161,7 +156,7 @@ function BankAndH2({
               <div className="mt-2"><Why testId="br-why-h2" onReviewDifference={reviewDiff}><BigMoney value={h2} testId="br-balance" /></Why></div>
             </div>
           </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2" data-testid="br-chips">
+          <div className="mt-5 flex flex-wrap items-center gap-2" data-testid="br-chips">
             {same ? (
               <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="good" data-testid="br-tie">Matches</Chip></Why>
             ) : known && check.status === "off_by" && check.difference != null ? (
@@ -172,7 +167,7 @@ function BankAndH2({
             {banks.length > 1 ? (
               <select
                 aria-label="Account"
-                className="chip gray h-7 max-w-[14rem] cursor-pointer appearance-none truncate border-0 pr-3 text-label font-semibold"
+                className="press h-7 max-w-[14rem] cursor-pointer appearance-none truncate rounded-full border-0 bg-hero-chip px-3 text-micro font-medium text-hero-ink hover:bg-hero-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-ink/60 [&>option]:bg-white [&>option]:text-hero-on-ink"
                 value={banks.find((b) => b.id === d.account.id)?.id ?? ""}
                 onChange={(e) => onAccount(e.target.value)}
                 data-testid="br-account"
@@ -183,13 +178,13 @@ function BankAndH2({
               </select>
             ) : identity ? <Chip>{identity}</Chip> : null}
             {pending != null && pending > 0 ? <Chip data-testid="br-pending">{pending} pending</Chip> : null}
-            {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} /> : null}
+            {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} triggerClassName="text-micro text-hero-ink" /> : null}
           </div>
         </div>
-        <div className="flex flex-col gap-3 border-t border-brand-line pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <div className="flex flex-col gap-3 border-t border-hero-grid pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <select
             aria-label="Period"
-            className="h-7 cursor-pointer appearance-none self-end rounded-control bg-chip-bg px-3 text-micro font-semibold text-secondary-ink hover:text-foreground"
+            className="press h-7 cursor-pointer appearance-none self-end rounded-full bg-hero-chip px-3 text-micro font-medium text-hero-ink hover:bg-hero-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-ink/60 [&>option]:bg-white [&>option]:text-hero-on-ink"
             value={presetOf(range, today) ?? ""}
             onChange={(e) => onRange(presetRange(e.target.value as Preset, today))}
             data-testid="br-period"
@@ -202,7 +197,7 @@ function BankAndH2({
           <div className="flex gap-8">
           <div data-testid="br-in-cell">
             <Label>In · {span}</Label>
-            <div className="mt-2 text-chip-good-ink"><MediumNumber value={cents(d.cashFlow.moneyIn).replace(/\.\d\d$/, "")} /></div>
+            <div className="mt-2"><MediumNumber value={cents(d.cashFlow.moneyIn).replace(/\.\d\d$/, "")} /></div>
           </div>
           <div data-testid="br-out-cell">
             <Label>Out · {span}</Label>
@@ -280,27 +275,25 @@ function PlannedCard({ d }: { d: BankingReview }) {
 
   const late = (pm?.lateItems ?? []).filter((l) => !gone.has(l.key));
   const shown = late.slice(0, 5);
-  const share = (n: number) => (pm && pm.total > 0 ? `${(n / pm.total) * 100}%` : "0%");
   return (
     <Card data-testid="br-planned">
       <div className="flex items-start justify-between gap-3">
         <Label>Planned{pm ? ` · ${monthName}` : ""}</Label>
         {pm ? (
-          <button type="button" className={cn(btnSecondarySm, "bg-chip-bg px-3.5 py-2 text-label ring-0")} onClick={toggleMonth} disabled={close.isPending || reopen.isPending} data-testid="br-close-month">
+          <button type="button" className="press rounded-full bg-chip-bg px-4 py-2 text-label font-medium text-foreground hover:bg-track disabled:pointer-events-none disabled:opacity-55" onClick={toggleMonth} disabled={close.isPending || reopen.isPending} data-testid="br-close-month">
             {closed ? `Reopen ${monthName}` : `Close ${monthName}`}
           </button>
         ) : null}
       </div>
       {pm ? (
         <>
-          <div className="mt-3 flex items-baseline gap-2.5" data-testid="br-planned-done">
-            <span className="fig text-big font-bold text-foreground">{pm.done}</span>
-            <span className="text-label text-secondary-ink">of {pm.total} done</span>
+          <div className="mt-3" data-testid="br-planned-done">
+            <BigNumber value={String(pm.done)} unit={`of ${pm.total} done`} />
           </div>
-          <div className="mt-4 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-track" role="img" aria-label={`${pm.done} of ${pm.total} done`} data-testid="br-planned-bar">
-            <div className="h-full bg-brand-fill" style={{ width: share(pm.done) }} />
-            <div className="h-full bg-track-fill" style={{ width: share(pm.upcoming) }} />
-            <div className="h-full bg-bad" style={{ width: share(pm.late) }} />
+          <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-track" role="img" aria-label={`${pm.done} of ${pm.total} done`} data-testid="br-planned-bar">
+            <GrowFill pct={pm.total > 0 ? (pm.done / pm.total) * 100 : 0} index={0} className="shrink-0 bg-brand-fill" />
+            <GrowFill pct={pm.total > 0 ? (pm.upcoming / pm.total) * 100 : 0} index={1} className="shrink-0 bg-track-fill" />
+            <GrowFill pct={pm.total > 0 ? (pm.late / pm.total) * 100 : 0} index={2} className="shrink-0 bg-bad" />
           </div>
           <div className="mt-3 flex flex-wrap gap-2" data-testid="br-planned-chips">
             <Chip data-testid="br-skipped">Skipped {pm.skipped}</Chip>
@@ -326,7 +319,7 @@ function PlannedCard({ d }: { d: BankingReview }) {
                       {l.planned == null ? "—" : `${Number(l.planned) > 0 ? "+" : "−"}${cents(Math.abs(Number(l.planned)))}`}
                     </td>
                     <td className={cn(td, "pr-0 text-right")}>
-                      <button type="button" className="press text-label font-semibold text-foreground hover:underline" onClick={() => void skip(l)} disabled={write.isPending} data-testid={`br-skip-${l.key}`}>
+                      <button type="button" className="press rounded-full px-3 py-1 text-label font-medium text-foreground hover:bg-chip-bg" onClick={() => void skip(l)} disabled={write.isPending} data-testid={`br-skip-${l.key}`}>
                         Skip
                       </button>
                     </td>
@@ -394,6 +387,9 @@ export default function BankingReconcilePage() {
   }, [fixesParam, scrolledToFixes, d]);
 
   const [itemsOpen, setItemsOpen] = useState(false);
+  // The native <details> stays open while the glide plays shut, then closes (Collapse's onClosed).
+  const [itemsShown, setItemsShown] = useState(false);
+  const rise = useRise();
 
   return (
     <div className="space-y-4" data-testid="banking-review">
@@ -424,22 +420,33 @@ export default function BankingReconcilePage() {
       )}
       {d ? (
         <details
-          className="group/items rounded-card bg-card ring-1 ring-brand-line"
+          className={cn("group/items card-bleed surface relative overflow-hidden rounded-card ring-1 ring-brand-line", rise.className)}
+          style={rise.style}
           data-testid="br-planned-items"
-          open={itemsOpen}
-          onToggle={(e) => setItemsOpen((e.currentTarget as HTMLDetailsElement).open)}
+          open={itemsShown}
         >
-          <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-body font-semibold text-foreground [&::-webkit-details-marker]:hidden">
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-secondary-ink transition-transform group-open/items:rotate-90" />
+          <summary
+            className="press flex min-h-14 cursor-pointer list-none items-center gap-2.5 px-5 text-title font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 md:px-6 [&::-webkit-details-marker]:hidden"
+            aria-expanded={itemsOpen}
+            onClick={(e) => {
+              e.preventDefault();
+              if (itemsOpen) setItemsOpen(false);
+              else {
+                setItemsShown(true);
+                setItemsOpen(true);
+              }
+            }}
+          >
+            <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-secondary-ink [transition:transform_var(--dur-in)_var(--ease-out)]", itemsOpen && "rotate-90")} />
             Planned items
           </summary>
-          {itemsOpen ? (
-            <div className="border-t border-brand-line p-3 md:p-4">
+          <Collapse open={itemsOpen} onClosed={() => setItemsShown(false)}>
+            <div className="border-t border-brand-line p-3 md:p-4" data-testid="br-planned-items-body">
               <Suspense fallback={<div className="skeleton h-40 w-full rounded-card" aria-busy="true" />}>
                 <PlannedItems mode="review" embedded />
               </Suspense>
             </div>
-          ) : null}
+          </Collapse>
         </details>
       ) : null}
     </div>
