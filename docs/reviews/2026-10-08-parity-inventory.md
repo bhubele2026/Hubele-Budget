@@ -2,6 +2,98 @@
 
 Base: main at 070ebb1c. Source: `artifacts/h2budget` (CLASSIC) vs `artifacts/h2` (NEW).
 
+## 0. Stage 12 — where every capability lives now
+
+The map is six buttons (Overview, Banking, Cards, Budget, Debt, Forecast), eight tabs, and Rules and Settings under `···`. Each row below is either "lives at <page › tab>" or "sunset Dec 2026" (no page offers it). "check" means the owner should confirm it is still reachable; nothing is guessed. Sections 1 to 8 are the 2026-10-08 census of the old app: their "New app" lines are superseded by this table.
+
+### 0.1 Old pages
+
+| Old page | Now |
+|---|---|
+| `/home` Landing | lives at Overview |
+| `/banking` Command center (bank, low point, next bill, spent this week and month) | lives at Overview; the figures also at Banking › Reconcile and Forecast |
+| `/forecast/overview` | lives at Forecast › Forecast |
+| `/forecast`, `/review` (matching, inbox, probably paid, month close, look-back, move, skip, partial, missed, cash freed) | lives at Forecast › Forecast (not touched in Stage 12) |
+| `/reports` hub | sunset Dec 2026 (the link lands on Budget) |
+| `/reports/spending` | sunset Dec 2026 (lands on Budget) |
+| `/reports/cashflow` | sunset Dec 2026 (lands on Budget) |
+| `/reports/budget` | sunset Dec 2026 (lands on Budget) |
+| `/reports/behavior` (Habits) | sunset Dec 2026 (lands on Budget) |
+| `/reports/debt` | sunset Dec 2026 (lands on Debt) |
+| `/transactions` Chase ledger | lives at Banking › Register |
+| `/review/categories` | lives at Banking › Reconcile |
+| `/amex` | lives at Cards |
+| `/debts` | lives at Debt (the old Debts page itself: sunset Dec 2026) |
+| `/avalanche` | lives at Debt |
+| `/bills`, `/bills/all` | lives at Forecast › Bills |
+| `/budget` | lives at Budget |
+| `/allowances` | sunset Dec 2026 (lands on Budget) |
+| `/spending`, `/spending/week`, `/spending/month` | sunset Dec 2026 (lands on Budget) |
+| `/mapping-rules` | lives at Rules (`···`) |
+| `/settings` | lives at Settings (`···`) |
+| `/plaid-oauth` | lives at the same address |
+| `/ask`, `/wishlist`, `/plan/proposals`, `/recap` | sunset Dec 2026 |
+
+### 0.2 Stage 12 sunset: tags, plan and allowances
+
+| Capability | Now |
+|---|---|
+| Weekly, Monthly, Unplanned and Reimbursable tags on a charge | sunset Dec 2026 (a charge has a category and nothing else) |
+| Who owes it (owed-by), reimbursed | sunset Dec 2026 |
+| Weekly bucket (groceries, dining, alcohol, entertainment, misc) and its renamable labels | sunset Dec 2026 |
+| "To file" counts and the Amex "to review" lens, "needs attention" groups | sunset Dec 2026 (check: Cards no longer lists charges that have no category; Banking › Reconcile does) |
+| Bulk "mark reviewed" screen (by filter) | sunset Dec 2026; "OK" on a row and "OK the sure ones" stay at Banking › Reconcile |
+| Weekly plan, weekly overrides, monthly allowance, unplanned cap, personal allowances | sunset Dec 2026 (Budget is monthly; weekly amounts are sized to the month by days) |
+| Budget allowance card (weekly / monthly / unplanned rollup) | sunset Dec 2026 |
+| Ways back, carry a week over | sunset Dec 2026 |
+| Period breakdown ("why are we over") | sunset Dec 2026 |
+| Safe to spend this week (the plan's week cap, within plan) | sunset Dec 2026 (the cash line until payday stays at Overview and Forecast) |
+| The "limit near" alert | sunset Dec 2026 (old alerts stay in the trail) |
+| Household week block on the Banking review | sunset Dec 2026 |
+| Household contribution and reconciliation groups on the Amex summary | sunset Dec 2026 |
+| Allowance purchase splitting (bucket split) | sunset Dec 2026 (splitting a charge by category stays in the edit dialog at Banking › Register) |
+| Allowance 8-week variance, streak, praise | sunset Dec 2026 |
+| "No weekly plan set" wording on bill hooks | sunset Dec 2026 (hooks say the stored amount) |
+| Weekly / monthly / unplanned amounts in Settings | sunset Dec 2026 |
+
+### 0.3 Stage 12 sunset: the rest (Part A)
+
+| Capability | Now |
+|---|---|
+| Ask chat and its memory | sunset Dec 2026 |
+| Proposal approve / reject (Suggestions) | sunset Dec 2026 |
+| Morning text: settings, verification, test send, pause, history | sunset Dec 2026 |
+| AI cost and cap editing, the usage summary | sunset Dec 2026 (the cap is still enforced from the stored row) |
+| Wish list and evaluating an item | sunset Dec 2026 |
+| The afford calculator, also the one launched from Allowances | sunset Dec 2026 |
+| Reports hub: Spending, Cash flow, Budget, Habits, Debt report; compare to previous; heatmap, streak board, radar, spend clock | sunset Dec 2026 |
+| Behavior and budget facts (impulse buys, days-since, streaks, fun facts, milestones) | sunset Dec 2026 |
+| Days-since trackers | sunset Dec 2026 |
+| Debt range panel and the old Debts page | sunset Dec 2026 |
+| Old dashboard accounts, activity, attention and forecast panels; the old Accounts page | sunset Dec 2026 |
+
+### 0.4 Capabilities that stay (section 4 and section 5 rows)
+
+| Capability | Now |
+|---|---|
+| External-card mark and clear, transfer override and reset | lives at Cards and Banking › Register |
+| Bulk bar retry and dismiss failures | lives at Cards |
+| Hide reviewed, clear reviewed (Chase) | lives at Banking › Register |
+| Bulk recategorize with preview and undo | lives at Banking › Register, Cards and Rules |
+| Budget pinned month and line, planned-source popover, inline re-categorize with undo | lives at Budget |
+| Rules: test a description, reorder priority, learned rules, preview on save | lives at Rules |
+| Settings: duplicate merge, workbook import, import cutoff, non-prod link cleanup, sync history, bank-health sweep, invitations, members | lives at Settings |
+| Bank balance "why" explainer | lives at Banking › Reconcile and Overview |
+| Bills health check | lives at Forecast › Bills |
+| Add card to avalanche, sync minimums from bills | lives at Cards and Debt |
+| Post-link debt creation | lives at Settings (bank link) |
+| Weekly avalanche, "we paid it" | lives at Debt |
+| Today briefing, "one thing" | lives at Overview |
+| Activity review queue, learned rules, agent trail and undo | lives at Banking › Reconcile and Rules |
+| Transaction splits | lives at Banking › Register (edit a row) |
+| Automation and backlog run | lives at Settings |
+| Goals | check |
+
 ## 1. How to read this
 
 - Every classic capability is listed with the handler, hook or test id that proves it exists. Later PRs are scored against these lists: a line is "done" only when the capability works in the restored app and its test still passes.
