@@ -8,8 +8,9 @@
 // "Groceries" category. Last week (9/27–10/3) Amex Platinum $120; this week
 // $40 so far, all filed under Groceries.
 //
-// ⭐ (Stage 9) No tag, no allowance plan, no cap: an open week holds back
-// max(0, stored $300 − what the week has spent in the hook's category).
+// ⭐ (Stage 9) No tag, no allowance plan, no cap, no category read: the open
+// week holds back max(0, stored $300 − own), `own` being the in-full cards'
+// purchases (minus refunds) in the week; the Saturday amount is own + that.
 //
 // Hand-worked base (T1): last week closed unpaid → −120 on the next business
 // day (Thu 10/8); this week 40 owed + (300 − 40 spent in Groceries) = 300 on
@@ -202,42 +203,51 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     expect((sig.matches ?? []).filter((m) => m.planItemId === weeklySpendId)).toEqual([]);
   });
 
-  it("T2 a Chase debit filed under the hook's category shrinks this week's payoff by exactly its amount (300 → 270)", async () => {
+  it("T2 a Chase debit filed under the hook's category does NOT shrink this week's payoff: category spend is not read, 300 stays", async () => {
     await txn({ on: "2026-10-06", amount: "-30.00", desc: "SHELL OIL", account: CHASE, source: "plaid:chase", cat: true });
     const sig = await signal();
     expect(sig.bankToday).toBe("1970.00");
-    // Spent in Groceries 40 + 30 = 70 → 300 − 70 = 230 left; the card owes 40; 40 + 230 = 270.
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-270.00", "2026-10-10", null]);
-    // Cash and payoff together: the $30 is counted once. 1,970 − 120 (10/8) − 270 = 1,580.
-    expect(balanceOn(sig, "2026-10-10")).toBe("1580.00");
+    // Groceries spent (70) is not read: own = 40 (card) → left 300 − 40 = 260; 40 + 260 = 300.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
+    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "300.00", allowanceLeft: "260.00", incurred: "40.00" });
+    // Cash is 30 lower (the debit is real), the hook is not: 1,970 − 120 (10/8) − 300 = 1,550.
+    expect(balanceOn(sig, "2026-10-10")).toBe("1550.00");
   });
 
   it("T3 a card charge filed under the category moves money from left to owed: the payoff stays 300", async () => {
     await txn({ on: "2026-10-06", amount: "-25.00", desc: "QT FUEL", account: PLAT, source: "plaid:amex", cat: true });
     const sig = await signal();
-    // Owed 40 + 25 = 65; spent in Groceries 65 → left 235; 65 + 235 = 300.
+    // own = 40 + 25 = 65 → left 300 − 65 = 235; 65 + 235 = 300.
     expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
-  it("T4 a card charge in ANOTHER category (the unplanned flag is ignored) is owed on top of the reserve: 325", async () => {
+  it("T4 a card charge in ANOTHER category (the unplanned flag is ignored) is part of own: it moves from left to owed, the payoff stays 300", async () => {
     await txn({ on: "2026-10-06", amount: "-25.00", desc: "HOME DEPOT", account: PLAT, source: "plaid:amex", unplanned: true });
     const sig = await signal();
-    // Owed 40 + 25 = 65; Groceries spent only 40 → left 260; 65 + 260 = 325.
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-325.00", "2026-10-10", null]);
+    // own = 40 + 25 = 65 → left 300 − 65 = 235; 65 + 235 = 300 (category is irrelevant).
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
   it("T5 (Stage 9) the reimbursable flag no longer takes a charge out of the reserve: filed under the category it counts, payoff 300", async () => {
     await txn({ on: "2026-10-06", amount: "-25.00", desc: "URGENT CARE", account: PLAT, source: "plaid:amex", weekly: true, reimbursable: true, cat: true });
     const sig = await signal();
-    // Owed 40 + 25 = 65; Groceries spent 65 → left 235; 65 + 235 = 300 (the flags change nothing).
+    // own = 65 → left 235; 65 + 235 = 300 (the flags change nothing).
     expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
-  it("T5b an UNFILED card charge is owed to the card but is in no category, so it takes nothing off the reserve: 350", async () => {
+  it("T5b an UNFILED card charge is part of own like any other: it moves from left to owed, 300", async () => {
     await txn({ on: "2026-10-06", amount: "-50.00", desc: "WALGREENS", account: PLAT, source: "plaid:amex" });
     const sig = await signal();
-    // Owed 40 + 50 = 90; Groceries spent 40 → left 260; 90 + 260 = 350.
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-350.00", "2026-10-10", null]);
+    // own = 40 + 50 = 90 → left 300 − 90 = 210; 90 + 210 = 300.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
+  });
+
+  it("T5c in-full card purchases beyond the stored amount are owed in full and nothing is held back: own 440 → 440 + max(0, 300 − 440) = 440", async () => {
+    await txn({ on: "2026-10-06", amount: "-400.00", desc: "BEST BUY", account: PLAT, source: "plaid:amex" });
+    const sig = await signal();
+    // own = 40 + 400 = 440 ≥ 300 → left 0; 440 + 0 = 440.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-440.00", "2026-10-10", null]);
+    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "440.00", allowanceLeft: "0.00", incurred: "440.00" });
   });
 
   it("T6 last week paid by an Amex payment of that amount: off the curve, listed as paid (never silent)", async () => {
@@ -271,7 +281,7 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     const paid = await txn({ on: "2026-10-06", amount: "-150.00", desc: "AMERICAN EXPRESS ACH PMT", account: CHASE, source: "plaid:chase" });
     const sig = await signal();
     expect(sig.bankToday).toBe("1850.00");
-    // Owed 40 − 30 paid = 10; Groceries spent 40 → left 260; 10 + 260 = 270.
+    // own 40 → left 300 − 40 = 260; owed 40 − 30 paid = 10; 10 + 260 = 270.
     expect(hookEvents(sig)[0]).toEqual(["2026-10-10", "-270.00", "2026-10-10", null]);
     expect(sig.overdueAssumedPaid?.find((p) => p.planKey === `${weeklySpendId}|2026-10-03`)).toMatchObject({
       txnId: paid,
@@ -334,23 +344,22 @@ describe("(PR-B2, decision 7) a hook occurrence is its card payoff", () => {
     });
   });
 
-  it("T9d (Stage 9) the reserve is never raised: spending in the category beyond the stored amount leaves 0 held back, only the card's purchases are owed", async () => {
-    // Groceries spent: 40 (HEB) + 280 (checking) = 320 ≥ 300 → left max(0, 300 − 320) = 0.
+  it("T9d (Stage 9) category spend beyond the stored amount changes nothing: the weekly reserve reads no category, so the week stays 300 (40 owed + 260 left)", async () => {
+    // Groceries spent 320 (≥ 300) is NOT read; own = 40 → left 300 − 40 = 260.
     await txn({ on: "2026-10-06", amount: "-280.00", desc: "COSTCO", account: CHASE, source: "plaid:chase", cat: true });
     const sig = await signal();
-    // Owed on the card 40 + 0 left = 40 (never 300 − 40, never more than owed).
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-40.00", "2026-10-10", null]);
-    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "40.00", allowanceLeft: "0.00", incurred: "40.00" });
-    // Later weeks are untouched: nothing spent there.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
+    expect(sig.hookReserves?.find((r) => r.occurrenceDate === "2026-10-10")).toMatchObject({ amount: "300.00", allowanceLeft: "260.00", incurred: "40.00" });
+    // Later weeks are untouched.
     expect(hookEvents(sig)[2]).toEqual(["2026-10-17", "-300.00", "2026-10-17", null]);
   });
 
-  it("T9e (Stage 9) the weekly/monthly tags on rows change nothing: the same charge tagged weekly, monthly or unplanned but filed outside the category leaves the reserve at 40 + 260", async () => {
+  it("T9e (Stage 9) the weekly/monthly tags on rows change nothing: charges tagged weekly or unplanned are just own: 100 + 200 = 300", async () => {
     await txn({ on: "2026-10-06", amount: "-25.00", desc: "A", account: PLAT, source: "plaid:amex", weekly: true });
     await txn({ on: "2026-10-06", amount: "-35.00", desc: "B", account: PLAT, source: "plaid:amex", unplanned: true });
     const sig = await signal();
-    // Owed 40 + 25 + 35 = 100; Groceries spent 40 → left 260; 100 + 260 = 360.
-    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-360.00", "2026-10-10", null]);
+    // own = 40 + 25 + 35 = 100 → left 300 − 100 = 200; 100 + 200 = 300.
+    expect(hookEvents(sig)[1]).toEqual(["2026-10-10", "-300.00", "2026-10-10", null]);
   });
 
   it("T10 no hooks: the Weekly Spend bill is a plain bill — $300 on Saturdays, no payoff, no banner (no funding bill = no reserve event)", async () => {

@@ -23,119 +23,119 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "date": "2026-05-15",
     },
     {
-      "balance": "1015.00",
+      "balance": "1080.00",
       "date": "2026-05-16",
     },
     {
-      "balance": "1015.00",
+      "balance": "1080.00",
       "date": "2026-05-17",
     },
     {
-      "balance": "1015.00",
+      "balance": "1080.00",
       "date": "2026-05-18",
     },
     {
-      "balance": "1015.00",
+      "balance": "1080.00",
       "date": "2026-05-19",
     },
     {
-      "balance": "875.00",
+      "balance": "940.00",
       "date": "2026-05-20",
     },
     {
-      "balance": "875.00",
+      "balance": "940.00",
       "date": "2026-05-21",
     },
     {
-      "balance": "875.00",
+      "balance": "940.00",
       "date": "2026-05-22",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-23",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-24",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-25",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-26",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-27",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-28",
     },
     {
-      "balance": "575.00",
+      "balance": "640.00",
       "date": "2026-05-29",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-05-30",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-05-31",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-06-01",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-06-02",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-06-03",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-06-04",
     },
     {
-      "balance": "275.00",
+      "balance": "340.00",
       "date": "2026-06-05",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-06",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-07",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-08",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-09",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-10",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-11",
     },
     {
-      "balance": "-25.00",
+      "balance": "40.00",
       "date": "2026-06-12",
     },
     {
-      "balance": "-325.00",
+      "balance": "-260.00",
       "date": "2026-06-13",
     },
   ],
@@ -152,7 +152,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "originalDate": "2026-05-09",
     },
     {
-      "amount": "-365.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-16",
       "itemId": "<uuid>",
@@ -218,7 +218,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "originalDate": "2026-06-13",
     },
   ],
-  "endingBalance": "-325.00",
+  "endingBalance": "-260.00",
   "endingDate": "2026-06-13",
   "events": [
     {
@@ -232,7 +232,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "originalDate": "2026-05-09",
     },
     {
-      "amount": "-365.00",
+      "amount": "-300.00",
       "assumption": null,
       "date": "2026-05-16",
       "itemId": "<uuid>",
@@ -445,8 +445,8 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "storedAmount": "300.00",
     },
     {
-      "allowanceLeft": "300.00",
-      "amount": "365.00",
+      "allowanceLeft": "235.00",
+      "amount": "300.00",
       "basis": "stored_amount",
       "cards": [
         {
@@ -573,7 +573,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
   "horizonDays": 30,
   "incomeNotArrived": [],
   "lowestDate": "2026-06-13",
-  "lowestProjected": "-325.00",
+  "lowestProjected": "-260.00",
   "matches": [],
   "maxSafeExtra": "0.00",
   "opening": {
@@ -602,7 +602,7 @@ exports[`PR-B2 golden — the everyday hooks > a Weekly Spend hook: this Saturda
       "planKey": "<uuid>|2026-04-20",
     },
   ],
-  "projectedExpenses": "1825.00",
+  "projectedExpenses": "1760.00",
   "projectedIncome": "0.00",
   "savingsDeposits": [],
   "snapshotAt": "2026-05-08T15:00:00.000Z",

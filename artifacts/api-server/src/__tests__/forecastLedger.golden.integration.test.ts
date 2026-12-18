@@ -450,9 +450,9 @@ describe("PR-B2 golden — the everyday hooks", () => {
       await txn({ occurredOn: "2026-05-12", amount: "-25", plaidAccountId: "golden-amex-plat", source: "plaid:amex", plaidTransactionId: "h-unplanned", unplannedAllowance: true });
       const sig = await computeCashSignal(HOUSEHOLD, TEST_USER, { horizonDays: 30 });
       expect(sig.hookAmountIgnored).toBeUndefined();
-      // By hand: 05-16 = 65 + 300 = 365; every later Saturday = 300 (nothing spent yet in a category).
+      // By hand (Stage 9): own = 40 + 25 = 65 → 05-16 = 65 + max(0, 300 − 65) = 300; every later Saturday = 300 (no purchases yet).
       const sat = sig.events!.filter((e) => e.occurrenceKey?.startsWith(`${spend!.id}|`) && e.date >= "2026-05-16");
-      expect(sat.find((e) => e.date === "2026-05-16")!.amount).toBe("-365.00");
+      expect(sat.find((e) => e.date === "2026-05-16")!.amount).toBe("-300.00");
       expect(sat.filter((e) => e.date > "2026-05-16").map((e) => e.amount)).toEqual(["-300.00", "-300.00", "-300.00", "-300.00"]);
       expectDayItemsReconcile(sig);
       expect(normalised(sig)).toMatchSnapshot();

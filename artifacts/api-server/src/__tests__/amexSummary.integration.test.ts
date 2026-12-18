@@ -222,7 +222,7 @@ beforeAll(async () => {
   ] as const) {
     const [p] = await db
       .insert(recurringItemsTable)
-      // ⭐ (Stage 9) Weekly Spend is filed under Groceries, Monthly Spend under Home: the categories the hooks read.
+      // ⭐ (Stage 9) Monthly Spend is filed under Home (the monthly hook reads its category); the weekly hook reads none, its Groceries filing is incidental.
       .values({ ...owned, name, kind: "bill", amount, frequency, dayOfMonth: Number(anchorDate.slice(8, 10)), anchorDate, active: "true", categoryId: key === "weekly" ? cat.Groceries! : cat.Home! })
       .returning();
     hookIds[key] = p!.id;
@@ -559,8 +559,8 @@ describe("S5 · the debt-linked card and every card", () => {
     expect([ac(s.purchases), ac(s.refunds), ac(s.payments)]).toEqual([e.purchases, e.refunds, e.payments]);
     expect(s.householdContribution).toEqual({ ...e.household, link: "/spending/week" });
     expect(ac(s.needsAttention.unfiled)).toBe(e.unfiled);
-    // The hook that bills the band's cards (weekly first): the Saturday payoff, 410 + (450 − 130 Groceries) = 730 (Stage 9).
-    expect([s.planLink.kind, s.planLink.payoff].join(" ")).toBe("weekly_hook 730.00");
+    // The hook that bills the band's cards (weekly first): the Saturday payoff, 410 own + max(0, 450 − 410) = 450 (Stage 9).
+    expect([s.planLink.kind, s.planLink.payoff].join(" ")).toBe("weekly_hook 450.00");
   });
 
   it("⭐ (P3) \"all\" carries each card's purchases = that card's own summary, to the cent; Σ cards = all (week and month)", async () => {

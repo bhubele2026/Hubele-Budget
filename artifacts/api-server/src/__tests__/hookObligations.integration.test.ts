@@ -125,8 +125,8 @@ afterAll(async () => {
 // ── The dated cash-flow table, scenario A: NO PLAN (the household's live state).
 const A_EVENTS_AFTER = [
   "2026-10-15 Weekly Spend -290.00 (2026-10-10 overdue_assumed_unpaid)",
-  // Stage 9: 120 owed + (450 stored − 140 spent in Groceries this week) = 120 + 310.
-  "2026-10-17 Weekly Spend -430.00",
+  // Stage 9: own 120 (Platinum 100 + Gold 20) + max(0, 450 stored − 120) = 120 + 330 = 450 (no category read).
+  "2026-10-17 Weekly Spend -450.00",
   "2026-10-20 Amex Blue Cash minimum -143.05",
   "2026-10-24 Weekly Spend -450.00",
   "2026-10-31 Weekly Spend -450.00",
@@ -148,22 +148,22 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
     h = await household();
   });
 
-  it("the curve (after F1) vs the pre-F1 model: 10/15 one carried 290 instead of two stored 450s; low 1,961.95 instead of 1,331.95", async () => {
+  it("the curve (after F1) vs the pre-F1 model: 10/15 one carried 290 instead of two stored 450s; low 1,941.95 instead of 1,331.95", async () => {
     const after = await signalOf(h);
     const before = await legacy(() => signalOf(h));
     expect(after.bankToday).toBe("2825.00");
     expect(events(after)).toEqual(A_EVENTS_AFTER);
     expect(events(before)).toEqual(A_EVENTS_BEFORE);
     expect(curve(after)).toEqual({
-      // 2,825 − 290 = 2,535 (10/15); − 430 = 2,105 (10/17); − 143.05 = 1,961.95 (10/20); + 2,000 = 3,961.95 (10/23);
-      // − 450 = 3,511.95 (10/24); 3,061.95 (10/31); + 2,000 = 5,061.95 (11/6); − 450 = 4,611.95 (11/7).
-      moves: ["2026-10-14 2825.00", "2026-10-15 2535.00", "2026-10-17 2105.00", "2026-10-20 1961.95", "2026-10-23 3961.95", "2026-10-24 3511.95", "2026-10-31 3061.95", "2026-11-06 5061.95", "2026-11-07 4611.95"],
-      low: "1961.95 @ 2026-10-20",
+      // 2,825 − 290 = 2,535 (10/15); − 450 = 2,085 (10/17); − 143.05 = 1,941.95 (10/20); + 2,000 = 3,941.95 (10/23);
+      // − 450 = 3,491.95 (10/24); 3,041.95 (10/31); + 2,000 = 5,041.95 (11/6); − 450 = 4,591.95 (11/7).
+      moves: ["2026-10-14 2825.00", "2026-10-15 2535.00", "2026-10-17 2085.00", "2026-10-20 1941.95", "2026-10-23 3941.95", "2026-10-24 3491.95", "2026-10-31 3041.95", "2026-11-06 5041.95", "2026-11-07 4591.95"],
+      low: "1941.95 @ 2026-10-20",
     });
     expect(curve(before).low).toBe("1331.95 @ 2026-10-20");
   });
 
-  it("each occurrence's split: paid weeks off the curve, 10/3's unpaid 50 carried into 10/10, this week 120 charged + 310 of the reserve (450 stored − 140 spent in Groceries)", async () => {
+  it("each occurrence's split: paid weeks off the curve, 10/3's unpaid 50 carried into 10/10, this week 120 charged + 330 of the reserve (450 stored − 120 own; category spend not read)", async () => {
     const sig = await signalOf(h);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
     expect(reserves(sig)).toEqual([
@@ -173,7 +173,7 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
       "2026-09-26 120.00 = incurred 0.00 + paid 120.00 + carried 0.00 + left 0.00",
       "2026-10-03 80.00 = incurred 50.00 + paid 80.00 + carried 0.00 + left 0.00 → 2026-10-10",
       "2026-10-10 290.00 = incurred 240.00 + paid 0.00 + carried 50.00 + left 0.00",
-      "2026-10-17 430.00 = incurred 120.00 + paid 0.00 + carried 0.00 + left 310.00",
+      "2026-10-17 450.00 = incurred 120.00 + paid 0.00 + carried 0.00 + left 330.00",
       "2026-10-24 450.00 = incurred 0.00 + paid 0.00 + carried 0.00 + left 450.00",
       "2026-10-31 450.00 = incurred 0.00 + paid 0.00 + carried 0.00 + left 450.00",
       "2026-11-07 450.00 = incurred 0.00 + paid 0.00 + carried 0.00 + left 450.00",
@@ -221,7 +221,7 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
   it("the Amex summary: Platinum (archived debt) answers to the weekly hook now; Blue to its debt", async () => {
     const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
     expect(plat.scope.cards[0]!.payoffMode).toEqual({ mode: "in_full", source: "default", reason: "debt_not_active" });
-    expect(plat.planLink).toMatchObject({ kind: "weekly_hook", payoff: "430.00", payoffDate: "2026-10-17", basis: "stored_amount" });
+    expect(plat.planLink).toMatchObject({ kind: "weekly_hook", payoff: "450.00", payoffDate: "2026-10-17", basis: "stored_amount" });
     const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
     expect(blue.scope.cards[0]!.payoffMode).toEqual({ mode: "debt_plan", source: "default", reason: "debt_active" });
     expect(blue.planLink).toMatchObject({ kind: "debt", minimum: "143.05", status: "active" });
@@ -241,7 +241,7 @@ describe("B/C · (Stage 9) an allowance plan is NOT READ — under and over, dry
     ["under ($300)", "300"],
     ["over ($150)", "150"],
   ] as const) {
-    it(`${label}: the dry run and the real POST leave 10/17 at 430 (120 owed + 450 − 140) and every later Saturday at the stored 450`, async () => {
+    it(`${label}: the dry run and the real POST leave 10/17 at 450 (120 owed + 450 − 120 own) and every later Saturday at the stored 450`, async () => {
       const h = await household();
       const owner = h.ownerUserId;
       const body = { period: "weekly", amount, effectiveFrom: OBL_THIS_SUNDAY };
@@ -250,14 +250,14 @@ describe("B/C · (Stage 9) an allowance plan is NOT READ — under and over, dry
       expect(() => CreateAllowancePlanResponse.parse(dry.body)).not.toThrow();
       expect(await db.select().from(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId))).toEqual([]);
       expect(dry.body).toMatchObject({ dryRun: true });
-      // Before and after the plan the hook is the same: low point 1,961.95 on 10/20 both ways.
-      expect(dry.body.lowPoint).toEqual({ before: { amount: "1961.95", date: "2026-10-20" }, after: { amount: "1961.95", date: "2026-10-20" } });
+      // Before and after the plan the hook is the same: low point 1,941.95 on 10/20 both ways.
+      expect(dry.body.lowPoint).toEqual({ before: { amount: "1941.95", date: "2026-10-20" }, after: { amount: "1941.95", date: "2026-10-20" } });
 
       const post = await call("POST", "/allowance-plans", owner, body);
       expect(post.status).toBe(200);
       const sig = await signalOf(h);
       expect(events(sig)).toEqual(A_EVENTS_AFTER);
-      expect(curve(sig).low).toBe("1961.95 @ 2026-10-20");
+      expect(curve(sig).low).toBe("1941.95 @ 2026-10-20");
       // The pre-F1 model reads no plan either: every period is the flat stored 450 (2,825 − 900 − 450 − 143.05).
       const old = await legacy(() => signalOf(h));
       expect(events(old)).toEqual(A_EVENTS_BEFORE);
@@ -388,9 +388,9 @@ describe("Blue set to IN FULL by the owner (and billed weekly): its minimum leav
     expect(r("2026-10-03").cards.find((c) => c.mask === "1106")).toMatchObject({ mode: "in_full", amount: "60.00" });
     expect(r("2026-10-17").cards.find((c) => c.mask === "1106")).toMatchObject({ mode: "in_full", amount: "35.00" });
     // Owed: 10/3 130 + 60 = 190, paid 80 → 110 carried; 10/10 240 → 350 on 10/15.
-    // This week owed 155 (Gold 20 + Platinum 100 + Blue 35) + (450 − 140 spent in Groceries) 310 = 465
-    // (Stage 9: the reserve is the stored amount less the category's spend, not capped by what the cards owe).
-    expect(events(sig).slice(0, 2)).toEqual(["2026-10-15 Weekly Spend -350.00 (2026-10-10 overdue_assumed_unpaid)", "2026-10-17 Weekly Spend -465.00"]);
+    // This week own 155 (Gold 20 + Platinum 100 + Blue 35) + max(0, 450 − 155) = 155 + 295 = 450
+    // (Stage 9: the reserve is the stored amount less own; no category is read).
+    expect(events(sig).slice(0, 2)).toEqual(["2026-10-15 Weekly Spend -350.00 (2026-10-10 overdue_assumed_unpaid)", "2026-10-17 Weekly Spend -450.00"]);
     // The kill switch puts the pre-F1 model back whole: Blue is not billed by the hook, so its minimum stays.
     const old = await legacy(() => signalOf(h));
     expect(events(old).filter((e) => /minimum/.test(e))).toEqual(["2026-10-20 Amex Blue Cash minimum -143.05"]);
