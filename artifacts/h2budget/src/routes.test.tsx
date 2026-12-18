@@ -155,7 +155,7 @@ const GLOBAL_BAR = [
   ["Forecast", "/forecast"],
 ];
 
-// The tabs each lit button shows (More = Rules and Settings, no button lit).
+// The tabs each lit button shows. Under `···` (More, no button lit) the row names the open page only.
 const SECTION_TABS: Record<string, string[]> = {
   Overview: ["/home"],
   Banking: ["/banking", "/transactions"],
@@ -163,7 +163,6 @@ const SECTION_TABS: Record<string, string[]> = {
   Budget: ["/budget"],
   Debt: ["/debt"],
   Forecast: ["/forecast", "/bills"],
-  More: ["/mapping-rules", "/settings"],
   none: [],
 };
 
@@ -258,7 +257,7 @@ describe("every old route still works, and lands where it should", () => {
       expect(litItems).toEqual(lit === "none" || lit === "More" ? [] : [lit]);
       // The thin row: that section's tabs, the route's own one lit.
       const row = Array.from(document.querySelectorAll('[data-testid="section-nav"] [data-tabhref]'));
-      expect(row.map((n) => n.getAttribute("data-tabhref"))).toEqual(SECTION_TABS[lit] ?? []);
+      expect(row.map((n) => n.getAttribute("data-tabhref"))).toEqual(lit === "More" ? (tab ? [tab] : []) : (SECTION_TABS[lit] ?? []));
       const litTab = document.querySelector('[data-testid="section-nav"] [aria-current="page"]');
       expect(litTab?.getAttribute("data-tabhref") ?? null).toBe(tab);
       // The word "Home" is not a label anywhere in the chrome.
