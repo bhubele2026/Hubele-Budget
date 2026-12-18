@@ -19,7 +19,15 @@ import {
 import { whole } from "@/ui";
 
 /** "Jan 2028" → "Jan '28". */
-const shortLabel = (m: string) => m.replace(/ (\d{2})(\d{2})$/, " '$2");
+const shortLabel = (m: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(m)
+    ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(/ (\d{2})$/, " '$1")
+    : m.replace(/ (\d{2})(\d{2})$/, " '$2");
+/** A day key reads "Dec 10, 2027"; a month key stays as it is. */
+const longLabel = (m: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(m)
+    ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
+    : m;
 
 export default function PayoffLine({ data, height = 220 }: { data: Array<{ month: string; balance: number }>; height?: number }) {
   const n = data.length;
@@ -28,7 +36,7 @@ export default function PayoffLine({ data, height = 220 }: { data: Array<{ month
     .map((i) => data[i]!.month);
   const first = data[0]!;
   return (
-    <div style={{ width: "100%", height }} role="img" aria-label="Balance left on all debts, by month">
+    <div style={{ width: "100%", height }} role="img" aria-label="Balance left on all debts, over time">
       <ResponsiveContainer>
         <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
           <XAxis
@@ -44,7 +52,7 @@ export default function PayoffLine({ data, height = 220 }: { data: Array<{ month
           <YAxis hide domain={[0, "dataMax"]} />
           <Tooltip
             formatter={(v: number) => [whole(v), "Left"]}
-            labelFormatter={(l: string) => l}
+            labelFormatter={(l: string) => longLabel(l)}
             contentStyle={{ borderRadius: 10, border: "none", boxShadow: "0 4px 16px rgba(0,0,0,.12)" }}
           />
           <Area

@@ -289,7 +289,7 @@ export default function AvalanchePage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DebtPaidOffCard plan={plan} debtFreeDate={weeklyOn ? fri.debtFreeDate : null} />
+        <DebtPaidOffCard draftManualExtra={manualExtraDraft} />
         <PayThisFridayCard
           monthly={monthly}
           chips={

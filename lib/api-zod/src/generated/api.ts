@@ -3132,6 +3132,11 @@ export const GetAvalancheWeeklyResponse = zod.object({
               ),
           }),
         ),
+        owedAfter: zod
+          .number()
+          .describe(
+            "Everything still owed across all debts after that day's payment.",
+          ),
       }),
     )
     .describe("Every payment day from today (empty with the monthly cadence)."),
@@ -3153,6 +3158,9 @@ export const GetAvalancheWeeklyResponse = zod.object({
     .nullable()
     .describe("The last payment day priced from the forecast."),
   ranOutOfTime: zod.boolean(),
+  totalInterest: zod
+    .number()
+    .describe("The interest the plan accrues on due days"),
   lastPaid: zod
     .union([
       zod.object({
@@ -3300,6 +3308,11 @@ export const UndoAvalancheWeekPayResponse = zod.object({
                 ),
             }),
           ),
+          owedAfter: zod
+            .number()
+            .describe(
+              "Everything still owed across all debts after that day's payment.",
+            ),
         }),
       )
       .describe(
@@ -3323,6 +3336,9 @@ export const UndoAvalancheWeekPayResponse = zod.object({
       .nullable()
       .describe("The last payment day priced from the forecast."),
     ranOutOfTime: zod.boolean(),
+    totalInterest: zod
+      .number()
+      .describe("The interest the plan accrues on due days"),
     lastPaid: zod
       .union([
         zod.object({

@@ -2,18 +2,23 @@
 //
 // Percent (the spine's `debt.payoffPct`, never recomputed), what is left (the one
 // shared sum, `lib/debtBalance`), the debt-free month, and the payoff line.
-// Fed by the existing hooks through `usePayoffPlan`; the page that owns the
-// weekly plan may hand in the server's debt-free day (`debtFreeDate`), else the
-// plan's own simulated month is shown, as the page always did.
+// Takes everything from the hooks itself, so the Debt page and the Overview show
+// the identical card (no figure arrives as a prop).
+//   - A WEEKLY household: the line, the debt-free chip, "Interest left" all come
+//     from the weekly plan (`GET /avalanche/weekly`: each week's `owedAfter`,
+//     `debtFreeDate`, `totalInterest`) - the same source as the Gone column.
+//   - A MONTHLY household: the shared monthly simulation, as the page always ran.
 //
-// Landing-safe: only core hooks and the (small) shared simulator. The chart is a
-// separate lazy chunk behind `Suspense`, so recharts never reaches a landing chunk.
+// ⚠️ LAZY ONLY. It reads the weekly plan from `@workspace/api-client-react/features`,
+// which must never ride on the landing chunk: the Overview loads this file with
+// `React.lazy`, as it does `PayThisFridayRow`. The chart is a further lazy chunk.
 
 import { lazy, Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtMonth } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, Label, whole } from "@/ui";
-import { usePayoffPlan, type PayoffPlan } from "./usePayoffPlan";
+import { useGetAvalancheWeekly } from "@workspace/api-client-react/features";
+import { usePayoffPlan } from "./usePayoffPlan";
 
 const PayoffLine = lazy(() => import("./PayoffLine"));
 
@@ -27,22 +32,45 @@ export function monthOfIso(iso: string): string {
     : d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+const MIN = 60_000;
+
+/** Today as a household day (YYYY-MM-DD, local). */
+function todayIso(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
 export function DebtPaidOffCard({
-  plan: given,
-  debtFreeDate,
+  draftManualExtra,
   className,
 }: {
-  /** The page's own plan (so it is read once); omitted, the card reads it. */
-  plan?: PayoffPlan;
-  /** The server's debt-free day (`/avalanche/weekly`), when the caller has it. */
-  debtFreeDate?: string | null;
+  /** The Debt page's slider draft (monthly households preview it live); omitted elsewhere. */
+  draftManualExtra?: number | null;
   className?: string;
 }) {
-  const own = usePayoffPlan();
-  const p = given ?? own;
+  const p = usePayoffPlan(draftManualExtra);
+  const weeklyOn = p.settings?.extraCadence === "weekly";
+  const q = useGetAvalancheWeekly({ query: { enabled: weeklyOn, staleTime: 5 * MIN, gcTime: 30 * MIN } as never });
+  const wk = weeklyOn ? q.data : undefined;
+  const waiting = weeklyOn && !wk;
   const open = p.activeDebts.filter((d) => d.balance > PAID_OFF_EPSILON).length;
-  const free = debtFreeDate ? monthOfIso(debtFreeDate) : p.sim.ranOutOfTime ? null : p.sim.debtFreeDate ? fmtMonth(p.sim.debtFreeDate) : null;
-  const interest = p.sim.ranOutOfTime ? null : p.sim.totalInterestPaid;
+
+  // The weekly plan's own dates, interest and line; else the monthly simulation.
+  let free: string | null;
+  let interest: number | null;
+  let line: Array<{ month: string; balance: number }>;
+  if (weeklyOn) {
+    const done = !!wk && !wk.ranOutOfTime && !!wk.debtFreeDate;
+    free = done ? monthOfIso(wk!.debtFreeDate!) : null;
+    interest = done ? wk!.totalInterest : null;
+    line = wk ? weeklyLine(wk, p.totalBalance, p.debts != null) : [];
+  } else {
+    free = p.sim.ranOutOfTime ? null : p.sim.debtFreeDate ? fmtMonth(p.sim.debtFreeDate) : null;
+    interest = p.sim.ranOutOfTime ? null : p.sim.totalInterestPaid;
+    line = p.lineData;
+  }
   const pct = p.payoffPct;
 
   return (
@@ -59,17 +87,42 @@ export function DebtPaidOffCard({
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Chip data-testid="avalanche-debt-free-hint">{free ? `Debt-free ${free}` : "No payoff date"}</Chip>
+        {waiting ? null : <Chip data-testid="avalanche-debt-free-hint">{free ? `Debt-free ${free}` : "No payoff date"}</Chip>}
         <Chip>{open} {open === 1 ? "debt" : "debts"}</Chip>
-        {interest != null ? <Chip>Interest left {whole(interest)}</Chip> : null}
+        {interest != null ? <Chip data-testid="avalanche-interest-left">Interest left {whole(interest)}</Chip> : null}
       </div>
       <div className="mt-5">
-        {p.lineData.length > 1 ? (
+        {waiting ? (
+          <Skeleton className="h-[220px] w-full" />
+        ) : line.length > 1 ? (
           <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
-            <PayoffLine data={p.lineData} />
+            <PayoffLine data={line} />
           </Suspense>
         ) : null}
       </div>
     </Card>
   );
+}
+
+/**
+ * The weekly line: today's total owed, then what is still owed after each payment
+ * day, ending on the debt-free day at 0. A plan that runs out of time stops where
+ * the plan stops (no end point, no claim).
+ */
+export function weeklyLine(
+  wk: { weeks: Array<{ date: string; owedAfter: number }>; debtFreeDate: string | null; ranOutOfTime: boolean },
+  totalOwed: number,
+  haveDebts: boolean,
+): Array<{ month: string; balance: number }> {
+  if (!haveDebts || wk.weeks.length === 0) return [];
+  const today = todayIso();
+  const pts: Array<{ month: string; balance: number }> = [{ month: today, balance: Math.round(totalOwed) }];
+  for (const w of wk.weeks) if (w.date > today) pts.push({ month: w.date, balance: Math.round(w.owedAfter) });
+  const end = !wk.ranOutOfTime ? wk.debtFreeDate : null;
+  if (end) {
+    const last = pts[pts.length - 1]!;
+    if (last.month === end) last.balance = 0;
+    else if (end > last.month) pts.push({ month: end, balance: 0 });
+  }
+  return pts;
 }

@@ -8274,7 +8274,7 @@ components:
           description: What its freed minimum adds to the weekly target pace (minimum × 12 ÷ 52).
     AvalancheWeeklyWeek:
       type: object
-      required: [date, planned, room, due, paid, basis, answered, nextTarget, targets, paidOff]
+      required: [date, planned, room, due, paid, basis, answered, nextTarget, targets, paidOff, owedAfter]
       properties:
         date: { type: string }
         planned: { type: number, description: The target pace for the week (target × 12 ÷ 52 plus freed minimums). }
@@ -8298,10 +8298,11 @@ components:
         paidOff:
           type: array
           items: { $ref: "#/components/schemas/AvalancheWeeklyPayoff" }
+        owedAfter: { type: number, description: Everything still owed across all debts after that day's payment. }
     AvalancheWeeklyPlan:
       type: object
       required:
-        [cadence, weekday, monthlyTarget, targetWeekly, cashBuffer, weeks, payoffs, debtFreeDate, curveThrough, ranOutOfTime, lastPaid]
+        [cadence, weekday, monthlyTarget, targetWeekly, cashBuffer, weeks, payoffs, debtFreeDate, curveThrough, ranOutOfTime, totalInterest, lastPaid]
       properties:
         cadence: { type: string, enum: [monthly, weekly] }
         weekday: { type: integer }
@@ -8320,6 +8321,7 @@ components:
           type: ["string", "null"]
           description: The last payment day priced from the forecast.
         ranOutOfTime: { type: boolean }
+        totalInterest: { type: number, description: The interest the plan accrues on due days, from today to the end of the plan (0 with the monthly cadence). }
         lastPaid:
           description: The household's latest "We paid it" not undone; null when there is none.
           oneOf:
