@@ -86,8 +86,7 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { GetBankingReviewResponse, GetPeriodBreakdownResponse, GetReviewProposalsResponse } from "@workspace/api-zod";
-import moneyRouter from "../routes/money";
+import { GetBankingReviewResponse, GetReviewProposalsResponse } from "@workspace/api-zod";
 import spineRouter from "../routes/spine";
 import bankingRouter from "../routes/banking";
 import reviewProposalsRouter from "../routes/reviewProposals";
@@ -108,7 +107,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(spineRouter);
 app.use(bankingRouter);
 app.use(reviewProposalsRouter);

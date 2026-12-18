@@ -92,7 +92,6 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import moneyRouter from "../routes/money";
 import bankingRouter from "../routes/banking";
 import budgetRouter from "../routes/budget";
 import spineRouter from "../routes/spine";
@@ -112,7 +111,7 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-for (const r of [moneyRouter, bankingRouter, budgetRouter, spineRouter, amexRouter, reviewProposalsRouter, transactionsRouter]) app.use(r);
+for (const r of [bankingRouter, budgetRouter, spineRouter, amexRouter, reviewProposalsRouter, transactionsRouter]) app.use(r);
 
 let server: Server;
 let baseUrl: string;

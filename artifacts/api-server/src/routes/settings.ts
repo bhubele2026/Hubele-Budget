@@ -152,15 +152,9 @@ router.put("/settings", requireAuth, async (req, res): Promise<void> => {
   }
   const ownerUserId = req.householdOwnerId!;
   await loadOrCreate(ownerUserId, req.householdId!);
-  // ⭐ (Stage 12) The weekly / monthly / unplanned allowance amounts are retired: a body that still
-  // names one is accepted and the amount is dropped here, before the write.
-  const {
-    preferences,
-    weeklyAllowanceAmount: _weekly,
-    monthlyAllowanceAmount: _monthly,
-    unplannedAllowanceAmount: _unplanned,
-    ...rest
-  } = parsed.data;
+  // ⭐ (Stage 12) The weekly / monthly / unplanned allowance amounts are retired. The body schema no
+  // longer lists them, so a request that still names one parses with the name dropped: no write, no error.
+  const { preferences, ...rest } = parsed.data;
   const row = await db.transaction(async (tx) => {
     // A body without `preferences` leaves the column alone, as before.
     let preferencesSet: { preferences?: Record<string, unknown> | null } = {};

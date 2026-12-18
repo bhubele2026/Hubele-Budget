@@ -25,6 +25,7 @@
 //   the cap's pool    before 120.00             after 90.00  (cap 300 → 210.00 left)
 //   Groceries         before 80.00              after 50.00
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -67,7 +68,6 @@ import {
   transactionsTable,
 } from "@workspace/db";
 import { spendRowOf, spendNetCents } from "@workspace/avalanche-core";
-import moneyRouter from "../routes/money";
 import reportsRouter from "../routes/reports";
 import spineRouter from "../routes/spine";
 import { loadMovementWindow } from "../lib/moneyContext";
@@ -87,9 +87,9 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(reportsRouter);
 app.use(spineRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;

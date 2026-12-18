@@ -61,7 +61,6 @@ import {
 import { GetBankingReviewResponse } from "@workspace/api-zod";
 import bankingRouter from "../routes/banking";
 import forecastRouter from "../routes/forecast";
-import moneyRouter from "../routes/money";
 import { computeCashSignalDetailed } from "../lib/cashSignal";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
@@ -78,7 +77,7 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-for (const r of [bankingRouter, forecastRouter, moneyRouter]) app.use(r);
+for (const r of [bankingRouter, forecastRouter]) app.use(r);
 
 let server: Server;
 let baseUrl = "";

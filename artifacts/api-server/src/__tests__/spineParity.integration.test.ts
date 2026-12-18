@@ -14,6 +14,7 @@
 // is to change the shared function BOTH callers use — never to loosen an
 // assertion here.
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -72,7 +73,6 @@ import dashboardRouter from "../routes/dashboard";
 // `/forecast/bank-balance-explain` owns the bank freshness fields the spine carries.
 import bankBalanceExplainRouter from "../routes/bankBalanceExplain";
 // (PR-B1) `/money/position` owns the spine's `position`.
-import moneyRouter from "../routes/money";
 // (PR-D) `/debt-plan` owns `debt.nextMilestone` and `debt.paidDownMtd`
 // (V5: and `debt.confirmedPaymentsMtd` / `debt.newChargesMtd`).
 import debtPlanRouter from "../routes/debtPlan";
@@ -99,12 +99,12 @@ app.use((req: { log?: unknown }, _res, next) => {
 });
 app.use(spineRouter);
 app.use(forecastRouter);
+app.use(positionRoute);
 app.use(billsRouter);
 app.use(reportsRouter);
 app.use(debtsRouter);
 app.use(dashboardRouter);
 app.use(bankBalanceExplainRouter);
-app.use(moneyRouter);
 app.use(debtPlanRouter);
 app.use(budgetRouter);
 app.use(bankingRouter);

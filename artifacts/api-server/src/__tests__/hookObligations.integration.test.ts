@@ -37,7 +37,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import { db, settingsTable, transactionsTable } from "@workspace/db";
 import { GetForecastCashSignalResponse } from "@workspace/api-zod";
-import moneyRouter from "../routes/money";
 import forecastRouter from "../routes/forecast";
 import amexRouter from "../routes/amex";
 import { computeCashSignalDetailed, type CashSignal } from "../lib/cashSignal";
@@ -58,7 +57,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(forecastRouter);
 app.use(amexRouter);
 let server: Server;
@@ -219,10 +217,10 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
   });
 
   it("the Amex summary: Platinum (archived debt) answers to the weekly hook now; Blue to its debt", async () => {
-    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(plat.scope.cards[0]!.payoffMode).toEqual({ mode: "in_full", source: "default", reason: "debt_not_active" });
     expect(plat.planLink).toMatchObject({ kind: "weekly_hook", payoff: "450.00", payoffDate: "2026-10-17", basis: "stored_amount" });
-    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(blue.scope.cards[0]!.payoffMode).toEqual({ mode: "debt_plan", source: "default", reason: "debt_active" });
     expect(blue.planLink).toMatchObject({ kind: "debt", minimum: "143.05", status: "active" });
   });

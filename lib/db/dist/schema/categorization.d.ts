@@ -5,9 +5,14 @@
 export interface DecisionRowFlags {
     isTransfer: boolean;
     isTransferUserOverridden: boolean;
-    weeklyAllowance: boolean;
-    monthlyAllowance: boolean;
-    unplannedAllowance: boolean;
+    /**
+     * Legacy (Stage 9, category only): the retired Weekly / Monthly / Unplanned tags
+     * an older snapshot kept. Nothing reads or writes them any more; they stay in the
+     * stored JSON of old decisions and are ignored.
+     */
+    weeklyAllowance?: boolean;
+    monthlyAllowance?: boolean;
+    unplannedAllowance?: boolean;
 }
 /**
  * One row per categorization decision: what the engine (or a person) decided

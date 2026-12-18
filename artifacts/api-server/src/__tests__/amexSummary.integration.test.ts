@@ -67,7 +67,6 @@ import {
 import { creditAmount, spendAmount } from "@workspace/avalanche-core";
 import { GetAmexSummaryResponse } from "@workspace/api-zod";
 import amexRouter from "../routes/amex";
-import moneyRouter from "../routes/money";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import { buildSpendingFacts } from "../lib/spendingFacts";
@@ -91,7 +90,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   next();
 });
 app.use(amexRouter);
-app.use(moneyRouter);
 
 let server: Server;
 let baseUrl = "";
@@ -366,7 +364,7 @@ describe("S5 · GET /amex/summary — one card's week", () => {
   });
 
   it("a payment is a payment only, a refund a refund only; pending→posted once; a split parent once, on its card", async () => {
-    const [plat, gold] = await Promise.all([summary(ext.plat!, S5_WEEK.from, S5_WEEK.to, "&rowsPerGroup=50"), summary(ext.gold!, S5_WEEK.from, S5_WEEK.to, "&rowsPerGroup=50")]);
+    const [plat, gold] = await Promise.all([summary(ext.plat!, S5_WEEK.from, S5_WEEK.to, ""), summary(ext.gold!, S5_WEEK.from, S5_WEEK.to, "")]);
     // The fixture means what it says: the posted Shell row replaced the pending one.
     expect((await loadSupersededPendingIds(HH[OWNER]!.householdId)).has(ids.shellPending!)).toBe(true);
     // The payment (200) is not in purchases or refunds; the refund (15) is not in payments.
@@ -524,8 +522,6 @@ describe("S5 · bounds and refusals", () => {
     await refuse(`accountId=all&from=2026-02-30&to=2026-10-10`, 400, "invalid_date");
     await refuse(`accountId=all&from=2026-01-01&to=2026-04-30`, 400, "before_tracking_start");
     await refuse(`accountId=all&from=2025-05-01&to=2026-10-10`, 400, "range_too_long");
-    await refuse(`accountId=all&from=${S5_WEEK.from}&to=${S5_WEEK.to}&rowsPerGroup=1e1`, 400, "invalid_rows_per_group");
-    await refuse(`accountId=all&from=${S5_WEEK.from}&to=${S5_WEEK.to}&rowsPerGroup=51`, 400, "invalid_query");
     await refuse(`from=${S5_WEEK.from}&to=${S5_WEEK.to}`, 400, "invalid_query");
   });
 });

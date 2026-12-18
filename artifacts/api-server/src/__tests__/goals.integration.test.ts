@@ -16,6 +16,7 @@
 //
 // Household B — another owner with a savings account of its own.
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -62,7 +63,6 @@ import {
   plaidItemsTable,
   recurringItemsTable,
 } from "@workspace/db";
-import moneyRouter from "../routes/money";
 import goalsRouter from "../routes/goals";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { reservesHeld } from "../lib/goals";
@@ -80,8 +80,8 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(goalsRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;

@@ -150,7 +150,7 @@ describe("the windowed pending pairs, for the readers that switched to them", ()
     ];
     for (const [from, to] of periods) {
       for (const accountId of ["all", rich.accounts.platinum, rich.accounts.gold, rich.accounts.blue]) {
-        const q = { accountId, from, to, rowsPerGroup: 50 };
+        const q = { accountId, from, to };
         const { windowed, whole } = await both(() => buildAmexSummary(rich.householdId, OWNER, q));
         expect(windowed, `${accountId} ${from}..${to}`).toEqual(whole);
       }

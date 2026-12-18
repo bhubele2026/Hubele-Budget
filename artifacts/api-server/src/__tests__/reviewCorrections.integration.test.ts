@@ -74,7 +74,6 @@ import {
   ListAppliedReviewProposalsResponse,
   UndoAppliedReviewProposalResponse,
 } from "@workspace/api-zod";
-import moneyRouter from "../routes/money";
 import bankingRouter from "../routes/banking";
 import budgetRouter from "../routes/budget";
 import reviewProposalsRouter from "../routes/reviewProposals";
@@ -97,7 +96,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(bankingRouter);
 app.use(budgetRouter);
 app.use(reviewProposalsRouter);

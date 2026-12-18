@@ -99,11 +99,8 @@ describe.skipIf(process.env.LEDGER_TIMING !== "1")("P2 timing harness", () => {
 
       const PAGE: Array<[string, string]> = [
         ["spine", "/spine"],
-        ["position", "/money/position"],
         ["cash-signal 90", "/forecast/cash-signal?horizonDays=90"],
         ["amex summary all", `/amex/summary?accountId=all&from=${RICH_WEEK.from}&to=${RICH_WEEK.to}`],
-        ["breakdown week", `/money/period-breakdown?period=week&start=${RICH_WEEK.from}&rowsPerGroup=50`],
-        ["breakdown month", `/money/period-breakdown?period=month&start=${RICH_MONTH.from}&rowsPerGroup=50`],
         ["banking review", `/banking/review?from=${RICH_MONTH.from}&to=${RICH_TODAY}&rowsPerBucket=1`],
         ["categorization review", "/categorization/review?limit=20"],
       ];

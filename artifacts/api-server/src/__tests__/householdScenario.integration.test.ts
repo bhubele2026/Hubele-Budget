@@ -20,6 +20,7 @@
 // that PR's definition of done. Never loosen an expectation to go green — if a
 // rule legitimately changes, the document and the fixture change with it.
 
+import positionRoute from "./_fixtures/positionRoute";
 import {
   describe,
   it,
@@ -70,7 +71,6 @@ import { classifyRefund, onCardAccount } from "@workspace/avalanche-core";
 import { loadCardAccountIds } from "../lib/cardAccounts";
 import spineRouter from "../routes/spine";
 import forecastRouter from "../routes/forecast";
-import moneyRouter from "../routes/money";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import {
@@ -90,7 +90,7 @@ app.use((req: { log?: unknown }, _res, next) => {
 });
 app.use(spineRouter);
 app.use(forecastRouter);
-app.use(moneyRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;

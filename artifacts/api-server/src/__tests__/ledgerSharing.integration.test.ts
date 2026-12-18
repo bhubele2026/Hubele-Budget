@@ -73,11 +73,8 @@ async function get(path: string): Promise<unknown> {
 /** The dashboard's first eight requests. */
 const PAGE_LOAD = (): Array<[string, string]> => [
   ["spine", "/spine"],
-  ["position", "/money/position"],
   ["cashSignal90", "/forecast/cash-signal?horizonDays=90"],
   ["amexSummaryAll", `/amex/summary?accountId=all&from=${RICH_WEEK.from}&to=${RICH_WEEK.to}`],
-  ["breakdownWeek", `/money/period-breakdown?period=week&start=${RICH_WEEK.from}&rowsPerGroup=50`],
-  ["breakdownMonth", `/money/period-breakdown?period=month&start=${RICH_MONTH.from}&rowsPerGroup=50`],
   ["bankingReview", `/banking/review?from=${RICH_MONTH.from}&to=${RICH_TODAY}&rowsPerBucket=1`],
   ["categorizationReview", "/categorization/review?limit=20"],
 ];

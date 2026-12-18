@@ -31,6 +31,7 @@
 // Household B — another owner and a member of B, with nothing set up: no bank,
 // no plan, no rows.
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -75,7 +76,6 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import moneyRouter from "../routes/money";
 import forecastRouter from "../routes/forecast";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
@@ -88,8 +88,8 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(forecastRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;

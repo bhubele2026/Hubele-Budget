@@ -267,7 +267,7 @@ describe("⭐ F6 round 2/3 · the live card row: the cap applies; expired holds 
 
     // The card page reads them out the same way: the card summary (9/20 – 10/3
     // purchases: 70 + 140 + 200; base + 150 + 250).
-    const summary = () => buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: "2026-09-20", to: "2026-10-03", rowsPerGroup: 5 });
+    const summary = () => buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: "2026-09-20", to: "2026-10-03" });
     expect((await summary()).purchases).toMatchObject({ amount: "410.00", count: 3 });
     vi.stubEnv("EXPIRED_HOLDS_RULE", "off");
     try {
