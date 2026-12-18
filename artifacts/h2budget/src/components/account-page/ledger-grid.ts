@@ -69,3 +69,7 @@ export function amexLedgerGrid(mode: AmexRowMode, showCard: boolean): string {
  */
 export const LEDGER_GRID_REGISTER =
   "@6xl:grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_15rem_7.5rem_6.5rem_3rem]";
+
+/** (Stage 3) A card in the Register: the same, without the running-balance column (the app keeps none for a card). */
+export const LEDGER_GRID_REGISTER_CARD =
+  "@6xl:grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_15rem_7.5rem_3rem]";

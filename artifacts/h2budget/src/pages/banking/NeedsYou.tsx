@@ -474,7 +474,7 @@ export function NeedsYou({
   const picker = (item: NeedsYouItem) => {
     const v = valueOf(item);
     const sureDot = sureNow(item);
-    const unsure = !sureDot && picked[item.id] === undefined;
+    const unsure = v === "";
     const onChange = (next: string) => setPicked((m) => ({ ...m, [item.id]: next }));
     const label = item.kind === "match" ? "Planned item" : "Category";
     const candidates = item.kind === "match" ? matchCandidates(planned, item.amount).filter((p) => p.key !== item.suggestion?.planOccurrenceId) : [];
@@ -612,9 +612,7 @@ export function NeedsYou({
               ) : null}
             </div>
           ) : null}
-          <div className="border-t border-brand-line">
-            <ProposedFixes />
-          </div>
+          <ProposedFixes compact />
         </section>
       </Card>
 

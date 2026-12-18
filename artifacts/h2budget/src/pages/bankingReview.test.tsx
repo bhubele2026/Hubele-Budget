@@ -392,36 +392,35 @@ describe("(F4) Proposed fixes", () => {
     ],
   });
 
-  it("is asked on load, so the summary says how many wait and for what scope; it never opens by itself", () => {
+  it("is asked on load; with fixes each is one FIX row (what, amount, Preview, Apply), and nothing opens by itself", () => {
     h.proposals = proposals();
     mount();
     expect(h.proposalCalls).toBeGreaterThan(0);
-    expect(text("br-fixes-count")).toBe("2");
-    expect(text("br-fixes-title")).toBe("2 proposed fixes");
-    expect(text("br-fixes-scope")).toBe("All accounts · last 120 days");
-    expect((screen.getByTestId("br-fixes") as HTMLDetailsElement).open).toBe(false);
-    expect(screen.queryAllByTestId("br-fix")).toHaveLength(0);
+    expect(screen.getAllByTestId("br-fix")).toHaveLength(2);
+    expect(screen.getAllByTestId("br-fix-total").map((e) => e.textContent)).toEqual(["$3,451.20", "$2,391.40"]);
+    expect(screen.getAllByTestId("br-fix-preview")).toHaveLength(2);
+    expect(screen.getAllByTestId("br-fix-apply")).toHaveLength(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("while the count is on its way the summary keeps its two lines (nothing below moves), and shows no count", () => {
+  it("while the count is on its way nothing is drawn and nothing moves", () => {
     h.proposals = undefined as never;
     mount();
-    expect(screen.getByTestId("br-fixes-scope")).toBeTruthy();
+    expect(screen.queryByTestId("br-fixes")).toBeNull();
     expect(screen.queryByTestId("br-fixes-count")).toBeNull();
   });
 
-  it("with nothing proposed it stays closed", () => {
+  it("with nothing proposed it shows nothing at all (no empty line)", () => {
     h.proposals = { window: { from: "a", to: "b", days: 120 }, count: 0, truncated: false, items: [] };
     mount();
-    expect(text("br-fixes-count")).toBe("0");
-    expect((screen.getByTestId("br-fixes") as HTMLDetailsElement).open).toBe(false);
+    expect(screen.queryByTestId("br-fixes")).toBeNull();
+    expect(screen.queryByTestId("br-fix")).toBeNull();
   });
 
-  it("a member is told who applies, and nothing is asked of the server (it answers a member 403)", () => {
+  it("a member sees no fixes, and nothing is asked of the server (it answers a member 403)", () => {
     h.owner = false;
     h.proposals = proposals();
-    mount("/banking?fixes=1");
-    expect(text("br-fixes-member")).toBe("The household owner applies fixes.");
+    mount("/banking");
     expect(screen.queryByTestId("br-fixes")).toBeNull();
     expect(screen.queryByTestId("br-fix")).toBeNull();
     expect(h.proposalCalls).toBe(0);
@@ -442,6 +441,29 @@ describe("(Q4) Banking: no other account's review under this account's name", ()
 });
 
 describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
+  it("the Period select writes the range to the address (This month, Last month, This week)", () => {
+    mount();
+    const sel = screen.getByTestId("br-period") as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.textContent)).toEqual(expect.arrayContaining(["This week", "This month", "Last month"]));
+    fireEvent.change(sel, { target: { value: "last" } });
+    expect(window.location.search).toMatch(/from=\d{4}-\d\d-01/);
+    expect(window.location.search).toMatch(/to=/);
+  });
+
+  it("the Bank figure, the H2 figure and the tie chip each open the 'why' detail in place", () => {
+    h.review = review({ balanceCheck: check({ status: "matches", checkedAt: "2026-10-14T15:00:00.000Z" }) });
+    for (const id of ["br-why-bank", "br-why-h2", "br-why-chip"]) {
+      cleanup();
+      mount();
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+  });
+
+  it("no tag words (Weekly / Monthly / Unplanned / Reimbursable) are drawn on Reconcile", () => {
+    mount();
+    expect(document.body.textContent).not.toMatch(/Weekly|Monthly|Reimbursable|In Review/);
+  });
+
   it("Bank and H2 are two figures with = between them when the check matches; In and Out are the range's", () => {
     h.review = review({ balanceCheck: check({ status: "matches", checkedAt: "2026-10-14T15:00:00.000Z" }) });
     mount();

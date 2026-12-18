@@ -26,6 +26,7 @@ export function LedgerColumns({
   bucketsLabel = "Buckets",
   dateLabel,
   balanceLabel,
+  caps = false,
 }: {
   /** Chase and Amex both stack a running balance under the amount. */
   amountLabel?: string;
@@ -39,10 +40,11 @@ export function LedgerColumns({
   dateLabel?: string;
   /** (Stage 3) The Register's running-balance column, right after the amount. */
   balanceLabel?: string;
+  /** (Stage 3) The Register's heads: the shared `th` voice, small capitals. */
+  caps?: boolean;
 }) {
   // (2026-11-12) Restrained heads: 12 px medium grey, sentence case, no fill — the `th` voice in ui.tsx.
-  const th =
-    "text-micro font-medium text-neutral-500";
+  const th = caps ? "text-micro font-semibold uppercase tracking-label text-secondary-ink" : "text-micro font-medium text-neutral-500";
   return (
     <div
       className={cn(

@@ -32,6 +32,8 @@ import { RowDateControls } from "@/components/row-date-controls";
 import { AccountTransactionRow, type AccountTransactionRowProps } from "@/components/account-page/transaction-row";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { RegisterFrame, RegisterGroup } from "@/pages/banking/RegisterFrame";
+import { RegisterToolbar } from "@/pages/banking/RegisterToolbar";
+import { shiftedRange } from "@/lib/registerRange";
 import { dayWords } from "@/pages/banking/words";
 import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
 import { AccountPageSkeleton } from "@/components/account-page/account-page-skeleton";
@@ -112,6 +114,7 @@ import {
   LEDGER_GRID_REGISTER,
   usePaneHeight,
   MonthNavigator,
+  shiftMonth,
   monthKeyOf,
   monthKeyFromISO,
   compareMonth,
@@ -526,6 +529,8 @@ export default function TransactionsPage({
   const [rangeMode, setRangeMode] = useUrlState<RangeMode>("mode", modeParam, () =>
     monthPinnedFromUrlRef.current ? "mo" : "wk",
   );
+  // (Stage 3) How many whole weeks / years back the Register's window is (the month keeps its own navigator state).
+  const [shift, setShift] = useState(0);
   const [householdOpen, setHouseholdOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   // (Stage 3) The Register's search: the ledger's own `search` (description or category), after a short pause.
@@ -581,8 +586,8 @@ export default function TransactionsPage({
               `${selectedMonth.year}-${String(selectedMonth.month + 1).padStart(2, "0")}-01T12:00:00Z`,
             ),
           )
-        : rangeForMode(rangeMode),
-    [rangeMode, selectedMonth],
+        : shiftedRange(rangeMode, shift),
+    [rangeMode, selectedMonth, shift],
   );
   // The household's today (Chicago): the day the ledger splits the range at.
   const ledgerToday = householdToday();
@@ -2754,14 +2759,25 @@ export default function TransactionsPage({
   const Group = (reg ? RegisterGroup : DayGroup) as typeof DayGroup;
   const needsYouCount = awaitingMatchCount;
   const regColumns = (
-    <LedgerColumns gridClass={LEDGER_GRID_REGISTER} cardLabel={null} bucketsLabel={null} dateLabel="Date" amountLabel="Amount" balanceLabel="Balance" />
+    <LedgerColumns gridClass={LEDGER_GRID_REGISTER} cardLabel={null} bucketsLabel={null} dateLabel="Date" amountLabel="Amount" balanceLabel="Balance" caps />
   );
   const regRow = (tx: LedgerRow, pending: boolean): Partial<AccountTransactionRowProps> => {
     if (!reg) return {};
     const inForecast = isInForecastRow(tx);
     const canSend = !inForecast && canSendToForecast(tx) && !!tx.categoryId;
+    // What the old "×" on the status chip did, now in `⋯`: a future row leaves the forecast; a posted row still waiting
+    // for a match is marked "not a planned payment". A matched or partly paid row offers neither.
+    const resolved = resolutionByTxnId.get(tx.id);
+    const removal =
+      !inForecast || resolved?.status === "partial" || resolved?.status === "matched" || resolved?.status === "ignored_unforecasted" || resolved?.status === "unplanned"
+        ? null
+        : !isPostedCheckingRow(tx)
+          ? { label: "Remove from forecast", onClick: () => handleToggleForecast(tx) }
+          : { label: "Not a planned payment", onClick: () => handleNotPlanned(tx) };
     return {
-      gridClass: LEDGER_GRID_REGISTER,
+      gridClass: `${LEDGER_GRID_REGISTER} min-h-12 border-t border-brand-line`,
+      metaNode: null,
+      nameRenames: true,
       showCard: false,
       bucketsNode: null,
       hideRename: false,
@@ -2783,6 +2799,11 @@ export default function TransactionsPage({
           {canSend ? (
             <DropdownMenuItem data-testid={`button-send-forecast-${tx.id}`} onSelect={() => handleToggleForecast(tx)}>
               Send to forecast
+            </DropdownMenuItem>
+          ) : null}
+          {removal ? (
+            <DropdownMenuItem data-testid={`button-remove-forecast-${tx.id}`} onSelect={removal.onClick}>
+              {removal.label}
             </DropdownMenuItem>
           ) : null}
           {!pending ? (
@@ -2813,47 +2834,34 @@ export default function TransactionsPage({
     });
     clearSelection();
   };
+  const stepRange = (dir: -1 | 1) => {
+    if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
+    else setShift((n) => Math.min(0, n + dir));
+  };
+  const nowMonth = { year: Number(ledgerToday.slice(0, 4)), month: Number(ledgerToday.slice(5, 7)) - 1 };
   const registerToolbar = reg ? (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="register-toolbar">
-      <ChoiceChips
-        ariaLabel="Time range"
-        value={rangeMode}
-        onChange={setRangeMode}
-        options={[
-          { value: "wk", label: "Week" },
-          { value: "mo", label: "Month" },
-          { value: "yr", label: "Year" },
-        ]}
-      />
-      {rangeMode === "mo" ? (
-        <MonthNavigator value={selectedMonth} onChange={setSelectedMonth} />
-      ) : (
-        <span className="fig text-label font-medium text-foreground" data-testid="register-range">{range.label}</span>
-      )}
-      <input
-        type="search"
-        value={searchText}
-        onChange={(e) => setSearchText(e.target.value)}
-        placeholder="Search"
-        aria-label="Search"
-        className={cn(input, "h-9 w-full max-w-[17rem] py-1")}
-        data-testid="register-search"
-      />
-      <div className="ml-auto flex flex-wrap items-center gap-3">
-        {needsYouCount != null && needsYouCount > 0 ? (
-          <Link href="/banking#needs-you" className="press" data-testid="register-needs-you">
-            <Chip tone="bad">{needsYouCount} need you</Chip>
-          </Link>
-        ) : null}
-        <span className="fig text-micro text-secondary-ink" data-testid="register-rows">{matchingCount == null ? "" : `${matchingCount} rows`}</span>
-        <Button variant="ghost" size="sm" onClick={selectPage} disabled={pageIds.length === 0} data-testid="chase-select-page">
-          Select page
-        </Button>
-        <button type="button" className={cn(btnSm, "px-4 py-2 text-label")} onClick={handleOpenNew} data-testid="button-add-transaction">
-          Add
-        </button>
-      </div>
-    </div>
+    <RegisterToolbar
+      mode={rangeMode}
+      onMode={(m) => {
+        setRangeMode(m);
+        setShift(0);
+      }}
+      label={range.label}
+      onPrev={() => stepRange(-1)}
+      onNext={() => stepRange(1)}
+      nextDisabled={rangeMode === "mo" ? selectedMonth.year * 12 + selectedMonth.month >= nowMonth.year * 12 + nowMonth.month : shift >= 0}
+      search={searchText}
+      onSearch={setSearchText}
+      needsYou={needsYouCount}
+      rows={matchingCount == null ? "" : `${matchingCount} ${matchingCount === 1 ? "row" : "rows"}`}
+    >
+      <Button variant="ghost" size="sm" onClick={selectPage} disabled={pageIds.length === 0} data-testid="chase-select-page">
+        Select page
+      </Button>
+      <button type="button" className={cn(btnSm, "px-4 py-2 text-label")} onClick={handleOpenNew} data-testid="button-add-transaction">
+        Add
+      </button>
+    </RegisterToolbar>
   ) : null;
 
   return (

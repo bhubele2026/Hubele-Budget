@@ -10,7 +10,7 @@ export type {
 } from "./balance-trend-chart";
 export { DayGroup, formatDayHeader } from "./day-group";
 export { LedgerColumns } from "./ledger-columns";
-export { LEDGER_GRID, LEDGER_GRID_WIDE_ACTIONS, LEDGER_GRID_REGISTER } from "./ledger-grid";
+export { LEDGER_GRID, LEDGER_GRID_WIDE_ACTIONS, LEDGER_GRID_REGISTER, LEDGER_GRID_REGISTER_CARD } from "./ledger-grid";
 export { LedgerPanel, usePaneHeight } from "./ledger-panel";
 export {
   MonthNavigator,

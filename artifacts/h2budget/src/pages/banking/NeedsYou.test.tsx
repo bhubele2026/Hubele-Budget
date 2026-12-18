@@ -146,9 +146,10 @@ describe("Needs you — the list", () => {
     await waitFor(() => expect(rows().length).toBe(4));
     const pick = screen.getByTestId("ny-pick-n2") as HTMLSelectElement;
     expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(["Pick a category", "Groceries", "Fuel"]);
-    // Only a confident suggestion is 'sure' (a green dot); a low one is outlined, not dotted.
+    // Only a confident suggestion is 'sure' (a green dot); a low guess is plain; only "no guess" is outlined.
     expect(screen.queryByTestId("ny-sure-n4")).toBeNull();
-    expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBe("");
+    expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBeNull();
+    expect(screen.getByTestId("ny-pick-n3").getAttribute("data-unsure")).toBe("");
   });
 
   it("a truncated list says how many it shows of how many wait; the count is the server's", async () => {

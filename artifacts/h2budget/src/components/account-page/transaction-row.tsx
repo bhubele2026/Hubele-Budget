@@ -109,6 +109,8 @@ export type AccountTransactionRowProps = {
   menuExtra?: React.ReactNode;
   /** The category control's outline: orange when H2 is not sure of the category. */
   unsure?: boolean;
+  /** (Stage 3) The merchant's name is the rename control (no pencil beside it). */
+  nameRenames?: boolean;
 };
 
 /** (F6 round 3) The expired-hold label, re-exported from its own module (F6 round 4). */
@@ -162,6 +164,7 @@ export function AccountTransactionRow({
   balanceNode,
   menuExtra,
   unsure = false,
+  nameRenames = false,
 }: AccountTransactionRowProps) {
   const merchant = tx.displayName || tx.description;
   return (
@@ -205,13 +208,32 @@ export function AccountTransactionRow({
         )}
       >
         <span className="inline-flex min-w-0 max-w-full items-center gap-1" data-testid={`merchant-${tx.id}`}>
-          <span
-            className="min-w-0 truncate font-medium text-foreground"
-            title={tx.description}
-          >
-            {merchant}
-          </span>
-          {hideRename ? null : <MerchantRenamePopover tx={tx} onSplit={onSplit} />}
+          {nameRenames ? (
+            <MerchantRenamePopover
+              tx={tx}
+              onSplit={onSplit}
+              triggerNode={
+                <button
+                  type="button"
+                  className="press min-w-0 max-w-full truncate rounded-control text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                  title={tx.description}
+                  data-testid={`rename-merchant-${tx.id}`}
+                >
+                  {merchant}
+                </button>
+              }
+            />
+          ) : (
+            <>
+              <span
+                className="min-w-0 truncate font-medium text-foreground"
+                title={tx.description}
+              >
+                {merchant}
+              </span>
+              {hideRename ? null : <MerchantRenamePopover tx={tx} onSplit={onSplit} />}
+            </>
+          )}
         </span>
         {statusNode !== undefined ? (
           statusNode

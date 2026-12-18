@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,12 +21,12 @@ import { toast } from "@/hooks/use-toast";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { householdToday } from "@/lib/householdDay";
 import { txnRoute } from "@/lib/accountRoute";
-import { buildEntries } from "@/pages/next/accounts/entries";
+import { accountViewOf, buildEntries } from "@/pages/next/accounts/entries";
 import { cn } from "@/lib/utils";
 import { Card, Chip, Label, MediumNumber, btnSecondarySm, cents, table, td, th } from "@/ui";
 import { useSpine } from "@/hooks/useSpine";
 import { useReadyMark } from "@/lib/perfMarks";
-import { isDay, sanitizeRange } from "./banking/reviewDates";
+import { isDay, presetOf, presetRange, PRESETS, sanitizeRange, type Preset } from "./banking/reviewDates";
 import { bankingBase, bankingSummaryParams } from "./banking/reviewParams";
 import { NeedsYou } from "./banking/NeedsYou";
 import { CheckExplain } from "./banking/CheckExplain";
@@ -49,6 +49,32 @@ const dayCodec: UrlCodec<string> = { read: (raw) => (isDay(raw) ? raw : null), w
 const MIN = 60_000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// "Why this number?" (the existing popover and its body, in its own chunk) opens from the figures and the chip.
+const BankBalanceWhy = lazy(() => import("@/components/bank-balance-why").then((m) => ({ default: m.BankBalanceWhy })));
+
+/** A button around a figure or chip: the first press mounts the existing "Why this number?" popover, open, on it. */
+function Why({ children, testId, onReviewDifference, className }: { children: ReactNode; testId: string; onReviewDifference?: () => void; className?: string }) {
+  const [opened, setOpened] = useState(false);
+  const button = (
+    <button
+      type="button"
+      className={cn("press rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40", className)}
+      aria-label="Why this number?"
+      data-testid={testId}
+      onClick={opened ? undefined : () => setOpened(true)}
+    >
+      {children}
+    </button>
+  );
+  return opened ? (
+    <Suspense fallback={button}>
+      <BankBalanceWhy defaultOpen trigger={button} onReviewDifference={onReviewDifference} />
+    </Suspense>
+  ) : (
+    button
+  );
+}
 
 // The full review of every planned item stays one click away, in place (lazy: it is a whole page's code).
 const PlannedItems = lazy(() => import("./forecast"));
@@ -86,7 +112,24 @@ function TopSkeleton() {
 }
 
 /** Bank and H2: two big figures, `=` between them when they match, the month's money in and out beside them. */
-function BankAndH2({ d, range, pending }: { d: BankingReview; range: { from: string; to: string }; pending: number | null }) {
+function BankAndH2({
+  d,
+  range,
+  pending,
+  today,
+  onRange,
+  banks,
+  onAccount,
+}: {
+  d: BankingReview;
+  range: { from: string; to: string };
+  pending: number | null;
+  today: string;
+  onRange: (r: { from: string; to: string }) => void;
+  /** The linked bank accounts (checking, savings): a second one makes the account chip a picker. */
+  banks: Array<{ id: string; label: string }>;
+  onAccount: (id: string) => void;
+}) {
   const [explainOpen, setExplainOpen] = useState(false);
   const check = d.balanceCheck;
   const bank = d.balance.reading ?? check.bank?.balance ?? null;
@@ -95,6 +138,7 @@ function BankAndH2({ d, range, pending }: { d: BankingReview; range: { from: str
   const same = check.status === "matches" || (known && check.status !== "off_by" && Math.round(Number(bank) * 100) === Math.round(Number(h2) * 100));
   const identity = [d.account.institution, d.account.mask ? `··${d.account.mask.slice(-4)}` : null].filter(Boolean).join(" ");
   const span = spanWords(range.from, range.to).toUpperCase();
+  const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;
   return (
     <Card data-testid="br-summary" className="md:p-8">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:justify-between lg:gap-10">
@@ -102,10 +146,10 @@ function BankAndH2({ d, range, pending }: { d: BankingReview; range: { from: str
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 md:gap-x-8">
             <div>
               <Label>Bank</Label>
-              <div className="mt-2"><BigMoney value={bank} testId="br-bank" /></div>
+              <div className="mt-2"><Why testId="br-why-bank" onReviewDifference={reviewDiff}><BigMoney value={bank} testId="br-bank" /></Why></div>
             </div>
             <span
-              aria-label={same ? "Matches" : "Does not match"}
+              aria-label={same ? "Matches" : check.difference != null ? `Does not match, off ${cents(Math.abs(Number(check.difference)))}` : "Does not match"}
               data-testid="br-equal"
               className={cn("grid size-11 shrink-0 place-items-center rounded-full text-title font-bold", same ? "bg-chip-good-bg text-chip-good-ink" : "bg-bad-bg text-bad-ink")}
             >
@@ -113,23 +157,48 @@ function BankAndH2({ d, range, pending }: { d: BankingReview; range: { from: str
             </span>
             <div>
               <Label>H2</Label>
-              <div className="mt-2"><BigMoney value={h2} testId="br-balance" /></div>
+              <div className="mt-2"><Why testId="br-why-h2" onReviewDifference={reviewDiff}><BigMoney value={h2} testId="br-balance" /></Why></div>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2" data-testid="br-chips">
             {same ? (
-              <Chip tone="good" data-testid="br-tie">Matches</Chip>
+              <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="good" data-testid="br-tie">Matches</Chip></Why>
             ) : known && check.status === "off_by" && check.difference != null ? (
-              <Chip tone="bad" data-testid="br-tie">Off {cents(Math.abs(Number(check.difference)))}</Chip>
+              <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip tone="bad" data-testid="br-tie">Off {cents(Math.abs(Number(check.difference)))}</Chip></Why>
             ) : (
-              <Chip data-testid="br-tie">{known ? "Differs" : "Not checked"}</Chip>
+              <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip data-testid="br-tie">{known ? "Differs" : "Not checked"}</Chip></Why>
             )}
-            {identity ? <Chip>{identity}</Chip> : null}
+            {banks.length > 1 ? (
+              <select
+                aria-label="Account"
+                className="chip gray h-7 max-w-[14rem] cursor-pointer appearance-none truncate border-0 pr-3 text-label font-semibold"
+                value={banks.find((b) => b.id === d.account.id)?.id ?? ""}
+                onChange={(e) => onAccount(e.target.value)}
+                data-testid="br-account"
+              >
+                {banks.map((b) => (
+                  <option key={b.id} value={b.id}>{b.label}</option>
+                ))}
+              </select>
+            ) : identity ? <Chip>{identity}</Chip> : null}
             {pending != null && pending > 0 ? <Chip data-testid="br-pending">{pending} pending</Chip> : null}
             {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} /> : null}
           </div>
         </div>
-        <div className="flex gap-8 border-t border-brand-line pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+        <div className="flex flex-col gap-3 border-t border-brand-line pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+          <select
+            aria-label="Period"
+            className="h-7 cursor-pointer appearance-none self-end rounded-control bg-chip-bg px-3 text-micro font-semibold text-secondary-ink hover:text-foreground"
+            value={presetOf(range, today) ?? ""}
+            onChange={(e) => onRange(presetRange(e.target.value as Preset, today))}
+            data-testid="br-period"
+          >
+            {presetOf(range, today) === null ? <option value="">Custom</option> : null}
+            {PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>{p.label}</option>
+            ))}
+          </select>
+          <div className="flex gap-8">
           <div data-testid="br-in-cell">
             <Label>In · {span}</Label>
             <div className="mt-2 text-chip-good-ink"><MediumNumber value={cents(d.cashFlow.moneyIn).replace(/\.\d\d$/, "")} /></div>
@@ -137,6 +206,7 @@ function BankAndH2({ d, range, pending }: { d: BankingReview; range: { from: str
           <div data-testid="br-out-cell">
             <Label>Out · {span}</Label>
             <div className="mt-2"><MediumNumber value={cents(d.cashFlow.moneyOut).replace(/\.\d\d$/, "")} /></div>
+          </div>
           </div>
         </div>
       </div>
@@ -275,9 +345,9 @@ function PlannedCard({ d }: { d: BankingReview }) {
 
 export default function BankingReconcilePage() {
   const today = useMemo(() => householdToday(new Date()), []);
-  const [accountParam] = useUrlState<string>("account", str, "");
-  const [fromParam] = useUrlState<string>("from", dayCodec, "");
-  const [toParam] = useUrlState<string>("to", dayCodec, "");
+  const [accountParam, setAccount] = useUrlState<string>("account", str, "");
+  const [fromParam, setFrom] = useUrlState<string>("from", dayCodec, "");
+  const [toParam, setTo] = useUrlState<string>("to", dayCodec, "");
   const [fixesParam] = useUrlState<string>("fixes", str, "");
 
   const range = sanitizeRange(fromParam, toParam, today);
@@ -291,6 +361,10 @@ export default function BankingReconcilePage() {
   const items = useListPlaidItems({ query: { staleTime: MIN } as never });
   const entries = useMemo(() => buildEntries(items.data), [items.data]);
   const entriesKnown = items.data !== undefined;
+  const banks = useMemo(
+    () => entries.filter((e) => accountViewOf(e) === "bank").map((e) => ({ id: e.rowId, label: `${e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}` })),
+    [entries],
+  );
   const hrefOfTx = (t: { id: string; occurredOn: string; plaidAccountId?: string | null; source?: string | null }) =>
     txnRoute({ id: t.id, occurredOn: t.occurredOn, plaidAccountId: t.plaidAccountId ?? null, source: t.source ?? null }, entries, { entriesKnown }).href;
 
@@ -326,7 +400,18 @@ export default function BankingReconcilePage() {
       {d === undefined ? (
         q.isError ? null : <TopSkeleton />
       ) : (
-        <BankAndH2 d={d} range={range} pending={pending} />
+        <BankAndH2
+          d={d}
+          range={range}
+          pending={pending}
+          today={today}
+          onRange={(r) => {
+            setFrom(r.from);
+            setTo(r.to);
+          }}
+          banks={banks}
+          onAccount={setAccount}
+        />
       )}
       {d === undefined && !q.isError ? null : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -350,7 +435,7 @@ export default function BankingReconcilePage() {
           {itemsOpen ? (
             <div className="border-t border-brand-line p-3 md:p-4">
               <Suspense fallback={<div className="skeleton h-40 w-full rounded-card" aria-busy="true" />}>
-                <PlannedItems mode="review" />
+                <PlannedItems mode="review" embedded />
               </Suspense>
             </div>
           ) : null}

@@ -19,7 +19,7 @@ import { useOwner } from "@/hooks/useOwner";
 import { txnRoute } from "@/lib/accountRoute";
 import { buildEntries } from "@/pages/next/accounts/entries";
 import { formatCurrency, formatRelativeTime } from "@/lib/utils";
-import { btn, btnSecondary } from "@/ui";
+import { btn, btnSecondary, btnSecondarySm, cents } from "@/ui";
 import { FixDialog } from "./FixDialog";
 import { refusalCode, refusalWords } from "./fixWords";
 import { dayWords } from "./words";
@@ -222,7 +222,12 @@ function focusToastUndo() {
   window.setTimeout(go, 150);
 }
 
-export function ProposedFixes({ defaultOpen = false }: { defaultOpen?: boolean }) {
+/**
+ * (Stage 3) `compact` = Reconcile's one-line form: nothing at all while there is nothing to fix; otherwise one `FIX` row
+ * per proposal (what, amount, Preview, Apply) and, once applied, a row with its Undo. The same hooks, dialog and writes.
+ */
+export function ProposedFixes({ defaultOpen = false, compact = false }: { defaultOpen?: boolean; compact?: boolean }) {
+  const [justApplied, setJustApplied] = useState<Array<{ id: string; label: string }>>([]);
   const [open, setOpen] = useState(defaultOpen);
   const [dialog, setDialog] = useState<{ p: ReviewProposal; confirm: boolean } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -247,6 +252,7 @@ export function ProposedFixes({ defaultOpen = false }: { defaultOpen?: boolean }
   const undo = async (id: string, label: string) => {
     try {
       await undoAppliedReviewProposal(id);
+      setJustApplied((l) => l.filter((x) => x.id !== id));
       refreshAll();
       toast({ title: `Undone · ${label}` });
     } catch (e) {
@@ -260,6 +266,7 @@ export function ProposedFixes({ defaultOpen = false }: { defaultOpen?: boolean }
   // Owns the result of an apply: it runs even if the dialog was closed meanwhile (nothing is lost).
   const applied = (r: AppliedCorrection, title: string) => {
     setDialog(null);
+    setJustApplied((l) => [...l, { id: r.applicationId, label: title }]);
     refreshAll();
     toastWithActions({
       title: `Applied · ${title}`,
@@ -274,6 +281,53 @@ export function ProposedFixes({ defaultOpen = false }: { defaultOpen?: boolean }
     opener.current = from;
     setDialog({ p, confirm });
   };
+
+  if (compact) {
+    if (owner !== true || (!dialog && (!d || (d.items.length === 0 && justApplied.length === 0)))) return null;
+    return (
+      <div className="border-t border-brand-line" data-testid="br-fixes" id="proposed-fixes">
+        <ul className="list-none divide-y divide-brand-line p-0">
+          {(d?.items ?? []).map((p) => {
+            const first = p.rows[0];
+            const what = `${first ? first.displayName : kindTitle(p)}${p.rowCount > 1 ? ` +${p.rowCount - 1}` : ""} · ${actionWords(p.action)}`;
+            return (
+              <li key={p.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 md:px-6" data-testid="br-fix" data-kind={p.kind}>
+                <span className="text-micro font-semibold uppercase tracking-wider text-secondary-ink">Fix</span>
+                <span className="min-w-0 flex-1 truncate text-body text-foreground" title={what} data-testid="br-fix-action">{what}</span>
+                <span className="fig text-body font-semibold text-foreground" data-testid="br-fix-total">{cents(Math.abs(Number(p.total)))}</span>
+                <span className="flex gap-2">
+                  <button type="button" className={btnSecondarySm} onClick={(e) => openDialog(p, false, e.currentTarget)} aria-label={`Preview: ${subjectOf(p)}`} data-testid="br-fix-preview">Preview</button>
+                  <button type="button" className={btnSecondarySm} onClick={(e) => openDialog(p, true, e.currentTarget)} aria-label={`Apply: ${subjectOf(p)}`} data-testid="br-fix-apply">Apply</button>
+                </span>
+              </li>
+            );
+          })}
+          {justApplied.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 md:px-6" data-testid="br-fix-applied">
+              <span className="text-micro font-semibold uppercase tracking-wider text-secondary-ink">Fix</span>
+              <span className="min-w-0 flex-1 truncate text-body text-foreground">{a.label}</span>
+              <button type="button" className={btnSecondarySm} onClick={() => void undo(a.id, a.label)} aria-label={`Undo: ${a.label}`} data-testid={`br-applied-undo-${a.id}`}>Undo</button>
+            </li>
+          ))}
+        </ul>
+        {dialog ? (
+          <FixDialog
+            key={`${dialog.p.key}|${dialog.p.proposalHash}`}
+            proposal={dialog.p}
+            title={actionWords(dialog.p.action)}
+            hrefOf={hrefOf}
+            startConfirming={dialog.confirm}
+            returnFocus={() => (opener.current?.isConnected ? opener.current : summaryRef.current)}
+            onClose={() => {
+              setDialog(null);
+              void qc.invalidateQueries({ queryKey: getGetReviewProposalsQueryKey() });
+            }}
+            onApplied={applied}
+          />
+        ) : null}
+      </div>
+    );
+  }
 
   if (owner === false) {
     // The proposals and the applied list are the owner's; a member is told so once.

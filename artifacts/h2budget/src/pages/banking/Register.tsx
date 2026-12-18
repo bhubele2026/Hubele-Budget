@@ -1,38 +1,38 @@
 import { lazy, Suspense, useMemo } from "react";
-import {
-  getListPlaidLiabilityAccountsQueryKey,
-  useListDebts,
-  useListPlaidItems,
-  useListPlaidLiabilityAccounts,
-} from "@workspace/api-client-react";
+import { useListPlaidItems } from "@workspace/api-client-react";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
-import { useBankBalanceView } from "@/hooks/useBankBalanceView";
-import { isSpineAccount } from "@/lib/bankBalance";
-import { cardOwedView, debtForAccount, needsLiability } from "@/lib/cardBalance";
+import { useSpine } from "@/hooks/useSpine";
+import { useAccountBalances } from "@/lib/accountBalances";
 import { cn } from "@/lib/utils";
 import { cents, emptyNote, Label } from "@/ui";
 import { AccountPageSkeleton } from "@/components/account-page/account-page-skeleton";
 import { accountViewOf, buildEntries, type AccountEntry } from "@/pages/next/accounts/entries";
+import { CardRegister } from "./CardRegister";
+import { dayWords } from "./words";
 
 /**
- * ⭐ BANKING › REGISTER (Stage 3) — one tile per account (checking, each card, savings), and the picked account's rows
- * under them. It replaces the Accounts page: the tiles are its selector, the rows are the ledger it embedded.
+ * ⭐ BANKING › REGISTER (Stage 3, mockup 03) — one tile per account (checking, each card, savings) and the picked
+ * account's rows under them, in one flat table.
  *
- *   a bank account  → the Chase ledger, in its Register look (`TransactionsPage presentation="register"`):
- *                     Week / Month / Year, search, Add, rows with a category picker, the running balance, `⋯`
- *   a card          → the card ledger as it is until the Cards page takes it over (Stage 4)
+ *   a bank account  → the Chase ledger in its Register look (`TransactionsPage presentation="register"`)
+ *   a card          → `CardRegister`: the card's rows in the same table, from the card's own bounded read
+ *   savings         → what the app holds: a goal that keeps money out of checking (`spine.savings`): its held
+ *                     balance, and the next paycheck's raise going into it. It is not an account with rows.
  *
- * The account is `?account=` (an account's row id; an external id from an old link works too). With none, the account the
- * bank balance rolls forward on opens first.
+ * The account is `?account=` (an account's row id; an external id from an old link works too). With none, the account
+ * the bank balance rolls forward on opens first. Every tile figure is `useAccountBalances`, the one rule the old Accounts
+ * page used; nothing is added up here.
  */
 const TransactionsLedger = lazy(() => import("@/pages/transactions"));
-const CardLedger = lazy(() => import("@/pages/amex"));
 
 const str: UrlCodec<string> = { read: (raw) => (raw ? raw : null), write: (v) => v || null };
 
-type Tile = { entry: AccountEntry; label: string; figure: string | null; sub: string | null };
-
-const labelOf = (e: AccountEntry) => `${e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}`;
+/** "Everyday Checking ··4821": the account's own name (its bank's name, when it starts with it, is left off) and its last four. */
+const labelOf = (e: AccountEntry) => {
+  const bank = e.institutionName?.trim() ?? "";
+  const name = bank && e.identity.label.toLowerCase().startsWith(bank.toLowerCase()) ? e.identity.label.slice(bank.length).trim() : e.identity.label;
+  return `${name || e.identity.label}${e.identity.mask4 ? ` ··${e.identity.mask4}` : ""}`;
+};
 
 /** "$2,275" + ".33": the cents small, as the mockup draws a tile's figure. */
 function TileFigure({ value }: { value: string | null }) {
@@ -46,50 +46,22 @@ function TileFigure({ value }: { value: string | null }) {
   );
 }
 
-/** Each account's figure, from the same rules the Accounts page used: a card owed (the one card model), the account the bank balance rolls on (the spine's), any other the last reading. */
-function useTiles(entries: AccountEntry[]): { tiles: Tile[]; ready: boolean } {
-  const debtsQ = useListDebts();
-  const { view: bank } = useBankBalanceView();
-  const debts = debtsQ.data;
-  const owes = (e: AccountEntry) => e.identity.isCard || e.identity.kind === "loan";
-  const debtFor = (rowId: string) => debtForAccount(debts, { id: rowId });
-  const needLiabilities = debts !== undefined && entries.some((e) => owes(e) && needsLiability(debtFor(e.rowId)));
-  const liabsQ = useListPlaidLiabilityAccounts(undefined, {
-    query: { queryKey: getListPlaidLiabilityAccountsQueryKey(), staleTime: 30 * 60_000, enabled: needLiabilities },
-  });
-  const liabs = liabsQ.data;
-  const allKeys = entries.map((e) => ({ id: e.rowId, accountId: e.plaidAccountId, mask: e.identity.mask4 || null }));
-  const tiles = entries
-    .filter((e) => accountViewOf(e) === "bank" || accountViewOf(e) === "card")
-    .map<Tile>((e) => {
-      const base = { entry: e, label: labelOf(e) };
-      if (owes(e)) {
-        const liability = needsLiability(debtFor(e.rowId)) ? ((liabs ?? []).find((l) => l.id === e.rowId) ?? null) : null;
-        const v = cardOwedView({ debt: debtFor(e.rowId), liability });
-        const figure = v.owed != null ? cents(v.owed) : v.creditorCurrent ? cents(v.creditorCurrent.balance) : null;
-        return { ...base, figure, sub: null };
-      }
-      if (isSpineAccount({ id: e.rowId, accountId: e.plaidAccountId, mask: e.identity.mask4 || null }, bank?.account, allKeys) && bank?.balance != null) {
-        return { ...base, figure: cents(bank.balance), sub: null };
-      }
-      return { ...base, figure: e.snapshot ? cents(e.snapshot.balance) : null, sub: null };
-    });
-  return { tiles, ready: debts !== undefined };
-}
+const TILE = "press surface block min-w-0 rounded-card p-4 text-left ring-1 md:p-5";
 
 export default function RegisterPage() {
   const [accountParam, setAccount] = useUrlState<string>("account", str, "");
   const itemsQ = useListPlaidItems();
   const entries = useMemo(() => buildEntries(itemsQ.data), [itemsQ.data]);
-  const { tiles } = useTiles(entries);
-  const { view: bank } = useBankBalanceView();
+  const { balances, bankFor } = useAccountBalances(entries);
+  const spine = useSpine();
+  const savings = spine.data?.savings ?? null;
 
+  const tiled = entries.filter((e) => accountViewOf(e) === "bank" || accountViewOf(e) === "card");
   const bankEntries = entries.filter((e) => accountViewOf(e) === "bank");
-  const rolled = bankEntries.find((e) =>
-    isSpineAccount({ id: e.rowId, accountId: e.plaidAccountId, mask: e.identity.mask4 || null }, bank?.account, entries.map((x) => ({ id: x.rowId, accountId: x.plaidAccountId, mask: x.identity.mask4 || null }))),
-  );
+  const rolled = bankEntries.find((e) => bankFor(e) != null);
   const named = entries.find((e) => e.rowId === accountParam || e.plaidAccountId === accountParam) ?? null;
-  const selected = named ?? rolled ?? bankEntries[0] ?? null;
+  const picked = named && (accountViewOf(named) === "bank" || accountViewOf(named) === "card") ? named : null;
+  const selected = picked ?? rolled ?? bankEntries[0] ?? null;
   const view = selected ? accountViewOf(selected) : null;
 
   if (itemsQ.isLoading) return <AccountPageSkeleton tiles={4} />;
@@ -103,27 +75,37 @@ export default function RegisterPage() {
   return (
     <div className="space-y-4" data-testid="page-register">
       <nav aria-label="Accounts" className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="register-tiles">
-        {tiles.map((t) => {
-          const on = selected?.rowId === t.entry.rowId;
+        {tiled.map((e) => {
+          const on = selected?.rowId === e.rowId;
           return (
             <button
-              key={t.entry.rowId}
+              key={e.rowId}
               type="button"
-              onClick={() => setAccount(t.entry.rowId)}
+              onClick={() => setAccount(e.rowId)}
               aria-current={on ? "true" : undefined}
-              data-testid={`register-tile-${t.entry.plaidAccountId}`}
-              className={cn(
-                "press surface block min-w-0 rounded-card p-4 text-left ring-1 md:p-5",
-                on ? "ring-2 ring-brand-navy" : "ring-brand-line hover:ring-brand-navy/40",
-              )}
+              data-testid={`register-tile-${e.plaidAccountId}`}
+              className={cn(TILE, on ? "ring-2 ring-brand-navy" : "ring-brand-line hover:ring-brand-navy/40")}
             >
-              <Label className="truncate">{t.label}</Label>
+              <Label className="truncate">{labelOf(e)}</Label>
               <div className="mt-2">
-                <TileFigure value={t.figure} />
+                <TileFigure value={balances[e.rowId]?.figure ?? null} />
               </div>
             </button>
           );
         })}
+        {savings ? (
+          <div className={cn(TILE, "ring-brand-line")} data-testid="register-tile-savings">
+            <Label className="truncate">{savings.name}</Label>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+              <TileFigure value={cents(savings.held)} />
+              {Number(savings.perPaycheck) > 0 && savings.nextOn ? (
+                <span className="fig text-micro text-secondary-ink" data-testid="register-savings-next">
+                  +{cents(savings.perPaycheck).replace(/\.00$/, "")} {dayWords(savings.nextOn)}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </nav>
       {selected && view === "bank" ? (
         <div data-testid="account-activity">
@@ -133,9 +115,7 @@ export default function RegisterPage() {
         </div>
       ) : selected && view === "card" ? (
         <div data-testid="account-activity">
-          <Suspense fallback={<AccountPageSkeleton tiles={3} />}>
-            <CardLedger key={selected.plaidAccountId} embedded accountId={selected.plaidAccountId} />
-          </Suspense>
+          <CardRegister key={selected.plaidAccountId} entry={selected} />
         </div>
       ) : null}
     </div>
