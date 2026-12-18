@@ -62,6 +62,7 @@ import { loadAllowancePlans, planRowsOf } from "../lib/allowancePlans";
 import {
   allowancePlanInEffect,
   dollarsToCents,
+  weeklyMonthTotalCents,
   weeklySplitProblem,
   weekBounds,
 } from "@workspace/avalanche-core";
@@ -69,6 +70,9 @@ import {
   loadWeeklySplit,
   ownCategoryUsable,
   readWeeklyHookItem,
+  countsByDays,
+  daysInclusive,
+  weeklyHookMonthShares,
   splittableCategory,
   usableWeeklySplit,
   weeklySplitShares,
@@ -1959,6 +1963,10 @@ export async function buildBudgetMonthView(
       amount: string;
       frequency: string;
       eventCount: number;
+      // (STAGE 10) How a weekly everyday figure was made, so a screen never recomputes it.
+      basis?: "days";
+      daysInMonth?: number;
+      weeklyAmount?: string;
     };
     const linkedBillsByCat = new Map<string, LinkedBill[]>();
 
@@ -1980,6 +1988,7 @@ export async function buildBudgetMonthView(
       // household's weekly split, when it is a valid split of the item's current
       // amount over categories this month shows (expense, hand-planned). No split,
       // an invalid one, or one naming a category not shown here: as ever.
+      const weeklyHook = await readWeeklyHookItem(householdId, ctx.householdOwnerId);
       let weeklySplit = usableWeeklySplit(
         await loadWeeklySplit(householdId, ctx.householdOwnerId),
         cats,
@@ -2003,9 +2012,39 @@ export async function buildBudgetMonthView(
         if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
         if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
         const events = expandItem(r, monthFromDate, monthToDate);
+        if (countsByDays(weeklyHook, r)) {
+          // ⭐ (STAGE 10) The weekly everyday item counts BY DAYS in the month plan
+          // (amount x days / 7, whole cents); every other item counts on its dates.
+          // With a usable split the lines share that total by largest remainder.
+          const plan = weeklyHookMonthShares({
+            weeklyCents: dollarsToCents(Math.abs(Number(r.amount) || 0)),
+            monthFromISO: fmtISO(monthFromDate),
+            monthToISO: fmtISO(monthToDate),
+            split: weeklySplit && r.id === weeklySplit.itemId ? weeklySplit : null,
+            ownCategoryId: r.categoryId,
+            occurrenceDates: events.map((e) => e.date),
+          });
+          for (const row of plan.rows) {
+            sums.set(row.categoryId, (sums.get(row.categoryId) ?? 0) + row.cents / 100);
+            billBackedCatIds.add(row.categoryId);
+            const arr = linkedBillsByCat.get(row.categoryId) ?? [];
+            arr.push({
+              id: r.id,
+              name: r.name,
+              amount: (row.cents / 100).toFixed(2),
+              frequency: r.frequency ?? "monthly",
+              eventCount: row.count,
+              basis: "days",
+              daysInMonth: plan.daysInMonth,
+              weeklyAmount: (row.weeklyCents / 100).toFixed(2),
+            });
+            linkedBillsByCat.set(row.categoryId, arr);
+          }
+          continue;
+        }
         if (weeklySplit && r.id === weeklySplit.itemId) {
-          // Whole cents per category; an occurrence the split does not describe
-          // stays with the item's own category.
+          // A hook item that is not weekly (or is income): the split divides its
+          // occurrences as it always did.
           const shares = weeklySplitShares(weeklySplit, r.categoryId, events);
           for (const [catId, v] of shares) {
             sums.set(catId, (sums.get(catId) ?? 0) + v.cents / 100);
@@ -2603,12 +2642,23 @@ async function snapshotAutoLinesForMonth(
       .from(recurringItemsTable)
       .where(eq(recurringItemsTable.householdId, householdId));
     const sums = new Map<string, number>();
+    const weeklyHook = await readWeeklyHookItem(householdId, householdOwnerId);
     for (const r of recurring) {
       if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
       if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
       const events = expandItem(r, monthFromDate, monthToDate);
       let total = 0;
-      for (const ev of events) total += Math.abs(ev.amount);
+      if (countsByDays(weeklyHook, r)) {
+        // ⭐ (STAGE 10) What the page shows without a split: the weekly everyday
+        // item by days. The split never reaches a stored line.
+        total =
+          weeklyMonthTotalCents(
+            dollarsToCents(Math.abs(Number(r.amount) || 0)),
+            daysInclusive(fmtISO(monthFromDate), fmtISO(monthToDate)),
+          ) / 100;
+      } else {
+        for (const ev of events) total += Math.abs(ev.amount);
+      }
       sums.set(r.categoryId, (sums.get(r.categoryId) ?? 0) + total);
     }
     for (const [catId, total] of sums) {

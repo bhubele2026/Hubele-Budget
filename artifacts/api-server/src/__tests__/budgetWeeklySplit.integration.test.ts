@@ -67,8 +67,9 @@ let strangerCat: string;
 const extra: Record<"avalanche" | "excluded", string> = {} as never;
 const cat: Record<"pool" | "a" | "b" | "c" | "income" | "debt", string> = {} as never;
 
-const JUNE = "2026-06-01"; // Saturdays 6, 13, 20, 27 = 4 occurrences
-const AUGUST = "2026-08-01"; // Saturdays 1, 8, 15, 22, 29 = 5 occurrences
+// ⭐ (STAGE 10) The weekly item counts BY DAYS in the month plan: 70.00 x days / 7.
+const JUNE = "2026-06-01"; // 30 days = 300.00; Saturdays 6, 13, 20, 27 = 4 occurrences
+const AUGUST = "2026-08-01"; // 31 days = 310.00; Saturdays 1, 8, 15, 22, 29 = 5 occurrences
 
 type Bucket = { planned: string; actual: string; lineCount: number };
 type Month = {
@@ -77,7 +78,7 @@ type Month = {
     categoryName: string;
     plannedAmount: string;
     planSource: string;
-    plannedSource: { kind: string; bills: Array<{ id: string; name: string; amount: string; frequency: string; eventCount: number }> };
+    plannedSource: { kind: string; bills: Array<{ id: string; name: string; amount: string; frequency: string; eventCount: number; basis?: string; daysInMonth?: number; weeklyAmount?: string }> };
   }>;
   planBySource: { bills: Bucket; unbacked: Bucket; plannedTotal: string };
   summary: { expenses: { budget: string } };
@@ -227,10 +228,10 @@ describe("weekly split — a month with and without a split", () => {
   it("with no split the item's own category carries every occurrence", async () => {
     const d = await month(JUNE);
     const pool = line(d, cat.pool);
-    expect(pool.plannedAmount).toBe("280.00");
+    expect(pool.plannedAmount).toBe("300.00");
     expect(pool.planSource).toBe("bills");
     expect(pool.plannedSource.bills).toEqual([
-      { id: itemId, name: "Weekly everyday", amount: "280.00", frequency: "weekly", eventCount: 4 },
+      { id: itemId, name: "Weekly everyday", amount: "300.00", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 30, weeklyAmount: "70.00" },
     ]);
     // The ordinary bill's category carries only that bill.
     expect(line(d, cat.a).plannedAmount).toBe("33.33");
@@ -245,20 +246,22 @@ describe("weekly split — a month with and without a split", () => {
     const june = await month(JUNE);
     const aug = await month(AUGUST);
 
-    expect(line(june, cat.a).plannedAmount).toBe((33.33 + 160).toFixed(2));
-    expect(line(june, cat.b).plannedAmount).toBe("80.00");
-    expect(line(june, cat.c).plannedAmount).toBe("40.00");
+    // June 30 days = 300.00 over 40/20/10: 171.43 / 85.71 / 42.86 (largest remainder gives A and C the 2 spare cents).
+    expect(line(june, cat.a).plannedAmount).toBe((33.33 + 171.43).toFixed(2));
+    expect(line(june, cat.b).plannedAmount).toBe("85.71");
+    expect(line(june, cat.c).plannedAmount).toBe("42.86");
     expect(line(june, cat.b).plannedSource.bills).toEqual([
-      { id: itemId, name: "Weekly everyday", amount: "80.00", frequency: "weekly", eventCount: 4 },
+      { id: itemId, name: "Weekly everyday", amount: "85.71", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 30, weeklyAmount: "20.00" },
     ]);
     expect(line(june, cat.a).plannedSource.bills.map((b) => [b.name, b.amount, b.eventCount]).sort()).toEqual([
       ["Ordinary bill", "33.33", 1],
-      ["Weekly everyday", "160.00", 4],
+      ["Weekly everyday", "171.43", 4],
     ]);
-    expect(line(aug, cat.a).plannedAmount).toBe((33.33 + 200).toFixed(2));
-    expect(line(aug, cat.b).plannedAmount).toBe("100.00");
-    expect(line(aug, cat.c).plannedAmount).toBe("50.00");
-    expect(line(aug, cat.c).plannedSource.bills[0]).toMatchObject({ amount: "50.00", eventCount: 5 });
+    // August 31 days = 310.00: 177.14 / 88.57 / 44.29.
+    expect(line(aug, cat.a).plannedAmount).toBe((33.33 + 177.14).toFixed(2));
+    expect(line(aug, cat.b).plannedAmount).toBe("88.57");
+    expect(line(aug, cat.c).plannedAmount).toBe("44.29");
+    expect(line(aug, cat.c).plannedSource.bills[0]).toMatchObject({ amount: "44.29", eventCount: 5 });
     for (const id of [cat.a, cat.b, cat.c]) expect(line(june, id).planSource).toBe("bills");
 
     // The item's own category is not in the split and received nothing: it stays
@@ -269,15 +272,15 @@ describe("weekly split — a month with and without a split", () => {
       expect(pool.planSource).toBe("bills");
       expect(pool.plannedSource.kind).toBe("bills");
       expect(pool.plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: "0.00", frequency: "weekly", eventCount: 0 },
+        { id: itemId, name: "Weekly everyday", amount: "0.00", frequency: "weekly", eventCount: 0, basis: "days", daysInMonth: d === june ? 30 : 31, weeklyAmount: "70.00" },
       ]);
     }
 
     // Nothing else moved: the plan total and the bills bucket are the same cents.
     expect(june.planBySource.plannedTotal).toBe(juneBefore.planBySource.plannedTotal);
     expect(june.planBySource.bills.planned).toBe(juneBefore.planBySource.bills.planned);
-    expect(june.planBySource.plannedTotal).toBe((280 + 33.33).toFixed(2));
-    expect(aug.planBySource.plannedTotal).toBe((350 + 33.33).toFixed(2));
+    expect(june.planBySource.plannedTotal).toBe((300 + 33.33).toFixed(2));
+    expect(aug.planBySource.plannedTotal).toBe((310 + 33.33).toFixed(2));
     // The recurring item itself is untouched.
     const [item] = await db.select().from(recurringItemsTable).where(eq(recurringItemsTable.id, itemId));
     expect(item).toMatchObject({ amount: "70.00", frequency: "weekly", categoryId: cat.pool });
@@ -290,7 +293,7 @@ describe("weekly split — a month with and without a split", () => {
     expect((await body(res)).lines).toEqual([]);
     expect(await storedLines()).toEqual([]);
     const cleared = await month(JUNE);
-    expect(line(cleared, cat.pool).plannedAmount).toBe("280.00");
+    expect(line(cleared, cat.pool).plannedAmount).toBe("300.00");
     expect(line(cleared, cat.pool).planSource).toBe("bills");
     expect(line(cleared, cat.a).plannedAmount).toBe("33.33");
     expect(line(cleared, cat.b).planSource).toBe("unbacked");
@@ -384,7 +387,7 @@ describe("weekly split — a split the item has outgrown", () => {
       expect(after.lines).toHaveLength(3);
       const d = await month(AUGUST);
       expect(line(d, cat.pool).plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: "375.00", frequency: "weekly", eventCount: 5 },
+        { id: itemId, name: "Weekly everyday", amount: "332.14", frequency: "weekly", eventCount: 5, basis: "days", daysInMonth: 31, weeklyAmount: "75.00" },
       ]);
       expect(line(d, cat.b).plannedSource.bills).toEqual([]);
       expect(line(d, cat.b).planSource).toBe("unbacked");
@@ -469,7 +472,7 @@ describe("weekly split — a pinned month or line is exactly what it was without
 
 describe("weekly split — stored hand-planned lines", () => {
   it("the own category stays at 0.00 bills; split categories replace their hand-planned lines; the plan total is the same", async () => {
-    const m = "2026-09-01"; // Saturdays 5, 12, 19, 26
+    const m = "2026-09-01"; // 30 days = 300.00; Saturdays 5, 12, 19, 26
     await db.insert(budgetMonthsTable).values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, monthStart: m }).onConflictDoNothing();
     await db.insert(budgetLinesTable).values(
       [
@@ -480,15 +483,15 @@ describe("weekly split — stored hand-planned lines", () => {
       ].map(([categoryId, plannedAmount]) => ({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, monthStart: m, categoryId: categoryId!, plannedAmount: plannedAmount! })),
     );
     const without = await month(m);
-    expect(line(without, cat.pool).plannedAmount).toBe("280.00");
+    expect(line(without, cat.pool).plannedAmount).toBe("300.00");
     expect((await putSplit(GOOD())).status).toBe(200);
     const withSplit = await month(m);
     const poolLine = line(withSplit, cat.pool);
     expect(poolLine.plannedAmount).toBe("0.00");
     expect(poolLine.planSource).toBe("bills");
-    expect(line(withSplit, cat.b).plannedAmount).toBe("80.00");
-    expect(line(withSplit, cat.c).plannedAmount).toBe("40.00");
-    expect(line(withSplit, cat.a).plannedAmount).toBe((33.33 + 160).toFixed(2));
+    expect(line(withSplit, cat.b).plannedAmount).toBe("85.71");
+    expect(line(withSplit, cat.c).plannedAmount).toBe("42.86");
+    expect(line(withSplit, cat.a).plannedAmount).toBe((33.33 + 171.43).toFixed(2));
     expect(withSplit.planBySource.plannedTotal).toBe(without.planBySource.plannedTotal);
     expect(withSplit.planBySource.bills.planned).toBe(without.planBySource.bills.planned);
     // The stale 999.00 is nowhere in the month's expense budget.
@@ -544,8 +547,8 @@ describe("weekly split — the date it takes effect", () => {
     expect((await putSplit(GOOD())).status).toBe(200);
     await redate("2026-08-01");
     expect(await month(JUNE)).toEqual(beforeSplit);
-    expect(line(await month(AUGUST), cat.b).plannedAmount).toBe("100.00");
-    expect(line(await month("2026-09-01"), cat.b).plannedAmount).toBe("80.00");
+    expect(line(await month(AUGUST), cat.b).plannedAmount).toBe("88.57");
+    expect(line(await month("2026-09-01"), cat.b).plannedAmount).toBe("85.71");
     expect((await putSplit([])).status).toBe(200);
   });
 });
@@ -626,35 +629,41 @@ describe("weekly split — the item's own category", () => {
 });
 
 describe("weekly split — an effective date inside a month", () => {
-  // June 2026 occurrences: Saturdays 6, 13, 20, 27.
-  const check = async (from: string, wantOwn: number, wantSplit: number) => {
+  // June 2026: 30 days = 300.00; occurrences Saturdays 6, 13, 20, 27. Days before the date
+  // stay on the own category at 70.00 x days / 7; the rest of the 300.00 goes to the lines.
+  const check = async (from: string, o: { ownCents: number; a: number; b: number; c: number; ownCount: number; splitCount: number }) => {
     const without = await month(JUNE);
     expect((await putSplit(GOOD())).status).toBe(200);
     await redate(from);
     try {
       const d = await month(JUNE);
       const own = line(d, cat.pool);
-      expect(own.plannedAmount).toBe((wantOwn * 70).toFixed(2));
+      const m = (c: number) => (c / 100).toFixed(2);
+      expect(own.plannedAmount).toBe(m(o.ownCents));
       expect(own.plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: (wantOwn * 70).toFixed(2), frequency: "weekly", eventCount: wantOwn },
+        { id: itemId, name: "Weekly everyday", amount: m(o.ownCents), frequency: "weekly", eventCount: o.ownCount, basis: "days", daysInMonth: 30, weeklyAmount: "70.00" },
       ]);
       expect(own.planSource).toBe("bills");
-      expect(line(d, cat.a).plannedAmount).toBe((33.33 + wantSplit * 40).toFixed(2));
-      expect(line(d, cat.b).plannedAmount).toBe((wantSplit * 20).toFixed(2));
-      expect(line(d, cat.c).plannedAmount).toBe((wantSplit * 10).toFixed(2));
+      expect(line(d, cat.a).plannedAmount).toBe(((3333 + o.a) / 100).toFixed(2));
+      expect(line(d, cat.b).plannedAmount).toBe(m(o.b));
+      expect(line(d, cat.c).plannedAmount).toBe(m(o.c));
       expect(line(d, cat.c).plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: (wantSplit * 10).toFixed(2), frequency: "weekly", eventCount: wantSplit },
+        { id: itemId, name: "Weekly everyday", amount: m(o.c), frequency: "weekly", eventCount: o.splitCount, basis: "days", daysInMonth: 30, weeklyAmount: "10.00" },
       ]);
+      // Own + lines = the month total, to the cent; and the plan total is the no-split month's.
+      expect(o.ownCents + o.a + o.b + o.c).toBe(30000);
       expect(d.planBySource.plannedTotal).toBe(without.planBySource.plannedTotal);
       expect(d.planBySource.bills.planned).toBe(without.planBySource.bills.planned);
     } finally {
       expect((await putSplit([])).status).toBe(200);
     }
   };
-  it("a date between two occurrences: earlier ones stay whole on the own category, later ones split", async () => {
-    await check("2026-06-14", 2, 2);
+  it("a date between two occurrences: the 13 days before it stay on the own category, the rest split", async () => {
+    // own = 70.00 x 13 / 7 = 130.00; rest 170.00 -> 97.14 / 48.57 / 24.29 (the spare cent to C).
+    await check("2026-06-14", { ownCents: 13000, a: 9714, b: 4857, c: 2429, ownCount: 2, splitCount: 2 });
   });
   it("a date ON an occurrence splits that occurrence too", async () => {
-    await check("2026-06-13", 1, 3);
+    // own = 70.00 x 12 / 7 = 120.00; rest 180.00 -> 102.86 / 51.43 / 25.71 (spare cents to B then A).
+    await check("2026-06-13", { ownCents: 12000, a: 10286, b: 5143, c: 2571, ownCount: 1, splitCount: 3 });
   });
 });

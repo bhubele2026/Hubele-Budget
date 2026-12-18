@@ -3823,6 +3823,19 @@ export const GetBudgetMonthResponse = zod.object({
                 amount: zod.string(),
                 frequency: zod.string(),
                 eventCount: zod.number(),
+                basis: zod
+                  .enum(["days"])
+                  .optional()
+                  .describe(
+                    'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
+                  ),
+                daysInMonth: zod.number().optional(),
+                weeklyAmount: zod
+                  .string()
+                  .optional()
+                  .describe(
+                    "The weekly amount this entry's figure was made from.",
+                  ),
               }),
             )
             .describe(
@@ -3902,6 +3915,19 @@ export const GetBudgetMonthResponse = zod.object({
                     amount: zod.string(),
                     frequency: zod.string(),
                     eventCount: zod.number(),
+                    basis: zod
+                      .enum(["days"])
+                      .optional()
+                      .describe(
+                        'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
+                      ),
+                    daysInMonth: zod.number().optional(),
+                    weeklyAmount: zod
+                      .string()
+                      .optional()
+                      .describe(
+                        "The weekly amount this entry's figure was made from.",
+                      ),
                   }),
                 )
                 .describe(

@@ -296,6 +296,7 @@ export * from "./budgetLineInput";
 export * from "./budgetLineWithActual";
 export * from "./budgetLineWithActualPlannedSource";
 export * from "./budgetLineWithActualPlannedSourceBillsItem";
+export * from "./budgetLineWithActualPlannedSourceBillsItemBasis";
 export * from "./budgetLineWithActualPlannedSourceKind";
 export * from "./budgetLineWithActualPlanSource";
 export * from "./budgetLineWithActualSourceBreakdownItem";

@@ -5,6 +5,7 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { BudgetLineWithActualPlannedSourceBillsItemBasis } from "./budgetLineWithActualPlannedSourceBillsItemBasis";
 
 export type BudgetLineWithActualPlannedSourceBillsItem = {
   id: string;
@@ -12,4 +13,13 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
   amount: string;
   frequency: string;
   eventCount: number;
+  /** Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+ */
+  basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
+  daysInMonth?: number;
+  /** The weekly amount this entry's figure was made from. */
+  weeklyAmount?: string;
 };
