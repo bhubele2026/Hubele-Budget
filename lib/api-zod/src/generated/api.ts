@@ -11822,78 +11822,6 @@ export const ApplyReviewProposalResponse = zod.union([
           "Whether the fix teaches merchant memory (once, from its first row, sign-aware)",
         ),
       figures: zod.object({
-        week: zod.object({
-          before: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-          after: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-        }),
-        month: zod.object({
-          before: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-          after: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-        }),
         budgetMonths: zod.array(
           zod.object({
             monthStart: zod.string(),
@@ -12040,7 +11968,7 @@ export const ApplyReviewProposalResponse = zod.union([
             }),
           )
           .describe(
-            "One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the week, month and Budget figures carry it).",
+            "One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the Budget figures carry it).",
           ),
       }),
       limitations: zod

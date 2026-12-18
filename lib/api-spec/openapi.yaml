@@ -10004,26 +10004,7 @@ components:
           enum: [file_as_bill_payment, file_as_debt_payment, file_as_transfer, confirm_bill_match, file_under_income_category]
         label: { type: string }
 
-    CorrectionPeriodFigures:
-      type: object
-      description: The period breakdown's own figures (GET /money/period-breakdown, household scope)
-      required: [start, end, plan, actual, known, unresolved, remaining, over]
-      properties:
-        start: { type: string }
-        end: { type: string }
-        plan: { type: ["string", "null"], description: Null when no plan is set }
-        actual: { type: string }
-        known: { type: string, description: Counts toward plan }
-        unresolved: { type: string, description: Unconfirmed }
-        remaining: { type: ["string", "null"] }
-        over: { type: ["string", "null"] }
 
-    CorrectionPeriodChange:
-      type: object
-      required: [before, after]
-      properties:
-        before: { $ref: "#/components/schemas/CorrectionPeriodFigures" }
-        after: { $ref: "#/components/schemas/CorrectionPeriodFigures" }
 
     CorrectionBudgetFigures:
       type: object
@@ -10125,10 +10106,8 @@ components:
         learnsMemory: { type: boolean, description: "Whether the fix teaches merchant memory (once, from its first row, sign-aware)" }
         figures:
           type: object
-          required: [week, month, budgetMonths, banking]
+          required: [budgetMonths, banking]
           properties:
-            week: { $ref: "#/components/schemas/CorrectionPeriodChange" }
-            month: { $ref: "#/components/schemas/CorrectionPeriodChange" }
             budgetMonths:
               type: array
               items: { $ref: "#/components/schemas/CorrectionBudgetMonthChange" }
@@ -10137,8 +10116,8 @@ components:
               description: >-
                 One per checking or savings account the rows are on. (Final
                 #7) A row on a card has no Banking review: it gets no entry
-                here (its own before and after are in rows; the week, month
-                and Budget figures carry it).
+                here (its own before and after are in rows; the Budget
+                figures carry it).
               items: { $ref: "#/components/schemas/CorrectionBankingChange" }
         limitations:
           type: array

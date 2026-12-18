@@ -1,12 +1,10 @@
 import type {
   CorrectionBankingFigures,
-  CorrectionPeriodFigures,
   CorrectionPreview,
   CorrectionPreviewLimitationsItem,
   CorrectionRow,
   ReviewProposal,
 } from "@workspace/api-client-react/features";
-import { WEEK_FIGURE_WORDS } from "@workspace/avalanche-core/glossary";
 import { formatCurrency } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
 import { rangeWords } from "./reviewDates";
@@ -33,22 +31,6 @@ const cents = (v: string | null | undefined): number | null => (v == null ? null
 const same = (a: string | null | undefined, b: string | null | undefined) => cents(a) === cents(b);
 const face = (v: string | null | undefined) => (v == null ? "—" : formatCurrency(v));
 
-function periodChanges(scope: string, keyPrefix: string, before: CorrectionPeriodFigures, after: CorrectionPeriodFigures): FigureChange[] {
-  const out: FigureChange[] = [];
-  const push = (k: string, label: string, b: string | null, a: string | null) => {
-    if (!same(b, a)) out.push({ key: `${keyPrefix}-${k}`, scope, label, before: face(b), after: face(a) });
-  };
-  push("known", WEEK_FIGURE_WORDS.known, before.known, after.known);
-  push("unresolved", WEEK_FIGURE_WORDS.unresolved, before.unresolved, after.unresolved);
-  push("actual", WEEK_FIGURE_WORDS.cautious, before.actual, after.actual);
-  // Plan comparison: remaining and over are two views of one fact; say the one that exists.
-  const overB = cents(before.over) ?? 0;
-  const overA = cents(after.over) ?? 0;
-  if (overB > 0 || overA > 0) push("over", "Over", before.over, after.over);
-  else push("remaining", "Left", before.remaining, after.remaining);
-  return out;
-}
-
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (monthStart: string) => MONTHS[Number(monthStart.slice(5, 7)) - 1] ?? monthStart;
 
@@ -66,10 +48,10 @@ function bankingChanges(scope: string, before: CorrectionBankingFigures, after: 
   return out;
 }
 
-/** Every total the fix moves, in the order the owner reads them: week, month, budget, Banking. */
+/** Every total the fix moves, in the order the owner reads them: budget, Banking. */
 export function figureChanges(p: CorrectionPreview, today: string = householdToday(new Date())): FigureChange[] {
   const f = p.figures;
-  const out = [...periodChanges("This week", "week", f.week.before, f.week.after), ...periodChanges("This month", "month", f.month.before, f.month.after)];
+  const out: FigureChange[] = [];
   for (const m of f.budgetMonths) {
     const scope = `${monthName(m.monthStart)} budget`;
     const push = (k: string, label: string, b: string, a: string) => {

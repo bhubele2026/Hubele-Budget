@@ -303,8 +303,6 @@ export * from "./correctionBankingFiguresBuckets";
 export * from "./correctionBudgetFigures";
 export * from "./correctionBudgetFiguresLinesItem";
 export * from "./correctionBudgetMonthChange";
-export * from "./correctionPeriodChange";
-export * from "./correctionPeriodFigures";
 export * from "./correctionPreview";
 export * from "./correctionPreviewFigures";
 export * from "./correctionPreviewLimitationsItem";

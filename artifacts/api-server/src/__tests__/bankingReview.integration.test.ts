@@ -399,7 +399,7 @@ describe("S4 · GET /banking/review — the forecast account", () => {
     expect(r.freshness.fetchedAt).not.toBeNull();
   });
 
-  it("rows carry their plan, amounts and flags — the UN flag and a missing category are shown, never a rule", async () => {
+  it("rows carry their plan, amounts and flags — a missing category is shown, never a rule", async () => {
     const r = await review("from=2026-10-01&to=2026-10-14&rowsPerBucket=50");
     const all: Json[] = BUCKETS.flatMap((b) => r.notInPlan[b].rows);
     const byKey = new Map(all.map((x) => [keyOfRow.get(x.id)!, x] as const));
@@ -411,7 +411,7 @@ describe("S4 · GET /banking/review — the forecast account", () => {
       evidence: null,
       plan: null,
       category: null,
-      flags: { unplannedAllowance: true, weeklyAllowance: false, monthlyAllowance: false, reimbursable: false, transfer: false, cardPayment: false },
+      flags: { transfer: false, cardPayment: false },
     });
     expect(byKey.get("amexPayment")).toMatchObject({ kind: "card_payment", reason: "no_plan" });
     expect(byKey.get("kroger")).toMatchObject({ category: { id: cat.groceries, name: "Groceries" }, reason: "no_plan" });

@@ -6650,31 +6650,6 @@ export interface CorrectionProposalRef {
     action: CorrectionProposalRefAction;
     label: string;
 }
-/**
- * The period breakdown's own figures (GET /money/period-breakdown, household scope)
- */
-export interface CorrectionPeriodFigures {
-    start: string;
-    end: string;
-    /**
-     * Null when no plan is set
-     * @nullable
-     */
-    plan: string | null;
-    actual: string;
-    /** Counts toward plan */
-    known: string;
-    /** Unconfirmed */
-    unresolved: string;
-    /** @nullable */
-    remaining: string | null;
-    /** @nullable */
-    over: string | null;
-}
-export interface CorrectionPeriodChange {
-    before: CorrectionPeriodFigures;
-    after: CorrectionPeriodFigures;
-}
 export type CorrectionBudgetFiguresLinesItem = {
     categoryId: string;
     name: string;
@@ -6742,10 +6717,8 @@ export interface CorrectionBankingChange {
     after: CorrectionBankingFigures | null;
 }
 export type CorrectionPreviewFigures = {
-    week: CorrectionPeriodChange;
-    month: CorrectionPeriodChange;
     budgetMonths: CorrectionBudgetMonthChange[];
-    /** One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the week, month and Budget figures carry it). */
+    /** One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the Budget figures carry it). */
     banking: CorrectionBankingChange[];
 };
 export type CorrectionPreviewLimitationsItem = (typeof CorrectionPreviewLimitationsItem)[keyof typeof CorrectionPreviewLimitationsItem];

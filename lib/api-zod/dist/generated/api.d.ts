@@ -27353,206 +27353,6 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     }>, "many">;
     learnsMemory: zod.ZodBoolean;
     figures: zod.ZodObject<{
-        week: zod.ZodObject<{
-            before: zod.ZodObject<{
-                start: zod.ZodString;
-                end: zod.ZodString;
-                plan: zod.ZodNullable<zod.ZodString>;
-                actual: zod.ZodString;
-                known: zod.ZodString;
-                unresolved: zod.ZodString;
-                remaining: zod.ZodNullable<zod.ZodString>;
-                over: zod.ZodNullable<zod.ZodString>;
-            }, "strip", zod.ZodTypeAny, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }>;
-            after: zod.ZodObject<{
-                start: zod.ZodString;
-                end: zod.ZodString;
-                plan: zod.ZodNullable<zod.ZodString>;
-                actual: zod.ZodString;
-                known: zod.ZodString;
-                unresolved: zod.ZodString;
-                remaining: zod.ZodNullable<zod.ZodString>;
-                over: zod.ZodNullable<zod.ZodString>;
-            }, "strip", zod.ZodTypeAny, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }>;
-        }, "strip", zod.ZodTypeAny, {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        }, {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        }>;
-        month: zod.ZodObject<{
-            before: zod.ZodObject<{
-                start: zod.ZodString;
-                end: zod.ZodString;
-                plan: zod.ZodNullable<zod.ZodString>;
-                actual: zod.ZodString;
-                known: zod.ZodString;
-                unresolved: zod.ZodString;
-                remaining: zod.ZodNullable<zod.ZodString>;
-                over: zod.ZodNullable<zod.ZodString>;
-            }, "strip", zod.ZodTypeAny, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }>;
-            after: zod.ZodObject<{
-                start: zod.ZodString;
-                end: zod.ZodString;
-                plan: zod.ZodNullable<zod.ZodString>;
-                actual: zod.ZodString;
-                known: zod.ZodString;
-                unresolved: zod.ZodString;
-                remaining: zod.ZodNullable<zod.ZodString>;
-                over: zod.ZodNullable<zod.ZodString>;
-            }, "strip", zod.ZodTypeAny, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }, {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            }>;
-        }, "strip", zod.ZodTypeAny, {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        }, {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        }>;
         budgetMonths: zod.ZodArray<zod.ZodObject<{
             monthStart: zod.ZodString;
             before: zod.ZodObject<{
@@ -28347,50 +28147,6 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
             } | null;
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
-        month: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
-        week: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
         budgetMonths: {
             monthStart: string;
             before: {
@@ -28505,50 +28261,6 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
             } | null;
         }[];
     }, {
-        month: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
-        week: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
         budgetMonths: {
             monthStart: string;
             before: {
@@ -28719,50 +28431,6 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     };
     learnsMemory: boolean;
     figures: {
-        month: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
-        week: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
         budgetMonths: {
             monthStart: string;
             before: {
@@ -28932,50 +28600,6 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     };
     learnsMemory: boolean;
     figures: {
-        month: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
-        week: {
-            before: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-            after: {
-                actual: string;
-                plan: string | null;
-                unresolved: string;
-                start: string;
-                end: string;
-                over: string | null;
-                known: string;
-                remaining: string | null;
-            };
-        };
         budgetMonths: {
             monthStart: string;
             before: {
@@ -29827,19 +29451,19 @@ export declare const RunCategorizationResponse: zod.ZodObject<{
     unreviewed: number;
     ambiguous: number;
     suggested: number;
-    remaining: number;
     decided: number;
     queued: number;
     filed: number;
+    remaining: number;
     modelQueued?: number | undefined;
 }, {
     unreviewed: number;
     ambiguous: number;
     suggested: number;
-    remaining: number;
     decided: number;
     queued: number;
     filed: number;
+    remaining: number;
     modelQueued?: number | undefined;
 }>;
 /**
