@@ -67,6 +67,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
   DebtReauthBanner: () => null,
 }));
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -74,6 +81,9 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
@@ -153,20 +163,17 @@ describe("Debt hero — the one big number", () => {
     expect(screen.getByTestId("avalanche-payoff-pct").textContent).toBe("—");
   });
 
-  it("never shows an amount owed in the hero", () => {
+  it("what is left comes from the debts list (the one shared sum), never from the spine", () => {
+    // The spine never carries an amount owed (its parity test refuses one), so the
+    // figure beside the percent can only be the debts' own sum: $1,000 here.
     renderPage();
-    const hero = screen.getByTestId("avalanche-hero");
-    const text = hero.textContent ?? "";
-    // No currency at all in the hero band — the balance lives in the table.
-    expect(text).not.toMatch(/\$/);
-    expect(text).not.toContain("1,000");
-    expect(text).not.toContain("5,000");
+    expect(screen.getByTestId("avalanche-left").textContent).toBe("$1,000 left");
+    const spine = JSON.stringify(spineData.current);
+    expect(spine).not.toContain("1000");
   });
 
-  it("draws the progress bar to the spine's percentage", () => {
+  it("the payoff line is a lazy chunk: the hero holds no chart on first paint", () => {
     const { container } = renderPage();
-    const fill = container.querySelector(".bar-sweep") as HTMLElement | null;
-    expect(fill).not.toBeNull();
-    expect(fill!.style.width).toBe("39.7%");
+    expect(container.querySelector('[data-testid="avalanche-hero"] svg.recharts-surface')).toBeNull();
   });
 });

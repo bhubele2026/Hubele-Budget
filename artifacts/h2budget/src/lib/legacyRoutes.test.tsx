@@ -134,11 +134,11 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("after Stage 1 exactly one redirect is on: /avalanche → /debt; every other waits for its stage", () => {
-    expect(OLD_ROUTES.filter((r) => r.live).map((r) => r.from)).toEqual(["/avalanche"]);
+  it("the redirects switched on so far: /avalanche (Stage 1) and /debts (Stage 6); every other waits for its stage", () => {
+    expect(OLD_ROUTES.filter((r) => r.live).map((r) => r.from)).toEqual(["/avalanche", "/debts"]);
     expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
-    // A live row's stage is at or before the stage the app is at (1).
-    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 1)).toBe(true);
+    // A live row's stage is at or before the stage the app has reached (6 here).
+    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 6)).toBe(true);
   });
 
   it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {
@@ -150,6 +150,8 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(oldRouteTarget("/avalanche")).toBe("/debt");
     expect(oldRouteTarget("/avalanche", "?focus=d1")).toBe("/debt?focus=d1");
     expect(oldRouteTarget("/avalanche/")).toBe("/debt");
+    expect(oldRouteTarget("/debts")).toBe("/debt");
+    expect(oldRouteTarget("/debts", "?focus=d1")).toBe("/debt?focus=d1");
     expect(oldRouteTarget("/debt")).toBeNull();
     expect(oldRouteTarget("/home")).toBeNull();
   });

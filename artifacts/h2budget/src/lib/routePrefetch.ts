@@ -74,7 +74,8 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/spending/week": importSpendingPeriod,
   "/spending/month": importSpendingPeriod,
   "/wishlist": importWishlist,
-  "/debts": importDebts,
+  // Stage 6: /debts lands on /debt, so hovering it warms the one Debt page.
+  "/debts": importAvalanche,
   "/reports": importReports,
   "/reports/debt": importReportsDebt,
   "/reports/cashflow": importReportsCashFlow,
@@ -96,8 +97,6 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
 export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/forecast",
   "/review",
-  "/debt",
-  "/avalanche",
   "/amex",
   "/transactions",
   "/reports",
