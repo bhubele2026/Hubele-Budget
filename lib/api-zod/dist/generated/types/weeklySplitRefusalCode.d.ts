@@ -10,5 +10,6 @@ export declare const WeeklySplitRefusalCode: {
     readonly no_weekly_item: "no_weekly_item";
     readonly invalid_split: "invalid_split";
     readonly not_expense_category: "not_expense_category";
+    readonly item_not_splittable: "item_not_splittable";
 };
 //# sourceMappingURL=weeklySplitRefusalCode.d.ts.map

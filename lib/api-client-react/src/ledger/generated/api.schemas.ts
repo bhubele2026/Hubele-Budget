@@ -3492,6 +3492,7 @@ export const WeeklySplitRefusalCode = {
   no_weekly_item: "no_weekly_item",
   invalid_split: "invalid_split",
   not_expense_category: "not_expense_category",
+  item_not_splittable: "item_not_splittable",
 } as const;
 
 export interface WeeklySplitRefusal {

@@ -1401,7 +1401,7 @@ export declare function useGetWeeklySplit<TData = Awaited<ReturnType<typeof getW
     queryKey: QueryKey;
 };
 /**
- * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`) otherwise; nothing is written.
+ * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`, `item_not_splittable`) otherwise; nothing is written.
  * @summary Replace the weekly split (household owner only); an empty list clears it
  */
 export declare const getSetWeeklySplitUrl: () => string;

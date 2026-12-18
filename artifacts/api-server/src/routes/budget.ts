@@ -67,6 +67,7 @@ import {
 } from "@workspace/avalanche-core";
 import {
   loadWeeklySplit,
+  ownCategoryUsable,
   readWeeklyHookItem,
   splittableCategory,
   usableWeeklySplit,
@@ -922,7 +923,13 @@ const weeklySplitView = (s: StoredWeeklySplit) => ({
 });
 
 router.get("/budget/weekly-split", requireAuth, async (req, res): Promise<void> => {
-  res.json(weeklySplitView(await loadWeeklySplit(req.householdId!, req.householdOwnerId!)));
+  const split = await loadWeeklySplit(req.householdId!, req.householdOwnerId!);
+  // `valid` is the month's own test (usableWeeklySplit over the categories it shows),
+  // so valid: true means the month applies the split (from its date on, unless pinned).
+  const shown = (
+    await db.select().from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, req.householdId!))
+  ).filter((c) => !c.excludeFromBudget);
+  res.json(weeklySplitView({ ...split, valid: usableWeeklySplit(split, shown, "9999-12-31") !== null }));
 });
 
 router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> => {
@@ -938,7 +945,7 @@ router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> 
     return;
   }
   const wanted = parsed.data.lines.map((l) => ({ categoryId: l.categoryId, cents: dollarsToCents(l.amount) }));
-  type Refusal = { code: "no_weekly_item" | "invalid_split" | "not_expense_category"; error: string };
+  type Refusal = { code: "no_weekly_item" | "invalid_split" | "not_expense_category" | "item_not_splittable"; error: string };
   let refusal: Refusal | null = null;
   await db.transaction(async (tx) => {
     // The same per-household lock PUT /settings and the budget passes take (the
@@ -973,12 +980,14 @@ router.put("/budget/weekly-split", requireAuth, async (req, res): Promise<void> 
           name: budgetCategoriesTable.name,
         })
         .from(budgetCategoriesTable)
-        .where(
-          and(
-            eq(budgetCategoriesTable.householdId, householdId),
-            inArray(budgetCategoriesTable.id, wanted.map((w) => w.categoryId)),
-          ),
-        );
+        .where(eq(budgetCategoriesTable.householdId, householdId));
+      // The month ignores a split on an income item, or one filed under a category
+      // it cannot split from; storing one would only mislead.
+      const own = cats.find((c) => c.id === item.categoryId);
+      if (item.kind === "income" || !own || !ownCategoryUsable(own)) {
+        refusal = { code: "item_not_splittable", error: "The weekly item must be an expense filed under an ordinary expense category" };
+        return;
+      }
       const ok = new Set(cats.filter(splittableCategory).map((c) => c.id));
       if (wanted.some((w) => !ok.has(w.categoryId))) {
         refusal = { code: "not_expense_category", error: "Each line must be one of this household's expense categories" };

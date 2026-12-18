@@ -559,7 +559,7 @@ describe("weekly split — money endpoints do not move", () => {
         // The build instant is the one field that is allowed to differ between two reads.
         const text = (await res.text()).replace(/"computedAt":"[^"]*"/g, '"computedAt":""');
         out[path] = { status: res.status, body: text };
-        expect(res.status).toBeLessThan(500);
+        expect(res.status, path).toBe(200);
       }
       return out;
     };
@@ -581,5 +581,80 @@ describe("weekly split — saves queue", () => {
     expect(after.valid).toBe(true);
     expect(await storedLines()).toHaveLength(after.lines.length);
     expect((await putSplit([])).status).toBe(200);
+  });
+});
+
+describe("weekly split — the item's own category", () => {
+  it("a weekly item filed under the Avalanche payment line: the split is ignored and the month equals the no-split month", async () => {
+    expect((await putSplit(GOOD())).status).toBe(200);
+    try {
+      await db.update(recurringItemsTable).set({ categoryId: extra.avalanche }).where(eq(recurringItemsTable.id, itemId));
+      const withSplit = await month(JUNE);
+      expect((await putSplit([])).status).toBe(200);
+      const without = await month(JUNE);
+      expect(withSplit).toEqual(without);
+      expect(without.planBySource.bills.planned).toBe(withSplit.planBySource.bills.planned);
+    } finally {
+      await db.update(recurringItemsTable).set({ categoryId: cat.pool }).where(eq(recurringItemsTable.id, itemId));
+      expect((await putSplit([])).status).toBe(200);
+    }
+  });
+
+  it("PUT refuses an income item or an own category the month would ignore, and GET never says valid for one", async () => {
+    for (const patch of [{ kind: "income" }, { categoryId: extra.avalanche }, { categoryId: cat.debt }]) {
+      await db.update(recurringItemsTable).set(patch).where(eq(recurringItemsTable.id, itemId));
+      try {
+        const res = await putSplit(GOOD());
+        expect(res.status).toBe(400);
+        expect((await body(res)).code).toBe("item_not_splittable");
+        expect(await storedLines()).toEqual([]);
+      } finally {
+        await db.update(recurringItemsTable).set({ kind: "bill", categoryId: cat.pool }).where(eq(recurringItemsTable.id, itemId));
+      }
+    }
+    // A split stored while the item was fine reads invalid once the item moves.
+    expect((await putSplit(GOOD())).status).toBe(200);
+    expect((await getSplit()).valid).toBe(true);
+    await db.update(recurringItemsTable).set({ categoryId: extra.avalanche }).where(eq(recurringItemsTable.id, itemId));
+    try {
+      expect((await getSplit()).valid).toBe(false);
+    } finally {
+      await db.update(recurringItemsTable).set({ categoryId: cat.pool }).where(eq(recurringItemsTable.id, itemId));
+      expect((await putSplit([])).status).toBe(200);
+    }
+  });
+});
+
+describe("weekly split — an effective date inside a month", () => {
+  // June 2026 occurrences: Saturdays 6, 13, 20, 27.
+  const check = async (from: string, wantOwn: number, wantSplit: number) => {
+    const without = await month(JUNE);
+    expect((await putSplit(GOOD())).status).toBe(200);
+    await redate(from);
+    try {
+      const d = await month(JUNE);
+      const own = line(d, cat.pool);
+      expect(own.plannedAmount).toBe((wantOwn * 70).toFixed(2));
+      expect(own.plannedSource.bills).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: (wantOwn * 70).toFixed(2), frequency: "weekly", eventCount: wantOwn },
+      ]);
+      expect(own.planSource).toBe("bills");
+      expect(line(d, cat.a).plannedAmount).toBe((33.33 + wantSplit * 40).toFixed(2));
+      expect(line(d, cat.b).plannedAmount).toBe((wantSplit * 20).toFixed(2));
+      expect(line(d, cat.c).plannedAmount).toBe((wantSplit * 10).toFixed(2));
+      expect(line(d, cat.c).plannedSource.bills).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: (wantSplit * 10).toFixed(2), frequency: "weekly", eventCount: wantSplit },
+      ]);
+      expect(d.planBySource.plannedTotal).toBe(without.planBySource.plannedTotal);
+      expect(d.planBySource.bills.planned).toBe(without.planBySource.bills.planned);
+    } finally {
+      expect((await putSplit([])).status).toBe(200);
+    }
+  };
+  it("a date between two occurrences: earlier ones stay whole on the own category, later ones split", async () => {
+    await check("2026-06-14", 2, 2);
+  });
+  it("a date ON an occurrence splits that occurrence too", async () => {
+    await check("2026-06-13", 1, 3);
   });
 });

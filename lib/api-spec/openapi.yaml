@@ -1308,7 +1308,7 @@ paths:
         must add up exactly to the weekly everyday item's amount, each above
         zero, each category once, each an expense category of this household.
         Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`,
-        `not_expense_category`) otherwise; nothing is written.
+        `not_expense_category`, `item_not_splittable`) otherwise; nothing is written.
       requestBody:
         required: true
         content:
@@ -6910,7 +6910,7 @@ components:
       required: [error, code]
       properties:
         error: { type: string }
-        code: { type: string, enum: [no_weekly_item, invalid_split, not_expense_category] }
+        code: { type: string, enum: [no_weekly_item, invalid_split, not_expense_category, item_not_splittable] }
         reason: { type: string }
     CreateAllowancePlanBody:
       type: object

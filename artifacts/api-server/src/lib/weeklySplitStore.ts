@@ -59,6 +59,15 @@ export function splittableCategory(c: {
   return c.kind === "expense" && c.sourceKind === "manual" && !c.excludeFromBudget && c.name !== AVALANCHE_PAYMENT_CATEGORY;
 }
 
+/**
+ * A category the weekly item itself may be filed under for a split to apply: an
+ * expense category the budget shows that is not debt-sourced and not the managed
+ * Avalanche payment line.
+ */
+export function ownCategoryUsable(c: { kind: string; sourceKind: string; excludeFromBudget: boolean; name: string }): boolean {
+  return c.kind === "expense" && c.sourceKind !== "auto_debts" && !c.excludeFromBudget && c.name !== AVALANCHE_PAYMENT_CATEGORY;
+}
+
 /** The weekly hook item (its amount absolute, in cents), or null. Pass a transaction to read inside it. */
 export async function readWeeklyHookItem(
   householdId: string,
@@ -97,7 +106,13 @@ export async function loadWeeklySplit(householdId: string, ownerUserId: string):
         effectiveFrom: weeklySplitLinesTable.effectiveFrom,
       })
       .from(weeklySplitLinesTable)
-      .innerJoin(budgetCategoriesTable, eq(budgetCategoriesTable.id, weeklySplitLinesTable.categoryId))
+      .innerJoin(
+        budgetCategoriesTable,
+        and(
+          eq(budgetCategoriesTable.id, weeklySplitLinesTable.categoryId),
+          eq(budgetCategoriesTable.householdId, householdId),
+        ),
+      )
       .where(eq(weeklySplitLinesTable.householdId, householdId))
       .orderBy(asc(budgetCategoriesTable.name), asc(weeklySplitLinesTable.categoryId)),
   ]);
@@ -132,7 +147,7 @@ export function usableWeeklySplit(
   if (split.itemKind === "income") return null;
   const byId = new Map(shownCats.map((c) => [c.id, c]));
   const own = split.itemCategoryId ? byId.get(split.itemCategoryId) : undefined;
-  if (!own || own.kind !== "expense" || own.sourceKind === "auto_debts") return null;
+  if (!own || !ownCategoryUsable(own)) return null;
   const ok = split.lines.every((l) => {
     const c = byId.get(l.categoryId);
     return !!c && splittableCategory(c);
