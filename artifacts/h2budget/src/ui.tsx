@@ -434,9 +434,9 @@ export function BarRow(props: {
     <Tag
       {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
       data-testid={props["data-testid"]}
-      className={`grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-4 py-1.5 text-left text-body ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
+      className={`grid w-full grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto] items-center gap-3 py-1.5 text-left text-body sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4 ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
     >
-      <span className="truncate text-foreground">{props.name}</span>
+      <span className="min-w-0 break-words text-foreground sm:truncate">{props.name}</span>
       <span className="h-2.5 rounded-full bg-transparent" aria-hidden>
         <span className={`block h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
       </span>

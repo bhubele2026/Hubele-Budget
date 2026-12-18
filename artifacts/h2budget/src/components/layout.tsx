@@ -152,7 +152,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-current={on ? "page" : undefined}
                   data-testid={`topnav-${s.id}`}
                   className={cn(
-                    "press flex-none whitespace-nowrap rounded-control px-3.5 py-2 text-label",
+                    "press flex min-h-9 flex-none items-center whitespace-nowrap rounded-control px-3.5 py-1.5 text-label",
                     on
                       ? "bg-choice-on-bg font-semibold text-choice-on-ink"
                       : "font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink-hover",
@@ -172,7 +172,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label={reviewPillWords(reviewCount, queueTotal)}
                 title={reviewPillWords(reviewCount, queueTotal)}
                 data-testid="topnav-review-badge"
-                className="press flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
+                className="press flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-control bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
                 <span className="hidden sm:inline">Needs you</span>
                 <span className="fig rounded-md bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
