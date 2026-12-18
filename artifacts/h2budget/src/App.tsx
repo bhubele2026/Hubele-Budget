@@ -63,8 +63,6 @@ import {
   importRegister,
   importBills,
   importBudget,
-  importAllowances,
-  importSpendingPeriod,
   importMappingRules,
   importSettings,
   prefetchRoute,
@@ -84,8 +82,6 @@ const AmexPage = lazyWithPreload(importAmex);
 const RegisterPage = lazyWithPreload(importRegister);
 const BillsPage = lazyWithPreload(importBills);
 const BudgetPage = lazyWithPreload(importBudget);
-const AllowancesPage = lazyWithPreload(importAllowances);
-const SpendingPeriodPage = lazyWithPreload(importSpendingPeriod);
 const MappingRulesPage = lazyWithPreload(importMappingRules);
 const SettingsPage = lazyWithPreload(importSettings);
 const PlaidOAuthPage = lazyWithPreload(() => import("./pages/plaid-oauth"));
@@ -616,19 +612,7 @@ function ProtectedShell() {
             <Route path="/recurring">
               <Redirect to="/bills" />
             </Route>
-            {/* (W1) This week / This month: the spending views the section tabs
-                point at. Allowances' page stands in until their own content. */}
-            <Route path="/spending/week">
-              <SpendingPeriodPage view="week" />
-            </Route>
-            <Route path="/spending/month">
-              <SpendingPeriodPage view="month" />
-            </Route>
-            <Route path="/spending">
-              <Redirect to="/spending/week" />
-            </Route>
             <Route path="/budget" component={BudgetPage} />
-            <Route path="/allowances" component={AllowancesPage} />
             <Route path="/mapping-rules" component={MappingRulesPage} />
             <Route path="/settings" component={SettingsPage} />
             <Route path="/next/dashboard">

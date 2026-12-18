@@ -86,13 +86,13 @@ const proposal = (o: Record<string, unknown> = {}) => ({
   applyWith: ["categories_change"],
   ...o,
 });
-const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", categoryLockedByUser: false, categoryProvisional: false, isTransfer: false, isTransferUserOverridden: false, weeklyAllowance: true, monthlyAllowance: false, unplannedAllowance: false, ...o });
+const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", categoryLockedByUser: false, categoryProvisional: false, isTransfer: false, isTransferUserOverridden: false, ...o });
 const period = (known: string, unresolved: string, actual: string) => ({ start: "2026-10-11", end: "2026-10-17", plan: "300.00", actual, known, unresolved, remaining: "20.24", over: null });
 const buckets = (n: number) => Object.fromEntries(["amountDifference", "timingDifference", "confirmedUnplanned", "uncertain", "unmatched"].map((k) => [k, { count: k === "unmatched" ? n : 0, moneyIn: "0.00", moneyOut: k === "unmatched" ? String(n * 20) + ".00" : "0.00", net: "0.00" }]));
 const preview = (o: Record<string, unknown> = {}) => ({
   dryRun: true,
   proposal: { key: "transfer:1", kind: "transfer", proposalHash: "hash-1", action: "file_as_transfer", label: "File as a transfer" },
-  rows: [1, 2].map((i) => ({ ...rowOf(i), before: state(), after: state({ categoryId: "c-tr", isTransfer: true, weeklyAllowance: false }), resolution: null, resolutionSkipped: null })),
+  rows: [1, 2].map((i) => ({ ...rowOf(i), before: state(), after: state({ categoryId: "c-tr", isTransfer: true }), resolution: null, resolutionSkipped: null })),
   replaces: [],
   learnsMemory: true,
   figures: {
@@ -154,7 +154,6 @@ describe("Preview", () => {
     const change = within(within(dlg).getAllByTestId("fix-row")[0]!).getByTestId("fix-row-change").textContent!;
     expect(change).toContain("Filed under Transfer (was Dining)");
     expect(change).toContain("Counted as a transfer");
-    expect(change).toContain("Leaves the weekly plan");
     // totals that move, with the glossary's names; the ones that do not are not listed
     const lines = within(dlg).getAllByTestId("fix-change").map((e) => e.textContent!);
     expect(lines).toContain("This week · Unconfirmed$40.00 → $0.00");

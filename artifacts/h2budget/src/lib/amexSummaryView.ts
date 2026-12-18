@@ -3,7 +3,6 @@ import type { AmexSummary, Category, Transaction } from "@workspace/api-client-r
 import { monthFirstISO, monthLastISO } from "@/components/account-page/month-navigator";
 import { currentWeekRange, type RangeMode } from "@/lib/timeRange";
 import { householdToday } from "@/lib/householdDay";
-import { formatCurrency } from "@/lib/utils";
 
 /**
  * (W4) Pure helpers behind the Amex page's summary: the period the summary
@@ -64,30 +63,6 @@ export function amexPlanLine(plan: AmexSummary["planLink"]): AmexPlanLine | null
   }
 }
 
-/** " (includes $Y unconfirmed)" when the server's unconfirmed part is above $0; nothing at $0. */
-function unconfirmedWords(unresolved: string): string {
-  return Math.round(Number(unresolved) * 100) > 0 ? ` (includes ${formatCurrency(unresolved)} unconfirmed)` : "";
-}
-
-/**
- * "Adds $560.00 to this week's household plan" — never the card's own budget.
- * (Q5) The amount is the plan's pool (weekly-flagged + unfiled), the cautious total, so the
- * unconfirmed part is said only when there is one. (hh-split) The part is the server's own split
- * of the same figure (`weeklyUnresolved` / `monthlyUnresolved`, GET /money/period-breakdown's
- * `unresolved` for the card): "(includes $Y unconfirmed)" at $Y > 0, nothing at $0. The monthly
- * part says it only when the monthly figure has one. Never a figure worked out here.
- */
-export function householdLine(
-  hc: AmexSummary["householdContribution"],
-  mode: RangeMode,
-  isThisWeek: boolean,
-): string {
-  const week = formatCurrency(hc.weeklyPlan);
-  const weekUnconfirmed = unconfirmedWords(hc.weeklyUnresolved);
-  if (mode === "wk" && isThisWeek) return `Adds ${week} to this week's household plan${weekUnconfirmed}`;
-  return `Adds ${week} weekly${weekUnconfirmed} and ${formatCurrency(hc.monthlyPlan)} monthly${unconfirmedWords(hc.monthlyUnresolved)} to the household plan`;
-}
-
 /** A row's place on the card's ledger, by the server's own rule (classification only). */
 export function amexRowKind(t: Transaction, categories: readonly Category[] | undefined): CardRowKind | null {
   const ctx: SpendContext = {
@@ -145,70 +120,4 @@ function monthWordsOf(m: MonthKey): string {
 /** "October" for a month's link words. */
 export function monthNameOf(m: MonthKey): string {
   return MONTH_NAMES[m.month] ?? "";
-}
-
-/**
- * Where the household link goes, for the period the Summary shows: this week's
- * page for the current week; any other period opens the month that holds it
- * (`?start=`: a month's first day; a year, the month holding its end).
- */
-export function whyOverPath(
-  mode: RangeMode,
-  isThisWeek: boolean,
-  period?: { from: string; to: string } | null,
-  accountRowId?: string | null,
-): string {
-  // (T4) One card: Spending reads `?account=<plaid_accounts.id>` and shows that card's part.
-  const acct = accountRowId ? `account=${encodeURIComponent(accountRowId)}` : "";
-  if (mode === "wk" && isThisWeek) return acct ? `/spending/week?${acct}` : "/spending/week";
-  const day = period ? (mode === "yr" ? period.to : period.from) : null;
-  const qs = [day ? `start=${day}` : "", acct].filter(Boolean).join("&");
-  return `/spending/month${qs ? `?${qs}` : ""}`;
-}
-
-/**
- * The plan's state for the household link, from the same rules Spending uses:
- * the spine's `knownWithinPlan` for this week, the month's own breakdown
- * (`plan.status`, `withinOfRemaining`) for a month. "loading" and "failed" are
- * their own states: neither is "no plan".
- */
-export type OverLinkPlan = "loading" | "failed" | "none" | "over" | "set";
-
-export type OverLinkInput =
-  | { period: "year" }
-  | {
-      period: "week" | "month";
-      /** "October" (a month), for "View October spending →". */
-      monthName?: string;
-      /** The current week or month: only it can be given a plan. */
-      current: boolean;
-      plan: OverLinkPlan;
-      /** `useOwner()`: true, false or "unknown". */
-      owner?: boolean | "unknown";
-    };
-
-export type OverLinkState = "over" | "within" | "set_plan" | "review" | "view" | "year";
-
-/**
- * (P1) "Why are we over? →" only when the household IS over: a link that asks
- * why when nothing is over (or no plan is set) reads as an accusation.
- *   over                              → "Why are we over? →"
- *   set, not over                     → "View this week's spending →" / "View October spending →"
- *   no plan, current, the owner       → "Set a weekly plan →" / "Set a monthly plan →"
- *   no plan, current, anyone else     → "Review this week →" / "Review this month →"
- *   no plan on a past month, loading,
- *   or the plan read failed           → "View … spending →"
- *   a year                            → "View spending by month →"
- */
-export function overLinkView(input: OverLinkInput): { text: string; state: OverLinkState } {
-  if (input.period === "year") return { text: "View spending by month →", state: "year" };
-  const week = input.period === "week";
-  const view = week ? "View this week's spending →" : `View ${input.monthName ?? "this month's"} spending →`;
-  if (input.plan === "over") return { text: "Why are we over? →", state: "over" };
-  if (input.plan === "set") return { text: view, state: "within" };
-  if (input.plan === "none" && input.current) {
-    if (input.owner === true) return { text: week ? "Set a weekly plan →" : "Set a monthly plan →", state: "set_plan" };
-    return { text: week ? "Review this week →" : "Review this month →", state: "review" };
-  }
-  return { text: view, state: "view" };
 }

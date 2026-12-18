@@ -102,8 +102,6 @@ export function rowChangeWords(row: CorrectionRow, proposal: Pick<ReviewProposal
   const target = proposal.action.target.categoryName ?? proposal.action.target.label;
   if (row.after.categoryId !== row.before.categoryId) out.push(`Filed under ${target}${was ? ` (was ${was})` : ""}`);
   if (row.after.isTransfer !== row.before.isTransfer) out.push(row.after.isTransfer ? "Counted as a transfer" : "No longer a transfer");
-  if (row.after.weeklyAllowance !== row.before.weeklyAllowance) out.push(row.after.weeklyAllowance ? "Counts toward the weekly plan" : "Leaves the weekly plan");
-  if (row.after.monthlyAllowance !== row.before.monthlyAllowance) out.push(row.after.monthlyAllowance ? "Counts toward the monthly plan" : "Leaves the monthly plan");
   if (row.resolution) out.push(`Matched to ${proposal.action.target.label} on ${dayWords(row.resolution.occurrenceDate)}`);
   else if (row.resolutionSkipped === "occurrence_shared") out.push("Another row answers this bill");
   else if (row.resolutionSkipped === "no_occurrence") out.push("No bill in reach to match");

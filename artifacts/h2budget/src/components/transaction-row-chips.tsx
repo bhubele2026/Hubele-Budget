@@ -14,10 +14,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  BucketBubbles,
-  type BucketKey,
-} from "@/components/bucket-bubbles";
 
 export type TxRowCategory = { id: string; name: string };
 
@@ -288,11 +284,8 @@ export interface TransactionRowChipsProps {
   categories: TxRowCategory[];
   /** Map of categoryId → category name, used to render the inline picker label. */
   categoryById: Map<string, string>;
-  /** Disables the bucket-bubble toggles while a mutation is in flight. */
-  isPending: boolean;
   onQuickCategorize: (tx: Transaction, categoryId: string) => void;
   onClearTransfer: (tx: Transaction) => void;
-  onToggleBucket: (tx: Transaction, bucket: BucketKey, next: boolean) => void;
   /** Optional slot for the per-call-site matched-rule chip placement. */
   matchedRuleChip?: ReactNode;
 }
@@ -300,8 +293,7 @@ export interface TransactionRowChipsProps {
 /**
  * Task #741/#742 — Shared row-chip cluster used by both the pending and
  * posted day-group blocks on the Transactions page (and any other surface
- * that wants to render the same category picker / transfer pill / bucket
- * bubbles / reimbursed badge cluster). The two earlier inline copies had
+ * that wants to render the same category picker / transfer pill cluster). The two earlier inline copies had
  * already drifted once (#740), so this component is now the single source
  * of truth — the only per-block difference (matched-rule chip placement) is
  * passed in as a slot. (#868) The source + status chips now live alongside
@@ -311,10 +303,8 @@ export function TransactionRowChips({
   tx,
   categories,
   categoryById,
-  isPending,
   onQuickCategorize,
   onClearTransfer,
-  onToggleBucket,
   matchedRuleChip,
 }: TransactionRowChipsProps) {
   return (
@@ -378,19 +368,6 @@ export function TransactionRowChips({
           </button>
         </span>
       )}
-      <BucketBubbles
-        flags={{
-          weekly: !!tx.weeklyAllowance,
-          monthly: !!tx.monthlyAllowance,
-          unplanned: !!tx.unplannedAllowance,
-          reimbursable: !!tx.reimbursable,
-        }}
-        onToggle={(bucket: BucketKey, next: boolean) =>
-          onToggleBucket(tx, bucket, next)
-        }
-        disabled={isPending}
-      />
-      {tx.reimbursed && <span className={CHIP_BASE}>Reimbursed</span>}
     </>
   );
 }

@@ -3,26 +3,16 @@ import { Link } from "wouter";
 import type { AmexSummary } from "@workspace/api-client-react";
 import { Panel } from "@/components/next/Panel";
 import { moneyFace } from "@/components/data-state";
-import { AmexOverLink } from "@/components/amex-over-link";
 import { cn } from "@/lib/utils";
 import { figLabel } from "@/ui";
 import { householdDayOfAt } from "@/lib/householdDay";
-import {
-  amexPlanLine,
-  householdLine,
-  whyOverPath,
-  type AmexFigure,
-} from "@/lib/amexSummaryView";
-import type { RangeMode } from "@/lib/timeRange";
-
-export { whyOverPath };
+import { amexPlanLine, type AmexFigure } from "@/lib/amexSummaryView";
 
 /**
  * ⭐ (W4 → P1) THE AMEX PAGE'S ONE SUMMARY, titled by its period. What is owed,
  * what was bought, what was paid, what came back — each its own figure, the
  * last three open their rows in the activity below — then, for All cards, each
- * card's line ("By card"); for one card, how it is paid; the household line and
- * what to review. The card itself is named once, in the page's header. Every
+ * card's line ("By card"); for one card, how it is paid. The card itself is named once, in the page's header. Every
  * amount is the server's (`GET /amex/summary`); this file formats and links, it
  * adds nothing. An unknown amount is "—", never $0.
  */
@@ -38,20 +28,6 @@ export function asOfWords(asOf: string | null): string | null {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? asOf : householdDayOfAt(asOf);
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
 }
-
-/** Rows to look at: the three groups never share a row (first wins), so the count is their sum. */
-export function reviewCount(na: AmexSummary["needsAttention"]): number {
-  return na.unplanned.count + na.unfiled.count + na.uncategorized.count;
-}
-
-export type AmexAttentionGroup = "unplanned" | "unfiled" | "uncategorized";
-
-/** The To-review line's groups, in the server's order (first wins), and how each is said. */
-export const ATTENTION_GROUPS: ReadonlyArray<{ key: AmexAttentionGroup; words: string }> = [
-  { key: "unplanned", words: "unplanned" },
-  { key: "unfiled", words: "not filed yet" },
-  { key: "uncategorized", words: "with no category" },
-];
 
 function countWord(n: number) {
   return n === 1 ? "1 row" : `${n} rows`;
@@ -106,23 +82,14 @@ function Figure({
   );
 }
 
-/** The period the household link reads its plan for. */
-export type AmexLinkPeriod = { kind: "week" } | { kind: "month"; start: string; monthName: string } | { kind: "year" };
-
 export function AmexSummaryPanel({
   summary,
   failed,
   title,
-  mode,
-  isThisWeek,
   figure,
   onFigure,
-  attention,
-  onAttention,
   onRetry,
   allCards,
-  linkPeriod,
-  accountRowId,
   byCard,
   payBlock,
   onOwedHistory,
@@ -131,21 +98,11 @@ export function AmexSummaryPanel({
   failed: boolean;
   /** (P1) The period: "This week · Oct 11 – 17", "October 2026", "2026". */
   title: string;
-  mode: RangeMode;
-  isThisWeek: boolean;
   figure: AmexFigure | null;
   onFigure: (f: AmexFigure | null) => void;
-  /** (P1) The To-review group the activity is narrowed to, if any. */
-  attention?: AmexAttentionGroup | null;
-  /** (P1) A To-review button: narrow the activity to that group's rows (or clear it). */
-  onAttention?: (g: AmexAttentionGroup | null) => void;
   onRetry?: () => void;
   /** The page's own selection: "All cards" is picked. */
   allCards: boolean;
-  /** (P1) Where the household link reads the plan's state. */
-  linkPeriod: AmexLinkPeriod;
-  /** (T4) The card's plaid_accounts row id when one card is chosen: the household link opens Spending for that card. */
-  accountRowId?: string;
   /** (P1) All cards: each card's line (`AmexCardBalances`). */
   byCard?: ReactNode;
   /** (P1) One card: "How this card is paid" (with Add to Avalanche). */
@@ -272,12 +229,6 @@ export function AmexSummaryPanel({
                 <Link href={plan.to} className={LINK} data-testid="amex-plan-link">{plan.linkText}</Link>
               </p>
             ) : null}
-            <p data-testid="amex-household-line">
-              {householdLine(summary.householdContribution, mode, isThisWeek)}
-              {" · "}
-              <AmexOverLink href={whyOverPath(mode, isThisWeek, summary.period, accountRowId)} period={linkPeriod} />
-            </p>
-            <ToReview summary={summary} attention={attention ?? null} onAttention={onAttention} />
           </div>
           {summary.limitations.some((l) => l.startsWith("tracking_start:")) ? (
             <p className="text-micro text-neutral-600" data-testid="amex-summary-limit">
@@ -287,54 +238,5 @@ export function AmexSummaryPanel({
         </div>
       )}
     </Panel>
-  );
-}
-
-/**
- * (P1) THE TO-REVIEW LINE: one button per group the server counted ("1 unplanned
- * · $40.00"), each narrowing the activity to that group's rows. It replaces the
- * old "Needs attention" panel and its second copy of the rows.
- */
-function ToReview({
-  summary,
-  attention,
-  onAttention,
-}: {
-  summary: AmexSummary;
-  attention: AmexAttentionGroup | null;
-  onAttention?: (g: AmexAttentionGroup | null) => void;
-}) {
-  const na = summary.needsAttention;
-  const shown = ATTENTION_GROUPS.filter((g) => na[g.key].count > 0);
-  if (shown.length === 0) {
-    return (
-      <p className="text-neutral-600" data-testid="amex-review-count">
-        <span data-testid="amex-attn-none">Nothing to review in this period.</span>
-      </p>
-    );
-  }
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1" data-testid="amex-review-count">
-      <span className="text-neutral-600">To review:</span>
-      {shown.map((g) => {
-        const grp = na[g.key];
-        const on = attention === g.key;
-        return (
-          <button
-            key={g.key}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onAttention?.(on ? null : g.key)}
-            data-testid={`amex-attn-${g.key}`}
-            className={cn(
-              "press inline-flex min-h-8 items-center rounded-control bg-white px-2 font-medium text-brand-navy ring-1 ring-input hover:bg-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40",
-              on && "bg-brand-tint ring-2 ring-brand-navy/40",
-            )}
-          >
-            {grp.count} {g.words} · <span className="ml-1 fig">{moneyFace(grp.amount)}</span>
-          </button>
-        );
-      })}
-    </p>
   );
 }

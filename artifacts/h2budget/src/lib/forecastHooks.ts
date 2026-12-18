@@ -260,7 +260,7 @@ function periodName(line: HookPayoffLine, name: string): string {
 /**
  * "card payoff $477.57 · plan $450" — or, off the curve, "paid on evidence by <row>".
  * (S2) With no plan set for the period the occurrence is the item's stored
- * amount, a reserve and never a cap: "Assumed $380 · no weekly plan set" (Task 4: E's words).
+ * amount, a reserve and never a cap: "Assumed $380".
  *
  * ⭐ (C4) `face`: the amount the caller's row shows (unsigned). (Task 4, D) The
  * register's row shows the forecast's figure, so the two agree and the words
@@ -269,7 +269,6 @@ function periodName(line: HookPayoffLine, name: string): string {
  * cent; when the server's parts do not, only the figure is said.
  */
 export function hookPayoffWords(line: HookPayoffLine, opts: { face?: number | null } = {}): string {
-  const noPlan = `no ${line.cadence} plan set`;
   // (F5 round 2) Carried on: the purchases are on a later day of the forecast.
   if (line.carriedTo) return `card purchases carried to ${shortDay(line.carriedTo)}`;
   const name = line.label ?? (line.cadence === "weekly" ? "Weekly Spend" : "Monthly Spend");
@@ -284,7 +283,7 @@ export function hookPayoffWords(line: HookPayoffLine, opts: { face?: number | nu
   }
   if (line.paidOnEvidence) {
     const by = line.paidOnEvidence.description ?? `a ${money(line.paidOnEvidence.amount)} card payment`;
-    return line.basis === "stored_amount" ? `paid on evidence by ${by} · ${noPlan}` : `paid on evidence by ${by} · plan ${planMoney(line.plan)}`;
+    return line.basis === "stored_amount" ? `paid on evidence by ${by}` : `paid on evidence by ${by} · plan ${planMoney(line.plan)}`;
   }
   // (C4) The parts, in cents, and whether they add up to what the forecast takes.
   const p = line.parts;
@@ -305,11 +304,11 @@ export function hookPayoffWords(line: HookPayoffLine, opts: { face?: number | nu
     // The plain reserve: the forecast holds exactly the item's amount.
     const plain = T != null && centsOf(T) === centsOf(line.plan) && C === 0 && !line.paid && !line.capped;
     // (Task 4, E's words) The forecast assumes the item's stored amount until a plan is set.
-    if (plain || T == null) return where ? `${where}: assumed ${planMoney(line.plan)} · ${noPlan}` : `Assumed ${planMoney(line.plan)} · ${noPlan}`;
+    if (plain || T == null) return where ? `${where}: assumed ${planMoney(line.plan)}` : `Assumed ${planMoney(line.plan)}`;
     const head = where ?? `${name} reserve`;
-    if (ties) return `${head}: ${sumWords()}${total}${notes} · ${noPlan}`;
+    if (ties) return `${head}: ${sumWords()}${total}${notes}`;
     // (C4) The guard: parts that do not add up are never printed.
-    return `${head}: ${money(T)} on the forecast · ${noPlan}`;
+    return `${head}: ${money(T)} on the forecast`;
   }
   // (F4) With a plan: the three things the reserve is made of, in the owner's words.
   if (p) {

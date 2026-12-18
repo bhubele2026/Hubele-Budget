@@ -34,9 +34,6 @@ vi.mock("@workspace/api-client-react", () => {
   const asyncNoop = async () => undefined;
   const mutation = { mutate: noop, mutateAsync: asyncNoop, isPending: false };
   const SETTINGS = {
-    weeklyAllowanceAmount: "100",
-    monthlyAllowanceAmount: "400",
-    unplannedAllowanceAmount: "50",
     primaryAccount: "",
     preferences: {},
   };

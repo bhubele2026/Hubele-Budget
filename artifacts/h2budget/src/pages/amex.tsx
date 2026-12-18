@@ -1,5 +1,5 @@
 import { useSwapDim } from "@/lib/motion-page";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ledgerLoaded, useTxDeepLink } from "@/hooks/useTxDeepLink";
 import { pinRowInView, stickyClearance } from "@/lib/pinRow";
 import { Link, useLocation } from "wouter";
@@ -20,7 +20,6 @@ import {
 import { LedgerChartSkeleton } from "@/components/account-page/account-page-skeleton";
 import { Panel } from "@/components/next/Panel";
 import { useNearViewport } from "@/hooks/useNearViewport";
-import { buildEntries } from "@/pages/next/accounts/entries";
 import { QueryRefreshBanner } from "@/components/query-refresh-banner";
 import { AMEX_MONTH_LIMIT, amexAllScope, amexMonthParams, amexSummaryParams } from "./amexQueries";
 import { displayAmount, formatDisplayAmount } from "@/lib/amountDisplay";
@@ -35,7 +34,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { btnSm, card, emptyNote } from "@/ui";
 import { scoped, amexSummaryMatches } from "@/lib/queryState";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -49,13 +47,11 @@ import {
   CommandGroup,
   CommandItem,
 } from "@/components/ui/command";
-import { TransactionWeeklyBucket } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { ruleActionMessage } from "@/lib/ruleActionMessage";
 import { useRuleActionUndo } from "@/lib/useRuleActionUndo";
 import { formatCurrency } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
-import type { BucketKey } from "@/components/bucket-bubbles";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import {
@@ -94,24 +90,22 @@ import {
 } from "@/components/account-page";
 import { AmexLogo } from "@/components/brand-logos";
 import { AmexCardBand, useAmexCardName } from "@/components/amex-card-band";
-import { AmexSummaryPanel, type AmexAttentionGroup, type AmexLinkPeriod } from "@/components/amex-summary";
+import { AmexSummaryPanel } from "@/components/amex-summary";
 import { useReadyMark } from "@/lib/perfMarks";
 import { CardPayModes } from "@/components/amex-pay-mode";
 import { AmexLedgerRow, AmexRowDetails } from "@/components/amex-row";
 import { AddToAvalanche } from "@/components/add-card-to-avalanche";
-import { amexLedgerGrid, type AmexRowMode } from "@/components/account-page/ledger-grid";
+import { amexLedgerGrid } from "@/components/account-page/ledger-grid";
 import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
 import {
   FIGURE_WORDS,
   amexRowKind,
   amexSummaryPeriod,
-  monthNameOf,
   rowInFigure,
   summaryTitle,
   type AmexFigure,
 } from "@/lib/amexSummaryView";
-import { categoryProvenance, spendingWords, NOT_FILED_YET } from "@/lib/amexRowWords";
-import { shellScrollerOf } from "@/lib/shellScroll";
+import { categoryProvenance, spendingWords } from "@/lib/amexRowWords";
 import { PageGrid } from "@/components/next/PageGrid";
 import { cardOrderOf, identityOf, type AccountAccentName, type AccountIdentity } from "@/lib/accountIdentity";
 import { TimeRangeToggle } from "@/components/time-range-toggle";
@@ -119,29 +113,6 @@ import { currentWeekRange, type RangeMode } from "@/lib/timeRange";
 import { buildBalanceWindow } from "@/lib/amexBalanceWindow";
 import { cardOwedView, needsLiability } from "@/lib/cardBalance";
 import { getListDebtsQueryKey, getGetAmexWeeklyPayoffQueryKey } from "@workspace/api-client-react";
-
-/** (P1) How the rows read: Review (words, the default) or Categorize (the bucket marks). Kept per browser. */
-const ROW_MODE_KEY = "amex.rowMode";
-function readRowMode(): AmexRowMode {
-  try {
-    return typeof window !== "undefined" && window.localStorage.getItem(ROW_MODE_KEY) === "categorize" ? "categorize" : "review";
-  } catch {
-    return "review";
-  }
-}
-
-/** (P1) The To-review group the activity is narrowed to: a snapshot of the server's rows at the click. */
-type AttentionLens = {
-  group: AmexAttentionGroup;
-  rows: ReadonlyArray<{ id: string; date: string }>;
-  count: number;
-  truncated: boolean;
-};
-const ATTN_WORDS: Record<AmexAttentionGroup, string> = {
-  unplanned: "unplanned",
-  unfiled: "not filed yet",
-  uncategorized: "with no category",
-};
 
 // The "American Express" page is really the credit-cards view: AMEX_SOURCES
 // (`lib/amexSources.ts`) folds the Apple Card sources in beside the Amex ones.
@@ -183,21 +154,6 @@ function dayInOut(items: { amount: string; source?: string | null; expiredHold?:
 
 function parseSigned(amount: string) {
   return parseFloat(amount) || 0;
-}
-
-function defaultWeeklyBucketFor(categoryName: string): typeof TransactionWeeklyBucket[keyof typeof TransactionWeeklyBucket] {
-  const n = categoryName.toLowerCase();
-  if (n.includes("grocer")) return TransactionWeeklyBucket.groceries;
-  if (n.includes("dining") || n.includes("restaurant") || n.includes("food")) return TransactionWeeklyBucket.dining;
-  if (n.includes("entertain")) return TransactionWeeklyBucket.entertainment;
-  return TransactionWeeklyBucket.misc;
-}
-
-function currentBucket(t: Pick<Transaction, "weeklyAllowance" | "monthlyAllowance" | "unplannedAllowance">): "" | "weekly" | "monthly" | "unplanned" {
-  if (t.weeklyAllowance) return "weekly";
-  if (t.monthlyAllowance) return "monthly";
-  if (t.unplannedAllowance) return "unplanned";
-  return "";
 }
 
 /**
@@ -281,18 +237,8 @@ export default function AmexPage({
       window.localStorage.removeItem("amex.hideReviewed");
     }
   }, [hideReviewed]);
-  // (P1) Review (words) or Categorize (the bucket marks), kept like Hide reviewed.
-  const [rowMode, setRowModeState] = useState<AmexRowMode>(readRowMode);
-  useEffect(() => {
-    try {
-      if (rowMode === "categorize") window.localStorage.setItem(ROW_MODE_KEY, "categorize");
-      else window.localStorage.removeItem(ROW_MODE_KEY);
-    } catch {
-      /* storage unavailable: the mode lasts for this visit */
-    }
-  }, [rowMode]);
   // (P1) The rows whose details are open. Several may be open; each survives refetches,
-  // a mode switch and Hide reviewed (an open row stays listed until it is closed).
+  // and Hide reviewed (an open row stays listed until it is closed).
   const [openDetails, setOpenDetails] = useState<ReadonlySet<string>>(() => new Set());
   const detailToggles = useRef(new Map<string, HTMLButtonElement>());
 
@@ -364,14 +310,7 @@ export default function AmexPage({
   // (W4) The summary's figure the owner opened (Purchases, Payments, Credits &
   // refunds) filters the activity below; the row a `?tx=` link names is
   // scrolled to and marked.
-  const [figure, setFigureState] = useState<AmexFigure | null>(null);
-  // (P1) A To-review group's rows (a snapshot of the server's ids). A figure and a group
-  // never both narrow the activity: choosing one clears the other.
-  const [attn, setAttn] = useState<AttentionLens | null>(null);
-  const setFigure = (f: AmexFigure | null) => {
-    setAttn(null);
-    setFigureState(f);
-  };
+  const [figure, setFigure] = useState<AmexFigure | null>(null);
   const [focusTx, setFocusTx] = useState<string | null>(rowLink.tx);
   useEffect(() => {
     const onPop = () => setFocusTx(new URLSearchParams(window.location.search).get("tx"));
@@ -788,39 +727,13 @@ export default function AmexPage({
     });
   }, [monthScoped, search, memberFilter, cardFilter, categoryFilter, categoryById, from, to, hideReviewed, rangeMode, selectedMonth, currentMonth, figure, categories, openDetails]);
 
-  // (P1) A To-review group narrows the activity to the server's rows for it, as they were
-  // when it was chosen (a row filed since stays on screen, so the person sees it resolved).
-  // It bypasses the week, Hide reviewed, the search and the category filter: those rows
-  // ARE what the person asked to see. Rows of another month are counted in the note.
-  const attnIds = useMemo(() => (attn ? new Set(attn.rows.map((r) => r.id)) : null), [attn]);
-  const shown = useMemo(() => {
-    if (!attnIds) return filtered;
-    return monthScoped.filter((t) => attnIds.has(t.id) && (cardFilter === "all" || (t.plaidAccountId ?? "") === cardFilter));
-  }, [attnIds, filtered, monthScoped, cardFilter]);
-  const attnInMonth = attn ? attn.rows.filter((r) => compareMonth(monthKeyFromISO(r.date), selectedMonth) === 0).length : 0;
-  const attnElsewhere = useMemo(() => {
-    if (!attn) return null;
-    const months = new Map<string, number>();
-    for (const r of attn.rows) {
-      const mk = monthKeyFromISO(r.date);
-      if (compareMonth(mk, selectedMonth) === 0) continue;
-      const key = r.date.slice(0, 7);
-      months.set(key, (months.get(key) ?? 0) + 1);
-    }
-    if (months.size === 0) return null;
-    // The newest month holding any of them is the one offered.
-    const newest = [...months.keys()].sort().reverse()[0]!;
-    const total = [...months.values()].reduce((a, b) => a + b, 0);
-    return { total, month: monthKeyFromISO(`${newest}-01`), single: months.size === 1 };
-  }, [attn, selectedMonth]);
-
   // Group by day (descending). Within each day, sort newest-first via
   // the canonical comparator so the per-row "bal $X" running statement
   // balance shown beside each row matches the order in which
   // `walkCardBalancesBack` walked the list.
   const groups = useMemo(() => {
     const map = new Map<string, Transaction[]>();
-    for (const t of shown) {
+    for (const t of filtered) {
       const k = t.occurredOn.slice(0, 10);
       const arr = map.get(k);
       if (arr) arr.push(t);
@@ -828,7 +741,7 @@ export default function AmexPage({
     }
     for (const arr of map.values()) arr.sort(compareNewestFirst);
     return Array.from(map.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1));
-  }, [shown]);
+  }, [filtered]);
 
   // (W4) Scroll to the row a `?tx=` link named, once its month's rows have
   // loaded, and mark it.
@@ -894,14 +807,6 @@ export default function AmexPage({
   // the Plaid item(s) that own this page's data — Chase issues never
   // bleed onto the Amex page (and vice versa).
   const { data: plaidItemsForScope } = useListPlaidItems();
-  // (T4) The household link carries the card: Spending's `?account=` is the plaid_accounts row id, the Amex filter the external one. Omitted when unknown.
-  const whyAccountRowId = useMemo(
-    () =>
-      cardFilter === "all"
-        ? undefined
-        : buildEntries(plaidItemsForScope).find((e) => e.plaidAccountId === cardFilter)?.rowId,
-    [cardFilter, plaidItemsForScope],
-  );
   // Defense-in-depth scope signal: any debt that looks like Amex (by
   // name) and carries a `plaidAccountId` (internal row id) — covers
   // the freshly-linked-but-no-transactions case where the txn-derived
@@ -1350,16 +1255,6 @@ export default function AmexPage({
     [cardFilter, cardScopedAnchor.anchor, balanceAtEndOf, wideAllForBalance, currentMonth],
   );
 
-  const knownPayers = useMemo(() => {
-    const set = new Set<string>();
-    for (const t of wideAll) {
-      const v = (t.owedBy ?? "").trim();
-      if (v) set.add(v);
-    }
-    return Array.from(set).sort();
-  }, [wideAll]);
-  const owedByListId = "amex-owed-by-suggestions";
-
   // Bulk selection
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggleOne = (id: string) =>
@@ -1379,7 +1274,7 @@ export default function AmexPage({
   useEffect(() => {
     // Drop selections that are no longer visible.
     setSelected((prev) => {
-      const visible = new Set(shown.map((t) => t.id));
+      const visible = new Set(filtered.map((t) => t.id));
       let changed = false;
       const next = new Set<string>();
       for (const id of prev) {
@@ -1388,7 +1283,7 @@ export default function AmexPage({
       }
       return changed ? next : prev;
     });
-  }, [shown]);
+  }, [filtered]);
 
   // (P1) The Summary's figures and To-review counts, and the plan state its link reads,
   // move with any row write. Page-local on purpose: the global write invalidation sits
@@ -1414,12 +1309,6 @@ export default function AmexPage({
     }
   };
 
-  // Move a row to a different day. The weekly allowance buckets on
-  // `occurredOn`, so this is how a "paid Saturday, posted Sunday" charge
-  // gets pulled back into the correct Sun→Sat week. Persisting the edit
-  // also flips `occurredOnUserOverridden` server-side so the next Plaid
-  // sync won't restamp it back to Plaid's date. Invalidates both the
-  // source and destination budget months when the move crosses a boundary.
   // Mark / unmark a card payment as going to a card outside the avalanche.
   // (P1) From the row's details.
   const setExternalCard = (t: Transaction, v: boolean) =>
@@ -1565,24 +1454,6 @@ export default function AmexPage({
     }
   };
 
-  // Per-row mutation queue: serialize bubble mutations for the same
-  // transaction so the server processes rapid clicks in click order.
-  // Mutations for different rows still run in parallel.
-  const bubbleQueueRef = useRef<Map<string, Promise<unknown>>>(new Map());
-  const queueBubbleMutation = <T,>(
-    id: string,
-    fn: () => Promise<T>,
-  ): Promise<T> => {
-    const prev = bubbleQueueRef.current.get(id) ?? Promise.resolve();
-    const p: Promise<T> = prev.catch(() => undefined).then(fn);
-    bubbleQueueRef.current.set(id, p);
-    p.finally(() => {
-      if (bubbleQueueRef.current.get(id) === p)
-        bubbleQueueRef.current.delete(id);
-    });
-    return p;
-  };
-
   // Optimistically patch a single transaction across every cached
   // listTransactions query. Returns a snapshot of the previous values for
   // the patched fields so callers can revert on error.
@@ -1661,136 +1532,10 @@ export default function AmexPage({
     return didChange;
   };
 
-  const setRowBucket = async (
-    t: Transaction,
-    bucket: "" | "weekly" | "monthly" | "unplanned",
-    weeklyBucket?: typeof TransactionWeeklyBucket[keyof typeof TransactionWeeklyBucket] | null,
-  ) => {
-    let wb: typeof TransactionWeeklyBucket[keyof typeof TransactionWeeklyBucket] | null | undefined = null;
-    if (bucket === "weekly") {
-      wb =
-        weeklyBucket ??
-        t.weeklyBucket ??
-        defaultWeeklyBucketFor(categoryById.get(t.categoryId ?? "") ?? "");
-    }
-    // (#615) Picking a bucket is itself the act of reviewing the row,
-    // so fold `reviewed` into the same patch — choosing any bucket
-    // marks reviewed=true; clearing the bucket back to none unmarks
-    // it. One PATCH, atomic optimistic update.
-    const reviewed = bucket !== "";
-    const patch: Partial<Transaction> = {
-      weeklyAllowance: bucket === "weekly",
-      monthlyAllowance: bucket === "monthly",
-      unplannedAllowance: bucket === "unplanned",
-      weeklyBucket: wb ?? null,
-      reviewed,
-    };
-    // Stop any in-flight transactions refetch from racing the optimistic
-    // write — otherwise a stale server payload could overwrite it.
-    await qc.cancelQueries({ queryKey: [`/api/transactions`] });
-    const prev = patchTransactionInCache(t.id, patch);
-    queueBubbleMutation(t.id, async () => {
-      try {
-        const updated = await updateTx.mutateAsync({
-          id: t.id,
-          data: {
-            weeklyAllowance: patch.weeklyAllowance,
-            monthlyAllowance: patch.monthlyAllowance,
-            unplannedAllowance: patch.unplannedAllowance,
-            weeklyBucket: wb,
-            reviewed,
-          },
-        });
-        // Reconcile to the server's confirmed values, but only for
-        // fields whose cache value still equals our optimistic write.
-        // Fields a newer click has changed are left alone.
-        patchTransactionIfMatching(t.id, patch, {
-          weeklyAllowance: updated.weeklyAllowance,
-          monthlyAllowance: updated.monthlyAllowance,
-          unplannedAllowance: updated.unplannedAllowance,
-          weeklyBucket: updated.weeklyBucket,
-          reviewed: updated.reviewed,
-        });
-        invalidateSummary();
-      } catch (e) {
-        // Field-level revert: only restore fields whose cache value is
-        // still our optimistic value. A newer click's optimistic edit
-        // on a different field is preserved, while the rejected fields
-        // snap back so the bubble visibly reverts.
-        if (prev) patchTransactionIfMatching(t.id, patch, prev);
-        toast({
-          title: "Couldn't update bucket",
-          description: (e as Error).message,
-          variant: "destructive",
-        });
-      }
-    });
-  };
-
-  const setRowReimbursable = async (t: Transaction, next: boolean) => {
-    // (#615/#616) Picking RE counts as reviewing the row, just like
-    // WK/MO/UN. Turning RE off only unreviews when no other bucket is
-    // active — if WK/MO/UN is on, those carry the reviewed signal
-    // independently and we leave `reviewed` alone.
-    const hasOtherBucket = currentBucket(t) !== "";
-    const reviewedPatch: Partial<Transaction> = next
-      ? { reviewed: true }
-      : hasOtherBucket
-        ? {}
-        : { reviewed: false };
-    const patch: Partial<Transaction> = {
-      reimbursable: next,
-      ...(next ? {} : { reimbursed: false }),
-      ...reviewedPatch,
-    };
-    await qc.cancelQueries({ queryKey: [`/api/transactions`] });
-    const prev = patchTransactionInCache(t.id, patch);
-    queueBubbleMutation(t.id, async () => {
-      try {
-        const updated = await updateTx.mutateAsync({
-          id: t.id,
-          data: {
-            reimbursable: next,
-            ...(next ? {} : { reimbursed: false }),
-            ...reviewedPatch,
-          },
-        });
-        patchTransactionIfMatching(t.id, patch, {
-          reimbursable: updated.reimbursable,
-          reimbursed: updated.reimbursed,
-          ...("reviewed" in reviewedPatch ? { reviewed: updated.reviewed } : {}),
-        });
-        invalidateSummary();
-      } catch (e) {
-        if (prev) patchTransactionIfMatching(t.id, patch, prev);
-        toast({
-          title: "Couldn't update reimbursable",
-          description: (e as Error).message,
-          variant: "destructive",
-        });
-      }
-    });
-  };
-
-  const onBubbleToggle = (t: Transaction, bucket: BucketKey, next: boolean) => {
-    if (bucket === "reimbursable") {
-      setRowReimbursable(t, next);
-      return;
-    }
-    if (next) {
-      setRowBucket(t, bucket);
-    } else {
-      // Toggling off — only clear if this bubble was the active bucket.
-      if (currentBucket(t) === bucket) setRowBucket(t, "");
-    }
-  };
-
   // (#485) Bulk progress chip — drives the determinate "Updating X of N…"
   // affordance on the bulk action bar. `total === 0` means idle.
   // (#502) Now usually flips done == total in a single tick because
-  // every bulk action is one server-side request, but kept around so
-  // the bulk-bucket grouping path (which can issue a small handful of
-  // requests, one per derived weeklyBucket value) still shows progress.
+  // every bulk action is one server-side request.
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number }>({
     done: 0,
     total: 0,
@@ -1859,9 +1604,6 @@ export default function AmexPage({
   // Replaces the old per-row PATCH /transactions/{id} fan-out with a
   // single POST /transactions/bulk-update per *unique patch*, so a
   // 500-row recategorize collapses from 500 HTTP round-trips to 1.
-  // The bulk-bucket caller derives the per-row weeklyBucket from each
-  // row's category, so it groups ids by stable patch-key and fires
-  // one bulk request per group (still tiny — at most 4 groups).
   const runBulkPatch = async (
     ids: string[],
     buildPatch: (
@@ -1928,43 +1670,6 @@ export default function AmexPage({
     return results;
   };
 
-  const bulkSetBucket = async (
-    bucket: "" | "weekly" | "monthly" | "unplanned",
-    weeklyBucket?: typeof TransactionWeeklyBucket[keyof typeof TransactionWeeklyBucket],
-    idsOverride?: string[],
-  ) => {
-    const ids = idsOverride ?? Array.from(selected);
-    if (!ids.length) return;
-    const byId = new Map(
-      [...filtered, ...wideAll].map((t) => [t.id, t] as const),
-    );
-    const results = await runBulkPatch(ids, (id) => {
-      const t = byId.get(id);
-      if (!t) return null;
-      let wb:
-        | typeof TransactionWeeklyBucket[keyof typeof TransactionWeeklyBucket]
-        | null = null;
-      if (bucket === "weekly") {
-        wb =
-          weeklyBucket ??
-          t.weeklyBucket ??
-          defaultWeeklyBucketFor(categoryById.get(t.categoryId ?? "") ?? "");
-      }
-      return {
-        weeklyAllowance: bucket === "weekly",
-        monthlyAllowance: bucket === "monthly",
-        unplannedAllowance: bucket === "unplanned",
-        weeklyBucket: wb,
-      };
-    });
-    invalidateTxns();
-    reportBulkOutcome(results, {
-      successTitle: (n) => `Tagged ${n} transaction${n === 1 ? "" : "s"}`,
-      failureTitle: (ok, fail) => `Tagged ${ok}, ${fail} failed`,
-      retry: (failedIds) => bulkSetBucket(bucket, weeklyBucket, failedIds),
-    });
-  };
-
   const bulkSetCategory = async (
     categoryId: string | null,
     idsOverride?: string[],
@@ -1993,21 +1698,6 @@ export default function AmexPage({
     });
   };
 
-  const bulkSetOwedBy = async (raw: string, idsOverride?: string[]) => {
-    const ids = idsOverride ?? Array.from(selected);
-    if (!ids.length) return;
-    const trimmed = raw.trim();
-    const next: string | null = trimmed.length === 0 ? null : trimmed;
-    const results = await runBulkPatch(ids, () => ({ owedBy: next }));
-    invalidateTxns();
-    const label = next === null ? "Cleared owed by on" : `Set owed by to ${next} on`;
-    reportBulkOutcome(results, {
-      successTitle: (n) => `${label} ${n} transaction${n === 1 ? "" : "s"}`,
-      failureTitle: (ok, fail) => `${ok} updated, ${fail} failed`,
-      retry: (failedIds) => bulkSetOwedBy(raw, failedIds),
-    });
-  };
-
   const bulkSetReviewed = async (next: boolean, idsOverride?: string[]) => {
     const ids = idsOverride ?? Array.from(selected);
     if (!ids.length) return;
@@ -2022,21 +1712,9 @@ export default function AmexPage({
     });
   };
 
-  const bulkSetReimbursable = async (next: boolean, idsOverride?: string[]) => {
-    const ids = idsOverride ?? Array.from(selected);
-    if (!ids.length) return;
-    const results = await runBulkPatch(ids, () => ({ reimbursable: next }));
-    invalidateTxns();
-    reportBulkOutcome(results, {
-      successTitle: (n) => `${next ? "Marked" : "Unmarked"} ${n} as reimbursable`,
-      failureTitle: (ok, fail) => `${ok} updated, ${fail} failed`,
-      retry: (failedIds) => bulkSetReimbursable(next, failedIds),
-    });
-  };
-
   // (Q6b) The page opens at the top, summary first: nothing scrolls on its own
   // when a card opens or changes. The only scrolls are a `?tx=` deep link (one,
-  // in the focus effect above) and a To-review button (to the Activity heading).
+  // in the focus effect above) 
   const scrolledRef = useRef(false);
 
   // (F8) `?tx=<id>` — an Ask answer's charge link — scrolls to that row once
@@ -2131,13 +1809,6 @@ export default function AmexPage({
   const headUnknown = cardFilter !== "all" && headIdentity === null && (cardName === undefined || plaidItemsForScope === undefined);
 
   const isThisMonth = compareMonth(selectedMonth, currentMonth) === 0;
-  const linkPeriod: AmexLinkPeriod =
-    rangeMode === "wk" && isThisMonth
-      ? { kind: "week" }
-      : rangeMode === "yr"
-        ? { kind: "year" }
-        : { kind: "month", start: monthFirstISO(selectedMonth), monthName: monthNameOf(selectedMonth) };
-
   // (P1) Each card's household name ••last4 for the rows' Card column (All cards), from the
   // summary's own cards (the tab's words); Plaid's label until those are in.
   const summaryCardLabel = useMemo(() => {
@@ -2152,40 +1823,13 @@ export default function AmexPage({
   const rowCardLabel = (t: Transaction): string | null =>
     (t.plaidAccountId && (summaryCardLabel.get(t.plaidAccountId) ?? cardLabelByPlaidAccountId.get(t.plaidAccountId))) || null;
 
-  // (P1) The server's "not filed yet" rows, for a row's spending words.
-  const unfiledIds = useMemo(
-    () => new Set((summaryQ.data?.needsAttention.unfiled.rows ?? []).map((r) => r.id)),
-    [summaryQ.data],
-  );
   const uncategorizedCatId = useMemo(
     () => (categories ?? []).find((c) => c.name === "Uncategorized")?.id ?? null,
     [categories],
   );
 
-  // (P1) A To-review button: the activity shows that group's rows (the server's, up to 50),
-  // and the keyboard lands on the Activity heading.
   const ledgerTitleRef = useRef<HTMLHeadingElement | null>(null);
-  const focusActivity = () => {
-    requestAnimationFrame(() => {
-      const h = ledgerTitleRef.current;
-      if (!h) return;
-      h.scrollIntoView?.({ block: "start" });
-      h.focus({ preventScroll: true });
-    });
-  };
-  const chooseAttention = (g: AmexAttentionGroup | null) => {
-    const grp = g ? summaryQ.data?.needsAttention[g] : undefined;
-    if (!g || !grp) {
-      setAttn(null);
-      return;
-    }
-    setFigureState(null);
-    setAttn({ group: g, rows: grp.rows.map((r) => ({ id: r.id, date: r.date })), count: grp.count, truncated: grp.truncated });
-    focusActivity();
-  };
   const chooseFigure = (f: AmexFigure | null) => setFigure(f);
-  // A different card shows different rows: a group chosen on another card is dropped.
-  useEffect(() => setAttn(null), [cardFilter]);
 
   // (P1) Details: open / close; closing gives focus back to the row's Details button.
   const toggleDetails = (id: string) =>
@@ -2204,42 +1848,6 @@ export default function AmexPage({
     });
     detailToggles.current.get(id)?.focus();
   };
-
-  // (P1) Switching Review ⇄ Categorize changes the rows' height. Scrolled into the
-  // activity (the pane pinned at the top), the first row in view stays where it was: its
-  // top is measured before the switch and restored after. Above that, nothing over the
-  // switch moves, so the page is left alone (the button stays under the finger).
-  const modeAnchorRef = useRef<{ id: string; top: number } | null>(null);
-  const setRowMode = (next: AmexRowMode) => {
-    if (next === rowMode) return;
-    modeAnchorRef.current = null;
-    const pane = paneRef.current;
-    const ledger = pane?.closest<HTMLElement>('[data-testid="amex-ledger"]');
-    if (pane && ledger) {
-      const scroller = shellScrollerOf(pane);
-      const viewTop = scroller ? scroller.getBoundingClientRect().top : 0;
-      const pinned = ledger.getBoundingClientRect().top < viewTop;
-      if (pinned) {
-        const paneBottom = pane.getBoundingClientRect().bottom;
-        const rows = Array.from(ledger.querySelectorAll<HTMLElement>('[data-testid^="row-amex-"]'));
-        const first = rows.find((r) => r.getBoundingClientRect().bottom > paneBottom + 1);
-        if (first) modeAnchorRef.current = { id: first.getAttribute("data-testid")!, top: first.getBoundingClientRect().top };
-      }
-    }
-    setRowModeState(next);
-  };
-  useLayoutEffect(() => {
-    const a = modeAnchorRef.current;
-    modeAnchorRef.current = null;
-    if (!a) return;
-    const el = document.querySelector<HTMLElement>(`[data-testid="${a.id}"]`);
-    if (!el) return;
-    const delta = el.getBoundingClientRect().top - a.top;
-    if (Math.abs(delta) < 1) return;
-    const scroller = shellScrollerOf(el);
-    if (scroller) scroller.scrollTop += delta;
-    else window.scrollBy?.(0, delta);
-  }, [rowMode]);
 
   // The single card's "How this card is paid" (with Add to Avalanche for a card not on the debt plan).
   const refreshAfterAdd = async () => {
@@ -2384,14 +1992,8 @@ export default function AmexPage({
             onRetry={() => void summaryRaw.refetch?.()}
             title={summaryTitle(rangeMode, selectedMonth)}
             allCards={cardFilter === "all"}
-            mode={rangeMode}
-            isThisWeek={isThisMonth}
             figure={figure}
             onFigure={chooseFigure}
-            attention={attn?.group ?? null}
-            onAttention={chooseAttention}
-            linkPeriod={linkPeriod}
-            accountRowId={whyAccountRowId}
             byCard={
               <AmexCardBalances
                 summary={summaryQ.data}
@@ -2427,24 +2029,13 @@ export default function AmexPage({
           accent="amex"
           paneRef={paneRef}
           titleRef={ledgerTitleRef}
-          legend={rowMode === "categorize"}
           data-testid="amex-ledger"
           pane={
             /* (D2) Visible control for the persisted hide-reviewed filter.
                Rows are never hidden from a stored value without this on
-               screen. (P1) The Categorize switch shows the bucket marks. */
+               screen. */
             <div className="space-y-1">
               <div className="flex min-h-8 flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant={rowMode === "categorize" ? "default" : "outline"}
-                  className="h-8 text-xs"
-                  aria-pressed={rowMode === "categorize"}
-                  data-testid="amex-rowmode-toggle"
-                  onClick={() => setRowMode(rowMode === "categorize" ? "review" : "categorize")}
-                >
-                  {rowMode === "categorize" ? "Done categorizing" : "Categorize"}
-                </Button>
                 <Button
                   size="sm"
                   variant={hideReviewed ? "default" : "outline"}
@@ -2455,7 +2046,7 @@ export default function AmexPage({
                 >
                   {hideReviewed ? "Show reviewed" : "Hide reviewed"}
                 </Button>
-                {hideReviewed && !attn && (
+                {hideReviewed && (
                   <span className="text-micro text-neutral-600" data-testid="text-hide-reviewed-note">
                     Reviewed rows are hidden.
                   </span>
@@ -2465,36 +2056,6 @@ export default function AmexPage({
                 <p className="text-micro text-neutral-600" role="status" data-testid="amex-figure-note">
                   Showing {FIGURE_WORDS[figure].toLowerCase()}.{" "}
                   <button type="button" className="font-semibold text-brand-navy underline" onClick={() => setFigure(null)}>Show all</button>
-                </p>
-              ) : null}
-              {attn ? (
-                <p className="text-micro text-neutral-600" role="status" data-testid="amex-attn-note">
-                  {attn.truncated
-                    ? `Showing the largest ${attnInMonth} of ${attn.count} ${ATTN_WORDS[attn.group]}`
-                    : `Showing ${attnInMonth} ${ATTN_WORDS[attn.group]}`}
-                  {attnElsewhere
-                    ? `; ${attnElsewhere.total} more ${attnElsewhere.total === 1 ? "is" : "are"} in ${
-                        attnElsewhere.single ? monthNameOf(attnElsewhere.month) : "other months"
-                      }.`
-                    : "."}{" "}
-                  {attnElsewhere ? (
-                    <>
-                      <button
-                        type="button"
-                        className="font-semibold text-brand-navy underline"
-                        onClick={() => {
-                          setRangeMode("mo");
-                          setSelectedMonth(attnElsewhere.month);
-                        }}
-                        data-testid="amex-attn-open-month"
-                      >
-                        Open {monthNameOf(attnElsewhere.month)}
-                      </button>{" "}
-                    </>
-                  ) : null}
-                  <button type="button" className="font-semibold text-brand-navy underline" onClick={() => setAttn(null)} data-testid="amex-attn-show-all">
-                    Show all
-                  </button>
                 </p>
               ) : null}
               {anchorNote ? (
@@ -2530,30 +2091,6 @@ export default function AmexPage({
                 onPick={bulkSetCategory}
               />
               <div className="flex items-center gap-1">
-                <span className="mr-1 text-micro font-medium text-neutral-500">Bucket:</span>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetBucket("")}>
-                  —
-                </Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetBucket("weekly")}>
-                  Weekly
-                </Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetBucket("monthly")}>
-                  Monthly
-                </Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetBucket("unplanned")}>
-                  Unplanned
-                </Button>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="mr-1 text-micro font-medium text-neutral-500">Reimb:</span>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetReimbursable(true)}>
-                  Mark
-                </Button>
-                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkSetReimbursable(false)}>
-                  Unmark
-                </Button>
-              </div>
-              <div className="flex items-center gap-1">
                 <span className="mr-1 text-micro font-medium text-neutral-500">Reviewed:</span>
                 <Button
                   size="sm"
@@ -2572,36 +2109,6 @@ export default function AmexPage({
                   onClick={() => bulkSetReviewed(false)}
                 >
                   Unmark
-                </Button>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="mr-1 text-micro font-medium text-neutral-500">Owed by:</span>
-                <Input
-                  placeholder="Owed by…"
-                  list={owedByListId}
-                  aria-label="Bulk set owed by for selected transactions"
-                  data-testid="input-bulk-owed-by"
-                  className="h-7 w-32 text-xs"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      const value = e.currentTarget.value;
-                      void bulkSetOwedBy(value);
-                      e.currentTarget.value = "";
-                      (e.currentTarget as HTMLInputElement).blur();
-                    } else if (e.key === "Escape") {
-                      e.currentTarget.value = "";
-                      (e.currentTarget as HTMLInputElement).blur();
-                    }
-                  }}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  data-testid="button-bulk-clear-owed-by"
-                  onClick={() => bulkSetOwedBy("")}
-                >
-                  Clear
                 </Button>
               </div>
               {bulkProgress.total > 0 && (
@@ -2720,9 +2227,9 @@ export default function AmexPage({
                   groupIndex === 0 ? (
                     // (Q3) "All cards" shows no "bal": the column says only Amount.
                     <LedgerColumns
-                      gridClass={amexLedgerGrid(rowMode, showCardColumn)}
+                      gridClass={amexLedgerGrid("review", showCardColumn)}
                       cardLabel={showCardColumn ? "Card" : null}
-                      bucketsLabel={rowMode === "review" ? "Spending" : "Buckets"}
+                      bucketsLabel="Spending"
                       {...(cardFilter === "all" ? { amountLabel: "Amount" } : {})}
                     />
                   ) : undefined
@@ -2736,14 +2243,13 @@ export default function AmexPage({
                   const label = rowCardLabel(t);
                   const spending = spendingWords(t, {
                     ignored: isIgnored,
-                    unfiled: unfiledIds.has(t.id),
                     kind: amexRowKind(t, categories),
                   });
                   return (
                     <AmexLedgerRow
                       key={t.id}
                       t={t}
-                      mode={rowMode}
+                      mode="review"
                       showCard={showCardColumn}
                       cardLabel={label}
                       cardAccent={
@@ -2753,10 +2259,8 @@ export default function AmexPage({
                       onToggleSelect={() => toggleOne(t.id)}
                       categories={categories}
                       onCategoryChange={(id, remember) => setRowCategory(t.id, id, remember)}
-                      onBucketToggle={(b, next) => onBubbleToggle(t, b, next)}
                       ignored={isIgnored}
                       spending={spending}
-                      fileNow={spending === NOT_FILED_YET}
                       disabled={updateTx.isPending}
                       amountNode={
                         <div className="flex flex-col items-end">
@@ -2783,7 +2287,6 @@ export default function AmexPage({
                         open ? (
                           <AmexRowDetails
                             t={t}
-                            mode={rowMode}
                             cardLabel={label}
                             categoryName={
                               t.categoryId && t.categoryId !== uncategorizedCatId
@@ -2792,7 +2295,6 @@ export default function AmexPage({
                             }
                             provenance={categoryProvenance(t, mappingRules, uncategorizedCatId)}
                             ignored={isIgnored}
-                            onBucketToggle={(b, next) => onBubbleToggle(t, b, next)}
                             onClearTransfer={() => clearTransfer(t)}
                             onSetExternal={(v) => setExternalCard(t, v)}
                             onQuickDate={(raw) => handleQuickDate(t, raw)}
@@ -2819,11 +2321,6 @@ export default function AmexPage({
 
         {!embedded ? chart : null}
       </PageGrid>
-      <datalist id={owedByListId}>
-        {knownPayers.map((p) => (
-          <option key={p} value={p} />
-        ))}
-      </datalist>
       <SplitByCategoryHost tx={splitTx} categories={categories ?? []} onClose={() => setSplitTx(null)} />
       {previewDialog}
     </div>

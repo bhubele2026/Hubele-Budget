@@ -43,7 +43,6 @@ vi.mock("@/components/chase-insight-strip", () => ({ ChaseInsightStrip: () => nu
 vi.mock("@/components/account-page/balance-trend-chart", () => ({ BalanceTrendChart: () => null }));
 vi.mock("@/components/merchant-rename-popover", () => ({ MerchantRenamePopover: () => null }));
 vi.mock("@/components/category-picker", () => ({ CategoryPicker: () => null, defaultRememberPattern: (s: string) => s }));
-vi.mock("@/components/bucket-bubbles", () => ({ BucketBubbles: () => null }));
 vi.mock("@/components/matched-rule-chip", () => ({ MatchedRuleChip: () => null }));
 vi.mock("@/components/add-card-to-avalanche", () => ({ AddToAvalanche: () => null }));
 vi.mock("@/pages/banking/ProposedFixes", () => ({ ProposedFixes: () => null }));

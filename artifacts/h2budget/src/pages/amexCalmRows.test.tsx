@@ -42,7 +42,6 @@ vi.mock("@/components/category-picker", () => ({
   defaultRememberPattern: (s: string) => s,
 }));
 vi.mock("@/components/bucket-bubbles", () => ({ BucketBubbles: () => null }));
-vi.mock("@/components/amex-over-link", () => ({ AmexOverLink: () => null }));
 // The chart draws only with a window: a marker stands in for the drawing.
 vi.mock("@/components/account-page/balance-trend-chart", async () => {
   const R = await import("react");

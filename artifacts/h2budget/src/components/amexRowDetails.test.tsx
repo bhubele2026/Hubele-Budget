@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Transaction } from "@workspace/api-client-react";
 
 /**
- * ⭐ (P1) A CALM AMEX ROW AND ITS DETAILS. The row says its spending in words
- * (Review) or shows the marks (Categorize); everything else the row can do is in
+ * ⭐ (P1) A CALM AMEX ROW AND ITS DETAILS. The row says what it is in words
+ * when it is not a plain purchase; everything else the row can do is in
  * its Details, in place under it. Each control calls the handler it is given —
  * the page's existing ones — so no write here is new. Synthetic rows.
  */
@@ -28,24 +28,17 @@ const tx = (o: Record<string, unknown> = {}) =>
     categoryId: "c-din",
     matchedRuleId: null,
     categoryLockedByUser: false,
-    weeklyAllowance: false,
-    monthlyAllowance: false,
-    unplannedAllowance: false,
-    reimbursable: false,
-    reimbursed: false,
     reviewed: false,
     isTransfer: false,
     isTransferUserOverridden: false,
     isExternalCardPayment: false,
     pending: false,
     notes: null,
-    owedBy: null,
     plaidAccountId: "ext-plat",
     ...o,
   }) as unknown as Transaction;
 
 const handlers = () => ({
-  onBucketToggle: vi.fn(),
   onClearTransfer: vi.fn(),
   onSetExternal: vi.fn(),
   onQuickDate: vi.fn(async () => true),
@@ -60,7 +53,6 @@ function details(t: Transaction, o: Partial<React.ComponentProps<typeof AmexRowD
     <QueryClientProvider client={new QueryClient()}>
       <AmexRowDetails
         t={t}
-        mode="review"
         cardLabel="Platinum ••1005"
         categoryName="Dining"
         provenance={{ kind: "no_rule" }}
@@ -103,22 +95,6 @@ describe("AmexRowDetails — every action, each through its handler", () => {
     const third = details(tx(), { provenance: { kind: "hand" } });
     expect(third.region.textContent).toContain("Chosen by hand.");
     expect(third.region.textContent).not.toMatch(/\bManual\b/);
-  });
-
-  it("spending (Review): the four marks in full words; choosing one goes through the bucket handler", () => {
-    const { h, region } = details(tx({ weeklyAllowance: true }));
-    const weekly = within(region).getByRole("button", { name: "Weekly bucket" });
-    expect(weekly.getAttribute("aria-pressed")).toBe("true");
-    expect(weekly.textContent).toBe("Weekly");
-    expect(within(region).getByRole("button", { name: "Reimbursable" }).textContent).toBe("Reimbursable");
-    expect(region.textContent).toContain("Choosing one marks the row reviewed.");
-    fireEvent.click(within(region).getByRole("button", { name: "Unplanned bucket" }));
-    expect(h.onBucketToggle).toHaveBeenCalledWith("unplanned", true);
-  });
-
-  it("spending (Categorize): the marks are in the row, not here", () => {
-    const { region } = details(tx(), { mode: "categorize" });
-    expect(within(region).queryByRole("button", { name: "Weekly bucket" })).toBeNull();
   });
 
   it("a transfer: not counted, 'Count as spending'; a card payment can be marked outside the debt plan", () => {
@@ -173,12 +149,10 @@ describe("AmexRowDetails — every action, each through its handler", () => {
     expect(second.h.onSetReviewed).toHaveBeenCalledWith(false);
   });
 
-  it("also: the card, the full notes and who owes it; Done closes", () => {
-    const { h, region } = details(tx({ notes: "Team lunch, split with a friend", owedBy: "Sam" }));
+  it("also: the card and the full notes; Done closes", () => {
+    const { h, region } = details(tx({ notes: "Team lunch, split with a friend" }));
     expect(within(region).getByTestId("details-card-t1").textContent).toBe("Platinum ••1005");
     expect(region.textContent).toContain("Team lunch, split with a friend");
-    expect(region.textContent).toContain("Owed by");
-    expect(region.textContent).toContain("Sam");
     fireEvent.click(within(region).getByTestId("button-row-details-done-t1"));
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
@@ -221,9 +195,8 @@ describe("AmexLedgerRow", () => {
           onToggleSelect={() => undefined}
           categories={[{ id: "c-din", name: "Dining" }]}
           onCategoryChange={() => undefined}
-          onBucketToggle={() => undefined}
           ignored={false}
-          spending="Not filed yet"
+          spending="Refund"
           amountNode={<span>-$12.00</span>}
           detailsOpen={false}
           onToggleDetails={onToggleDetails}
@@ -235,23 +208,16 @@ describe("AmexLedgerRow", () => {
     return { onToggleDetails, el: screen.getByTestId("row-amex-t1") };
   };
 
-  it("Review: merchant, card, category (one click), spending in words; no pencil, no row menu, no marks", () => {
+  it("merchant, card, category (one click), what the row is in words; no pencil, no row menu", () => {
     const { el } = row();
     expect(within(el).getByTestId("merchant-t1").textContent).toBe("Corner Cafe");
     expect(within(el).getByTestId("text-card-t1").textContent).toBe("Platinum ••1005");
     expect(within(el).getByRole("combobox", { name: "Category: Dining" })).toBeTruthy();
-    expect(within(el).getByTestId("spending-t1").textContent).toBe("Spending: Not filed yet");
+    expect(within(el).getByTestId("spending-t1").textContent).toBe("Spending: Refund");
     expect(within(el).queryByTestId("rename-merchant-t1")).toBeNull();
     expect(within(el).queryByRole("button", { name: /More actions/ })).toBeNull();
-    expect(within(el).queryByRole("button", { name: "Weekly bucket" })).toBeNull();
     // About three stops a row: select, category, details.
     expect(within(el).getAllByRole("button").length + within(el).getAllByRole("checkbox").length).toBeLessThanOrEqual(3);
-  });
-
-  it("Categorize: the marks in place of the words", () => {
-    const { el } = row({ mode: "categorize" });
-    expect(within(el).queryByTestId("spending-t1")).toBeNull();
-    expect(within(el).getByRole("button", { name: "Weekly bucket" })).toBeTruthy();
   });
 
   it("statuses only when they apply; Reviewed is quiet text", () => {

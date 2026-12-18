@@ -91,21 +91,6 @@ function featureValueNames(): Set<string> {
   return new Set(Array.from(code.matchAll(/^export (?:const|function|async function) ([A-Za-z_$][\w$]*)/gm), (m) => m[1]!));
 }
 
-/**
- * (F3b) The ONLY `features` operations an entry-path file may take from the
- * MAIN module. The dashboard is the landing and its first screen reads the
- * money position (the summary row's "Room to spend" sublines). The main module
- * is in the entry chunk whole anyway and carries it, so this costs about 1 KB;
- * importing it from `/features` would drag that whole sub-module into the entry
- * chunk (~20 KB). Everything else a page needs from `features` stays a lazy
- * `/features` import — (dashboard refinement) including the recap preview,
- * which now loads only when "Preview tomorrow's morning text" is opened.
- */
-const ENTRY_MAIN_FEATURES = {
-  file: "pages/next/dashboard/queries.ts",
-  names: new Set(["useGetMoneyPosition", "getGetMoneyPositionQueryKey"]),
-};
-
 const graph = entryGraph();
 const rel = (f: string) => relative(SRC, f);
 
@@ -152,7 +137,7 @@ describe("the entry path and the generated client's sub-modules", () => {
   it("no page imports a `features` operation from the MAIN module", () => {
     const featureNames = featureValueNames();
     // Sanity: the module carries the moved hooks.
-    expect(featureNames.has("useGetMoneyPosition")).toBe(true);
+    expect(featureNames.size).toBeGreaterThan(0);
     // …and not the review queue, which the entry-resident badge will read.
     expect(featureNames.has("useListCategorizationReview")).toBe(false);
     const offenders: string[] = [];
@@ -161,8 +146,6 @@ describe("the entry path and the generated client's sub-modules", () => {
         if (e.spec !== MAIN) continue;
         for (const n of e.names) {
           if (!featureNames.has(n)) continue;
-          // The narrow, named exception: the first screen's own reads.
-          if (rel(file) === ENTRY_MAIN_FEATURES.file && ENTRY_MAIN_FEATURES.names.has(n)) continue;
           offenders.push(`${rel(file)}: ${n}`);
         }
       }
@@ -170,19 +153,9 @@ describe("the entry path and the generated client's sub-modules", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("(F3b) the allowlist is exactly the dashboard's money position, on the entry path", () => {
-    expect(graph.has(join(SRC, ENTRY_MAIN_FEATURES.file))).toBe(true);
-    expect([...ENTRY_MAIN_FEATURES.names].sort()).toEqual(["getGetMoneyPositionQueryKey", "useGetMoneyPosition"]);
-    // It is used: the file really imports each name from the main module.
-    const edges = staticEdges(readFileSync(join(SRC, ENTRY_MAIN_FEATURES.file), "utf8")).filter((e) => e.spec === MAIN);
-    const imported = new Set(edges.flatMap((e) => e.names));
-    for (const n of ENTRY_MAIN_FEATURES.names) expect(imported.has(n), n).toBe(true);
-  });
-
   it("(C11b, refinement) the dashboard's lazy panels, their queries and the chart are not on the entry path", () => {
     const files = new Set(Array.from(graph.keys(), rel));
     for (const lazyFile of [
-      "pages/next/dashboard/SpendingPanel.tsx",
       "pages/next/dashboard/queriesLazy.ts",
       "pages/forecast/ProjectedBalanceChart.tsx",
       // (Stage 2, Overview) The Debt page's cards, the Over budget and Cards cards, the chart and the weekly warm-up

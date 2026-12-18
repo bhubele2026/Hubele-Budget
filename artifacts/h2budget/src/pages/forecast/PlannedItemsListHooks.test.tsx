@@ -93,7 +93,7 @@ describe("PlannedItemsList — everyday hook words (WP8)", () => {
     expect(screen.getByTestId("plan-hook-ws-2026-10-17").textContent).toBe("Nothing on the forecast");
   });
 
-  it("(S2) no weekly plan set: the hook row says it is the Weekly Spend reserve, not a plan", () => {
+  it("(S2) no plan: the hook row says it is the Weekly Spend reserve, not a plan", () => {
     const noPlan = {
       hookReserves: [
         { hook: "weekly", recurringItemId: "ws", planKey: "ws|2026-10-10", occurrenceDate: "2026-10-10", label: "Weekly Spend", amount: "380.00", basis: "stored_amount" },
@@ -102,7 +102,7 @@ describe("PlannedItemsList — everyday hook words (WP8)", () => {
       overdueAssumedPaid: [],
     };
     show(hookPayoffsOf(noPlan as never), [plan("ws", "2026-10-10", "Weekly Spend", -380), plan("mort", "2026-10-12", "Mortgage", -1650)]);
-    expect(screen.getByTestId("plan-hook-ws-2026-10-10").textContent).toBe("Assumed $380 · no weekly plan set");
+    expect(screen.getByTestId("plan-hook-ws-2026-10-10").textContent).toBe("Assumed $380");
     expect(screen.queryByTestId("plan-hook-mort-2026-10-12")).toBeNull();
     // ⭐ (C5) The owner's way to a plan: Spending's dialog, nothing chosen or saved here.
     const link = screen.getByTestId("plan-hook-set-plan");

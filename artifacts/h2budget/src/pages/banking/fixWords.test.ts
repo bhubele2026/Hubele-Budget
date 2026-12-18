@@ -58,11 +58,11 @@ describe("figureChanges", () => {
 });
 
 describe("rowChangeWords", () => {
-  const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", isTransfer: false, weeklyAllowance: true, monthlyAllowance: false, ...o });
+  const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", isTransfer: false, ...o });
   const proposal = { rows: [{ id: "r1", category: { id: "c-din", name: "Dining" } }], action: { target: { label: "HELOC", categoryName: "Home loan" } } } as never;
-  it("filed under, transfer, allowance flags and the matched bill — only what changes", () => {
-    const row = { id: "r1", before: state(), after: state({ categoryId: "c-loan", isTransfer: true, weeklyAllowance: false }), resolution: { recurringItemId: "b", occurrenceDate: "2026-10-12", status: "matched" }, resolutionSkipped: null } as never;
-    expect(rowChangeWords(row, proposal)).toEqual(["Filed under Home loan (was Dining)", "Counted as a transfer", "Leaves the weekly plan", "Matched to HELOC on Oct 12"]);
+  it("filed under, transfer and the matched bill — only what changes", () => {
+    const row = { id: "r1", before: state(), after: state({ categoryId: "c-loan", isTransfer: true }), resolution: { recurringItemId: "b", occurrenceDate: "2026-10-12", status: "matched" }, resolutionSkipped: null } as never;
+    expect(rowChangeWords(row, proposal)).toEqual(["Filed under Home loan (was Dining)", "Counted as a transfer", "Matched to HELOC on Oct 12"]);
     const same = { id: "r1", before: state(), after: state(), resolution: null, resolutionSkipped: "occurrence_shared" } as never;
     expect(rowChangeWords(same, proposal)).toEqual(["Another row answers this bill"]);
   });

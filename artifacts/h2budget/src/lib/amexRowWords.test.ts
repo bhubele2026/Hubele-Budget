@@ -5,10 +5,6 @@ import { categoryProvenance, provenanceWords, rowStatuses, spendingWords } from 
 const row = (o: Record<string, unknown> = {}) =>
   ({
     id: "t1",
-    weeklyAllowance: false,
-    monthlyAllowance: false,
-    unplannedAllowance: false,
-    reimbursable: false,
     isTransfer: false,
     isTransferUserOverridden: false,
     isExternalCardPayment: false,
@@ -19,29 +15,22 @@ const row = (o: Record<string, unknown> = {}) =>
     categoryLockedByUser: false,
     ...o,
   }) as never;
-const opts = (o: Partial<{ ignored: boolean; unfiled: boolean; kind: never }> = {}) => ({ ignored: false, unfiled: false, kind: "purchase" as never, ...o });
+const opts = (o: Partial<{ ignored: boolean; kind: never }> = {}) => ({ ignored: false, kind: "purchase" as never, ...o });
 
 describe("spendingWords", () => {
   it("an expired hold says nothing here: its label already says 'not counted'", () => {
-    expect(spendingWords(row({ expiredHold: true, weeklyAllowance: true }), opts())).toBe("");
+    expect(spendingWords(row({ expiredHold: true }), opts())).toBe("");
   });
   it("a transfer, or a row in Ignore, is not counted", () => {
     expect(spendingWords(row({ isTransfer: true }), opts({ kind: "payment" as never }))).toBe("Not counted");
-    expect(spendingWords(row({ weeklyAllowance: true }), opts({ ignored: true }))).toBe("Not counted");
+    expect(spendingWords(row(), opts({ ignored: true }))).toBe("Not counted");
   });
-  it("the bucket flags, in the marks' order, with Reimbursable beside them", () => {
-    expect(spendingWords(row({ weeklyAllowance: true }), opts())).toBe("Weekly");
-    expect(spendingWords(row({ monthlyAllowance: true }), opts())).toBe("Monthly");
-    expect(spendingWords(row({ unplannedAllowance: true, reimbursable: true }), opts())).toBe("Unplanned · Reimbursable");
-    expect(spendingWords(row({ reimbursable: true }), opts({ unfiled: true }))).toBe("Reimbursable");
-  });
-  it("no flag: the server's 'not filed yet' row, else its kind, else a dash", () => {
-    expect(spendingWords(row(), opts({ unfiled: true }))).toBe("Not filed yet");
-    expect(spendingWords(row(), opts())).toBe("No bucket");
+  it("its kind in a word; a plain purchase and an unknown kind say nothing", () => {
+    expect(spendingWords(row(), opts())).toBe("");
     expect(spendingWords(row(), opts({ kind: "refund" as never }))).toBe("Refund");
     expect(spendingWords(row(), opts({ kind: "payment" as never }))).toBe("Payment");
     expect(spendingWords(row(), opts({ kind: "other_credit" as never }))).toBe("Credit");
-    expect(spendingWords(row(), opts({ kind: null as never }))).toBe("—");
+    expect(spendingWords(row(), opts({ kind: null as never }))).toBe("");
   });
 });
 
