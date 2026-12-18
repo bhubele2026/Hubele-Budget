@@ -33,6 +33,7 @@ import { tooltipPlanLine } from "@/lib/forecastPastDue";
 import { runsBelow, type MarkerGroup } from "@/lib/forecastEventKinds";
 import { BUF_CHAR_PX, bufferBox, bufferLabelAbove, LOW_CHAR_PX, PLATE_PAD, placeCalmLabels, placeLowLabel, type Box } from "@/lib/chartLabelPlacement";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { CHART_ANIM } from "@/lib/chartAnim";
 
 /**
  * ⭐ THE CASH CURVE — the one chart on the most-used screen in the app.
@@ -464,7 +465,7 @@ export function ProjectedBalanceChart({
             cursor: <HoverCursor domain={scale.domain as [number, number]} glide={!reduced} />,
             isAnimationActive: !reduced,
             animationDuration: FOLLOW_MS,
-            animationEasing: "ease-out" as const,
+            animationEasing: CHART_ANIM.animationEasing,
           }
         : {})}
       content={({ active, payload }: { active?: boolean; payload?: any[] }) => {
@@ -479,7 +480,7 @@ export function ProjectedBalanceChart({
           const t = rawDate ? dayTotals?.get(rawDate) : undefined;
           return (
             <div className="min-w-[168px] rounded-card bg-white px-3 py-2 text-micro shadow-lift ring-1 ring-brand-line" data-testid="tooltip-calm" data-date={rawDate}>
-              <div className="font-semibold text-brand-navy">{rawDate ? formatDate(rawDate) : ""}</div>
+              <div className="font-medium text-brand-navy">{rawDate ? formatDate(rawDate) : ""}</div>
               {isFirst ? (
                 <div className="mt-1 flex items-center justify-between gap-4" data-testid="tooltip-opening">
                   <span className="text-neutral-500">Opening</span>
@@ -503,7 +504,7 @@ export function ProjectedBalanceChart({
         const dayEvents = rawDate ? eventsByDate.get(rawDate) : undefined;
         return (
           <div className="min-w-[188px] rounded-card bg-white px-3 py-2 text-micro shadow-lift ring-1 ring-brand-line">
-            <div className="font-semibold text-brand-navy">
+            <div className="font-medium text-brand-navy">
               {rawDate ? formatDate(rawDate) : ""}
             </div>
             {openingBalance != null && Number.isFinite(openingBalance) && rawDate && rawDate === data[0]?.rawDate ? (
@@ -578,7 +579,7 @@ export function ProjectedBalanceChart({
                         return (
                           <div
                             key={`${b.itemId ?? "_"}-${idx}`}
-                            className="flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-neutral-50"
+                            className="flex items-center gap-1.5 rounded-control px-1 py-0.5 hover:bg-neutral-50"
                           >
                             <button
                               type="button"

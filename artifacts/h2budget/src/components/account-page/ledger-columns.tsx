@@ -44,7 +44,7 @@ export function LedgerColumns({
   caps?: boolean;
 }) {
   // (2026-11-12) Restrained heads: 12 px medium grey, sentence case, no fill — the `th` voice in ui.tsx.
-  const th = caps ? "text-micro font-semibold uppercase tracking-label text-secondary-ink" : "text-micro font-medium text-neutral-500";
+  const th = caps ? "text-micro font-medium uppercase tracking-label text-secondary-ink" : "text-micro font-medium text-neutral-500";
   return (
     <div
       className={cn(

@@ -108,9 +108,9 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <div className="text-label font-semibold text-brand-navy">Checking today</div>
+        <div className="text-label font-medium text-brand-navy">Checking today</div>
         <div
-          className="fig text-label font-semibold text-foreground"
+          className="fig text-label font-medium text-foreground"
           data-testid="bank-why-displayed"
         >
           {moneyFace(displayed.bankToday)}
@@ -118,7 +118,7 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
       </div>
       {/* (Task 4, D) A pending row can still change: the figure is an estimate until it posts — never "confirmed". */}
       {pendingCounted > 0 && (
-        <p className="text-micro font-semibold text-neutral-600" data-testid="bank-why-estimate">
+        <p className="text-micro font-medium text-neutral-600" data-testid="bank-why-estimate">
           Estimate: {pendingCounted} pending row{pendingCounted === 1 ? "" : "s"}
         </p>
       )}
@@ -156,7 +156,7 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
           {counted.length > 0 && <RowList rows={counted} testid="bank-why-rows" />}
 
           {addsUp === true && since && since.rowCount > 0 && (
-            <p className="flex justify-between gap-2 text-micro font-semibold text-brand-navy" data-testid="bank-why-sum">
+            <p className="flex justify-between gap-2 text-micro font-medium text-brand-navy" data-testid="bank-why-sum">
               <span>
                 {typed ? "Typed balance" : "Bank's last reading"} {moneyFace(snapshot.balance)} + {since.rowCount} row
                 {since.rowCount === 1 ? "" : "s"} = Checking today
@@ -172,7 +172,7 @@ function Explanation({ explain, onReviewDifference }: { explain: BankBalanceExpl
 
           {notCounted.length > 0 && (
             <details className="text-micro text-neutral-500" data-testid="bank-why-not-counted">
-              <summary className="cursor-pointer font-semibold text-neutral-600">Not counted ({notCounted.length})</summary>
+              <summary className="cursor-pointer font-medium text-neutral-600">Not counted ({notCounted.length})</summary>
               <div className="mt-1 space-y-1.5">
                 {notOwn.length > 0 && <RowList rows={notOwn} testid="bank-why-not-counted-rows" />}
                 {/* Rows on the household's other accounts (cards, savings) add nothing here: one line, not a list. */}

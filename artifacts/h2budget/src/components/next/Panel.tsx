@@ -33,7 +33,7 @@ const DOT: Record<AccountAccentName, string> = {
   other: "bg-acct-other",
 };
 /** The one panel heading voice: 15/600 charcoal. */
-const TITLE = "text-title font-semibold text-foreground";
+const TITLE = "text-title font-medium text-foreground";
 
 export type PanelProps = {
   /** Usually a string. (C13) A node lets a page hide the words visually on a
@@ -202,7 +202,7 @@ export function PanelSection({
     <section className={cn("border-t border-brand-line first:border-t-0", className)} data-testid={testId}>
       {title || actions ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3">
-          {title ? <h3 className="text-label font-semibold text-foreground">{title}</h3> : <span />}
+          {title ? <h3 className="text-label font-medium text-foreground">{title}</h3> : <span />}
           {actions ? <div className="flex items-center gap-2">{actions}</div> : null}
         </div>
       ) : null}

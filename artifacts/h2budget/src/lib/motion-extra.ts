@@ -31,7 +31,8 @@ export function cssMs(dial: Dial, fallback: number): number {
   return ms ?? fallback;
 }
 
-const ARRIVE = "cubic-bezier(0.22,1,0.36,1)";
+/** The arrival curve as a string for the Web Animations API: the JS twin of `--ease-out` in index.css (ONE copy). */
+export const ARRIVE = "cubic-bezier(0.22,1,0.36,1)";
 const TRAVEL = "cubic-bezier(0.45,0,0.55,1)";
 
 /**

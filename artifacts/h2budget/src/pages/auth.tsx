@@ -38,13 +38,13 @@ function PendingInvitationCheck() {
 
   return (
     <div
-      className="bg-card border border-card-border rounded-2xl w-[440px] max-w-full overflow-hidden shadow-sm p-5 text-sm space-y-3"
+      className="surface rounded-card ring-1 ring-brand-line w-[440px] max-w-full overflow-hidden p-5 text-sm space-y-3"
       data-testid="card-pending-invite-check"
     >
       <div className="flex items-start gap-2.5">
         <Mail className="w-4 h-4 mt-0.5 text-accent-foreground shrink-0" />
         <div>
-          <p className="font-semibold text-foreground">Invited recently?</p>
+          <p className="font-medium text-foreground">Invited recently?</p>
           <p className="text-muted-foreground">
             H2 Budget is invite-only. Open the link from your invitation
             email to finish setting up your account — signing in here
@@ -59,13 +59,13 @@ function PendingInvitationCheck() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@example.com"
-          className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex-1 h-9 rounded-control border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
           data-testid="input-check-invite-email"
         />
         <button
           type="submit"
           disabled={checkInvitation.isPending}
-          className="h-9 px-3 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
+          className="h-9 px-3 rounded-control bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50"
           data-testid="button-check-invite"
         >
           {checkInvitation.isPending ? "Checking…" : "Check"}
@@ -73,7 +73,7 @@ function PendingInvitationCheck() {
       </form>
       {result.kind === "pending" && (
         <div
-          className="rounded-md border border-positive/40 bg-positive/10 text-positive px-3 py-2"
+          className="rounded-control bg-positive/10 text-positive px-3 py-2"
           data-testid="text-invite-pending"
         >
           You have a pending invitation for <strong>{result.email}</strong>.
@@ -83,7 +83,7 @@ function PendingInvitationCheck() {
       )}
       {result.kind === "none" && (
         <div
-          className="rounded-md border border-border bg-muted/30 text-muted-foreground px-3 py-2"
+          className="rounded-control bg-muted/30 text-muted-foreground px-3 py-2"
           data-testid="text-invite-none"
         >
           No pending invitation found for <strong>{result.email}</strong>.
@@ -92,7 +92,7 @@ function PendingInvitationCheck() {
       )}
       {result.kind === "error" && (
         <div
-          className="rounded-md border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2"
+          className="rounded-control bg-destructive/10 text-destructive px-3 py-2"
           data-testid="text-invite-error"
         >
           Couldn&apos;t check right now. Please try again.
@@ -116,7 +116,7 @@ function MarketingHero() {
         <p className="text-label font-medium text-brand-navy">
           The household, handled
         </p>
-        <h1 className="text-4xl xl:text-5xl font-semibold tracking-tight text-foreground leading-[1.05]">
+        <h1 className="text-4xl xl:text-5xl font-medium tracking-tight text-foreground leading-[1.05]">
           Where your money has nowhere to hide.
         </h1>
         <p className="text-base text-muted-foreground leading-relaxed">
@@ -157,7 +157,7 @@ function HeroBullet({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="flex items-center justify-center w-7 h-7 rounded-md bg-accent text-accent-foreground shrink-0 mt-0.5">
+      <span className="flex items-center justify-center w-7 h-7 rounded-control bg-accent text-accent-foreground shrink-0 mt-0.5">
         {icon}
       </span>
       <div className="space-y-0.5">
@@ -205,7 +205,7 @@ function AuthLayout({
               {intro.eyebrow}
             </p>
             <h2
-              className="text-2xl lg:text-[28px] font-semibold tracking-tight text-foreground"
+              className="text-2xl lg:text-[28px] font-medium tracking-tight text-foreground"
               data-testid="auth-title"
             >
               {intro.title}

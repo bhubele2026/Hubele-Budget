@@ -35,7 +35,7 @@ function Tint({ opacity }: { opacity: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-block h-3 w-4 rounded-sm"
+      className="inline-block h-3 w-4 rounded-full"
       style={{ background: washOf(CHART.orangeDeep), opacity }}
     />
   );
@@ -101,7 +101,7 @@ export function ChartLegend({
             type="button"
             onClick={onToggleBills}
             aria-pressed={!!showBills}
-            className={`press inline-flex items-center rounded-control px-2.5 py-1 text-micro font-semibold ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 ${
+            className={`press inline-flex items-center rounded-control px-2.5 py-1 text-micro font-medium ring-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 ${
               showBills ? "bg-brand-navy text-white ring-brand-navy" : "bg-white text-brand-navy ring-brand-line hover:bg-neutral-50"
             }`}
             data-testid="chart-show-bills"

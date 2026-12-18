@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { reducedMotion } from "@/lib/motion";
-import { cssMs } from "@/lib/motion-extra";
+import { ARRIVE, cssMs } from "@/lib/motion-extra";
 
 /**
  * ⭐ (Every click glides) A row's details open and shut on the collapse glide — the height eases and the content fades
@@ -37,7 +37,7 @@ export function Collapse({ open, children, className, onClosed }: { open: boolea
       { height: "0px", opacity: 0 },
       { height: `${h}px`, opacity: 1 },
     ];
-    const a = el.animate(open ? frames : frames.reverse(), { duration: cssMs("--dur-in", 320), easing: "cubic-bezier(0.22,1,0.36,1)" });
+    const a = el.animate(open ? frames : frames.reverse(), { duration: cssMs("--dur-in", 320), easing: ARRIVE });
     a.onfinish = () => {
       el.style.overflow = "";
       if (!open) {

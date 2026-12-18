@@ -429,7 +429,7 @@ const clerkAppearance = {
     // merely ugly; on navy it is ink-on-navy at 1.2:1, an invisible "Continue"
     // on the sign-in card. A class beats the computed style deterministically.
     formButtonPrimary: "!text-[hsl(var(--clerk-primary-foreground))]",
-    headerTitle: "text-foreground text-xl font-semibold",
+    headerTitle: "text-foreground text-xl font-medium",
     headerSubtitle: "text-muted-foreground text-sm",
     socialButtonsBlockButtonText: "text-foreground",
     formFieldLabel: "text-foreground text-sm",

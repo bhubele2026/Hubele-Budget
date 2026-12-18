@@ -152,7 +152,7 @@ export function DebtPlaidSource({ debt }: { debt: Debt }) {
       title={fullLabel}
     >
       {inst ? (
-        <span className="rounded bg-platinum-3 px-1 py-0.5 text-[10px] text-neutral-500 truncate max-w-[96px]">
+        <span className="rounded-full bg-platinum-3 px-1 py-0.5 text-[10px] text-neutral-500 truncate max-w-[96px]">
           {inst}
         </span>
       ) : null}
@@ -687,7 +687,7 @@ function PlaidAccountPicker({
             // a heuristic miss can never trap a user from mapping an
             // existing account.
             <div
-              className="py-6 px-3 text-center text-sm space-y-3 border rounded-md bg-muted/30"
+              className="py-6 px-3 text-center text-sm space-y-3 rounded-card bg-muted/30"
               data-testid={`text-debt-picker-no-matches-${debt.id}`}
             >
               <p className="text-neutral-500">
@@ -712,7 +712,7 @@ function PlaidAccountPicker({
               </button>
             </div>
           ) : (
-            <div className="max-h-80 overflow-y-auto border rounded-md divide-y">
+            <div className="max-h-80 overflow-y-auto surface rounded-card ring-1 ring-brand-line divide-y">
               {(showAllAccounts ? items : matchedItems).map((a) => {
                 const taken = a.linkedDebt && a.linkedDebt.id !== debt.id;
                 // (#44) Only offer "Add as new debt" when the account is

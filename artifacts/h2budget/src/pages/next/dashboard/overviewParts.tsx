@@ -42,7 +42,7 @@ export function GoCard({
       onKeyDown={key}
       data-testid={testId}
       data-href={href}
-      className={cn("go-card cursor-pointer rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-fill/40", className)}
+      className={cn("go-card cursor-pointer rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40", className)}
     >
       {children}
     </div>

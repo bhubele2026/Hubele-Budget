@@ -54,7 +54,7 @@ export default function OverBudgetCard() {
               <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} data-testid={`overview-over-${r.id}`} />
             ))}
             {more > 0 ? (
-              <Link href="/budget" className="mt-1 block text-micro font-semibold text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
+              <Link href="/budget" className="mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
                 {more} more
               </Link>
             ) : null}

@@ -55,7 +55,7 @@ function Row({
       >
         <div className="flex items-baseline justify-between gap-3">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="text-label font-semibold text-brand-navy" data-testid={`next-day-date-${r.date}`}>
+            <span className="text-label font-medium text-brand-navy" data-testid={`next-day-date-${r.date}`}>
               {weekdayDate(r.date)}
             </span>
             {r.isToday ? <span className="chip gray">Today</span> : null}
@@ -66,7 +66,7 @@ function Row({
             ) : null}
           </span>
           <span className="flex shrink-0 flex-col items-end">
-            <span className={`fig text-label font-semibold ${tone}`} data-testid={`next-day-balance-${r.date}`}>
+            <span className={`fig text-label font-medium ${tone}`} data-testid={`next-day-balance-${r.date}`}>
               {formatCurrency(r.close)}
             </span>
             {r.belowZero ? (
@@ -78,14 +78,14 @@ function Row({
         </div>
         {r.moneyIn !== 0 ? (
           <div className="mt-0.5 flex min-w-0 gap-1.5 text-micro text-neutral-600" data-testid={`next-day-in-${r.date}`}>
-            <span className="shrink-0 font-semibold text-brand-navy">In</span>
+            <span className="shrink-0 font-medium text-brand-navy">In</span>
             <span className="shrink-0 fig text-foreground">{formatCurrency(r.moneyIn)}</span>
             <span className="min-w-0 truncate" title={r.inNames.join(", ")}>{names(r.inNames)}</span>
           </div>
         ) : null}
         {r.moneyOut !== 0 ? (
           <div className="mt-0.5 flex min-w-0 gap-1.5 text-micro text-neutral-600" data-testid={`next-day-out-${r.date}`}>
-            <span className="shrink-0 font-semibold text-neutral-700">Out</span>
+            <span className="shrink-0 font-medium text-neutral-700">Out</span>
             <span className="shrink-0 fig text-neutral-700">{formatCurrency(Math.abs(r.moneyOut))}</span>
             <span className="min-w-0 truncate" title={r.outNames.join(", ")}>{names(r.outNames)}</span>
           </div>
@@ -149,7 +149,7 @@ export function NextDaysPanel({
           type="button"
           onClick={() => setDays((d) => (d === 14 ? 30 : 14))}
           aria-pressed={days === 30}
-          className="press rounded-control px-2.5 py-1 text-micro font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          className="press rounded-control px-2.5 py-1 text-micro font-medium text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
           data-testid="next-days-toggle"
         >
           {days === 14 ? "Show 30 days" : "Show 14 days"}

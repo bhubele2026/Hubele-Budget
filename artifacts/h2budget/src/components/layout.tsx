@@ -281,7 +281,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   className={cn(
                     "press bar-btn relative z-[1] flex min-h-9 flex-none items-center whitespace-nowrap rounded-full px-2.5 py-1.5 text-label sm:px-3 md:px-3.5",
                     on
-                      ? "font-semibold text-choice-on-ink"
+                      ? "font-medium text-choice-on-ink"
                       : "font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink-hover",
                   )}
                 >
@@ -299,10 +299,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label={reviewPillWords(reviewCount, queueTotal)}
                 title={reviewPillWords(reviewCount, queueTotal)}
                 data-testid="topnav-review-badge"
-                className="press flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 sm:px-3 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
+                className="press flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 sm:px-3 text-label font-medium text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
                 <span className="hidden sm:inline">Needs you</span>
-                <span className="fig rounded-full bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
+                <span className="fig rounded-full bg-bad px-1.5 py-0.5 text-micro font-medium leading-none text-on-bad">
                   {reviewCount}
                 </span>
               </Link>
@@ -382,7 +382,7 @@ function MoreMenu({
           aria-label="More"
           data-testid="topnav-more"
           className={cn(
-            "press grid h-9 w-9 place-items-center rounded-full bg-white text-label font-bold leading-none ring-1 ring-brand-line hover:bg-chrome-hover data-[state=open]:bg-chrome-press",
+            "press grid h-9 w-9 place-items-center rounded-full bg-white text-label font-medium leading-none ring-1 ring-brand-line hover:bg-chrome-hover data-[state=open]:bg-chrome-press",
             moreActive ? "text-chrome-ink" : "text-chrome-ink-2",
           )}
         >
@@ -396,7 +396,7 @@ function MoreMenu({
               href={item.href}
               {...warmHandlers(prefetch, item.href)}
               aria-current={moreHref === item.href ? "page" : undefined}
-              className="flex cursor-pointer items-center gap-2.5 aria-[current=page]:font-semibold aria-[current=page]:text-brand-navy"
+              className="flex cursor-pointer items-center gap-2.5 aria-[current=page]:font-medium aria-[current=page]:text-brand-navy"
               data-testid={`morenav-${item.href.slice(1)}`}
             >
               {item.name}

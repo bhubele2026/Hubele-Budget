@@ -73,7 +73,7 @@ export function RingStat({
       {label !== "" && (
         <div className="absolute inset-0 grid place-items-center pointer-events-none">
           <div className="text-center leading-none">
-            <div className="text-xs font-bold tabular-nums">{label}</div>
+            <div className="text-xs font-medium tabular-nums">{label}</div>
             {centerSub && (
               <div className="text-[9px] text-muted-foreground mt-0.5">
                 {centerSub}

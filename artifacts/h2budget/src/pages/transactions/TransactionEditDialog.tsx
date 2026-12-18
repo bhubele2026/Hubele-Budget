@@ -167,7 +167,7 @@ export function TransactionEditDialog({
               })()}
               {editingTx?.isTransferUserOverridden && (
                 <div
-                  className="flex items-start justify-between gap-3 rounded-md ring-1 ring-brand-line bg-brand-tint px-3 py-2 text-micro text-neutral-600"
+                  className="flex items-start justify-between gap-3 rounded-control ring-1 ring-brand-line bg-brand-tint px-3 py-2 text-micro text-neutral-600"
                   data-testid="transfer-override-hint"
                 >
                   <div>

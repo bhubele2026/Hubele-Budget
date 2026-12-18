@@ -40,7 +40,7 @@ export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; o
       data-testid={`row-${row.id}`}
       className="press grid w-full grid-cols-[minmax(0,1.5fr)_minmax(2rem,1fr)_auto] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4"
     >
-      <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground ${props.open ? "font-semibold" : ""}`}>
+      <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground ${props.open ? "font-medium" : ""}`}>
         {row.name}
         {row.noBudget ? <NoBudgetChip /> : null}
       </span>

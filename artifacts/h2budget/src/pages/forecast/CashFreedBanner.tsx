@@ -35,7 +35,7 @@ export function CashFreedBanner({ transition }: { transition: PayoffTransition }
           </div>
         </div>
       </div>
-      <span className="fig text-label font-semibold text-foreground">
+      <span className="fig text-label font-medium text-foreground">
         +{formatCurrency(transition.freedAmount)}/mo
       </span>
     </div>

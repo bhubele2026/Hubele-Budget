@@ -149,7 +149,7 @@ export function ChaseInsightStrip({
       {/* The head wraps on a phone: the title, the freshness line and Sync do
           not fit one 390px row, and a squeezed label is as good as hidden. */}
       <div className={`${cardHead} flex-wrap gap-y-1.5`}>
-        <h2 className="text-title font-semibold text-foreground">
+        <h2 className="text-title font-medium text-foreground">
           Spending this {period}
         </h2>
         <Help>
@@ -173,7 +173,7 @@ export function ChaseInsightStrip({
       <div className="grid gap-5 p-4 sm:grid-cols-[minmax(0,15rem)_1fr] sm:gap-8">
         <div>
           <div
-            className="fig text-display font-semibold text-foreground"
+            className="fig text-display font-medium text-foreground"
             data-testid="strip-spend-total"
           >
             {cur ? formatCurrency(curTotal) : "—"}

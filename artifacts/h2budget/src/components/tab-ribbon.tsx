@@ -164,10 +164,10 @@ export function TabRibbon({
                 className={`press tab-link relative isolate flex flex-none items-center whitespace-nowrap px-2 text-label md:px-3 ${
                   light
                     ? on
-                      ? "font-semibold text-brand-navy"
+                      ? "font-medium text-brand-navy"
                       : "font-medium text-neutral-600 hover:text-foreground"
                     : on
-                      ? "font-semibold text-chrome-ink"
+                      ? "font-medium text-chrome-ink"
                       : "font-medium text-chrome-ink-3 hover:text-chrome-ink-hover"
                 }`}
               >
@@ -176,7 +176,7 @@ export function TabRibbon({
                   /* ⚠️ NOT ORANGE (2026-11-12). Items waiting to be reviewed
                      are a queue, not a fault: a small navy count, squared
                      like every badge. Orange is kept for warnings. */
-                  <span className="fig ml-1.5 rounded-[4px] bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
+                  <span className="fig ml-1.5 rounded-full bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
                     {t.count}
                   </span>
                 )}

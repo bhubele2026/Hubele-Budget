@@ -18,7 +18,7 @@ import {
  * with `press` so it answers a click on the same frame as everything else.
  */
 const stepBtn =
-  "press flex h-5 w-6 items-center justify-center rounded text-neutral-400 hover:bg-platinum-3 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-40";
+  "press flex h-5 w-6 items-center justify-center rounded-control text-neutral-400 hover:bg-platinum-3 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-40";
 
 export type RuleRowProps = {
   rule: MappingRule;

@@ -51,7 +51,7 @@ export function StackBar({
           (the gap is the background showing through, per the dataviz spacer
           rule) — reads as one measured bar, not a pill of candy stripes. */}
       <div
-        className="flex w-full gap-[2px] overflow-hidden rounded bg-muted"
+        className="flex w-full gap-[2px] overflow-hidden rounded-full bg-muted"
         style={{ height }}
         role="img"
         aria-label="Spend mix"
@@ -72,7 +72,7 @@ export function StackBar({
           {segs.filter((s, i) => i < legendMax || s.pinned).map((s, i) => (
             <div key={`${s.label}-${i}`} className="flex items-center gap-2 text-xs" data-share-name={s.label}>
               <span
-                className="w-2.5 h-2.5 rounded-sm shrink-0"
+                className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ background: s.color }}
               />
               <span className="flex-1 truncate">{s.label}</span>

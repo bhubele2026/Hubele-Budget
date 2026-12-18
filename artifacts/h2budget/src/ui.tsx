@@ -58,9 +58,9 @@ export const cardButton =
   "press group relative flex h-full flex-col overflow-hidden rounded-card surface text-left hover:-translate-y-0.5 hover:shadow-lift hover:ring-brand-navy/25";
 
 export const input =
-  "w-full rounded-control bg-white px-3 py-2 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy";
+  "w-full rounded-control bg-white px-3 py-2 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy/40";
 export const inputInline =
-  "fig rounded-md bg-transparent px-1.5 py-0.5 text-label ring-1 ring-transparent transition-colors hover:ring-brand-line focus:bg-white focus:ring-brand-navy focus:outline-none";
+  "fig rounded-control bg-transparent px-1.5 py-0.5 text-label ring-1 ring-transparent transition-colors hover:ring-brand-line focus:bg-white focus:ring-brand-navy/40 focus:outline-none";
 /** A form field's label: 12 px, medium, readable grey, sentence case. (The capital label above a big number is `label`.) */
 export const fieldLabel =
   "text-micro font-medium text-neutral-600";
@@ -83,7 +83,7 @@ export const toggle = (on: boolean) =>
  *  one hairline under it, 13 px rows on subtle separators, money
  *  right-aligned in tabular lining figures. */
 export const th =
-  "whitespace-nowrap border-b border-brand-line px-4 py-2 text-left text-micro font-semibold uppercase tracking-label text-secondary-ink";
+  "whitespace-nowrap border-b border-brand-line px-4 py-2 text-left text-micro font-medium uppercase tracking-label text-secondary-ink";
 export const td = "border-b border-brand-line px-4 py-2 text-label";
 /** Money and counts: Inter's tabular lining figures (`.fig`), right-aligned.
  *  They line up down a column and never reflow as they update. */
@@ -98,7 +98,7 @@ export const emptyNote = "px-4 py-5 text-center text-body text-neutral-600";
 export function Page(props: { title: string; sub?: string; children: ReactNode }) {
   return (
     <div className="w-full">
-      <h1 className={props.sub ? "text-display font-semibold text-foreground" : "mb-4 text-display font-semibold text-foreground"}>{props.title}</h1>
+      <h1 className={props.sub ? "text-display font-medium text-foreground" : "mb-4 text-display font-medium text-foreground"}>{props.title}</h1>
       {props.sub && <p className="mb-4 mt-1 text-label text-neutral-500">{props.sub}</p>}
       {props.children}
     </div>
@@ -131,12 +131,12 @@ export function Crumbs(props: {
           {c.href ? (
             <Link
               href={c.href}
-              className={`press rounded px-1 py-0.5 font-medium hover:bg-neutral-100 hover:text-brand-navy ${strong ? "text-brand-navy" : "text-neutral-500"}`}
+              className={`press rounded-control px-1 py-0.5 font-medium hover:bg-neutral-100 hover:text-brand-navy ${strong ? "text-brand-navy" : "text-neutral-500"}`}
             >
               {c.label}
             </Link>
           ) : (
-            <span className={strong ? "px-1 py-0.5 font-semibold text-brand-navy" : "px-1 py-0.5 text-neutral-500"}>
+            <span className={strong ? "px-1 py-0.5 font-medium text-brand-navy" : "px-1 py-0.5 text-neutral-500"}>
               {c.label}
             </span>
           )}
@@ -190,7 +190,7 @@ export function Stat(props: {
       }
     >
       <div className={fieldLabel}>{props.label}</div>
-      <div className={`fig mt-0.5 text-title font-semibold ${tone}`}>
+      <div className={`fig mt-0.5 text-title font-medium ${tone}`}>
         <RollIf value={shown} />
       </div>
       {props.hint ? <div className="mt-0.5 text-micro text-neutral-600">{props.hint}</div> : null}
@@ -214,7 +214,7 @@ export function Help(props: { children: string; className?: string }) {
       tabIndex={0}
       role="note"
       aria-label={props.children}
-      className={`press inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full text-[9px] font-semibold text-neutral-500 ring-1 ring-brand-line hover:text-brand-navy hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 ${props.className ?? ""}`}
+      className={`press inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full text-[9px] font-medium text-neutral-500 ring-1 ring-brand-line hover:text-brand-navy hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 ${props.className ?? ""}`}
     >
       ?
     </span>
@@ -252,7 +252,7 @@ export function Foot(props: {
 export function Note(props: { children: ReactNode }) {
   return (
     <div className="mb-4 flex items-start gap-2 rounded-control bg-bad-bg px-3 py-2 text-micro text-bad ring-1 ring-bad/25">
-      <span className="mt-px shrink-0 font-semibold uppercase tracking-wide">Note</span>
+      <span className="mt-px shrink-0 font-medium uppercase tracking-wide">Note</span>
       <span className="text-neutral-600">{props.children}</span>
     </div>
   );
@@ -590,7 +590,7 @@ export const table = "w-full border-collapse";
  * (A row's real picker with search and "new category" is `components/category-picker.tsx`; this is the look it takes.)
  */
 export const categorySelect =
-  "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy";
+  "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
 /** Not sure: a tinted ground and one thin orange ring (never a heavy outline; neutral tint in dark, so never brown). */
 export const categorySelectUnsure = "bg-bad-bg ring-1 ring-bad";
 export function CategorySelect(props: {

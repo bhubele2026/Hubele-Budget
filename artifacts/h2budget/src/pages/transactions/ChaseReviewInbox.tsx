@@ -43,7 +43,7 @@ export function ChaseReviewControls({
         {toReview == null ? (
           <span className="fig text-neutral-500">—</span>
         ) : (
-          <span className="fig text-label font-semibold text-brand-navy">
+          <span className="fig text-label font-medium text-brand-navy">
             {count(toReview)}
           </span>
         )}

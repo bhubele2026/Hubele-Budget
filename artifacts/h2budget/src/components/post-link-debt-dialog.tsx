@@ -184,7 +184,7 @@ export function PostLinkDebtDialog({
             return (
               <div
                 key={c.plaidAccountId}
-                className="flex items-start gap-3 rounded-md border p-3"
+                className="flex items-start gap-3 surface rounded-card ring-1 ring-brand-line p-3"
                 data-testid={`row-post-link-${c.plaidAccountId}`}
               >
                 <Checkbox

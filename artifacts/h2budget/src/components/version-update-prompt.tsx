@@ -101,7 +101,7 @@ export function VersionUpdatePrompt() {
       data-testid="version-update-banner"
       className="fixed inset-x-0 bottom-0 z-[100] flex justify-center px-4 pb-4"
     >
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
+      <div className="flex items-center gap-3 surface rounded-card ring-1 ring-brand-line px-4 py-3">
         <RefreshCw className="h-4 w-4 text-muted-foreground" aria-hidden />
         <span className="text-sm text-foreground">
           A new version is available.

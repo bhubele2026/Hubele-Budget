@@ -49,7 +49,7 @@ export function CheckingBalance({
       </div>
       <div
         className={cn(
-          "fig mt-1 whitespace-nowrap font-semibold",
+          "fig mt-1 whitespace-nowrap font-medium",
           FIGURE[size],
           older ? "text-neutral-500" : n < 0 ? "text-bad-ink" : "text-foreground",
         )}

@@ -225,7 +225,7 @@ export function PayThisFridayCard({
       {weekly && s.next.length > 0 ? (
         <div className="mt-5 border-t border-brand-line pt-3" data-testid="avalanche-weekly-list">
           <div className="flex items-baseline justify-between">
-            <h3 className="text-title font-semibold text-foreground">Next</h3>
+            <h3 className="text-title font-medium text-foreground">Next</h3>
             {s.next.length > NEXT_LIST_SHOWN ? (
               <button
                 type="button"

@@ -522,7 +522,7 @@ export function NeedsYou({
       <Card bare data-testid="needs-you" className="scroll-mt-4">
         <section id="needs-you" aria-labelledby="needs-you-title">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 md:px-6">
-            <h2 id="needs-you-title" className="flex items-center gap-2.5 text-title font-semibold text-foreground">
+            <h2 id="needs-you-title" className="flex items-center gap-2.5 text-title font-medium text-foreground">
               Needs you
               {q.data ? <Chip tone="bad" data-testid="ny-count">{count}</Chip> : null}
             </h2>
@@ -566,7 +566,7 @@ export function NeedsYou({
                         <div className="min-w-0">
                           <button
                             type="button"
-                            className="max-w-full truncate text-left text-body font-semibold text-foreground hover:underline"
+                            className="max-w-full truncate text-left text-body font-medium text-foreground hover:underline"
                             onClick={(e) => {
                               e.stopPropagation();
                               setAt(i);
@@ -582,7 +582,7 @@ export function NeedsYou({
                         </div>
                         <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>
                         <span
-                          className={cn("fig col-start-3 row-start-1 text-right text-body font-semibold md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
+                          className={cn("fig col-start-3 row-start-1 text-right text-body font-medium md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
                           data-testid={`ny-amount-${item.id}`}
                         >
                           {amount > 0 ? "+" : amount < 0 ? "−" : ""}{cents(Math.abs(amount))}

@@ -65,7 +65,7 @@ export function Tile({
       <span aria-hidden className="tile-glow pointer-events-none absolute inset-0 -z-10" />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className={cell ? "text-micro font-medium text-neutral-600" : "text-body font-semibold text-foreground"}>
+          <h2 className={cell ? "text-micro font-medium text-neutral-600" : "text-body font-medium text-foreground"}>
             <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full align-[0.05em]", DOT[accent])} />
             <Link
               href={href}
@@ -80,7 +80,7 @@ export function Tile({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {status ? (
-            <span data-testid={`tile-${testid}-status`} data-tone={status.tone} className={cn("rounded-[4px] px-1.5 py-px text-micro font-medium", CHIP[status.tone])}>
+            <span data-testid={`tile-${testid}-status`} data-tone={status.tone} className={cn("rounded-full px-1.5 py-px text-micro font-medium", CHIP[status.tone])}>
               {status.word}
             </span>
           ) : null}
@@ -102,7 +102,7 @@ export function Fig({ label, value, tone = "neutral", big = false, testid }: {
       {label ? <div className={figLabel}>{label}</div> : null}
       <div
         data-testid={testid}
-        className={cn("fig font-semibold", big ? "text-kpi" : "text-body", tone === "bad" ? "text-bad-ink" : "text-foreground")}
+        className={cn("fig font-medium", big ? "text-kpi" : "text-body", tone === "bad" ? "text-bad-ink" : "text-foreground")}
       >
         <RollIf value={value} />
       </div>
@@ -120,7 +120,7 @@ export const FOUR_BOX_BAR = "min-h-[7.75rem] lg:min-h-[7.5rem]";
 /** On a phone the four boxes are two by two and a title may take two lines: the number and its line sit at the bottom, level across the row. */
 export const FOUR_BODY = "max-lg:justify-end";
 
-export const Skel = () => <span className="skeleton block h-7 w-28 rounded" aria-busy="true" />;
+export const Skel = () => <span className="skeleton block h-7 w-28 rounded-card" aria-busy="true" />;
 
 export function Why({ children }: { children: ReactNode }) {
   return (

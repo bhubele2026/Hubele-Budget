@@ -185,7 +185,7 @@ export function ChartPanel({
           <button
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="press inline-flex items-center gap-1.5 rounded-control px-2.5 py-1 text-micro font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 lg:hidden"
+            className="press inline-flex items-center gap-1.5 rounded-control px-2.5 py-1 text-micro font-medium text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 lg:hidden"
             data-testid="chart-expand"
           >
             <Maximize2 className="h-3 w-3" aria-hidden="true" />
@@ -205,7 +205,7 @@ export function ChartPanel({
           {/* (T1) The bank's reading is the only checking balance: Sync reads it; no typed balance here. */}
           <p className="text-body text-neutral-500">Sync to read the bank balance, or add planned items to draw the curve.</p>
           {ctx.hasCheckingLink ? null : (
-            <Link href="/settings" className="press text-label font-semibold text-brand-navy underline" data-testid="button-empty-link-bank">
+            <Link href="/settings" className="press text-label font-medium text-brand-navy underline" data-testid="button-empty-link-bank">
               Link a bank
             </Link>
           )}
@@ -245,7 +245,7 @@ export function ChartPanel({
           className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-3 rounded-none p-4 sm:rounded-none"
           data-testid="chart-sheet"
         >
-          <DialogTitle className="text-title font-semibold text-foreground">Projected cash — {label}</DialogTitle>
+          <DialogTitle className="text-title font-medium text-foreground">Projected cash — {label}</DialogTitle>
           <div className="min-h-0 flex-1" onKeyDown={onKeyDown}>
             {sheetOpen && chart}
           </div>

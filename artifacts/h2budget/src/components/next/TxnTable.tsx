@@ -10,7 +10,7 @@ import { CATEGORY_NONE } from "@/lib/categoryLabel";
 
 /** (Q4) null = no category; "" = the category list is still loading (blank, not "Uncategorized"). */
 function CategoryWord({ value }: { value: string | null | undefined }) {
-  if (value === "") return <span className="inline-block h-3 w-16 animate-pulse rounded bg-platinum-2 align-middle" aria-hidden data-testid="txn-category-loading" />;
+  if (value === "") return <span className="inline-block h-3 w-16 animate-pulse rounded-card bg-platinum-2 align-middle" aria-hidden data-testid="txn-category-loading" />;
   return <>{value || CATEGORY_NONE}</>;
 }
 

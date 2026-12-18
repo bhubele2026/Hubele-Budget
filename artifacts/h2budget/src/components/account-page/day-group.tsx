@@ -87,7 +87,7 @@ export function DayGroup({
           onCheckedChange={(v) => onToggleAll(!!v)}
           aria-label="Select day"
         />
-        <div className="truncate text-label font-semibold text-foreground">
+        <div className="truncate text-label font-medium text-foreground">
           {headerLabel ?? formatDayHeader(dayKey)}
         </div>
         {/* The badge says what the head does not already say ("Pending" over the Pending group is said once). */}
@@ -96,7 +96,7 @@ export function DayGroup({
           {count} txn{count === 1 ? "" : "s"}
         </span>
       </div>
-      <div className="fig shrink-0 text-right text-label font-semibold">
+      <div className="fig shrink-0 text-right text-label font-medium">
         {totalNode}
       </div>
     </>

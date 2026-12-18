@@ -37,7 +37,7 @@ const mountedRows = (c: HTMLElement) =>
   Array.from(c.querySelectorAll('[role="listitem"]'));
 /** The bar inside a row — the only element in it carrying `rounded-sm`. */
 const barIn = (row: Element) => {
-  const bar = row.querySelector(".rounded-sm");
+  const bar = row.querySelector(".rounded-full");
   if (!bar) throw new Error("row has no bar element");
   return bar;
 };

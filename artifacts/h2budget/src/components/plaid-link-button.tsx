@@ -739,7 +739,7 @@ export function PlaidLinkButton({
             {itemsNeedingReauth.map((it) => (
               <li
                 key={it.id}
-                className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+                className="flex items-center justify-between gap-3 surface rounded-card ring-1 ring-brand-line px-3 py-2"
                 data-testid={`row-reauth-guard-${it.id}`}
               >
                 <span className="font-medium">
@@ -885,10 +885,10 @@ export function PostLinkProgressPanel({
   }
   const variant =
     phase === "error" || itemNeedsReconnect
-      ? "border-warning/40 bg-warning/10"
+      ? "bg-warning/10"
       : phase === "ready"
-        ? "border-positive/40 bg-positive/10"
-        : "border-border bg-muted/30";
+        ? "bg-positive/10"
+        : "bg-muted/30";
 
   return (
     <div
@@ -896,7 +896,7 @@ export function PostLinkProgressPanel({
       aria-live="polite"
       data-testid="panel-post-link-progress"
       data-phase={phase}
-      className={`mt-3 rounded-md border p-3 text-sm ${variant}`}
+      className={`mt-3 rounded-card p-3 text-sm ${variant}`}
     >
       <div className="flex items-start gap-2">
         <div className="mt-0.5 shrink-0">
@@ -935,7 +935,7 @@ export function PostLinkProgressPanel({
               <Link
                 href={`${viewTransactionsPath}?month=${mostRecentMonth}`}
                 onClick={onDismiss}
-                className="inline-flex items-center gap-1 rounded-md border border-positive/40 bg-background px-2.5 py-1 text-xs font-medium text-positive hover:bg-positive/10"
+                className="inline-flex items-center gap-1 rounded-control border border-positive/40 bg-background px-2.5 py-1 text-xs font-medium text-positive hover:bg-positive/10"
                 data-testid="link-post-link-view-transactions"
               >
                 View imported transactions
@@ -949,7 +949,7 @@ export function PostLinkProgressPanel({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss"
-            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="shrink-0 rounded-control p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
             data-testid="button-post-link-dismiss"
           >
             <X className="w-4 h-4" />

@@ -59,7 +59,7 @@ export function AddToAvalanche({
         type="button"
         onClick={() => setOpen(true)}
         data-testid="amex-add-to-avalanche"
-        className="rounded-md border border-brand-navy/40 px-2 py-1 text-[10px] font-medium text-brand-navy transition-colors hover:bg-brand-tint"
+        className="rounded-control border border-brand-navy/40 px-2 py-1 text-[10px] font-medium text-brand-navy transition-colors hover:bg-brand-tint"
       >
         + Add to Avalanche
       </button>
@@ -104,7 +104,7 @@ export function AddToAvalanche({
   };
 
   return (
-    <div className="space-y-2 rounded-md border border-brand-line p-2">
+    <div className="space-y-2 surface rounded-card ring-1 ring-brand-line p-3">
       <div className="text-[10px] text-neutral-500">
         Balance <MoneyText amount={card.statementBalance} /> · auto-syncs from Plaid
       </div>
@@ -117,7 +117,7 @@ export function AddToAvalanche({
             inputMode="decimal"
             placeholder="24.99"
             aria-label="APR percent"
-            className="mt-0.5 w-full rounded border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-navy"
+            className="mt-0.5 w-full rounded-control border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-navy"
           />
         </label>
         <label className="flex-1 text-[10px] text-neutral-500">
@@ -128,7 +128,7 @@ export function AddToAvalanche({
             inputMode="decimal"
             placeholder="40.00"
             aria-label="Minimum payment"
-            className="mt-0.5 w-full rounded border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-navy"
+            className="mt-0.5 w-full rounded-control border border-brand-line bg-white px-1.5 py-1 text-xs text-brand-navy"
           />
         </label>
       </div>
@@ -139,7 +139,7 @@ export function AddToAvalanche({
           disabled={busy}
           onClick={() => void submit()}
           data-testid="amex-add-to-avalanche-confirm"
-          className="rounded-md bg-brand-navy px-2 py-1 text-[10px] font-medium text-white disabled:opacity-50"
+          className="rounded-control bg-brand-navy px-2 py-1 text-[10px] font-medium text-white disabled:opacity-50"
         >
           {busy ? "Adding…" : "Add"}
         </button>
@@ -147,7 +147,7 @@ export function AddToAvalanche({
           type="button"
           disabled={busy}
           onClick={() => setOpen(false)}
-          className="rounded-md border border-brand-line px-2 py-1 text-[10px] text-neutral-500"
+          className="rounded-control border border-brand-line px-2 py-1 text-[10px] text-neutral-500"
         >
           Cancel
         </button>
