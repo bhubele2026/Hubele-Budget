@@ -1144,7 +1144,13 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   .bar-btn { transition-property: color, background-color, transform; transition-duration: var(--dur-in), var(--dur-in), var(--dur-press); }
   /* The label the pill is travelling TO turns white as the pill reaches it, not before: white on the bar's own ground
      left the word missing for the length of the glide. The button it leaves has no delay. */
-  .bar-btn[aria-current="page"] { transition-delay: calc(var(--dur-travel) * 0.5), 0s, 0s; }
+  .bar-btn[aria-current="page"] {
+    /* Its own full list: `.press` (declared later, same weight as `.bar-btn`) carries a nine-property list, and a
+       three-value delay laid over that list never lands on `color`. */
+    transition-property: color, background-color, transform;
+    transition-duration: var(--dur-in), var(--dur-in), var(--dur-press);
+    transition-delay: calc(var(--dur-travel) * 0.5), 0s, 0s;
+  }
   .bar-strip {
     scroll-padding-inline: 0px;
     scroll-snap-type: x proximity;
