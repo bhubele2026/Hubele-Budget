@@ -1,4 +1,5 @@
 import { RollIf } from "@/lib/motion";
+import { fmtMoney } from "@/lib/money";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 
@@ -12,9 +13,11 @@ import { Link } from "wouter";
  */
 
 /**
- * ⭐ ONE FLAT SURFACE, ON EVERYTHING (owner, 2026-11-12): white, a fine grey
- * hairline ring, an 8 px corner, no shadow at rest. Do not add a `shadow-*`
- * on top — a panel that floats is a dialog, not a section of the page.
+ * ⭐ ONE CARD, ON EVERYTHING (rebuild, Stage 1): white on the grey ground, a
+ * 14 px corner (`--radius-card`), ONE soft shadow (`--shadow-card`, via
+ * `.surface`), no border. The `ring-1 ring-brand-line` is kept as the hook the
+ * dark theme draws its faint rim through (`--card-edge`; transparent in light).
+ * Do not add a `shadow-*` on top.
  */
 export const card =
   "card-bleed surface relative overflow-hidden rounded-card ring-1 ring-brand-line";
@@ -55,7 +58,7 @@ export const input =
   "w-full rounded-control bg-white px-3 py-2 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy";
 export const inputInline =
   "fig rounded-md bg-transparent px-1.5 py-0.5 text-label ring-1 ring-transparent transition-colors hover:ring-brand-line focus:bg-white focus:ring-brand-navy focus:outline-none";
-/** A field's or a column's label: 12 px, medium, readable grey. Sentence case — no shouting caps. */
+/** A form field's label: 12 px, medium, readable grey, sentence case. (The capital label above a big number is `label`.) */
 export const fieldLabel =
   "text-micro font-medium text-neutral-600";
 
@@ -77,7 +80,7 @@ export const toggle = (on: boolean) =>
  *  one hairline under it, 13 px rows on subtle separators, money
  *  right-aligned in tabular lining figures. */
 export const th =
-  "whitespace-nowrap border-b border-brand-line px-4 py-2 text-left text-micro font-medium text-neutral-500";
+  "whitespace-nowrap border-b border-brand-line px-4 py-2 text-left text-micro font-semibold uppercase tracking-label text-secondary-ink";
 export const td = "border-b border-brand-line px-4 py-2 text-label";
 /** Money and counts: Inter's tabular lining figures (`.fig`), right-aligned.
  *  They line up down a column and never reflow as they update. */
@@ -258,5 +261,277 @@ export function Field(props: { label: string; children: ReactNode; className?: s
       <label className={fieldLabel}>{props.label}</label>
       {props.children}
     </div>
+  );
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ⭐ THE REBUILD KIT (Stage 1). The shared pieces every page of the rebuild is
+   built from, once. Every colour, size and radius is a token in index.css
+   (light and dark); a page never takes a colour literal. Usage is one line at
+   each piece. Words stay few: these draw labels, numbers and bars, no prose.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** CENTS RULE. Whole dollars on big numbers, bars and chips: `whole(2275.4)` → "$2,275". "—" when missing. */
+export const whole = (amount: string | number | null | undefined): string => fmtMoney(amount, { whole: true });
+/** CENTS RULE. Cents in tables, on Reconcile's two balances and on "Pay this Friday": `cents(1881.47)` → "$1,881.47". "—" when missing. */
+export const cents = (amount: string | number | null | undefined): string => fmtMoney(amount);
+
+/**
+ * `<Money value={n} />` whole dollars (default); `<Money value={n} cents />` for a table or the two cases above.
+ * Tabular figures, never a hard-coded number.
+ */
+export function Money(props: { value: string | number | null | undefined; cents?: boolean; className?: string }) {
+  return <span className={`fig ${props.className ?? ""}`}>{props.cents ? cents(props.value) : whole(props.value)}</span>;
+}
+
+/** The capital label above a big number: 12 px, semibold, wide-tracked capitals. Class string for a heading you draw yourself. */
+export const label = "text-micro font-semibold uppercase tracking-label text-neutral-700";
+/** `<Label>Checking</Label>` — the label above every big number. */
+export function Label(props: { children: ReactNode; className?: string }) {
+  return <div className={`${label} ${props.className ?? ""}`}>{props.children}</div>;
+}
+
+/**
+ * `<Card title="Over budget" aside="December · $17,003 of $14,442">…</Card>` — the white 14 px card.
+ * `title` is the 15 px semibold heading, `aside` the small grey fact at its right. Both optional; `bare` drops the padding
+ * for a card that draws its own (a table, a chart edge to edge).
+ */
+export function Card(props: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bare?: boolean;
+  onClick?: () => void;
+  "data-testid"?: string;
+}) {
+  const head =
+    props.title != null || props.aside != null ? (
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="text-title font-semibold text-foreground">{props.title}</h2>
+        {props.aside != null ? <div className="fig text-micro text-secondary-ink">{props.aside}</div> : null}
+      </div>
+    ) : null;
+  const cls = `${card} ${props.bare ? "" : "p-5 md:p-6"} ${props.onClick ? "press cursor-pointer text-left" : ""} ${props.className ?? ""}`;
+  if (props.onClick) {
+    return (
+      <button type="button" onClick={props.onClick} data-testid={props["data-testid"]} className={`${cls} block w-full`}>
+        {head}
+        {props.children}
+      </button>
+    );
+  }
+  return (
+    <section data-testid={props["data-testid"]} className={cls}>
+      {head}
+      {props.children}
+    </section>
+  );
+}
+
+/**
+ * `<BigNumber value="$2,275" unit="today" />` — the one number a card is about: 64 px bold, tabular, a small grey unit beside it
+ * ("today", "of $14,442 plan", "Jan 7"). `tone="bad"` is orange (over, late, needs you). `size="medium"` is the 30 px step.
+ * `value` is a ready string (use `whole()` / `cents()`); it rolls on change like the KPI cards.
+ */
+export function BigNumber(props: {
+  value: ReactNode;
+  unit?: ReactNode;
+  tone?: "ink" | "bad";
+  size?: "big" | "medium";
+  className?: string;
+  "data-testid"?: string;
+}) {
+  const medium = props.size === "medium";
+  return (
+    <div className={`flex items-baseline gap-2.5 ${props.className ?? ""}`} data-testid={props["data-testid"]}>
+      <span
+        className={`fig font-bold ${medium ? "text-medium" : "text-big"} ${props.tone === "bad" ? "text-bad" : "text-foreground"}`}
+      >
+        <RollIf value={props.value} />
+      </span>
+      {props.unit != null ? <span className="text-label text-secondary-ink">{props.unit}</span> : null}
+    </div>
+  );
+}
+/** The 30 px step on its own: `<MediumNumber value="$1,881" unit="Capital One" />`. */
+export function MediumNumber(props: { value: ReactNode; unit?: ReactNode; tone?: "ink" | "bad"; className?: string }) {
+  return <BigNumber {...props} size="medium" />;
+}
+
+/**
+ * `<Chip>Low $750 · Jan 7</Chip>` — a small pill for a FACT. `tone="good"` is the green one (Matches bank, Paid),
+ * `tone="bad"` orange (late, needs you). Not a button.
+ */
+export function Chip(props: { children: ReactNode; tone?: "plain" | "good" | "bad"; className?: string; "data-testid"?: string }) {
+  const tone =
+    props.tone === "good"
+      ? "bg-chip-good-bg text-chip-good-ink"
+      : props.tone === "bad"
+        ? "bg-bad-bg text-bad-ink"
+        : "bg-chip-bg text-foreground";
+  return (
+    <span
+      data-testid={props["data-testid"]}
+      className={`fig inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-micro font-semibold ${tone} ${props.className ?? ""}`}
+    >
+      {props.children}
+    </span>
+  );
+}
+
+/**
+ * `<ChoiceChips value={view} onChange={setView} options={[{ value: "week", label: "Week" }, …]} ariaLabel="Range" />`
+ * — pills for a CHOICE (Week / Month / Year, Over / All). The picked one is filled navy (`--color-choice-on-bg`).
+ */
+export function ChoiceChips<T extends string>(props: {
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (v: T) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={props.ariaLabel} className={`flex flex-wrap items-center gap-1.5 ${props.className ?? ""}`}>
+      {props.options.map((o) => {
+        const on = o.value === props.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => props.onChange(o.value)}
+            className={`press rounded-full px-3 py-1 text-micro font-semibold ${
+              on ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * ONE ranked bar row: name, bar, amount. `value` and `max` size the bar (`max` is the longest row of the list);
+ * `amount` is the ready text (`whole(...)`). `tone`: "over" orange, "money" teal (money in, cards), "ink" navy.
+ */
+export function BarRow(props: {
+  name: ReactNode;
+  value: number;
+  max: number;
+  amount: ReactNode;
+  tone?: "over" | "money" | "ink";
+  onClick?: () => void;
+  "data-testid"?: string;
+}) {
+  const tone = props.tone === "over" ? "bg-bad" : props.tone === "money" ? "bg-money-in" : "bg-brand-fill";
+  const pct = props.max > 0 ? Math.max(0, Math.min(100, (props.value / props.max) * 100)) : 0;
+  const Tag = props.onClick ? "button" : "div";
+  return (
+    <Tag
+      {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
+      data-testid={props["data-testid"]}
+      className={`grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-4 py-1.5 text-left text-body ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
+    >
+      <span className="truncate text-foreground">{props.name}</span>
+      <span className="h-2.5 rounded-full bg-transparent" aria-hidden>
+        <span className={`block h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
+      </span>
+      <span className="fig min-w-[3.5rem] text-right font-semibold text-foreground">{props.amount}</span>
+    </Tag>
+  );
+}
+
+/**
+ * The ranked list: `<RankedBars rows={[{ key, name, value, amount }]} tone="over" />`. Sorts longest first (by `value`)
+ * and sizes every bar against the longest.
+ */
+export function RankedBars(props: {
+  rows: ReadonlyArray<{ key: string; name: ReactNode; value: number; amount: ReactNode; onClick?: () => void }>;
+  tone?: "over" | "money" | "ink";
+  className?: string;
+}) {
+  const rows = [...props.rows].sort((a, b) => b.value - a.value);
+  const max = rows.length > 0 ? rows[0]!.value : 0;
+  return (
+    <div className={props.className} data-testid="ranked-bars">
+      {rows.map((r) => (
+        <BarRow key={r.key} name={r.name} value={r.value} max={max} amount={r.amount} tone={props.tone} onClick={r.onClick} />
+      ))}
+    </div>
+  );
+}
+
+/** How far through the month: 17 of 31 → 0.548 (the plan bar's tick). Clamped to 0..1. */
+export function monthShare(dayOfMonth: number, daysInMonth: number): number {
+  if (!(daysInMonth > 0)) return 0;
+  return Math.max(0, Math.min(1, dayOfMonth / daysInMonth));
+}
+
+/**
+ * The plan bar: a 10 px track filled to spent ÷ plan (orange when over), with a thin dark tick at today's share of the month.
+ * `<PlanBar spent={13242} plan={14442} todayShare={monthShare(17, 31)} />`. No plan → empty track (never a divide by zero).
+ */
+export function PlanBar(props: { spent: number; plan: number; todayShare?: number; "data-testid"?: string }) {
+  const over = props.plan > 0 ? props.spent > props.plan : props.spent > 0;
+  const fill = props.plan > 0 ? Math.max(0, Math.min(1, props.spent / props.plan)) : 0;
+  return (
+    <div
+      className="relative h-2.5 w-full rounded-full bg-track"
+      role="img"
+      aria-label={over ? "Over plan" : "Within plan"}
+      data-testid={props["data-testid"]}
+    >
+      <div className={`h-full rounded-full ${over ? "bg-bad" : "bg-brand-fill"}`} style={{ width: `${fill * 100}%` }} />
+      {props.todayShare != null ? (
+        <span
+          aria-hidden
+          data-testid="plan-bar-tick"
+          className="absolute -top-0.5 h-3.5 w-0.5 rounded-full bg-tick"
+          style={{ left: `calc(${Math.max(0, Math.min(1, props.todayShare)) * 100}% - 1px)` }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** TABLE: small capital headers (`th`), hairline rows (`td`), right-aligned money (`tdNum`). `<table className={table}>`. */
+export const table = "w-full border-collapse";
+
+/**
+ * The CATEGORY PICKER: a plain select in the row, holding the category. `unsure` (the app is not sure of its guess) draws
+ * the orange outline. `<CategorySelect value={id} options={[{ value, label }]} onChange={…} unsure />`.
+ * (A row's real picker with search and "new category" is `components/category-picker.tsx`; this is the look it takes.)
+ */
+export const categorySelect =
+  "press h-8 max-w-full rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy";
+export const categorySelectUnsure = "ring-2 ring-bad";
+export function CategorySelect(props: {
+  value: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  onChange: (v: string) => void;
+  unsure?: boolean;
+  ariaLabel?: string;
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <select
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      aria-label={props.ariaLabel ?? "Category"}
+      data-unsure={props.unsure ? "" : undefined}
+      className={`${categorySelect} ${props.unsure ? categorySelectUnsure : ""} ${props.className ?? ""}`}
+    >
+      {props.placeholder != null ? <option value="">{props.placeholder}</option> : null}
+      {props.options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }

@@ -34,6 +34,9 @@ export const APPEARANCE_CHOICES: ReadonlyArray<readonly [Appearance, string]> = 
 export const APPEARANCE_HINT = "Auto follows this device. Time of day: dark 7 PM–7 AM.";
 
 /** Run a pick; say so if the save was refused (the screen has already gone back). */
+export function pickAppearance(next: Appearance): void {
+  pick(next);
+}
 function pick(next: Appearance): void {
   void saveAppearance(next).then((ok) => {
     if (!ok) toast({ title: "Appearance was not saved. Try again." });

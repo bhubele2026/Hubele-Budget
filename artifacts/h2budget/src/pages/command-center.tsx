@@ -12,7 +12,6 @@ import {
   type BankingReviewRow,
   type GetBankingReviewParams,
 } from "@workspace/api-client-react/features";
-import { SyncButton } from "@/components/sync-button";
 import { scoped } from "@/lib/queryState";
 import { QueryRefreshBanner } from "@/components/query-refresh-banner";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
@@ -255,7 +254,6 @@ export default function BankingReviewPage() {
   const inboxWords = inboxCount === 1 ? "1 charge to match" : inboxCount > 0 ? `${inboxCount} charges to match` : "Nothing to match";
   const inboxScope = inboxTies ? `This account · ${rangeWords(range, today)}` : "Planned account · this month";
   const inboxHref = inboxTies ? `/review?month=${monthOfRange}` : "/review";
-  const needsOwnSync = !!d && d.account.id != null && !/chase|american express|amex/i.test(d.account.institution ?? "");
   const activePreset = presetOf(range, today);
 
   // (2026-11-12) A "Not in the plan" row opens in place, in the drawer; the register stays one link away inside it.
@@ -310,7 +308,6 @@ export default function BankingReviewPage() {
             </>
           ) : null
         }
-        actions={needsOwnSync ? <SyncButton asKit compact relevantItemIds={here ? [here.itemId] : undefined} /> : null}
       >
         <Toolbar data-testid="br-toolbar">
           {banks.length > 1 || (banks.length === 1 && accountParam) ? (

@@ -5,6 +5,7 @@ import {
   Router as WouterRouter,
   Redirect,
   useLocation,
+  useSearch,
 } from "wouter";
 import {
   MutationCache,
@@ -28,6 +29,7 @@ import { AppLayout } from "./components/layout";
 import { PageErrorBoundary } from "@/components/page-error-boundary";
 import { askForSpineAgainIfFailed, askForUnauthorizedAgain, clerkHasSettled, isUnauthorized, noteClerkSettled } from "@/lib/spineRecovery";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { oldRouteTarget } from "@/lib/legacyRoutes";
 import { sendFreshBankingOpenHome } from "@/lib/landingRedirect";
 import { onWriteSuccess } from "@/lib/mutationInvalidation";
 import { recordDataAsOf, resetDataAsOf } from "@/lib/dataAsOf";
@@ -504,6 +506,7 @@ const HAD_AUTH_HINT = typeof window !== "undefined" && readAuthHint();
 
 function ProtectedShell() {
   const [location] = useLocation();
+  const search = useSearch();
   const { isLoaded, isSignedIn } = useAuth();
   // (PERF-0) Each route change is a new page view for the ready marks (lib/perfMarks.ts). A layout effect, so it
   // runs before the new page's own effects leave their marks.
@@ -586,6 +589,13 @@ function ProtectedShell() {
   // happens after the shell has painted rather than instead of it.
   if (isLoaded && !isSignedIn) return <Redirect to="/sign-in" />;
 
+  // (Rebuild, Stage 1) An old URL whose page has been folded into its new home
+  // lands there, query string kept. The table (`lib/legacyRoutes.ts`) holds a
+  // route's redirect switched OFF until the stage that folds it, so a page is
+  // never redirected away from content that exists nowhere else yet.
+  const movedTo = oldRouteTarget(location, search);
+  if (movedTo) return <Redirect to={movedTo} replace />;
+
   // (#perf) Mount the routes only once this page's chunk can render without
   // suspending. A `lazy()` that suspends costs a ~300 ms Suspense hold even
   // when the chunk lands in 20 ms; the layout + skeleton shown meanwhile is the
@@ -627,6 +637,7 @@ function ProtectedShell() {
             <Route path="/transactions" component={TransactionsPage} />
             <Route path="/amex" component={AmexPage} />
             <Route path="/debts" component={DebtsPage} />
+            <Route path="/debt" component={AvalanchePage} />
             <Route path="/avalanche" component={AvalanchePage} />
             <Route path="/bills" component={BillsOverviewPage} />
             <Route path="/bills/all" component={BillsPage} />

@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { Maximize2 } from "lucide-react";
 import { Panel } from "@/components/next";
 import { Link } from "wouter";
-import { SyncButton } from "@/components/sync-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { householdToday } from "@/lib/householdDay";
@@ -205,9 +204,7 @@ export function ChartPanel({
         >
           {/* (T1) The bank's reading is the only checking balance: Sync reads it; no typed balance here. */}
           <p className="text-body text-neutral-500">Sync to read the bank balance, or add planned items to draw the curve.</p>
-          {ctx.hasCheckingLink ? (
-            <SyncButton asKit compact />
-          ) : (
+          {ctx.hasCheckingLink ? null : (
             <Link href="/settings" className="press text-label font-semibold text-brand-navy underline" data-testid="button-empty-link-bank">
               Link a bank
             </Link>

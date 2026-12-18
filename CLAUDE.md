@@ -110,30 +110,68 @@ and alignment, not decoration. (Step 1 applied it to Home, Banking and the
 Chase register; other pages move in Step 2.)
 
 - **Identity:** navy `#19315b` / `#22406e` is the primary — solid buttons, the
-  selected tab and nav item, focus. **Orange is for WARNINGS and the H2 mark
-  only** (`#e16d3e` = something is wrong; `#f68d2e` = the mark's "2"); it is
-  never a call to action or a count. Text is dark charcoal (`#1d2330`, greys
-  `#4a5262` / `#6b7280`), not navy. **Account accents** identify money:
+  lit top-bar button (a filled navy pill), bars, chart lines, focus. **Orange
+  only means over, late or needs you** (`#e16d3e` = over, late, something is
+  wrong, the `Needs you` count; `#f68d2e` = the mark's "2" and the lit tab's
+  underline); it is never a call to action. **Teal is money in and cards;** the
+  green chip means matches and paid. Text is near-black navy-charcoal
+  (`#1d2330`), secondary text grey `#5d6674` (`--color-secondary-ink`), not
+  navy. **Account accents** identify money:
   checking/Chase in navy, the Amex card in the teal-green token, other cards in
   the third token — as a small DOT beside the account's name (chips, panel
   titles, ledger rows), on chart series and the forecast legend; **never a 4 px
   panel edge.** Colour reinforces identity; a label always says it too.
   **Never brown.** No Tailwind palette utilities (`red-*`, `green-*`, …), no
   arbitrary colour literals: add a token.
-- **Surfaces:** a neutral off-white ground (`#f6f7f9`); **flat white panels**
-  on a fine grey hairline (`#e3e6eb`), no gradient, no tinted shadow, no hover
-  stain; 8 px panels (`--radius-card`), 6 px controls (`--radius-control`), 4 px
-  status badges. Shadow only for what sits OVER the page (menus, dialogs, a
-  dragged row). Inside a panel, sections are split by hairlines — never a card
-  inside a card. The top bar is white with a hairline; the lit tab is navy
-  text over a 2 px navy underline (no glow).
+- **Surfaces (rebuild, Stage 1):** a light grey ground (`#eef0f3`, `--background`);
+  **white cards, 14 px radius (`--radius-card`), ONE soft shadow
+  (`--shadow-card`), no border** (dark keeps a faint rim, `--card-edge`); 6 px
+  controls (`--radius-control`), 4 px status badges. No gradient, no tinted
+  shadow, no hover stain. A heavier shadow only for what sits OVER the page
+  (menus, dialogs, a dragged row). Inside a card, sections are split by
+  hairlines — never a card inside a card. Every value is a token in
+  `src/index.css` with a light and a dark value, so dark gets the same
+  layout through the same tokens. **Type:** Inter only, tabular figures; a
+  12 px semibold wide-tracked capital label above every big number (`label`),
+  the big number 64 px bold (`text-big`) with a small grey unit beside it, the
+  medium number 30 px (`text-medium`).
+- **The map (rebuild, Stage 1; `lib/navModel.ts`):** ONE white top bar (54 px,
+  `--bar-h`): the H2 mark, SIX buttons — **Overview** · Banking · Cards ·
+  Budget · Debt · Forecast — the current one a filled navy pill, then
+  `Needs you N` and `···` on the right. **Eight tabs in all:** Banking
+  (Reconcile · Register) and Forecast (Forecast · Bills) have two, the other
+  four one named like their button. `···` opens Rules (`/mapping-rules`),
+  Settings (`/settings`), Appearance and the account (What's new, Manage
+  account, Sign out, the build). Under the bar is ONE thin row (40 px,
+  `--tabrow-h`): this button's tabs on the left (the current one underlined
+  orange), `Synced 9:06 AM` and `Sync` on the right — **Sync lives there and
+  nowhere else** (`components/shell-sync.tsx`, its own chunk). **No sidebar, no
+  drawer, no breadcrumb:** on a phone the six buttons scroll sideways in the
+  bar. **The first button is "Overview"; "Home" is never a label** (the mark
+  and Overview both go to `/home`). `Needs you N` is the spine's `reviewCount`,
+  read once; no tab carries a count. Pages on the Stage 12 sunset list (Ask,
+  Suggestions, …) are in no menu but their routes keep working. An old route's
+  redirect to its new home is registered as data in `lib/legacyRoutes.ts`
+  (`OLD_ROUTES`, each with the stage that folds it and a `live` switch) and is
+  switched on only by the stage that folds the content in; until then the old
+  page renders inside the new shell and lights the button it will land in.
 - **Shared shapes:** `PageHeader` (title · context · meta · actions, toolbar
   row under it), `Toolbar` + `Segmented`/`segment()` (periods and filters as
   one control), `SummaryGroup` (a screen's headline figures in one panel split
   by hairlines), `StatusBadge` (pending · confirmed · suggested · unresolved ·
   warning — the same look everywhere), `Panel`/`PanelSection`, and the one table
-  voice in `ui.tsx` (`th` 12 px medium grey, `td` 13 px on a hairline, `tdNum`
+  voice in `ui.tsx` (`th` small capitals, `td` 13 px on a hairline, `tdNum`
   right-aligned figures). Keep functionality visible: fold, never hide.
+- **The rebuild kit (`ui.tsx`, "THE REBUILD KIT"), used once by every page:**
+  `Card`, `Label`/`label`, `BigNumber`/`MediumNumber`, `Chip` (a fact) and
+  `ChoiceChips` (a choice, the picked one filled navy), `BarRow`/`RankedBars`
+  (name · bar · amount, longest first), `PlanBar` (10 px track, orange when
+  over, a thin tick at today's share of the month; `monthShare`), `th`/`td`/
+  `tdNum`/`table`, `CategorySelect` (a plain select, an orange outline when the
+  app is not sure), and the cents rule helpers `whole()`, `cents()`, `Money`.
+  **Cents rule:** whole dollars on big numbers, bars and chips; cents in
+  tables, on Reconcile's two balances and on "Pay this Friday". Very few words:
+  labels of one to four words, no sentences or helper text on a page.
 - **Layout:** a 12-column responsive grid — desktop two or three columns of
   panels, tablet two, phone one. Panels and cards are allowed and expected;
   so are multiple figures per screen. Useful detail beats whitespace: compact
@@ -184,7 +222,7 @@ transform only.
   View Transition: the old page drifts up 12px and fades on `--dur-out`; the
   new fades on `--dur-fade` and rises `--page-dist` from +30% of the exit —
   overlapped, never a blank frame. The top bar (`data-vt-bar`) and section tabs
-  (`data-vt-tabs`) are their own groups and stay put; the lit tab's underline
+  (`data-vt-tabs`, the thin tab row) are their own groups and stay put; the lit tab's underline
   (`data-vt-line`) travels. The click waits ≤ `CHUNK_WAIT_MS` for the page's
   chunk so the fade lands on the page. Back/Forward cross-fade the same way
   (heard before wouter). No View Transitions → `.page-out` then
@@ -256,7 +294,8 @@ in the DARK block at the foot of `index.css`. So:
 - **Light must not move** without the owner. A change to a token's light value
   is a design change and needs his OK. (The 2026-11-12 businesslike pass is
   such an owner-approved change: neutral ground and greys, flat panels, white
-  top bar, charcoal text.)
+  top bar, charcoal text; so is the rebuild's Stage 1 look: grey `#eef0f3`
+  ground, 14 px white cards on one soft shadow, the six-button bar.)
 - **Run the guard after any colour or chart change:**
   `pnpm --filter @workspace/scripts exec tsx ./verify-theme.mts` (headless; an
   invented household; measures contrast, near-white grounds, navy chart lines,
@@ -321,7 +360,7 @@ by **the same function the owning page's endpoint calls** — never reimplemente
   for the person on the server (`whats_new_reads`), never in the browser. The
   owner sees "Read by <name> on <day>" or "Not read yet". The click starts at
   `READ_CLICK_FROM`; a new member starts the day after they join. History:
-  "What's new" in the account menu (also the phone drawer) and the quiet link
+  "What's new" in the `···` menu and the quiet link
   in the dashboard header — never a tile.
 - **The What's new code stays off the open path:** only `lib/whatsNewSignal.ts`,
   `components/whats-new/WhatsNewMount.tsx`, the account-menu item and the

@@ -19,7 +19,6 @@ import {
   getListTransactionsQueryKey,
   getGetForecastQueryKey,
   getGetBudgetMonthQueryKey,
-  useListPlaidItems,
   useGetForecastCashSignal,
   getGetForecastCashSignalQueryKey,
   type Transaction,
@@ -98,7 +97,6 @@ import { ToastAction } from "@/components/ui/toast";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import { PlaidReauthBanner } from "@/components/plaid-reauth-banner";
-import { SyncButton } from "@/components/sync-button";
 import { card, cardHead, emptyNote, fieldLabel, Help, errorBanner, btnLink } from "@/ui";
 import {
   AccountPageHeader,
@@ -328,21 +326,6 @@ export default function TransactionsPage({
   const effectiveAccountKey = selectedAccountKey ?? defaultAccountKey;
   const isManualAccount = effectiveAccountKey === "manual";
   const effectiveAccountInternalId = isManualAccount ? null : effectiveAccountKey;
-  // (#357) Map the currently-viewed account back to its owning Plaid
-  // item so the header SyncButton's inline error chip / Reconnect popover
-  // only surfaces failures relevant to *this* view. Manual accounts get
-  // an empty allow-list, which silences the chip entirely — a Chase
-  // re-auth error must not pollute the Manual account view.
-  const { data: plaidItemsForScope } = useListPlaidItems();
-  const relevantPlaidItemIds = useMemo<string[] | undefined>(() => {
-    if (isManualAccount) return [];
-    if (!effectiveAccountInternalId) return undefined;
-    const items = plaidItemsForScope ?? [];
-    const owning = items.find((it) =>
-      (it.accounts ?? []).some((a) => a.id === effectiveAccountInternalId),
-    );
-    return owning ? [owning.id] : [];
-  }, [isManualAccount, effectiveAccountInternalId, plaidItemsForScope]);
   // True when the user is viewing the same account that the bank
   // snapshot anchors. Used by header meta + as a "this is the primary
   // account" hint in the picker dropdown.
@@ -2437,7 +2420,6 @@ export default function TransactionsPage({
       <Button onClick={handleOpenNew} variant="outline" size="sm" data-testid="button-add-transaction">
         <Plus className="w-4 h-4 mr-1.5" /> Add transaction
       </Button>
-      <SyncButton relevantItemIds={relevantPlaidItemIds} />
       <PlaidLinkButton
         label="Connect a bank"
         onImportReady={() => void invalidateBankLedger(queryClient)}

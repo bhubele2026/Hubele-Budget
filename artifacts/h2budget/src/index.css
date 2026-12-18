@@ -231,13 +231,15 @@
      `border-radius: --radius-card` — invalid, silently dropped. Tokens declared
      here generate their own utilities; use `rounded-card` / `rounded-control`. */
   --radius-control: 6px;
-  --radius-card: 8px;
+  /* (Rebuild, Stage 1) CARDS ARE 14 px: white on the grey ground, one soft
+     shadow, no border. Replaces the flat 8 px panel of 2026-11-12. */
+  --radius-card: 14px;
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
   --radius-lg: 0.375rem;
   --radius-xl: 0.5rem;
-  --radius-2xl: 0.5rem;
-  --radius-3xl: 0.5rem;
+  --radius-2xl: 14px;
+  --radius-3xl: 14px;
 
   /* ── ELEVATION ───────────────────────────────────────────────────────────
      (2026-11-12) PANELS ARE FLAT: a white surface and a fine grey border, no
@@ -250,8 +252,44 @@
   /* The rest and lift step for `.panel` and `.surface` (the names are kept so
      no call site moves). Rest is NO shadow — the border is the edge; lift is
      one faint contact shadow, for a surface that is picked up or pointed at. */
-  --shadow-milled: 0 0 #0000;
-  --shadow-milled-lift: 0 1px 3px rgb(17 24 39 / 0.07);
+  --shadow-milled: var(--shadow-card);
+  --shadow-milled-lift: 0 2px 6px rgb(17 24 39 / 0.07), 0 8px 24px rgb(17 24 39 / 0.08);
+
+  /* ── THE REBUILD LOOK (Stage 1) ─────────────────────────────────────────
+     Every value the new shell and the shared pieces in `ui.tsx` use. Light
+     here, dark in the DARK block at the foot. No page takes a colour literal:
+     it takes one of these.
+     card = white, 14 px, ONE soft shadow, no border (`--shadow-card`);
+     ground = `--background` (#eef0f3).
+     Secondary text is #5d6674; orange only means over, late or needs you;
+     teal is money in and cards; the green chip is "matches" and "paid". */
+  --shadow-card: 0 1px 2px rgb(17 24 39 / 0.04), 0 6px 20px rgb(17 24 39 / 0.06);
+  /* The faint edge a card keeps in dark (transparent in light: no border). */
+  --card-edge: transparent;
+  --color-secondary-ink: #5d6674;
+  --color-money-in: #0f766e;
+  /* A small pill for a fact, and the green one (matches bank, paid). */
+  --color-chip-bg: #eef0f3;
+  --color-chip-good-bg: #e2f1ef;
+  --color-chip-good-ink: #0f6b63;
+  /* The picked one of a choice (Week / Month / Year) and the lit top-bar
+     button: navy with white ink; in dark the light ink with the card colour. */
+  --color-choice-on-bg: #19315b;
+  --color-choice-on-ink: #ffffff;
+  /* A plan bar: its track, and the thin tick at today's share of the month. */
+  --color-track: #e3e6eb;
+  --color-tick: #1d2330;
+  /* The lit tab's underline (orange is the one accent here). */
+  --color-tab-line: #f68d2e;
+  /* Shell geometry: the white bar 54 px, the tab row 40 px. */
+  --bar-h: 3.375rem;
+  --tabrow-h: 2.5rem;
+  /* Rebuild type: the 12 px capital label's tracking, the big and the medium number. */
+  --tracking-label: 0.12em;
+  --text-big: 4rem;           /* 64 — the one number on a card */
+  --text-big--line-height: 1;
+  --text-medium: 1.875rem;    /* 30 — the second size */
+  --text-medium--line-height: 1.1;
 
   /* Inter, self-hosted. ONE family for labels, body and balances.
      (2026-11-12) Money is `--font-figure` — the same Inter, set in tabular
@@ -385,7 +423,7 @@
   /* ── The bridged palette ─────────────────────────────────────────────────
      HSL triplets, every one round-tripping exactly to its hex so the built
      bundle only ever ships colours from the navy/platinum allowlist. */
-  --background: 220 20% 97.1%;        /* #f6f7f9 neutral off-white ground */
+  --background: 216 17.2% 94.3%;      /* #eef0f3 the grey ground the white cards sit on (Stage 1) */
   --foreground: 221.1 24.7% 15.1%;    /* #1d2330 charcoal — matte, never #000 */
   --border: 217.5 16.7% 90.6%;        /* #e3e6eb the hairline */
 
@@ -719,7 +757,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     position: relative;
     overflow: hidden;
     background-color: var(--color-platinum-0);
-    border: 1px solid var(--color-brand-line);
+    border: 1px solid var(--card-edge);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-milled);
   }
@@ -859,6 +897,12 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
       var(--shadow-milled);
+  }
+  /* (Stage 1) No border on a card: the `ring-1 ring-brand-line` that every
+     call site carries is turned into the card's edge token (transparent in
+     light, a faint rim in dark). Hover and focus rings still draw. */
+  .surface.ring-brand-line:not(:hover):not(:focus-visible):not(:focus-within) {
+    --tw-ring-color: var(--card-edge);
   }
   .surface-lift:hover {
     box-shadow:
@@ -1318,8 +1362,20 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     --shadow-rest: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.3);
     --shadow-lift: 0 6px 16px rgb(0 0 0 / 0.5), 0 2px 4px rgb(0 0 0 / 0.4);
     --shadow-over: 0 18px 44px rgb(0 0 0 / 0.66), 0 4px 12px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.05);
-    --shadow-milled: 0 0 #0000;
-    --shadow-milled-lift: 0 1px 3px rgb(0 0 0 / 0.5);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-milled: var(--shadow-card);
+    --shadow-milled-lift: 0 2px 6px rgb(0 0 0 / 0.5), 0 10px 28px rgb(0 0 0 / 0.45);
+    --card-edge: rgb(255 255 255 / 0.06);
+    --color-secondary-ink: #a8aeb9;
+    --color-money-in: #3fb8a9;
+    --color-chip-bg: #25272c;
+    --color-chip-good-bg: #12312e;
+    --color-chip-good-ink: #7fd6ca;
+    --color-choice-on-bg: #e6ebf5;
+    --color-choice-on-ink: #17181b;
+    --color-track: #2a2d33;
+    --color-tick: #f3f4f6;
+    --color-tab-line: #f68d2e;
     --shadow-2xs: 0 1px 1px rgb(0 0 0 / 0.3);
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 

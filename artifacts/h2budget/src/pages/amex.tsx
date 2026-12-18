@@ -61,7 +61,6 @@ import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import {
   PlaidReauthBannerView,
 } from "@/components/plaid-reauth-banner";
-import { SyncButton } from "@/components/sync-button";
 import { useListPlaidItems } from "@workspace/api-client-react";
 import { usePlaidSync } from "@/hooks/use-plaid-sync";
 import { relevantAmexPlaidItemIds } from "@/pages/amexPlaidScope";
@@ -2270,7 +2269,6 @@ export default function AmexPage({
 
   const pageActions = (
     <>
-      <SyncButton relevantItemIds={relevantPlaidItemIds} />
       <PlaidLinkButton
         label="Connect a card"
         viewTransactionsPath="/amex"

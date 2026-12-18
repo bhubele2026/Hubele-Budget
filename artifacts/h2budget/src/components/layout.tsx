@@ -1,94 +1,60 @@
-import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
-import { Menu, MessageCircleQuestion } from "lucide-react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
+import { useClerk } from "@clerk/react";
+import { Info, LogOut, UserRound } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  getDashboard,
-  getGetDashboardQueryKey,
-  getForecast,
-  getGetForecastQueryKey,
-  getForecastCashSignal,
-  getGetForecastCashSignalQueryKey,
-  getAmexWeeklyPayoff,
-  getGetAmexWeeklyPayoffQueryKey,
-  getBillsSummary,
-  getGetBillsSummaryQueryKey,
-  listDebts,
-  getListDebtsQueryKey,
-  listTransactions,
-  getListTransactionsQueryKey,
-  getBudgetMonth,
-  getGetBudgetMonthQueryKey,
-  listCategories,
-  getListCategoriesQueryKey,
-} from "@workspace/api-client-react";
 import { prefetchRouteSpeculatively } from "@/lib/routePrefetch";
 import { whenForegroundIdle } from "@/lib/speculative";
 import { HOME_MARKS, WARMUP_GIVE_UP_MS, WARMUP_QUIET_MS } from "@/hooks/useLandingWarmup";
 import { warmHandlers, warmRoute } from "@/lib/warmRoutes";
 import { cn } from "@/lib/utils";
 import { loadMotionExtra, notePageArrived, takeArrival } from "@/lib/motion";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
 import { useCategorizationQueueTotal } from "@/hooks/useCategorizationQueue";
 import { HomeMark } from "@/components/home-mark";
-import { TabRibbon, TabUnderline, type RibbonTab } from "@/components/tab-ribbon";
-import { AccountMenu } from "@/components/account-menu";
-import { AppearanceButton } from "@/components/appearance-menu";
-import { Crumbs } from "@/ui";
-import {
-  BAR_SECTIONS,
-  MORE_ITEMS,
-  backLinkFor,
-  crumbsFor,
-  litTabOf,
-  moreItemOf,
-  pathOf,
-  sectionFor,
-  tabsOf,
-  type SectionTab,
-} from "@/lib/navModel";
-// (C12) The tab LIST only — never `settingsTabs.ts`, whose lazy importers
-// would ride the landing chunk with it.
-import { SETTINGS_PAGES, openSettingsSub } from "@/lib/navSettings";
+import { TabRibbon, type RibbonTab } from "@/components/tab-ribbon";
+import { VERSION_LABEL, copyVersion, whatsNewMenuLabel } from "@/components/account-menu";
+import { APPEARANCE_CHOICES, pickAppearance } from "@/components/appearance-menu";
+import { isAppearance, useAppearance } from "@/lib/theme";
+import { requestWhatsNewOpen, useWhatsNewUnread } from "@/lib/whatsNewSignal";
+import { BAR_SECTIONS, MORE_ITEMS, litTabOf, moreItemOf, pathOf, sectionFor } from "@/lib/navModel";
 
 /**
- * ⭐ THE SHELL (W1, owner-approved). "I click into something and don't know
- * where I am." So the chrome never changes shape:
+ * ⭐ THE SHELL (rebuild, Stage 1). The chrome never changes shape:
  *
- *   1. ONE GLOBAL BAR on every route — Dashboard · Banking · Amex · Spending ·
- *      Forecast · Debt · More. The section you are in is lit. Nothing swaps it.
- *   2. SECTION TABS in a lighter row under it (never in place of it).
- *   3. A `Dashboard › Section › Tab` line above the page; on a phone one
- *      `‹ Back` link.
+ *   1. ONE WHITE BAR (54 px) on every route: the H2 mark, SIX BUTTONS —
+ *      Overview · Banking · Cards · Budget · Debt · Forecast, the section you
+ *      are in a filled navy pill — then `Needs you N` and `···` on the right.
+ *      On a phone the six scroll sideways inside the bar; there is no drawer.
+ *   2. ONE THIN ROW (40 px) under it: this section's tabs on the left (the
+ *      current one underlined in orange), `Synced 9:06 AM` and `Sync` on the
+ *      right. Sync lives there and nowhere else.
+ *   3. No sidebar, no breadcrumb. `···` opens Rules, Settings, Appearance and
+ *      the account (What's new, Manage account, Sign out, the build).
  *
- * The model (which route belongs to which section and tab) is `lib/navModel.ts`,
- * a pure table the tests walk. The desktop bar and the phone drawer are both
- * drawn from it, so they cannot drift.
- *
- * The word "Home" is not a label anywhere; the wordmark and Dashboard both go
- * to /home.
+ * The model (which route belongs to which button and tab) is `lib/navModel.ts`,
+ * a pure table the tests walk. "Home" is not a label anywhere; the mark and
+ * Overview both go to /home.
  */
 
-// The drawer's content is its own chunk: it opens on a tap, and the landing's
-// entry graph has no room for it. Warmed on idle and on the trigger's
-// hover/focus/press so the first tap is instant.
-const importMobileNav = () => import("@/components/mobile-nav");
-const MobileNav = lazy(importMobileNav);
-// Amex's per-card tabs are fed by their own small chunk, for the same reason.
-const AmexCardTabsFeed = lazy(() => import("@/components/amex-card-tabs-feed"));
+// Sync is its own chunk (the sync hook and the reconnect popover must not ride
+// the landing path); the row reserves its room so nothing shifts when it lands.
+const ShellSync = lazy(() => import("@/components/shell-sync"));
 /** How many of the section's other tabs the idle warm takes. */
 const NEXT_LIKELY_TABS = 3;
 
 /**
- * The Review pill's words for a screen reader. The number is the spine's `reviewCount`, which (2026-11-12) already
+ * The Needs-you pill's words for a screen reader. The number is the spine's `reviewCount`, which (2026-11-12) already
  * counts the categories to confirm with the charges to match; the queue's own total is named inside it, never added
  * to it: "36 need you, including 34 categories to confirm". An unknown queue is left out, never a zero.
  */
@@ -99,50 +65,32 @@ function reviewPillWords(total: number, queue: number | null | undefined): strin
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const search = useSearch();
-  // The section this route is in lights its item in the bar; the bar itself
-  // never changes. Its tabs show in the row beneath.
+  // The section this route is in lights its button; the bar itself never
+  // changes. Its tabs show in the row beneath.
   const section = sectionFor(location);
-  const [amexCards, setAmexCards] = useState<SectionTab[]>([]);
-  const sectionTabs = section ? tabsOf(section, amexCards) : [];
-  const litTab = litTabOf(section, sectionTabs, location, search);
+  const litTab = litTabOf(section, location);
   const moreItem = section?.id === "more" ? moreItemOf(location) : null;
-  // The phone title is the SECTION you are in (the word the bar lights), never
-  // a tab's name ("Review" read as the old area name). More shows its own page.
-  const currentTitle = section?.id === "more" ? (moreItem?.name ?? section.name) : (section?.name ?? "H2 Budget");
-  const trail = crumbsFor(location, section, litTab);
-  const back = backLinkFor(section, litTab);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  // (2026-11-12) The spine's `reviewCount` (server `computeReviewCount`) now counts BOTH the forecast bank-match
-  // inbox and the categorization queue, so the pill shows it alone: adding the queue again would count every
-  // category twice. The queue's own total still names Categories' badge and the pill's words. `null` = unknown.
-  const forecastReview = useReviewInboxCount();
+  // `Needs you N`: the spine's `reviewCount`, read once (never re-derived here). A null count is unknown: no pill, never 0.
+  const reviewCount = useReviewInboxCount();
   const queueTotal = useCategorizationQueueTotal();
-  const reviewCount = forecastReview;
+  const hasReviewCount = reviewCount != null && reviewCount > 0;
+  const reviewPillHref = "/banking#needs-you";
 
   // (P4) Warm a section's REAL first queries on hover, focus and the first touch
-  // of a press (pointer-down / touch-start), so the page renders from cache on
-  // click. The keys come from the pages' own builders (lib/warmRoutes).
+  // of a press, so the page renders from cache on click (lib/warmRoutes).
   const qc = useQueryClient();
   const prefetch = (rawHref: string) => warmRoute(qc, rawHref);
 
-  // (#perf, perf phase 2) The NEXT LIKELY click, on idle — not every section. Once the
-  // page's real numbers are in and the foreground is quiet (`lib/speculative.ts`:
-  // never on Save-Data, 2G/3G or a ≤ 2 GB device), warm the phone drawer's small
-  // chunk and this section's own tabs (Home has none: its warm-up is
-  // `useLandingWarmup`). A tab whose chunk would bring the chart library waits
-  // until a chart on screen has loaded it. Hover / focus / press still warm any
-  // link at once (`warmRoute`).
+  // (#perf, perf phase 2) The NEXT LIKELY click, on idle: this section's other tabs.
   const sectionId = section?.id ?? null;
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const onHome = sectionId === "dashboard";
-    const tabs = sectionTabs.map((t) => pathOf(t.href));
+    const onHome = sectionId === "overview";
+    const tabs = (section?.tabs ?? []).map((t) => pathOf(t.href));
     return whenForegroundIdle(
       qc,
       { marks: onHome ? HOME_MARKS : undefined, quietMs: WARMUP_QUIET_MS, giveUpMs: WARMUP_GIVE_UP_MS },
       () => {
-        void importMobileNav();
         for (const href of tabs.filter((h) => h !== pathOf(location)).slice(0, NEXT_LIKELY_TABS)) prefetchRouteSpeculatively(href);
       },
     );
@@ -153,8 +101,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // ⭐ Scroll: a new page starts at the top, Back/Forward returns to where you
   // were (`lib/scrollRestore.ts`).
   const mainRef = useRef<HTMLElement>(null);
-  // (Its own small chunk, loaded right after first paint — the landing's entry
-  // graph has no room for it.)
   useEffect(() => {
     let off: (() => void) | undefined;
     let live = true;
@@ -167,217 +113,83 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // A null count is unknown (the spine is loading or failed): no badge, never 0.
-  // The count sits on the item that owns the page: Reconcile (the forecast
-  // inbox) in Forecast's tabs, Categories (the queue) in More.
-  const railBadge = (href: string): number | null => {
-    if (href === "/review/categories") return queueTotal != null && queueTotal > 0 ? queueTotal : null;
-    if (href === "/review") return forecastReview != null && forecastReview > 0 ? forecastReview : null;
-    return null;
-  };
+  // The lit button scrolls into view in the phone's sideways strip.
+  const barRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [sectionId]);
 
-  const barTabs: RibbonTab[] = BAR_SECTIONS.map((s) => ({ href: s.href, label: s.name }));
-  const barActive = section && section.id !== "more" ? section.href : null;
-  const sectionRibbon: RibbonTab[] = sectionTabs.map((t) => ({
-    href: t.href,
-    label: t.name,
-    count: railBadge(t.href),
-  }));
-  const settingsSub = openSettingsSub(location, search);
-  const moreActive = section?.id === "more";
-
-  // ⚠️ THE COUNT SHOWS ONCE. In Forecast the Reconcile tab carries it; on
-  // every other page this pill is the way in, on every screen size.
-  const hasReviewCount = reviewCount != null && reviewCount > 0;
-  const reviewPillShown = hasReviewCount && section?.id !== "forecast";
-  // (2026-11-12) The pill goes where the work is answered: Banking's "Needs you" list, which holds both the
-  // charges to match and the categories to confirm, each with OK or Change. (Review and Categories stay in the nav.)
-  const reviewPillHref = "/banking#needs-you";
+  const tabRibbon: RibbonTab[] = (section?.tabs ?? []).map((t) => ({ href: t.href, label: t.name }));
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
-      {/* ── The top bar (white, a hairline under it; owner 2026-11-12):
-          wordmark · the one global bar · account. Every page. ─────────────── */}
+      {/* ── The top bar: white, 54 px. Mark · six buttons · Needs you · ···. ─ */}
       <header
-          data-testid="app-header"
-          data-vt-bar=""
-          className="sticky top-0 z-30 shrink-0 bg-chrome text-chrome-ink-2 inset-shadow-chrome-edge"
-        >
-          <div className="flex h-12 items-center gap-1 pl-1 pr-2 md:pl-3 md:pr-4">
-            {/* Mobile: the drawer trigger sits before the mark. */}
-            <div className="md:hidden">
-              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-chrome-ink hover:bg-chrome-press hover:text-chrome-ink"
-                    aria-label="Open navigation menu"
-                    data-testid="button-mobile-menu"
-                    onPointerDown={() => void importMobileNav()}
-                  >
-                    <Menu className="h-5 w-5" />
-                  </Button>
-                </SheetTrigger>
-                <SheetContent
-                  side="left"
-                  className="flex w-72 flex-col border-0 p-0"
-                  aria-describedby={undefined}
-                >
-                  {/* The dialog's accessible name; the drawer's own chrome is
-                      the wordmark, so the title is for screen readers only. */}
-                  <SheetTitle className="sr-only">Navigation</SheetTitle>
-                  <Suspense fallback={null}>
-                    <MobileNav
-                      location={location}
-                      search={search}
-                      section={section}
-                      litHref={litTab?.href ?? null}
-                      amexCards={amexCards}
-                      onNavigate={() => setMobileOpen(false)}
-                      railBadge={railBadge}
-                      onPrefetch={prefetch}
-                    />
-                  </Suspense>
-                </SheetContent>
-              </Sheet>
-            </div>
+        data-testid="app-header"
+        data-vt-bar=""
+        className="sticky top-0 z-30 shrink-0 bg-chrome text-chrome-ink-2 inset-shadow-chrome-edge"
+      >
+        <div className="flex h-[var(--bar-h)] items-center gap-2 pl-2 pr-2 md:gap-3 md:pl-5 md:pr-5">
+          <HomeMark />
 
-            <HomeMark />
-
-            {/* A hairline between the mark and the bar: the mark is a
-                control, not the first tab. */}
-            <span aria-hidden className="mx-1 hidden h-5 w-px bg-chrome-rule md:block" />
-
-            <div className="hidden min-w-0 flex-1 md:flex" data-testid="global-nav">
-              <TabRibbon
-                tabs={barTabs}
-                activeHref={barActive}
-                onPrefetch={prefetch}
-                ariaLabel="Sections"
-                trailing={
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className={cn(
-                          "press relative flex items-center whitespace-nowrap px-3 text-label",
-                          moreActive
-                            ? "font-semibold text-chrome-ink"
-                            : "font-medium text-chrome-ink-3 hover:text-chrome-ink-hover",
-                        )}
-                        data-testid="topnav-more"
-                        aria-label="More destinations"
-                      >
-                        More
-                        {moreActive && <TabUnderline />}
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      {MORE_ITEMS.map((item) => {
-                        const badge = railBadge(item.href);
-                        // The page you are on reads as current here too; on
-                        // a Settings sub-page that is the sub-page.
-                        const current =
-                          moreItem?.href === item.href && !(item.href === "/settings" && settingsSub != null);
-                        return (
-                          <Fragment key={item.href}>
-                            <DropdownMenuItem asChild>
-                              <Link
-                                href={item.href}
-                                {...warmHandlers(prefetch, item.href)}
-                                aria-current={current ? "page" : undefined}
-                                className="flex cursor-pointer items-center gap-2.5 aria-[current=page]:font-semibold aria-[current=page]:text-brand-navy"
-                                data-testid={`morenav-${item.href.slice(1)}`}
-                              >
-                                <span className="flex-1">{item.name}</span>
-                                {badge !== null && (
-                                  <span className="fig rounded-[4px] bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
-                                    {badge}
-                                  </span>
-                                )}
-                              </Link>
-                            </DropdownMenuItem>
-                            {/* (C12) Settings' sub-pages, indented beneath it. */}
-                            {item.href === "/settings" &&
-                              SETTINGS_PAGES.map((p) => (
-                                <DropdownMenuItem key={p.href} asChild>
-                                  <Link
-                                    href={p.href}
-                                    {...warmHandlers(prefetch, "/settings")}
-                                    aria-current={settingsSub === p.tab ? "page" : undefined}
-                                    className="cursor-pointer pl-6 text-label text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-brand-navy"
-                                    data-testid={`morenav-${p.testId}`}
-                                  >
-                                    {p.name}
-                                  </Link>
-                                </DropdownMenuItem>
-                              ))}
-                          </Fragment>
-                        );
-                      })}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                }
-              />
-            </div>
-
-            <div className="ml-auto flex flex-none items-center gap-1.5">
-              {/* Mobile shows the current page name between the mark and the
-                  account button. */}
-              <span
-                data-testid="mobile-page-title"
-                className="mr-1 max-w-[34vw] truncate text-label font-semibold md:hidden"
-              >
-                {currentTitle}
-              </span>
-              {reviewPillShown && (
+          <nav
+            ref={barRef}
+            aria-label="Sections"
+            data-testid="global-nav"
+            className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          >
+            {BAR_SECTIONS.map((s) => {
+              const on = section?.id === s.id;
+              return (
                 <Link
-                  href={reviewPillHref}
-                  {...warmHandlers(prefetch, reviewPillHref)}
-                  aria-label={reviewPillWords(reviewCount, queueTotal)}
-                  title={reviewPillWords(reviewCount, queueTotal)}
-                  data-testid="topnav-review-badge"
-                  className="press flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2 py-1 text-label font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink"
+                  key={s.id}
+                  href={s.href}
+                  {...warmHandlers(prefetch, s.href)}
+                  aria-current={on ? "page" : undefined}
+                  data-testid={`topnav-${s.id}`}
+                  className={cn(
+                    "press flex-none whitespace-nowrap rounded-control px-3.5 py-2 text-label",
+                    on
+                      ? "bg-choice-on-bg font-semibold text-choice-on-ink"
+                      : "font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink-hover",
+                  )}
                 >
-                  <span className="hidden sm:inline">Needs you</span>
-                  <span className="fig rounded-[4px] bg-count-bg px-1.5 py-0.5 text-micro font-medium leading-none text-count-ink">
-                    {reviewCount}
-                  </span>
+                  {s.name}
                 </Link>
-              )}
-              {/* (F8) The Ask launcher: a plain link, on every page with the
-                  header. The page itself says when AI is off (the header
-                  reads no AI state, so it stays off the features client). */}
+              );
+            })}
+          </nav>
+
+          <div className="flex flex-none items-center gap-2">
+            {hasReviewCount && (
               <Link
-                href="/ask"
-                data-testid="header-ask"
-                aria-label="Ask H2"
-                aria-current={location === "/ask" ? "page" : undefined}
-                {...warmHandlers(prefetch, "/ask")}
-                className="press flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2 py-1 text-label font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink aria-[current=page]:bg-chrome-press aria-[current=page]:text-chrome-ink"
+                href={reviewPillHref}
+                {...warmHandlers(prefetch, reviewPillHref)}
+                aria-label={reviewPillWords(reviewCount, queueTotal)}
+                title={reviewPillWords(reviewCount, queueTotal)}
+                data-testid="topnav-review-badge"
+                className="press flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
-                <MessageCircleQuestion className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Ask</span>
+                <span className="hidden sm:inline">Needs you</span>
+                <span className="fig rounded-md bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
+                  {reviewCount}
+                </span>
               </Link>
-              {/* (Light and dark) Auto · Light · Dark · Time of day, beside Ask.
-                  On a phone the same four sit at the foot of the drawer. */}
-              <AppearanceButton className="hidden md:grid" />
-              <AccountMenu />
-            </div>
+            )}
+            <MoreMenu moreActive={section?.id === "more"} moreHref={moreItem?.href ?? null} prefetch={prefetch} />
           </div>
+        </div>
       </header>
 
-      {/* ── The section tabs: a lighter row UNDER the bar, never instead of
-          it. Nothing for the dashboard and for More's pages. ──────────────── */}
-      {sectionRibbon.length > 0 && (
-        <div
-          data-testid="section-nav"
-          data-vt-tabs=""
-          className="shrink-0 border-b border-brand-line bg-card px-1 md:px-3"
-        >
+      {/* ── The thin row (40 px): this button's tabs, then Synced · Sync. ───── */}
+      <div
+        data-testid="section-nav"
+        data-vt-tabs=""
+        className="flex h-[var(--tabrow-h)] shrink-0 items-stretch justify-between gap-3 border-b border-brand-line bg-card pl-2 pr-3 md:pl-4 md:pr-5"
+      >
+        <div className="min-w-0">
           <TabRibbon
-            tabs={sectionRibbon}
+            tabs={tabRibbon}
             activeHref={litTab?.href ?? null}
             onPrefetch={prefetch}
             ariaLabel="Section pages"
@@ -385,30 +197,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             testIdPrefix="sectionnav"
           />
         </div>
-      )}
-
-      {/* ── Where am I: Dashboard › Section › Tab. Outside the scroller, so it
-          never covers a page's own sticky head. ───────────────────────────── */}
-      {trail.length > 0 && (
-        <div data-testid="breadcrumb" className="shrink-0 bg-background px-3 pt-2 md:px-5">
-          <div className="hidden md:block" data-testid="breadcrumb-trail">
-            <Crumbs trail={trail} strong />
-          </div>
-          {back && (
-            <Link
-              href={back.href!}
-              data-testid="breadcrumb-back"
-              className="press inline-flex items-center gap-1 py-0.5 text-micro font-semibold text-brand-navy md:hidden"
-            >
-              <span aria-hidden>‹</span> {back.label}
-            </Link>
-          )}
+        <div className="flex min-w-[7.5rem] flex-none items-center justify-end">
+          <Suspense fallback={null}>
+            <ShellSync />
+          </Suspense>
         </div>
-      )}
-
-      <Suspense fallback={null}>
-        <AmexCardTabsFeed onTabs={setAmexCards} />
-      </Suspense>
+      </div>
 
       {/* ── Body: single full-width content column. ─────────────────────── */}
       <div className="flex min-h-0 flex-1">
@@ -429,6 +223,92 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * `···` — Rules and Settings, Appearance, and the account (What's new, Manage
+ * account, Sign out, the build). One button in the bar on every screen size.
+ * (`testid`s `topnav-more` and `morenav-*` are kept from the old More menu.)
+ */
+function MoreMenu({
+  moreActive,
+  moreHref,
+  prefetch,
+}: {
+  moreActive: boolean;
+  moreHref: string | null;
+  prefetch: (href: string) => void;
+}) {
+  const clerk = useClerk();
+  const unread = useWhatsNewUnread();
+  const appearance = useAppearance();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="More"
+          data-testid="topnav-more"
+          className={cn(
+            "press grid h-9 w-9 place-items-center rounded-control bg-white text-label font-bold leading-none ring-1 ring-brand-line hover:bg-chrome-hover data-[state=open]:bg-chrome-press",
+            moreActive ? "text-chrome-ink" : "text-chrome-ink-2",
+          )}
+        >
+          <span aria-hidden>···</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        {MORE_ITEMS.map((item) => (
+          <DropdownMenuItem key={item.href} asChild>
+            <Link
+              href={item.href}
+              {...warmHandlers(prefetch, item.href)}
+              aria-current={moreHref === item.href ? "page" : undefined}
+              className="flex cursor-pointer items-center gap-2.5 aria-[current=page]:font-semibold aria-[current=page]:text-brand-navy"
+              data-testid={`morenav-${item.href.slice(1)}`}
+            >
+              {item.name}
+            </Link>
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-micro font-medium text-neutral-500">Appearance</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={appearance} onValueChange={(v) => isAppearance(v) && pickAppearance(v)}>
+          {APPEARANCE_CHOICES.map(([key, name]) => (
+            <DropdownMenuRadioItem
+              key={key}
+              value={key}
+              data-testid={`appearance-${key}`}
+              // Stay open: the other choices are one click away after a pick.
+              onSelect={(e) => e.preventDefault()}
+            >
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          data-testid="account-whats-new"
+          onSelect={() => requestAnimationFrame(() => requestWhatsNewOpen())}
+        >
+          <Info className="mr-2 size-4" aria-hidden />
+          {whatsNewMenuLabel(unread)}
+        </DropdownMenuItem>
+        <DropdownMenuItem data-testid="account-manage" onSelect={() => clerk.openUserProfile()}>
+          <UserRound className="mr-2 size-4" aria-hidden />
+          Manage account
+        </DropdownMenuItem>
+        <DropdownMenuItem data-testid="account-sign-out" onSelect={() => void clerk.signOut()}>
+          <LogOut className="mr-2 size-4" aria-hidden />
+          Sign out
+        </DropdownMenuItem>
+        <DropdownMenuItem data-testid="account-version" onSelect={copyVersion}>
+          <Info className="mr-2 size-4" aria-hidden />
+          {VERSION_LABEL}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

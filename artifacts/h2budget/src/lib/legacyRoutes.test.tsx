@@ -17,7 +17,7 @@ const OLD: Array<[string, string]> = [
   ["/activity/rules", "/mapping-rules"],
   ["/plan", "/allowances"],
   ["/plan/bills", "/bills"],
-  ["/plan/debt", "/avalanche"],
+  ["/plan/debt", "/debt"],
   ["/plan/categories", "/budget"],
   ["/plan/wishlist", "/wishlist"],
   ["/plan/proposals", "/review/suggestions"],
@@ -89,5 +89,93 @@ describe("the not-found page", () => {
     renderAt("/never-a-route");
     expect(screen.getByText("404")).toBeTruthy();
     expect(screen.getByRole("heading", { name: /doesn.t exist/i })).toBeTruthy();
+  });
+});
+
+// ── (Rebuild, Stage 1) the old-route table ─────────────────────────────────
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { OLD_ROUTES, oldRouteTarget, waitingOldRoutes } from "./legacyRoutes";
+
+// The prompt's "Old routes" table, typed out by hand: [old, new, stage that folds it].
+const PROMPT_TABLE: Array<[string, string, number]> = [
+  ["/next/accounts", "/transactions", 3],
+  ["/review", "/banking", 3],
+  ["/review/categories", "/banking", 3],
+  ["/spending", "/budget", 5],
+  ["/spending/week", "/budget", 5],
+  ["/spending/month", "/budget", 5],
+  ["/allowances", "/budget", 5],
+  ["/wishlist", "/budget", 12],
+  ["/reports", "/budget", 12],
+  ["/reports/spending", "/budget", 12],
+  ["/reports/cashflow", "/budget", 12],
+  ["/reports/budget", "/budget", 12],
+  ["/reports/behavior", "/budget", 12],
+  ["/avalanche", "/debt", 1],
+  ["/debts", "/debt", 6],
+  ["/reports/debt", "/debt", 12],
+  ["/forecast/overview", "/forecast", 7],
+  ["/next/forecast", "/forecast", 7],
+  ["/bills/all", "/bills", 7],
+  ["/ask", "/home", 12],
+  ["/review/suggestions", "/home", 12],
+];
+
+describe("OLD_ROUTES — every row of the rebuild's Old routes table is registered, with its stage", () => {
+  it.each(PROMPT_TABLE)("%s → %s (stage %i)", (from, to, stage) => {
+    const row = OLD_ROUTES.find((r) => r.from === from);
+    expect(row, `${from} is in the table`).toBeTruthy();
+    expect(row!.to).toBe(to);
+    expect(row!.stage).toBe(stage);
+  });
+
+  it("has no row the prompt does not name", () => {
+    expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
+  });
+
+  it("after Stage 1 exactly one redirect is on: /avalanche → /debt; every other waits for its stage", () => {
+    expect(OLD_ROUTES.filter((r) => r.live).map((r) => r.from)).toEqual(["/avalanche"]);
+    expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
+    // A live row's stage is at or before the stage the app is at (1).
+    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 1)).toBe(true);
+  });
+
+  it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {
+    for (const r of waitingOldRoutes()) expect(oldRouteTarget(r.from)).toBeNull();
+    expect(oldRouteTarget("/next/accounts/acc-1")).toBeNull();
+  });
+
+  it("a live route lands on its target, keeping the search string, ignoring a trailing slash", () => {
+    expect(oldRouteTarget("/avalanche")).toBe("/debt");
+    expect(oldRouteTarget("/avalanche", "?focus=d1")).toBe("/debt?focus=d1");
+    expect(oldRouteTarget("/avalanche/")).toBe("/debt");
+    expect(oldRouteTarget("/debt")).toBeNull();
+    expect(oldRouteTarget("/home")).toBeNull();
+  });
+
+  it("a switched-on prefix row (when a stage flips it) catches children, exact beats prefix", () => {
+    // /next/accounts is `prefix`: its :id pages follow it the day it goes live.
+    const row = OLD_ROUTES.find((r) => r.from === "/next/accounts")!;
+    expect(row.prefix).toBe(true);
+    // /review/categories is its own row, not swallowed by /review.
+    expect(OLD_ROUTES.map((r) => r.from)).toContain("/review/categories");
+  });
+
+  it("every target is a route App.tsx serves, and every old path is one it still serves (nothing 404s)", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "App.tsx"), "utf8");
+    const declared = new Set(Array.from(source.matchAll(/path="([^"]+)"/g), (m) => m[1]!));
+    for (const r of OLD_ROUTES) {
+      expect(declared.has(r.to), `${r.from} → ${r.to}: target is declared`).toBe(true);
+      expect(declared.has(r.from), `${r.from} still has its own route`).toBe(true);
+    }
+  });
+
+  it("/amex?card=… needs no redirect: /amex is a live route that reads `card` itself", () => {
+    expect(oldRouteTarget("/amex", "?card=abc")).toBeNull();
+  });
+
+  it("the older old-links table points straight at the new Debt page", () => {
+    expect(legacyTarget("/plan/debt")).toBe("/debt");
   });
 });

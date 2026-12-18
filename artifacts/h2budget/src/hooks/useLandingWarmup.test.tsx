@@ -189,7 +189,7 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     mount();
     await numbersIn();
     await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
-    expect(hrefsWarmed()).toEqual(["/banking", "/forecast/overview", "/forecast", "/reports/spending", "/avalanche"]);
+    expect(hrefsWarmed()).toEqual(["/banking", "/forecast/overview", "/forecast", "/reports/spending", "/debt"]);
   });
 
   it("the forecast warm is exactly the key /forecast asks at its default horizon", () => {

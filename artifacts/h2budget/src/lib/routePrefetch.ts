@@ -65,6 +65,7 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/review": importForecast,
   "/review/categories": importReviewCategories,
   "/review/suggestions": importSuggestions,
+  "/debt": importAvalanche,
   "/avalanche": importAvalanche,
   "/amex": importAmex,
   "/transactions": importTransactions,
@@ -95,6 +96,7 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
 export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/forecast",
   "/review",
+  "/debt",
   "/avalanche",
   "/amex",
   "/transactions",

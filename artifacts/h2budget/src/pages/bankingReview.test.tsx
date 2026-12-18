@@ -866,13 +866,9 @@ describe("Banking review — states", () => {
     expect(screen.getByTestId("br-household")).toBeTruthy();
   });
 
-  it("an account at a bank with no register of its own keeps a Sync button", () => {
+  it("(Stage 1) no page carries its own Sync: the one Sync is in the shell's thin row", () => {
     h.review = review({ account: { id: "acct-cu", institution: "Fox Valley CU", name: "Checking", mask: "1111", isForecastAccount: false, lastSyncedAt: null } });
     mount("/banking?account=acct-cu");
-    expect(screen.getByTestId("own-sync")).toBeTruthy();
-    cleanup();
-    h.review = review();
-    mount();
     expect(screen.queryByTestId("own-sync")).toBeNull();
   });
 });

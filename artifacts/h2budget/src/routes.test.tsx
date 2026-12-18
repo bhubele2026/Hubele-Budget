@@ -29,13 +29,9 @@ vi.mock("@clerk/react", () => ({
   Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
     when === "signed-in" ? <>{children}</> : null,
   useAuth: () => ({ isLoaded: true, isSignedIn: true }),
-  useClerk: () => ({ addListener: () => () => {} }),
-  // (C12) The account menu adds one item through UserButton's compound parts.
-  UserButton: Object.assign(() => <div data-testid="user-button" />, {
-    MenuItems: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-    Action: () => null,
-  }),
+  useClerk: () => ({ addListener: () => () => {}, openUserProfile: () => {}, signOut: () => {} }),
 }));
+vi.mock("@/components/shell-sync", () => ({ default: () => null }));
 vi.mock("@clerk/react/internal", () => ({
   publishableKeyFromHost: () => "pk_test_routes",
 }));
@@ -147,27 +143,28 @@ vi.mock("@/lib/mutationInvalidation", () => ({ onWriteSuccess: () => {} }));
 
 import App from "./App";
 
-// (W1) The global bar is the SAME on every route, typed out here — not read
-// from layout.tsx. Exactly one item is lit (the route's section) and the
-// section row under it lights the route's own tab.
+// (Stage 1) The bar is the SAME six buttons on every route, typed out here, not
+// read from layout.tsx. Exactly one is lit (the route's section) and the thin
+// row under it lights the route's own tab.
 const GLOBAL_BAR = [
-  ["Dashboard", "/home"],
+  ["Overview", "/home"],
   ["Banking", "/banking"],
-  ["Amex", "/amex"],
-  ["Spending", "/spending/week"],
-  ["Forecast", "/forecast/overview"],
-  ["Debt", "/avalanche"],
+  ["Cards", "/amex"],
+  ["Budget", "/budget"],
+  ["Debt", "/debt"],
+  ["Forecast", "/forecast"],
 ];
 
-// The section tabs each section shows, by the label of its global item.
+// The tabs each lit button shows (More = Rules and Settings, no button lit).
 const SECTION_TABS: Record<string, string[]> = {
-  Dashboard: [],
-  Banking: ["/banking", "/transactions", "/next/accounts"],
-  Amex: ["/amex"],
-  Spending: ["/spending/week", "/spending/month", "/budget", "/allowances", "/wishlist", "/reports"],
-  Forecast: ["/forecast/overview", "/forecast", "/review", "/bills"],
-  Debt: ["/avalanche", "/debts", "/reports/debt"],
-  More: [],
+  Overview: ["/home"],
+  Banking: ["/banking", "/transactions"],
+  Cards: ["/amex"],
+  Budget: ["/budget"],
+  Debt: ["/debt"],
+  Forecast: ["/forecast", "/bills"],
+  More: ["/mapping-rules", "/settings"],
+  none: [],
 };
 
 type Row = {
@@ -177,57 +174,55 @@ type Row = {
   lands: string;
   /** The page that renders there. */
   page: string;
-  /** The lit global item ("none": no section, "no header": auth). */
+  /** The lit button ("More": none lit, Rules/Settings row; "none": no section; "no header": auth). */
   lit: string;
-  /** The lit section tab's href, or null. */
+  /** The lit tab's href, or null. */
   tab: string | null;
-  /** The breadcrumb line ("" = none). */
-  crumb: string;
 };
 
 const OLD_ROUTES: Row[] = [
-  { from: "/", lands: "/home", page: "next-dashboard", lit: "Dashboard", tab: null, crumb: "" },
-  { from: "/home", lands: "/home", page: "next-dashboard", lit: "Dashboard", tab: null, crumb: "" },
-  { from: "/sign-in", lands: "/sign-in", page: "sign-in", lit: "no header", tab: null, crumb: "" },
-  { from: "/sign-up", lands: "/sign-up", page: "sign-up", lit: "no header", tab: null, crumb: "" },
-  { from: "/banking", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking", crumb: "Dashboard › Banking › Review" },
-  { from: "/dashboard", lands: "/home", page: "next-dashboard", lit: "Dashboard", tab: null, crumb: "" },
-  { from: "/forecast/overview", lands: "/forecast/overview", page: "forecast-overview", lit: "Forecast", tab: "/forecast/overview", crumb: "Dashboard › Forecast › Overview" },
-  { from: "/forecast", lands: "/forecast", page: "forecast:overall", lit: "Forecast", tab: "/forecast", crumb: "Dashboard › Forecast › Forecast" },
-  { from: "/bills", lands: "/bills", page: "bills-overview", lit: "Forecast", tab: "/bills", crumb: "Dashboard › Forecast › Bills" },
-  { from: "/bills/all", lands: "/bills/all", page: "bills", lit: "Forecast", tab: "/bills", crumb: "Dashboard › Forecast › Bills" },
-  { from: "/recurring", lands: "/bills/all", page: "bills", lit: "Forecast", tab: "/bills", crumb: "Dashboard › Forecast › Bills" },
-  { from: "/spending/week", lands: "/spending/week", page: "spending-period", lit: "Spending", tab: "/spending/week", crumb: "Dashboard › Spending › This week" },
-  { from: "/spending/month", lands: "/spending/month", page: "spending-period", lit: "Spending", tab: "/spending/month", crumb: "Dashboard › Spending › Monthly allowance" },
-  { from: "/spending", lands: "/spending/week", page: "spending-period", lit: "Spending", tab: "/spending/week", crumb: "Dashboard › Spending › This week" },
-  { from: "/reports/spending", lands: "/reports/spending", page: "reports-spending", lit: "Spending", tab: "/reports", crumb: "Dashboard › Spending › Reports" },
-  { from: "/budget", lands: "/budget", page: "budget", lit: "Spending", tab: "/budget", crumb: "Dashboard › Spending › Budget" },
-  { from: "/allowances", lands: "/allowances", page: "allowances", lit: "Spending", tab: "/allowances", crumb: "Dashboard › Spending › Allowances" },
-  { from: "/wishlist", lands: "/wishlist", page: "wishlist", lit: "Spending", tab: "/wishlist", crumb: "Dashboard › Spending › Wish list" },
-  { from: "/reports", lands: "/reports", page: "reports", lit: "Spending", tab: "/reports", crumb: "Dashboard › Spending › Reports" },
-  { from: "/review", lands: "/review", page: "forecast:review", lit: "Forecast", tab: "/review", crumb: "Dashboard › Forecast › To review" },
-  { from: "/review/categories", lands: "/review/categories", page: "review-categories", lit: "More", tab: null, crumb: "Dashboard › More › Categories" },
-  { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions", crumb: "Dashboard › Banking › Chase register" },
-  { from: "/amex", lands: "/amex", page: "amex", lit: "Amex", tab: "/amex", crumb: "Dashboard › Amex › All cards" },
-  { from: "/avalanche", lands: "/avalanche", page: "avalanche", lit: "Debt", tab: "/avalanche", crumb: "Dashboard › Debt › Payoff plan" },
-  { from: "/debts", lands: "/debts", page: "debts", lit: "Debt", tab: "/debts", crumb: "Dashboard › Debt › Debts" },
-  { from: "/reports/debt", lands: "/reports/debt", page: "reports-debt", lit: "Debt", tab: "/reports/debt", crumb: "Dashboard › Debt › Debt report" },
-  { from: "/reports/cashflow", lands: "/reports/cashflow", page: "reports-cashflow", lit: "Spending", tab: "/reports", crumb: "Dashboard › Spending › Reports" },
-  { from: "/reports/budget", lands: "/reports/budget", page: "reports-budget", lit: "Spending", tab: "/reports", crumb: "Dashboard › Spending › Reports" },
-  { from: "/reports/behavior", lands: "/reports/behavior", page: "reports-behavior", lit: "Spending", tab: "/reports", crumb: "Dashboard › Spending › Reports" },
-  { from: "/mapping-rules", lands: "/mapping-rules", page: "mapping-rules", lit: "More", tab: null, crumb: "Dashboard › More › Mapping rules" },
-  { from: "/settings", lands: "/settings", page: "settings", lit: "More", tab: null, crumb: "Dashboard › More › Settings" },
-  // (F8) Ask is in More; Suggestions too.
-  { from: "/ask", lands: "/ask", page: "ask", lit: "More", tab: null, crumb: "Dashboard › More › Ask" },
-  { from: "/review/suggestions", lands: "/review/suggestions", page: "review-suggestions", lit: "More", tab: null, crumb: "Dashboard › More › Suggestions" },
-  // The /next preview pages: reachable by URL. /next/dashboard became the
-  // landing (it redirects to /home); /next/forecast is Forecast's own tab
-  // owner; /next/accounts is Banking's "Accounts" tab.
-  { from: "/next/dashboard", lands: "/home", page: "next-dashboard", lit: "Dashboard", tab: null, crumb: "" },
-  { from: "/next/forecast", lands: "/next/forecast", page: "next-forecast", lit: "Forecast", tab: "/forecast", crumb: "Dashboard › Forecast › Forecast" },
-  { from: "/next/accounts", lands: "/next/accounts", page: "next-accounts", lit: "Banking", tab: "/next/accounts", crumb: "Dashboard › Banking › Accounts" },
-  { from: "/next/accounts/:plaidAccountId", lands: "/next/accounts/:plaidAccountId", page: "next-accounts", lit: "Banking", tab: "/next/accounts", crumb: "Dashboard › Banking › Accounts" },
-  { from: "/plaid-oauth", lands: "/plaid-oauth", page: "plaid-oauth", lit: "none", tab: null, crumb: "" },
+  { from: "/", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
+  { from: "/home", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
+  { from: "/sign-in", lands: "/sign-in", page: "sign-in", lit: "no header", tab: null },
+  { from: "/sign-up", lands: "/sign-up", page: "sign-up", lit: "no header", tab: null },
+  { from: "/banking", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
+  { from: "/dashboard", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
+  // Old pages keep their old content, inside the new shell, until the stage that folds them (their redirects are OFF).
+  { from: "/forecast/overview", lands: "/forecast/overview", page: "forecast-overview", lit: "Forecast", tab: "/forecast" },
+  { from: "/forecast", lands: "/forecast", page: "forecast:overall", lit: "Forecast", tab: "/forecast" },
+  { from: "/bills", lands: "/bills", page: "bills-overview", lit: "Forecast", tab: "/bills" },
+  { from: "/bills/all", lands: "/bills/all", page: "bills", lit: "Forecast", tab: "/bills" },
+  { from: "/recurring", lands: "/bills/all", page: "bills", lit: "Forecast", tab: "/bills" },
+  { from: "/spending/week", lands: "/spending/week", page: "spending-period", lit: "Budget", tab: "/budget" },
+  { from: "/spending/month", lands: "/spending/month", page: "spending-period", lit: "Budget", tab: "/budget" },
+  { from: "/spending", lands: "/spending/week", page: "spending-period", lit: "Budget", tab: "/budget" },
+  { from: "/reports/spending", lands: "/reports/spending", page: "reports-spending", lit: "Budget", tab: "/budget" },
+  { from: "/budget", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
+  { from: "/allowances", lands: "/allowances", page: "allowances", lit: "Budget", tab: "/budget" },
+  { from: "/wishlist", lands: "/wishlist", page: "wishlist", lit: "Budget", tab: "/budget" },
+  { from: "/reports", lands: "/reports", page: "reports", lit: "Budget", tab: "/budget" },
+  { from: "/review", lands: "/review", page: "forecast:review", lit: "Banking", tab: "/banking" },
+  { from: "/review/categories", lands: "/review/categories", page: "review-categories", lit: "Banking", tab: "/banking" },
+  { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
+  { from: "/amex", lands: "/amex", page: "amex", lit: "Cards", tab: "/amex" },
+  // The new route, and the one old route that already has its new home: the payoff plan IS /debt until Stage 6.
+  { from: "/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
+  { from: "/avalanche", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
+  { from: "/debts", lands: "/debts", page: "debts", lit: "Debt", tab: "/debt" },
+  { from: "/reports/debt", lands: "/reports/debt", page: "reports-debt", lit: "Debt", tab: "/debt" },
+  { from: "/reports/cashflow", lands: "/reports/cashflow", page: "reports-cashflow", lit: "Budget", tab: "/budget" },
+  { from: "/reports/budget", lands: "/reports/budget", page: "reports-budget", lit: "Budget", tab: "/budget" },
+  { from: "/reports/behavior", lands: "/reports/behavior", page: "reports-behavior", lit: "Budget", tab: "/budget" },
+  { from: "/mapping-rules", lands: "/mapping-rules", page: "mapping-rules", lit: "More", tab: "/mapping-rules" },
+  { from: "/settings", lands: "/settings", page: "settings", lit: "More", tab: "/settings" },
+  // Sunset pages: out of every menu, route still works until Stage 12.
+  { from: "/ask", lands: "/ask", page: "ask", lit: "More", tab: null },
+  { from: "/review/suggestions", lands: "/review/suggestions", page: "review-suggestions", lit: "More", tab: null },
+  { from: "/next/dashboard", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
+  { from: "/next/forecast", lands: "/next/forecast", page: "next-forecast", lit: "Forecast", tab: "/forecast" },
+  { from: "/next/accounts", lands: "/next/accounts", page: "next-accounts", lit: "Banking", tab: "/transactions" },
+  { from: "/next/accounts/:plaidAccountId", lands: "/next/accounts/:plaidAccountId", page: "next-accounts", lit: "Banking", tab: "/transactions" },
+  { from: "/plaid-oauth", lands: "/plaid-oauth", page: "plaid-oauth", lit: "none", tab: null },
 ];
 
 function open(path: string) {
@@ -243,7 +238,7 @@ afterEach(() => {
 describe("every old route still works, and lands where it should", () => {
   it.each(OLD_ROUTES)(
     "$from → $lands renders $page (lit: $lit, tab: $tab)",
-    async ({ from, lands, page, lit, tab, crumb }) => {
+    async ({ from, lands, page, lit, tab }) => {
       open(from);
       expect(await screen.findByTestId(`page-${page}`)).toBeTruthy();
       expect(window.location.pathname).toBe(lands);
@@ -252,37 +247,36 @@ describe("every old route still works, and lands where it should", () => {
         expect(screen.queryByTestId("app-header")).toBeNull();
         return;
       }
-      // The ONE global bar: the same six items in the same order, then More.
-      const bar = within(screen.getByTestId("global-nav"));
-      const items = Array.from(document.querySelectorAll('[data-testid="global-nav"] [data-tabhref]'));
-      expect(items.map((n) => [n.textContent, n.getAttribute("data-tabhref")])).toEqual(GLOBAL_BAR);
-      expect(bar.getByTestId("topnav-more")).toBeTruthy();
-      // Exactly one global item is lit, and it is this route's section.
+      // The ONE bar: the same six buttons in the same order, then `···`.
+      const items = Array.from(document.querySelectorAll('[data-testid="global-nav"] a'));
+      expect(items.map((n) => [n.textContent, n.getAttribute("href")])).toEqual(GLOBAL_BAR);
+      expect(screen.getByTestId("topnav-more")).toBeTruthy();
+      // Exactly one button is lit, and it is this route's section (none for Rules, Settings, sunset pages).
       const litItems = Array.from(
         document.querySelectorAll('[data-testid="global-nav"] [aria-current="page"]'),
       ).map((n) => n.textContent);
       expect(litItems).toEqual(lit === "none" || lit === "More" ? [] : [lit]);
-      if (lit === "More") {
-        expect(screen.getByTestId("topnav-more").querySelector(".tab-underline")).toBeTruthy();
-      }
-      // The section row under it: that section's tabs, the route's own one lit.
+      // The thin row: that section's tabs, the route's own one lit.
       const row = Array.from(document.querySelectorAll('[data-testid="section-nav"] [data-tabhref]'));
       expect(row.map((n) => n.getAttribute("data-tabhref"))).toEqual(SECTION_TABS[lit] ?? []);
       const litTab = document.querySelector('[data-testid="section-nav"] [aria-current="page"]');
       expect(litTab?.getAttribute("data-tabhref") ?? null).toBe(tab);
-      // Where am I.
-      const trail = screen.queryByTestId("breadcrumb-trail");
-      expect(trail?.textContent?.replace(/\s*›\s*/g, " › ").trim() ?? "").toBe(crumb);
       // The word "Home" is not a label anywhere in the chrome.
       expect(within(screen.getByTestId("app-header")).queryByText(/^home$/i)).toBeNull();
     },
   );
 
-  it("the logo and Dashboard both go to /home", async () => {
+  it("the mark and Overview both go to /home", async () => {
     open("/banking");
     await screen.findByTestId("page-command-center");
     expect(screen.getByTestId("brand-home").getAttribute("href")).toBe("/home");
-    expect(screen.getByTestId("topnav-home").getAttribute("href")).toBe("/home");
+    expect(screen.getByTestId("topnav-overview").getAttribute("href")).toBe("/home");
+  });
+
+  it("a live redirect keeps the query string (/avalanche?focus=… lands on /debt?focus=…)", async () => {
+    open("/avalanche?focus=d1");
+    expect(await screen.findByTestId("page-avalanche")).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/debt?focus=d1");
   });
 
   it("control: a path that was never a route falls through to NotFound", async () => {

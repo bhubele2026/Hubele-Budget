@@ -79,7 +79,7 @@ export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
       queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
       queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
     });
-  } else if (href === "/avalanche" || href === "/debts") {
+  } else if (href === "/debt" || href === "/avalanche" || href === "/debts") {
     void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
     void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
     void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });

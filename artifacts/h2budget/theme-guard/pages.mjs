@@ -11,6 +11,7 @@ export const PAGES = [
   { id: "spending-month", path: "/spending/month", ready: ['[data-testid="spending-month"] [data-testid="sp-known-amount"]'] },
   { id: "forecast", path: "/forecast", ready: ['[data-testid="answer-lowest-figure"]', '[data-testid="chart-surface"] .recharts-surface'] },
   { id: "avalanche", path: "/avalanche", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="milestones-section"]'] },
+  { id: "debt", path: "/debt", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="milestones-section"]'] },
   { id: "debts", path: "/debts", ready: ['[data-testid="debt-card-payoff-date"]'] },
   { id: "budget", path: "/budget", ready: ['[data-testid="budget-hero"]', '[data-testid^="row-budget-"]'] },
   { id: "bills", path: "/bills", ready: ['[data-testid="bills-biggest-card"]', '[data-testid="text-overview-net"]'] },
