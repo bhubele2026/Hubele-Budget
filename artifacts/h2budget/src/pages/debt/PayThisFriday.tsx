@@ -22,7 +22,7 @@ import { WeekPayButton, WeekPayError, WeekUndoButton } from "@/components/avalan
 import { useAvalancheWeekPay } from "@/hooks/useAvalancheWeekPay";
 import { dayName, paidCardLabel, weekCardLabel, weekPayView } from "@/lib/avalancheWeekPay";
 import { fmtPct } from "@/lib/avalanche";
-import { BigNumber, Card, Chip, Label, cents, whole } from "@/ui";
+import { BigNumber, Card, Chip, GrowFill, Label, btn, btnSecondary, cents, whole } from "@/ui";
 
 const MIN = 60_000;
 /** How many upcoming payments the card can list. */
@@ -188,14 +188,14 @@ export function PayThisFridayCard({
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1" data-testid="pay-friday-amount">
-              <span className="fig text-[2.75rem] font-bold leading-none text-foreground sm:text-big">
+              <span className="fig text-[2.75rem] font-medium leading-none tracking-figure text-foreground sm:text-big">
                 {/* To the cent: the whole dollars big, the cents the same size in the grey of a unit. */}
                 {mainPart}
                 <span className="text-secondary-ink">{centsPart}</span>
               </span>
               {s.week ? <span className="text-label text-secondary-ink">{shortDay(s.week.date)}</span> : null}
             </div>
-            <div className="mt-1 text-body font-semibold text-foreground" data-testid="pay-friday-debt">
+            <div className="mt-1 text-body font-medium text-foreground" data-testid="pay-friday-debt">
               {debtWords}
               {apr ? <span className="font-normal text-secondary-ink"> · {apr}</span> : null}
             </div>
@@ -209,11 +209,7 @@ export function PayThisFridayCard({
                   <button
                     key={p.id}
                     type="button"
-                    className={
-                      i === 0
-                        ? "press inline-flex min-h-9 items-center rounded-control bg-brand-navy px-4 py-1.5 text-body font-medium text-white hover:bg-brand-navy2"
-                        : "press inline-flex min-h-9 items-center rounded-control bg-white px-4 py-1.5 text-body font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50"
-                    }
+                    className={i === 0 ? btn : btnSecondary}
                     data-testid={monthly.pays.length > 1 ? `btn-pay-target-${p.id}` : "btn-pay-target"}
                     onClick={p.onPay}
                   >
@@ -233,7 +229,7 @@ export function PayThisFridayCard({
             {s.next.length > NEXT_LIST_SHOWN ? (
               <button
                 type="button"
-                className="press text-micro font-semibold text-foreground"
+                className="press rounded-full px-2 py-0.5 text-micro font-medium text-foreground hover:bg-chrome-hover"
                 aria-expanded={all}
                 onClick={() => setAll((v) => !v)}
               >
@@ -242,7 +238,7 @@ export function PayThisFridayCard({
             ) : null}
           </div>
           <div className="mt-1">
-            {shown.map((w) => (
+            {shown.map((w, i) => (
               <div
                 key={w.date}
                 data-testid={`avalanche-week-${w.date}`}
@@ -250,13 +246,10 @@ export function PayThisFridayCard({
               >
                 <span className="text-secondary-ink">{shortDay(w.date)}</span>
                 <span className="truncate text-foreground">{weekCardLabel(w)}</span>
-                <span className="h-2.5 rounded-full" aria-hidden>
-                  <span
-                    className="block h-full rounded-full bg-brand-fill"
-                    style={{ width: `${max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0}%` }}
-                  />
+                <span className="h-1.5 rounded-full bg-track" aria-hidden>
+                  <GrowFill pct={max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0} index={i} className="bg-brand-fill" />
                 </span>
-                <span className="fig min-w-[3.5rem] text-right font-semibold text-foreground">{whole(w.paid)}</span>
+                <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(w.paid)}</span>
               </div>
             ))}
           </div>

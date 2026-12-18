@@ -1,21 +1,13 @@
-// ⭐ STAGE 6 — THE PAYOFF LINE (balance left, month by month). THE ONLY FILE OF THE
-// STAGE THAT TOUCHES THE CHART LIBRARY. It is loaded with `React.lazy` by
-// `DebtPaidOffCard`, so recharts (`vendor-charts`) never rides on a landing or a
-// preloaded chunk. Never import this file statically.
+// ⭐ THE PAYOFF LINE (balance left, month by month). One small SVG, no chart library (it is loaded lazily by
+// `DebtPaidOffCard`; the Overview and the Debt page share it).
 //
-// One line, no legend, four small month labels (first, two between, last), a dot
-// where we are today. Colours come from the chart tokens (light and dark).
-import {
-  AXIS_TICK,
-  CHART,
-  RcArea as Area,
-  RcAreaChart as AreaChart,
-  RcReferenceDot as ReferenceDot,
-  RcResponsiveContainer as ResponsiveContainer,
-  RcTooltip as Tooltip,
-  RcXAxis as XAxis,
-  RcYAxis as YAxis,
-} from "@/lib/charts";
+// One smooth monotone curve (it never overshoots a real balance), 1.75 px, a soft fill under it, a faint grid, four quiet
+// date labels (first, two between, last) and a dot where we are today. The line is DRAWN once, left to right
+// (`.line-draw`), then its fill and the dot fade in. The classes sit on nodes that stay mounted, so a refetch or a resize
+// never replays them. Hover or touch reads one point: the month and what is left. Tokens only (light and dark).
+// `hero`: drawn on the navy hero tile (white line, white-to-clear fill).
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { monotoneArea, monotonePath } from "@/lib/monotone";
 import { whole } from "@/ui";
 
 /** "Jan 2028" → "Jan '28". */
@@ -29,45 +21,104 @@ const longLabel = (m: string) =>
     ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
     : m;
 
-export default function PayoffLine({ data, height = 220 }: { data: Array<{ month: string; balance: number }>; height?: number | string }) {
+const PAD = { top: 12, right: 22, bottom: 26, left: 22 };
+
+export default function PayoffLine({
+  data,
+  height = 220,
+  hero = false,
+}: {
+  data: Array<{ month: string; balance: number }>;
+  height?: number | string;
+  hero?: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 640, h: typeof height === "number" ? height : 220 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && el.clientWidth > 0) setSize({ w: el.clientWidth, h: el.clientHeight || size.h });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => el.clientWidth > 0 && setSize({ w: el.clientWidth, h: el.clientHeight || 220 }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const gid = `pl-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const [hover, setHover] = useState<number | null>(null);
+  const { w: W, h: H } = size;
   const n = data.length;
-  const ticks = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1]
-    .filter((v, i, a) => a.indexOf(v) === i)
-    .map((i) => data[i]!.month);
+  const top = Math.max(1, ...data.map((d) => d.balance));
+  const g = useMemo(() => {
+    const iw = Math.max(40, W - PAD.left - PAD.right);
+    const ih = Math.max(40, H - PAD.top - PAD.bottom);
+    const x = (i: number) => PAD.left + (n <= 1 ? 0 : (i / (n - 1)) * iw);
+    const y = (v: number) => PAD.top + (1 - v / top) * ih;
+    const px = data.map((d, i) => [x(i), y(d.balance)] as const);
+    const ticks = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
+    return { x, y, line: monotonePath(px), area: monotoneArea(px, y(0)), ticks, ih };
+  }, [data, top, W, H, n]);
   const first = data[0]!;
+  const pick = hover != null ? data[hover] : null;
+  const axisInk = hero ? "fill-hero-ink-2" : "fill-secondary-ink";
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const iw = Math.max(40, W - PAD.left - PAD.right);
+    const i = Math.round(((e.clientX - r.left - PAD.left) / iw) * (n - 1));
+    setHover(Math.max(0, Math.min(n - 1, i)));
+  };
   return (
-    <div style={{ width: "100%", height }} role="img" aria-label="Balance left on all debts, over time">
-      <ResponsiveContainer>
-        <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
-          <XAxis
-            dataKey="month"
-            ticks={ticks}
-            interval={0}
-            tickFormatter={shortLabel}
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            padding={{ left: 22, right: 22 }}
-          />
-          <YAxis hide domain={[0, "dataMax"]} />
-          <Tooltip
-            formatter={(v: number) => [whole(v), "Left"]}
-            labelFormatter={(l: string) => longLabel(l)}
-            contentStyle={{ borderRadius: 10, border: "none", boxShadow: "0 4px 16px rgba(0,0,0,.12)" }}
-          />
-          <Area
-            type="monotone"
-            dataKey="balance"
-            stroke={CHART.navy}
-            strokeWidth={2}
-            fill={CHART.mist}
-            fillOpacity={0.18}
-            isAnimationActive={false}
-            dot={false}
-          />
-          <ReferenceDot x={first.month} y={first.balance} r={4} fill={CHART.orange} stroke="none" ifOverflow="extendDomain" />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div ref={box} style={{ width: "100%", height }} className="relative" role="img" aria-label="Balance left on all debts, over time">
+      <svg width={W} height={H} className="block overflow-visible" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" style={{ stopColor: hero ? "var(--color-hero-fill)" : "var(--color-brand-fill)", stopOpacity: hero ? 0.26 : 0.16 }} />
+            <stop offset="100%" style={{ stopColor: hero ? "var(--color-hero-fill)" : "var(--color-brand-fill)", stopOpacity: 0 }} />
+          </linearGradient>
+        </defs>
+        <line x1={PAD.left} x2={W - PAD.right} y1={g.y(0)} y2={g.y(0)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
+        <line x1={PAD.left} x2={W - PAD.right} y1={g.y(top / 2)} y2={g.y(top / 2)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
+        <path d={g.area} fill={`url(#${gid})`} className="fill-fade" />
+        <g className="line-draw">
+          <path d={g.line} fill="none" className={hero ? "stroke-hero-line" : "stroke-brand-fill"} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+        </g>
+        <g className="mark-in">
+          <circle cx={g.x(0)} cy={g.y(first.balance)} r={4.5} className="fill-brand-orange" strokeWidth={2} style={{ stroke: hero ? "var(--hero-to)" : "var(--color-card)" }} />
+        </g>
+        {pick ? (
+          <g data-testid="payoff-line-pick" pointerEvents="none">
+            <line x1={g.x(hover!)} x2={g.x(hover!)} y1={PAD.top} y2={g.y(0)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
+            <circle cx={g.x(hover!)} cy={g.y(pick.balance)} r={4} className={hero ? "fill-hero-ink" : "fill-brand-fill"} />
+            <text
+              x={g.x(hover!)}
+              y={PAD.top + 2}
+              textAnchor={g.x(hover!) > W * 0.6 ? "end" : "start"}
+              dx={g.x(hover!) > W * 0.6 ? -8 : 8}
+              className={hero ? "fill-hero-ink" : "fill-foreground"}
+              fontSize={12}
+              fontWeight={500}
+              strokeWidth={3}
+              style={{ paintOrder: "stroke", stroke: hero ? "var(--hero-to)" : "var(--color-card)", strokeLinejoin: "round" }}
+            >
+              {longLabel(pick.month)} · {whole(pick.balance)} left
+            </text>
+          </g>
+        ) : null}
+        {g.ticks.map((i, k) => (
+          <text
+            key={`${i}-${k}`}
+            x={g.x(i)}
+            y={H - 6}
+            textAnchor={k === 0 ? "start" : k === g.ticks.length - 1 ? "end" : "middle"}
+            className={axisInk}
+            fontSize={12}
+          >
+            {shortLabel(data[i]!.month)}
+          </text>
+        ))}
+      </svg>
     </div>
   );
 }
