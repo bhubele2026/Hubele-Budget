@@ -47,7 +47,11 @@ export default function PayoffLine({
     return () => ro.disconnect();
   }, []);
   const gid = `pl-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const [hover, setHover] = useState<number | null>(null);
+  // The point being read is keyed by its DATE (the row's `month`), never by its index, so a refetch that adds or drops a
+  // row never moves the readout onto another month.
+  const [sel, setSel] = useState<string | null>(null);
+  // A finger or pen leaves the reading in place after it lifts; a mouse reads while it is over the chart.
+  const held = useRef(false);
   const { w: W, h: H } = size;
   const n = data.length;
   const top = Math.max(1, ...data.map((d) => d.balance));
@@ -61,17 +65,49 @@ export default function PayoffLine({
     return { x, y, line: monotonePath(px), area: monotoneArea(px, y(0)), ticks, ih };
   }, [data, top, W, H, n]);
   const first = data[0]!;
-  const pick = hover != null ? data[hover] : null;
+  const hover = sel == null ? -1 : data.findIndex((d) => d.month === sel);
+  const pick = hover >= 0 ? data[hover]! : null;
   const axisInk = hero ? "fill-hero-ink-2" : "fill-secondary-ink";
-  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const read = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const iw = Math.max(40, W - PAD.left - PAD.right);
     const i = Math.round(((e.clientX - r.left - PAD.left) / iw) * (n - 1));
-    setHover(Math.max(0, Math.min(n - 1, i)));
+    setSel(data[Math.max(0, Math.min(n - 1, i))]!.month);
   };
+  const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    held.current = e.pointerType === "touch" || e.pointerType === "pen";
+    read(e);
+  };
+  const onLeave = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch" || e.pointerType === "pen" || held.current) return;
+    setSel(null);
+  };
+  // A kept reading clears on the next tap anywhere outside the chart.
+  const open = sel != null && held.current;
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (box.current && e.target instanceof Node && box.current.contains(e.target)) return;
+      held.current = false;
+      setSel(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   return (
     <div ref={box} style={{ width: "100%", height }} className="relative" role="img" aria-label="Balance left on all debts, over time">
-      <svg width={W} height={H} className="block overflow-visible" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <svg
+        width={W}
+        height={H}
+        className="block overflow-visible"
+        style={{ touchAction: "pan-y" }}
+        onPointerDown={onDown}
+        onPointerMove={(e) => {
+          if (e.pointerType === "mouse") held.current = false;
+          read(e);
+        }}
+        onPointerLeave={onLeave}
+      >
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" style={{ stopColor: hero ? "var(--color-hero-fill)" : "var(--color-brand-fill)", stopOpacity: hero ? 0.26 : 0.16 }} />
@@ -89,13 +125,13 @@ export default function PayoffLine({
         </g>
         {pick ? (
           <g data-testid="payoff-line-pick" pointerEvents="none">
-            <line x1={g.x(hover!)} x2={g.x(hover!)} y1={PAD.top} y2={g.y(0)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
-            <circle cx={g.x(hover!)} cy={g.y(pick.balance)} r={4} className={hero ? "fill-hero-ink" : "fill-brand-fill"} />
+            <line x1={g.x(hover)} x2={g.x(hover)} y1={PAD.top} y2={g.y(0)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
+            <circle cx={g.x(hover)} cy={g.y(pick.balance)} r={4} className={hero ? "fill-hero-ink" : "fill-brand-fill"} />
             <text
-              x={g.x(hover!)}
+              x={g.x(hover)}
               y={PAD.top + 2}
-              textAnchor={g.x(hover!) > W * 0.6 ? "end" : "start"}
-              dx={g.x(hover!) > W * 0.6 ? -8 : 8}
+              textAnchor={g.x(hover) > W * 0.6 ? "end" : "start"}
+              dx={g.x(hover) > W * 0.6 ? -8 : 8}
               className={hero ? "fill-hero-ink" : "fill-foreground"}
               fontSize={12}
               fontWeight={500}
