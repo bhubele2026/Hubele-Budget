@@ -64,6 +64,9 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
@@ -150,35 +153,41 @@ function renderPage() {
   );
 }
 
-// ⭐ (AVAL-W) With the weekly cadence the Debt page shows the weekly panel in
-// place of the paycheck-window schedule, and the monthly amount reads as the
-// target. With monthly, the page is as it was.
-describe("Avalanche page — weekly cadence", () => {
+// ⭐ (AVAL-W) With the weekly cadence the Debt page's "Pay this Friday" card
+// carries the weekly payment (the server's plan), and the monthly amount reads as
+// the target. With monthly, the card is "Pay this month". Stage 6.
+describe("Debt page — weekly cadence", () => {
   beforeEach(() => {
     cleanup();
     cad.schedule = 0;
   });
 
-  it("weekly: this Friday's payment leads the panel, the schedule card is gone, the monthly figure is the target", () => {
+  it("weekly: this Friday's payment to the cent, which debt, We paid it; the monthly figure is the target", () => {
     cad.cadence = "weekly";
     renderPage();
-    expect(screen.getByTestId("panel-avalanche-weekly")).toBeTruthy();
-    const head = screen.getByTestId("avalanche-this-week");
-    expect(head.textContent).toContain("$350.00");
-    expect(head.textContent).toContain("→ Card A");
+    const card = screen.getByTestId("pay-friday-card");
+    expect(card.textContent).toContain("Pay this Friday");
+    expect(screen.getByTestId("pay-friday-amount").textContent).toContain("$350.00");
+    expect(screen.getByTestId("pay-friday-debt").textContent).toContain("Card A");
+    expect(screen.getByTestId("week-pay-button").textContent).toBe("We paid it");
+    // The server's debt-free day, in the hero.
+    expect(screen.getByTestId("avalanche-debt-free-hint").textContent).toContain("Oct 2031");
     expect(screen.queryByTestId("card-avalanche-schedule")).toBeNull();
     expect(cad.schedule).toBe(0);
-    expect(screen.getByText("Target per month")).toBeTruthy();
-    expect(screen.queryByText("Extra per month")).toBeNull();
+    fireEvent.click(screen.getByTestId("chip-extra"));
+    expect(screen.getByText("Target a month")).toBeTruthy();
+    expect(screen.queryByText("Extra a month")).toBeNull();
+    expect(screen.getByLabelText("Payment day")).toBeTruthy();
   });
 
-  it("monthly: the panel offers Weekly, and the rest of the page is unchanged", () => {
+  it("monthly: 'Pay this month', and the settings offer Weekly", () => {
     cad.cadence = "monthly";
     renderPage();
-    expect(screen.getByTestId("avalanche-monthly-line")).toBeTruthy();
+    expect(screen.getByTestId("pay-friday-card").textContent).toContain("Pay this month");
+    expect(screen.queryByTestId("week-pay-button")).toBeNull();
+    fireEvent.click(screen.getByTestId("chip-extra"));
     expect(screen.getByRole("button", { name: /Weekly/ })).toBeTruthy();
-    expect(cad.schedule).toBeGreaterThan(0);
-    expect(screen.getByText("Extra per month")).toBeTruthy();
-    expect(screen.queryByText("Target per month")).toBeNull();
+    expect(screen.getByText("Extra a month")).toBeTruthy();
+    expect(screen.queryByText("Target a month")).toBeNull();
   });
 });

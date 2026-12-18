@@ -283,9 +283,12 @@ function clearStaleStoredPlaidLinkToken(): void {
 export function DebtPlaidActions({
   debt,
   onEdit,
+  hideRefresh = false,
 }: {
   debt: Debt;
   onEdit?: () => void;
+  /** Leave "Refresh from Plaid" out of the menu (it overwrites the debt's figures). Default: shown. */
+  hideRefresh?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
@@ -369,6 +372,7 @@ export function DebtPlaidActions({
             align="end"
             onClick={(e) => e.stopPropagation()}
           >
+            {hideRefresh ? null : (
             <DropdownMenuItem
               disabled={refresh.isPending}
               onClick={(e) => {
@@ -384,6 +388,7 @@ export function DebtPlaidActions({
               )}
               Refresh from Plaid
             </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               disabled={unlink.isPending}
               onClick={(e) => {

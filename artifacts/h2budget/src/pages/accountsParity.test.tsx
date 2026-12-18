@@ -219,7 +219,7 @@ describe("other card cases, one string per surface", () => {
     // Avalanche: off the Debts table and out of the total, in its Archived tab.
     renderIn(<AvalanchePage />);
     expect(screen.queryByTestId(`row-debt-${E.debtId}`)).toBeNull();
-    expect(screen.getByText(/Archived \(3\)/)).toBeTruthy();
+    expect(screen.getByText(/Archived 3/)).toBeTruthy();
   });
   it.each([
     ["case A — a $0.00 row Plaid says owes $412.50", "caseA"],
@@ -328,8 +328,8 @@ describe("the amount left: one total, the same scope", () => {
     expect(screen.getByTestId("dash-debt-left").textContent).toBe(`${F.EXPECT.left} left on your payoff plan (${F.EXPECT.leftNames})`);
     cleanup();
     renderIn(<AvalanchePage />);
-    const totals = screen.getByText("Totals").closest("tr")!;
-    expect((totals.querySelectorAll("td")[1]?.textContent ?? "").trim()).toBe(F.EXPECT.left);
+    const totals = document.querySelector("tfoot tr")!;
+    expect((totals.querySelectorAll("td")[4]?.textContent ?? "").trim()).toBe(F.EXPECT.left);
   });
 });
 

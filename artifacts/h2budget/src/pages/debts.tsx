@@ -35,61 +35,8 @@ import { CARD_WORDS, archivedCardWords } from "@/lib/cardBalance";
 
 const MANUAL_EXTRA_CAP = 5000;
 
-// Treat anything within half a cent as paid off so floating-point dust
-// from rate or rounding never keeps a card stuck in the "active" layout.
-const PAID_OFF_EPSILON = 0.005;
-
-function isPaidOff(balance: number): boolean {
-  return Number.isFinite(balance) && Math.abs(balance) < PAID_OFF_EPSILON;
-}
-
-// Parse a YYYY-MM-DD snapshot date in the local calendar so the rendered
-// month never shifts due to UTC offsets.
-function parseRecordedOn(s: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  if (!y || !mo || !d) return null;
-  return new Date(y, mo - 1, d);
-}
-
-// The "kill month" is the earliest snapshot date on/after which the
-// balance is $0 AND stays $0 through the end of recorded history,
-// provided we have at least one earlier snapshot showing a positive
-// balance (so we can prove a transition). If the debt was already $0
-// the very first time we recorded it, return null and let the UI fall
-// back to "Paid off" with no month.
-export function killMonthForHistory(
-  history: DebtBalanceHistoryEntry[],
-): Date | null {
-  if (history.length === 0) return null;
-  const sorted = [...history].sort((a, b) =>
-    a.recordedOn < b.recordedOn ? -1 : a.recordedOn > b.recordedOn ? 1 : 0,
-  );
-  let firstZeroIdx = -1;
-  for (let i = 0; i < sorted.length; i++) {
-    if (!isPaidOff(Number(sorted[i].balance))) continue;
-    let allZeroAfter = true;
-    for (let j = i + 1; j < sorted.length; j++) {
-      if (!isPaidOff(Number(sorted[j].balance))) {
-        allZeroAfter = false;
-        break;
-      }
-    }
-    if (allZeroAfter) {
-      firstZeroIdx = i;
-      break;
-    }
-  }
-  if (firstZeroIdx <= 0) return null;
-  const hadPositive = sorted
-    .slice(0, firstZeroIdx)
-    .some((h) => Number(h.balance) > PAID_OFF_EPSILON);
-  if (!hadPositive) return null;
-  return parseRecordedOn(sorted[firstZeroIdx].recordedOn);
-}
+import { killMonthForHistory, isPaidOff } from "./debt/closedDebts";
+export { killMonthForHistory };
 
 // ⚠️ `debtToSim` nets via `effectiveDebtBalance`, NOT `Number(d.balance)`.
 // This page used to feed the payoff simulation raw posted balances while

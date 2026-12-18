@@ -134,9 +134,9 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5); every other waits for its stage", () => {
+  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5), /debts (6); every other waits for its stage", () => {
     const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
-    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances"]) {
+    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances", "/debts"]) {
       expect(live).toContain(from);
     }
     // The Stage 12 rows (wish list, reports) wait for the sunset: their pages still hold content nothing else shows.
@@ -161,6 +161,8 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(oldRouteTarget("/avalanche")).toBe("/debt");
     expect(oldRouteTarget("/avalanche", "?focus=d1")).toBe("/debt?focus=d1");
     expect(oldRouteTarget("/avalanche/")).toBe("/debt");
+    expect(oldRouteTarget("/debts")).toBe("/debt");
+    expect(oldRouteTarget("/debts", "?focus=d1")).toBe("/debt?focus=d1");
     expect(oldRouteTarget("/debt")).toBeNull();
     expect(oldRouteTarget("/home")).toBeNull();
   });

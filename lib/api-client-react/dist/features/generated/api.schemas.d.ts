@@ -4605,6 +4605,8 @@ export interface AvalancheWeeklyWeek {
     nextTarget: AvalancheWeeklyDebt | null;
     targets: AvalancheWeeklyTarget[];
     paidOff: AvalancheWeeklyPayoff[];
+    /** Everything still owed across all debts after that day's payment. */
+    owedAfter: number;
 }
 export type AvalancheWeeklyPlanCadence = (typeof AvalancheWeeklyPlanCadence)[keyof typeof AvalancheWeeklyPlanCadence];
 export declare const AvalancheWeeklyPlanCadence: {
@@ -4648,6 +4650,8 @@ export interface AvalancheWeeklyPlan {
      */
     curveThrough: string | null;
     ranOutOfTime: boolean;
+    /** The interest the plan accrues on due days */
+    totalInterest: number;
     /** The household's latest "We paid it" not undone; null when there is none. */
     lastPaid: AvalancheWeeklyLastPaid | null;
 }

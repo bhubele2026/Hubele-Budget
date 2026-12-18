@@ -28,5 +28,7 @@ export interface AvalancheWeeklyWeek {
     nextTarget: AvalancheWeeklyDebt | null;
     targets: AvalancheWeeklyTarget[];
     paidOff: AvalancheWeeklyPayoff[];
+    /** Everything still owed across all debts after that day's payment. */
+    owedAfter: number;
 }
 //# sourceMappingURL=avalancheWeeklyWeek.d.ts.map
