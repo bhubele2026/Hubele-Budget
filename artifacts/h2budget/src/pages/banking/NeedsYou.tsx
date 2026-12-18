@@ -577,7 +577,7 @@ export function NeedsYou({
                             {item.name}
                           </button>
                           <span className="ml-1.5 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
-                            {accountOf(item)}{item.pending ? " · pending" : ""}
+                            {item.mask ? `••${item.mask.slice(-4)}` : item.accountName}{item.pending ? " · pending" : ""}
                           </span>
                         </div>
                         <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>

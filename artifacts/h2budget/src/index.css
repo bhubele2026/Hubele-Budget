@@ -1563,3 +1563,14 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     }
   }
 }
+
+/* Phone: a name is never cut with an ellipsis. Truncating text wraps at the width it has (unlayered: it must beat
+   the `truncate` utility). */
+@media screen and (max-width: 47.99rem) {
+  .truncate {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

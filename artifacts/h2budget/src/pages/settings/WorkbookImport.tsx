@@ -299,14 +299,12 @@ export function WorkbookImport() {
       </div>
 
       <div className="border-t border-brand-line px-5 py-3 md:px-6" data-testid="import-history">
-        <h3 className={fieldLabel}>History</h3>
+        {items.length > 0 && <h3 className={fieldLabel}>History</h3>}
         {history.isLoading ? (
           <p className="mt-2 text-label text-neutral-600">Loading…</p>
         ) : history.isError && !history.data ? (
           <p className="mt-2 text-label text-bad-ink">History could not be read.</p>
-        ) : items.length === 0 ? (
-          <p className="mt-2 text-label text-neutral-600" data-testid="import-history-empty">No imports yet.</p>
-        ) : (
+        ) : items.length === 0 ? null : (
           <ul className="mt-1 divide-y divide-brand-line/70">
             {items.map((item) => {
               const note = historyNote(item);

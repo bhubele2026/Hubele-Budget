@@ -591,7 +591,7 @@ function DebtDetail({
   const minOnly = monthsIfMinOnly(sim);
   const minInterest = interestIfMinOnly(sim);
   return (
-    <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+    <div className="sticky left-0 w-[calc(100vw-4.5rem)] max-w-full space-y-3 md:w-auto" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-2 text-title font-semibold text-foreground">{debt.name}</h3>
         <button type="button" className={btn} onClick={onPay} data-testid="btn-pay-debt">

@@ -2856,7 +2856,7 @@ export default function TransactionsPage({
       rows={matchingCount == null ? "" : `${matchingCount} ${matchingCount === 1 ? "row" : "rows"}`}
     >
       <Button variant="ghost" size="sm" onClick={selectPage} disabled={pageIds.length === 0} data-testid="chase-select-page">
-        Select page
+        Select
       </Button>
       <button type="button" className={cn(btnSm, "px-4 py-2 text-label")} onClick={handleOpenNew} data-testid="button-add-transaction">
         Add

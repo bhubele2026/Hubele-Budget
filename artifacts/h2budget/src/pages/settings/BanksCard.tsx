@@ -256,8 +256,7 @@ export function BanksCard() {
     >
       {plaidEnv && !plaidEnv.configured && (
         <p className={errorBanner} data-testid="text-plaid-not-configured">
-          Plaid is not configured. Set <code>PLAID_CLIENT_ID</code>, <code>PLAID_SECRET</code>, and{" "}
-          <code>PLAID_ENV</code> in Secrets to enable bank linking.
+          Bank linking is off.
         </p>
       )}
       {plaidEnv?.configError && <p className={errorBanner}>{plaidEnv.configError}</p>}
