@@ -444,6 +444,33 @@ describe("the auto-sort", () => {
   });
 });
 
+describe("planned this month (Stage 3)", () => {
+  it("counts the month's plans by what became of them, from the ledger's own fates", async () => {
+    const review = await ok("GET", "/banking/review?from=2026-10-01&to=2026-10-14");
+    const pm = review.plannedMonth;
+    expect(pm.month).toBe("2026-10");
+    // Done: the two the auto-sort matched, and Tea Club (its pending row pays it). Past due and still open: the
+    // two candidates, and River Gym (its row was answered "not in the plan"). Maple (10/20) is not due yet.
+    expect(pm).toMatchObject({ done: 3, skipped: 0, notIn: 0, late: 3, upcoming: 1, total: 7 });
+    expect(pm.total).toBe(pm.done + pm.late + pm.upcoming);
+    expect(pm.lateItems.map((l: Json) => l.label).sort()).toEqual(["Garden Club Dues", "Library Fund", "River Gym"]);
+    expect(pm.lateItems.every((l: Json) => l.dueDate < "2026-10-14" && l.key === `${l.itemId}|${l.occurrenceDate}`)).toBe(true);
+    // The same month, read from a different range inside it, says the same.
+    const other = await ok("GET", "/banking/review?from=2026-10-10&to=2026-10-12");
+    expect(other.plannedMonth).toEqual(pm);
+  });
+
+  it("a skip and a missed answer move an item out of late and off the total", async () => {
+    const before = (await ok("GET", "/banking/review?from=2026-10-01&to=2026-10-14")).plannedMonth;
+    await db.insert(forecastResolutionsTable).values({ userId: OWNER, householdId: HH, status: "skipped", recurringItemId: plan.garden!, occurrenceDate: "2026-10-04" });
+    await db.insert(forecastResolutionsTable).values({ userId: OWNER, householdId: HH, status: "missed", recurringItemId: plan.library!, occurrenceDate: "2026-10-05" });
+    const after = (await ok("GET", "/banking/review?from=2026-10-01&to=2026-10-14")).plannedMonth;
+    expect(after).toMatchObject({ done: before.done, skipped: 1, notIn: 1, late: before.late - 2, upcoming: before.upcoming, total: before.total - 2 });
+    await db.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, HH), eq(forecastResolutionsTable.recurringItemId, plan.garden!)));
+    await db.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, HH), eq(forecastResolutionsTable.recurringItemId, plan.library!)));
+  });
+});
+
 describe("undo", () => {
   it("an undone automatic match is back in the list, and the auto-sort never matches it again", async () => {
     const id = (await answersOn(row.water!))[0]!.id;

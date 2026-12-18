@@ -64,9 +64,7 @@ const STAGES: WarmStage[] = [
     warm: () => {},
   },
   { href: "/forecast/overview", warm: warmForecastBundle },
-  // Review renders the same ForecastPage in a different mode, reading the bundle
-  // the stage above warmed (a no-op the second time: `prefetchQuery` honours staleTime).
-  { href: "/review", warm: warmForecastBundle },
+  // (Stage 3) Review is Reconcile now: /banking, already warmed above.
   {
     href: "/reports/spending",
     // No data warm: the Spending page's primary query takes a caller-chosen

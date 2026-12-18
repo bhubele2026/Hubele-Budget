@@ -100,6 +100,15 @@ export type AccountTransactionRowProps = {
    * (Flex `order`, narrow only: the wide grid keeps its columns.)
    */
   wrapIndent?: boolean;
+  // ── (Stage 3) Opt-in slots for the Register. Each defaults to the row above (nothing extra drawn).
+  /** A date cell right after the checkbox (the Register lists rows flat, one date each). */
+  dateNode?: React.ReactNode;
+  /** A running-balance cell right after the amount. */
+  balanceNode?: React.ReactNode;
+  /** More items at the top of the row's `⋯` menu (send to forecast, mark reviewed, split). */
+  menuExtra?: React.ReactNode;
+  /** The category control's outline: orange when H2 is not sure of the category. */
+  unsure?: boolean;
 };
 
 /** (F6 round 3) The expired-hold label, re-exported from its own module (F6 round 4). */
@@ -149,6 +158,10 @@ export function AccountTransactionRow({
   statusNode,
   belowNode,
   wrapIndent = false,
+  dateNode,
+  balanceNode,
+  menuExtra,
+  unsure = false,
 }: AccountTransactionRowProps) {
   const merchant = tx.displayName || tx.description;
   return (
@@ -176,6 +189,7 @@ export function AccountTransactionRow({
         aria-label={`Select ${merchant}`}
         className="shrink-0"
       />
+      {dateNode !== undefined ? <div className="min-w-12 shrink-0 text-label text-secondary-ink" data-testid={`date-${tx.id}`}>{dateNode}</div> : null}
       {/* Merchant + its status chip (metaNode). The name is the row's
           most-read text and is never cut to make room for the chip: the name
           and its rename pencil are one unit, and the chip follows on the same
@@ -253,13 +267,13 @@ export function AccountTransactionRow({
             description={tx.description}
             onChange={onCategoryChange}
             // Fills the 12rem category column on a wide ledger.
-            triggerClassName="@6xl:w-full"
+            triggerClassName={cn("@6xl:w-full", unsure && "ring-2 ring-bad")}
           />
         )}
         {chipsNode}
       </div>
       {/* (#607) Bucket bubbles are hidden on transfer rows. */}
-      <div className={cn("min-w-0 shrink-0", wrapIndent && "order-3 @6xl:order-none")}>
+      {bucketsNode === null ? null : <div className={cn("min-w-0 shrink-0", wrapIndent && "order-3 @6xl:order-none")}>
         {bucketsNode !== undefined
           ? bucketsNode
           : !tx.isTransfer && (
@@ -273,7 +287,7 @@ export function AccountTransactionRow({
                 onToggle={onBucketToggle}
               />
             )}
-      </div>
+      </div>}
       {/* `tdNum`: money is tabular lining figures, right-aligned, so a column
           of it lines up and never reflows as it updates. */}
       <div
@@ -284,6 +298,9 @@ export function AccountTransactionRow({
       >
         {amountNode}
       </div>
+      {balanceNode !== undefined ? (
+        <div className="shrink-0 whitespace-nowrap text-right fig text-label text-secondary-ink @6xl:justify-self-end">{balanceNode}</div>
+      ) : null}
       <div className={cn("shrink-0 flex gap-0.5 items-center @6xl:justify-self-end", wrapIndent && "order-1 @6xl:order-none")}>
         {actionsNode}
         {/* Pending rows are restamped by Plaid on the next sync, so the date
@@ -295,6 +312,7 @@ export function AccountTransactionRow({
           onEdit={onEdit}
           onDelete={onDelete}
           disabled={disabled}
+          extra={menuExtra}
         />
       </div>
       {/* Narrow two-line layout: the line break before the card / category / spending line. */}

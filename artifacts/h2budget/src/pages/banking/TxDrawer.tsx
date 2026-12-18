@@ -12,12 +12,9 @@ import {
   type Transaction,
 } from "@workspace/api-client-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { BucketBubbles, type BucketKey } from "@/components/bucket-bubbles";
-import { BucketLegend } from "@/components/bucket-legend";
 import { CategoryPicker } from "@/components/category-picker";
 import { toast } from "@/hooks/use-toast";
 import { formatDisplayAmount } from "@/lib/amountDisplay";
-import { bucketPatchOf } from "@/lib/bucketPatch";
 import { ruleActionMessage } from "@/lib/ruleActionMessage";
 import { btnLink, fieldLabel } from "@/ui";
 import { StatusBadge } from "@/components/next/StatusBadge";
@@ -29,8 +26,7 @@ import { dayWords } from "./words";
  * look at a row: a click on a Needs-you row or on a row in the "Not in the
  * plan" lists opens this drawer over the page. It shows the whole row (date,
  * name, account ••mask, pending or posted, amount), its category picker and
- * its four bucket marks, writes them with the same PATCH the Chase register
- * sends, and keeps a small "Open in register" link for everything else
+ * writes it with the same PATCH the Chase register sends (no tag is shown: a row has a category and nothing else), and keeps a small "Open in register" link for everything else
  * (rename, split, dates, delete).
  *
  * The row itself is read with ONE bounded request: its own day, at most 100
@@ -96,16 +92,6 @@ export function TxDrawer({
     }
   };
 
-  const setBucket = async (bucket: BucketKey, next: boolean) => {
-    if (!tx) return;
-    try {
-      await update.mutateAsync({ id: tx.id, data: bucketPatchOf(tx, bucket, next) });
-      after();
-    } catch (e) {
-      toast({ title: "Couldn't save that", description: (e as Error).message, variant: "destructive" });
-    }
-  };
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md" data-testid="tx-drawer">
@@ -143,20 +129,6 @@ export function TxDrawer({
                       triggerClassName="w-full"
                     />
                   </div>
-                  {!tx.isTransfer ? (
-                    <div className="space-y-1.5" data-testid="tx-drawer-buckets">
-                      <div className={fieldLabel}>Counts toward</div>
-                      <BucketBubbles
-                        wordy
-                        disabled={update.isPending}
-                        flags={{ weekly: tx.weeklyAllowance, monthly: tx.monthlyAllowance, unplanned: tx.unplannedAllowance, reimbursable: tx.reimbursable }}
-                        onToggle={(b, next) => void setBucket(b, next)}
-                      />
-                      <BucketLegend />
-                    </div>
-                  ) : (
-                    <p className="text-label text-neutral-600">A transfer between accounts: it counts toward no allowance.</p>
-                  )}
                 </>
               ) : day.isError ? (
                 <p className="text-label text-neutral-700" role="alert">

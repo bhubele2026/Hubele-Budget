@@ -132,16 +132,6 @@ describe("(Task 6) the week — the dashboard tile and Banking's household block
     expect(tile.textContent).toContain("Counts toward plan");
     expect(screen.getByTestId("tile-week-provisional").textContent).toBe("Unconfirmed $861.37 may change this");
     expect(within(tile).queryByText("$0.00")).toBeNull();
-    cleanup(); qc.clear();
-
-    at("/banking", <BankingReviewPage />);
-    await waitFor(() => expect(screen.getByTestId("br-hh-spent").textContent).toBe("$324.50"));
-    const box = screen.getByTestId("br-household");
-    expect(box.textContent).toContain("Counts toward plan");
-    expect(screen.getByTestId("br-hh-unconfirmed").textContent).toBe("$861.37");
-    expect(screen.getByTestId("br-hh-plan").textContent).toBe("Not set");
-    // The cautious total is named as such, the sum of the two.
-    expect(screen.getByTestId("br-hh-cautious").textContent).toBe("Cautious total (includes unconfirmed) $1,185.87");
   });
 });
 

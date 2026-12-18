@@ -66,7 +66,7 @@ describe("the page sticky heads read the shell's geometry", () => {
     // The page measures the ledger pane and publishes it; nothing hard-codes the shell's bleed.
     expect(page).toContain('["--page-sticky-top" as string]');
     expect(page).toMatch(/usePaneHeight\(paneRef/);
-    expect(page).toMatch(/<LedgerPanel[\s\S]*paneRef=\{paneRef\}/);
+    expect(page).toMatch(/<Ledger\b[\s\S]*paneRef=\{paneRef\}|<LedgerPanel[\s\S]*paneRef=\{paneRef\}/);
     expect(page).not.toContain("page-sticky-head");
     for (const literal of ["md:-mx-8", "md:-mt-8", "-mt-4", "md:px-8", "-mx-4"]) {
       expect(page, `${file} still has ${literal}`).not.toContain(literal);

@@ -62,3 +62,10 @@ export function amexLedgerGrid(mode: AmexRowMode, showCard: boolean): string {
   if (mode === "categorize") return showCard ? AMEX_GRID_CATEGORIZE_CARD : AMEX_GRID_CATEGORIZE;
   return showCard ? AMEX_GRID_REVIEW_CARD : AMEX_GRID_REVIEW;
 }
+
+/**
+ * (Stage 3) THE REGISTER: select · date · merchant · category · amount · balance · `⋯`. No Card column (the account is
+ * the tile above) and no marks column (a row has a category and nothing else).
+ */
+export const LEDGER_GRID_REGISTER =
+  "@6xl:grid-cols-[1.75rem_5.5rem_minmax(0,1fr)_15rem_7.5rem_6.5rem_3rem]";

@@ -6035,6 +6035,13 @@ components:
           type: array
           description: Plan occurrences due in the period (forecast account only), by due date
           items: { $ref: "#/components/schemas/BankingReviewPlanned" }
+        plannedMonth:
+          description: >-
+            (Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of
+            `period.to`; null when plans are not compared for this account
+          oneOf:
+            - $ref: "#/components/schemas/BankingReviewPlannedMonth"
+            - type: "null"
         notInPlan: { $ref: "#/components/schemas/BankingReviewNotInPlan" }
         asPlanned: { $ref: "#/components/schemas/BankingReviewAsPlanned" }
         reconciliation: { $ref: "#/components/schemas/BankingReviewReconciliation" }
@@ -6402,6 +6409,34 @@ components:
         rowsPlaced: { type: integer }
         rowsUnexplained: { type: integer, description: "cashFlow.count − rowsPlaced − excluded rows − (F6 round 4) counted expired holds; always 0" }
         unexplained: { type: string, description: "(Σ buckets' net + asPlanned.net + (F6 round 4) counted expired holds' net) − cashFlow.net; always \"0.00\". A counted expired hold is one the bank snapshot held, and its reversal: the balance counts the pair (net 0), no bucket lists it." }
+
+    BankingReviewPlannedMonth:
+      type: object
+      description: >-
+        (Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done =
+        matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open;
+        upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).
+      required: [month, total, done, skipped, notIn, late, upcoming, lateItems]
+      properties:
+        month: { type: string, description: "YYYY-MM" }
+        total: { type: integer }
+        done: { type: integer }
+        skipped: { type: integer }
+        notIn: { type: integer }
+        late: { type: integer }
+        upcoming: { type: integer }
+        lateItems:
+          type: array
+          items:
+            type: object
+            required: [key, itemId, occurrenceDate, label, dueDate, planned]
+            properties:
+              key: { type: string, description: "<itemId>|<occurrenceDate>" }
+              itemId: { type: string }
+              occurrenceDate: { type: string }
+              label: { type: string }
+              dueDate: { type: string }
+              planned: { type: ["string", "null"], description: Signed, two decimals; null when not sized }
 
     BankingReviewInbox:
       type: object

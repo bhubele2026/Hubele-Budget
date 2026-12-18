@@ -72,12 +72,14 @@ export interface OldRoute {
   stage: number;
   live: boolean;
   prefix?: boolean;
+  /** (Stage 3) A prefix row's child segment (`/next/accounts/<id>`) rides along as this query parameter on the target. */
+  childParam?: string;
 }
 
 export const OLD_ROUTES: readonly OldRoute[] = [
-  { from: "/next/accounts", to: "/transactions", stage: 3, live: false, prefix: true },
-  { from: "/review/categories", to: "/banking", stage: 3, live: false },
-  { from: "/review", to: "/banking", stage: 3, live: false },
+  { from: "/next/accounts", to: "/transactions", stage: 3, live: true, prefix: true, childParam: "account" },
+  { from: "/review/categories", to: "/banking", stage: 3, live: true },
+  { from: "/review", to: "/banking", stage: 3, live: true },
   { from: "/spending/week", to: "/budget", stage: 5, live: false },
   { from: "/spending/month", to: "/budget", stage: 5, live: false },
   { from: "/spending", to: "/budget", stage: 5, live: false },
@@ -114,7 +116,16 @@ function oldRouteFor(pathname: string): OldRoute | null {
 export function oldRouteTarget(pathname: string, search = ""): string | null {
   const r = oldRouteFor(pathname);
   if (!r || !r.live) return null;
-  const q = search ? (search.startsWith("?") ? search : `?${search}`) : "";
+  let q = search ? (search.startsWith("?") ? search : `?${search}`) : "";
+  // `/next/accounts/<id>` → `/transactions?account=<id>`: the account the old page named is the one the register opens.
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (r.childParam && path.length > r.from.length + 1) {
+    const child = decodeURIComponent(path.slice(r.from.length + 1).split("/")[0]!);
+    const params = new URLSearchParams(q);
+    if (child && !params.has(r.childParam)) params.set(r.childParam, child);
+    const text = params.toString();
+    q = text ? `?${text}` : "";
+  }
   return `${r.to}${q}`;
 }
 

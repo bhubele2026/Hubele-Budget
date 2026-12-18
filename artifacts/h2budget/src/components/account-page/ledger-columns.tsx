@@ -24,6 +24,8 @@ export function LedgerColumns({
   gridClass = LEDGER_GRID,
   cardLabel = "Card",
   bucketsLabel = "Buckets",
+  dateLabel,
+  balanceLabel,
 }: {
   /** Chase and Amex both stack a running balance under the amount. */
   amountLabel?: string;
@@ -32,7 +34,11 @@ export function LedgerColumns({
   /** (P1) null: the rows have no Card column (one card's page). */
   cardLabel?: string | null;
   /** (P1) The Amex Review mode heads the column "Spending" (words, not marks). */
-  bucketsLabel?: string;
+  bucketsLabel?: string | null;
+  /** (Stage 3) The Register's date column, right after the checkbox. */
+  dateLabel?: string;
+  /** (Stage 3) The Register's running-balance column, right after the amount. */
+  balanceLabel?: string;
 }) {
   // (2026-11-12) Restrained heads: 12 px medium grey, sentence case, no fill — the `th` voice in ui.tsx.
   const th =
@@ -48,11 +54,13 @@ export function LedgerColumns({
     >
       {/* Selection checkbox column — a heading over a checkbox is noise. */}
       <span />
+      {dateLabel !== undefined ? <span className={th}>{dateLabel}</span> : null}
       <span className={th}>Merchant</span>
       {cardLabel === null ? null : <span className={th}>{cardLabel}</span>}
       <span className={th}>Category</span>
-      <span className={th}>{bucketsLabel}</span>
+      {bucketsLabel === null ? null : <span className={th}>{bucketsLabel}</span>}
       <span className={cn(th, "text-right")}>{amountLabel}</span>
+      {balanceLabel !== undefined ? <span className={cn(th, "text-right")}>{balanceLabel}</span> : null}
       <span className={cn(th, "text-right")}>{actionsLabel}</span>
     </div>
   );

@@ -36,6 +36,8 @@ export const importAvalanche = () => import("../pages/avalanche");
 export const importReviewCategories = () => import("../pages/review-categories");
 export const importAmex = () => import("../pages/amex");
 export const importTransactions = () => import("../pages/transactions");
+// (Stage 3) Banking › Register: the account tiles over the account's rows.
+export const importRegister = () => import("../pages/banking/Register");
 export const importBills = () => import("../pages/bills");
 export const importBillsOverview = () => import("../pages/bills-overview");
 export const importBudget = () => import("../pages/budget");
@@ -62,13 +64,14 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/bills/all": importBills,
   "/forecast/overview": importForecastOverview,
   "/forecast": importForecast,
-  "/review": importForecast,
-  "/review/categories": importReviewCategories,
+  // (Stage 3) /review and /review/categories redirect to Reconcile: warm that page.
+  "/review": importCommandCenter,
+  "/review/categories": importCommandCenter,
   "/review/suggestions": importSuggestions,
   "/debt": importAvalanche,
   "/avalanche": importAvalanche,
   "/amex": importAmex,
-  "/transactions": importTransactions,
+  "/transactions": importRegister,
   "/budget": importBudget,
   "/allowances": importAllowances,
   "/spending/week": importSpendingPeriod,
@@ -85,7 +88,8 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/ask": importAsk,
   "/mapping-rules": importMappingRules,
   "/next/forecast": importNextForecast,
-  "/next/accounts": importNextAccounts,
+  // (Stage 3) /next/accounts redirects to the Register.
+  "/next/accounts": importRegister,
 };
 
 // ── Which routes' chunks STATICALLY pull the chart library (vendor-charts) ───
@@ -95,11 +99,9 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
 // walks each page's static imports and keeps this list exact.
 export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/forecast",
-  "/review",
   "/debt",
   "/avalanche",
   "/amex",
-  "/transactions",
   "/reports",
   "/reports/debt",
   "/reports/cashflow",
