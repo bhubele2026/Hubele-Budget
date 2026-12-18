@@ -27,7 +27,6 @@ import {
   fmtMonth,
   fmtPct,
   type SimDebt,
-  type Strategy,
 } from "@/lib/avalanche";
 import { debtToSim, effectiveDebtBalance } from "@/lib/debtBalance";
 import { DebtPendingHint } from "@/components/debt-pending-hint";
@@ -80,7 +79,6 @@ export default function DebtsPage() {
     return m;
   }, [balanceHistory]);
 
-  const strategy: Strategy = (settings?.strategy as Strategy) ?? "avalanche";
   const clampManual = (n: number) =>
     Number.isFinite(n) ? Math.max(0, Math.min(MANUAL_EXTRA_CAP, n)) : 0;
   const manualExtra = clampManual(Number(settings?.manualExtra ?? 0));
@@ -103,16 +101,15 @@ export default function DebtsPage() {
       simulateWithSolvableFallback({
         debts: simDebts,
         extraPerMonth: resolvedExtraAmount,
-        strategy,
       }),
-    [simDebts, resolvedExtraAmount, strategy],
+    [simDebts, resolvedExtraAmount],
   );
   const sim = fallback.sim;
   const effectiveDebts = fallback.effectiveDebts;
 
   // Mirror the /avalanche planner: every debt the simulator pays extra to
   // this month is a "current target." When month 0 has no extra to spill
-  // (e.g. $0 extra), fall back to the strategy's first solvable debt so
+  // (e.g. $0 extra), fall back to the first solvable debt so
   // the UI always highlights one row.
   const planTargetIds = useMemo(() => {
     const monthTargets = sim.months[0]?.targets ?? [];
@@ -121,11 +118,10 @@ export default function DebtsPage() {
     }
     const sortedSolvable = sortDebts(
       effectiveDebts.filter((d) => d.balance > 0),
-      strategy,
     );
     const fallbackTarget = sortedSolvable[0] ?? null;
     return new Set(fallbackTarget ? [fallbackTarget.id] : []);
-  }, [sim.months, effectiveDebts, strategy]);
+  }, [sim.months, effectiveDebts]);
 
   const extraByTargetId = useMemo(() => {
     const m = new Map<string, number>();

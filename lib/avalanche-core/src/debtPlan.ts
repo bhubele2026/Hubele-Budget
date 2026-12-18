@@ -1,10 +1,10 @@
-// (PR-D) The debt plan: strategies compared, a debt-free RANGE (never one
+// (PR-D) The debt plan: a debt-free RANGE (never one
 // date), and the milestones on the way. Pure: no I/O, no clock unless the
 // caller omits a start month.
 //
 // Everything here is a reading of `simulate` (index.ts) — the one payoff
 // engine the client and the server share. Nothing re-implements a month of
-// interest or a payment: compareStrategies runs it twice, debtFreeRange three
+// interest or a payment: debtFreeRange runs it three
 // times, milestonesFor reads a run's own months.
 //
 // ⚠️ NEVER AN EXACT PAYOFF DATE. A payoff month depends on minimums, the extra
@@ -17,7 +17,6 @@ import {
   simulate,
   type SimDebt,
   type SimResult,
-  type Strategy,
 } from "./index";
 import { inPayoffPopulation, payoffBasisOf } from "./pendingDebt";
 
@@ -36,7 +35,8 @@ export type PlanDebt = SimDebt & {
   type?: string | null;
 };
 
-export type StrategySummary = {
+/** What one simulation run comes to. */
+export type RunSummary = {
   /** Months until every debt is at $0; null when the plan never gets there (MAX_MONTHS). */
   monthsToFreedom: number | null;
   /** `YYYY-MM` of the last payment month; null when it never gets there. */
@@ -45,18 +45,6 @@ export type StrategySummary = {
   totalInterest: number | null;
   /** The first debt the plan pays off, and the month. */
   firstKill: { debtId: string; month: string } | null;
-};
-
-export type StrategyComparison = {
-  avalanche: StrategySummary;
-  snowball: StrategySummary;
-  /**
-   * Snowball minus avalanche: positive months / interest is what avalanche
-   * saves. Null when either side never finishes.
-   */
-  delta: { months: number | null; interest: number | null };
-  /** Per debt: the month each strategy pays it off (null = not inside MAX_MONTHS). */
-  killMonths: Array<{ debtId: string; avalanche: string | null; snowball: string | null }>;
 };
 
 export type PlanAssumption = { key: string; text: string };
@@ -105,7 +93,7 @@ function startDateOf(startISO: string): Date {
   return new Date(Number(m[1]), Number(m[2]) - 1, 1);
 }
 
-function summarize(sim: SimResult): StrategySummary {
+function summarize(sim: SimResult): RunSummary {
   const done = !sim.ranOutOfTime;
   const first = sim.killedOrder[0];
   return {
@@ -113,42 +101,6 @@ function summarize(sim: SimResult): StrategySummary {
     debtFreeMonth: done && sim.debtFreeDate ? monthKeyOf(sim.debtFreeDate) : null,
     totalInterest: done ? round2(sim.totalInterestPaid) : null,
     firstKill: first ? { debtId: first.id, month: monthKeyOf(first.date) } : null,
-  };
-}
-
-/**
- * Avalanche (highest APR first) against snowball (smallest balance first), on
- * the same debts and the same monthly extra. Each side is exactly
- * `simulate(...)` — `debtPlan.test.ts` pins avalanche to the engine's output.
- */
-export function compareStrategies(
-  debts: SimDebt[],
-  extraMonthly: number,
-  startISO: string,
-): StrategyComparison {
-  const startDate = startDateOf(startISO);
-  const av = simulate({ debts, extraPerMonth: extraMonthly, strategy: "avalanche", startDate });
-  const sn = simulate({ debts, extraPerMonth: extraMonthly, strategy: "snowball", startDate });
-  const avalanche = summarize(av);
-  const snowball = summarize(sn);
-  const both = avalanche.monthsToFreedom !== null && snowball.monthsToFreedom !== null;
-  const killOf = (sim: SimResult) => new Map(sim.killedOrder.map((k) => [k.id, monthKeyOf(k.date)] as const));
-  const avKills = killOf(av);
-  const snKills = killOf(sn);
-  const ids = new Set([...av.killedOrder.map((k) => k.id), ...sn.killedOrder.map((k) => k.id)]);
-  for (const d of debts) if ((d.status ?? "active") === "active" && d.balance > CENTS) ids.add(d.id);
-  return {
-    avalanche,
-    snowball,
-    delta: {
-      months: both ? snowball.monthsToFreedom! - avalanche.monthsToFreedom! : null,
-      interest: both ? round2(snowball.totalInterest! - avalanche.totalInterest!) : null,
-    },
-    killMonths: [...ids].map((id) => ({
-      debtId: id,
-      avalanche: avKills.get(id) ?? null,
-      snowball: snKills.get(id) ?? null,
-    })),
   };
 }
 
@@ -196,14 +148,13 @@ export function debtFreeRange(
   debts: PlanDebt[],
   extraMonthly: number,
   newChargesPerMonth: number,
-  opts: { strategy?: Strategy; startISO: string },
+  opts: { startISO: string },
 ): DebtFreeRange {
-  const strategy = opts.strategy ?? "avalanche";
   const startDate = startDateOf(opts.startISO);
   const extra = Math.max(0, extraMonthly || 0);
   const charges = Math.max(0, newChargesPerMonth || 0);
   const run = (key: DebtFreeRange["runs"][number]["key"], e: number, c: number) => {
-    const s = summarize(simulate({ debts, extraPerMonth: e, strategy, startDate, newChargesPerMonth: c }));
+    const s = summarize(simulate({ debts, extraPerMonth: e, startDate, newChargesPerMonth: c }));
     return { key, debtFreeMonth: s.debtFreeMonth, totalInterest: s.totalInterest };
   };
   const runs = [

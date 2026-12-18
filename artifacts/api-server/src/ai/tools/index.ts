@@ -314,15 +314,11 @@ export function makeToolDefs(ctx: ToolContext): ToolDef[] {
       run: async () => {
         const signal = await computeCashSignal(householdId, ownerUserId, { horizonDays: 90 });
         const plan = await computeDebtPlan(householdId, ownerUserId, signal);
-        const { detail: _detail, ...comparison } = plan.comparison as typeof plan.comparison & { detail?: unknown };
-        void _detail;
         const { runs: _runs, ...range } = plan.range as typeof plan.range & { runs?: unknown };
         void _runs;
         return toResult({
           asOf: plan.asOf,
-          strategy: plan.strategy,
           extraMonthly: plan.extraMonthly,
-          comparison,
           range,
           nextMilestone: plan.milestones.next,
           milestonesAchieved: plan.milestones.achieved.length,

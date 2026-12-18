@@ -4959,7 +4959,6 @@ export declare const CreateDebtPaymentBody: zod.ZodObject<{
 export declare const getAvalancheSettingsResponseExtraWeekdayMin = 0;
 export declare const getAvalancheSettingsResponseExtraWeekdayMax = 6;
 export declare const GetAvalancheSettingsResponse: zod.ZodObject<{
-    strategy: zod.ZodEnum<["avalanche", "snowball"]>;
     extraSource: zod.ZodEnum<["budget_net", "budget_line", "manual"]>;
     extraBudgetCategoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     manualExtra: zod.ZodString;
@@ -4967,7 +4966,6 @@ export declare const GetAvalancheSettingsResponse: zod.ZodObject<{
     extraCadence: zod.ZodEnum<["monthly", "weekly"]>;
     extraWeekday: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    strategy: "avalanche" | "snowball";
     extraSource: "manual" | "budget_net" | "budget_line";
     manualExtra: string;
     budgetMode: "budgeted" | "actual";
@@ -4975,7 +4973,6 @@ export declare const GetAvalancheSettingsResponse: zod.ZodObject<{
     extraWeekday: number;
     extraBudgetCategoryId?: string | null | undefined;
 }, {
-    strategy: "avalanche" | "snowball";
     extraSource: "manual" | "budget_net" | "budget_line";
     manualExtra: string;
     budgetMode: "budgeted" | "actual";
@@ -4986,7 +4983,6 @@ export declare const GetAvalancheSettingsResponse: zod.ZodObject<{
 export declare const updateAvalancheSettingsBodyExtraWeekdayMin = 0;
 export declare const updateAvalancheSettingsBodyExtraWeekdayMax = 6;
 export declare const UpdateAvalancheSettingsBody: zod.ZodObject<{
-    strategy: zod.ZodOptional<zod.ZodEnum<["avalanche", "snowball"]>>;
     extraSource: zod.ZodOptional<zod.ZodEnum<["budget_net", "budget_line", "manual"]>>;
     extraBudgetCategoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     manualExtra: zod.ZodOptional<zod.ZodString>;
@@ -4994,7 +4990,6 @@ export declare const UpdateAvalancheSettingsBody: zod.ZodObject<{
     extraCadence: zod.ZodOptional<zod.ZodEnum<["monthly", "weekly"]>>;
     extraWeekday: zod.ZodOptional<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
-    strategy?: "avalanche" | "snowball" | undefined;
     extraSource?: "manual" | "budget_net" | "budget_line" | undefined;
     extraBudgetCategoryId?: string | null | undefined;
     manualExtra?: string | undefined;
@@ -5002,7 +4997,6 @@ export declare const UpdateAvalancheSettingsBody: zod.ZodObject<{
     extraCadence?: "monthly" | "weekly" | undefined;
     extraWeekday?: number | undefined;
 }, {
-    strategy?: "avalanche" | "snowball" | undefined;
     extraSource?: "manual" | "budget_net" | "budget_line" | undefined;
     extraBudgetCategoryId?: string | null | undefined;
     manualExtra?: string | undefined;
@@ -5013,7 +5007,6 @@ export declare const UpdateAvalancheSettingsBody: zod.ZodObject<{
 export declare const updateAvalancheSettingsResponseExtraWeekdayMin = 0;
 export declare const updateAvalancheSettingsResponseExtraWeekdayMax = 6;
 export declare const UpdateAvalancheSettingsResponse: zod.ZodObject<{
-    strategy: zod.ZodEnum<["avalanche", "snowball"]>;
     extraSource: zod.ZodEnum<["budget_net", "budget_line", "manual"]>;
     extraBudgetCategoryId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     manualExtra: zod.ZodString;
@@ -5021,7 +5014,6 @@ export declare const UpdateAvalancheSettingsResponse: zod.ZodObject<{
     extraCadence: zod.ZodEnum<["monthly", "weekly"]>;
     extraWeekday: zod.ZodNumber;
 }, "strip", zod.ZodTypeAny, {
-    strategy: "avalanche" | "snowball";
     extraSource: "manual" | "budget_net" | "budget_line";
     manualExtra: string;
     budgetMode: "budgeted" | "actual";
@@ -5029,7 +5021,6 @@ export declare const UpdateAvalancheSettingsResponse: zod.ZodObject<{
     extraWeekday: number;
     extraBudgetCategoryId?: string | null | undefined;
 }, {
-    strategy: "avalanche" | "snowball";
     extraSource: "manual" | "budget_net" | "budget_line";
     manualExtra: string;
     budgetMode: "budgeted" | "actual";
@@ -19315,213 +19306,7 @@ export declare const RemoveMemberParams: zod.ZodObject<{
  */
 export declare const GetDebtPlanResponse: zod.ZodObject<{
     asOf: zod.ZodString;
-    strategy: zod.ZodEnum<["avalanche", "snowball"]>;
     extraMonthly: zod.ZodNumber;
-    comparison: zod.ZodObject<{
-        avalanche: zod.ZodObject<{
-            monthsToFreedom: zod.ZodNullable<zod.ZodNumber>;
-            debtFreeMonth: zod.ZodNullable<zod.ZodString>;
-            totalInterest: zod.ZodNullable<zod.ZodNumber>;
-            firstKill: zod.ZodUnion<[zod.ZodObject<{
-                debtId: zod.ZodString;
-                month: zod.ZodString;
-            }, "strip", zod.ZodTypeAny, {
-                debtId: string;
-                month: string;
-            }, {
-                debtId: string;
-                month: string;
-            }>, zod.ZodNull]>;
-        }, "strip", zod.ZodTypeAny, {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        }, {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        }>;
-        snowball: zod.ZodObject<{
-            monthsToFreedom: zod.ZodNullable<zod.ZodNumber>;
-            debtFreeMonth: zod.ZodNullable<zod.ZodString>;
-            totalInterest: zod.ZodNullable<zod.ZodNumber>;
-            firstKill: zod.ZodUnion<[zod.ZodObject<{
-                debtId: zod.ZodString;
-                month: zod.ZodString;
-            }, "strip", zod.ZodTypeAny, {
-                debtId: string;
-                month: string;
-            }, {
-                debtId: string;
-                month: string;
-            }>, zod.ZodNull]>;
-        }, "strip", zod.ZodTypeAny, {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        }, {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        }>;
-        delta: zod.ZodObject<{
-            months: zod.ZodNullable<zod.ZodNumber>;
-            interest: zod.ZodNullable<zod.ZodNumber>;
-        }, "strip", zod.ZodTypeAny, {
-            months: number | null;
-            interest: number | null;
-        }, {
-            months: number | null;
-            interest: number | null;
-        }>;
-        killMonths: zod.ZodArray<zod.ZodObject<{
-            debtId: zod.ZodString;
-            avalanche: zod.ZodNullable<zod.ZodString>;
-            snowball: zod.ZodNullable<zod.ZodString>;
-        }, "strip", zod.ZodTypeAny, {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }, {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }>, "many">;
-        detail: zod.ZodObject<{
-            debts: zod.ZodArray<zod.ZodObject<{
-                debtId: zod.ZodString;
-                name: zod.ZodString;
-                apr: zod.ZodNumber;
-                balance: zod.ZodNumber;
-                minPayment: zod.ZodNumber;
-                minPaymentSource: zod.ZodNullable<zod.ZodString>;
-            }, "strip", zod.ZodTypeAny, {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }, {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }>, "many">;
-        }, "strip", zod.ZodTypeAny, {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        }, {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        }>;
-    }, "strip", zod.ZodTypeAny, {
-        avalanche: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        snowball: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        delta: {
-            months: number | null;
-            interest: number | null;
-        };
-        killMonths: {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }[];
-        detail: {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        };
-    }, {
-        avalanche: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        snowball: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        delta: {
-            months: number | null;
-            interest: number | null;
-        };
-        killMonths: {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }[];
-        detail: {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        };
-    }>;
     range: zod.ZodObject<{
         earliestMonth: zod.ZodNullable<zod.ZodString>;
         latestMonth: zod.ZodNullable<zod.ZodString>;
@@ -19708,7 +19493,6 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         key: string;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
-    strategy: "avalanche" | "snowball";
     asOf: string;
     range: {
         earliestMonth: string | null;
@@ -19727,45 +19511,6 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         }[];
     };
     extraMonthly: number;
-    comparison: {
-        avalanche: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        snowball: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        delta: {
-            months: number | null;
-            interest: number | null;
-        };
-        killMonths: {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }[];
-        detail: {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        };
-    };
     assumptions: {
         text: string;
         key: string;
@@ -19802,7 +19547,6 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
     paidDownGenuineMtd: number;
     newChargesMtd: number;
 }, {
-    strategy: "avalanche" | "snowball";
     asOf: string;
     range: {
         earliestMonth: string | null;
@@ -19821,45 +19565,6 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         }[];
     };
     extraMonthly: number;
-    comparison: {
-        avalanche: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        snowball: {
-            totalInterest: number | null;
-            monthsToFreedom: number | null;
-            debtFreeMonth: string | null;
-            firstKill: {
-                debtId: string;
-                month: string;
-            } | null;
-        };
-        delta: {
-            months: number | null;
-            interest: number | null;
-        };
-        killMonths: {
-            debtId: string;
-            avalanche: string | null;
-            snowball: string | null;
-        }[];
-        detail: {
-            debts: {
-                debtId: string;
-                name: string;
-                balance: number;
-                apr: number;
-                minPayment: number;
-                minPaymentSource: string | null;
-            }[];
-        };
-    };
     assumptions: {
         text: string;
         key: string;
@@ -21266,17 +20971,6 @@ export declare const EvaluateAffordResponse: zod.ZodObject<{
         debtFreeMonthShift: number | null;
         interestDelta: string | null;
     };
-    delta: {
-        lowestDate: string | null;
-        safeToSpendNow: string | null;
-        remainingWeek: string | null;
-        remainingWeekKnown: string | null;
-        availableUntilPayday: string | null;
-        lowest: string;
-        debtFreeEarliest: number | null;
-        debtFreeLatest: number | null;
-        totalInterestLow: string | null;
-    };
     assumptions: string[];
     dateISO: string;
     baseline: {
@@ -21299,6 +20993,17 @@ export declare const EvaluateAffordResponse: zod.ZodObject<{
         lowest: string;
         debtFreeEarliest: string | null;
         debtFreeLatest: string | null;
+        totalInterestLow: string | null;
+    };
+    delta: {
+        lowestDate: string | null;
+        safeToSpendNow: string | null;
+        remainingWeek: string | null;
+        remainingWeekKnown: string | null;
+        availableUntilPayday: string | null;
+        lowest: string;
+        debtFreeEarliest: number | null;
+        debtFreeLatest: number | null;
         totalInterestLow: string | null;
     };
     verdict: "tight" | "fits" | "breaks_buffer" | "breaks_zero";
@@ -21316,17 +21021,6 @@ export declare const EvaluateAffordResponse: zod.ZodObject<{
         debtFreeMonthShift: number | null;
         interestDelta: string | null;
     };
-    delta: {
-        lowestDate: string | null;
-        safeToSpendNow: string | null;
-        remainingWeek: string | null;
-        remainingWeekKnown: string | null;
-        availableUntilPayday: string | null;
-        lowest: string;
-        debtFreeEarliest: number | null;
-        debtFreeLatest: number | null;
-        totalInterestLow: string | null;
-    };
     assumptions: string[];
     dateISO: string;
     baseline: {
@@ -21349,6 +21043,17 @@ export declare const EvaluateAffordResponse: zod.ZodObject<{
         lowest: string;
         debtFreeEarliest: string | null;
         debtFreeLatest: string | null;
+        totalInterestLow: string | null;
+    };
+    delta: {
+        lowestDate: string | null;
+        safeToSpendNow: string | null;
+        remainingWeek: string | null;
+        remainingWeekKnown: string | null;
+        availableUntilPayday: string | null;
+        lowest: string;
+        debtFreeEarliest: number | null;
+        debtFreeLatest: number | null;
         totalInterestLow: string | null;
     };
     verdict: "tight" | "fits" | "breaks_buffer" | "breaks_zero";

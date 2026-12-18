@@ -180,7 +180,7 @@ export async function buildAffordBaseline(householdId: string, ownerUserId: stri
     toISO: ledger.toISO,
     categoryPlans,
     debts: debts.sim,
-    avalanche: { strategy: plan.strategy, extraMonthly: plan.extraMonthly, newChargesPerMonth },
+    avalanche: { extraMonthly: plan.extraMonthly, newChargesPerMonth },
   };
 }
 

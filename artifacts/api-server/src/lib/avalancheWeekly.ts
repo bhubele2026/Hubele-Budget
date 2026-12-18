@@ -33,16 +33,16 @@
 //   - A week the household already answered (skipped, missed, matched) pays
 //     nothing more out of the curve: the cash it would have used either stayed
 //     in checking (and rolls into the next week's room) or already left it.
-//   - WHERE IT GOES: the debt the strategy attacks (`targetIndex`, the one
-//     avalanche/snowball rule the monthly simulator uses: highest APR first,
-//     ties to the smaller balance); what it does not need rolls to the next
+//   - WHERE IT GOES: the debt the plan attacks (`targetIndex`, the one
+//     rule the monthly simulator uses: highest APR first, ties to the
+//     smaller balance); what it does not need rolls to the next
 //     debt the same day.
 //   - THE DEBTS between payments: on each debt's due day (1–31, clamped to the
 //     month; no due day reads as the 1st, as `expandDebtMin` does) interest of
 //     APR ÷ 12 is added, then the minimum is paid. A debt is paid off the day
 //     its balance reaches $0, by the weekly payment or by its own minimum.
 
-import { CENTS, round2, targetIndex, type Strategy } from "@workspace/avalanche-core";
+import { CENTS, round2, targetIndex } from "@workspace/avalanche-core";
 
 export const WEEKS_PER_YEAR = 52;
 /** Weeks within this many days of the curve's end are not priced from it. */
@@ -81,7 +81,6 @@ export type WeeklyPlanInput = {
    * avalanche payment and with every debt minimum still on it.
    */
   curve: ReadonlyArray<{ date: string; balance: number }>;
-  strategy?: Strategy;
   /** Cap each week at the target pace. Default false: pay the most that is safe. */
   capAtTarget?: boolean;
   /** Payment days the household already answered: nothing more is paid out of the curve. */
@@ -116,7 +115,7 @@ export type WeeklyPlanWeek = {
   /** "curve": priced from the forecast; "target": past the curve, at the target pace. */
   basis: "curve" | "target";
   answered: boolean;
-  /** The debt the strategy attacks on that day, before the payment (null when nothing is left). */
+  /** The debt the plan attacks on that day, before the payment (null when nothing is left). */
   nextTarget: { debtId: string; name: string } | null;
   targets: WeeklyPlanTarget[];
   /** Debts paid off since the previous payment day, through this one (by this payment or by a minimum). */
@@ -178,7 +177,6 @@ type Work = WeeklyPlanDebt & { left: number; paidOffOn: string | null };
  * payment and targets, every debt's payoff day and the debt-free day.
  */
 export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
-  const strategy = input.strategy ?? "avalanche";
   const weekday = Number.isInteger(input.weekday) && input.weekday >= 0 && input.weekday <= 6 ? input.weekday : 5;
   const buffer = Math.max(0, input.cashBuffer || 0);
   const lookahead = Math.max(0, input.lookaheadDays ?? DEFAULT_LOOKAHEAD_DAYS);
@@ -265,15 +263,15 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     const isAnswered = answered.has(day);
     const due = round2(Math.min(room === null ? planned : input.capAtTarget ? Math.min(planned, room) : room, owed));
     const paid = isAnswered ? 0 : due;
-    const first = targetIndex(work.map((d) => ({ balance: d.left, apr: d.apr })), strategy);
+    const first = targetIndex(work.map((d) => ({ balance: d.left, apr: d.apr })));
     const nextTarget = first === -1 ? null : { debtId: work[first]!.id, name: work[first]!.name };
 
-    // 3. Where it goes: the strategy's target, then the next, the same day.
+    // 3. Where it goes: the highest-interest debt, then the next, the same day.
     const targets: WeeklyPlanTarget[] = [];
     let pool = paid;
     while (pool > CENTS) {
       const rows = work.map((d) => ({ balance: d.left, apr: d.apr }));
-      const idx = targetIndex(rows, strategy);
+      const idx = targetIndex(rows);
       if (idx === -1) break;
       const d = work[idx]!;
       const pay = round2(Math.min(pool, d.left));

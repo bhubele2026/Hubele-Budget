@@ -403,18 +403,16 @@ function keyPaths(v: unknown, path: string, skip: Set<string>, out: string[] = [
 }
 
 describe("GET /debt-plan", () => {
-  it("shape: strategies, a month range, milestones, planned vs confirmed — and no balance outside `detail`", async () => {
+  it("shape: a month range, milestones, planned vs confirmed — and no balance anywhere", async () => {
     const visa = await addDebt({ name: "Visa", balance: "3000.00", originalBalance: "5000.00", apr: "0.2249", minPayment: "85.00" });
     await addDebt({ name: "Car loan", balance: "7250.40", originalBalance: "12000.00", apr: "0.0599", minPayment: "310.00", type: "loan" });
-    await db.insert(avalancheSettingsTable).values({ userId: OWNER, householdId: HH, strategy: "avalanche", manualExtra: "200.00" });
+    await db.insert(avalancheSettingsTable).values({ userId: OWNER, householdId: HH, manualExtra: "200.00" });
     // A confirmed bank payment this month (tagged), and a transfer-pair pay-off we must not count.
     await addTxn({ occurredOn: TODAY, amount: "-150.00", debtId: visa.id, description: "VISA PMT" });
     const r = await request("GET", "/debt-plan");
     expect(r.status).toBe(200);
     const plan = r.json as Json & {
-      strategy: string;
       extraMonthly: number;
-      comparison: { avalanche: { debtFreeMonth: string }; detail: { debts: unknown[] } };
       range: { earliestMonth: string; latestMonth: string; assumptions: Array<{ key: string }> };
       milestones: { next: { label: string; estimatedMonth: string } | null };
       planned60d: Array<{ itemId: string; amount: number }>;
@@ -425,11 +423,10 @@ describe("GET /debt-plan", () => {
     };
     expect(Object.keys(plan).sort()).toEqual(
       // (V5) + newChargesMtd — the spine's `debt.newChargesMtd`, an amount charged, never a balance.
-      ["asOf", "assumptions", "comparison", "confirmedMtd", "extraMonthly", "milestones", "newChargesMtd", "paidDownGenuineMtd", "planned60d", "range", "strategy"].sort(),
+      ["asOf", "assumptions", "confirmedMtd", "extraMonthly", "milestones", "newChargesMtd", "paidDownGenuineMtd", "planned60d", "range"].sort(),
     );
-    expect(plan.strategy).toBe("avalanche");
     expect(plan.extraMonthly).toBe(200);
-    expect(plan.comparison.avalanche.debtFreeMonth).toMatch(/^\d{4}-\d{2}$/);
+    expect(plan.range.earliestMonth).toMatch(/^\d{4}-\d{2}$/);
     expect(plan.range.earliestMonth <= plan.range.latestMonth).toBe(true);
     expect(plan.assumptions.map((a) => a.key)).toEqual([
       "interest_monthly",
@@ -442,15 +439,11 @@ describe("GET /debt-plan", () => {
     expect(plan.planned60d.some((p) => p.itemId === `debt:${visa.id}` && p.amount === 85)).toBe(true);
     expect(plan.confirmedMtd).toBe(150);
     expect(plan.paidDownGenuineMtd).toBe(150);
-    expect(plan.comparison.detail.debts).toHaveLength(2);
 
-    // ⚠️ THE NO-BALANCE LAW, /debt-plan edition: no key anywhere — but the one
-    // documented exemption, `comparison.detail` — may look like a balance.
-    const keys = keyPaths(plan, "$", new Set(["$.comparison.detail"]));
-    expect(keys.length).toBeGreaterThan(30);
+    // ⚠️ THE NO-BALANCE LAW, /debt-plan edition: no key anywhere may look like a balance.
+    const keys = keyPaths(plan, "$", new Set());
+    expect(keys.length).toBeGreaterThan(20);
     expect(keys.filter((k) => /balance|owed|remaining/i.test(k.split(".").pop()!))).toEqual([]);
-    // …and the exemption is real (so the walk above is not vacuous about it).
-    expect(keyPaths(plan, "$", new Set()).some((k) => k.endsWith(".balance"))).toBe(true);
   });
 
   it("⭐ (F6 round 4) an expired pending payment (12 days, never posted) is no payment made; a 2-day-old one is (kill switch: both)", async () => {

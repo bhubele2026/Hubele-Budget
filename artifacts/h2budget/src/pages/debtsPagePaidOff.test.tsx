@@ -79,7 +79,6 @@ vi.mock("@workspace/api-client-react", () => {
     useListDebtBalanceHistory: () => ({ data: HISTORY, isLoading: false }),
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",

@@ -19,7 +19,7 @@ import {
   type BillsDebtMinRow,
 } from "@workspace/api-client-react";
 import { useSwapDim } from "@/lib/motion-page";
-import { simulate, type SimDebt, type Strategy } from "@/lib/avalanche";
+import { simulate, type SimDebt } from "@/lib/avalanche";
 import { debtToSim } from "@/lib/debtBalance";
 import { findBillsIssues } from "@/components/bills-health-check";
 import { computePayoffsByDebt, filterDebtMinRowsByPayoff } from "@/lib/forecastDebts";
@@ -466,7 +466,6 @@ export default function BillsPage() {
   // Run the same avalanche simulation the Forecast uses so Bills hides debt
   // minimum rows whose next due date is past the avalanche-predicted payoff
   // month. Keeps Bills and Forecast in agreement on which debts are still alive.
-  const strategy: Strategy = (avaSettings?.strategy as Strategy) ?? "avalanche";
   const extraPerMonth = useMemo(() => {
     const r = Number(resolvedExtra?.amount);
     if (Number.isFinite(r)) return r;
@@ -480,9 +479,9 @@ export default function BillsPage() {
     // already called it paid off — the opposite of the "Bills and Forecast
     // agree on which debts are still alive" promise above.
     const simDebts: SimDebt[] = (debts ?? []).map(debtToSim);
-    const sim = simulate({ debts: simDebts, extraPerMonth, strategy });
+    const sim = simulate({ debts: simDebts, extraPerMonth });
     return computePayoffsByDebt(sim);
-  }, [debts, extraPerMonth, strategy]);
+  }, [debts, extraPerMonth]);
 
   const allDebtMinRows = summary?.debtMins ?? [];
   const debtMinRows = useMemo(

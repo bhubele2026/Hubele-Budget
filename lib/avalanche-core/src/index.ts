@@ -1,5 +1,5 @@
-// Avalanche / Snowball payoff simulator. Pure functions ported from the
-// original H2 codebase. Input: list of active debts + extra/mo + strategy.
+// Avalanche payoff simulator. Pure functions ported from the
+// original H2 codebase. Input: list of active debts + extra/mo; highest interest first.
 // Output: full month-by-month payoff schedule.
 //
 // This is the single isomorphic math engine shared by the client
@@ -196,7 +196,6 @@ export {
   zonedTimeToUtc,
 } from "./householdTime";
 export {
-  compareStrategies,
   debtFreeRange,
   isCardDebt,
   milestonesFor,
@@ -207,8 +206,7 @@ export {
   type MilestoneKind,
   type PlanAssumption,
   type PlanDebt,
-  type StrategyComparison,
-  type StrategySummary,
+  type RunSummary,
   type DebtFreeRange,
 } from "./debtPlan";
 export {
@@ -387,8 +385,6 @@ export {
   type WeeklyLimitSuggestion,
 } from "./weeklyLimit";
 
-export type Strategy = "avalanche" | "snowball";
-
 export type SimDebt = {
   id: string;
   name: string;
@@ -473,18 +469,15 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export function targetIndex(rows: { balance: number; apr: number }[], strat: Strategy): number {
+// The payoff order is highest interest first, always: the highest APR takes the extra, the smaller balance wins a tie.
+export function targetIndex(rows: { balance: number; apr: number }[]): number {
   let bestIdx = -1;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r.balance <= CENTS) continue;
     if (bestIdx === -1) { bestIdx = i; continue; }
     const best = rows[bestIdx];
-    if (strat === "avalanche") {
-      if (r.apr > best.apr || (r.apr === best.apr && r.balance < best.balance)) bestIdx = i;
-    } else {
-      if (r.balance < best.balance || (r.balance === best.balance && r.apr > best.apr)) bestIdx = i;
-    }
+    if (r.apr > best.apr || (r.apr === best.apr && r.balance < best.balance)) bestIdx = i;
   }
   return bestIdx;
 }
@@ -519,7 +512,6 @@ export function identifyUnderwater(debts: SimDebt[]): UnderwaterDebt[] {
 export function simulate(opts: {
   debts: SimDebt[];
   extraPerMonth: number;
-  strategy: Strategy;
   startDate?: Date;
   /**
    * (PR-D) New card charges added each month, after interest and before any
@@ -581,7 +573,7 @@ export function simulate(opts: {
     }
 
     if (newCharges > CENTS) {
-      const ci = targetIndex(work, opts.strategy);
+      const ci = targetIndex(work);
       if (ci !== -1) {
         work[ci].balance = round2(work[ci].balance + newCharges);
         perDebt[ci].endBalance = work[ci].balance;
@@ -609,7 +601,7 @@ export function simulate(opts: {
     const targetOrder: { id: string; name: string }[] = [];
     const extraByTarget = new Map<string, number>();
     while (pool > CENTS) {
-      const idx = targetIndex(work, opts.strategy);
+      const idx = targetIndex(work);
       if (idx === -1) break;
       const d = work[idx];
       if (!extraByTarget.has(d.id)) {
@@ -701,7 +693,6 @@ export function simulate(opts: {
 export function simulateWithSolvableFallback(opts: {
   debts: SimDebt[];
   extraPerMonth: number;
-  strategy: Strategy;
   startDate?: Date;
 }): {
   sim: SimResult;
@@ -741,7 +732,6 @@ export function simulateWithSolvableFallback(opts: {
 // as `simulate`.
 export function simulateMinimumsOnly(opts: {
   debts: SimDebt[];
-  strategy: Strategy;
   startDate?: Date;
 }): SimResult {
   const startDate =
@@ -850,10 +840,9 @@ export function simulateMinimumsOnly(opts: {
 }
 
 // Smallest monthly extra (dollars) that pays off all active debts within
-// `maxMonths` using `strategy`. Returns null when no amount works.
+// `maxMonths`, highest interest first. Returns null when no amount works.
 export function findExtraForPayoff(
   debts: SimDebt[],
-  strategy: Strategy,
   maxMonths = 60,
 ): number | null {
   const active = debts.filter((d) => (d.status ?? "active") === "active" && d.balance > CENTS);
@@ -863,14 +852,14 @@ export function findExtraForPayoff(
   let lo = 0;
   let hi = Math.max(totalBalance, 1000);
   // Sanity: try the upper bound first.
-  const top = simulate({ debts, extraPerMonth: hi, strategy });
+  const top = simulate({ debts, extraPerMonth: hi });
   if (top.ranOutOfTime || top.monthsToFreedom > maxMonths) {
     // Even paying off the entire balance in a month isn't enough? unlikely.
     return Math.ceil(hi);
   }
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
-    const r = simulate({ debts, extraPerMonth: mid, strategy });
+    const r = simulate({ debts, extraPerMonth: mid });
     if (r.ranOutOfTime || r.monthsToFreedom > maxMonths) lo = mid;
     else hi = mid;
     if (hi - lo < 25) break;
@@ -900,14 +889,10 @@ export function dailyInterest(debt: SimDebt): number {
   return round2((debt.balance * debt.apr) / 365);
 }
 
-export function sortDebts<T extends SimDebt>(debts: T[], strat: Strategy): T[] {
+export function sortDebts<T extends SimDebt>(debts: T[]): T[] {
   return [...debts].sort((a, b) => {
-    if (strat === "avalanche") {
-      if (b.apr !== a.apr) return b.apr - a.apr;
-      return a.balance - b.balance;
-    }
-    if (a.balance !== b.balance) return a.balance - b.balance;
-    return b.apr - a.apr;
+    if (b.apr !== a.apr) return b.apr - a.apr;
+    return a.balance - b.balance;
   });
 }
 

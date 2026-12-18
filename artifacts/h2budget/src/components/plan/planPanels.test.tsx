@@ -150,13 +150,7 @@ describe("Weekly plan panel", () => {
 
 const plan60 = (over: Record<string, unknown> = {}) => ({
   asOf: "2026-10-09",
-  strategy: "avalanche",
   extraMonthly: 300,
-  comparison: {
-    avalanche: { monthsToFreedom: 30, debtFreeMonth: "2029-04", totalInterest: 5400, firstKill: { debtId: "d1", month: "2027-01" } },
-    snowball: { monthsToFreedom: 31, debtFreeMonth: "2029-05", totalInterest: 5900, firstKill: null },
-    delta: {}, killMonths: [], detail: { debts: [{ debtId: "d1", name: "Visa" }] },
-  },
   range: {
     earliestMonth: "2029-02", latestMonth: "2029-08", interestLow: 5100, interestHigh: 6200, newChargesPerMonth: 0, runs: [],
     assumptions: [{ key: "a", text: "Minimums are paid on time." }],
@@ -185,17 +179,6 @@ describe("Debt range panel", () => {
     m.debtPlan = plan60({ range: { ...plan60().range, latestMonth: null } });
     mount(<DebtRangePanel />);
     expect(screen.getByTestId("range-line").textContent).toBe("Debt-free around Feb 2029 or later");
-  });
-
-  it("compares avalanche and snowball, marking the chosen plan; no balances are shown", () => {
-    m.debtPlan = plan60({ strategy: "snowball" });
-    mount(<DebtRangePanel />);
-    const t = screen.getByTestId("comparison");
-    expect(t.textContent).toContain("30");
-    expect(t.textContent).toContain("Apr 2029");
-    expect(t.textContent).toContain("Visa, Jan 2027");
-    expect(t.querySelector('[aria-current="true"]')?.textContent).toContain("Snowball");
-    expect(t.textContent).toContain("your plan");
   });
 
   it("lists achieved and next milestones", () => {

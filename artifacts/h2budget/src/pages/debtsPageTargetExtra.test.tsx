@@ -63,7 +63,6 @@ vi.mock("@workspace/api-client-react", () => {
     useListDebtBalanceHistory: () => ({ data: [], isLoading: false }),
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: extraAmount,
         extraSource: "manual",
         budgetMode: "budgeted",
@@ -99,7 +98,6 @@ describe("Debts page — per-target Extra this month row", () => {
     const { sim } = simulateWithSolvableFallback({
       debts: SIM_DEBTS,
       extraPerMonth: 2000,
-      strategy: "avalanche",
     });
     const targets = sim.months[0]?.targets ?? [];
     // Sanity: scenario must have multiple targets, all with extra > 0.

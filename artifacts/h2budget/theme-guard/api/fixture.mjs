@@ -674,7 +674,6 @@ export function avalancheSchedule() {
 }
 
 export const avalancheSettings = {
-  strategy: "avalanche",
   extraSource: "manual",
   extraBudgetCategoryId: null,
   manualExtra: "2600.00",

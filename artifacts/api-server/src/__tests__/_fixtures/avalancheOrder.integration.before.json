@@ -1,0 +1,16 @@
+{
+ "weekly": {
+  "sha": {
+   "weekly": "75e5131a49e258c01380a4cab40f03f8ec4dcdf45edb4acdad7f1bb0d98e2e8b",
+   "payments": "ff7650ce5f32f013b0642c157c4fbb3b8eb8a4a9f0f548b425f0a7b10ce47999",
+   "debtPlan": "03762addd4246207bec8b6bdb60d9988b6b9f6fcc1c32f086dc6336a20702462"
+  }
+ },
+ "monthly": {
+  "sha": {
+   "weekly": "66a9f1803da308859487f919d2d171486d714d6b0f6c3223217e3e039ee5c5b7",
+   "payments": "e094f4594ef6a924bd72c6794fd1cb95f02a2687147ba4fd6022d43cd01090db",
+   "debtPlan": "ebb11330d689874eb6e63597706cb170845bfe9330f4f8f637ef31fda3fb429e"
+  }
+ }
+}

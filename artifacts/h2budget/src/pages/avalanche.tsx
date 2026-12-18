@@ -6,9 +6,9 @@
 // Every figure is an existing one: the percent from the spine, the Friday amount
 // from the weekly plan, the order, the daily cost and the payoff month from the
 // shared simulator the page always ran (`usePayoffPlan`). Nothing is computed
-// anew. The payoff order is highest interest first (the stored setting, checked
-// 2026-12-17), so there is no order choice on screen; the smallest-balance
-// option stays in code, settings and the API until Stage 11.
+// anew. The payoff order is highest interest first, always: there is no order
+// choice on screen, in the settings or in the API (the smallest-balance option
+// was removed at Stage 11).
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";

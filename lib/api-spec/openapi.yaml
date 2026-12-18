@@ -4805,21 +4805,6 @@ components:
       properties:
         label: { type: string }
         estimatedMonth: { type: string, description: YYYY-MM — a month, never a date }
-    DebtPlanStrategySummary:
-      type: object
-      required: [monthsToFreedom, debtFreeMonth, totalInterest, firstKill]
-      properties:
-        monthsToFreedom: { type: ["integer", "null"] }
-        debtFreeMonth: { type: ["string", "null"], description: YYYY-MM }
-        totalInterest: { type: ["number", "null"] }
-        firstKill:
-          oneOf:
-            - type: object
-              required: [debtId, month]
-              properties:
-                debtId: { type: string }
-                month: { type: string }
-            - type: "null"
     DebtPlanAssumption:
       type: object
       required: [key, text]
@@ -4840,52 +4825,12 @@ components:
       type: object
       description: >-
         (PR-D) The debt plan. Months and ranges only — never one exact payoff
-        date. ⚠️ `comparison.detail` is the only part that carries a balance
-        (per debt, for the Plan › Debt page); every other key is held to the
-        no-balance law by spineParity.integration.test.ts.
+        date. Held to the no-balance law by spineParity.integration.test.ts.
       required:
-        [asOf, strategy, extraMonthly, comparison, range, milestones, planned60d, confirmedMtd, paidDownGenuineMtd, newChargesMtd, assumptions]
+        [asOf, extraMonthly, range, milestones, planned60d, confirmedMtd, paidDownGenuineMtd, newChargesMtd, assumptions]
       properties:
         asOf: { type: string }
-        strategy: { type: string, enum: [avalanche, snowball] }
         extraMonthly: { type: number, description: avalanche_settings.manual_extra — the extra the forecast plans }
-        comparison:
-          type: object
-          required: [avalanche, snowball, delta, killMonths, detail]
-          properties:
-            avalanche: { $ref: "#/components/schemas/DebtPlanStrategySummary" }
-            snowball: { $ref: "#/components/schemas/DebtPlanStrategySummary" }
-            delta:
-              type: object
-              required: [months, interest]
-              properties:
-                months: { type: ["integer", "null"], description: Snowball minus avalanche }
-                interest: { type: ["number", "null"], description: Snowball minus avalanche }
-            killMonths:
-              type: array
-              items:
-                type: object
-                required: [debtId, avalanche, snowball]
-                properties:
-                  debtId: { type: string }
-                  avalanche: { type: ["string", "null"] }
-                  snowball: { type: ["string", "null"] }
-            detail:
-              type: object
-              required: [debts]
-              properties:
-                debts:
-                  type: array
-                  items:
-                    type: object
-                    required: [debtId, name, apr, balance, minPayment, minPaymentSource]
-                    properties:
-                      debtId: { type: string }
-                      name: { type: string }
-                      apr: { type: number }
-                      balance: { type: number }
-                      minPayment: { type: number }
-                      minPaymentSource: { type: ["string", "null"] }
         range:
           type: object
           required: [earliestMonth, latestMonth, interestLow, interestHigh, runs, assumptions, newChargesPerMonth]
@@ -8247,9 +8192,8 @@ components:
           items: { $ref: "#/components/schemas/BulkCreateDebtFromPlaidResult" }
     AvalancheSettings:
       type: object
-      required: [strategy, extraSource, manualExtra, budgetMode, extraCadence, extraWeekday]
+      required: [extraSource, manualExtra, budgetMode, extraCadence, extraWeekday]
       properties:
-        strategy: { type: string, enum: [avalanche, snowball] }
         extraSource: { type: string, enum: [budget_net, budget_line, manual] }
         extraBudgetCategoryId: { type: ["string", "null"] }
         manualExtra: { type: string }
@@ -8269,7 +8213,6 @@ components:
     AvalancheSettingsInput:
       type: object
       properties:
-        strategy: { type: string, enum: [avalanche, snowball] }
         extraSource: { type: string, enum: [budget_net, budget_line, manual] }
         extraBudgetCategoryId: { type: ["string", "null"] }
         manualExtra: { type: string }

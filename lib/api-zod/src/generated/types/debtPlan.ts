@@ -6,21 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DebtPlanAssumption } from "./debtPlanAssumption";
-import type { DebtPlanComparison } from "./debtPlanComparison";
 import type { DebtPlanMilestones } from "./debtPlanMilestones";
 import type { DebtPlanPlanned60dItem } from "./debtPlanPlanned60dItem";
 import type { DebtPlanRange } from "./debtPlanRange";
-import type { DebtPlanStrategy } from "./debtPlanStrategy";
 
 /**
- * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.
+ * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.
  */
 export interface DebtPlan {
   asOf: string;
-  strategy: DebtPlanStrategy;
   /** avalanche_settings.manual_extra — the extra the forecast plans */
   extraMonthly: number;
-  comparison: DebtPlanComparison;
   range: DebtPlanRange;
   milestones: DebtPlanMilestones;
   /** Debt minimums and the Avalanche extra still on the cash curve in the next 60 days */

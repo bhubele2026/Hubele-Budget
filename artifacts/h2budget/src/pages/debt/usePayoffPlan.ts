@@ -13,7 +13,6 @@ import {
   simulateWithSolvableFallback,
   sortDebts,
   type SimDebt,
-  type Strategy,
 } from "@/lib/avalanche";
 import { debtToSim, remainingDebtTotal } from "@/lib/debtBalance";
 
@@ -31,7 +30,6 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
   const { data: spine } = useSpine();
   const debts = debtsQ.data;
 
-  const strategy: Strategy = (settings?.strategy as Strategy) ?? "avalanche";
   const manualExtra = clampManual(Number(settings?.manualExtra ?? 0));
   const rawResolved = Number(resolvedExtra?.amount ?? manualExtra);
   const isManualSource = (resolvedExtra?.source ?? settings?.extraSource ?? "manual") === "manual";
@@ -43,13 +41,13 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
 
   const simDebts: SimDebt[] = useMemo(() => (debts ?? []).map(debtToSim), [debts]);
   const fallback = useMemo(
-    () => simulateWithSolvableFallback({ debts: simDebts, extraPerMonth: extra, strategy }),
-    [simDebts, extra, strategy],
+    () => simulateWithSolvableFallback({ debts: simDebts, extraPerMonth: extra }),
+    [simDebts, extra],
   );
   const sim = fallback.sim;
 
   const activeDebts = useMemo(() => simDebts.filter((d) => (d.status ?? "active") === "active"), [simDebts]);
-  const sortedActive = useMemo(() => sortDebts(activeDebts, strategy), [activeDebts, strategy]);
+  const sortedActive = useMemo(() => sortDebts(activeDebts), [activeDebts]);
 
   const killById = useMemo(() => {
     const m = new Map<string, { date: Date; monthIndex: number }>();
@@ -69,9 +67,9 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
         .filter((d): d is NonNullable<typeof d> => Boolean(d));
     }
     const first =
-      sortDebts(fallback.effectiveDebts.filter((d) => d.balance > 0), strategy)[0] ?? sortedActive[0] ?? null;
+      sortDebts(fallback.effectiveDebts.filter((d) => d.balance > 0))[0] ?? sortedActive[0] ?? null;
     return first ? [{ ...first, extraForTarget: 0, killedThisMonth: false }] : [];
-  }, [sim.months, activeDebts, fallback.effectiveDebts, sortedActive, strategy]);
+  }, [sim.months, activeDebts, fallback.effectiveDebts, sortedActive]);
   const planTargetIds = useMemo(() => new Set(planTargets.map((d) => d.id)), [planTargets]);
 
   /** The open debts in the avalanche's order: the month each one is gone, soonest first; any that never go last. */
@@ -99,7 +97,6 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
     refetch: debtsQ.refetch,
     settings,
     resolvedExtra,
-    strategy,
     manualExtra,
     isManualSource,
     extra,
