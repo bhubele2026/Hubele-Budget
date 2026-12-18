@@ -9,7 +9,7 @@ import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate } from "@/lib/dates";
 import { addDaysIso, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
-import { BigNumber, Card, Chip, ChoiceChips, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
+import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
@@ -98,7 +98,7 @@ export function ForecastScreen({
 
   return (
     <div className="space-y-4" data-testid="forecast-screen">
-      <Card data-testid="forecast-head">
+      <Card hero data-testid="forecast-head">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Label>Lowest · next {horizonLabel}</Label>
           {api ? (
@@ -115,8 +115,8 @@ export function ForecastScreen({
                 aria-expanded={api.lookbackOpen}
                 onClick={api.toggleLookback}
                 data-testid="toggle-forecast-lookback"
-                className={`press ml-2 rounded-full px-3 py-1 text-micro font-semibold ${
-                  api.lookbackOpen ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+                className={`press ml-2 rounded-full px-3 py-1 text-micro font-medium ${
+                  api.lookbackOpen ? "bg-hero-ink text-hero-on-ink" : "bg-hero-chip text-hero-ink hover:bg-hero-track"
                 }`}
               >
                 Look back
@@ -126,7 +126,7 @@ export function ForecastScreen({
         </div>
         {api?.lookbackOpen ? (
           <div className="mt-2 flex items-center justify-end gap-2" data-testid="forecast-lookback-panel">
-            <label htmlFor="forecast-from" className="text-micro font-semibold text-secondary-ink">
+            <label htmlFor="forecast-from" className="text-micro font-medium text-hero-ink-2">
               From
             </label>
             <input
@@ -152,7 +152,7 @@ export function ForecastScreen({
           tone={lowShown && lowest < 0 ? "bad" : "ink"}
         />
 
-        <div className="mb-4 mt-3.5 flex flex-wrap items-center gap-2" data-testid="forecast-chips">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2" data-testid="forecast-chips">
           <Chip data-testid="chip-today">Today {ctx.bankBalance != null ? whole(ctx.bankBalance) : "—"}</Chip>
           {payday ? (
             <Chip tone="good" data-testid="chip-payday">
@@ -174,14 +174,16 @@ export function ForecastScreen({
             aria-pressed={showBills}
             data-testid="chart-show-bills"
             onClick={toggleBills}
-            className={`press ml-auto rounded-full px-3 py-1 text-micro font-semibold ${
-              showBills ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+            className={`press ml-auto rounded-full px-3 py-1 text-micro font-medium ${
+              showBills ? "bg-hero-ink text-hero-on-ink" : "bg-hero-chip text-hero-ink hover:bg-hero-track"
             }`}
           >
             Show bills
           </button>
         </div>
+      </Card>
 
+      <Card data-testid="forecast-chart-card">
         <ScreenChart
           ctx={ctx}
           kinded={kinded}
@@ -283,7 +285,7 @@ function ScreenChart({
         {/* The bank's reading is the only checking balance: Sync reads it. */}
         <p className="text-body text-secondary-ink">Sync to read the bank balance</p>
         {ctx.hasCheckingLink ? null : (
-          <Link href="/settings" className="press text-label font-semibold text-brand-navy underline" data-testid="button-empty-link-bank">
+          <Link href="/settings" className="press text-label font-medium text-brand-navy underline" data-testid="button-empty-link-bank">
             Link a bank
           </Link>
         )}
@@ -324,7 +326,7 @@ function ScreenChart({
       </button>
       <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
         <DialogContent className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-3 rounded-none p-4 sm:rounded-none" data-testid="chart-sheet">
-          <DialogTitle className="text-title font-semibold text-foreground">Forecast</DialogTitle>
+          <DialogTitle className="text-title font-medium text-foreground">Forecast</DialogTitle>
           <div className="min-h-0 flex-1" onKeyDown={onKeyDown}>
             {sheetOpen && chart}
           </div>
@@ -393,7 +395,7 @@ function NextDays({
           onClick={() => setDays((d) => (d === 14 ? 30 : 14))}
           aria-pressed={days === 30}
           data-testid="next-days-toggle"
-          className="press rounded-control font-semibold text-foreground hover:underline"
+          className="press rounded-control font-medium text-foreground hover:underline"
         >
           {days === 14 ? "30 days" : "14 days"}
         </button>
@@ -432,11 +434,11 @@ function NextDays({
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
                   <td className={`${td} hidden max-w-[16rem] truncate sm:table-cell`}>{r.name}</td>
-                  <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-semibold text-chip-good-ink" : ""}`}>
+                  <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
                     {r.amount > 0 ? "+" : "−"}
                     {cents(Math.abs(r.amount))}
                   </td>
-                  <td className={`${tdNum} whitespace-nowrap font-semibold ${r.last && r.close < 0 ? "text-bad-ink" : ""}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
+                  <td className={`${tdNum} whitespace-nowrap font-medium ${r.last && r.close < 0 ? "text-bad-ink" : ""}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
                     {r.last ? cents(r.close) : ""}
                   </td>
                 </tr>
@@ -484,10 +486,10 @@ function InOut({ ctx, label }: { ctx: ForecastNextCtx; label: string }) {
   const row = (name: string, value: number, tone: "money" | "ink", id: string) => (
     <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3.5 py-1.5 text-body" data-testid={id}>
       <span className="text-foreground">{name}</span>
-      <span className="h-3 rounded-sm" aria-hidden>
-        <span className={`block h-full rounded-sm ${tone === "money" ? "bg-money-in" : "bg-brand-fill"}`} style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }} />
+      <span className="h-1.5 rounded-full bg-track" aria-hidden>
+        <GrowFill pct={max > 0 ? (value / max) * 100 : 0} index={tone === "money" ? 0 : 1} className={tone === "money" ? "bg-money-in" : "bg-brand-fill"} />
       </span>
-      <span className="fig min-w-[3.5rem] text-right font-semibold text-foreground">{whole(value)}</span>
+      <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(value)}</span>
     </div>
   );
   return (
@@ -554,7 +556,7 @@ function SavingsCard() {
             setEver(true);
             setOpen(true);
           }}
-          className="press rounded-control text-label font-semibold text-brand-navy hover:underline"
+          className="press rounded-control text-label font-medium text-brand-navy hover:underline"
         >
           Use it
         </button>
@@ -590,7 +592,7 @@ function LateCard() {
     <Card data-testid="forecast-late">
       <Label>Late</Label>
       <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} unit={n == null ? undefined : "off the line"} />
-      <Link href="/banking" className="press mt-2 inline-block text-label font-semibold text-brand-navy hover:underline" data-testid="link-reconcile">
+      <Link href="/banking" className="press mt-2 inline-block text-label font-medium text-brand-navy hover:underline" data-testid="link-reconcile">
         Reconcile →
       </Link>
     </Card>
