@@ -1450,7 +1450,7 @@ export default function ForecastPage({
       {
         onSuccess: () => {
           invalidate();
-          toast({ title: "Marked unplanned" });
+          toast({ title: "Marked not planned" });
         },
       },
     );
@@ -1493,7 +1493,7 @@ export default function ForecastPage({
     failures: string[];
   }) => {
     if (!failures.length) {
-      toast({ title: `Marked ${ok} as unplanned` });
+      toast({ title: `Marked ${ok} not planned` });
     } else {
       toast({
         title: `${ok} updated, ${failures.length} failed`,
@@ -2631,7 +2631,7 @@ export default function ForecastPage({
                       disabled={upsertResolution.isPending}
                       data-testid="bulk-mark-unplanned"
                     >
-                      Mark all unplanned
+                      Mark all not planned
                     </button>
                   )}
                 </div>
@@ -2689,7 +2689,7 @@ export default function ForecastPage({
                       disabled={upsertResolution.isPending}
                       data-testid="returned-unflagged-mark-unplanned"
                     >
-                      Mark {returnedUnflaggedIds.length} unplanned
+                      Mark {returnedUnflaggedIds.length} not planned
                     </button>
                   </div>
                 )}
@@ -2726,7 +2726,7 @@ export default function ForecastPage({
                       disabled={upsertResolution.isPending}
                       data-testid="bulk-mark-unplanned-selected"
                     >
-                      Mark {selectedBankIds.size} unplanned
+                      Mark {selectedBankIds.size} not planned
                     </button>
                     <button
                       type="button"

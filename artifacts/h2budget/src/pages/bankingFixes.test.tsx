@@ -155,7 +155,7 @@ describe("Preview", () => {
     const lines = within(dlg).getAllByTestId("fix-change").map((e) => e.textContent!);
     expect(lines.join("|")).not.toContain("Counts toward plan");
     // The dry run reads this fix's own dates; the line says them, so 2 here is not read against the page's count.
-    expect(lines).toContain("Banking · Chase Total Checking ••4321 · Oct 1 – Oct 14 · Unplanned activity2 rows → 0 rows");
+    expect(lines).toContain("Banking · Chase Total Checking ••4321 · Oct 1 – Oct 14 · Not in the plan2 rows → 0 rows");
     expect(lines).toContain("Banking · Chase Total Checking ••4321 · Oct 1 – Oct 14 · Charges to match2 → 0");
     expect(within(dlg).getByTestId("fix-learns")).toBeTruthy();
     expect(within(dlg).queryByTestId("fix-limits")).toBeNull();

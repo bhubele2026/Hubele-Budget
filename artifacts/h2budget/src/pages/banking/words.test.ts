@@ -77,7 +77,7 @@ describe("plannedFateWords", () => {
 describe("(Q5) bucket words and aria", () => {
   const meta = Object.fromEntries(BUCKETS.map((b) => [b.name, b]));
   it("the owner's five labels, in order", () => {
-    expect(BUCKETS.map((b) => b.title)).toEqual(["Unplanned activity", "Amount differences", "Timing differences", "Marked unplanned", "Unclear"]);
+    expect(BUCKETS.map((b) => b.title)).toEqual(["Not in the plan", "Amount differences", "Timing differences", "Marked not planned", "Unclear"]);
     expect(BUCKETS.map((b) => b.title).join(" ")).not.toMatch(/Unmatched|Different date|Different amount|Not sure|excluded/i);
   });
   it("in / out words leave a zero side out and never net", () => {
@@ -102,7 +102,7 @@ describe("(Q5) bucket words and aria", () => {
     expect(bucketNote("uncertain", side({ byReason: reason(0, 0) }))).toBeNull();
   });
   it("aria / tooltip: the count, then money in and money out apart; a zero side is not mentioned", () => {
-    expect(bucketAria("Unplanned activity", { count: 2, moneyIn: "300.00", moneyOut: "25.00" })).toBe("Unplanned activity: 2 rows, money in $300.00, money out $25.00");
+    expect(bucketAria("Not in the plan", { count: 2, moneyIn: "300.00", moneyOut: "25.00" })).toBe("Not in the plan: 2 rows, money in $300.00, money out $25.00");
     expect(bucketAria("Timing differences", { count: 1, moneyIn: "0.00", moneyOut: "40.00" })).toBe("Timing differences: 1 row, money out $40.00");
     expect(bucketAria("Unclear", { count: 0, moneyIn: "0.00", moneyOut: "0.00" })).toBe("Unclear: 0 rows");
     // (Q5 fix) the variance lines the card shows lead the accessible name

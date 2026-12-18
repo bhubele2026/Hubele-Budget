@@ -14,10 +14,10 @@ import { formatCurrency } from "@/lib/utils";
 /** (W3) The words on the Banking review. Short; the owner asked for fewer. */
 
 export const BUCKETS: Array<{ name: BankingReviewBucketName; title: string; line: string }> = [
-  { name: "unmatched", title: "Unplanned activity", line: "Money in or out the plan did not list" },
+  { name: "unmatched", title: "Not in the plan", line: "Money in or out the plan did not list" },
   { name: "amountDifference", title: "Amount differences", line: "On the plan, but a different amount" },
   { name: "timingDifference", title: "Timing differences", line: "On the plan, but more than 3 days early or late" },
-  { name: "confirmedUnplanned", title: "Marked unplanned", line: "You marked these unplanned" },
+  { name: "confirmedUnplanned", title: "Marked not planned", line: "You marked these not planned" },
   { name: "uncertain", title: "Unclear", line: "H2 can't tell yet" },
 ];
 
