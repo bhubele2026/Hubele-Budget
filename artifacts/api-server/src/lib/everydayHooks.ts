@@ -51,13 +51,17 @@
 //          the ledger's own tier-2 pairs; a row counts when it is spending (not a
 //          transfer, card or debt payment, income, nor covered by a bill) and its
 //          category is one of the hook's; refunds netted per account
-//          (`categorySpentCents`). (Stage 9: the Weekly / Monthly tags and the
-//          allowance caps are no longer read.)
+//          (`categorySpentCents`). MONTHLY item only, in its own category.
+//          (Stage 9: the Weekly / Monthly tags and the allowance caps are no
+//          longer read.) The WEEKLY item reads NO category spend and no weekly
+//          split: its open week holds `max(0, stored − own)`, `own` being the
+//          in-full cards' purchases (the pre-Stage-9 no-plan path), so the split
+//          never moves the forecast.
 //
 // ⚠️ READ-ONLY, like the ledger that calls it.
 
 import { and, eq, inArray } from "drizzle-orm";
-import { budgetCategoriesTable, db, plaidAccountsTable, recurringItemsTable, settingsTable } from "@workspace/db";
+import { db, plaidAccountsTable, recurringItemsTable, settingsTable } from "@workspace/db";
 import {
   allocateHookPayments,
   capHookObligationsAtBalance,
@@ -396,11 +400,10 @@ export async function loadHookPayoffs(args: {
   if (occurrences.length === 0) return out;
   const obligationsModel = hookObligationsModelOn();
 
-  const [{ loadAllowanceWindow }, { TRACKING_START }, { loadWeeklySplit, usableWeeklySplit }] =
+  const [{ loadAllowanceWindow }, { TRACKING_START }] =
     await Promise.all([
       import("./moneyContext"),
       import("./spendingFacts"),
-      import("./weeklySplitStore"),
     ]);
 
   // One entry per distinct period.
@@ -415,32 +418,21 @@ export async function loadHookPayoffs(args: {
   const startedAll = [...periods.entries()].filter(([, p]) => p.start <= todayISO);
   const open = startedAll.filter(([, p]) => p.end >= todayISO).map(([, p]) => p);
 
-  // ⭐ (Stage 9) What the open periods have already spent IN THE HOOK'S CATEGORIES
-  // (no tag, no plan, no cap): the weekly item's weekly-split categories when a
-  // usable split applies to the period, else its own category; the monthly item's
-  // own category. Per occurrence key (a period can hold two items' occurrences).
+  // ⭐ (Stage 9) What the open MONTHLY periods have already spent in the monthly
+  // item's own category (no tag, no plan, no cap). Per occurrence key. The weekly
+  // item reads none of this: its reserve is stored − the in-full cards' own charges.
   const spentByKey = new Map<string, number>();
-  const spentRead = (async (): Promise<void> => {
+  const readSpent = async (): Promise<void> => {
     if (open.length === 0) return;
     const openIds = new Set(open.map((p) => `${p.cadence}|${p.start}`));
-    const openOccs = occurrences.filter((o) => openIds.has(`${o.cadence}|${hookPeriodOf(o.cadence, o.occurrenceDate).start}`));
+    const openOccs = occurrences.filter((o) => o.cadence === "monthly" && openIds.has(`${o.cadence}|${hookPeriodOf(o.cadence, o.occurrenceDate).start}`));
+    if (openOccs.length === 0) return;
     const itemIds = [...new Set(openOccs.map((o) => o.key.slice(0, o.key.lastIndexOf("|"))))];
-    const [itemRows, catRows, split] = await Promise.all([
+    const [itemRows] = await Promise.all([
       db
         .select({ id: recurringItemsTable.id, categoryId: recurringItemsTable.categoryId })
         .from(recurringItemsTable)
         .where(and(eq(recurringItemsTable.householdId, householdId), inArray(recurringItemsTable.id, itemIds))),
-      db
-        .select({
-          id: budgetCategoriesTable.id,
-          kind: budgetCategoriesTable.kind,
-          sourceKind: budgetCategoriesTable.sourceKind,
-          excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
-          name: budgetCategoriesTable.name,
-        })
-        .from(budgetCategoriesTable)
-        .where(eq(budgetCategoriesTable.householdId, householdId)),
-      loadWeeklySplit(householdId, ownerUserId),
     ]);
     const itemCategory = new Map(itemRows.map((r) => [r.id, r.categoryId] as const));
     const from = open.reduce((m, p) => (p.start < m ? p.start : m), open[0]!.start);
@@ -459,17 +451,12 @@ export async function loadHookPayoffs(args: {
     for (const o of openOccs) {
       const p = hookPeriodOf(o.cadence, o.occurrenceDate);
       const itemId = o.key.slice(0, o.key.lastIndexOf("|"));
-      const usable = o.cadence === "weekly" && split.itemId === itemId ? usableWeeklySplit(split, catRows, p.end) : null;
-      const cats = hookCategoryIds({
-        cadence: o.cadence,
-        itemCategoryId: itemCategory.get(itemId) ?? null,
-        splitCategoryIds: usable ? usable.lines.map((l) => l.categoryId) : null,
-      });
+      const cats = hookCategoryIds({ cadence: o.cadence, itemCategoryId: itemCategory.get(itemId) ?? null });
       const lo = p.start < TRACKING_START ? TRACKING_START : p.start;
       const inPeriod = classified.filter((r) => r.date >= lo && r.date <= p.end).map((r) => r.row);
       spentByKey.set(o.key, categorySpentCents(inPeriod, cats));
     }
-  })();
+  };
 
   const who = (o: HookOccurrence) => ({
     cadence: o.cadence,
@@ -481,7 +468,6 @@ export async function loadHookPayoffs(args: {
   if (!obligationsModel) {
     // ── "card_band" (pre-F1), kept whole behind the kill switch.
     // ⭐ (Stage 9) No plan is read: every occurrence is the item's stored amount, flat, as the pre-F1 model sized a period with no plan.
-    void spentRead;
     // A due payoff is paid only by one checking row naming the issuer that covers it.
     const datesByItem = new Map<string, string[]>();
     for (const o of occurrences) {
@@ -544,7 +530,7 @@ export async function loadHookPayoffs(args: {
         credits: sizedFrom <= todayISO ? { from: sizedFrom, to: todayISO } : null,
         overlay: args.overlay ?? null,
       }),
-    spentRead,
+    readSpent(),
   ]);
   const { modes, cardRead } = cardsRead;
   const modeOf = new Map(modes.map((m) => [m.accountId, m] as const));
@@ -744,7 +730,7 @@ export async function loadHookPayoffs(args: {
         occurrenceDate: o.occurrenceDate,
         periodEnd: p.end,
         storedCents: Math.max(0, Math.round(o.storedCents)),
-        spentCents: spentByKey.get(o.key) ?? 0,
+        spentCents: o.cadence === "weekly" ? (ownByKey.get(o.key) ?? []).reduce((s, c) => s + c.cents, 0) : (spentByKey.get(o.key) ?? 0),
         ownCents: (ownByKey.get(o.key) ?? []).reduce((s, c) => s + c.cents, 0),
         paidCents: paidByKey.get(o.key) ?? 0,
         cappedCents: cappedByKey.get(o.key) ?? 0,

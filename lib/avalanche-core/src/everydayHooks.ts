@@ -551,10 +551,12 @@ export interface HookOccurrenceFacts {
   /** The hook item's stored amount, cents (≥ 0). */
   storedCents: number;
   /**
-   * ⭐ (Stage 9) What the open period has spent in the hook's CATEGORIES (any
-   * account, `categorySpentCents`), cents; ignored once the period is closed.
-   * There is no cap any more: the open period holds back
-   * `max(0, storedCents − spentCents)`.
+   * ⭐ (Stage 9) What the open period has "spent" against the stored amount,
+   * cents; ignored once the period is closed. No cap, plan or tag: the open
+   * period holds back `max(0, storedCents − spentCents)`. The caller passes the
+   * MONTHLY item's category spend (`categorySpentCents`, its own category) and,
+   * for the WEEKLY item, the in-full cards' own charges (`ownCents`): the weekly
+   * hook reads no category spend and no weekly split.
    */
   spentCents: number;
   /** Its own period's in_full obligations (purchases − refunds), cents (≥ 0). */

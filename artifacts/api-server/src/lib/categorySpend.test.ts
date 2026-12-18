@@ -9,19 +9,14 @@ const row = (o: Partial<CategorySpendRow> & { spend: number }): CategorySpendRow
 });
 
 describe("hookCategoryIds: which categories a hook occurrence measures", () => {
-  it("weekly with a usable split: the split's categories, not the item's", () => {
-    expect([...hookCategoryIds({ cadence: "weekly", itemCategoryId: "own", splitCategoryIds: ["a", "b"] })].sort()).toEqual(["a", "b"]);
+  it("monthly item: its own category", () => {
+    expect([...hookCategoryIds({ cadence: "monthly", itemCategoryId: "own" })]).toEqual(["own"]);
   });
-  it("weekly with no split (null or empty) or an unusable one: the item's own category", () => {
-    expect([...hookCategoryIds({ cadence: "weekly", itemCategoryId: "own", splitCategoryIds: null })]).toEqual(["own"]);
-    expect([...hookCategoryIds({ cadence: "weekly", itemCategoryId: "own", splitCategoryIds: [] })]).toEqual(["own"]);
-    expect([...hookCategoryIds({ cadence: "weekly", itemCategoryId: "own" })]).toEqual(["own"]);
-  });
-  it("monthly item: its own category, a split never applies", () => {
-    expect([...hookCategoryIds({ cadence: "monthly", itemCategoryId: "own", splitCategoryIds: ["a"] })]).toEqual(["own"]);
-  });
-  it("no category and no split: nothing is measured", () => {
+  it("monthly with no category: nothing is measured", () => {
     expect(hookCategoryIds({ cadence: "monthly", itemCategoryId: null }).size).toBe(0);
+  });
+  it("weekly item: nothing is measured, the weekly split and its own category never enter", () => {
+    expect(hookCategoryIds({ cadence: "weekly", itemCategoryId: "own" }).size).toBe(0);
   });
 });
 

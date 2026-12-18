@@ -20,7 +20,6 @@ import { DIRECTION_EXPLANATION } from "./direction";
 import { rowsWithSignatures, type RetroactiveCandidates } from "./memory";
 import {
   DECISION_FLAG_COLUMNS,
-  DECISION_FLAG_KEYS,
   categoryBelongs,
   decisionFlagsOf,
   recordHandFiling,
@@ -466,7 +465,8 @@ export function flagsToRestore(
 ): Partial<DecisionRowFlags> {
   const out: Partial<DecisionRowFlags> = {};
   if (!d.flagsBefore || !d.flagsAfter) return out;
-  for (const k of DECISION_FLAG_KEYS) {
+  // Stage 9: an undo never writes a retired tag column, even when an old decision snapshot recorded one.
+  for (const k of ["isTransfer", "isTransferUserOverridden"] as const) {
     if (d.flagsBefore[k] !== d.flagsAfter[k] && current[k] === d.flagsAfter[k]) out[k] = d.flagsBefore[k];
   }
   return out;

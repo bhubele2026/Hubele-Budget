@@ -4,9 +4,11 @@
 // person had TAGGED it (Weekly / Monthly). The tag is retired: a charge belongs
 // to a hook when its CATEGORY is one of the hook's categories —
 //
-//   weekly item   the categories of its weekly split, when a usable split
-//                 exists for the period; otherwise the item's own category;
 //   monthly item  the item's own category.
+//   weekly item   NOTHING. The weekly hook reads no category spend and no weekly
+//                 split: its open week holds stored − the in-full cards' own
+//                 charges (the pre-Stage-9 no-plan path), so the split can never
+//                 move the forecast or a payoff.
 //
 // What counts as spending is what the app already counts everywhere else (the
 // movement classifier: transfers, card payments, debt payments, income and rows
@@ -71,17 +73,12 @@ export function categorySpentCents(rows: readonly CategorySpendRow[], categoryId
 }
 
 /**
- * The categories one hook occurrence's spending is measured in. `splitCategoryIds`
- * is the weekly split's categories when a USABLE split applies to the period
- * (null or empty: none); it only ever applies to the weekly hook.
+ * The categories one hook occurrence's spending is measured in. Only the MONTHLY
+ * hook measures category spend (its own item category); the weekly hook reads no
+ * category spend and no weekly split (its reserve is stored − the in-full cards'
+ * own charges), so `cadence: "weekly"` measures nothing.
  */
-export function hookCategoryIds(args: {
-  cadence: HookCadence;
-  itemCategoryId: string | null;
-  splitCategoryIds?: readonly string[] | null;
-}): Set<string> {
-  if (args.cadence === "weekly" && args.splitCategoryIds && args.splitCategoryIds.length > 0) {
-    return new Set(args.splitCategoryIds);
-  }
+export function hookCategoryIds(args: { cadence: HookCadence; itemCategoryId: string | null }): Set<string> {
+  if (args.cadence !== "monthly") return new Set();
   return args.itemCategoryId ? new Set([args.itemCategoryId]) : new Set();
 }

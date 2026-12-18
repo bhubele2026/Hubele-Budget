@@ -916,7 +916,8 @@ export async function undoCorrection(householdId: string, userId: string, applic
       if (!r.filed) continue;
       await tx
         .update(transactionsTable)
-        .set(stateOf(r.before))
+        // Stage 9: put back the category, lock and transfer flags; never a retired tag column.
+        .set((({ weeklyAllowance: _w, monthlyAllowance: _m, unplannedAllowance: _u, ...rest }) => rest)(stateOf(r.before)))
         .where(and(eq(transactionsTable.id, r.txnId), eq(transactionsTable.householdId, householdId)));
     }
     if (createdIds.length > 0) {
