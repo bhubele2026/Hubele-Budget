@@ -505,10 +505,6 @@ export type S5Row = {
   desc: string;
   amount: string;
   category?: (typeof S5_CATEGORIES)[number];
-  weekly?: boolean;
-  monthly?: boolean;
-  unplanned?: boolean;
-  reimbursable?: boolean;
   transfer?: boolean;
   pending?: boolean;
   /** Filed by a person (`isTransferUserOverridden`, `categoryLockedByUser`). */
@@ -519,23 +515,23 @@ export type S5Row = {
 };
 
 export const S5_ROWS: readonly S5Row[] = [
-  { key: "wholeFoods", account: "plat", on: "2026-10-05", desc: "WHOLE FOODS #123", amount: "-60.00", category: "Groceries", weekly: true },
+  { key: "wholeFoods", account: "plat", on: "2026-10-05", desc: "WHOLE FOODS #123", amount: "-60.00", category: "Groceries" },
   { key: "shellPending", account: "plat", on: "2026-10-05", desc: "SHELL OIL 123", amount: "-40.00", category: "Gas", pending: true, byHand: true },
   { key: "shellPosted", account: "plat", on: "2026-10-06", desc: "SHELL OIL 123", amount: "-40.00" },
-  { key: "bestBuy", account: "plat", on: "2026-10-06", desc: "BEST BUY 88", amount: "-120.00", category: "Electronics", unplanned: true },
+  { key: "bestBuy", account: "plat", on: "2026-10-06", desc: "BEST BUY 88", amount: "-120.00", category: "Electronics" },
   { key: "fee", account: "plat", on: "2026-10-06", desc: "MEMBERSHIP FEE", amount: "-5.00", category: "Ignore" },
   { key: "notMine", account: "plat", on: "2026-10-06", desc: "AIRLINE TICKET", amount: "-300.00" },
-  { key: "target", account: "plat", on: "2026-10-07", desc: "TARGET 55", amount: "-30.00", category: "Home", reimbursable: true },
+  { key: "target", account: "plat", on: "2026-10-07", desc: "TARGET 55", amount: "-30.00", category: "Home" },
   // (hh-split) Unfiled, and Plaid says a loan payment: the week's one unconfirmed card row.
   { key: "affirm", account: "plat", on: "2026-10-07", desc: "AFFIRM INC", amount: "-25.00", pfc: "LOAN_PAYMENTS_OTHER_PAYMENT" },
-  { key: "costco", account: "plat", on: "2026-10-07", desc: "COSTCO WHSE", amount: "-80.00", weekly: true },
-  { key: "traderJoes", account: "plat", on: "2026-10-07", desc: "TRADER JOE S #712", amount: "-70.00", category: "Groceries", weekly: true, splits: [["Groceries", "-50.00"], ["Home", "-20.00"]] },
+  { key: "costco", account: "plat", on: "2026-10-07", desc: "COSTCO WHSE", amount: "-80.00" },
+  { key: "traderJoes", account: "plat", on: "2026-10-07", desc: "TRADER JOE S #712", amount: "-70.00", category: "Groceries", splits: [["Groceries", "-50.00"], ["Home", "-20.00"]] },
   { key: "wfRefund", account: "plat", on: "2026-10-08", desc: "WHOLE FOODS #123", amount: "15.00" },
   { key: "platPayment", account: "plat", on: "2026-10-08", desc: "ONLINE PAYMENT - THANK YOU", amount: "200.00", pfc: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" },
   { key: "adjustment", account: "plat", on: "2026-10-08", desc: "BALANCE ADJUSTMENT", amount: "10.00", transfer: true },
   { key: "delta", account: "gold", on: "2026-10-05", desc: "DELTA AIR 006", amount: "-250.00", category: "Travel" },
   { key: "goldPayment", account: "gold", on: "2026-10-07", desc: "AMEX EPAYMENT ACH PMT", amount: "100.00" },
-  { key: "amazon", account: "blue", on: "2026-10-02", desc: "AMAZON MKTPL", amount: "-45.00", category: "Home", monthly: true },
+  { key: "amazon", account: "blue", on: "2026-10-02", desc: "AMAZON MKTPL", amount: "-45.00", category: "Home" },
   { key: "chasePayment", account: "chase", on: "2026-10-08", desc: "AMERICAN EXPRESS ACH PMT", amount: "-200.00", pfc: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" },
 ];
 
@@ -543,7 +539,6 @@ export const S5_ROWS: readonly S5Row[] = [
 export const S5_EXPECTED = {
   plat: {
     purchases: "425.00/7",
-    reimbursable: "30.00/1",
     refunds: "15.00/1",
     payments: "200.00/1",
     otherCredits: "10.00/1",
@@ -551,13 +546,7 @@ export const S5_EXPECTED = {
     notMine: "300.00/1",
     weekCharges: 410,
     owed: "842.10",
-    household: { weeklyPlan: "560.00", weeklyKnown: "535.00", weeklyUnresolved: "25.00", monthlyPlan: "0.00", monthlyKnown: "0.00", monthlyUnresolved: "0.00", unfiled: "350.00" },
     plan: "weekly_hook 450.00 2026-10-10 stored_amount",
-    attention: {
-      unplanned: ["Best Buy 88 120.00 Electronics unplanned"],
-      unfiled: ["Shell Oil 123 40.00 Gas unfiled", "Affirm Inc 25.00 — unfiled uncategorized"],
-      uncategorized: ["Costco 80.00 — weekly uncategorized"],
-    },
   },
   gold: {
     purchases: "250.00/1",
@@ -572,8 +561,6 @@ export const S5_EXPECTED = {
     refunds: "15.00/1",
     payments: "300.00/2",
     owed: "2076.66",
-    household: { weeklyPlan: "810.00", weeklyKnown: "785.00", weeklyUnresolved: "25.00", monthlyPlan: "0.00", monthlyKnown: "0.00", monthlyUnresolved: "0.00", unfiled: "600.00" },
-    unfiled: "315.00/3",
   },
   spendingFactsWeek: 960,
   combinedWeekCharges: 410,

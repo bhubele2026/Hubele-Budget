@@ -26,14 +26,15 @@ to get the household out of debt; correctness and trust beat everything.
 - After any change that could affect displayed numbers, **confirm no financial
   totals changed.**
 - **The north star is being out of debt.** Judge features by payoff impact.
-  On landing-facing surfaces **% paid leads**; the amount left may follow as a
-  **smaller, secondary line**, and its **scope is always named** ("$X left
-  across <the debts it covers>"). The amount comes from the debts endpoint
-  through the one shared total (`remainingDebtTotal` / `remainingDebtScope`
-  in `lib/debtBalance.ts`, the same call the Avalanche and Reports Debt pages
-  make, parity-tested), never from the spine: the spine is still tested to
-  refuse to carry a balance at all (see §3, spine law). (Owner's decision,
-  2026-10-09; it replaces "% paid, never the amount owed".)
+  The Overview shows what is owed (the amount, with its scope named: "$X owed
+  across <the debts it covers>") next to the share paid off, as in the
+  owner's Overview mockup. The amounts come from the debts endpoint through
+  the one shared total (`remainingDebtTotal` / `remainingDebtScope` in
+  `lib/debtBalance.ts`, the same call the Debt page makes, parity-tested),
+  never from the spine: the spine is still tested to refuse to carry a
+  balance at all (see §3, spine law). (Owner's decision, Stage 12: it replaces
+  "% paid leads, the amount left a smaller line", which replaced "% paid,
+  never the amount owed".)
 
 ## 2. Data fetching & performance (hard rules)
 
@@ -43,7 +44,7 @@ to get the household out of debt; correctness and trust beat everything.
   not raw rows. **The `limit=5000` pattern is banned.**
 - **Filter in SQL, not in the browser.** If a page keeps only some of what it
   asked for, it asked wrong — `/api/transactions` takes `uncategorized`,
-  `source`, `categoryId`, `excludeTransfers`, `reimbursable`, `search` and an
+  `source`, `categoryId`, `excludeTransfers`, `search` and an
   amount range. The Reports → Spending popover pulled a whole window to keep
   the uncategorized rows out of it; it now asks for those rows.
 - **A capped pull discloses its cap.** The server answers newest-first and cuts
@@ -87,7 +88,7 @@ to get the household out of debt; correctness and trust beat everything.
 
 - **`artifacts/h2budget` IS the app, the only one.** It holds the mature
   product (forecast, review and reconciliation, Chase and Amex views, reports,
-  budget, allowances, bills, debts, mapping rules, settings), modernized in
+  budget, bills, debts, mapping rules, settings), modernized in
   place: new design system, real dashboard, expanded forecast, account
   identity, and the automation screens folded in. It is built with
   `BASE_PATH=/` and served at `/` (`artifacts/api-server/src/webMounts.ts`);
@@ -302,6 +303,26 @@ in the DARK block at the foot of `index.css`. So:
   brown and sideways scroll on every page in dark, and proves the rule, the
   no-flash boot and the switch). Emails stay light.
 
+### ⭐ Stage 12 — three rules and the shared pieces
+
+- **A charge has a category and nothing else.** No Weekly, Monthly,
+  Unplanned or Reimbursable tag, no who-owes-it, no weekly bucket. A row is
+  done when its category is confirmed (`reviewed`; the server also sets
+  `worked`). The old columns stay in the database but nothing reads, writes,
+  filters by, totals by or sends them: `lib/retiredTags.ts` drops them from a
+  request body (accepted, never a 400) and from every response row.
+- **Budget is monthly.** Weekly amounts are sized to the month by days
+  (`amount × days ÷ 7`). There is no weekly plan, monthly allowance,
+  unplanned cap, personal allowance or "ways back"; the tables stay, unread.
+- **Payoff order is highest interest first, always.**
+- **Shared pieces — use them, do not copy them:** `src/ui.tsx` (the design
+  kit), `useReviewInboxCount` (the one "Needs you" count),
+  `lib/envelopeOver.ts` (over / left for an envelope), `lib/bankMatches.ts`
+  (a bank row's matches), and the Debt card and hooks under `pages/debt/`.
+- **Entry cap:** `node scripts/check-entry-graph.mjs` (after a build) fails
+  the build when the open path is over its cap, 622 KB; the script holds the
+  number, this file only repeats it.
+
 ### ⭐ The spine — one snapshot, many surfaces
 
 `GET /api/spine` computes the shared household snapshot server-side in one pass
@@ -315,8 +336,7 @@ by **the same function the owning page's endpoint calls** — never reimplemente
 - **The parity contract is tested, not hoped for.**
   `api-server/src/__tests__/spineParity.integration.test.ts` asserts each spine
   field equals its owning endpoint **to the cent**, and asserts the spine never
-  carries a debt balance or amount owed (the landing leads with % paid, and its
-  secondary "$X left across …" line reads the debts endpoint through the shared
+  carries a debt balance or amount owed (the Overview's owed amounts read the debts endpoint through the shared
   total; account panels show balances from the account endpoints). If you add a spine field,
   add its parity assertion in the same PR.
 - Mutations invalidate the spine centrally through the `mutationCache` in

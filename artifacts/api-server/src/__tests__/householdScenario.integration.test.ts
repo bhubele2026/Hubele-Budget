@@ -11,8 +11,7 @@
 //
 // Asserted now: cash today, spent this week, review count — the three columns
 // the app computes today — and (PR-B1, PR-B2) the money position's columns from
-// GET /money/position at every step: remaining, unplanned and needs
-// classification this week, lowest before payday, available until payday and
+// GET /money/position at every step: lowest before payday, available until payday and
 // safe to spend now; and (PR-B2) the expected balance on Fri 10/16 from
 // GET /forecast/cash-signal, now that the funding bills are hooks. A
 // column the app still gets wrong at a step is marked pending with the PR that
@@ -21,6 +20,7 @@
 // that PR's definition of done. Never loosen an expectation to go green — if a
 // rule legitimately changes, the document and the fixture change with it.
 
+import positionRoute from "./_fixtures/positionRoute";
 import {
   describe,
   it,
@@ -58,7 +58,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   forecastResolutionsTable,
   forecastSettingsTable,
@@ -72,17 +71,14 @@ import { classifyRefund, onCardAccount } from "@workspace/avalanche-core";
 import { loadCardAccountIds } from "../lib/cardAccounts";
 import spineRouter from "../routes/spine";
 import forecastRouter from "../routes/forecast";
-import moneyRouter from "../routes/money";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import {
   ACCOUNTS,
   CONTRACT_COLUMNS,
   EXPECTED,
-  MONTHLY_CAP,
   POSITION_COLUMNS,
   SNAPSHOT,
-  WEEKLY_CAP,
   type StepId,
 } from "./_fixtures/householdScenario";
 
@@ -94,7 +90,7 @@ app.use((req: { log?: unknown }, _res, next) => {
 });
 app.use(spineRouter);
 app.use(forecastRouter);
-app.use(moneyRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;
@@ -103,7 +99,6 @@ type Spine = {
   bank: { balance: string; asOfDate: string | null };
   spentWeek: number;
   reviewCount: number;
-  position: { safeToSpendNow: string | null; remainingWeek: string | null; availableUntilPayday: string | null };
 };
 
 type CashSignalRead = {
@@ -112,9 +107,6 @@ type CashSignalRead = {
 };
 
 type Position = {
-  remainingWeek: string | null;
-  unplannedWeek: string;
-  needsClassificationWeek: string;
   safeToSpendNow: string | null;
   availableUntilPayday: string | null;
   lowestUntilPayday: string | null;
@@ -158,7 +150,6 @@ async function cleanup(): Promise<void> {
   await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, TEST_USER));
   await db.delete(settingsTable).where(eq(settingsTable.userId, TEST_USER));
   if (TEST_HOUSEHOLD_ID) {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, TEST_HOUSEHOLD_ID));
   }
 }
 
@@ -179,8 +170,6 @@ async function addTxn(row: {
   pending?: boolean;
   forecastFlag?: boolean;
   isTransfer?: boolean;
-  weeklyAllowance?: boolean;
-  unplannedAllowance?: boolean;
   isTransferUserOverridden?: boolean;
 }): Promise<void> {
   const [t] = await db
@@ -197,8 +186,6 @@ async function addTxn(row: {
       pending: row.pending ?? false,
       forecastFlag: row.forecastFlag ?? false,
       isTransfer: row.isTransfer ?? false,
-      weeklyAllowance: row.weeklyAllowance ?? false,
-      unplannedAllowance: row.unplannedAllowance ?? false,
       isTransferUserOverridden: row.isTransferUserOverridden ?? false,
       createdAt: createdAtStartOfHouseholdDay(row.occurredOn),
     })
@@ -239,10 +226,6 @@ async function expectToday(id: StepId): Promise<void> {
   expect(sig.daily.find((d) => d.date === "2026-10-16")?.balance, `${id} expected Fri 10/16`).toBe(e.expectedFri1016);
   // (Stage 9) The stored amount is no longer ignored (no plan, no cap): nothing is said to be.
   expect(sig.hookAmountIgnored, `${id} hooks`).toBeUndefined();
-  // The spine's headline is the same call.
-  expect(spine.position.safeToSpendNow, `${id} spine safe to spend`).toBe(pos.safeToSpendNow);
-  expect(spine.position.remainingWeek, `${id} spine remaining`).toBe(pos.remainingWeek);
-  expect(spine.position.availableUntilPayday, `${id} spine available`).toBe(pos.availableUntilPayday);
 }
 
 beforeAll(async () => {
@@ -349,24 +332,6 @@ beforeAll(async () => {
     plan[key] = p!.id;
   }
 
-  // ── (PR-B1) The weekly cap the Weekly Spend bill funds: the household pool's plan.
-  await db.insert(allowancePlansTable).values({
-    householdId: TEST_HOUSEHOLD_ID,
-    memberUserId: null,
-    period: "weekly",
-    amount: WEEKLY_CAP.amount,
-    effectiveFrom: WEEKLY_CAP.effectiveFrom,
-    source: "owner",
-  });
-  // ── (PR-B2, decision 7) The monthly allowance the Monthly Spend hook pays out.
-  await db.insert(allowancePlansTable).values({
-    householdId: TEST_HOUSEHOLD_ID,
-    memberUserId: null,
-    period: "monthly",
-    amount: MONTHLY_CAP.amount,
-    effectiveFrom: MONTHLY_CAP.effectiveFrom,
-    source: "owner",
-  });
   // ── (PR-B2, decision 7) The everyday hooks, as 0042_everyday_hooks.sql writes
   // them for a household with "Weekly Spend" and "Monthly Spend" bills.
   await db.insert(settingsTable).values({
@@ -389,7 +354,6 @@ beforeAll(async () => {
     category: "groceries",
     accountId: ACCOUNTS.amexPlatinum.accountId,
     source: "plaid:amex",
-    weeklyAllowance: true,
   });
 
   server = createServer(app);
@@ -420,7 +384,6 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       category: "groceries",
       accountId: ACCOUNTS.amexPlatinum.accountId,
       source: "plaid:amex",
-      weeklyAllowance: true,
     });
     await addTxn({
       key: "amexGas",
@@ -430,7 +393,6 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       category: "gas",
       accountId: ACCOUNTS.amexPlatinum.accountId,
       source: "plaid:amex",
-      weeklyAllowance: true,
     });
     await expectToday("S2");
   });
@@ -445,7 +407,6 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       category: "home",
       accountId: ACCOUNTS.amexPlatinum.accountId,
       source: "plaid:amex",
-      unplannedAllowance: true,
     });
     // A user-flagged transfer: Plaid sync keeps its forecast flag off.
     await addTxn({
@@ -493,7 +454,6 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
       source: "plaid:chase",
       pending: true,
       forecastFlag: true,
-      weeklyAllowance: true,
     });
     await expectToday("S4");
   });
@@ -600,7 +560,7 @@ describe("household scenario — Sun 10/4 to Sat 10/10, 2026", () => {
     // (S6) On any issuer's credit card too, not only an Amex source.
     const cards = await loadCardAccountIds(TEST_HOUSEHOLD_ID);
     expect(
-      rows.filter((r) => classifyRefund(r, ctx, { reimbursableIsSpend: true, isCardAccount: onCardAccount(r, cards) })).map((r) => r.description),
+      rows.filter((r) => classifyRefund(r, ctx, { isCardAccount: onCardAccount(r, cards) })).map((r) => r.description),
     ).toEqual([]);
   });
 

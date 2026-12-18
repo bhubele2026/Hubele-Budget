@@ -18,7 +18,7 @@
  * with a fixed export list, so a new constant there would throw in them.
  */
 export const LEDGER_GRID =
-  "@6xl:grid-cols-[1.75rem_minmax(0,1fr)_8.5rem_12rem_6.75rem_7rem_5rem]";
+  "@6xl:grid-cols-[1.75rem_minmax(0,1fr)_8.5rem_12rem_7rem_5rem]";
 
 /**
  * The Chase ledger: the same columns with room for its row actions (date,
@@ -33,7 +33,7 @@ export const LEDGER_GRID =
  * one 40 px line unless the name is long — then the chip takes a second line.
  */
 export const LEDGER_GRID_WIDE_ACTIONS =
-  "@6xl:grid-cols-[1.75rem_minmax(0,1fr)_8.5rem_12rem_6.75rem_7rem_16rem]";
+  "@6xl:grid-cols-[1.75rem_minmax(0,1fr)_8.5rem_12rem_7rem_16rem]";
 
 /**
  * (P1) THE AMEX LEDGER, TWO WAYS. Review (the default) says each row's

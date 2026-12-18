@@ -6,7 +6,7 @@
 //      row filed to an expense line, the WHOLE calendar month, every account;
 //      only transfers are skipped (`aggregateBudgetMonth`). Card payments a
 //      seed rule filed to Misc / Buffer, debt payments in a debt line,
-//      reimbursables and bank noise all count; refunds do not net; a row with
+//      and bank noise all count; refunds do not net; a row with
 //      no line (no category, the system Uncategorized) counts nowhere.
 //   B  Household spending to date (the spine's `spentMonth`,
 //      `buildSpendingFacts(monthStart, today).householdSpend`): every purchase
@@ -17,7 +17,7 @@
 //
 // The identity, to the cent:
 //   A − B = futureDated + cardPayments + debtPayments + excludedNames
-//         + reimbursable + bankNoise + splitsOutsideLines
+//         + bankNoise + splitsOutsideLines
 //         − uncategorized − parkedUncategorized + refundsNetted + unexplained
 // where (all whole cents, each row in exactly one term):
 //   futureDated          A's rows dated after today (B's window ends today).
@@ -25,7 +25,6 @@
 //   debtPayments         A's rows that pay a debt (rule 2 debt tag, rule 4 debt line).
 //   excludedNames        A's rows in a category the rule excludes by name
 //                        (Transfer, Ignore, Reimbursement, …; rule 5).
-//   reimbursable         A's rows flagged reimbursable (rule 7).
 //   bankNoise            A's rows with a bank-noise description (rule 9b).
 //   splitsOutsideLines   SIGNED: a split row's parts counted by A less what B
 //                        counts of the same row — normally ≤ 0, the parts of a
@@ -68,7 +67,6 @@ export type ReconcileTerm =
   | "cardPayments"
   | "debtPayments"
   | "excludedNames"
-  | "reimbursable"
   | "bankNoise"
   | "splitsOutsideLines"
   | "uncategorized"
@@ -107,7 +105,6 @@ export function reconcileMonthSpend(
     cardPayments: 0,
     debtPayments: 0,
     excludedNames: 0,
-    reimbursable: 0,
     bankNoise: 0,
     splitsOutsideLines: 0,
     uncategorized: 0,
@@ -168,9 +165,6 @@ export function reconcileMonthSpend(
       case "excluded_category":
         terms.excludedNames += inLines;
         break;
-      case "reimbursable":
-        terms.reimbursable += inLines;
-        break;
       case "bank_noise":
         terms.bankNoise += inLines;
         break;
@@ -215,7 +209,7 @@ export function reconcileMonthSpend(
 /** The identity's right-hand side without `unexplained` (whole cents): signs as in the header. */
 export function explainedByTerms(t: Record<ReconcileTerm, number>): number {
   return (
-    t.futureDated + t.cardPayments + t.debtPayments + t.excludedNames + t.reimbursable + t.bankNoise +
+    t.futureDated + t.cardPayments + t.debtPayments + t.excludedNames + t.bankNoise +
     t.splitsOutsideLines - t.uncategorized - t.parkedUncategorized + t.refundsNetted
   );
 }

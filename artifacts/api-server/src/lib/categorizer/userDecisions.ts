@@ -18,31 +18,24 @@ export interface UserChange {
   transactionId: string;
   previousCategoryId: string | null;
   categoryId: string | null;
-  /** (Q2) The row's five flags before and after the write, so an undo can put back what it moved. */
+  /** (Q2) The row's two flags before and after the write, so an undo can put back what it moved. */
   flagsBefore?: DecisionRowFlags | null;
   flagsAfter?: DecisionRowFlags | null;
 }
 
-/** (Q2; Stage 9: two) The row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
+/** (Q2; Stage 12: two) The row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
 export const DECISION_FLAG_COLUMNS = {
   isTransfer: transactionsTable.isTransfer,
   isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-  // Stage 9: read back as stored for responses only; no write sets them.
-  weeklyAllowance: transactionsTable.weeklyAllowance,
-  monthlyAllowance: transactionsTable.monthlyAllowance,
-  unplannedAllowance: transactionsTable.unplannedAllowance,
 } as const;
 
 export const DECISION_FLAG_KEYS = Object.keys(DECISION_FLAG_COLUMNS) as Array<keyof DecisionRowFlags>;
 
-/** (Q2) A row's five flags, read off any object that carries them. */
+/** (Q2) A row's two flags, read off any object that carries them. */
 export function decisionFlagsOf(row: DecisionRowFlags): DecisionRowFlags {
   return {
     isTransfer: row.isTransfer === true,
     isTransferUserOverridden: row.isTransferUserOverridden === true,
-    weeklyAllowance: row.weeklyAllowance === true,
-    monthlyAllowance: row.monthlyAllowance === true,
-    unplannedAllowance: row.unplannedAllowance === true,
   };
 }
 
@@ -207,7 +200,7 @@ export async function recordHandFiling(
     previousCategoryId: string | null;
     categoryId: string | null;
     answering?: { decisionId: string; resolution: "accepted" | "corrected" };
-    /** (Q2) The row's five flags before and after the write (undo restores what moved). */
+    /** (Q2) The row's two flags before and after the write (undo restores what moved). */
     flagsBefore?: DecisionRowFlags | null;
     flagsAfter?: DecisionRowFlags | null;
   },

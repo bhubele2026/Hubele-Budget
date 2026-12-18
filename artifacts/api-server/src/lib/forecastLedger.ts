@@ -54,7 +54,6 @@ import {
   type HookMatchedRow,
   type HookOccurrence,
   type HookPayoff,
-  type PlanOverride,
 } from "./everydayHooks";
 import { inFullDebtIdsFor } from "./cardPayoffMode";
 import { patchRows, type CorrectionOverlay } from "./correctionOverlay";
@@ -403,13 +402,12 @@ async function avalancheOnCurveFor(
   ownerUserId: string,
   avaSettingsRow: (typeof avalancheSettingsTable.$inferSelect) | undefined,
   manualExtra: number,
-  opts: { base: boolean; planOverride: PlanOverride | null; correctionOverlay: CorrectionOverlay | null },
+  opts: { base: boolean; correctionOverlay: CorrectionOverlay | null },
 ): Promise<{ onCurve: AvalancheOnCurve; plan: WeeklyAvalanchePlan | null }> {
   if (opts.base) return { onCurve: { kind: "none" }, plan: null };
   if (avaSettingsRow?.extraCadence !== "weekly") return { onCurve: { kind: "monthly", manualExtra }, plan: null };
   const { loadWeeklyAvalanchePlan, minimumsStopAfterOf } = await import("./avalancheWeeklyPlan");
   const plan = await loadWeeklyAvalanchePlan(householdId, ownerUserId, {
-    planOverride: opts.planOverride,
     correctionOverlay: opts.correctionOverlay,
   });
   if (!plan) return { onCurve: { kind: "monthly", manualExtra }, plan: null };
@@ -529,12 +527,6 @@ async function buildForecastLedgerUntimed(
   opts: {
     horizonDays?: number;
     fromDate?: string;
-    /**
-     * (F1) A dry run's plan (`POST /allowance-plans?dryRun=1`): the hooks read it
-     * as if it were written. Never shared (`computeCashSignalDetailed` builds a
-     * ledger with one on its own); nothing is written.
-     */
-    planOverride?: PlanOverride | null;
     /**
      * ⭐ (Q1, the Q2 follow-up) A proposed fix's dry run
      * (`POST /review/proposals/:key/apply?dryRun=1`): the ledger is built as if
@@ -748,7 +740,6 @@ async function buildForecastLedgerUntimed(
   const manualExtra = Number(avaSettingsRow?.manualExtra ?? 0) || 0;
   const avalanche = await avalancheOnCurveFor(householdId, ownerUserId, avaSettingsRow, manualExtra, {
     base: opts.avalancheBase === true,
-    planOverride: opts.planOverride ?? null,
     correctionOverlay: overlay,
   });
   const debtPlanEvents = (from: Date, until: Date): CashEvent[] =>
@@ -1691,7 +1682,6 @@ async function buildForecastLedgerUntimed(
     partialKeys: hookPartialKeys,
     checkingPayments: hookPaymentRows,
     checkingOutflows: hookCheckingOutflows,
-    planOverride: opts.planOverride ?? null,
     cards: hookCards,
     creditPairs,
     matchedRows: hookMatchedRows,

@@ -14,7 +14,7 @@
 
 import { effectiveDebtBalance } from "./index";
 import { goalProgress, reservesHeldCents, type GoalMathRow } from "./goals";
-import { allowanceTotals } from "./householdMoney";
+import { spendNetCents } from "./householdMoney";
 
 export const METRICS_VERSION = 1;
 
@@ -129,7 +129,7 @@ function dayNumber(iso: string): number {
  * filed, (B6) refunds netted per account by the same `allowanceTotals`. In cents.
  */
 export function discretionaryCents(rows: readonly MetricsSpendRow[]): number {
-  return allowanceTotals(rows).discretionaryCents;
+  return spendNetCents(rows);
 }
 
 /** The longest any Plaid item has gone without a good sync, in whole days; null with none to judge. */

@@ -320,7 +320,6 @@ export async function directionConflictsOf(
       description: transactionsTable.description,
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
-      reimbursable: transactionsTable.reimbursable,
       pfcDetailed: transactionsTable.pfcDetailed,
       plaidAccountId: transactionsTable.plaidAccountId,
     })

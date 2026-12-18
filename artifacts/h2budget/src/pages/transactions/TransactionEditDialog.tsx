@@ -135,10 +135,8 @@ export function TransactionEditDialog({
               </div>
               {(() => {
                 // (#607) When the picked category is the system-managed
-                // Transfer row, hide Weekly/Monthly/Unplanned/Transfer
-                // toggles — the server flips isTransfer=true and clears
-                // all three allowance flags on save, so showing them
-                // would be misleading. The Transfer toggle is also
+                // Transfer row, hide the Transfer
+                // toggle — the server flips isTransfer=true on save. The Transfer toggle is also
                 // implied true in that case and would just be a no-op.
                 const watchedCategoryId = form.watch("categoryId");
                 const transferCat = (categories ?? []).find(
@@ -148,23 +146,8 @@ export function TransactionEditDialog({
                   !!transferCat && watchedCategoryId === transferCat.id;
                 return (
                   <div className="grid grid-cols-2 gap-4">
-                    <FormField control={form.control} name="reimbursable" render={({ field }) => (
-                      <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Reimbursable</FormLabel></FormItem>
-                    )} />
-                    <FormField control={form.control} name="reimbursed" render={({ field }) => (
-                      <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Reimbursed</FormLabel></FormItem>
-                    )} />
                     {!isPickedTransfer && (
                       <>
-                        <FormField control={form.control} name="weeklyAllowance" render={({ field }) => (
-                          <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Weekly Allow</FormLabel></FormItem>
-                        )} />
-                        <FormField control={form.control} name="monthlyAllowance" render={({ field }) => (
-                          <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Monthly Allow</FormLabel></FormItem>
-                        )} />
-                        <FormField control={form.control} name="unplannedAllowance" render={({ field }) => (
-                          <FormItem className="flex items-center gap-2 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Unplanned Allow</FormLabel></FormItem>
-                        )} />
                         <FormField control={form.control} name="isTransfer" render={({ field }) => (
                           <FormItem className="flex items-center gap-2 space-y-0">
                             <FormControl>
@@ -233,7 +216,7 @@ export function TransactionEditDialog({
                     type="button"
                     variant="outline"
                     size="sm"
-                    title="Divide this charge between budget categories (not the allowance-bucket split)"
+                    title="Divide this charge between budget categories"
                     data-testid="button-split-by-category"
                     onClick={() => {
                       setIsDialogOpen(false);

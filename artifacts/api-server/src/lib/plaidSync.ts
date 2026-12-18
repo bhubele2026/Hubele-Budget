@@ -1708,7 +1708,7 @@ export async function syncPlaidItem(
                 pfcPrimary: pfc?.primary ?? null,
                 pfcDetailed: pfc?.detailed ?? null,
                 // Deliberately NOT written → preserved: categoryId,
-                // weekly/monthly/unplannedAllowance, isTransfer + all
+                // isTransfer + all
                 // *UserOverridden flags, debtId, forecastFlag, reviewed.
               })
               .where(eq(transactionsTable.id, pendingMatch.id));

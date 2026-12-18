@@ -14,8 +14,6 @@ export interface SpendingReconciliationTerms {
     debtPayments: string;
     /** Budget rows in a category excluded by name (Transfer, Ignore, Reimbursement…) */
     excludedNames: string;
-    /** Budget rows flagged reimbursable */
-    reimbursable: string;
     /** Budget rows with a bank-noise description (ACH PMT, WEB ID…) */
     bankNoise: string;
     /** Signed: split parts the Budget counts less what spending counts of the same rows; normally ≤ 0 */

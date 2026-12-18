@@ -26,8 +26,6 @@ export type {
   Settings,
   SettingsInput,
   SettingsPreferences,
-  WeeklyBucketLabels,
   Transaction,
   TransactionInput,
-  TransactionWeeklyBucket,
 } from "./generated/types";

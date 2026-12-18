@@ -11,10 +11,7 @@ import {
   weekStartFor,
   weekEndFor,
   fmtISO,
-  weekForecastAmountOf,
 } from "../lib/cashSignal";
-import { buildMoneyPosition } from "../lib/moneyPosition";
-import { readMonthAllowance } from "../lib/periodBreakdown";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { findSupersededPendingForRange } from "../lib/supersededPending";
 import { buildBillsSummary, pickNextBill, todayDate } from "../lib/billsSummary";
@@ -64,24 +61,11 @@ const router: IRouter = Router();
  *                                   (V5; also GET /debt-plan .confirmedMtd / .newChargesMtd)
  *                                   — amounts PAID and CHARGED, never a balance
  *   reviewCount                   → computeReviewCount()  [lib/reviewCount]
- *   position.*                    → buildMoneyPosition()  [lib/moneyPosition]
- *                                   (also GET /money/position), handed THIS
- *                                   request's own cash-signal, freshness and
- *                                   pending-pair reads so one request builds
- *                                   one ledger. (Q1) .knownWeek / .unresolvedWeek /
- *                                   .provisional / .remainingWeekKnown = GET
- *                                   /money/period-breakdown?period=week (current)
- *                                   .known / .unresolved.amount / .provisional / .remaining
  *   bankConfidence.*              → readBankConfidence()  [lib/bankConfidence]
  *                                   (Q1; .check = GET /banking/review .balanceCheck and
  *                                   .pendingCount = its .cashFlow.pendingCount for the
  *                                   forecast account; .bankBalance / .bankAsOf =
  *                                   bank.snapshot; .h2Balance = bank.balance)
- *   monthAllowance.*            → readMonthAllowance()  [lib/periodBreakdown]
- *                                   (S3; also GET /money/period-breakdown?period=month
- *                                   .plan.amount / .actual, and S6 .remaining / .over
- *                                   via allowancePeriodFigures), handed this
- *                                   request's own cash-signal read
  *
  * `spine.integration.test.ts` asserts every one of those equals what the owning
  * endpoint returns, to the cent. If a future change makes two tiles disagree,
@@ -158,7 +142,7 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
   // fields below quote.
   const cashPromise = timed("sp.cash", computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: 90 }));
   const freshnessPromise = timed("sp.freshness", computeBankFreshness(householdId, ownerUserId));
-  const [cash, monthFacts, weekFacts, billsSummary, debtRows, reviewCount, freshness, position, monthAllowance, bankConfidence] =
+  const [cash, monthFacts, weekFacts, billsSummary, debtRows, reviewCount, freshness, bankConfidence] =
     await Promise.all([
       cashPromise,
       timed("sp.spentMonth", supersedePromise.then((supersede) =>
@@ -171,12 +155,6 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
       timed("sp.debts", Promise.resolve(db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)))),
       timed("sp.reviewCount", computeReviewCount(householdId, ownerUserId)),
       freshnessPromise,
-      timed("sp.position", buildMoneyPosition(householdId, ownerUserId, {
-        cash: cashPromise,
-        freshness: freshnessPromise,
-        supersede: supersedePromise,
-      })),
-      timed("sp.allowance", readMonthAllowance(householdId, ownerUserId, { cash: cashPromise })),
       // (Q1) Can the balance be trusted: the check, the pending rows, the bank's
       // own figure beside H2's — on THIS request's signal and freshness.
       timed("sp.confidence", readBankConfidence(householdId, ownerUserId, { cash: cashPromise, freshness: freshnessPromise })),
@@ -232,7 +210,7 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
     },
     // (PR7) Household spending: every purchase on any account, categorized or
     // not, through the one spending rule (card payments, transfers, debt
-    // payments and reimbursable charges out).
+    // payments out).
     spentMonth: monthFacts.householdSpend.total,
     spentWeek: weekFacts.householdSpend.total,
     nextBill,
@@ -261,36 +239,6 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
     // ⭐ (SAVINGS) Money an active goal holds in checking, hidden from the curve; null when none. The bank figure
     // above stays the bank's own: spendable = bank − held, short = max(0, held − bank).
     savings: spineSavingsOf(cash.ledger.savings, signal),
-    // ⭐ (PR-B1) The money position's headline. Every field is the
-    // `GET /money/position` field of the same name (`horizonKind` is its
-    // `horizon.kind`). ⚠️ Never credit, a limit, a debt balance or an amount owed.
-    position: {
-      safeToSpendNow: position.safeToSpendNow,
-      remainingWeek: position.remainingWeek,
-      availableUntilPayday: position.availableUntilPayday,
-      paydayDate: position.paydayDate,
-      horizonKind: position.horizon.kind,
-      withinPlan: position.withinPlan,
-      confidence: position.confidence,
-      degraded: position.degraded,
-      // (V5) The household's own carry-over for this week, or null.
-      weekAdjustment: position.weekAdjustment,
-      // ⭐ (Q1) The week contract (avalanche-core `glossary.ts`): "Counts toward
-      // plan" (known), "Unconfirmed" (unresolved), whether the known comparison
-      // is provisional, and what is left of the cap against KNOWN purchases
-      // (null when no plan is set). The same call as GET /money/period-breakdown's
-      // current week (`evidenceSplitCents`); `remainingWeek` above stays cautious.
-      knownWeek: position.knownWeek,
-      unresolvedWeek: position.unresolvedWeek,
-      provisional: position.provisional,
-      remainingWeekKnown: position.remainingWeekKnown,
-      // ⭐ (PERF) What Home's "Spent this week" measures against, so the four numbers need nothing but this answer:
-      // the week's cap (GET /money/position .weekCap) and, with no plan, the forecast's own weekly amount
-      // (`weekForecastAmountOf` over THIS request's cash signal = GET /forecast/cash-signal?horizonDays=90
-      // .hookReserves). An allowance figure — never credit, a limit or a debt balance.
-      weekCap: position.weekCap,
-      weekForecastAmount: weekForecastAmountOf(signal.hookReserves),
-    },
     // ⭐ (Q1) Can the bank balance be trusted? `readBankConfidence`
     // (lib/bankConfidence.ts): when the bank last told us anything, the bank's
     // own figure beside H2's, the last Sync's check of the two (= GET
@@ -299,12 +247,6 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
     // "Matches bank" only from `check`, never from the review count. ⚠️ The
     // household's own cash, like `bank`: never a debt, a limit or credit.
     bankConfidence,
-    // ⭐ (S3) This month's monthly allowance: plan (null when not set — never
-    // "0.00"), what counts against it, and a status word; (S6) what is left and
-    // how far over, so no screen subtracts. The same read and helpers as GET
-    // /money/period-breakdown?period=month. ⚠️ Never a debt balance, credit or
-    // a limit.
-    monthAllowance,
   });
 });
 

@@ -23,7 +23,7 @@ export function LedgerColumns({
   actionsLabel = "",
   gridClass = LEDGER_GRID,
   cardLabel = "Card",
-  bucketsLabel = "Buckets",
+  bucketsLabel = null,
   dateLabel,
   balanceLabel,
   caps = false,

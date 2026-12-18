@@ -14,7 +14,7 @@ import {
 // income. One predicate, shared by the categorizer (decide.ts, the model stage)
 // and the web (lib/categoryDirection.ts). This file pins the rule, its
 // exclusions, and what must NOT change: card credits, checking refunds,
-// reimbursables, transfers and card payments.
+// transfers and card payments.
 
 const DINING = "cat-dining";
 const SHOPPING = "cat-shopping";
@@ -49,7 +49,6 @@ function tx(over: Partial<SpendTxn> = {}): SpendTxn {
     description: "BIGCO PAYROLL PPD ID 4455",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: "INCOME_WAGES",
     ...over,
   };
@@ -115,14 +114,6 @@ describe("categoryDirectionConflict — what must NOT change", () => {
   it("checking refunds: a credit whose description says REFUND nets its category", () => {
     expect(categoryDirectionConflict(tx({ description: "AMAZON.COM REFUND", pfcDetailed: null, amount: "19.99" }), SHOPPING, ctx, CHECKING)).toBeNull();
     expect(categoryDirectionConflict(tx({ description: "CAFE RFND", pfcDetailed: null, amount: "4.00" }), DINING, ctx, CHECKING)).toBeNull();
-  });
-
-  it("(Stage 9) the retired Reimbursable mark excuses nothing: direction is judged by category alone", () => {
-    expect(categoryDirectionConflict(tx({ reimbursable: true }), DINING, ctx, CHECKING)).toBe("inflow_into_expense");
-    expect(categoryDirectionConflict(cafe({ reimbursable: true }), PAYCHECK, ctx, CHECKING)).toBe("outflow_into_income");
-    // Same verdicts with the mark off: the mark changes nothing.
-    expect(categoryDirectionConflict(tx({ reimbursable: false }), DINING, ctx, CHECKING)).toBe("inflow_into_expense");
-    expect(categoryDirectionConflict(cafe({ reimbursable: false }), PAYCHECK, ctx, CHECKING)).toBe("outflow_into_income");
   });
 
   it("transfers: never a direction question", () => {

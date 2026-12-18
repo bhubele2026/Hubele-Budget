@@ -116,14 +116,8 @@ describe("mode 'today' IS buildSpendingFacts().householdSpend — seeded randomi
       { source: "amex", plaidAccountId: null, outflowSign: 1 },
       { source: "manual", plaidAccountId: null, outflowSign: -1 },
     ];
-    const filing = (flagged = bool(0.55)) => ({
+    const filing = () => ({
       categoryId: bool(0.25) ? null : pick(categoryIds),
-      weeklyAllowance: flagged && bool(0.6),
-      monthlyAllowance: flagged && bool(0.5),
-      unplannedAllowance: flagged && bool(0.4),
-      weeklyBucket: pick([null, "groceries", "dining"]),
-      reimbursable: bool(0.2),
-      reimbursed: bool(0.3),
       debtId: bool(0.07) ? debt!.id : null,
       isTransfer: bool(0.07),
       isTransferUserOverridden: bool(0.3),
@@ -132,12 +126,6 @@ describe("mode 'today' IS buildSpendingFacts().householdSpend — seeded randomi
     });
     const bare = {
       categoryId: null,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
-      weeklyBucket: null,
-      reimbursable: false,
-      reimbursed: false,
       debtId: null,
       isTransfer: false,
       isTransferUserOverridden: false,
@@ -264,21 +252,14 @@ describe("mode 'today' IS buildSpendingFacts().householdSpend — seeded randomi
       "debt_payment",
       "card_payment",
       "bill_matched",
-      "unplanned",
-      "allowance_monthly",
-      "allowance_weekly",
-      "reimbursable",
-      "needs_classification",
+      "spending",
       "excluded",
       // (B6) Card credits are refunds: the parity above nets them on both sides.
       "refund",
     ] as const) {
       expect(coverage.get(c) ?? 0, c).toBeGreaterThanOrEqual(2);
     }
-    const flagged = (r: MovementRow) => r.unplannedAllowance || r.monthlyAllowance || r.weeklyAllowance;
     expect(money.supersede.replacedIds.size).toBeGreaterThanOrEqual(10);
-    expect(rows.filter((r) => r.reimbursable && flagged(r)).length).toBeGreaterThanOrEqual(5);
-    expect(rows.filter((r) => r.reimbursable && money.matchedTxnIds.has(r.id)).length).toBeGreaterThanOrEqual(3);
     // Matches confirmed on a pending row, carried to the posted row.
     const carried = [...money.supersede.replacedBy].filter(
       ([postedId, pending]) => matchedIds.has(pending.id) && !matchedIds.has(postedId),
@@ -287,39 +268,6 @@ describe("mode 'today' IS buildSpendingFacts().householdSpend — seeded randomi
     for (const [postedId] of carried) expect(money.matchedTxnIds.has(postedId)).toBe(true);
     expect(spend.total).toBeGreaterThan(0);
     expect(classifierHouseholdSpend(rows, money, { mode: "forward" }).total).not.toBe(spend.total);
-  });
-});
-
-describe("review M1 (Stage 9: the Reimbursable tag is retired) — a reimbursable row counts like any other, match or flag", () => {
-  it("matched with no flag, flagged, and matched and flagged: $109 / 3 rows today, the same from the classifier", async () => {
-    const hh = await household("m1");
-    const base = { userId: hh.user, householdId: hh.householdId, source: "manual", reimbursable: true };
-    const [matched, flaggedRow, both] = await db
-      .insert(transactionsTable)
-      .values([
-        { ...base, occurredOn: "2026-06-10", description: "CLINIC VISIT", amount: "-50.00" },
-        { ...base, occurredOn: "2026-06-11", description: "URGENT CARE COPAY", amount: "-35.00", weeklyAllowance: true },
-        { ...base, occurredOn: "2026-06-12", description: "LAB WORK", amount: "-24.00", monthlyAllowance: true },
-      ])
-      .returning({ id: transactionsTable.id });
-    await db.insert(forecastResolutionsTable).values(
-      [matched!, both!].map((t, i) => ({
-        userId: hh.user,
-        householdId: hh.householdId,
-        recurringItemId: `rec-m1-${i}`,
-        occurrenceDate: "2026-06-10",
-        status: "matched",
-        matchedTxnId: t.id,
-      })),
-    );
-
-    const facts = await buildSpendingFacts(hh.householdId, "2026-06-01", "2026-06-30");
-    // 50 + 35 + 24: the mark takes nothing out of household spending.
-    expect(facts.householdSpend).toEqual({ total: 109, transactionCount: 3 });
-    const { spend, money } = await classifierSpendForRange(hh.householdId, "2026-06-01", "2026-06-30", { mode: "today" });
-    expect(money.matchedTxnIds.has(matched!.id)).toBe(true);
-    expect(money.matchedTxnIds.has(flaggedRow!.id)).toBe(false);
-    expect(spend).toEqual({ total: 109, transactionCount: 3 });
   });
 });
 
@@ -398,40 +346,6 @@ describe("mode 'forward' — decision 12: a confirmed bill match stops counting"
   });
 });
 
-// (Stage 9, category only) the PR-B2 rule (`reimbursable` outranks every flag, so it never
-// counts) is retired with the tag: the flagged and the plain reimbursable row are ordinary spend.
-describe("mode 'forward' — (Stage 9) a reimbursable row counts like any other, flagged or not", () => {
-  it("today and forward both count the flagged and the plain reimbursable row", async () => {
-    const hh = await household("d2");
-    await db.insert(transactionsTable).values([
-      {
-        userId: hh.user,
-        householdId: hh.householdId,
-        occurredOn: "2026-08-05",
-        description: "URGENT CARE COPAY",
-        amount: "-35.00",
-        reimbursable: true,
-        weeklyAllowance: true,
-      },
-      {
-        userId: hh.user,
-        householdId: hh.householdId,
-        occurredOn: "2026-08-06",
-        description: "PHARMACY PICKUP",
-        amount: "-22.00",
-        reimbursable: true,
-      },
-    ]);
-
-    const facts = await buildSpendingFacts(hh.householdId, "2026-08-01", "2026-08-31");
-    // 35 + 22
-    expect(facts.householdSpend.total).toBe(57);
-    const { rows, money, spend } = await classifierSpendForRange(hh.householdId, "2026-08-01", "2026-08-31");
-    expect(spend).toEqual(facts.householdSpend);
-    expect(classifierHouseholdSpend(rows, money, { mode: "forward" })).toEqual({ total: 57, transactionCount: 2 });
-  });
-});
-
 describe("classifierHouseholdSpend — what each coverage adds, and 'today' is the default (review L4)", () => {
   // One row per coverage, each a distinct power of two, so dropping any one
   // coverage from the sum (mutations S1-S4, S6) or flipping the default (S5)
@@ -453,31 +367,27 @@ describe("classifierHouseholdSpend — what each coverage adds, and 'today' is t
     description: "CORNER BISTRO",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: null,
     plaidAccountId: null,
-    unplannedAllowance: false,
-    monthlyAllowance: false,
-    weeklyAllowance: false,
     ...extra,
   });
   const rows = [
-    r("unplanned", 1, { unplannedAllowance: true }),
-    r("monthly", 2, { monthlyAllowance: true }),
-    r("weekly", 4, { weeklyAllowance: true }),
+    r("one", 1),
+    r("two", 2),
+    r("four", 4),
     r("none", 8),
     r("matched", 16),
-    r("reimbursable", 32, { reimbursable: true }),
+    r("thirtyTwo", 32),
     r("transfer", 64, { isTransfer: true }),
   ];
 
-  // (Stage 9) No tag is read: the flagged rows and the reimbursable one are unfiled spend like "none".
+  // No tag is read: every unfiled purchase is spend.
   it("mode 'today': every unfiled purchase (tagged or not) and the bill match count; a transfer does not", () => {
     // 1 + 2 + 4 + 8 + 16 (matched) + 32 (reimbursable) = 63 over 6 rows
     expect(classifierHouseholdSpend(rows, ctx, { mode: "today" })).toEqual({ total: 63, transactionCount: 6 });
   });
 
-  it("mode 'forward': the same, less the bill match (16); the reimbursable row now counts", () => {
+  it("mode 'forward': the same, less the bill match (16)", () => {
     expect(classifierHouseholdSpend(rows, ctx, { mode: "forward" })).toEqual({ total: 47, transactionCount: 5 });
   });
 

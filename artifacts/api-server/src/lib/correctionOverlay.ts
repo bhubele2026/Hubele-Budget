@@ -3,7 +3,7 @@
 // `POST /review/proposals/:key/apply?dryRun=1` shows the owner what a fix does
 // to his figures before he confirms it. Nothing is written and nothing is
 // rolled back: the loaders that read the rows and the confirmed matches take
-// this overlay (the `planOverride` pattern of the plan dialog) and read each
+// this overlay and read each
 // patched row with the fields the fix would write, the confirmed matches with
 // the resolutions it would add and without the ones it would delete. The fix
 // builds the overlay from the SAME plan it writes (`reviewCorrections.ts`), so

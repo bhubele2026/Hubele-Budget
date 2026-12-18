@@ -5,7 +5,6 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
-import type { TransactionInputWeeklyBucket } from "./transactionInputWeeklyBucket";
 export interface TransactionInput {
     occurredOn?: string;
     /** @nullable */
@@ -18,13 +17,6 @@ export interface TransactionInput {
     /** @nullable */
     categoryId?: string | null;
     forecastFlag?: boolean;
-    weeklyAllowance?: boolean;
-    /** @nullable */
-    weeklyBucket?: TransactionInputWeeklyBucket;
-    monthlyAllowance?: boolean;
-    unplannedAllowance?: boolean;
-    reimbursable?: boolean;
-    reimbursed?: boolean;
     reviewed?: boolean;
     isTransfer?: boolean;
     isExternalCardPayment?: boolean;
@@ -33,8 +25,6 @@ export interface TransactionInput {
     source?: string;
     /** @nullable */
     member?: string | null;
-    /** @nullable */
-    owedBy?: string | null;
     /** @nullable */
     debtId?: string | null;
     /**

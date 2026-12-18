@@ -7,11 +7,6 @@ export const formSchema = z.object({
   amount: z.string().min(1, "Amount is required"),
   kind: z.enum(["expense", "income"]).default("expense"),
   categoryId: z.string().nullable().optional(),
-  weeklyAllowance: z.boolean().default(false),
-  monthlyAllowance: z.boolean().default(false),
-  unplannedAllowance: z.boolean().default(false),
-  reimbursable: z.boolean().default(false),
-  reimbursed: z.boolean().default(false),
   // (#479) Edit-dialog toggle that mirrors the row-level "Transfer" pill.
   // Sent on PATCH only when the value differs from the row's existing
   // `isTransfer`, so opening the dialog on a non-transfer row and saving

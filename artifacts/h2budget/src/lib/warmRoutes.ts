@@ -69,9 +69,6 @@ export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
   } else if (href === "/amex") {
     lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
     warmCategories(qc);
-  } else if (href === "/spending/week" || href === "/spending/month") {
-    const view = href === "/spending/week" ? "week" : "month";
-    lazyWarm(async () => (await import("@/pages/spending/periodParams")).warmPeriod(qc, view));
   } else if (href === "/forecast/overview" || href === "/forecast" || href === "/review") {
     // Review renders the same ForecastPage in a different mode, reading the identical bundle.
     void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }) });

@@ -35,9 +35,6 @@ vi.mock("@workspace/api-client-react", () => {
   // Stable references — SettingsPage runs a useEffect on `settings` changes
   // that calls form.reset/setTrackers. A fresh object per render would loop.
   const SETTINGS = {
-    weeklyAllowanceAmount: "0",
-    monthlyAllowanceAmount: "0",
-    unplannedAllowanceAmount: "0",
     primaryAccount: "",
     preferences: { daysSinceTrackers: [] as unknown[] },
   };

@@ -222,9 +222,9 @@ describe("PUT /categorization/settings", () => {
 
   it("a classic PUT /settings does not drop the two switches", async () => {
     await call("PUT", "/categorization/settings", OWNER, { autoCategorize: false, modelAutoCategorize: true });
-    const res = await call("PUT", "/settings", OWNER, { preferences: { weeklyBucketLabels: { groceries: "Food" } } });
+    const res = await call("PUT", "/settings", OWNER, { preferences: { dismissedDetectedSubs: ["gym"] } });
     expect(res.status).toBe(200);
-    expect(await prefsOf(OWNER)).toMatchObject({ autoCategorize: false, modelAutoCategorize: true, weeklyBucketLabels: { groceries: "Food" } });
+    expect(await prefsOf(OWNER)).toMatchObject({ autoCategorize: false, modelAutoCategorize: true, dismissedDetectedSubs: ["gym"] });
   });
 });
 

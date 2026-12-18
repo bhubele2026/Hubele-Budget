@@ -61,7 +61,7 @@ describe("(F1) readCardPeriods = the card page, every week, every card", () => {
         compared += 1;
       }
       // The debt-linked Platinum (weekly): the summary's purchases − refunds over its week, floored.
-      const sum = await buildAmexSummary(rich.householdId, OWNER, { accountId: rich.accounts.platinum, from: s < TRACKING_START ? TRACKING_START : s, to: addDays(s, 6) > RICH_TODAY ? RICH_TODAY : addDays(s, 6), rowsPerGroup: 1 });
+      const sum = await buildAmexSummary(rich.householdId, OWNER, { accountId: rich.accounts.platinum, from: s < TRACKING_START ? TRACKING_START : s, to: addDays(s, 6) > RICH_TODAY ? RICH_TODAY : addDays(s, 6) });
       expect(weekly.get(rich.accounts.platinum), `${s} Platinum`).toBe(Math.max(0, cents(Number(sum.purchases.amount)) - cents(Number(sum.refunds.amount))));
       compared += 1;
     }

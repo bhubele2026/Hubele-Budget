@@ -4,7 +4,6 @@ import { detectBillIncrease } from "./billIncrease";
 import { detectCategoryAcceleration } from "./categoryAcceleration";
 import { detectDuplicateCharge } from "./duplicateCharge";
 import { detectGoalBehind } from "./goalBehind";
-import { detectLimitNear } from "./limitNear";
 import { detectShortfall } from "./shortfall";
 
 // Every detector the monitor runs. (PR-C) `goal_behind` joined with the goals
@@ -16,7 +15,6 @@ export const DETECTORS: ReadonlyArray<{ kind: FindingKind; run: Detector }> = [
   { kind: "shortfall_before_income", run: detectShortfall },
   { kind: "duplicate_charge", run: detectDuplicateCharge },
   { kind: "goal_behind", run: detectGoalBehind },
-  { kind: "limit_near", run: detectLimitNear },
   { kind: "bank_stale", run: detectBankStale },
 ];
 
@@ -32,6 +30,5 @@ export {
   detectCategoryAcceleration,
   detectDuplicateCharge,
   detectGoalBehind,
-  detectLimitNear,
   detectShortfall,
 };

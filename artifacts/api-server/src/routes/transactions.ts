@@ -1,4 +1,4 @@
-import { withoutRetiredTags, workedWith } from "../lib/retiredTags";
+import { withoutRetiredTags, withoutStoredTags, workedWith } from "../lib/retiredTags";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gte, lte, isNull, ilike, sql, inArray, notExists, or } from "drizzle-orm";
 import {
@@ -183,7 +183,7 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;
     return {
-      ...r,
+      ...withoutStoredTags(r),
       matchedRuleId: findMatchedRuleId(r.description, r.categoryId, userRules),
       // (#888) Stable signature exposed so the client can group rows and
       // tell the user how many transactions a rename will affect.
@@ -322,7 +322,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
     // ⭐ (WP5d) The rule fill never files money in under an expense category,
     // nor money out under an income one: the row is stored uncategorized and
     // queued below, naming the rule. The row's own flags (a transfer, a debt,
-    // reimbursable, the card-payment flag) are judged as the client sent them.
+    // the card-payment flag) are judged as the client sent them.
     const result = categorize(
       {
         description: parsed.data.description,
@@ -405,7 +405,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
       req.log?.warn?.({ err: e, txnId: row.id }, "[transactions] direction-conflict queue failed (non-fatal)");
     }
   }
-  res.status(201).json({ ...created, autoCategorizedRuleId });
+  res.status(201).json({ ...withoutStoredTags(created), autoCategorizedRuleId });
 });
 
 router.patch(
@@ -585,7 +585,7 @@ router.patch(
         );
     }
     res.json({
-      ...row,
+      ...withoutStoredTags(row),
       repointedRules: [],
       ruleAction: {
         kind: "none",
@@ -1333,7 +1333,7 @@ router.post(
       res.status(404).json({ error: "Not found" });
       return;
     }
-    res.json(row);
+    res.json(withoutStoredTags(row));
   },
 );
 

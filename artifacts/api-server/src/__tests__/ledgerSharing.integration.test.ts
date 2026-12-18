@@ -1,9 +1,8 @@
 // ⭐ (P2) ONE PAGE LOAD BUILDS ONE FORECAST LEDGER — AND EVERY FIGURE IS THE
 // SAME AS WHEN EACH REQUEST BUILT ITS OWN.
 //
-// The dashboard's eight first requests (spine, money position, cash signal 90,
-// Amex summary, this week's and this month's breakdown, the banking review, the
-// categorization queue) fired together on a rich synthetic household:
+// The dashboard's five first requests (spine, cash signal 90, Amex summary,
+// the banking review, the categorization queue) fired together on a rich synthetic household:
 //   - the ledger builder runs ONCE (it used to run once per request that needs it);
 //   - every response deep-equals the same request run on its own, one after
 //     the other, with `LEDGER_SHARING=off`;
@@ -70,14 +69,11 @@ async function get(path: string): Promise<unknown> {
   return body;
 }
 
-/** The dashboard's first eight requests. */
+/** The dashboard's first five requests. */
 const PAGE_LOAD = (): Array<[string, string]> => [
   ["spine", "/spine"],
-  ["position", "/money/position"],
   ["cashSignal90", "/forecast/cash-signal?horizonDays=90"],
   ["amexSummaryAll", `/amex/summary?accountId=all&from=${RICH_WEEK.from}&to=${RICH_WEEK.to}`],
-  ["breakdownWeek", `/money/period-breakdown?period=week&start=${RICH_WEEK.from}&rowsPerGroup=50`],
-  ["breakdownMonth", `/money/period-breakdown?period=month&start=${RICH_MONTH.from}&rowsPerGroup=50`],
   ["bankingReview", `/banking/review?from=${RICH_MONTH.from}&to=${RICH_TODAY}&rowsPerBucket=1`],
   ["categorizationReview", "/categorization/review?limit=20"],
 ];
@@ -141,15 +137,15 @@ afterAll(async () => {
 });
 
 describe("in-flight sharing of the forecast ledger", () => {
-  it("⭐ the dashboard's eight requests together build ONE ledger, and every response equals the unshared one", async () => {
+  it("⭐ the dashboard's five requests together build ONE ledger, and every response equals the unshared one", async () => {
     const alone = await unshared(() => oneByOne(PAGE_LOAD()));
-    // Seven of the eight read the forecast ledger (the categorization queue does not).
-    expect(alone.builds).toBe(7);
+    // Four of the five read the forecast ledger (the categorization queue does not).
+    expect(alone.builds).toBe(4);
 
     const joined = ledgerShareStats.joined;
     const shared = await together(PAGE_LOAD());
     expect(shared.builds).toBe(1);
-    expect(ledgerShareStats.joined - joined).toBe(6);
+    expect(ledgerShareStats.joined - joined).toBe(3);
     expect(ledgerSharesInFlight()).toBe(0);
 
     for (const [k] of PAGE_LOAD()) expect(shared.out[k], k).toEqual(alone.out[k]);
@@ -162,16 +158,16 @@ describe("in-flight sharing of the forecast ledger", () => {
     expect(sig.hookReserves?.length ?? 0).toBeGreaterThan(0);
   });
 
-  it("the same eight run together with sharing OFF build one ledger each, and still agree", async () => {
+  it("the same five run together with sharing OFF build one ledger each, and still agree", async () => {
     const alone = await unshared(() => oneByOne(PAGE_LOAD()));
     const apart = await unshared(() => together(PAGE_LOAD()));
-    expect(apart.builds).toBe(7);
+    expect(apart.builds).toBe(4);
     for (const [k] of PAGE_LOAD()) expect(apart.out[k], k).toEqual(alone.out[k]);
   });
 
   it("nothing is kept: one after the other with sharing on, each request builds its own ledger", async () => {
     const seq = await oneByOne(PAGE_LOAD());
-    expect(seq.builds).toBe(7);
+    expect(seq.builds).toBe(4);
   });
 
   it("⭐ the /amex page's summaries (all + each card) build one ledger and equal the unshared answers", async () => {

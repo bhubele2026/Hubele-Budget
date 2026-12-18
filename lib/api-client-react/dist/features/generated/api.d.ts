@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AllowancePlanDryRun, AllowancePlanSaved, AllowancePlanUpdate, AllowancePlans, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateAllowancePlanBody, CreateAllowancePlanParams, CreateWeekAdjustmentBody, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetPeriodBreakdownParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, MoneyPosition, OpsJobRetryResult, OpsJobsReport, PeriodBreakdown, PlanUnsafe, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, WaysBack, WeekAdjustment, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -278,7 +278,7 @@ export declare const useSetAmexCardPayoffMode: <TError = ErrorType<void>, TConte
     data: BodyType<SetAmexCardPayoffModeBody>;
 }, TContext>;
 /**
- * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not; reimbursable ones still count and are flagged), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. householdContribution is what the card(s) added to the household's allowances — the read GET /money/period-breakdown uses with `account=` (for a week, weeklyPlan = that breakdown's `actual`); it is the household's plan, not the card's. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. needsAttention lists the purchases still to resolve, each in one group, first wins: marked unplanned · not filed to an allowance · filed with no category. reconciliation puts every purchase in one group (the weekly plan, the monthly allowance, bills, unplanned, reimbursable, not counted, not placed): the groups add up to purchases. Read-only.
+ * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. Read-only.
  * @summary One Amex card's period (or every Amex card's) — owed, purchases, payments and credits apart, and what was not in the plan
  */
 export declare const getGetAmexSummaryUrl: (params: GetAmexSummaryParams) => string;
@@ -527,165 +527,6 @@ export declare function useGetDebtPlan<TData = Awaited<ReturnType<typeof getDebt
     queryKey: QueryKey;
 };
 /**
- * computePosition (avalanche-core) over one read of the household: the forecast curve computeCashSignal builds (the spine's own horizon of 90 days), the current Sunday–Saturday week classified by classifyMovement, the weekly cap from allowance_plans and the bank's freshness. The spine's `position` is the same call; an integration test asserts they agree to the cent. Never carries credit, a limit, a debt balance or an amount owed.
- * @summary How much is safe to spend now, until payday and this week (the money position)
- */
-export declare const getGetMoneyPositionUrl: () => string;
-export declare const getMoneyPosition: (options?: RequestInit) => Promise<MoneyPosition>;
-export declare const getGetMoneyPositionQueryKey: () => readonly ["/api/money/position"];
-export declare const getGetMoneyPositionQueryOptions: <TData = Awaited<ReturnType<typeof getMoneyPosition>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getMoneyPosition>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof getMoneyPosition>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type GetMoneyPositionQueryResult = NonNullable<Awaited<ReturnType<typeof getMoneyPosition>>>;
-export type GetMoneyPositionQueryError = ErrorType<unknown>;
-/**
- * @summary How much is safe to spend now, until payday and this week (the money position)
- */
-export declare function useGetMoneyPosition<TData = Awaited<ReturnType<typeof getMoneyPosition>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getMoneyPosition>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * @summary The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
- */
-export declare const getListAllowancePlansUrl: () => string;
-export declare const listAllowancePlans: (options?: RequestInit) => Promise<AllowancePlans>;
-export declare const getListAllowancePlansQueryKey: () => readonly ["/api/allowance-plans"];
-export declare const getListAllowancePlansQueryOptions: <TData = Awaited<ReturnType<typeof listAllowancePlans>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listAllowancePlans>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof listAllowancePlans>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type ListAllowancePlansQueryResult = NonNullable<Awaited<ReturnType<typeof listAllowancePlans>>>;
-export type ListAllowancePlansQueryError = ErrorType<unknown>;
-/**
- * @summary The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
- */
-export declare function useListAllowancePlans<TData = Awaited<ReturnType<typeof listAllowancePlans>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof listAllowancePlans>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * (S2) The owner's confirmed "Use $X as the weekly plan from this week". A weekly plan starts on a household week start (Sunday, America/Chicago), a monthly one on the 1st, this period or later; the amount is more than $0, dollars and cents. A household-pool row already starting that day is updated (`created: false`); otherwise one is inserted. Rows of past periods are never touched. Written only through allowancePlanWriter.ts, which no job or agent may import. (F1) With `dryRun=1` nothing is written: the answer is an AllowancePlanDryRun.
- * @summary Set the household's weekly or monthly plan from this period on (household owner only)
- */
-export declare const getCreateAllowancePlanUrl: (params?: CreateAllowancePlanParams) => string;
-export declare const createAllowancePlan: (createAllowancePlanBody: CreateAllowancePlanBody, params?: CreateAllowancePlanParams, options?: RequestInit) => Promise<AllowancePlanSaved | AllowancePlanDryRun>;
-export declare const getCreateAllowancePlanMutationOptions: <TError = ErrorType<void | PlanUnsafe>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createAllowancePlan>>, TError, {
-        data: BodyType<CreateAllowancePlanBody>;
-        params?: CreateAllowancePlanParams;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof createAllowancePlan>>, TError, {
-    data: BodyType<CreateAllowancePlanBody>;
-    params?: CreateAllowancePlanParams;
-}, TContext>;
-export type CreateAllowancePlanMutationResult = NonNullable<Awaited<ReturnType<typeof createAllowancePlan>>>;
-export type CreateAllowancePlanMutationBody = BodyType<CreateAllowancePlanBody>;
-export type CreateAllowancePlanMutationError = ErrorType<void | PlanUnsafe>;
-/**
- * @summary Set the household's weekly or monthly plan from this period on (household owner only)
- */
-export declare const useCreateAllowancePlan: <TError = ErrorType<void | PlanUnsafe>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createAllowancePlan>>, TError, {
-        data: BodyType<CreateAllowancePlanBody>;
-        params?: CreateAllowancePlanParams;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof createAllowancePlan>>, TError, {
-    data: BodyType<CreateAllowancePlanBody>;
-    params?: CreateAllowancePlanParams;
-}, TContext>;
-/**
- * (S2) Never rewrites history. A row that started before the current period (this week's Sunday, or this month's 1st) is left as it is — past weeks keep the cap they were judged against — and the edit is written as the plan from the current period (or `effectiveFrom`) on: that day's row is updated or a new one inserted (`created: true`). A row starting in the current period or later is edited in place. A new `effectiveFrom` must be a period start (Sunday / the 1st), this period or later.
- * @summary Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
- */
-export declare const getUpdateAllowancePlanUrl: (id: string) => string;
-export declare const updateAllowancePlan: (id: string, allowancePlanUpdate: AllowancePlanUpdate, options?: RequestInit) => Promise<AllowancePlanSaved>;
-export declare const getUpdateAllowancePlanMutationOptions: <TError = ErrorType<void | PlanUnsafe>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateAllowancePlan>>, TError, {
-        id: string;
-        data: BodyType<AllowancePlanUpdate>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof updateAllowancePlan>>, TError, {
-    id: string;
-    data: BodyType<AllowancePlanUpdate>;
-}, TContext>;
-export type UpdateAllowancePlanMutationResult = NonNullable<Awaited<ReturnType<typeof updateAllowancePlan>>>;
-export type UpdateAllowancePlanMutationBody = BodyType<AllowancePlanUpdate>;
-export type UpdateAllowancePlanMutationError = ErrorType<void | PlanUnsafe>;
-/**
- * @summary Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
- */
-export declare const useUpdateAllowancePlan: <TError = ErrorType<void | PlanUnsafe>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateAllowancePlan>>, TError, {
-        id: string;
-        data: BodyType<AllowancePlanUpdate>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof updateAllowancePlan>>, TError, {
-    id: string;
-    data: BodyType<AllowancePlanUpdate>;
-}, TContext>;
-/**
- * computeWaysBack (avalanche-core) over the money position (the same read GET /money/position makes) and the rows of this week and the 8 before it, classified by classifyMovement and read through allowanceRowOf (S6: a refund nets its category, as every allowance figure nets it). Code only; every amount is WHOLE CENTS (integers). Read-only: nothing is written.
- * @summary A way back when the week is over — how far over, what is left per day, what to trim, next week carried
- */
-export declare const getGetWaysBackUrl: () => string;
-export declare const getWaysBack: (options?: RequestInit) => Promise<WaysBack>;
-export declare const getGetWaysBackQueryKey: () => readonly ["/api/money/ways-back"];
-export declare const getGetWaysBackQueryOptions: <TData = Awaited<ReturnType<typeof getWaysBack>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getWaysBack>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof getWaysBack>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type GetWaysBackQueryResult = NonNullable<Awaited<ReturnType<typeof getWaysBack>>>;
-export type GetWaysBackQueryError = ErrorType<unknown>;
-/**
- * @summary A way back when the week is over — how far over, what is left per day, what to trim, next week carried
- */
-export declare function useGetWaysBack<TData = Awaited<ReturnType<typeof getWaysBack>>, TError = ErrorType<unknown>>(options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getWaysBack>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
- * week = the weekly allowance (the cap's pool: weekly-flagged + unfiled spending — exactly GET /money/position's spentWeekDiscretionary, and for the current week built from the very rows the position counted). month = the monthly allowance (monthly-flagged spending over the calendar month — exactly what the Monthly Spend hook counts). Refunds net per account and never below zero; `refundFloorAdjustment` is what that floor added, so Σ categories.amount + needsClassification.amount + refundFloorAdjustment = actual, to the cent. (F2) The plan comparison (remaining, over, withinPlan) reads `known` — confirmed purchases only; the unfiled rows with contrary evidence are `unresolved` (known + unresolved.amount = actual) and `provisional` says when they could change the answer. `actual` stays the money position's cautious figure. With no plan in effect (or a $0 one) the plan is "not_set" and remaining, over and withinPlan are null — never $0. Household America/Chicago dates. Read-only.
- * @summary Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
- */
-export declare const getGetPeriodBreakdownUrl: (params: GetPeriodBreakdownParams) => string;
-export declare const getPeriodBreakdown: (params: GetPeriodBreakdownParams, options?: RequestInit) => Promise<PeriodBreakdown>;
-export declare const getGetPeriodBreakdownQueryKey: (params?: GetPeriodBreakdownParams) => readonly ["/api/money/period-breakdown", ...GetPeriodBreakdownParams[]];
-export declare const getGetPeriodBreakdownQueryOptions: <TData = Awaited<ReturnType<typeof getPeriodBreakdown>>, TError = ErrorType<void>>(params: GetPeriodBreakdownParams, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getPeriodBreakdown>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseQueryOptions<Awaited<ReturnType<typeof getPeriodBreakdown>>, TError, TData> & {
-    queryKey: QueryKey;
-};
-export type GetPeriodBreakdownQueryResult = NonNullable<Awaited<ReturnType<typeof getPeriodBreakdown>>>;
-export type GetPeriodBreakdownQueryError = ErrorType<void>;
-/**
- * @summary Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
- */
-export declare function useGetPeriodBreakdown<TData = Awaited<ReturnType<typeof getPeriodBreakdown>>, TError = ErrorType<void>>(params: GetPeriodBreakdownParams, options?: {
-    query?: UseQueryOptions<Awaited<ReturnType<typeof getPeriodBreakdown>>, TError, TData>;
-    request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-};
-/**
  * (S4) One bank account over [from, to] (household America/Chicago days). balance and cashFlow are the bank register's (GET /transactions/ledger for the same account and range: cashFlow = its totals, balance.end = its balanceEnd, to the cent). Every row the register counts in the range is placed in exactly one place, first rule wins: confirmed by the household (matched / partial) → amountDifference (partial, or off by more than max($1, 1%)), else timingDifference (more than 3 days), else asPlanned; marked not in the plan → confirmedUnplanned; a pair waiting for review → uncertain (needs_review); the forecast counted it as paying a plan → the same split as confirmed; a suggestion only → uncertain (suggested_match); before the comparison window, after today, or an account the forecast does not read → uncertain (not_compared); else unmatched, by kind. "Not this" never decides a row, and the unplanned flag or a missing category is only shown, never a rule. reconciliation.unexplained = (Σ buckets' net + asPlanned.net) − cashFlow.net, always "0.00". A pending row its posted row replaced is not placed (cashFlow.supersededExcluded) and its answer carries to the posted row. With `bucket`, `page` lists that bucket's rows (largest first) from `cursor`. Read-only.
  * @summary Banking review — one bank account's period, and what was not in the plan
  */
@@ -917,60 +758,6 @@ export declare const useUndoAppliedReviewProposal: <TError = ErrorType<void | Co
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof undoAppliedReviewProposal>>, TError, {
     id: string;
-}, TContext>;
-/**
- * Upserts the household's carry-over for one week (unique on household, week and kind). amountCents is whole cents and must be negative: an adjustment can only LOWER a week. weekStart must be a Sunday, this week or later. The money position subtracts it from that week's remainingWeek.
- * @summary Start a week lower — carry an overage into it (household owner only)
- */
-export declare const getCreateWeekAdjustmentUrl: () => string;
-export declare const createWeekAdjustment: (createWeekAdjustmentBody: CreateWeekAdjustmentBody, options?: RequestInit) => Promise<WeekAdjustment>;
-export declare const getCreateWeekAdjustmentMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createWeekAdjustment>>, TError, {
-        data: BodyType<CreateWeekAdjustmentBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof createWeekAdjustment>>, TError, {
-    data: BodyType<CreateWeekAdjustmentBody>;
-}, TContext>;
-export type CreateWeekAdjustmentMutationResult = NonNullable<Awaited<ReturnType<typeof createWeekAdjustment>>>;
-export type CreateWeekAdjustmentMutationBody = BodyType<CreateWeekAdjustmentBody>;
-export type CreateWeekAdjustmentMutationError = ErrorType<void>;
-/**
- * @summary Start a week lower — carry an overage into it (household owner only)
- */
-export declare const useCreateWeekAdjustment: <TError = ErrorType<void>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createWeekAdjustment>>, TError, {
-        data: BodyType<CreateWeekAdjustmentBody>;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof createWeekAdjustment>>, TError, {
-    data: BodyType<CreateWeekAdjustmentBody>;
-}, TContext>;
-/**
- * @summary Remove a week's carry-over (household owner only)
- */
-export declare const getDeleteWeekAdjustmentUrl: (weekStart: string) => string;
-export declare const deleteWeekAdjustment: (weekStart: string, options?: RequestInit) => Promise<void>;
-export declare const getDeleteWeekAdjustmentMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteWeekAdjustment>>, TError, {
-        weekStart: string;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationOptions<Awaited<ReturnType<typeof deleteWeekAdjustment>>, TError, {
-    weekStart: string;
-}, TContext>;
-export type DeleteWeekAdjustmentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWeekAdjustment>>>;
-export type DeleteWeekAdjustmentMutationError = ErrorType<void>;
-/**
- * @summary Remove a week's carry-over (household owner only)
- */
-export declare const useDeleteWeekAdjustment: <TError = ErrorType<void>, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteWeekAdjustment>>, TError, {
-        weekStart: string;
-    }, TContext>;
-    request?: SecondParameter<typeof customFetch>;
-}) => UseMutationResult<Awaited<ReturnType<typeof deleteWeekAdjustment>>, TError, {
-    weekStart: string;
 }, TContext>;
 /**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.

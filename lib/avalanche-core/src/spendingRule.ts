@@ -8,7 +8,6 @@
 //   - transfers between the household's own accounts
 //   - debt payments (a row tagged to a debt, or a category linked to one)
 //   - payments to a credit card (the purchases were counted on the card)
-//   - reimbursable charges (someone else pays them back)
 //   - reimbursement / ignore / transfer categories, and income categories
 //   - bank-noise ACH/transfer/payment description patterns
 //
@@ -35,12 +34,6 @@ export interface SpendTxn {
   debtId: string | null;
   /** The user's explicit "this is a card payment" flag (rule 3). */
   isExternalCardPayment: boolean;
-  /**
-   * (Stage 9, category only) RETIRED: the Reimbursable tag is never read. A
-   * charge someone else pays back is household spending like any other; rule 7
-   * never fires. Kept optional so a caller need not supply it.
-   */
-  reimbursable?: boolean;
   /** Plaid `personal_finance_category.detailed` (rule 8). */
   pfcDetailed: string | null;
 }
@@ -498,7 +491,6 @@ export type OutflowKind =
   | "card_payment"
   | "excluded_category"
   | "income"
-  | "reimbursable"
   | "bank_noise"
   | "spend";
 
@@ -511,7 +503,6 @@ export type OutflowRule =
   | "4-debt-category"
   | "5-excluded-category"
   | "6-income-category"
-  | "7-reimbursable"
   | "8-pfc-card-payment"
   | "9-card-payment-pattern"
   | "9b-bank-noise"
@@ -528,14 +519,6 @@ export interface OutflowClassification {
   categorized: boolean;
 }
 
-export interface ClassifyOptions {
-  /**
-   * (Stage 9) Ignored: rule 7 (reimbursable) is retired with the tag, so a
-   * reimbursable mark never takes a charge out of spending. Kept so existing
-   * callers compile.
-   */
-  reimbursableIsSpend?: boolean;
-}
 
 const out = (
   kind: OutflowKind,
@@ -552,7 +535,6 @@ const out = (
  *   4. category linked to a debt                       → debt payment
  *   5. excluded category name (Transfer, Ignore, …)    → excluded category
  *   6. income category                                 → income
- *   7. `reimbursable`                                  → reimbursable
  *   8. Plaid PFC LOAN_PAYMENTS_CREDIT_CARD_PAYMENT     → card payment
  *   9. `CARD_PAYMENT_PATTERNS`                         → card payment
  *   9b. bank-noise patterns (ACH PMT, WEB ID:, …)      → bank noise
@@ -569,7 +551,6 @@ const out = (
 export function classifyOutflow(
   tx: SpendTxn,
   ctx: SpendContext,
-  opts: ClassifyOptions = {},
 ): OutflowClassification {
   if (spendAmount(tx) <= 0) return out("not_outflow", "inflow");
 
@@ -587,8 +568,6 @@ export function classifyOutflow(
     }
     if (cat.kind === "income") return out("income", "6-income-category");
   }
-
-  // (Stage 9) Rule 7 (reimbursable) is retired: the tag is never read.
 
   if ((tx.pfcDetailed ?? "").toUpperCase() === PFC_CARD_PAYMENT) {
     return out("card_payment", "8-pfc-card-payment");
@@ -609,9 +588,8 @@ export function classifyOutflow(
 export function isRealSpend(
   tx: SpendTxn,
   ctx: SpendContext,
-  opts?: ClassifyOptions,
 ): boolean {
-  const c = classifyOutflow(tx, ctx, opts);
+  const c = classifyOutflow(tx, ctx);
   return c.kind === "spend" && c.categorized;
 }
 
@@ -687,8 +665,7 @@ export function isRealIncome(
 // transfer / loan-payment / income categories, a card-payment or bank-noise
 // description (`matchesCardPaymentPattern`, `matchesTransferPattern`), a
 // description that reads as a payment ("ONLINE PAYMENT - THANK YOU", "AUTOPAY",
-// "PYMT"), and — unless `reimbursableIsSpend`, exactly like rule 7 — a credit
-// flagged reimbursable.
+// "PYMT").
 
 /**
  * Ledger-source values that are an Amex card's own rows, never cash. Defined
@@ -742,15 +719,13 @@ export function hasRefundMarker(description: string | null | undefined): boolean
 /**
  * (B6) The exclusions alone: a credit (`creditAmount` > 0) that is not a
  * transfer, a debt row, a card payment, an excluded or income category, a
- * Plaid transfer/loan/income category, bank noise or a payment, nor (spending
- * only) reimbursable. Says nothing about the account; `classifyRefund` adds
+ * Plaid transfer/loan/income category, bank noise or a payment. Says nothing about the account; `classifyRefund` adds
  * the evidence rule. The categorizer's refund linking reads this directly: a
  * matched earlier purchase is its evidence.
  */
 export function isRefundCandidate(
   tx: SpendTxn,
   ctx: SpendContext,
-  opts: ClassifyOptions = {},
 ): boolean {
   if (creditAmount(tx) <= 0) return false;
   if (tx.isTransfer === true) return false;
@@ -776,8 +751,8 @@ export interface RefundClassification {
   categorized: boolean;
 }
 
-/** (S6) `classifyRefund`'s options: `classifyOutflow`'s, plus whose ledger the row is on. */
-export interface RefundOptions extends ClassifyOptions {
+/** (S6) `classifyRefund`'s options: whose ledger the row is on. */
+export interface RefundOptions {
   /**
    * The row's Plaid account is a credit account (`plaid_accounts.type ===
    * "credit"`, any issuer) — `isCardLedgerRow`'s account test, read by the
@@ -790,10 +765,7 @@ export interface RefundOptions extends ClassifyOptions {
 
 /**
  * ⭐ (B6) Is this credit a refund — money back that nets spending? Null when it
- * is not. See the section header for every rule. `reimbursableIsSpend`
- * mirrors `classifyOutflow`'s option: what the CARD owes (the payoff) nets a
- * reimbursable refund; household spending never does, because it never
- * counted the reimbursable charge.
+ * is not. See the section header for every rule.
  *
  * (S6) "On a card" is `isCardLedgerRow`'s test — a card ledger source, or
  * `opts.isCardAccount` — so a return on any issuer's card nets its purchase.
@@ -805,7 +777,7 @@ export function classifyRefund(
   ctx: SpendContext,
   opts: RefundOptions = {},
 ): RefundClassification | null {
-  if (!isRefundCandidate(tx, ctx, opts)) return null;
+  if (!isRefundCandidate(tx, ctx)) return null;
   const categorized = !!(tx.categoryId && ctx.categoriesById.get(tx.categoryId));
   if (isCardLedgerRow(tx.source, opts.isCardAccount === true ? "credit" : null)) return { rule: "card-credit", categorized };
   if (hasRefundMarker(tx.description)) return { rule: "refund-marker", categorized };
@@ -920,16 +892,14 @@ export function isPaymentOrTransferCredit(tx: CreditKindSignals): boolean {
 
 /**
  * ⭐ (S5) What one row on a card's own ledger did to the card — see the section
- * header. `opts` is `classifyOutflow`'s and `classifyRefund`'s: the card's
- * payoff and summary pass `reimbursableIsSpend` (a reimbursable charge is
- * still owed to the card). Pure.
+ * header. `opts` is `classifyRefund`'s. Pure.
  */
 export function classifyCardCredit(
   tx: SpendTxn,
   ctx: SpendContext,
   opts: RefundOptions = {},
 ): CardRowKind | null {
-  if (spendAmount(tx) > 0) return classifyOutflow(tx, ctx, opts).kind === "spend" ? "purchase" : "other_charge";
+  if (spendAmount(tx) > 0) return classifyOutflow(tx, ctx).kind === "spend" ? "purchase" : "other_charge";
   if (creditAmount(tx) <= 0) return null;
   if (classifyRefund(tx, ctx, opts)) return "refund";
   return isCardPaymentCredit(tx, ctx) ? "payment" : "other_credit";
@@ -957,7 +927,6 @@ export function classifyCardCredit(
 //   - a transfer (`isTransfer`), a debt row (`debtId`), the user's card-payment
 //     flag (`isExternalCardPayment`);
 //   - a debt category, an excluded category (Transfer, Ignore, Reimbursement…);
-//   - a reimbursable row (money paid back belongs with what it repays);
 //   - money IN on a card (`isCardAccount`): every credit on a card is a refund
 //     or a payment, and belongs with the purchases it nets — whichever bank
 //     issued the card;

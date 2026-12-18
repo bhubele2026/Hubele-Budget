@@ -5,10 +5,8 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
-import type { AmexSummaryTotal } from "./amexSummaryTotal";
 
 export interface AmexSummaryPurchases {
   amount: string;
   count: number;
-  reimbursable: AmexSummaryTotal;
 }

@@ -14,6 +14,7 @@
 // is to change the shared function BOTH callers use — never to loosen an
 // assertion here.
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -49,7 +50,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   debtsTable,
   forecastSettingsTable,
@@ -73,7 +73,6 @@ import dashboardRouter from "../routes/dashboard";
 // `/forecast/bank-balance-explain` owns the bank freshness fields the spine carries.
 import bankBalanceExplainRouter from "../routes/bankBalanceExplain";
 // (PR-B1) `/money/position` owns the spine's `position`.
-import moneyRouter from "../routes/money";
 // (PR-D) `/debt-plan` owns `debt.nextMilestone` and `debt.paidDownMtd`
 // (V5: and `debt.confirmedPaymentsMtd` / `debt.newChargesMtd`).
 import debtPlanRouter from "../routes/debtPlan";
@@ -100,12 +99,12 @@ app.use((req: { log?: unknown }, _res, next) => {
 });
 app.use(spineRouter);
 app.use(forecastRouter);
+app.use(positionRoute);
 app.use(billsRouter);
 app.use(reportsRouter);
 app.use(debtsRouter);
 app.use(dashboardRouter);
 app.use(bankBalanceExplainRouter);
-app.use(moneyRouter);
 app.use(debtPlanRouter);
 app.use(budgetRouter);
 app.use(bankingRouter);
@@ -142,7 +141,6 @@ async function cleanup(): Promise<void> {
     .where(eq(plaidAccountsTable.userId, TEST_USER));
   await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, TEST_USER));
   if (TEST_HOUSEHOLD_ID) {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, TEST_HOUSEHOLD_ID));
   }
 }
 
@@ -508,26 +506,6 @@ beforeAll(async () => {
     );
   }
 
-  // ── (PR-B1) A weekly cap, so the position's week figures are not all null.
-  await db.insert(allowancePlansTable).values({
-    householdId: TEST_HOUSEHOLD_ID,
-    memberUserId: null,
-    period: "weekly",
-    amount: "250.00",
-    effectiveFrom: "2026-05-01",
-    source: "owner",
-  });
-  // ── (S3) A monthly plan, so `monthAllowance` is not "not_set". No hook reads
-  // it here (this household has no everyday hooks), so no other figure moves.
-  await db.insert(allowancePlansTable).values({
-    householdId: TEST_HOUSEHOLD_ID,
-    memberUserId: null,
-    period: "monthly",
-    amount: "400.00",
-    effectiveFrom: "2026-05-01",
-    source: "owner",
-  });
-
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
   const addr = server.address();
@@ -585,30 +563,6 @@ type Spine = {
     newChargesMtd: number;
   };
   reviewCount: number;
-  position: {
-    safeToSpendNow: string | null;
-    remainingWeek: string | null;
-    availableUntilPayday: string | null;
-    paydayDate: string | null;
-    horizonKind: "payday" | "week_end";
-    withinPlan: "over" | "tight" | "yes" | null;
-    confidence: "firm" | "estimated";
-    degraded: boolean;
-    weekAdjustment: { amount: string; reason: string | null; weekStart: string } | null;
-    knownWeek: string;
-    unresolvedWeek: string;
-    provisional: boolean;
-    remainingWeekKnown: string | null;
-    weekCap: string | null;
-    weekForecastAmount: string | null;
-  };
-  monthAllowance: {
-    plan: string | null;
-    actual: string;
-    status: "not_set" | "within" | "over";
-    remaining: string | null;
-    over: string | null;
-  };
   bankConfidence: {
     fetchedAt: string | null;
     bankBalance: string | null;
@@ -1243,118 +1197,17 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     expect(spine.reviewCount).toBe(2 + 1 + 1 + alreadyHappened);
   });
 
-  it("(PR-B1) position matches GET /money/position field for field, to the cent", async () => {
-    const spine = await get<Spine>("/spine");
+  it("the spine carries no `position` and no `monthAllowance`: the money position is GET /money/position's alone", async () => {
+    const spine = await get<Record<string, unknown>>("/spine");
+    expect(spine).not.toHaveProperty("position");
+    expect(spine).not.toHaveProperty("monthAllowance");
     const pos = await get<MoneyPosition>("/money/position");
-
-    expect(spine.position.safeToSpendNow).toBe(pos.safeToSpendNow);
-    expect(spine.position.remainingWeek).toBe(pos.remainingWeek);
-    expect(spine.position.availableUntilPayday).toBe(pos.availableUntilPayday);
-    expect(spine.position.paydayDate).toBe(pos.paydayDate);
-    expect(spine.position.horizonKind).toBe(pos.horizon.kind);
-    expect(spine.position.withinPlan).toBe(pos.withinPlan);
-    expect(spine.position.confidence).toBe(pos.confidence);
-    expect(spine.position.degraded).toBe(pos.degraded);
-    // (V5) The household's carry-over for this week — none in this fixture.
-    expect(spine.position.weekAdjustment).toEqual(pos.weekAdjustment);
-    expect(pos.weekAdjustment).toBeNull();
-    // (Q1) The week contract, field for field.
-    expect(spine.position.knownWeek).toBe(pos.knownWeek);
-    expect(spine.position.unresolvedWeek).toBe(pos.unresolvedWeek);
-    expect(spine.position.provisional).toBe(pos.provisional);
-    expect(spine.position.remainingWeekKnown).toBe(pos.remainingWeekKnown);
-    // ⭐ (PERF) What Home's "Spent this week" measures against: the position's cap, and with no plan the forecast's own
-    // weekly amount — the earliest weekly hook reserve of the 90-day cash signal, when sized from its stored amount.
-    expect(spine.position.weekCap).toBe(pos.weekCap);
-    const cs = await get<{ hookReserves?: Array<{ hook: string; occurrenceDate: string; basis: string; storedAmount: string; amount: string }> }>(
-      "/forecast/cash-signal?horizonDays=90",
-    );
-    const weekly = (cs.hookReserves ?? []).filter((r) => r.hook === "weekly").sort((a, b) => (a.occurrenceDate < b.occurrenceDate ? -1 : 1))[0];
-    expect(spine.position.weekForecastAmount).toBe(weekly?.basis === "stored_amount" ? (weekly.storedAmount ?? weekly.amount) : null);
-    // The nine headline fields, (Q1) the four of the week contract, (PERF) the two week amounts, and nothing else.
-    expect(Object.keys(spine.position).sort()).toEqual([
-      "availableUntilPayday",
-      "confidence",
-      "degraded",
-      "horizonKind",
-      "knownWeek",
-      "paydayDate",
-      "provisional",
-      "remainingWeek",
-      "remainingWeekKnown",
-      "safeToSpendNow",
-      "unresolvedWeek",
-      "weekAdjustment",
-      "weekCap",
-      "weekForecastAmount",
-      "withinPlan",
-    ]);
-
-    // Not vacuous: the fixture has a bank snapshot and a $250 weekly cap.
+    // Not vacuous: the fixture has a bank snapshot, and with no weekly cap safe to spend is what is available.
     expect(pos.safeToSpendNow).not.toBeNull();
     expect(pos.availableUntilPayday).not.toBeNull();
-    expect(pos.remainingWeek).not.toBeNull();
-    expect(pos.weekCap).toBe("250.00");
-  });
-
-  it("⭐ (S3) monthAllowance matches GET /money/period-breakdown?period=month for this month, to the cent", async () => {
-    const spine = await get<Spine>("/spine");
-    const b = await get<{ plan: { amount: string | null }; actual: string; remaining: string | null; over: string | null; isCurrent: boolean }>(
-      `/money/period-breakdown?period=month&start=${MONTH_START_ISO}`,
-    );
-    expect(b.isCurrent).toBe(true);
-    expect(spine.monthAllowance.plan).toBe(b.plan.amount);
-    expect(spine.monthAllowance.actual).toBe(b.actual);
-    expect(cents(spine.monthAllowance.actual)).toBe(cents(b.actual));
-    expect(spine.monthAllowance.status).toBe(b.plan.amount == null ? "not_set" : cents(b.over ?? "0") > 0 ? "over" : "within");
-    // (S6) left / over: the breakdown's own figures, so no screen subtracts.
-    expect(spine.monthAllowance.remaining).toBe(b.remaining);
-    expect(spine.monthAllowance.over).toBe(b.over);
-    // The five fields and nothing else; not vacuous: the fixture has a $400 monthly plan.
-    expect(Object.keys(spine.monthAllowance).sort()).toEqual(["actual", "over", "plan", "remaining", "status"]);
-    expect(spine.monthAllowance.plan).toBe("400.00");
-    expect(spine.monthAllowance.remaining).not.toBeNull();
-    expect(cents(spine.monthAllowance.remaining!)).toBe(cents(spine.monthAllowance.plan!) - cents(spine.monthAllowance.actual));
-    expect(spine.monthAllowance.over).toBe(cents(spine.monthAllowance.remaining!) < 0 ? (-cents(spine.monthAllowance.remaining!) / 100).toFixed(2) : "0.00");
-  });
-
-  it("⭐ (S3) the week's breakdown is the position's week: actual = spentWeekDiscretionary, remaining = spine.position.remainingWeek", async () => {
-    const spine = await get<Spine>("/spine");
-    const pos = await get<MoneyPosition>("/money/position");
-    const b = await get<{ actual: string; remaining: string | null; isCurrent: boolean }>(
-      `/money/period-breakdown?period=week&start=${pos.weekStart}`,
-    );
-    expect(b.isCurrent).toBe(true);
-    expect(b.actual).toBe(pos.spentWeekDiscretionary);
-    expect(b.remaining).toBe(pos.remainingWeek);
-    expect(b.remaining).toBe(spine.position.remainingWeek);
-  });
-
-  it("⭐ (Q1) the week contract: spine.position.knownWeek / unresolvedWeek / provisional / remainingWeekKnown = the current week's breakdown known / unresolved / provisional / remaining, to the cent", async () => {
-    const spine = await get<Spine>("/spine");
-    const pos = await get<MoneyPosition>("/money/position");
-    const b = await get<{
-      actual: string;
-      known: string;
-      remaining: string | null;
-      provisional: boolean;
-      unresolved: { amount: string };
-      isCurrent: boolean;
-    }>(`/money/period-breakdown?period=week&start=${pos.weekStart}`);
-    expect(b.isCurrent).toBe(true);
-    expect(spine.position.knownWeek).toBe(b.known);
-    expect(cents(spine.position.knownWeek)).toBe(cents(b.known));
-    expect(spine.position.unresolvedWeek).toBe(b.unresolved.amount);
-    expect(spine.position.provisional).toBe(b.provisional);
-    expect(spine.position.remainingWeekKnown).toBe(b.remaining);
-    expect(pos.knownWeek).toBe(b.known);
-    expect(pos.unresolvedWeek).toBe(b.unresolved.amount);
-    // known + unresolved = the cautious total; the cautious figures do not move.
-    expect(cents(pos.knownWeek) + cents(pos.unresolvedWeek)).toBe(cents(pos.spentWeekDiscretionary));
-    expect(spine.position.remainingWeek).toBe(pos.remainingWeek);
-    // Not vacuous: a $250 cap, so remainingWeekKnown is a figure, not null.
-    expect(spine.position.remainingWeekKnown).not.toBeNull();
-    expect(cents(spine.position.remainingWeekKnown!)).toBe(25000 - cents(spine.position.knownWeek));
+    expect(pos.safeToSpendNow).toBe(pos.availableUntilPayday);
+    expect(pos.remainingWeek).toBeNull();
+    expect(pos.weekCap).toBeNull();
   });
 
   it("(PR-B1) position sits on the spine's own curve, week and buffer", async () => {
@@ -1371,11 +1224,9 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
       2,
     );
     // The same Sunday–Saturday week the spine's spentWeek reads. This fixture
-    // has no allowance flags, reimbursables or bill matches, so every purchase
-    // in it is unfiled and counts against the cap: the two figures agree here.
+    // has no bill matches, so every purchase in it counts: the two figures agree here.
     expect([pos.weekStart, pos.weekEnd]).toEqual([weekStartFor(TODAY), weekEndFor(TODAY)]);
     expect(Number(pos.spentWeekDiscretionary)).toBeCloseTo(spine.spentWeek, 2);
-    expect(Number(pos.remainingWeek)).toBeCloseTo(250 - spine.spentWeek, 2);
   });
 
   it("⚠️ never carries a debt balance or amount owed — landing law", async () => {

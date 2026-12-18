@@ -5,7 +5,6 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
-import type { BudgetAllowanceRollup } from "./budgetAllowanceRollup";
 import type { BudgetGroup } from "./budgetGroup";
 import type { BudgetLineWithActual } from "./budgetLineWithActual";
 import type { BudgetMonthDetailInheritedCategoriesItem } from "./budgetMonthDetailInheritedCategoriesItem";
@@ -26,7 +25,6 @@ stored value instead of the live Bills/Debts derivation.
   groups: BudgetGroup[];
   summary: BudgetSummary;
   planBySource: BudgetPlanBySource;
-  allowance: BudgetAllowanceRollup;
   /** (PR-D) Pending rows dated in this month that a posted row replaced
 (loadSupersededPendingIds, PR4c pairing over the whole ledger). They
 count in no figure on this response - not a category actual, not

@@ -8,9 +8,6 @@
 import type { SettingsPreferences } from "./settingsPreferences";
 
 export interface SettingsInput {
-  weeklyAllowanceAmount?: string;
-  monthlyAllowanceAmount?: string;
-  unplannedAllowanceAmount?: string;
   /** @nullable */
   primaryAccount?: string | null;
   preferences?: SettingsPreferences | null;

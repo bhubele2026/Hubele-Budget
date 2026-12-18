@@ -10,7 +10,6 @@ import {
   fieldLabel,
   Help,
   Stat,
-  emptyNote,
   errorBanner,
   btnLink,
 } from "@/ui";
@@ -155,7 +154,7 @@ export function ChaseInsightStrip({
         </h2>
         <Help>
           Every purchase on any account, categorized or not. Transfers, card
-          and loan payments, and reimbursable charges are excluded. Compared
+          and loan payments are excluded. Compared
           against the equal-length window immediately before this one.
         </Help>
         {actions && (
@@ -231,63 +230,13 @@ export function ChaseInsightStrip({
       </div>
       <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2">
         <Stat
-          label="Unplanned allowance (UN)"
-          value={cur?.unplanned ? formatCurrency(cur.unplanned.total) : "—"}
-          hint="Purchases marked UN. Not a plan comparison."
-          tone={cur?.unplanned?.total ? "bad" : "navy"}
-        />
-        <Stat
           label="Needs a category"
           value={
             cur?.uncategorized ? formatCurrency(cur.uncategorized.total) : "—"
           }
-          hint="Included in the total above, not in the category mix; may overlap UN"
+          hint="Included in the total above, not in the category mix"
         />
       </div>
-      <details
-        className="border-t border-brand-line p-4"
-        data-testid="unplanned-spending-details"
-      >
-        <summary className="cursor-pointer text-label font-semibold text-brand-navy">
-          Purchases marked UN
-          {cur?.unplanned ? ` (${cur.unplanned.transactionCount})` : ""}
-        </summary>
-        <p className="mt-2 text-micro text-neutral-500">
-          Household purchases across accounts. Transfers and debt payments
-          excluded. UN means explicitly marked unplanned; uncategorized does not
-          automatically mean unplanned.
-        </p>
-        {cur?.unplanned?.transactions.length ? (
-          <ul className="mt-3 divide-y divide-brand-line">
-            {cur.unplanned.transactions.map((t) => (
-              <li
-                key={t.id}
-                className="flex items-center justify-between gap-3 py-2 text-label"
-              >
-                <span>
-                  {t.description}
-                  <span className="ml-2 text-neutral-500">{t.date}</span>
-                </span>
-                <span className="fig">
-                  {formatCurrency(t.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className={emptyNote}>
-            {cur?.unplanned
-              ? "No purchases marked unplanned in this period."
-              : "Unplanned spending is unavailable."}
-          </div>
-        )}
-        {(cur?.unplanned?.transactionCount ?? 0) > 20 && (
-          <p className="text-micro text-neutral-500">
-            Showing the 20 largest purchases. The total includes every unplanned
-            purchase in the period.
-          </p>
-        )}
-      </details>
     </section>
   );
 }

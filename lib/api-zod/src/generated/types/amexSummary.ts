@@ -6,13 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AmexSummaryDay } from "./amexSummaryDay";
-import type { AmexSummaryHouseholdContribution } from "./amexSummaryHouseholdContribution";
-import type { AmexSummaryNeedsAttention } from "./amexSummaryNeedsAttention";
 import type { AmexSummaryOwed } from "./amexSummaryOwed";
 import type { AmexSummaryPeriod } from "./amexSummaryPeriod";
 import type { AmexSummaryPlanLink } from "./amexSummaryPlanLink";
 import type { AmexSummaryPurchases } from "./amexSummaryPurchases";
-import type { AmexSummaryReconciliation } from "./amexSummaryReconciliation";
 import type { AmexSummaryScope } from "./amexSummaryScope";
 import type { AmexSummaryTotal } from "./amexSummaryTotal";
 
@@ -28,10 +25,7 @@ export interface AmexSummary {
   otherCredits: AmexSummaryTotal;
   otherCharges: AmexSummaryTotal;
   notMine: AmexSummaryTotal;
-  householdContribution: AmexSummaryHouseholdContribution;
   planLink: AmexSummaryPlanLink;
-  needsAttention: AmexSummaryNeedsAttention;
-  reconciliation: AmexSummaryReconciliation;
   /** What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped. */
   limitations: string[];
 }

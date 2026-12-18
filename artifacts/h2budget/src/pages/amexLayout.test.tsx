@@ -42,7 +42,6 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 // (P1) The household link reads the plan state (spine / period breakdown): not this test's subject.
-vi.mock("@/components/amex-over-link", () => ({ AmexOverLink: () => null }));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: () => null }));
 vi.mock("@/components/sync-button", () => ({ SyncButton: () => null }));
 vi.mock("@/components/category-picker", () => ({
@@ -252,7 +251,6 @@ describe("Amex page — the panel grid (C10)", () => {
     const pane = within(ledger).getByTestId("ledger-pane");
     expect(pane.className).toMatch(/^sticky top-0 /);
     expect(within(pane).getByTestId("button-hide-reviewed")).toBeTruthy();
-    expect(within(pane).getByTestId("amex-rowmode-toggle")).toBeTruthy();
     expect(screen.getByTestId("amex-page").style.getPropertyValue("--page-sticky-top")).toMatch(/px$/);
     expect(ledger.querySelectorAll('[data-variant="flush"]').length).toBeGreaterThan(0);
     // (P1) ONE row per transaction, phone and desktop alike, inside the ledger panel.

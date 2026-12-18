@@ -393,13 +393,10 @@ describe("(C4) nov-gap — the Nov 1 Monthly Spend rows: amount and words agree 
     }
     const lines = hooks.hookPayoffsOf(sig, (id) => bundle.transactions.find((t) => t.id === id)?.description ?? null);
     const words = rows.map((r) => hooks.hookPayoffWords(hooks.hookLineOf(lines, r)!, { face: Math.abs(r.amount) }));
-    // ⚠️ Stage 9 FOLLOW-UP (web words, outside this test's source): every hook is now sized from the stored amount
-    // (`fromStoredAmount`), so `hookPayoffWords` appends "no monthly plan set" and shows an untouched month as
-    // "Assumed $400" — plan wording that no longer means anything. The amounts in these words tie to the curve; the
-    // trailing plan phrase is pinned as it stands until the web words are updated.
+    // (Stage 12) The plan phrase is gone from the words; the amounts tie to the curve.
     expect(words).toEqual([
-      "October's Monthly Spend, due Nov 1: card purchases $75.00 + left to spend $279.50 · no monthly plan set",
-      "Assumed $400 · no monthly plan set",
+      "October's Monthly Spend, due Nov 1: card purchases $75.00 + left to spend $279.50",
+      "Assumed $400",
     ]);
     // (Stage 9) The item's stored $400 IS the reserve now (nothing else sizes it): November's $400 needs no "template" note.
     expect(hooks.itemAmountWords(hooks.hookLineOf(lines, rows[1]!), rows[1]!.hookCurve!.itemAmount)).toBeNull();
@@ -511,7 +508,7 @@ describe("(C4) no plan — the words name what the curve took off, never 'reserv
     expect([row.amount, row.hookCurve]).toEqual([-260, { itemAmount: -300, onCurve: true }]);
     const line = hooks.hookLineOf(hooks.hookPayoffsOf(sig), row)!;
     expect(hooks.hookPayoffWords(line, { face: Math.abs(row.amount) })).toBe(
-      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid · no weekly plan set",
+      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid",
     );
     // No plan: the item's amount IS the reserve — no template note.
     expect(hooks.itemAmountWords(line, row.hookCurve!.itemAmount)).toBeNull();
@@ -520,6 +517,6 @@ describe("(C4) no plan — the words name what the curve took off, never 'reserv
     // A later week with nothing bought or paid keeps the short words.
     const next = rows.find((r) => r.date === "2026-10-24")!;
     expect(next.amount).toBe(-300);
-    expect(hooks.hookPayoffWords(hooks.hookLineOf(hooks.hookPayoffsOf(sig), next)!, { face: Math.abs(next.amount) })).toBe("Assumed $300 · no weekly plan set");
+    expect(hooks.hookPayoffWords(hooks.hookLineOf(hooks.hookPayoffsOf(sig), next)!, { face: Math.abs(next.amount) })).toBe("Assumed $300");
   });
 });

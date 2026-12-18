@@ -35,7 +35,6 @@ export interface OneOffTxn {
   isTransfer: boolean;
   debtId: string | null;
   isExternalCardPayment: boolean;
-  reimbursable: boolean;
   pfcDetailed: string | null;
 }
 
@@ -69,7 +68,6 @@ export function computeOneOff(
       description: t.description ?? "",
       debtId: t.debtId,
       isExternalCardPayment: t.isExternalCardPayment,
-      reimbursable: t.reimbursable,
       pfcDetailed: t.pfcDetailed,
     };
     if (!isRealSpend(tx, ctx)) continue;

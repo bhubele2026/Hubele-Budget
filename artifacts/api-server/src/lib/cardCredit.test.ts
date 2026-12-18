@@ -34,7 +34,6 @@ const cats: SpendContext["categoriesById"] = new Map([
   ["card-payoff", { name: "Card Payoff", debtId: "debt-1", kind: "expense" }],
 ]);
 const ctx: SpendContext = { categoriesById: cats, debtCategoryIds: new Set(["card-payoff"]) };
-const OWED = { reimbursableIsSpend: true };
 
 /** A Plaid Amex row: negative = a charge, positive = a credit (the stored sign). */
 function tx(over: Partial<SpendTxn> = {}): SpendTxn {
@@ -46,41 +45,34 @@ function tx(over: Partial<SpendTxn> = {}): SpendTxn {
     description: "WHOLE FOODS #123",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: null,
     ...over,
   };
 }
 
 describe("classifyCardCredit — one bucket per card row", () => {
-  it("a charge the spending rule calls spend is a purchase, filed or not, reimbursable or not (with the payoff's option)", () => {
-    expect(classifyCardCredit(tx(), ctx, OWED)).toBe("purchase");
-    expect(classifyCardCredit(tx({ categoryId: "groceries" }), ctx, OWED)).toBe("purchase");
-    expect(classifyCardCredit(tx({ reimbursable: true }), ctx, OWED)).toBe("purchase");
-    // Stage 9: rule 7 is retired, so the option no longer matters: still a purchase.
-    expect(classifyCardCredit(tx({ reimbursable: true }), ctx)).toBe("purchase");
+  it("a charge the spending rule calls spend is a purchase, filed or not", () => {
+    expect(classifyCardCredit(tx(), ctx)).toBe("purchase");
+    expect(classifyCardCredit(tx({ categoryId: "groceries" }), ctx)).toBe("purchase");
     // The workbook stores a charge positive.
-    expect(classifyCardCredit(tx({ source: "amex", amount: "40.00" }), ctx, OWED)).toBe("purchase");
+    expect(classifyCardCredit(tx({ source: "amex", amount: "40.00" }), ctx)).toBe("purchase");
   });
 
   it("a charge the spending rule leaves out is other_charge: transfer, debt row, Ignore, debt category", () => {
-    expect(classifyCardCredit(tx({ isTransfer: true }), ctx, OWED)).toBe("other_charge");
-    expect(classifyCardCredit(tx({ debtId: "debt-9" }), ctx, OWED)).toBe("other_charge");
-    expect(classifyCardCredit(tx({ categoryId: "ignore" }), ctx, OWED)).toBe("other_charge");
-    expect(classifyCardCredit(tx({ categoryId: "card-payoff" }), ctx, OWED)).toBe("other_charge");
+    expect(classifyCardCredit(tx({ isTransfer: true }), ctx)).toBe("other_charge");
+    expect(classifyCardCredit(tx({ debtId: "debt-9" }), ctx)).toBe("other_charge");
+    expect(classifyCardCredit(tx({ categoryId: "ignore" }), ctx)).toBe("other_charge");
+    expect(classifyCardCredit(tx({ categoryId: "card-payoff" }), ctx)).toBe("other_charge");
   });
 
   it("money back on the card is a refund (Plaid and workbook signs)", () => {
-    expect(classifyCardCredit(tx({ amount: "15.00" }), ctx, OWED)).toBe("refund");
-    expect(classifyCardCredit(tx({ amount: "15.00", description: "KROGER #442 REFUND" }), ctx, OWED)).toBe("refund");
-    expect(classifyCardCredit(tx({ source: "amex", amount: "-15.00" }), ctx, OWED)).toBe("refund");
-    // Stage 9: a reimbursable credit is a refund with or without the payoff's option.
-    expect(classifyCardCredit(tx({ amount: "15.00", reimbursable: true }), ctx, OWED)).toBe("refund");
-    expect(classifyCardCredit(tx({ amount: "15.00", reimbursable: true }), ctx)).toBe("refund");
+    expect(classifyCardCredit(tx({ amount: "15.00" }), ctx)).toBe("refund");
+    expect(classifyCardCredit(tx({ amount: "15.00", description: "KROGER #442 REFUND" }), ctx)).toBe("refund");
+    expect(classifyCardCredit(tx({ source: "amex", amount: "-15.00" }), ctx)).toBe("refund");
   });
 
   it("a payment to the card is a payment, never a refund", () => {
-    const pay = (over: Partial<SpendTxn>) => classifyCardCredit(tx({ amount: "200.00", ...over }), ctx, OWED);
+    const pay = (over: Partial<SpendTxn>) => classifyCardCredit(tx({ amount: "200.00", ...over }), ctx);
     expect(pay({ description: "ONLINE PAYMENT - THANK YOU" })).toBe("payment");
     expect(pay({ description: "AUTOPAY PYMT" })).toBe("payment");
     expect(pay({ description: "AMEX EPAYMENT ACH PMT" })).toBe("payment");
@@ -93,7 +85,7 @@ describe("classifyCardCredit — one bucket per card row", () => {
   });
 
   it("any other credit is other_credit: a transfer, an excluded or income category, a Plaid transfer category", () => {
-    const credit = (over: Partial<SpendTxn>) => classifyCardCredit(tx({ amount: "10.00", description: "BALANCE ADJ", ...over }), ctx, OWED);
+    const credit = (over: Partial<SpendTxn>) => classifyCardCredit(tx({ amount: "10.00", description: "BALANCE ADJ", ...over }), ctx);
     expect(credit({ isTransfer: true })).toBe("other_credit");
     expect(credit({ categoryId: "transfer" })).toBe("other_credit");
     expect(credit({ categoryId: "paycheck" })).toBe("other_credit");
@@ -102,18 +94,18 @@ describe("classifyCardCredit — one bucket per card row", () => {
 
   it("(S6) a credit on another bank's card is a refund when the caller says the account is a card; a payment there stays a payment", () => {
     // Not said (every caller today reads Amex rows only): only a REFUND word makes it one.
-    expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "15.00" }), ctx, OWED)).toBe("other_credit");
-    expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "15.00", description: "TARGET REFUND" }), ctx, OWED)).toBe("refund");
+    expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "15.00" }), ctx)).toBe("other_credit");
+    expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "15.00", description: "TARGET REFUND" }), ctx)).toBe("refund");
     // Said: the card-ledger rule, as on an Amex source.
-    const onCard = { ...OWED, isCardAccount: true };
+    const onCard = { isCardAccount: true };
     expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "15.00" }), ctx, onCard)).toBe("refund");
     expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "200.00", description: "Payment Thank You-Mobile" }), ctx, onCard)).toBe("payment");
     expect(classifyCardCredit(tx({ source: "plaid:chase", amount: "-40.00" }), ctx, onCard)).toBe("purchase");
   });
 
   it("a $0.00 row is nothing", () => {
-    expect(classifyCardCredit(tx({ amount: "0.00" }), ctx, OWED)).toBeNull();
-    expect(classifyCardCredit(tx({ amount: "not a number" }), ctx, OWED)).toBeNull();
+    expect(classifyCardCredit(tx({ amount: "0.00" }), ctx)).toBeNull();
+    expect(classifyCardCredit(tx({ amount: "not a number" }), ctx)).toBeNull();
   });
 
   it("⭐ purchase ⇔ classifyOutflow spend and refund ⇔ classifyRefund — the payoff's own tests, on 6,000 seeded rows", () => {
@@ -142,21 +134,18 @@ describe("classifyCardCredit — one bucket per card row", () => {
         description: pick(descriptions),
         debtId: rnd() < 0.05 ? "debt-1" : null,
         isExternalCardPayment: rnd() < 0.05,
-        reimbursable: rnd() < 0.15,
         pfcDetailed: pick(pfcs),
       });
-      for (const opts of [OWED, {}]) {
-        const kind = classifyCardCredit(row, ctx, opts);
-        const label = JSON.stringify({ row, opts });
-        expect(kind === "purchase", label).toBe(classifyOutflow(row, ctx, opts).kind === "spend");
-        expect(kind === "refund", label).toBe(classifyRefund(row, ctx, opts) !== null);
-        // Every row with money in it lands somewhere; a charge is never a credit kind and back.
-        if (spendAmount(row) > 0) expect(["purchase", "other_charge"], label).toContain(kind);
-        else if (creditAmount(row) > 0) expect(["refund", "payment", "other_credit"], label).toContain(kind);
-        else expect(kind, label).toBeNull();
-        if (kind === "purchase") purchases += 1;
-        if (kind === "refund") refunds += 1;
-      }
+      const kind = classifyCardCredit(row, ctx);
+      const label = JSON.stringify({ row });
+      expect(kind === "purchase", label).toBe(classifyOutflow(row, ctx).kind === "spend");
+      expect(kind === "refund", label).toBe(classifyRefund(row, ctx) !== null);
+      // Every row with money in it lands somewhere; a charge is never a credit kind and back.
+      if (spendAmount(row) > 0) expect(["purchase", "other_charge"], label).toContain(kind);
+      else if (creditAmount(row) > 0) expect(["refund", "payment", "other_credit"], label).toContain(kind);
+      else expect(kind, label).toBeNull();
+      if (kind === "purchase") purchases += 1;
+      if (kind === "refund") refunds += 1;
     }
     // The seeded set exercises both sides.
     expect(purchases).toBeGreaterThan(500);

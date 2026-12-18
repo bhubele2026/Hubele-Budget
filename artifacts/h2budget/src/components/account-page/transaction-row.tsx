@@ -3,7 +3,6 @@ import * as React from "react";
 import type { Transaction } from "@workspace/api-client-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CategoryPicker } from "@/components/category-picker";
-import { BucketBubbles, type BucketKey } from "@/components/bucket-bubbles";
 import { MerchantRenamePopover } from "@/components/merchant-rename-popover";
 import { RowMenu } from "@/components/row-menu";
 import { cn } from "@/lib/utils";
@@ -46,7 +45,6 @@ export type AccountTransactionRowProps = {
   /** `undefined` while the category list loads. */
   categories: { id: string; name: string }[] | undefined;
   onCategoryChange: (id: string | null, rememberPattern?: string | null) => void;
-  onBucketToggle: (bucket: BucketKey, next: boolean) => void;
   onQuickDate: (raw: string) => void | Promise<boolean>;
   disabled?: boolean;
   /**
@@ -82,7 +80,7 @@ export type AccountTransactionRowProps = {
   // above, so a page that passes none (Chase) renders exactly as before.
   /** Replaces the category picker cell's control (a quieter trigger). */
   categoryNode?: React.ReactNode;
-  /** Replaces the bucket marks cell (spending in words, or the marks themselves). */
+  /** An extra cell after the category (the Amex ledger's spending in words); none by default. */
   bucketsNode?: React.ReactNode;
   /** false: no Card cell at all (one card's page names its card once, in the header). */
   showCard?: boolean;
@@ -135,7 +133,6 @@ export function AccountTransactionRow({
   onToggleSelect,
   categories,
   onCategoryChange,
-  onBucketToggle,
   onQuickDate,
   disabled,
   stateLabel,
@@ -294,22 +291,7 @@ export function AccountTransactionRow({
         )}
         {chipsNode}
       </div>
-      {/* (#607) Bucket bubbles are hidden on transfer rows. */}
-      {bucketsNode === null ? null : <div className={cn("min-w-0 shrink-0", wrapIndent && "order-3 @6xl:order-none")}>
-        {bucketsNode !== undefined
-          ? bucketsNode
-          : !tx.isTransfer && (
-              <BucketBubbles
-                flags={{
-                  weekly: tx.weeklyAllowance,
-                  monthly: tx.monthlyAllowance,
-                  unplanned: tx.unplannedAllowance,
-                  reimbursable: tx.reimbursable,
-                }}
-                onToggle={onBucketToggle}
-              />
-            )}
-      </div>}
+      {bucketsNode == null ? null : <div className={cn("min-w-0 shrink-0", wrapIndent && "order-3 @6xl:order-none")}>{bucketsNode}</div>}
       {/* `tdNum`: money is tabular lining figures, right-aligned, so a column
           of it lines up and never reflows as it updates. */}
       <div

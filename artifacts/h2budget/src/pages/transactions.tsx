@@ -78,7 +78,6 @@ import { rowDecisionsByTxn } from "@/lib/forecastRowState";
 import { inForecast } from "@workspace/avalanche-core";
 import { ruleActionMessage } from "@/lib/ruleActionMessage";
 import { useRuleActionUndo } from "@/lib/useRuleActionUndo";
-import { type BucketKey } from "@/components/bucket-bubbles";
 import {
   TransactionRowChips,
   CHIP_BASE,
@@ -123,7 +122,6 @@ import {
 } from "@/components/account-page";
 import { ChaseLogo } from "@/components/brand-logos";
 import { PageGrid } from "@/components/next/PageGrid";
-import { bucketPatchOf } from "@/lib/bucketPatch";
 import { Panel } from "@/components/next/Panel";
 import { identityOf } from "@/lib/accountIdentity";
 import { accountPageHref } from "@/lib/accountPage";
@@ -891,11 +889,6 @@ export default function TransactionsPage({
       amount: "",
       kind: "expense",
       categoryId: null,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
-      reimbursable: false,
-      reimbursed: false,
       isTransfer: false,
     },
   });
@@ -916,11 +909,6 @@ export default function TransactionsPage({
       amount: "",
       kind: "expense",
       categoryId: null,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
-      reimbursable: false,
-      reimbursed: false,
       isTransfer: false,
     });
     setIsDialogOpen(true);
@@ -942,11 +930,6 @@ export default function TransactionsPage({
       amount: Math.abs(numeric).toFixed(2),
       kind: numeric >= 0 ? "income" : "expense",
       categoryId: tx.categoryId ?? null,
-      weeklyAllowance: tx.weeklyAllowance,
-      monthlyAllowance: tx.monthlyAllowance,
-      unplannedAllowance: tx.unplannedAllowance,
-      reimbursable: tx.reimbursable,
-      reimbursed: tx.reimbursed,
       isTransfer: tx.isTransfer,
     });
     setIsDialogOpen(true);
@@ -2351,55 +2334,6 @@ export default function TransactionsPage({
       },
     );
   };
-  const handleToggleBucket = (
-    tx: Transaction,
-    bucket: BucketKey,
-    next: boolean,
-  ) => {
-    // Reimbursable is an orthogonal flag; Weekly / Monthly / Unplanned are
-    // mutually exclusive (`bucketPatchOf`, shared with the row drawer).
-    const data = bucketPatchOf(tx, bucket, next);
-    updateTx.mutate(
-      { id: tx.id, data },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: getListTransactionsQueryKey(),
-          });
-          // Refresh every surface that sums the buckets so the dashboard,
-          // Allowances and Budget totals move the instant you re-file a charge.
-          queryClient.invalidateQueries({
-            predicate: (q) => {
-              const k = q.queryKey?.[0];
-              return (
-                typeof k === "string" &&
-                (k.includes("/dashboard") ||
-                  k.includes("/budget") ||
-                  k.includes("/amex") ||
-                  k.includes("/allowance") ||
-                  k.includes("/banking") ||
-                  k.includes("/reports"))
-              );
-            },
-          });
-        },
-        // (#642) Surface the server-side "transfer can't be
-        // tagged Unplanned" rejection as a short toast so the
-        // user understands why nothing happened when they click
-        // the UN bubble on a transfer-looking row. Same toast
-        // for any other rejection (e.g. transient network error)
-        // so we don't silently swallow failures.
-        onError: (e: unknown) => {
-          toast({
-            title: "Couldn't update bucket",
-            description: (e as Error)?.message ?? "Please try again.",
-            variant: "destructive",
-          });
-        },
-      },
-    );
-  };
-
   const todayKey = ymd(new Date());
   // #103/#296 — Starting/Ending balance render whenever the
   // currently-viewed account has a snapshot we can anchor to (primary
@@ -3115,9 +3049,6 @@ export default function TransactionsPage({
                           onCategoryChange={(id, remember) =>
                             handleQuickCategorize(tx, id, remember)
                           }
-                          onBucketToggle={(b, next) =>
-                            handleToggleBucket(tx, b, next)
-                          }
                           onQuickDate={(raw) => handleQuickDate(tx, raw)}
                           disabled={updateTx.isPending}
                           stateLabel={isIgnored ? "Ignored" : null}
@@ -3252,9 +3183,6 @@ export default function TransactionsPage({
                           categories={categories}
                           onCategoryChange={(id, remember) =>
                             handleQuickCategorize(tx, id, remember)
-                          }
-                          onBucketToggle={(b, next) =>
-                            handleToggleBucket(tx, b, next)
                           }
                           onQuickDate={(raw) => handleQuickDate(tx, raw)}
                           disabled={updateTx.isPending}

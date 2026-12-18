@@ -152,7 +152,7 @@ async function seedPriorHousehold(): Promise<void> {
   await db.insert(monthlySnapshotsTable).values({ ...base, monthStart: "2026-07-01", payload: { "Net worth": "100.00" } });
   const [t1] = await db
     .insert(transactionsTable)
-    .values({ ...base, occurredOn: TODAY, description: "SYNTH CARD GROCER 11", amount: "-40.00", source: "plaid:amex", plaidAccountId: CARD_ACCT, plaidTransactionId: `v-import-t1-${RUN}`, categoryId: catA!.id, weeklyAllowance: true })
+    .values({ ...base, occurredOn: TODAY, description: "SYNTH CARD GROCER 11", amount: "-40.00", source: "plaid:amex", plaidAccountId: CARD_ACCT, plaidTransactionId: `v-import-t1-${RUN}`, categoryId: catA!.id })
     .returning();
   const [t2] = await db
     .insert(transactionsTable)
@@ -223,13 +223,10 @@ async function bookkeeping() {
 // ── The money the import affects ─────────────────────────────────────────────
 async function totals() {
   const spine = (await api("GET", "/spine")).json!;
-  const week = (await api("GET", `/money/period-breakdown?period=week&start=${WEEK.start}`)).json!;
   const card = await api("GET", `/amex/summary?accountId=${CARD_ACCT}&from=${WEEK.start}&to=${TODAY}`);
   return {
     spentWeek: Number(spine.spentWeek),
     spentMonth: Number(spine.spentMonth),
-    weekActual: Number(week.actual),
-    weekRows: [...week.categories.flatMap((c: any) => c.rows), ...week.unresolved.rows, ...week.needsClassification.rows].length,
     cardStatus: card.status,
     cardPurchases: card.status === 200 ? Number(card.json!.purchases.amount) : null,
   };
@@ -495,7 +492,7 @@ describe("workbook import, through POST /api/import/workbook (synthetic files, i
       );
     });
 
-    it("the totals it affects move exactly as the file says (spine, week breakdown, Amex card)", async () => {
+    it("the totals it affects move exactly as the file says (spine, Amex card)", async () => {
       const after = await totals();
       // The file's household spending on TODAY: charges 42.10 + 63.37 + 18.25 + 5.00, less the 10.00 return.
       const fileWeek = 42.1 + 63.37 + 18.25 + 5 - 10;
@@ -503,8 +500,6 @@ describe("workbook import, through POST /api/import/workbook (synthetic files, i
       expect(PRE_TOTALS.spentWeek).toBeCloseTo(55.5, 2);
       expect(after.spentWeek).toBeCloseTo(fileWeek, 2);
       expect(after.spentMonth).toBeCloseTo(fileWeek, 2);
-      expect(after.weekActual).toBeCloseTo(fileWeek, 2);
-      expect(after.weekRows).toBe(5);
       // The workbook's rows belong to no card account, so the card's own summary
       // loses the two Plaid rows the import replaced and gains nothing.
       expect(PRE_TOTALS.cardPurchases).toBeCloseTo(55.5, 2);

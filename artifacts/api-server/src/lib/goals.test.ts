@@ -5,7 +5,6 @@
 import { describe, it, expect } from "vitest";
 import {
   computeDailyMetrics,
-  deriveWeeklyLimit,
   goalCurrentCents,
   goalProgress,
   goalReserveCents,
@@ -72,21 +71,6 @@ describe("the goals line", () => {
         goal({ monthlyContribution: "-10" }),
       ]),
     ).toBe(12550);
-  });
-  it("moves the suggested weekly cap: $200 a month of goals takes $45 off the week (rounded to $5)", () => {
-    const base = {
-      incomeItems: [{ amount: "2000", frequency: "biweekly", active: true }],
-      billItems: [],
-      debts: [],
-      avalancheExtra: 0,
-    };
-    // take-home 2000 × 26/12 = 4,333.33 → × 12/52 = 999.99… → $995.
-    expect(deriveWeeklyLimit({ ...base, goalsMonthly: 0 }).suggestedWeekly).toBe("995.00");
-    // 4,333.33 − 200 = 4,133.33 → × 12/52 = 953.84 → $950.
-    const s = deriveWeeklyLimit({ ...base, goalsMonthly: (goalsMonthlyCents([goal({ monthlyContribution: "200" })]) / 100).toFixed(2) });
-    expect(s.derivation.goalsMonthly).toBe("200.00");
-    expect(s.derivation.discretionaryMonthly).toBe("4133.33");
-    expect(s.suggestedWeekly).toBe("950.00");
   });
 });
 

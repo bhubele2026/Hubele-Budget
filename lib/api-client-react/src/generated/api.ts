@@ -23,10 +23,6 @@ import type {
   AgentFindingList,
   AgentMonitorRunResult,
   AgentRunList,
-  AllowancePlanDryRun,
-  AllowancePlanSaved,
-  AllowancePlanUpdate,
-  AllowancePlans,
   AmexAnchor,
   AmexAnchorInput,
   AmexCardPayoffMode,
@@ -80,17 +76,12 @@ import type {
   CorrectionPreview,
   CorrectionRefusal,
   CorrectionUndo,
-  CreateAllowancePlanBody,
-  CreateAllowancePlanParams,
   CreateDebtFromPlaidAccount409,
   CreateDebtFromPlaidResult,
   CreateInvitationInput,
   CreateMappingRuleResponse,
   CreateTransactionInput,
   CreateTransactionResponse,
-  CreateWeekAdjustmentBody,
-  DashboardBudget,
-  DashboardBudgetInput,
   DashboardSummary,
   Debt,
   DebtBalanceHistoryEntry,
@@ -103,7 +94,6 @@ import type {
   DebtPlanSnapshotResult,
   DedupeTransactionsReport,
   DeleteAmexAnchor200,
-  DeleteDashboardBudgetParams,
   DeleteMerchantAliasParams,
   DeleteMerchantAliasResult,
   DirectionRefusal,
@@ -125,7 +115,6 @@ import type {
   GetForecastCashSignalParams,
   GetForecastParams,
   GetMetricsParams,
-  GetPeriodBreakdownParams,
   GetReportsSpendingFactsParams,
   Goal,
   GoalAdjustBody,
@@ -152,7 +141,6 @@ import type {
   ListAgentRunsParams,
   ListCategorizationReviewParams,
   ListCategoryDecisionsParams,
-  ListDashboardBudgetsParams,
   ListGoalMovesParams,
   ListGoalsParams,
   ListImportHistoryParams,
@@ -170,10 +158,8 @@ import type {
   Member,
   MetricsRecomputeResult,
   MetricsResponse,
-  MoneyPosition,
   OpsJobRetryResult,
   OpsJobsReport,
-  PeriodBreakdown,
   PinBudgetLineInput,
   PinBudgetMonthInput,
   PinResult,
@@ -188,7 +174,6 @@ import type {
   PlaidSyncInput,
   PlaidSyncResult,
   PlaidUpdateLinkTokenInput,
-  PlanUnsafe,
   PreviewWorkbookImportBody,
   PutMerchantAliasInput,
   PutMerchantAliasResult,
@@ -233,8 +218,6 @@ import type {
   UpdateRecurringItemResponse,
   UpdateTransactionResponse,
   VersionInfo,
-  WaysBack,
-  WeekAdjustment,
   WeeklySettlement,
   WeeklySettlementInput,
   WeeklySplit,
@@ -1508,8 +1491,7 @@ export const useUncategorizeTransactionsByIds = <
  * @summary Apply the same patch to a list of transactions in a single
 request. Replaces the per-row PATCH /transactions/{id} fan-out
 used by the Amex / All-transactions bulk action bar (bulk
-recategorize, bulk bucket, bulk owed-by, bulk reimbursable,
-bulk reviewed) so a 500-row selection costs one round-trip
+recategorize, bulk reviewed) so a 500-row selection costs one round-trip
 instead of 500. The patch is the same shape as TransactionInput
 but only the fields the caller wants changed should be set —
 omitted fields are left alone. Unlike the per-row PATCH this
@@ -1586,8 +1568,7 @@ export type BulkUpdateTransactionsMutationError = ErrorType<DirectionRefusal>;
  * @summary Apply the same patch to a list of transactions in a single
 request. Replaces the per-row PATCH /transactions/{id} fan-out
 used by the Amex / All-transactions bulk action bar (bulk
-recategorize, bulk bucket, bulk owed-by, bulk reimbursable,
-bulk reviewed) so a 500-row selection costs one round-trip
+recategorize, bulk reviewed) so a 500-row selection costs one round-trip
 instead of 500. The patch is the same shape as TransactionInput
 but only the fields the caller wants changed should be set —
 omitted fields are left alone. Unlike the per-row PATCH this
@@ -5519,7 +5500,7 @@ export const updateSettings = async (
 };
 
 export const getUpdateSettingsMutationOptions = <
-  TError = ErrorType<PlanUnsafe>,
+  TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -5560,10 +5541,10 @@ export type UpdateSettingsMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateSettings>>
 >;
 export type UpdateSettingsMutationBody = BodyType<SettingsInput>;
-export type UpdateSettingsMutationError = ErrorType<PlanUnsafe>;
+export type UpdateSettingsMutationError = ErrorType<unknown>;
 
 export const useUpdateSettings = <
-  TError = ErrorType<PlanUnsafe>,
+  TError = ErrorType<unknown>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -7385,7 +7366,7 @@ export const useSetAmexCardPayoffMode = <
 };
 
 /**
- * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not; reimbursable ones still count and are flagged), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. householdContribution is what the card(s) added to the household's allowances — the read GET /money/period-breakdown uses with `account=` (for a week, weeklyPlan = that breakdown's `actual`); it is the household's plan, not the card's. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. needsAttention lists the purchases still to resolve, each in one group, first wins: marked unplanned · not filed to an allowance · filed with no category. reconciliation puts every purchase in one group (the weekly plan, the monthly allowance, bills, unplanned, reimbursable, not counted, not placed): the groups add up to purchases. Read-only.
+ * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. Read-only.
  * @summary One Amex card's period (or every Amex card's) — owed, purchases, payments and credits apart, and what was not in the plan
  */
 export const getGetAmexSummaryUrl = (params: GetAmexSummaryParams) => {
@@ -7478,271 +7459,6 @@ export function useGetAmexSummary<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
-
-export const getListDashboardBudgetsUrl = (
-  params?: ListDashboardBudgetsParams,
-) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/dashboard-budgets?${stringifiedParams}`
-    : `/api/dashboard-budgets`;
-};
-
-export const listDashboardBudgets = async (
-  params?: ListDashboardBudgetsParams,
-  options?: RequestInit,
-): Promise<DashboardBudget[]> => {
-  return customFetch<DashboardBudget[]>(getListDashboardBudgetsUrl(params), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getListDashboardBudgetsQueryKey = (
-  params?: ListDashboardBudgetsParams,
-) => {
-  return [`/api/dashboard-budgets`, ...(params ? [params] : [])] as const;
-};
-
-export const getListDashboardBudgetsQueryOptions = <
-  TData = Awaited<ReturnType<typeof listDashboardBudgets>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListDashboardBudgetsParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listDashboardBudgets>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getListDashboardBudgetsQueryKey(params);
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof listDashboardBudgets>>
-  > = ({ signal }) =>
-    listDashboardBudgets(params, { signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listDashboardBudgets>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type ListDashboardBudgetsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listDashboardBudgets>>
->;
-export type ListDashboardBudgetsQueryError = ErrorType<unknown>;
-
-export function useListDashboardBudgets<
-  TData = Awaited<ReturnType<typeof listDashboardBudgets>>,
-  TError = ErrorType<unknown>,
->(
-  params?: ListDashboardBudgetsParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof listDashboardBudgets>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListDashboardBudgetsQueryOptions(params, options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-export const getUpsertDashboardBudgetUrl = () => {
-  return `/api/dashboard-budgets`;
-};
-
-export const upsertDashboardBudget = async (
-  dashboardBudgetInput: DashboardBudgetInput,
-  options?: RequestInit,
-): Promise<DashboardBudget> => {
-  return customFetch<DashboardBudget>(getUpsertDashboardBudgetUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(dashboardBudgetInput),
-  });
-};
-
-export const getUpsertDashboardBudgetMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertDashboardBudget>>,
-    TError,
-    { data: BodyType<DashboardBudgetInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof upsertDashboardBudget>>,
-  TError,
-  { data: BodyType<DashboardBudgetInput> },
-  TContext
-> => {
-  const mutationKey = ["upsertDashboardBudget"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof upsertDashboardBudget>>,
-    { data: BodyType<DashboardBudgetInput> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return upsertDashboardBudget(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type UpsertDashboardBudgetMutationResult = NonNullable<
-  Awaited<ReturnType<typeof upsertDashboardBudget>>
->;
-export type UpsertDashboardBudgetMutationBody = BodyType<DashboardBudgetInput>;
-export type UpsertDashboardBudgetMutationError = ErrorType<unknown>;
-
-export const useUpsertDashboardBudget = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof upsertDashboardBudget>>,
-    TError,
-    { data: BodyType<DashboardBudgetInput> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof upsertDashboardBudget>>,
-  TError,
-  { data: BodyType<DashboardBudgetInput> },
-  TContext
-> => {
-  return useMutation(getUpsertDashboardBudgetMutationOptions(options));
-};
-
-export const getDeleteDashboardBudgetUrl = (
-  params: DeleteDashboardBudgetParams,
-) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/dashboard-budgets?${stringifiedParams}`
-    : `/api/dashboard-budgets`;
-};
-
-export const deleteDashboardBudget = async (
-  params: DeleteDashboardBudgetParams,
-  options?: RequestInit,
-): Promise<void> => {
-  return customFetch<void>(getDeleteDashboardBudgetUrl(params), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
-export const getDeleteDashboardBudgetMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteDashboardBudget>>,
-    TError,
-    { params: DeleteDashboardBudgetParams },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteDashboardBudget>>,
-  TError,
-  { params: DeleteDashboardBudgetParams },
-  TContext
-> => {
-  const mutationKey = ["deleteDashboardBudget"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteDashboardBudget>>,
-    { params: DeleteDashboardBudgetParams }
-  > = (props) => {
-    const { params } = props ?? {};
-
-    return deleteDashboardBudget(params, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type DeleteDashboardBudgetMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteDashboardBudget>>
->;
-
-export type DeleteDashboardBudgetMutationError = ErrorType<unknown>;
-
-export const useDeleteDashboardBudget = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteDashboardBudget>>,
-    TError,
-    { params: DeleteDashboardBudgetParams },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof deleteDashboardBudget>>,
-  TError,
-  { params: DeleteDashboardBudgetParams },
-  TContext
-> => {
-  return useMutation(getDeleteDashboardBudgetMutationOptions(options));
-};
 
 export const getListWeeklySettlementsUrl = (
   params?: ListWeeklySettlementsParams,
@@ -11081,7 +10797,7 @@ export const useRecomputeMetrics = <
 };
 
 /**
- * Every figure the app's headline surfaces show, read once at one instant so no two tiles can quote different moments. Each field is produced by the same function the owning page's endpoint calls — bank/forecast from computeCashSignal, spend from buildSpendingFacts, bills from buildBillsSummary, payoff from @workspace/avalanche-core, review count from computeReviewCount, position from buildMoneyPosition (as GET /money/position), monthAllowance from readMonthAllowance (as GET /money/period-breakdown?period=month: plan, actual, remaining, over) — and an integration test asserts each one equals the owning endpoint's value to the cent. The debt field carries a PERCENTAGE ONLY; this response never contains a balance or an amount owed, because it is what the landing page paints.
+ * Every figure the app's headline surfaces show, read once at one instant so no two tiles can quote different moments. Each field is produced by the same function the owning page's endpoint calls — bank/forecast from computeCashSignal, spend from buildSpendingFacts, bills from buildBillsSummary, payoff from @workspace/avalanche-core, review count from computeReviewCount — and an integration test asserts each one equals the owning endpoint's value to the cent. The debt field carries a PERCENTAGE ONLY; this response never contains a balance or an amount owed, because it is what the landing page paints.
  * @summary One shared snapshot of the household's core numbers (the spine)
  */
 export const getGetSpineUrl = () => {
@@ -11138,537 +10854,6 @@ export function useGetSpine<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetSpineQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-/**
- * computePosition (avalanche-core) over one read of the household: the forecast curve computeCashSignal builds (the spine's own horizon of 90 days), the current Sunday–Saturday week classified by classifyMovement, the weekly cap from allowance_plans and the bank's freshness. The spine's `position` is the same call; an integration test asserts they agree to the cent. Never carries credit, a limit, a debt balance or an amount owed.
- * @summary How much is safe to spend now, until payday and this week (the money position)
- */
-export const getGetMoneyPositionUrl = () => {
-  return `/api/money/position`;
-};
-
-export const getMoneyPosition = async (
-  options?: RequestInit,
-): Promise<MoneyPosition> => {
-  return customFetch<MoneyPosition>(getGetMoneyPositionUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getGetMoneyPositionQueryKey = () => {
-  return [`/api/money/position`] as const;
-};
-
-export const getGetMoneyPositionQueryOptions = <
-  TData = Awaited<ReturnType<typeof getMoneyPosition>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getMoneyPosition>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetMoneyPositionQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getMoneyPosition>>
-  > = ({ signal }) => getMoneyPosition({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getMoneyPosition>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetMoneyPositionQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getMoneyPosition>>
->;
-export type GetMoneyPositionQueryError = ErrorType<unknown>;
-
-/**
- * @summary How much is safe to spend now, until payday and this week (the money position)
- */
-
-export function useGetMoneyPosition<
-  TData = Awaited<ReturnType<typeof getMoneyPosition>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getMoneyPosition>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetMoneyPositionQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-/**
- * @summary The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
- */
-export const getListAllowancePlansUrl = () => {
-  return `/api/allowance-plans`;
-};
-
-export const listAllowancePlans = async (
-  options?: RequestInit,
-): Promise<AllowancePlans> => {
-  return customFetch<AllowancePlans>(getListAllowancePlansUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getListAllowancePlansQueryKey = () => {
-  return [`/api/allowance-plans`] as const;
-};
-
-export const getListAllowancePlansQueryOptions = <
-  TData = Awaited<ReturnType<typeof listAllowancePlans>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAllowancePlans>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getListAllowancePlansQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof listAllowancePlans>>
-  > = ({ signal }) => listAllowancePlans({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof listAllowancePlans>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type ListAllowancePlansQueryResult = NonNullable<
-  Awaited<ReturnType<typeof listAllowancePlans>>
->;
-export type ListAllowancePlansQueryError = ErrorType<unknown>;
-
-/**
- * @summary The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
- */
-
-export function useListAllowancePlans<
-  TData = Awaited<ReturnType<typeof listAllowancePlans>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAllowancePlans>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListAllowancePlansQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-/**
- * (S2) The owner's confirmed "Use $X as the weekly plan from this week". A weekly plan starts on a household week start (Sunday, America/Chicago), a monthly one on the 1st, this period or later; the amount is more than $0, dollars and cents. A household-pool row already starting that day is updated (`created: false`); otherwise one is inserted. Rows of past periods are never touched. Written only through allowancePlanWriter.ts, which no job or agent may import. (F1) With `dryRun=1` nothing is written: the answer is an AllowancePlanDryRun.
- * @summary Set the household's weekly or monthly plan from this period on (household owner only)
- */
-export const getCreateAllowancePlanUrl = (
-  params?: CreateAllowancePlanParams,
-) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/allowance-plans?${stringifiedParams}`
-    : `/api/allowance-plans`;
-};
-
-export const createAllowancePlan = async (
-  createAllowancePlanBody: CreateAllowancePlanBody,
-  params?: CreateAllowancePlanParams,
-  options?: RequestInit,
-): Promise<AllowancePlanSaved | AllowancePlanDryRun> => {
-  return customFetch<AllowancePlanSaved | AllowancePlanDryRun>(
-    getCreateAllowancePlanUrl(params),
-    {
-      ...options,
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...options?.headers },
-      body: JSON.stringify(createAllowancePlanBody),
-    },
-  );
-};
-
-export const getCreateAllowancePlanMutationOptions = <
-  TError = ErrorType<void | PlanUnsafe>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createAllowancePlan>>,
-    TError,
-    {
-      data: BodyType<CreateAllowancePlanBody>;
-      params?: CreateAllowancePlanParams;
-    },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createAllowancePlan>>,
-  TError,
-  {
-    data: BodyType<CreateAllowancePlanBody>;
-    params?: CreateAllowancePlanParams;
-  },
-  TContext
-> => {
-  const mutationKey = ["createAllowancePlan"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createAllowancePlan>>,
-    {
-      data: BodyType<CreateAllowancePlanBody>;
-      params?: CreateAllowancePlanParams;
-    }
-  > = (props) => {
-    const { data, params } = props ?? {};
-
-    return createAllowancePlan(data, params, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CreateAllowancePlanMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createAllowancePlan>>
->;
-export type CreateAllowancePlanMutationBody = BodyType<CreateAllowancePlanBody>;
-export type CreateAllowancePlanMutationError = ErrorType<void | PlanUnsafe>;
-
-/**
- * @summary Set the household's weekly or monthly plan from this period on (household owner only)
- */
-export const useCreateAllowancePlan = <
-  TError = ErrorType<void | PlanUnsafe>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createAllowancePlan>>,
-    TError,
-    {
-      data: BodyType<CreateAllowancePlanBody>;
-      params?: CreateAllowancePlanParams;
-    },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createAllowancePlan>>,
-  TError,
-  {
-    data: BodyType<CreateAllowancePlanBody>;
-    params?: CreateAllowancePlanParams;
-  },
-  TContext
-> => {
-  return useMutation(getCreateAllowancePlanMutationOptions(options));
-};
-
-/**
- * (S2) Never rewrites history. A row that started before the current period (this week's Sunday, or this month's 1st) is left as it is — past weeks keep the cap they were judged against — and the edit is written as the plan from the current period (or `effectiveFrom`) on: that day's row is updated or a new one inserted (`created: true`). A row starting in the current period or later is edited in place. A new `effectiveFrom` must be a period start (Sunday / the 1st), this period or later.
- * @summary Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
- */
-export const getUpdateAllowancePlanUrl = (id: string) => {
-  return `/api/allowance-plans/${id}`;
-};
-
-export const updateAllowancePlan = async (
-  id: string,
-  allowancePlanUpdate: AllowancePlanUpdate,
-  options?: RequestInit,
-): Promise<AllowancePlanSaved> => {
-  return customFetch<AllowancePlanSaved>(getUpdateAllowancePlanUrl(id), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(allowancePlanUpdate),
-  });
-};
-
-export const getUpdateAllowancePlanMutationOptions = <
-  TError = ErrorType<void | PlanUnsafe>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateAllowancePlan>>,
-    TError,
-    { id: string; data: BodyType<AllowancePlanUpdate> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof updateAllowancePlan>>,
-  TError,
-  { id: string; data: BodyType<AllowancePlanUpdate> },
-  TContext
-> => {
-  const mutationKey = ["updateAllowancePlan"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof updateAllowancePlan>>,
-    { id: string; data: BodyType<AllowancePlanUpdate> }
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return updateAllowancePlan(id, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type UpdateAllowancePlanMutationResult = NonNullable<
-  Awaited<ReturnType<typeof updateAllowancePlan>>
->;
-export type UpdateAllowancePlanMutationBody = BodyType<AllowancePlanUpdate>;
-export type UpdateAllowancePlanMutationError = ErrorType<void | PlanUnsafe>;
-
-/**
- * @summary Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
- */
-export const useUpdateAllowancePlan = <
-  TError = ErrorType<void | PlanUnsafe>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof updateAllowancePlan>>,
-    TError,
-    { id: string; data: BodyType<AllowancePlanUpdate> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof updateAllowancePlan>>,
-  TError,
-  { id: string; data: BodyType<AllowancePlanUpdate> },
-  TContext
-> => {
-  return useMutation(getUpdateAllowancePlanMutationOptions(options));
-};
-
-/**
- * computeWaysBack (avalanche-core) over the money position (the same read GET /money/position makes) and the rows of this week and the 8 before it, classified by classifyMovement and read through allowanceRowOf (S6: a refund nets its category, as every allowance figure nets it). Code only; every amount is WHOLE CENTS (integers). Read-only: nothing is written.
- * @summary A way back when the week is over — how far over, what is left per day, what to trim, next week carried
- */
-export const getGetWaysBackUrl = () => {
-  return `/api/money/ways-back`;
-};
-
-export const getWaysBack = async (options?: RequestInit): Promise<WaysBack> => {
-  return customFetch<WaysBack>(getGetWaysBackUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getGetWaysBackQueryKey = () => {
-  return [`/api/money/ways-back`] as const;
-};
-
-export const getGetWaysBackQueryOptions = <
-  TData = Awaited<ReturnType<typeof getWaysBack>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getWaysBack>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey = queryOptions?.queryKey ?? getGetWaysBackQueryKey();
-
-  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWaysBack>>> = ({
-    signal,
-  }) => getWaysBack({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getWaysBack>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetWaysBackQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getWaysBack>>
->;
-export type GetWaysBackQueryError = ErrorType<unknown>;
-
-/**
- * @summary A way back when the week is over — how far over, what is left per day, what to trim, next week carried
- */
-
-export function useGetWaysBack<
-  TData = Awaited<ReturnType<typeof getWaysBack>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getWaysBack>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetWaysBackQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-/**
- * week = the weekly allowance (the cap's pool: weekly-flagged + unfiled spending — exactly GET /money/position's spentWeekDiscretionary, and for the current week built from the very rows the position counted). month = the monthly allowance (monthly-flagged spending over the calendar month — exactly what the Monthly Spend hook counts). Refunds net per account and never below zero; `refundFloorAdjustment` is what that floor added, so Σ categories.amount + needsClassification.amount + refundFloorAdjustment = actual, to the cent. (F2) The plan comparison (remaining, over, withinPlan) reads `known` — confirmed purchases only; the unfiled rows with contrary evidence are `unresolved` (known + unresolved.amount = actual) and `provisional` says when they could change the answer. `actual` stays the money position's cautious figure. With no plan in effect (or a $0 one) the plan is "not_set" and remaining, over and withinPlan are null — never $0. Household America/Chicago dates. Read-only.
- * @summary Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
- */
-export const getGetPeriodBreakdownUrl = (params: GetPeriodBreakdownParams) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? "null" : value.toString());
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0
-    ? `/api/money/period-breakdown?${stringifiedParams}`
-    : `/api/money/period-breakdown`;
-};
-
-export const getPeriodBreakdown = async (
-  params: GetPeriodBreakdownParams,
-  options?: RequestInit,
-): Promise<PeriodBreakdown> => {
-  return customFetch<PeriodBreakdown>(getGetPeriodBreakdownUrl(params), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getGetPeriodBreakdownQueryKey = (
-  params?: GetPeriodBreakdownParams,
-) => {
-  return [`/api/money/period-breakdown`, ...(params ? [params] : [])] as const;
-};
-
-export const getGetPeriodBreakdownQueryOptions = <
-  TData = Awaited<ReturnType<typeof getPeriodBreakdown>>,
-  TError = ErrorType<void>,
->(
-  params: GetPeriodBreakdownParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getPeriodBreakdown>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetPeriodBreakdownQueryKey(params);
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getPeriodBreakdown>>
-  > = ({ signal }) => getPeriodBreakdown(params, { signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getPeriodBreakdown>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetPeriodBreakdownQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getPeriodBreakdown>>
->;
-export type GetPeriodBreakdownQueryError = ErrorType<void>;
-
-/**
- * @summary Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
- */
-
-export function useGetPeriodBreakdown<
-  TData = Awaited<ReturnType<typeof getPeriodBreakdown>>,
-  TError = ErrorType<void>,
->(
-  params: GetPeriodBreakdownParams,
-  options?: {
-    query?: UseQueryOptions<
-      Awaited<ReturnType<typeof getPeriodBreakdown>>,
-      TError,
-      TData
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetPeriodBreakdownQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -12510,178 +11695,6 @@ export const useUndoAppliedReviewProposal = <
   TContext
 > => {
   return useMutation(getUndoAppliedReviewProposalMutationOptions(options));
-};
-
-/**
- * Upserts the household's carry-over for one week (unique on household, week and kind). amountCents is whole cents and must be negative: an adjustment can only LOWER a week. weekStart must be a Sunday, this week or later. The money position subtracts it from that week's remainingWeek.
- * @summary Start a week lower — carry an overage into it (household owner only)
- */
-export const getCreateWeekAdjustmentUrl = () => {
-  return `/api/money/week-adjustments`;
-};
-
-export const createWeekAdjustment = async (
-  createWeekAdjustmentBody: CreateWeekAdjustmentBody,
-  options?: RequestInit,
-): Promise<WeekAdjustment> => {
-  return customFetch<WeekAdjustment>(getCreateWeekAdjustmentUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(createWeekAdjustmentBody),
-  });
-};
-
-export const getCreateWeekAdjustmentMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createWeekAdjustment>>,
-    TError,
-    { data: BodyType<CreateWeekAdjustmentBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof createWeekAdjustment>>,
-  TError,
-  { data: BodyType<CreateWeekAdjustmentBody> },
-  TContext
-> => {
-  const mutationKey = ["createWeekAdjustment"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof createWeekAdjustment>>,
-    { data: BodyType<CreateWeekAdjustmentBody> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return createWeekAdjustment(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type CreateWeekAdjustmentMutationResult = NonNullable<
-  Awaited<ReturnType<typeof createWeekAdjustment>>
->;
-export type CreateWeekAdjustmentMutationBody =
-  BodyType<CreateWeekAdjustmentBody>;
-export type CreateWeekAdjustmentMutationError = ErrorType<void>;
-
-/**
- * @summary Start a week lower — carry an overage into it (household owner only)
- */
-export const useCreateWeekAdjustment = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof createWeekAdjustment>>,
-    TError,
-    { data: BodyType<CreateWeekAdjustmentBody> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof createWeekAdjustment>>,
-  TError,
-  { data: BodyType<CreateWeekAdjustmentBody> },
-  TContext
-> => {
-  return useMutation(getCreateWeekAdjustmentMutationOptions(options));
-};
-
-/**
- * @summary Remove a week's carry-over (household owner only)
- */
-export const getDeleteWeekAdjustmentUrl = (weekStart: string) => {
-  return `/api/money/week-adjustments/${weekStart}`;
-};
-
-export const deleteWeekAdjustment = async (
-  weekStart: string,
-  options?: RequestInit,
-): Promise<void> => {
-  return customFetch<void>(getDeleteWeekAdjustmentUrl(weekStart), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
-export const getDeleteWeekAdjustmentMutationOptions = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteWeekAdjustment>>,
-    TError,
-    { weekStart: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof deleteWeekAdjustment>>,
-  TError,
-  { weekStart: string },
-  TContext
-> => {
-  const mutationKey = ["deleteWeekAdjustment"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof deleteWeekAdjustment>>,
-    { weekStart: string }
-  > = (props) => {
-    const { weekStart } = props ?? {};
-
-    return deleteWeekAdjustment(weekStart, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type DeleteWeekAdjustmentMutationResult = NonNullable<
-  Awaited<ReturnType<typeof deleteWeekAdjustment>>
->;
-
-export type DeleteWeekAdjustmentMutationError = ErrorType<void>;
-
-/**
- * @summary Remove a week's carry-over (household owner only)
- */
-export const useDeleteWeekAdjustment = <
-  TError = ErrorType<void>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof deleteWeekAdjustment>>,
-    TError,
-    { weekStart: string },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof deleteWeekAdjustment>>,
-  TError,
-  { weekStart: string },
-  TContext
-> => {
-  return useMutation(getDeleteWeekAdjustmentMutationOptions(options));
 };
 
 /**

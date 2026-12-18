@@ -4,14 +4,6 @@ import {
   useListDebts, getListDebtsQueryKey,
   useGetAmexWeeklyPayoff, getGetAmexWeeklyPayoffQueryKey,
   useListPlaidLiabilityAccounts, getListPlaidLiabilityAccountsQueryKey,
-  // (F3b) The first screen's one fold-in read comes from the MAIN module, on
-  // purpose. This file is on the entry path, and importing `/features` here
-  // pulled the WHOLE sub-module into the entry chunk (Rollup keeps a module
-  // whole in the chunk that statically imports it, and retains every export a
-  // lazy chunk uses). The main module is in the entry chunk anyway and carries
-  // the same operation; featuresImportGraph.test.ts allows exactly this one.
-  // (Dashboard refinement) The recap preview left: it loads on demand now.
-  useGetMoneyPosition, getGetMoneyPositionQueryKey,
 } from "@workspace/api-client-react";
 
 /**
@@ -49,9 +41,6 @@ export const useDebtsQ = () =>
  */
 export const useAmexQ = (enabled = true) =>
   useGetAmexWeeklyPayoff(undefined, { query: { queryKey: getGetAmexWeeklyPayoffQueryKey(), staleTime: 5 * MIN, gcTime: GC, enabled } });
-
-export const useMoneyPositionQ = () =>
-  useGetMoneyPosition({ query: { queryKey: getGetMoneyPositionQueryKey(), staleTime: MIN, gcTime: GC } });
 
 /**
  * The card and loan figures Plaid's liabilities product stored (balance,

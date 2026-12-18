@@ -7,7 +7,7 @@
  */
 
 /**
- * (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment, income or a reimbursable credit. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.
+ * (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment or income. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.
  */
 export type SpendingFactsRefunds = {
   total: number;

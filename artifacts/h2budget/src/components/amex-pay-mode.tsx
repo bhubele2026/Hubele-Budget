@@ -182,7 +182,7 @@ export function CardPayMode({
       {
         onSuccess: (answer) => {
           void qc.invalidateQueries({
-            predicate: (q) => typeof q.queryKey[0] === "string" && /^\/api\/(amex|forecast|money|allowance-plans)/.test(q.queryKey[0]),
+            predicate: (q) => typeof q.queryKey[0] === "string" && /^\/api\/(amex|forecast)/.test(q.queryKey[0]),
           });
           // Saved, but a choice that resolves to no mode is not in effect: say so, never "updated".
           // The words come from the server's answer (never the card as last shown).

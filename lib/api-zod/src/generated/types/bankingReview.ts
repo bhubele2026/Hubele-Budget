@@ -12,7 +12,6 @@ import type { BankingReviewBalanceCheck } from "./bankingReviewBalanceCheck";
 import type { BankingReviewBalanceTie } from "./bankingReviewBalanceTie";
 import type { BankingReviewCashFlow } from "./bankingReviewCashFlow";
 import type { BankingReviewFreshness } from "./bankingReviewFreshness";
-import type { BankingReviewHousehold } from "./bankingReviewHousehold";
 import type { BankingReviewInbox } from "./bankingReviewInbox";
 import type { BankingReviewNotInPlan } from "./bankingReviewNotInPlan";
 import type { BankingReviewPage } from "./bankingReviewPage";
@@ -45,8 +44,6 @@ export interface BankingReview {
   reviewInbox: BankingReviewInbox;
   balanceTie: BankingReviewBalanceTie;
   balanceCheck: BankingReviewBalanceCheck;
-  /** Secondary and labelled — all accounts, this week (the money position's figures); null when not read */
-  household: BankingReviewHousehold | null;
   /** With `bucket`, one page of that bucket's rows; null otherwise */
   page: BankingReviewPage | null;
 }

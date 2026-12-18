@@ -150,10 +150,6 @@ const kt = (count: number, net: string) => ({
   pendingNet: "0.00",
 });
 const flags = (o: Record<string, boolean> = {}) => ({
-  unplannedAllowance: false,
-  weeklyAllowance: false,
-  monthlyAllowance: false,
-  reimbursable: false,
   transfer: false,
   cardPayment: false,
   ...o,

@@ -16,7 +16,4 @@ export interface CorrectionRowState {
   categoryProvisional: boolean;
   isTransfer: boolean;
   isTransferUserOverridden: boolean;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
 }

@@ -11,16 +11,14 @@ import {
  * - The spine: almost any write can move one of its numbers.
  * - "Why this number?": it explains the spine's bank balance, so it must never
  *   be older than it.
- * - Every `/api/reports/*` aggregate: spending facts include category and
- *   unplanned edits, and must refresh with the ledger even when a page only
+ * - Every `/api/reports/*` aggregate: spending facts include category
+ *   edits, and must refresh with the ledger even when a page only
  *   invalidates transactions.
- * - (T4) The period breakdown (Spending) and the Amex summary.
+ * - (T4) The Amex summary.
  * - (T1) The banking review (`/api/banking/review`, every account and range):
  *   it shows the same balance and check as the spine.
- * - ⭐ (C5) The cash signal (`/api/forecast/cash-signal`, every horizon): a plan
- *   set on Spending flips the Weekly / Monthly Spend reserve from the item's
- *   stored amount to the plan, so the Forecast, its overview and the dashboard's
- *   forecast panel read the new plan — not a cached reserve.
+ * - ⭐ (C5) The cash signal (`/api/forecast/cash-signal`, every horizon): a write
+ *   that moves spend moves the forecast, its overview and the dashboard's forecast panel.
  *
  * - ⭐ (2026-11-12) Banking's Needs you (`/api/banking/needs-you`): a category or a
  *   match written anywhere (the register, Amex, Review) can settle one of its rows.
@@ -35,12 +33,9 @@ import {
  * marked stale for its next reader. `mutationInvalidation.test.ts` pins every
  * key, so dropping one fails a test.
  */
-export const MONEY_POSITION_KEY = ["/api/money/position"] as const;
-export const WAYS_BACK_KEY = ["/api/money/ways-back"] as const;
 /** (T1) The banking review: its balance, its check and its buckets move with any write (a prefix: every account and range). */
 export const BANKING_REVIEW_KEY = ["/api/banking/review"] as const;
-/** (T4) Spending's period breakdown and the Amex summary: prefixes, so every param suffix is covered. */
-export const PERIOD_BREAKDOWN_KEY = ["/api/money/period-breakdown"] as const;
+/** (T4) The Amex summary: a prefix, so every param suffix is covered. */
 export const AMEX_SUMMARY_KEY = ["/api/amex/summary"] as const;
 /** (C5) The cash signal: a prefix, so every horizon and dry run is covered. */
 export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
@@ -52,15 +47,9 @@ export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: getGetSpineQueryKey() });
   void queryClient.invalidateQueries({ queryKey: getGetForecastBankBalanceExplainQueryKey() });
-  // (F7) The money position and the ways back move with any spend, and a
-  // carry-over moves both. Literal keys, not the `features` module's key
-  // functions: this file is on the entry path and must not import that module.
-  void queryClient.invalidateQueries({ queryKey: MONEY_POSITION_KEY });
-  void queryClient.invalidateQueries({ queryKey: WAYS_BACK_KEY });
   void queryClient.invalidateQueries({ queryKey: BANKING_REVIEW_KEY });
   void queryClient.invalidateQueries({ queryKey: NEEDS_YOU_KEY });
-  // (T4) Spending (every week and month, any account) and the Amex summary move with any write too.
-  void queryClient.invalidateQueries({ queryKey: PERIOD_BREAKDOWN_KEY });
+  // (T4) The Amex summary moves with any write too.
   void queryClient.invalidateQueries({ queryKey: AMEX_SUMMARY_KEY });
   // (C5) The forecast's hook reserves move with a plan write (and with any spend).
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });

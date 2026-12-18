@@ -35,13 +35,11 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, allowancePlansTable, settingsTable, transactionsTable } from "@workspace/db";
-import { CreateAllowancePlanResponse, GetForecastCashSignalResponse } from "@workspace/api-zod";
-import moneyRouter from "../routes/money";
+import { db, settingsTable, transactionsTable } from "@workspace/db";
+import { GetForecastCashSignalResponse } from "@workspace/api-zod";
 import forecastRouter from "../routes/forecast";
 import amexRouter from "../routes/amex";
 import { computeCashSignalDetailed, type CashSignal } from "../lib/cashSignal";
-import { planWriteGate } from "../lib/planSafety";
 import { buildAmexSummary } from "../lib/amexSummary";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import {
@@ -58,7 +56,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(forecastRouter);
 app.use(amexRouter);
 let server: Server;
@@ -219,51 +216,13 @@ describe("A · every in_full purchase is owed once, every payment counted once, 
   });
 
   it("the Amex summary: Platinum (archived debt) answers to the weekly hook now; Blue to its debt", async () => {
-    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(plat.scope.cards[0]!.payoffMode).toEqual({ mode: "in_full", source: "default", reason: "debt_not_active" });
     expect(plat.planLink).toMatchObject({ kind: "weekly_hook", payoff: "450.00", payoffDate: "2026-10-17", basis: "stored_amount" });
-    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(blue.scope.cards[0]!.payoffMode).toEqual({ mode: "debt_plan", source: "default", reason: "debt_active" });
     expect(blue.planLink).toMatchObject({ kind: "debt", minimum: "143.05", status: "active" });
   });
-});
-
-describe("B/C · (Stage 9) an allowance plan is NOT READ — under and over, dry run and the real POST change nothing on the curve", () => {
-  it("the gate is open on the code defaults (Platinum in_full, Gold in_full; Blue is monthly)", async () => {
-    const h = await household();
-    expect(await planWriteGate(h.householdId, h.ownerUserId)).toEqual({ ok: true });
-  });
-
-  // Deleted with Stage 9 (their whole subject — a plan sizing the hook's Saturday, 450 → 240 / 120, and the
-  // pre-F1 comparison with the plan row — no longer exists): "under ($300)" and "over ($150)" plan activation.
-  // Replaced by this one: the same plans, written, leave the curve exactly as the stored amount and the category spend size it.
-  for (const [label, amount] of [
-    ["under ($300)", "300"],
-    ["over ($150)", "150"],
-  ] as const) {
-    it(`${label}: the dry run and the real POST leave 10/17 at 450 (120 owed + 450 − 120 own) and every later Saturday at the stored 450`, async () => {
-      const h = await household();
-      const owner = h.ownerUserId;
-      const body = { period: "weekly", amount, effectiveFrom: OBL_THIS_SUNDAY };
-      const dry = await call("POST", "/allowance-plans?dryRun=1", owner, body);
-      expect(dry.status).toBe(200);
-      expect(() => CreateAllowancePlanResponse.parse(dry.body)).not.toThrow();
-      expect(await db.select().from(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId))).toEqual([]);
-      expect(dry.body).toMatchObject({ dryRun: true });
-      // Before and after the plan the hook is the same: low point 1,941.95 on 10/20 both ways.
-      expect(dry.body.lowPoint).toEqual({ before: { amount: "1941.95", date: "2026-10-20" }, after: { amount: "1941.95", date: "2026-10-20" } });
-
-      const post = await call("POST", "/allowance-plans", owner, body);
-      expect(post.status).toBe(200);
-      const sig = await signalOf(h);
-      expect(events(sig)).toEqual(A_EVENTS_AFTER);
-      expect(curve(sig).low).toBe("1941.95 @ 2026-10-20");
-      // The pre-F1 model reads no plan either: every period is the flat stored 450 (2,825 − 900 − 450 − 143.05).
-      const old = await legacy(() => signalOf(h));
-      expect(events(old)).toEqual(A_EVENTS_BEFORE);
-      expect(curve(old).low).toBe("1331.95 @ 2026-10-20");
-    });
-  }
 });
 
 describe("payment evidence — the card's own ledger, debt tags and pending → posted", () => {

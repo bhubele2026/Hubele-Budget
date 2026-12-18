@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { countedRows, countedSpendRows, isCounted, isCountedSpend } from "./countedRows";
-import { bucketSpendInWindow } from "./bucketSpend";
 import { actualMonthFlow } from "./billsActual";
 import { asksForAnswer, filterForecastTxns } from "./forecastMatch";
 
@@ -22,17 +21,6 @@ describe("isCounted — an expired hold counts nowhere; every other row counts",
   });
 });
 
-describe("the bucket helper (one source for bucket spend) skips an expired hold too", () => {
-  it("weekly: a real −30 counts; an expired −500 beside it does not", () => {
-    const rows = [
-      { occurredOn: "2026-05-05", amount: "-500.00", weeklyAllowance: true, expiredHold: true },
-      { occurredOn: "2026-05-06", amount: "-30.00", weeklyAllowance: true },
-    ];
-    expect(bucketSpendInWindow(rows, "weekly", "2026-05-03", "2026-05-09")).toBe(30);
-  });
-});
-
-
 // ⭐ (F6 round 5, review finding 3) A hold the bank snapshot held and its reversal
 // arrive `expiredHold: false, expiredPair: true`: on the ledger (cash walks and
 // cash flows count both, net 0 — as the register and the Banking review's money
@@ -49,14 +37,13 @@ describe("isCountedSpend — a held pair is cash, not spending", () => {
     expect(countedSpendRows([a, pair])).toEqual([a]);
   });
 
-  it("a cash flow counts the held pair (net 0); the bucket helper (spending) leaves it out", () => {
+  it("a cash flow counts the held pair (net 0)", () => {
     const rows = [
-      { occurredOn: "2026-10-01", amount: "-80.00", weeklyAllowance: true, expiredPair: true },
+      { occurredOn: "2026-10-01", amount: "-80.00", expiredPair: true },
       { occurredOn: "2026-10-08", amount: "80.00", expiredPair: true },
-      { occurredOn: "2026-10-06", amount: "-45.00", weeklyAllowance: true },
+      { occurredOn: "2026-10-06", amount: "-45.00" },
     ];
     expect(actualMonthFlow(rows, "2026-10-01", "2026-11-01")).toEqual({ income: 80, spend: 125, net: -45 });
-    expect(bucketSpendInWindow(rows, "weekly", "2026-09-27", "2026-10-10")).toBe(45);
   });
 
   it("the Reconcile inbox never asks about a held pair; its running balance walks it (`filterForecastTxns`)", () => {

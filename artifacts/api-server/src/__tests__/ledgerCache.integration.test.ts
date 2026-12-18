@@ -244,7 +244,7 @@ const stamps = (v: unknown): unknown =>
 const PAGES = [
   "/banking/needs-you",
   "/banking/review?from=2026-10-01&to=2026-10-14&rowsPerBucket=25",
-  "/amex/summary?accountId=all&from=2026-10-11&to=2026-10-17&rowsPerGroup=50",
+  "/amex/summary?accountId=all&from=2026-10-11&to=2026-10-17",
   "/reports/spending-facts?from=2026-09-15&to=2026-10-14",
 ];
 async function spineAgrees() {
@@ -270,7 +270,7 @@ describe("(PERF) the 90-day cash signal, cached — every kind of write is seen"
     expect(again.t.base400!.n).toBe(0);
     expect(view(again.body)).toEqual(view(first.body));
     // The other 90-day readers of the page read the same build.
-    for (const p of ["/forecast/cash-signal?horizonDays=90", "/money/position", "/forecast?days=90"]) {
+    for (const p of ["/forecast/cash-signal?horizonDays=90", "/forecast?days=90"]) {
       expect((await get(p)).t.ledger!.n, p).toBe(0);
     }
   });

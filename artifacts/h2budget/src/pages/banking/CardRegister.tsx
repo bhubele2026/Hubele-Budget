@@ -153,7 +153,6 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
                   onToggleSelect={() => toggle(t.id)}
                   categories={categories}
                   onCategoryChange={(id) => void setCategory(t, id)}
-                  onBucketToggle={() => {}}
                   onQuickDate={() => {}}
                   hideDate
                   onSplit={() => setSplitTx(t)}

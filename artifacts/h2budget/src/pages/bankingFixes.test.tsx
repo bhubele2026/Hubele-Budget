@@ -86,18 +86,15 @@ const proposal = (o: Record<string, unknown> = {}) => ({
   applyWith: ["categories_change"],
   ...o,
 });
-const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", categoryLockedByUser: false, categoryProvisional: false, isTransfer: false, isTransferUserOverridden: false, weeklyAllowance: true, monthlyAllowance: false, unplannedAllowance: false, ...o });
-const period = (known: string, unresolved: string, actual: string) => ({ start: "2026-10-11", end: "2026-10-17", plan: "300.00", actual, known, unresolved, remaining: "20.24", over: null });
+const state = (o: Record<string, unknown> = {}) => ({ categoryId: "c-din", categoryLockedByUser: false, categoryProvisional: false, isTransfer: false, isTransferUserOverridden: false, ...o });
 const buckets = (n: number) => Object.fromEntries(["amountDifference", "timingDifference", "confirmedUnplanned", "uncertain", "unmatched"].map((k) => [k, { count: k === "unmatched" ? n : 0, moneyIn: "0.00", moneyOut: k === "unmatched" ? String(n * 20) + ".00" : "0.00", net: "0.00" }]));
 const preview = (o: Record<string, unknown> = {}) => ({
   dryRun: true,
   proposal: { key: "transfer:1", kind: "transfer", proposalHash: "hash-1", action: "file_as_transfer", label: "File as a transfer" },
-  rows: [1, 2].map((i) => ({ ...rowOf(i), before: state(), after: state({ categoryId: "c-tr", isTransfer: true, weeklyAllowance: false }), resolution: null, resolutionSkipped: null })),
+  rows: [1, 2].map((i) => ({ ...rowOf(i), before: state(), after: state({ categoryId: "c-tr", isTransfer: true }), resolution: null, resolutionSkipped: null })),
   replaces: [],
   learnsMemory: true,
   figures: {
-    week: { before: period("279.76", "40.00", "319.76"), after: period("279.76", "0.00", "279.76") },
-    month: { before: period("900.00", "40.00", "940.00"), after: period("900.00", "0.00", "900.00") },
     budgetMonths: [],
     banking: [{
       account: { id: "acct-chk", institution: "Chase", name: "Total Checking", mask: "4321" }, from: "2026-10-01", to: "2026-10-14",
@@ -154,11 +151,8 @@ describe("Preview", () => {
     const change = within(within(dlg).getAllByTestId("fix-row")[0]!).getByTestId("fix-row-change").textContent!;
     expect(change).toContain("Filed under Transfer (was Dining)");
     expect(change).toContain("Counted as a transfer");
-    expect(change).toContain("Leaves the weekly plan");
     // totals that move, with the glossary's names; the ones that do not are not listed
     const lines = within(dlg).getAllByTestId("fix-change").map((e) => e.textContent!);
-    expect(lines).toContain("This week · Unconfirmed$40.00 → $0.00");
-    expect(lines).toContain("This week · Cautious total (includes unconfirmed)$319.76 → $279.76");
     expect(lines.join("|")).not.toContain("Counts toward plan");
     // The dry run reads this fix's own dates; the line says them, so 2 here is not read against the page's count.
     expect(lines).toContain("Banking · Chase Total Checking ••4321 · Oct 1 – Oct 14 · Unplanned activity2 rows → 0 rows");
@@ -180,7 +174,7 @@ describe("Preview", () => {
   });
 
   it("says when no total changes, and names the plain limitation the server still has", async () => {
-    h.dry.mockResolvedValue(preview({ figures: { ...preview().figures, week: { before: period("279.76", "0.00", "279.76"), after: period("279.76", "0.00", "279.76") }, month: { before: period("900.00", "0.00", "900.00"), after: period("900.00", "0.00", "900.00") }, banking: [] }, limitations: ["listed_rows_only"] }));
+    h.dry.mockResolvedValue(preview({ figures: { ...preview().figures, banking: [] }, limitations: ["listed_rows_only"] }));
     mount();
     const dlg = await open("br-fix-preview");
     expect((await within(dlg).findByTestId("fix-no-change")).textContent).toBe("No total changes.");

@@ -32,9 +32,6 @@ export const importTransactions = () => import("../pages/transactions");
 export const importRegister = () => import("../pages/banking/Register");
 export const importBills = () => import("../pages/bills");
 export const importBudget = () => import("../pages/budget");
-export const importAllowances = () => import("../pages/allowances");
-// (W1) This week / This month — Allowances' page in a titled frame for now.
-export const importSpendingPeriod = () => import("../pages/spending-period");
 export const importMappingRules = () => import("../pages/mapping-rules");
 export const importSettings = () => import("../pages/settings");
 
@@ -54,9 +51,6 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/amex": importAmex,
   "/transactions": importRegister,
   "/budget": importBudget,
-  "/allowances": importAllowances,
-  "/spending/week": importSpendingPeriod,
-  "/spending/month": importSpendingPeriod,
   "/settings": importSettings,
   "/mapping-rules": importMappingRules,
 };

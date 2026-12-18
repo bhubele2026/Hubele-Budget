@@ -15,7 +15,7 @@ const OLD: Array<[string, string]> = [
   ["/activity", "/review/categories"],
   ["/activity/review", "/review/categories"],
   ["/activity/rules", "/mapping-rules"],
-  ["/plan", "/allowances"],
+  ["/plan", "/budget"],
   ["/plan/bills", "/bills"],
   ["/plan/debt", "/debt"],
   ["/plan/categories", "/budget"],

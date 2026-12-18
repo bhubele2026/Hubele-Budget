@@ -4,7 +4,6 @@ import { detectBillIncrease, medianCents } from "../monitor/detectors/billIncrea
 import { detectCategoryAcceleration } from "../monitor/detectors/categoryAcceleration";
 import { detectShortfall } from "../monitor/detectors/shortfall";
 import { detectDuplicateCharge } from "../monitor/detectors/duplicateCharge";
-import { detectLimitNear } from "../monitor/detectors/limitNear";
 import { detectBankStale } from "../monitor/detectors/bankStale";
 import { REFIRE_AFTER_MS, decideFinding } from "../monitor/store";
 import type { BillPayment, RecentRow } from "../monitor/types";
@@ -163,26 +162,6 @@ describe("duplicate_charge", () => {
   });
 });
 
-describe("limit_near", () => {
-  const cap = (remainingWeek: string | null, weekCap: string | null = "200.00") =>
-    calmFacts({ position: calmPosition({ weekCap, remainingWeek }) });
-  it("fires info at or under 15% of the cap", () => {
-    const [f] = detectLimitNear(cap("30.00"));
-    expect(f).toMatchObject({ kind: "limit_near", severity: "info", confidence: "confirmed" });
-    expect(f!.dedupeKey).toBe("limit_near:household:2026-10-04");
-    expect(f!.payload).toMatchObject({ weekCap: 200, remainingWeek: 30 });
-  });
-  it("boundary: 15% fires, one cent over does not; exactly $0 left fires, over the cap does not", () => {
-    expect(detectLimitNear(cap("30.00"))).toHaveLength(1);
-    expect(detectLimitNear(cap("30.01"))).toHaveLength(0);
-    expect(detectLimitNear(cap("0.00"))).toHaveLength(1);
-    expect(detectLimitNear(cap("-0.01"))).toHaveLength(0);
-  });
-  it("no cap, no finding", () => {
-    expect(detectLimitNear(cap(null, null))).toHaveLength(0);
-  });
-});
-
 describe("bank_stale", () => {
   const stale = (quietHours: number | null, isStale = true) =>
     calmFacts({ freshness: { stale: isStale, staleReason: "old", quietHours } });
@@ -210,7 +189,7 @@ describe("runDetectors", () => {
         freshness: { stale: true, staleReason: "old", quietHours: 100 },
       }),
     ).map((f) => f.kind);
-    expect(kinds.sort()).toEqual(["bank_stale", "limit_near", "shortfall_before_income"]);
+    expect(kinds.sort()).toEqual(["bank_stale", "shortfall_before_income"]);
   });
 });
 
