@@ -346,6 +346,25 @@ describe("S5 · GET /amex/summary — one card's week", () => {
     expect(cents(s.purchases.amount) - cents(s.refunds.amount)).toBe(cents(card.weekCharges));
   });
 
+  it("(Stage 4) purchasesByDay: every day of the period, worked by hand, adding up to purchases", async () => {
+    const s = await summary(ext.plat!);
+    expect(s.purchasesByDay.map((d: any) => `${d.date} ${d.amount}/${d.count}`)).toEqual([
+      "2026-10-04 0.00/0",
+      "2026-10-05 60.00/1",
+      "2026-10-06 160.00/2",
+      "2026-10-07 205.00/4",
+      "2026-10-08 0.00/0",
+      "2026-10-09 0.00/0",
+      "2026-10-10 0.00/0",
+    ]);
+    expect(s.purchasesByDay.reduce((a: number, d: any) => a + cents(d.amount), 0)).toBe(cents(s.purchases.amount));
+    expect(s.purchasesByDay.reduce((a: number, d: any) => a + d.count, 0)).toBe(s.purchases.count);
+    // Both cards: each day is the sum of the cards' days.
+    const all = await get(`/amex/summary?accountId=all&from=${S5_WEEK.from}&to=${S5_WEEK.to}`);
+    expect(all.purchasesByDay.reduce((a: number, d: any) => a + cents(d.amount), 0)).toBe(cents(all.purchases.amount));
+    expect(GetAmexSummaryResponse.parse(all).purchasesByDay).toHaveLength(7);
+  });
+
   it("every row on the card is in exactly one bucket: the buckets add up to the raw rows (replaced pending out)", async () => {
     const s = await summary(ext.plat!);
     const replaced = await loadSupersededPendingIds(HH[OWNER]!.householdId);
