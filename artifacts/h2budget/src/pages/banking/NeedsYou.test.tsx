@@ -129,7 +129,7 @@ describe("Needs you — the list", () => {
     const first = rows()[0]!;
     expect(first.textContent).toContain("Nov 3");
     expect(first.textContent).toContain("Pine Mutual Auto");
-    expect(screen.getByTestId("ny-account-n1").textContent).toContain("Cedar Hollow Bank Checking");
+    expect(screen.getByTestId("ny-account-n1").textContent).toContain("••1234");
     expect(screen.getByTestId("ny-amount-n1").textContent).toBe("−$112.00");
     // The row's picker holds H2's best guess: a planned item or a category; none picked says "Pick a ...".
     expect((screen.getByTestId("ny-pick-n1") as HTMLSelectElement).value).toBe("sug");

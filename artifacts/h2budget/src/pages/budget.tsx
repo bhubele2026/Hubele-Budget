@@ -11,6 +11,7 @@ import {
   useUpdateCategory,
   useSeedDefaultBudget,
   usePinBudgetLine,
+  usePinBudgetMonth,
   useListTransactions,
   useGetWeeklySplit,
   useUpdateTransaction,
@@ -104,6 +105,7 @@ export default function BudgetPage() {
 
   const upsertLine = useUpsertBudgetLine();
   const pinLine = usePinBudgetLine();
+  const pinMonth = usePinBudgetMonth();
   const createCat = useCreateCategory();
   const deleteCat = useDeleteCategory();
   const updateCat = useUpdateCategory();
@@ -343,7 +345,22 @@ export default function BudgetPage() {
   const monthShort = monthWord(shownMonth, "short") + (shownMonth.slice(0, 4) === thisYear ? "" : ` ${shownMonth.slice(0, 4)}`);
   const income = budgetData?.planBySource.income;
 
-  const stepper = (
+  // Pin month: the month's auto-pulled lines hold their planned amounts instead of tracking Bills and Debts.
+  const monthPinned = budgetData?.monthPinned === true;
+  const pinChip = (
+    <span data-testid="button-toggle-pin-month">
+      <ChoiceChips
+        ariaLabel="Pin month"
+        value={monthPinned ? "pinned" : ""}
+        onChange={() => {
+          if (!pinMonth.isPending) pinMonth.mutate({ monthStart: currentMonth, data: { pinned: !monthPinned } }, { onSuccess: () => invalidate() });
+        }}
+        options={[{ value: "pinned", label: monthPinned ? "Pinned" : "Pin" }]}
+      />
+    </span>
+  );
+
+  const stepper0 = (
     <span className="inline-flex items-center rounded-full bg-chip-bg text-micro font-semibold text-foreground" data-testid="month-stepper">
       <button
         type="button"
@@ -359,6 +376,12 @@ export default function BudgetPage() {
       <button type="button" className="press grid h-7 w-7 place-items-center rounded-full" onClick={() => changeMonth(1)} aria-label="Next month" data-testid="button-next-month">
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
+    </span>
+  );
+  const stepper = (
+    <span className="inline-flex items-center gap-2">
+      {pinChip}
+      {stepper0}
     </span>
   );
 

@@ -226,9 +226,9 @@ describe("(W) History and Restore", () => {
     expect(screen.getAllByTestId("button-restore-import")).toHaveLength(1);
   });
 
-  it("no imports yet says so", () => {
+  it("an empty history shows nothing", () => {
     mount();
-    expect(screen.getByTestId("import-history-empty").textContent).toBe("No imports yet.");
+    expect(screen.queryByTestId("import-history-empty")).toBeNull();
   });
 
   it("Restore first says what it puts back and removes; confirm restores and says so", async () => {

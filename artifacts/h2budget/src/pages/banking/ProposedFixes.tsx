@@ -289,7 +289,7 @@ export function ProposedFixes({ defaultOpen = false, compact = false }: { defaul
         <ul className="list-none divide-y divide-brand-line p-0">
           {(d?.items ?? []).map((p) => {
             const first = p.rows[0];
-            const what = `${first ? first.displayName : kindTitle(p)}${p.rowCount > 1 ? ` +${p.rowCount - 1}` : ""} · ${actionWords(p.action)}`;
+            const what = `${first ? first.displayName : kindTitle(p)}${p.rowCount > 1 ? ` +${p.rowCount - 1}` : ""} → ${p.action.target.label}`;
             return (
               <li key={p.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 md:px-6" data-testid="br-fix" data-kind={p.kind}>
                 <span className="text-micro font-semibold uppercase tracking-wider text-secondary-ink">Fix</span>
