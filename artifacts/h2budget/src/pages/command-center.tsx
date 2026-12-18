@@ -210,6 +210,31 @@ function BankAndH2({
   );
 }
 
+/**
+ * The planned-items bar: done, upcoming and late, side by side in the track. The segments share the row by flex-grow
+ * (their counts), so they always fit whatever the gaps take; a segment with anything in it keeps at least 3 px so a
+ * single late item is never clipped; what the three do not cover (skipped, not in) is left as empty track. Each fill
+ * still grows from zero once.
+ */
+export function PlannedBar({ done, upcoming, late, total }: { done: number; upcoming: number; late: number; total: number }) {
+  const segs = [
+    { n: done, cls: "bg-brand-fill", key: "done" },
+    { n: upcoming, cls: "bg-track-fill", key: "upcoming" },
+    { n: late, cls: "bg-bad", key: "late" },
+  ].filter((x) => x.n > 0);
+  const rest = Math.max(0, total - done - upcoming - late);
+  return (
+    <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-track" role="img" aria-label={`${done} of ${total} done`} data-testid="br-planned-bar">
+      {segs.map((x, i) => (
+        <span key={x.key} data-seg={x.key} className="block h-full min-w-[3px]" style={{ flex: `${x.n} 1 0%` }}>
+          <GrowFill pct={100} index={i} className={x.cls} />
+        </span>
+      ))}
+      {rest > 0 ? <span aria-hidden className="block h-full min-w-0" style={{ flex: `${rest} 1 0%` }} /> : null}
+    </div>
+  );
+}
+
 /** Planned this month: done of total, what is late with Skip, Close <month>. */
 function PlannedCard({ d }: { d: BankingReview }) {
   const pm = d.plannedMonth;
@@ -290,11 +315,7 @@ function PlannedCard({ d }: { d: BankingReview }) {
           <div className="mt-3" data-testid="br-planned-done">
             <BigNumber value={String(pm.done)} unit={`of ${pm.total} done`} />
           </div>
-          <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-track" role="img" aria-label={`${pm.done} of ${pm.total} done`} data-testid="br-planned-bar">
-            <GrowFill pct={pm.total > 0 ? (pm.done / pm.total) * 100 : 0} index={0} className="shrink-0 bg-brand-fill" />
-            <GrowFill pct={pm.total > 0 ? (pm.upcoming / pm.total) * 100 : 0} index={1} className="shrink-0 bg-track-fill" />
-            <GrowFill pct={pm.total > 0 ? (pm.late / pm.total) * 100 : 0} index={2} className="shrink-0 bg-bad" />
-          </div>
+          <PlannedBar done={pm.done} upcoming={pm.upcoming} late={pm.late} total={pm.total} />
           <div className="mt-3 flex flex-wrap gap-2" data-testid="br-planned-chips">
             <Chip data-testid="br-skipped">Skipped {pm.skipped}</Chip>
             <Chip tone={pm.notIn > 0 ? "bad" : "plain"} data-testid="br-notin">Not in {pm.notIn}</Chip>

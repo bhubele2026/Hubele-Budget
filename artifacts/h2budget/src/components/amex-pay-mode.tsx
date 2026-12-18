@@ -6,7 +6,7 @@ import { useOwner } from "@/hooks/useOwner";
 import { useSetAmexCardPayoffMode } from "@workspace/api-client-react/features";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { btn, btnSecondary } from "@/ui";
+import { btn, btnSecondary, useHero } from "@/ui";
 import { planErrorWords } from "@/lib/planWords";
 
 /**
@@ -328,6 +328,8 @@ export function CardPayModeChip({ card, addNode }: { card: AmexSummaryCard; addN
   const [open, setOpen] = useState(false);
   const needs = showsRemedy(card);
   const bodyId = useId();
+  // On the navy hero tile the opened panel sits on its own light inner surface, so every ink in it is on its intended ground.
+  const hero = useHero();
   return (
     <>
       <button
@@ -344,7 +346,15 @@ export function CardPayModeChip({ card, addNode }: { card: AmexSummaryCard; addN
         <span aria-hidden>▾</span>
       </button>
       <div id={bodyId} hidden={!open} className="basis-full pt-2">
-        {open ? <CardPayMode card={card} showName={false} addNode={addNode} /> : null}
+        {open ? (
+          hero ? (
+            <div className="surface rounded-card p-3 ring-1 ring-brand-line" data-testid="amex-paymode-surface">
+              <CardPayMode card={card} showName={false} addNode={addNode} />
+            </div>
+          ) : (
+            <CardPayMode card={card} showName={false} addNode={addNode} />
+          )
+        ) : null}
       </div>
     </>
   );
