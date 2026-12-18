@@ -25,7 +25,7 @@ export function RegisterFrame({
 }) {
   return (
     <section data-testid={testId} className="span-12 surface relative rounded-card ring-1 ring-brand-line [overflow:clip]">
-      <div ref={paneRef} data-testid="ledger-pane" className="sticky top-0 z-30 bg-card px-5 py-4 md:px-6">
+      <div ref={paneRef} data-testid="ledger-pane" className="sticky top-0 z-30 rounded-t-card bg-card px-5 py-4 md:px-6">
         {pane}
       </div>
       <div data-testid="ledger-body" className="@container pb-2">

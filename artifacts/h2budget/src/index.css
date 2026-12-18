@@ -1698,3 +1698,15 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     overflow-wrap: anywhere;
   }
 }
+
+/* ── Look 2 · Stage 3 (Banking): appended block, nothing above is changed ────────────────────────────────────────────
+   The "Planned items" screen behind Reconcile (the review half of the forecast screen, mounted in place). Closed it is
+   one soft tile. Open, the tile drops its own chrome so the review's tiles sit on the page ground, each one a tile, none
+   inside another (look rule 1); its header stays as the section's heading. */
+details[data-testid="br-planned-items"][open] {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+details[data-testid="br-planned-items"][open] > summary { padding-left: 4px; padding-right: 4px; }
+details[data-testid="br-planned-items"][open] [data-testid="br-planned-items-body"] { border-top: 0; padding: 0 0 4px; }

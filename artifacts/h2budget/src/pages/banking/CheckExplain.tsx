@@ -17,12 +17,15 @@ export function CheckExplain({
   label = "Review difference",
   open: openProp,
   onOpenChange,
+  triggerClassName,
 }: {
   defaultOpen?: boolean;
   label?: string;
   /** Controlled: the page opens it from elsewhere too ("Why this number?" → Review difference). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Extra classes for the trigger (white on the navy hero). */
+  triggerClassName?: string;
 }) {
   const [openState, setOpenState] = useState(defaultOpen);
   const open = openProp ?? openState;
@@ -36,7 +39,7 @@ export function CheckExplain({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className="press font-medium text-brand-navy underline" data-testid="br-review-difference">
+        <button type="button" className={`press font-medium underline ${triggerClassName ?? "text-brand-navy"}`} data-testid="br-review-difference">
           {label}
         </button>
       </DialogTrigger>
