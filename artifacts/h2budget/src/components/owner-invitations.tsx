@@ -220,7 +220,7 @@ export function OwnerInvitationsSection() {
             <tbody>
               {(members ?? []).map((m) => (
                 <tr key={m.id} data-testid={`row-member-${m.id}`}>
-                  <td className={`${td} font-semibold text-foreground`}>
+                  <td className={`${td} font-medium text-foreground`}>
                     {m.displayName ?? "—"}
                     {m.isOwner ? (
                       <span className="ml-2 align-middle" data-testid={`badge-owner-${m.id}`}>
@@ -234,7 +234,7 @@ export function OwnerInvitationsSection() {
                     {!m.isOwner && (
                       <button
                         type="button"
-                        className="press text-label font-semibold text-foreground disabled:opacity-55"
+                        className="press text-label font-medium text-foreground disabled:opacity-55"
                         onClick={() => handleRemoveMember(m.id, m.email ?? m.displayName ?? "this member")}
                         disabled={removeMember.isPending}
                         data-testid={`button-remove-member-${m.id}`}

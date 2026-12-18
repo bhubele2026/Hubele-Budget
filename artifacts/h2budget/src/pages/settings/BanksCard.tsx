@@ -289,10 +289,10 @@ export function BanksCard() {
                 return (
                   <Fragment key={item.id}>
                     <tr data-testid={`plaid-item-${item.id}`}>
-                      <td className={`${td} font-semibold text-foreground`}>
+                      <td className={`${td} font-medium text-foreground`}>
                         <button
                           type="button"
-                          className="press text-left font-semibold"
+                          className="press text-left font-medium"
                           aria-expanded={isOpen}
                           aria-label={`${item.institutionName || "Linked institution"} details`}
                           onClick={() => setOpen(isOpen ? null : item.id)}
@@ -348,7 +348,7 @@ export function BanksCard() {
                         )}
                         <button
                           type="button"
-                          className="press text-label font-semibold text-foreground disabled:opacity-55"
+                          className="press text-label font-medium text-foreground disabled:opacity-55"
                           onClick={() => handleSync(item.id)}
                           disabled={isAnySyncing}
                           data-testid={`button-sync-${item.id}`}
