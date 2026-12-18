@@ -1,0 +1,406 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor, within, act } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React from "react";
+
+/**
+ * Stage 5 — the Budget page: one headline (the server's household pair), an Over list and an All view built from the
+ * same envelope rule, rows that open in place (plan edit + this month's charges, scoped by category).
+ * All names and figures here are made up.
+ */
+const TEST_MONTH = "2026-05-01";
+
+type Tx = {
+  id: string;
+  description: string;
+  amount: string;
+  occurredOn: string;
+  categoryId: string | null;
+  isTransfer: boolean;
+  pending?: boolean;
+  account?: string;
+};
+
+let budgetMonth: ReturnType<typeof makeMonth> | undefined;
+let queryFailure: "none" | "refresh" | "load" = "none";
+let weeklySplit: { weeklyItemId: string | null; weeklyAmount: string | null; effectiveFrom: string | null; valid: boolean; lines: Array<{ categoryId: string; categoryName: string; amount: string }> } = {
+  weeklyItemId: null, weeklyAmount: null, effectiveFrom: null, valid: false, lines: [],
+};
+let txByCategory: Record<string, Tx[]> = {};
+let bigTxns: Tx[] = [];
+const txParams: Array<Record<string, unknown>> = [];
+const categories = [
+  { id: "c-rent", name: "Rent" },
+  { id: "c-dine", name: "Dining" },
+  { id: "c-shop", name: "Shopping" },
+  { id: "c-fun", name: "Fun" },
+  { id: "c-card", name: "Card A" },
+  { id: "c-extra", name: "Avalanche payment" },
+  { id: "c-gift", name: "Gifts" },
+  { id: "c-groc", name: "Groceries" },
+];
+
+const updateTxMock = vi.fn(async (_a: { id: string; data: { categoryId: string | null } }) => undefined);
+const upsertMutate = vi.fn();
+const pinMutate = vi.fn();
+const createMutate = vi.fn();
+const toastMock = vi.fn((_t: unknown) => ({ dismiss: vi.fn() }));
+const location = vi.fn();
+
+vi.mock("wouter", () => ({
+  useSearch: () => `month=${TEST_MONTH}`,
+  useLocation: () => ["/budget", location],
+  Link: (p: { children?: React.ReactNode; href?: string }) => <a href={p.href}>{p.children}</a>,
+}));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastMock }) }));
+vi.mock("@workspace/api-client-react", () => ({
+  useGetBudgetMonth: () => ({
+    data: queryFailure === "load" ? undefined : budgetMonth,
+    isLoading: false,
+    isLoadingError: queryFailure === "load",
+    isRefetchError: queryFailure === "refresh",
+    isFetching: false,
+    dataUpdatedAt: 1_700_000_000_000,
+    refetch: vi.fn(),
+  }),
+  useGetWeeklySplit: () => ({ data: weeklySplit }),
+  useListCategories: () => ({ data: categories, isLoading: false }),
+  useUpsertBudgetLine: () => ({ mutate: upsertMutate, isPending: false }),
+  usePinBudgetLine: () => ({ mutate: pinMutate, isPending: false }),
+  useCreateCategory: () => ({ mutate: createMutate, isPending: false }),
+  useDeleteCategory: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateCategory: () => ({ mutate: vi.fn(), isPending: false }),
+  useSeedDefaultBudget: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateTransaction: () => ({ mutateAsync: updateTxMock, isPending: false }),
+  useListTransactions: (params: Record<string, unknown>) => {
+    txParams.push(params);
+    const data = params.categoryId ? (txByCategory[params.categoryId as string] ?? []) : bigTxns;
+    return { data, isLoading: false, isPlaceholderData: false };
+  },
+  getBudgetMonth: vi.fn(async () => budgetMonth),
+  getGetBudgetMonthQueryKey: (m: string) => [`/api/budget/months/${m}`],
+  getListCategoriesQueryKey: () => ["/api/categories"],
+  getListTransactionsQueryKey: (p?: unknown) => ["/api/transactions", p],
+}));
+
+import BudgetPage from "./budget";
+import { makeBudgetMonth as makeMonth, makeLine } from "./__test-helpers__/budget-month";
+
+const line = (o: Parameters<typeof makeLine>[0]) => makeLine({ id: `l-${o?.categoryId}`, ...o });
+
+function month() {
+  return makeMonth({
+    monthStart: TEST_MONTH,
+    lines: [
+      line({ categoryId: "pay", categoryName: "Paycheck", kind: "income", planSource: "income", plannedAmount: "3000", actualAmount: "1500", plannedSource: { kind: "bills", bills: [{ id: "pb", name: "Pay", amount: "1500", frequency: "biweekly", eventCount: 2 }] } }),
+      line({ categoryId: "c-rent", categoryName: "Rent", planSource: "bills", plannedAmount: "1000", actualAmount: "1000", plannedSource: { kind: "bills", bills: [{ id: "b1", name: "Rent bill", amount: "1000", frequency: "monthly", eventCount: 1 }] } }),
+      line({ categoryId: "c-dine", categoryName: "Dining", planSource: "bills", plannedAmount: "200", actualAmount: "260", plannedSource: { kind: "bills", bills: [{ id: "wk", name: "Weekly spend", amount: "200", frequency: "weekly", eventCount: 4 }] } }),
+      line({ categoryId: "c-groc", categoryName: "Groceries", planSource: "bills", plannedAmount: "800", actualAmount: "0", plannedSource: { kind: "bills", bills: [{ id: "wk", name: "Weekly spend", amount: "800", frequency: "weekly", eventCount: 4 }] } }),
+      line({ categoryId: "c-shop", categoryName: "Shopping", planSource: "unbacked", plannedAmount: "0", actualAmount: "300" }),
+      line({ categoryId: "c-fun", categoryName: "Fun", planSource: "unbacked", plannedAmount: "50", actualAmount: "20" }),
+      line({ categoryId: "c-gift", categoryName: "Gifts", planSource: "unbacked", plannedAmount: "0", actualAmount: "0" }),
+      line({ categoryId: "c-card", categoryName: "Card A", planSource: "debts", sourceKind: "auto_debts", plannedAmount: "100", actualAmount: "130", plannedSource: { kind: "derived", bills: [] } }),
+      line({ categoryId: "c-extra", categoryName: "Avalanche payment", planSource: "debts", plannedAmount: "500", actualAmount: "900" }),
+    ],
+  });
+}
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <BudgetPage />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  cleanup();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-05-17T18:00:00Z"));
+  for (const m of [updateTxMock, upsertMutate, pinMutate, createMutate, toastMock, location]) m.mockClear();
+  txParams.length = 0;
+  queryFailure = "none";
+  weeklySplit = { weeklyItemId: "wk", weeklyAmount: "350.00", effectiveFrom: "2026-05-01", valid: true, lines: [
+    { categoryId: "c-dine", categoryName: "Dining", amount: "150.00" },
+    { categoryId: "c-groc", categoryName: "Groceries", amount: "200.00" },
+  ] };
+  budgetMonth = month();
+  txByCategory = {
+    "c-shop": [
+      { id: "t1", description: "SHOP ONE", amount: "-200.00", occurredOn: "2026-05-10", categoryId: "c-shop", isTransfer: false, account: "Card" },
+      { id: "t2", description: "SHOP TWO", amount: "-100.00", occurredOn: "2026-05-04", categoryId: "c-shop", isTransfer: false, pending: true },
+    ],
+  };
+  bigTxns = [
+    { id: "b1", description: "BIG ONE", amount: "-900.00", occurredOn: "2026-05-03", categoryId: "c-rent", isTransfer: false },
+    { id: "b2", description: "BIG TWO", amount: "-120.00", occurredOn: "2026-05-05", categoryId: "c-rent", isTransfer: false },
+    { id: "bx", description: "A PAYCHECK", amount: "1500.00", occurredOn: "2026-05-08", categoryId: "pay", isTransfer: false },
+  ];
+});
+afterEach(() => vi.useRealTimers());
+
+describe("headline", () => {
+  it("shows the server's household pair, the month bar and the plan bar", () => {
+    renderPage();
+    // expenses: plan 1000+200+800+0+50+0+100+500 = 2650, spent 1000+260+0+300+20+0+130+900 = 2610
+    expect(screen.getByTestId("headline").textContent).toContain("$2,610");
+    expect(screen.getByTestId("headline").textContent).toContain("of $2,650 plan");
+    expect(screen.getByTestId("day-label").textContent).toBe("Day 17 of 31");
+    expect(screen.getByTestId("percent-label").textContent).toBe("98% spent");
+    expect(screen.getByTestId("income-chip").textContent).toBe("Income $1,500 of $3,000");
+  });
+
+  it("is the sum of the envelope rows (they tie)", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const sum = (id: string) => within(screen.getByTestId(id)).getByText(/of \$/).parentElement!.textContent!.replace(/^[A-Za-z ]+/, "");
+    expect(sum("group-card-bills")).toBe("$1,000 of $1,000");
+    expect(sum("group-card-everyday")).toBe("$580 of $1,050");
+    expect(sum("group-card-debt")).toBe("$1,030 of $600");
+    // 1000 + 580 + 1030 = 2610 spent; 1000 + 1050 + 600 = 2650 plan: the headline pair
+  });
+});
+
+describe("Over list", () => {
+  it("ranks the overs biggest first, marks No budget, never lists the extra-to-debt line", () => {
+    renderPage();
+    const rows = within(screen.getByTestId("over-list")).getAllByRole("button");
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["row-c-shop", "row-c-dine", "row-c-card"]);
+    expect(within(rows[0]!).getByText("No budget")).toBeTruthy();
+    expect(within(rows[0]!).getByText("$300")).toBeTruthy();
+    expect(within(rows[1]!).queryByText("No budget")).toBeNull();
+    expect(screen.queryByTestId("row-c-extra")).toBeNull();
+    expect(screen.getByTestId("over-chip").textContent).toBe("$390 over · 3 envelopes");
+  });
+
+  it("carries no suggestion, no week view, no allowance, no pin", () => {
+    renderPage();
+    expect(document.body.textContent).not.toMatch(/suggest|allowance|weekly|unplanned|\bpin(ned)?\b/i);
+  });
+});
+
+describe("All view", () => {
+  it("lists the three groups with spent and plan side by side, income apart, empty envelopes behind a chip", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    for (const t of ["group-card-bills", "group-card-everyday", "group-card-debt", "group-card-income"]) expect(screen.getByTestId(t)).toBeTruthy();
+    expect(within(screen.getByTestId("group-card-bills")).getByText("Rent")).toBeTruthy();
+    expect(screen.queryByTestId("row-c-gift")).toBeNull();
+    fireEvent.click(screen.getByTestId("empty-everyday"));
+    expect(screen.getByTestId("row-c-gift")).toBeTruthy();
+    expect(screen.getByTestId("day-chip").textContent).toBe("Day 17 of 31");
+  });
+});
+
+describe("a row opens in place", () => {
+  it("fetches only that category's charges for the month, with a small limit", () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("row-c-shop"));
+    const p = txParams.find((x) => x.categoryId === "c-shop")!;
+    expect(p).toMatchObject({ categoryId: "c-shop", from: "2026-05-01", to: "2026-05-31", excludeTransfers: true, limit: 26 });
+    const open = screen.getByTestId("open-c-shop");
+    expect(within(open).getByText("SHOP ONE")).toBeTruthy();
+    expect(within(open).getByText("Pending")).toBeTruthy();
+    expect(screen.getByTestId("open-count").textContent).toBe("2 charges");
+    expect(within(open).getByText("Spent $300")).toBeTruthy();
+  });
+
+  it("says so when the list is cut at the cap", () => {
+    txByCategory["c-shop"] = Array.from({ length: 26 }, (_, i) => ({
+      id: `m${i}`, description: `MANY ${i}`, amount: "-1.00", occurredOn: "2026-05-02", categoryId: "c-shop", isTransfer: false,
+    }));
+    renderPage();
+    fireEvent.click(screen.getByTestId("row-c-shop"));
+    expect(screen.getByTestId("open-count").textContent).toBe("Newest 25 shown");
+    expect(screen.queryByText("MANY 25")).toBeNull();
+  });
+
+  it("re-categorizes a charge, and Undo puts it back", async () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("row-c-shop"));
+    const picker = screen.getByLabelText("Category for SHOP ONE");
+    fireEvent.change(picker, { target: { value: "c-fun" } });
+    await waitFor(() => expect(updateTxMock).toHaveBeenCalledWith({ id: "t1", data: { categoryId: "c-fun" } }));
+    const toastArg = toastMock.mock.calls[0]![0] as { title: string; action: React.ReactElement };
+    expect(toastArg.title).toBe("Categorized");
+    // The toast host draws the action in the app; here only its handler matters.
+    const onClick = (toastArg.action.props as { onClick: () => Promise<void> }).onClick;
+    await act(async () => {
+      await onClick();
+    });
+    expect(updateTxMock).toHaveBeenLastCalledWith({ id: "t1", data: { categoryId: "c-shop" } });
+  });
+
+  it("sets a plan on an envelope with none", () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("row-c-shop"));
+    const input = screen.getByTestId("open-plan-input") as HTMLInputElement;
+    expect((screen.getByTestId("open-plan-set") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "150" } });
+    fireEvent.click(screen.getByTestId("open-plan-set"));
+    expect(upsertMutate).toHaveBeenCalledTimes(1);
+    expect(upsertMutate.mock.calls[0]![0]).toEqual({ data: { monthStart: TEST_MONTH, categoryId: "c-shop", plannedAmount: "150.00" } });
+    // A hand-planned envelope is not pinned.
+    expect(pinMutate).not.toHaveBeenCalled();
+  });
+
+  it("a plan typed on a bill-backed row also pins that line (as the page always did); a debt minimum too", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByTestId("row-c-rent"));
+    fireEvent.change(screen.getByTestId("open-plan-input"), { target: { value: "1100" } });
+    fireEvent.click(screen.getByTestId("open-plan-set"));
+    expect(upsertMutate.mock.calls[0]![0].data.plannedAmount).toBe("1100.00");
+    expect(pinMutate.mock.calls[0]![0]).toEqual({ data: { monthStart: TEST_MONTH, categoryId: "c-rent", pinned: true } });
+  });
+
+  it("the extra-to-debt plan is read-only (the Debt page owns it)", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByTestId("row-c-extra"));
+    expect(screen.queryByTestId("open-plan-input")).toBeNull();
+  });
+
+  it("an envelope with bills behind it names them", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByTestId("row-c-rent"));
+    expect(screen.getByTestId("open-sources").textContent).toContain("Rent bill · $1,000");
+  });
+});
+
+describe("add envelope and month arrows", () => {
+  it("adds an envelope to My budget as an expense", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByTestId("button-add-envelope"));
+    fireEvent.change(screen.getByTestId("input-new-envelope"), { target: { value: "Birthdays" } });
+    fireEvent.click(screen.getByTestId("button-confirm-add-envelope"));
+    expect(createMutate.mock.calls[0]![0]).toEqual({
+      data: { name: "Birthdays", kind: "expense", groupName: "My budget", sourceKind: "manual", sortOrder: 9999 },
+    });
+  });
+
+  it("the arrows move the month and keep ?month= in the address", () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("button-next-month"));
+    expect(location).toHaveBeenCalledWith("/budget?month=2026-06-01", { replace: true });
+  });
+});
+
+describe("biggest charges", () => {
+  it("asks for the month with a floor and a small limit, shows spending only, biggest first", () => {
+    renderPage();
+    const p = txParams.find((x) => x.minAmount)!;
+    expect(p).toMatchObject({ from: "2026-05-01", to: "2026-05-31", excludeTransfers: true, minAmount: "50", limit: 100 });
+    const card = screen.getByTestId("biggest-charges");
+    const names = within(card).getAllByText(/BIG/).map((e) => e.textContent);
+    expect(names).toEqual(["BIG ONE", "BIG TWO"]);
+    expect(within(card).queryByText("A PAYCHECK")).toBeNull();
+  });
+});
+
+describe("the weekly spending amount", () => {
+  const openAll = (id: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByTestId(`row-${id}`));
+  };
+
+  it("files every envelope it feeds under Everyday, each with its weekly share", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const everyday = within(screen.getByTestId("group-card-everyday"));
+    expect(everyday.getByText("Groceries")).toBeTruthy();
+    expect(everyday.getByText("Dining")).toBeTruthy();
+    expect(within(screen.getByTestId("group-card-bills")).queryByText("Dining")).toBeNull();
+    expect(screen.getByTestId("weekly-c-groc").textContent).toBe("$200 a week");
+    expect(screen.getByTestId("weekly-c-dine").textContent).toBe("$150 a week");
+    expect(screen.queryByTestId("weekly-c-shop")).toBeNull();
+  });
+
+  it("with no split, the weekly item's own category carries the whole weekly amount", () => {
+    weeklySplit = { ...weeklySplit, lines: [] };
+    budgetMonth = makeMonth({
+      monthStart: TEST_MONTH,
+      lines: [line({ categoryId: "c-groc", categoryName: "Groceries", planSource: "bills", plannedAmount: "1400", actualAmount: "10", plannedSource: { kind: "bills", bills: [{ id: "wk", name: "Weekly spend", amount: "1400", frequency: "weekly", eventCount: 4 }] } })],
+    });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByTestId("weekly-c-groc").textContent).toBe("$350 a week");
+  });
+
+  it("the plan field is ABSENT for a split envelope and for the item's own category (typing there would pin the split away)", () => {
+    renderPage();
+    openAll("c-dine");
+    expect(screen.queryByTestId("open-plan-input")).toBeNull();
+    expect(screen.queryByTestId("open-plan-set")).toBeNull();
+    fireEvent.click(screen.getByTestId("row-c-dine"));
+    openAll("c-groc");
+    expect(screen.queryByTestId("open-plan-input")).toBeNull();
+    expect(upsertMutate).not.toHaveBeenCalled();
+    expect(pinMutate).not.toHaveBeenCalled();
+  });
+
+  it("its charges and their category pickers still work", async () => {
+    txByCategory["c-dine"] = [{ id: "d1", description: "CAFE", amount: "-12.00", occurredOn: "2026-05-02", categoryId: "c-dine", isTransfer: false }];
+    renderPage();
+    openAll("c-dine");
+    fireEvent.change(screen.getByLabelText("Category for CAFE"), { target: { value: "c-fun" } });
+    await waitFor(() => expect(updateTxMock).toHaveBeenCalledWith({ id: "d1", data: { categoryId: "c-fun" } }));
+  });
+
+  it("the plan field IS present for a hand-planned envelope", () => {
+    renderPage();
+    openAll("c-fun");
+    expect(screen.getByTestId("open-plan-input")).toBeTruthy();
+  });
+
+  it("changes no figure: Over list and headline are the same with or without the grouping", () => {
+    renderPage();
+    expect(screen.getByTestId("over-chip").textContent).toBe("$390 over · 3 envelopes");
+  });
+});
+
+describe("income and debt rows", () => {
+  it("an income row says how many times it lands this month", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByTestId("paydays-pay").textContent).toBe("2 paydays");
+  });
+
+  it("debt rows beyond the biggest six fold into one row that opens in place; an over row is never folded", () => {
+    const small = Array.from({ length: 7 }, (_, i) =>
+      line({ categoryId: `s${i}`, categoryName: `Small ${i}`, planSource: "debts", sourceKind: "auto_debts", plannedAmount: String(10 + i), actualAmount: i === 0 ? "99" : "0" }),
+    );
+    budgetMonth = makeMonth({ monthStart: TEST_MONTH, lines: [...month().lines, ...small] });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    // 9 debt rows: the six biggest show, the rest fold.
+    expect(screen.getByTestId("fold-debt").textContent).toContain("smaller minimums");
+    expect(screen.getByTestId("row-s0")).toBeTruthy(); // over: stays visible though it is the smallest
+    expect(screen.queryByTestId("row-s1")).toBeNull();
+    fireEvent.click(screen.getByTestId("fold-debt"));
+    expect(screen.getByTestId("row-s1")).toBeTruthy();
+  });
+});
+
+describe("the refresh banner", () => {
+  it("a failed first load: the banner, a dash for the figures, no $0", () => {
+    queryFailure = "load";
+    renderPage();
+    expect(screen.getByTestId("budget-refresh-banner").textContent).toContain("Couldn't load");
+    expect(screen.getByTestId("headline").textContent).toBe("—");
+    expect(document.body.textContent).not.toContain("$0");
+  });
+  it("a failed refresh keeps the figures and says so", () => {
+    queryFailure = "refresh";
+    renderPage();
+    expect(screen.getByTestId("budget-refresh-banner").textContent).toMatch(/^Couldn't refresh/);
+    expect(screen.getByTestId("headline").textContent).toContain("$2,610");
+  });
+  it("no failure: no banner", () => {
+    renderPage();
+    expect(screen.queryByTestId("budget-refresh-banner")).toBeNull();
+  });
+});

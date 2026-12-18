@@ -7,13 +7,12 @@ export const PAGES = [
   // "Unclear" is the bucket the invented household fills this month.
   { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-rows"]'] },
   { id: "amex", path: "/amex", ready: ['[data-testid="cards-owed-total"]', '[data-testid^="row-amex-"]'] },
-  { id: "spending-week", path: "/spending/week", ready: ['[data-testid="spending-week"] [data-testid="sp-known-amount"]'] },
-  { id: "spending-month", path: "/spending/month", ready: ['[data-testid="spending-month"] [data-testid="sp-known-amount"]'] },
+  // Stage 5: /spending/week, /spending/month and /allowances redirect to /budget (nothing of their own to walk).
   { id: "forecast", path: "/forecast", ready: ['[data-testid="answer-lowest-figure"]', '[data-testid="chart-surface"] .recharts-surface'] },
   { id: "avalanche", path: "/avalanche", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="milestones-section"]'] },
   { id: "debt", path: "/debt", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="milestones-section"]'] },
   { id: "debts", path: "/debts", ready: ['[data-testid="debt-card-payoff-date"]'] },
-  { id: "budget", path: "/budget", ready: ['[data-testid="budget-hero"]', '[data-testid^="row-budget-"]'] },
+  { id: "budget", path: "/budget", ready: ['[data-testid="budget-page"] [data-testid="headline"]', '[data-testid="by-group"]', '[data-testid="biggest-charges"]'] },
   { id: "bills", path: "/bills", ready: ['[data-testid="bills-biggest-card"]', '[data-testid="text-overview-net"]'] },
   { id: "bills-all", path: "/bills/all", ready: ['[data-testid^="row-bill-"]', '[data-testid="text-net-monthly"]'] },
   { id: "reports", path: "/reports", ready: ['[data-testid="report-tile-spending"] [data-testid="stackbar-denominator"]'] },
