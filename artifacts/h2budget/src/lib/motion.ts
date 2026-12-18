@@ -185,10 +185,13 @@ export const RISE_WINDOW_MS = 2000;
 let pageAt = -Infinity;
 let wave = { at: -Infinity, i: 0 };
 /** The page frame calls this when a page mounts: its sections rise from here, in reading order. */
-export function notePageArrived(): void {
+export function notePageArrived(first = false): void {
   pageAt = performance.now();
   wave = { at: -Infinity, i: 0 };
+  firstOpen = first;
 }
+/** ⭐ The page now arriving is the first of the visit: its sections rise from a visible start (`.rise-soft`), never from nothing. */
+let firstOpen = false;
 
 /**
  * ⭐ A SECTION RISES ONCE, WITH ITS PAGE (Panel, PageHeader, SummaryGroup). Decided at its first render and never
@@ -203,7 +206,7 @@ export function useRise(): { className?: string; style?: CSSProperties } {
     if (now - pageAt > RISE_WINDOW_MS) return {};
     if (now - wave.at > 60) wave.i = 0;
     wave.at = now;
-    return { className: "rise-in", style: staggerAt(wave.i++) };
+    return { className: firstOpen ? "rise-in rise-soft" : "rise-in", style: staggerAt(wave.i++) };
   });
   return r;
 }

@@ -28,20 +28,20 @@ export const cardHead =
 
 /** Navy is the primary action (owner, 2026-11-12) — never orange. */
 export const btn =
-  "press rounded-control bg-brand-navy px-3.5 py-1.5 text-body font-medium text-white hover:bg-brand-navy2 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-btn-primary px-3.5 py-1.5 text-body font-medium text-white hover:bg-btn-primary-hover disabled:pointer-events-none disabled:opacity-55";
 export const btnSm =
-  "press rounded-control bg-brand-navy px-2.5 py-1 text-micro font-medium text-white hover:bg-brand-navy2 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-btn-primary px-2.5 py-1 text-micro font-medium text-white hover:bg-btn-primary-hover disabled:pointer-events-none disabled:opacity-55";
 export const btnSecondary =
-  "press rounded-control bg-white px-3.5 py-1.5 text-body font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-white px-3.5 py-1.5 text-body font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-55";
 /** The small button on the navy hero tile: white, with navy ink (a navy button would vanish into it). */
 export const btnHeroSm =
-  "press rounded-control bg-hero-ink px-2.5 py-1 text-micro font-medium text-hero-on-ink hover:bg-hero-ink/90 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-hero-ink px-2.5 py-1 text-micro font-medium text-hero-on-ink hover:bg-hero-ink/90 disabled:pointer-events-none disabled:opacity-55";
 export const btnSecondarySm =
-  "press rounded-control bg-white px-2.5 py-1 text-micro font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-white px-2.5 py-1 text-micro font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-55";
 /** ⚠️ Hover is a DEEPER ORANGE, not a dark red — `bg-bad` is #e16d3e, and a
  *  crimson hover under an orange rest state reads as two different buttons. */
 export const btnDanger =
-  "press rounded-control bg-bad px-3.5 py-1.5 text-body font-medium text-on-bad hover:bg-bad-hover disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-bad px-3.5 py-1.5 text-body font-medium text-on-bad hover:bg-bad-hover disabled:pointer-events-none disabled:opacity-55";
 /**
  * ⭐ NOT A LINK. Secondary actions used to render as web-page hypertext — blue,
  * underlined, `edit` / `delete` / `+ add`. They are app controls, so they read
@@ -49,9 +49,9 @@ export const btnDanger =
  * blue, no underline. One token, so every call site moves at once.
  */
 export const btnLink =
-  "press inline-flex items-center gap-1 rounded-control bg-white px-2 py-1 text-micro font-medium text-neutral-700 ring-1 ring-input hover:bg-neutral-50 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-55";
+  "press inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-micro font-medium text-neutral-700 ring-1 ring-input hover:bg-neutral-50 hover:text-brand-navy disabled:pointer-events-none disabled:opacity-55";
 export const btnLinkDanger =
-  "press inline-flex items-center gap-1 rounded-control bg-white px-2 py-1 text-micro font-medium text-bad-ink ring-1 ring-bad/20 hover:bg-bad-bg disabled:pointer-events-none disabled:opacity-55";
+  "press inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-micro font-medium text-bad-ink ring-1 ring-bad/20 hover:bg-bad-bg disabled:pointer-events-none disabled:opacity-55";
 
 /** A card that lifts on hover and dips on click — landing tiles, row cards. */
 export const cardButton =
@@ -175,14 +175,14 @@ export function Stat(props: {
   // is rendered as given — never re-format someone else's string.
   const shown = typeof props.value === "number" ? Math.round(props.value) : props.value;
   const clickable = props.onClick
-    ? "surface-lift cursor-pointer text-left hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+    ? "cursor-pointer rounded-control text-left transition-colors duration-[var(--dur-in)] hover:bg-chrome-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
     : "";
   const Tag = props.onClick ? "button" : "div";
   return (
     <Tag
       {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
       data-testid={props["data-testid"]}
-      className={`surface min-w-[132px] rounded-card px-4 py-3 ring-1 ring-brand-line ${clickable}`}
+      className={`min-w-[132px] border-l border-brand-line px-4 py-2 first:border-l-0 first:pl-0 ${clickable}`}
       style={
         props.index != null
           ? { animationDelay: `calc(${Math.min(props.index, 12)} * var(--stagger))` }
@@ -321,7 +321,7 @@ export function Card(props: {
   const head =
     props.title != null || props.aside != null ? (
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className={`text-title font-semibold ${hero ? "text-hero-ink" : "text-foreground"}`}>{props.title}</h2>
+        <h2 className={`text-title font-medium ${hero ? "text-hero-ink" : "text-foreground"}`}>{props.title}</h2>
         {props.aside != null ? <div className={`fig text-micro ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>{props.aside}</div> : null}
       </div>
     ) : null;
@@ -452,7 +452,7 @@ export function ChoiceChips<T extends string>(props: {
 }) {
   const hero = useHero();
   return (
-    <div role="group" aria-label={props.ariaLabel} className={`flex flex-wrap items-center gap-1.5 ${props.className ?? ""}`}>
+    <div role="group" aria-label={props.ariaLabel} className={`scrollbar-none flex min-w-0 max-w-full flex-wrap items-center gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:chip-scroll max-sm:[&>button]:flex-none ${props.className ?? ""}`}>
       {props.options.map((o) => {
         const on = o.value === props.value;
         return (
@@ -585,8 +585,9 @@ export const table = "w-full border-collapse";
  * (A row's real picker with search and "new category" is `components/category-picker.tsx`; this is the look it takes.)
  */
 export const categorySelect =
-  "press h-8 max-w-full rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy";
-export const categorySelectUnsure = "ring-2 ring-bad";
+  "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy";
+/** Not sure: a tinted ground and one thin orange ring (never a heavy outline; neutral tint in dark, so never brown). */
+export const categorySelectUnsure = "bg-bad-bg ring-1 ring-bad";
 export function CategorySelect(props: {
   value: string;
   options: ReadonlyArray<{ value: string; label: string }>;

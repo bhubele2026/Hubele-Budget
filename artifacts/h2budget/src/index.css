@@ -312,6 +312,12 @@
   --color-track-fill: #b8bfcb;
   /* The lit tab's underline (orange is the one accent here). */
   --color-tab-line: #f68d2e;
+  /* ⭐ Stage 2: the primary button's fill. Light = the brand navy; dark = a lighter navy that holds 3:1 on the card and
+     5:1 under its white label (the brand navy itself vanishes on near-black). A native checkbox's checked fill. */
+  --color-btn-primary: #19315b;
+  --color-btn-primary-hover: #22406e;
+  /* ⭐ Stage 2 (shell): the lit button's pill, a lit top edge and a soft two-stop shadow; the strip's edge fade on a phone. */
+  --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(17 24 39 / 0.14), 0 6px 14px -6px rgb(25 49 91 / 0.5);
   /* Shell geometry: the white bar 54 px, the tab row 40 px. */
   --bar-h: 3.375rem;
   --tabrow-h: 2.5rem;
@@ -656,8 +662,18 @@
 html[data-vt="page"]::view-transition-old(root) {
   animation: vtPageOut var(--dur-out) var(--ease-travel) both;
 }
+/* ⭐ Stage 2: the page you leave fades on --dur-out and the next one fades in, overlapped. The MOVE belongs to the
+   page's own tiles (they rise once, in a soft stagger), so the page itself no longer also lifts: one arrival, never two.
+   The ground sits under both pictures, so the overlap never dips to the browser's white. */
+html[data-vt="page"]::view-transition-group(root) {
+  background: hsl(var(--background));
+}
+/* The top bar stays put in a click's cross-fade: only its live picture shows, so the lit pill's own glide is what you
+   see (a second, faded copy of the old bar would show two pills). */
+html[data-vt="page"]::view-transition-old(h2-bar) { display: none; }
+html[data-vt="page"]::view-transition-new(h2-bar) { animation: none; }
 html[data-vt="page"]::view-transition-new(root) {
-  animation: vtPageFade var(--dur-fade) var(--ease-out) both, vtPageRise var(--dur-page) var(--ease-out) both;
+  animation: vtPageFade var(--dur-fade) var(--ease-out) both;
   animation-delay: calc(var(--dur-out) * 0.3);
 }
 /* A tab row only one of the two pages has comes and goes WITH its page, never ahead of it over the other page's title. */
@@ -1055,16 +1071,16 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      `backwards`, never `both`: an animation that ENDS holding a transform leaves
      a containing block behind, and every position:fixed inside would re-anchor. */
   @keyframes pageIn {
-    from { opacity: 0; transform: translateY(var(--enter-dist)); }
+    from { opacity: 0; }
     35% { opacity: 1; }
-    to { opacity: 1; transform: none; }
+    to { opacity: 1; }
   }
   @keyframes pageFade { from { opacity: 0; } }
   @keyframes pageRise { from { transform: translateY(var(--page-dist)); } }
   @keyframes pageOut { to { opacity: 0; transform: translateY(calc(var(--enter-dist) * -1)); } }
   .page-in { animation: pageIn var(--dur-page) var(--ease-out) backwards; }
   .page-in.page-whole {
-    animation: pageFade var(--dur-fade) var(--ease-out) backwards, pageRise var(--dur-page) var(--ease-out) backwards;
+    animation: pageFade var(--dur-fade) var(--ease-out) backwards;
   }
   .page-in.page-crossed { animation: none; }
   .page-out { animation: pageOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none; }
@@ -1080,6 +1096,71 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   .rise-in { animation: riseIn var(--dur-rise) var(--ease-out) backwards; }
   .rise-in .rise-in { animation: none; }
+  /* ⭐ Stage 2: THE FIRST OPEN OF A VISIT. The frame is already painted; the tiles take a soft rise from a visible
+     start (never from nothing: a tile that starts invisible would hold the first and largest paint back). */
+  @keyframes riseSoft {
+    from { opacity: 0.55; transform: translateY(calc(var(--enter-dist) * 0.75)); }
+    to { opacity: 1; transform: none; }
+  }
+  .rise-in.rise-soft { animation-name: riseSoft; }
+
+  /* ⭐ Stage 2: THE LIT BUTTON'S PILL (layout.tsx `useBarPill`) sits under the six buttons and glides to the one you
+     press; the strip fades at an edge only where more buttons wait beyond it. */
+  .bar-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    width: 0;
+    height: 0;
+    border-radius: 999px;
+    background: var(--color-choice-on-bg);
+    box-shadow: var(--bar-pill-shadow);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+  .bar-pill[data-ready] {
+    transition:
+      transform var(--dur-travel) var(--ease-travel),
+      width var(--dur-travel) var(--ease-travel),
+      opacity var(--dur-in) var(--ease-out);
+  }
+  /* ⭐ Stage 2: THE ONE SOFT SELECT (ui.tsx `categorySelect`): the browser's chevron is replaced by a small caret in the
+     secondary ink, the field eases its ring and ground on --dur-in. */
+  .soft-select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-secondary-ink) 50%),
+      linear-gradient(135deg, var(--color-secondary-ink) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    transition: box-shadow var(--dur-in) var(--ease-out), background-color var(--dur-in) var(--ease-out);
+  }
+  .bar-btn { scroll-snap-align: start; }
+  .bar-btn { transition-property: color, background-color, transform; transition-duration: var(--dur-in), var(--dur-in), var(--dur-press); }
+  .bar-strip {
+    scroll-padding-inline: 0px;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+  }
+  /* A tab's hover: a soft pill that fades in behind the word (the underline stays the only mark of "here"). */
+  .tab-link::before {
+    content: "";
+    position: absolute;
+    inset: 6px 2px;
+    z-index: -1;
+    border-radius: 999px;
+    background: var(--color-chrome-press);
+    opacity: 0;
+    transition: opacity var(--dur-in) var(--ease-out);
+  }
+  .tab-link:hover:not([aria-current="page"])::before { opacity: 1; }
+  .tab-link { transition-property: color, transform; transition-duration: var(--dur-in), var(--dur-press); }
 
   /* A FIGURE that changes on a click ROLLS (components/figure-roll.tsx): the old
      text slides up and out while the new rises into the same cell. Only the old
@@ -1344,6 +1425,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
+    .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select, input[type="checkbox"],
     .bar-sweep, .bar-morph, .row-morph, .list-morph, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
@@ -1506,6 +1588,9 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     --color-month-fill: #6b7690;
     --color-track-fill: #4b525e;
     --color-tab-line: #f68d2e;
+    --color-btn-primary: #3a64ad;
+    --color-btn-primary-hover: #4673bd;
+    --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.6);
     --shadow-2xs: 0 1px 1px rgb(0 0 0 / 0.3);
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 
@@ -1663,6 +1748,39 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
 }
 
+/* ⭐ Stage 2: THE NATIVE CHECKBOX (tables, lists) takes the soft shared look: a 16 px rounded box on a hairline ring, the
+   primary fill and a white tick when checked, an eased answer. Base layer, so any utility on the box still wins. */
+@layer base {
+  @media screen {
+    :where(input[type="checkbox"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 1rem;
+      height: 1rem;
+      flex: none;
+      margin: 0;
+      vertical-align: middle;
+      border-radius: 5px;
+      background-color: var(--background-color-white);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 12px;
+      box-shadow: 0 0 0 1px hsl(var(--input));
+      cursor: pointer;
+      transition: background-color var(--dur-in) var(--ease-out), box-shadow var(--dur-in) var(--ease-out);
+    }
+    :where(input[type="checkbox"]):hover { box-shadow: 0 0 0 1px var(--color-secondary-ink); }
+    :where(input[type="checkbox"]):checked {
+      background-color: var(--color-btn-primary);
+      box-shadow: 0 0 0 1px var(--color-btn-primary);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5l2.2 2.2 4.8-5'/%3E%3C/svg%3E");
+    }
+    :where(input[type="checkbox"]):focus-visible { outline: 2px solid var(--color-brand-navy); outline-offset: 2px; }
+    html[data-theme="dark"] :where(input[type="checkbox"]):focus-visible { outline-color: var(--color-brand-fill); }
+    :where(input[type="checkbox"]):disabled { opacity: 0.55; cursor: not-allowed; }
+  }
+}
+
 /* Phone: every control is at least 36 px to hit. A small chip or text button keeps its look and grows an invisible hit
    area (a centred ::after, 36 px at least) instead of growing the row; fields grow for real. In @layer base so a
    utility such as `absolute` or `after:` on a control still wins. */
@@ -1737,3 +1855,22 @@ html[data-motion="lite"] .bar-rise { transition: none; }
 .day-rise-down { transform-origin: top; }
 /* No kill needed: duration and delay both ride dials (--dur-travel, --stagger) that are 0 under reduced motion, and the
    global reduce rule adds a 0.01ms cap besides. */
+
+/* ⭐ Stage 2: a field on the navy hero tile (a date, a number) takes the hero's translucent pill, not a plain white one. */
+.hero-tile :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"]), select) {
+  background-color: var(--color-hero-chip);
+  color: var(--color-hero-ink);
+  --tw-ring-color: var(--hero-rim);
+  border-radius: 999px;
+  color-scheme: dark;
+}
+.hero-tile :where(input, select)::placeholder { color: var(--color-hero-ink-2); }
+
+/* ⭐ Stage 2: a chip row on a phone is ONE scrolling row; its right edge fades out so a cut chip never reads as clipped text. */
+@media (max-width: 639.98px) {
+  .chip-scroll {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
+    padding-right: 22px;
+  }
+}

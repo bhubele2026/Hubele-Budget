@@ -959,11 +959,11 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
 
   return (
     <div
-      className="relative flex items-center gap-3 rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-brand-navy"
+      className="relative flex items-center gap-3 rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-brand-navy"
       data-testid="banner-debt-reauth"
       role="alert"
     >
-      <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
+      <AlertTriangle className="h-5 w-5 shrink-0 text-bad-ink" />
       <div className="flex-1 min-w-0">
         <div className="font-medium" data-testid="text-debt-reauth-headline">
           {headline}
