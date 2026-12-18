@@ -290,7 +290,6 @@ export {
   type WithinPlan,
 } from "./availableToSpend";
 export {
-export {
   EVERYDAY_FUNDING_ITEM_NAMES,
   MONTHLY_FACTORS,
   deriveWeeklyLimit,

@@ -10,9 +10,7 @@ import type { SpineBank } from "./spineBank";
 import type { SpineBankConfidence } from "./spineBankConfidence";
 import type { SpineDebt } from "./spineDebt";
 import type { SpineForecast } from "./spineForecast";
-import type { SpineMonthAllowance } from "./spineMonthAllowance";
 import type { SpineNextBill } from "./spineNextBill";
-import type { SpinePosition } from "./spinePosition";
 import type { SpineSavings } from "./spineSavings";
 export interface Spine {
     /** ISO timestamp the snapshot was read */
@@ -31,8 +29,6 @@ export interface Spine {
     debt: SpineDebt;
     /** computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET /banking/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once) */
     reviewCount: number;
-    position: SpinePosition;
-    monthAllowance: SpineMonthAllowance;
     bankConfidence: SpineBankConfidence;
     /** (SAVINGS) The money an active goal holds in checking; null when none */
     savings: SpineSavings | null;

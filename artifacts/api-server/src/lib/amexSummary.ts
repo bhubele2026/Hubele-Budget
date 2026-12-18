@@ -91,7 +91,6 @@ export interface AmexSummaryQuery {
   accountId: string;
   from: string;
   to: string;
-  rowsPerGroup: number;
 }
 
 /** The longest period one request may read (as GET /banking/review). */

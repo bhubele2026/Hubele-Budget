@@ -19,7 +19,6 @@ tags:
   - name: settings
   - name: import
   - name: forecast
-  - name: dashboard-budgets
   - name: weekly-settlements
   - name: auth
   - name: invitations
@@ -33,8 +32,6 @@ tags:
     description: (AI-0) Owner-only operations views (job queues).
   - name: agent
     description: (AI-3) The agent's trail — what the proactive monitor noticed (findings), its runs, and the Activity list of what it did.
-  - name: money
-    description: (PR-B1) The money position (safe to spend until payday and this week) and the allowance plans behind its weekly cap.
   - name: categorization
   - name: ai
     description: (AI-2) Ask — conversations, the chat stream, AI usage and budget.
@@ -56,7 +53,7 @@ tags:
       server. Every operation is also tagged features, so the web takes it from the lazy /features module only.
   - name: features
     description: >-
-      (C0) The fold-in operations (parity review F1-F10, plus the money position and allowance plans they read).
+      (C0) The fold-in operations (parity review F1-F10).
       Also generated into @workspace/api-client-react/features, which only lazy pages may import, so using one
       never grows the landing chunk. The main module still carries them only because the frozen h2 app imports
       them from it; the h2budget app must import them from /features (h2budget featuresImportGraph.test.ts).
@@ -170,9 +167,6 @@ paths:
           schema: { type: boolean }
         - in: query
           name: excludeTransfers
-          schema: { type: boolean }
-        - in: query
-          name: reimbursable
           schema: { type: boolean }
         - in: query
           name: search
@@ -392,8 +386,7 @@ paths:
         Apply the same patch to a list of transactions in a single
         request. Replaces the per-row PATCH /transactions/{id} fan-out
         used by the Amex / All-transactions bulk action bar (bulk
-        recategorize, bulk bucket, bulk owed-by, bulk reimbursable,
-        bulk reviewed) so a 500-row selection costs one round-trip
+        recategorize, bulk reviewed) so a 500-row selection costs one round-trip
         instead of 500. The patch is the same shape as TransactionInput
         but only the fields the caller wants changed should be set —
         omitted fields are left alone. Unlike the per-row PATCH this
@@ -1444,14 +1437,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settings" }
-        "409":
-          description: >-
-            (F1) The plan gate refused a save that changes the weekly or monthly
-            allowance or `preferences.weeklyAllowanceOverrides` (`code:
-            plan_unsafe`). Nothing is written.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PlanUnsafe" }
 
   /forecast:
     get:
@@ -1836,22 +1821,13 @@ paths:
         ?accountId= for one card; the combined anchor for "all") — null when
         unknown, never 0. Every row on the card(s) dated in the period is in
         exactly one bucket (`classifyCardCredit`, the rule the weekly payoff
-        bills with): purchases (filed or not; reimbursable ones still count and
-        are flagged), otherCharges, refunds, payments, otherCredits, or notMine
+        bills with): purchases (filed or not), otherCharges, refunds, payments, otherCredits, or notMine
         (rows the owner marked "not mine", which the payoff leaves out). A
         pending row its posted row replaced is counted once, on the posted row.
         For a card's billing window, purchases − refunds = that card's
-        `weekCharges` on GET /amex/weekly-payoff. householdContribution is what
-        the card(s) added to the household's allowances — the read GET
-        /money/period-breakdown uses with `account=` (for a week, weeklyPlan =
-        that breakdown's `actual`); it is the household's plan, not the card's.
+        `weekCharges` on GET /amex/weekly-payoff.
         planLink: the card's debt on the payoff plan, or the everyday hook that
-        pays it (its payoff for the period holding `to`), or none.
-        needsAttention lists the purchases still to resolve, each in one group,
-        first wins: marked unplanned · not filed to an allowance · filed with no
-        category. reconciliation puts every purchase in one group (the weekly
-        plan, the monthly allowance, bills, unplanned, reimbursable, not
-        counted, not placed): the groups add up to purchases. Read-only.
+        pays it (its payoff for the period holding `to`), or none. Read-only.
       parameters:
         - in: query
           name: accountId
@@ -1868,11 +1844,6 @@ paths:
           required: true
           description: Last day, YYYY-MM-DD, inclusive. At most 366 days after `from`.
           schema: { type: string, maxLength: 10 }
-        - in: query
-          name: rowsPerGroup
-          required: false
-          description: Rows listed in each needsAttention and reconciliation group, largest first (each group's amount and count still cover every row).
-          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
       responses:
         "200":
           description: OK
@@ -5069,17 +5040,6 @@ components:
 
 
 
-    PlanUnsafe:
-      type: object
-      description: >-
-        (F1) A plan write refused by the plan gate (`planSafety.ts`). `reason` is
-        the plain sentence to show; `error` repeats it for callers that read
-        `error`.
-      required: [error, code, reason]
-      properties:
-        error: { type: string }
-        code: { type: string, enum: [plan_unsafe] }
-        reason: { type: string }
     WeeklySplitLine:
       type: object
       required: [categoryId, categoryName, amount]
@@ -6721,7 +6681,7 @@ components:
         linesPinned: { type: integer }
     BudgetMonthDetail:
       type: object
-      required: [monthStart, monthPinned, lines, groups, summary, planBySource, allowance, replacedPendingIds, inheritedCategories]
+      required: [monthStart, monthPinned, lines, groups, summary, planBySource, replacedPendingIds, inheritedCategories]
       properties:
         monthStart: { type: string }
         note: { type: ["string", "null"] }
@@ -6739,7 +6699,6 @@ components:
           items: { $ref: "#/components/schemas/BudgetGroup" }
         summary: { $ref: "#/components/schemas/BudgetSummary" }
         planBySource: { $ref: "#/components/schemas/BudgetPlanBySource" }
-        allowance: { $ref: "#/components/schemas/BudgetAllowanceRollup" }
         replacedPendingIds:
           type: array
           description: |
@@ -6776,7 +6735,7 @@ components:
       type: object
       description: |
         (WP6) budgetActual − householdSpendToDate = futureDated + cardPayments
-        + debtPayments + excludedNames + reimbursable + bankNoise
+        + debtPayments + excludedNames + bankNoise
         + splitsOutsideLines − uncategorized − parkedUncategorized
         + refundsNetted + unexplained, to the cent. Each row is in exactly one
         term. Dollars as two-decimal strings.
@@ -6979,75 +6938,6 @@ components:
         net:
           type: string
           description: "income.planned minus plannedTotal."
-    BudgetAllowanceSubBucket:
-      type: object
-      required: [bucket, actual, count]
-      properties:
-        bucket:
-          type: string
-          enum: [groceries, dining, alcohol, entertainment, misc]
-        actual: { type: string }
-        count: { type: integer }
-    BudgetAllowanceLine:
-      type: object
-      required: [bucket, planned, actual, posted, pending, combined, count, subBuckets]
-      properties:
-        bucket: { type: string, enum: [weekly, monthly, unplanned] }
-        planned:
-          type: string
-          description: |
-            The cap for the whole month. The weekly cap is stored per week and
-            scaled by daysInMonth / 7. Per-week overrides in
-            settings.preferences.weeklyAllowanceOverrides are NOT applied.
-        actual:
-          type: string
-          description: |
-            Filed spend so far = posted + pending. A pending row a posted row
-            replaced counts nowhere (see BudgetMonthDetail.replacedPendingIds).
-        posted:
-          type: string
-          description: "(PR-D) The part of actual from posted rows."
-        pending:
-          type: string
-          description: "(PR-D) The part of actual from pending rows no posted row has replaced."
-        combined:
-          type: string
-          description: "(PR-D) posted + pending. Always equal to actual."
-        count: { type: integer }
-        subBuckets:
-          type: array
-          description: |
-            Weekly only - the five slices of the weekly envelope, which
-            partition it rather than adding to it. Weekly spend with no slice
-            chosen is folded into misc so the five always sum to the weekly
-            total. Empty for monthly and unplanned.
-          items: { $ref: "#/components/schemas/BudgetAllowanceSubBucket" }
-    BudgetAllowanceRollup:
-      type: object
-      required: [lines, planned, actual, posted, pending, combined, weeksInMonth]
-      description: |
-        Allowance spend for the month, aggregated server-side.
-        TRACKED, NOT PLANNED. This money is already in planBySource.bills as the
-        recurring items that fund it, so these figures are never added to the
-        plan.
-      properties:
-        lines:
-          type: array
-          items: { $ref: "#/components/schemas/BudgetAllowanceLine" }
-        planned: { type: string }
-        actual:
-          type: string
-          description: "posted + pending, across the three buckets."
-        posted:
-          type: string
-          description: "(PR-D) The part of actual from posted rows."
-        pending:
-          type: string
-          description: "(PR-D) The part of actual from pending rows no posted row has replaced."
-        combined:
-          type: string
-          description: "(PR-D) posted + pending. Always equal to actual."
-        weeksInMonth: { type: string }
     SeedDefaultBudgetResult:
       type: object
       required: [categoriesInserted, linesInserted, alreadySeeded]
@@ -8226,7 +8116,6 @@ components:
           householdSpend,
           realSpend,
           realIncome,
-          unplanned,
           uncategorized,
           refunds,
           excluded,
@@ -8236,7 +8125,6 @@ components:
           dailyNet,
           dayOfWeek,
           monthlyTrends,
-          reimbursable,
         ]
       properties:
         range:
@@ -8256,29 +8144,12 @@ components:
             on the same account (B6, classifyRefund), never below zero per
             account: realSpend + uncategorized − (refunds.total −
             refunds.fromCategories). Transfers, debt payments, card payments,
-            reimbursable charges, excluded categories and income are out. The
+            excluded categories and income are out. The
             spine's spentWeek and spentMonth. transactionCount counts purchases.
           required: [total, transactionCount]
           properties:
             total: { type: number }
             transactionCount: { type: integer }
-        unplanned:
-          type: object
-          description: Purchases explicitly marked UN, categorized or not, through the same rule as householdSpend (so never a transfer, debt payment, card payment or reimbursable charge). Details are the largest 20 purchases; total covers the whole window.
-          required: [total, transactionCount, transactions]
-          properties:
-            total: { type: number }
-            transactionCount: { type: integer }
-            transactions:
-              type: array
-              items:
-                type: object
-                required: [id, date, description, amount]
-                properties:
-                  id: { type: string }
-                  date: { type: string }
-                  description: { type: string }
-                  amount: { type: number }
         realSpend:
           type: object
           description: The categorized part of householdSpend, less the refunds filed to the same category on the same account (B6, never below zero there); the basis of byCategory. byMerchant, dailyBuckets, dailyNet, dayOfWeek and monthlyTrends stay purchases. transactionCount counts purchases.
@@ -8291,7 +8162,7 @@ components:
           description: >-
             (B6) Refunds in the range (classifyRefund): money back on a card,
             or a credit whose description says REFUND on another account —
-            never a transfer, a card payment, income or a reimbursable credit.
+            never a transfer, a card payment or income.
             Each nets its own account's spending, never below zero. total is
             what they took off householdSpend; fromCategories the part of it
             also taken off realSpend and byCategory; transactionCount the
@@ -8332,7 +8203,7 @@ components:
         excluded:
           type: object
           required:
-            [transfersTotal, debtPaymentsTotal, reimbursementTotal, ignoreTotal, cardPayments, reimbursable, replacedPending, expiredHolds]
+            [transfersTotal, debtPaymentsTotal, reimbursementTotal, ignoreTotal, cardPayments, replacedPending, expiredHolds]
           properties:
             transfersTotal: { type: number }
             debtPaymentsTotal: { type: number }
@@ -8965,33 +8836,7 @@ components:
 
 
 
-    AmexSummaryRow:
-      type: object
-      required: [id, date, displayName, amount, pending, category, flags, card]
-      properties:
-        id: { type: string }
-        date: { type: string }
-        displayName: { type: string, description: The household's merchant alias, else the cleaned bank description }
-        amount: { type: string, description: The purchase, positive dollars }
-        pending: { type: boolean }
-        category:
-          oneOf:
-            - $ref: "#/components/schemas/PeriodBreakdownRowCategory"
-            - type: "null"
-        flags:
-          type: array
-          items:
-            type: string
-            enum: [reimbursable, unplanned, unfiled, uncategorized, weekly, monthly, bill_matched]
-        card: { $ref: "#/components/schemas/AmexSummaryRowCard" }
 
-    AmexSummaryRowCard:
-      type: object
-      required: [accountId, name, mask]
-      properties:
-        accountId: { type: string }
-        name: { type: string }
-        mask: { type: ["string", "null"] }
 
 
 

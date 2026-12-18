@@ -7,7 +7,6 @@
  */
 import type { TransactionPaymentState } from "./transactionPaymentState";
 import type { TransactionSplitsPropertyItem } from "./transactionSplitsPropertyItem";
-import type { TransactionWeeklyBucket } from "./transactionWeeklyBucket";
 export interface Transaction {
     id: string;
     occurredOn: string;
@@ -20,13 +19,6 @@ export interface Transaction {
     /** @nullable */
     categoryId?: string | null;
     forecastFlag: boolean;
-    weeklyAllowance: boolean;
-    /** @nullable */
-    weeklyBucket?: TransactionWeeklyBucket;
-    monthlyAllowance: boolean;
-    unplannedAllowance: boolean;
-    reimbursable: boolean;
-    reimbursed: boolean;
     /** Whether the user has marked this transaction as done on the
   Amex page. Reviewed rows render greyed out so the eye skips
   over them and focuses on what's left to handle. Defaults to
@@ -88,8 +80,6 @@ export interface Transaction {
     source: string;
     /** @nullable */
     member?: string | null;
-    /** @nullable */
-    owedBy?: string | null;
     /** @nullable */
     plaidTransactionId?: string | null;
     /** @nullable */

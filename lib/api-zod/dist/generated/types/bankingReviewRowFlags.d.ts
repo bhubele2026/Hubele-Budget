@@ -9,10 +9,6 @@
  * The row's own marks — shown, never a rule
  */
 export interface BankingReviewRowFlags {
-    unplannedAllowance: boolean;
-    weeklyAllowance: boolean;
-    monthlyAllowance: boolean;
-    reimbursable: boolean;
     transfer: boolean;
     cardPayment: boolean;
 }

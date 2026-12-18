@@ -8,7 +8,7 @@
 import type { SpendingReconciliationTerms } from "./spendingReconciliationTerms";
 /**
  * (WP6) budgetActual − householdSpendToDate = futureDated + cardPayments
-+ debtPayments + excludedNames + reimbursable + bankNoise
++ debtPayments + excludedNames + bankNoise
 + splitsOutsideLines − uncategorized − parkedUncategorized
 + refundsNetted + unexplained, to the cent. Each row is in exactly one
 term. Dollars as two-decimal strings.
