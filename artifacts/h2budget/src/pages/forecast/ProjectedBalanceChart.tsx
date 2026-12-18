@@ -741,7 +741,7 @@ export function ProjectedBalanceChart({
           {expanded && todayISO && !quiet && (
             <Area
                 {...areaAnim}
-                type="linear"
+                type="monotone"
                 dataKey="past"
                 stroke={CHART.navy}
                 strokeWidth={2.25}
@@ -753,7 +753,7 @@ export function ProjectedBalanceChart({
           {expanded && todayISO && !quiet && (
             <Area
                 {...areaAnim}
-                type="linear"
+                type="monotone"
                 dataKey="future"
                 stroke={CHART.mid}
                 strokeWidth={2}
@@ -768,7 +768,7 @@ export function ProjectedBalanceChart({
             // over the same soft navy fill the home chart uses. The "Today" rule marks the split.
             <Area
               {...areaAnim}
-              type="linear"
+              type="monotone"
               dataKey="balance"
               stroke={CHART.navy}
               strokeWidth={CALM_STROKE.balance}
@@ -796,7 +796,7 @@ export function ProjectedBalanceChart({
           {!(expanded && todayISO) && !quiet && (
             <Area
               {...areaAnim}
-              type="linear"
+              type="monotone"
               dataKey="balance"
               stroke={CHART.navy}
               strokeWidth={2}

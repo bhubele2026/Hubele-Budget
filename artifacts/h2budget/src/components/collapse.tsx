@@ -8,7 +8,7 @@ import { cssMs } from "@/lib/motion-extra";
  * on `--dur-in` — instead of mounting and vanishing on the frame. Nothing moves on first paint; what it held stays on
  * screen until the close has played, then unmounts. Reduced motion: an instant swap, as before.
  */
-export function Collapse({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
+export function Collapse({ open, children, className, onClosed }: { open: boolean; children: ReactNode; className?: string; onClosed?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(open);
   const kept = useRef<ReactNode>(null);
@@ -25,7 +25,10 @@ export function Collapse({ open, children, className }: { open: boolean; childre
     }
     const el = ref.current;
     if (!el || reducedMotion() || typeof el.animate !== "function") {
-      if (!open) setMounted(false);
+      if (!open) {
+        setMounted(false);
+        onClosed?.();
+      }
       return;
     }
     const h = el.scrollHeight;
@@ -34,10 +37,13 @@ export function Collapse({ open, children, className }: { open: boolean; childre
       { height: "0px", opacity: 0 },
       { height: `${h}px`, opacity: 1 },
     ];
-    const a = el.animate(open ? frames : frames.reverse(), { duration: cssMs("--dur-in", 240), easing: "cubic-bezier(0.22,0.61,0.36,1)" });
+    const a = el.animate(open ? frames : frames.reverse(), { duration: cssMs("--dur-in", 320), easing: "cubic-bezier(0.22,1,0.36,1)" });
     a.onfinish = () => {
       el.style.overflow = "";
-      if (!open) setMounted(false);
+      if (!open) {
+        setMounted(false);
+        onClosed?.();
+      }
     };
     return () => a.cancel();
   }, [open, mounted]);

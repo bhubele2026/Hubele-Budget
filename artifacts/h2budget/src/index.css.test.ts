@@ -74,12 +74,12 @@ describe("index.css — the reduced-motion switch actually reaches the dials", (
     expect(speedDecls).toHaveLength(2);
   });
 
-  it("sets the default dial to 1 at top level, outside every @layer", () => {
+  it("sets the default dial to 1.3 at top level, outside every @layer", () => {
     const base = speedDecls.find((d) => !inReduceMedia(d.stack))!;
     expect(base).toBeDefined();
     expect(base.stack).toEqual([":root"]);
     expect(isLayered(base.stack)).toBe(false);
-    expect(SRC).toMatch(/--anim-speed:\s*1\s*;/);
+    expect(SRC).toMatch(/--anim-speed:\s*1\.3\s*;/);
   });
 
   /**
@@ -293,7 +293,7 @@ describe("index.css — the milled surface keeps its depth under a ring (dashboa
     const decls = shadowOf(".surface");
     expect(decls).toHaveLength(1);
     const v = decls[0]!.value.replace(/\s+/g, " ");
-    expect(v).toMatch(/^var\(--tw-ring-offset-shadow, 0 0 #0000\), var\(--tw-ring-shadow, 0 0 #0000\), var\(--shadow-milled\)$/);
+    expect(v).toMatch(/^var\(--tw-ring-offset-shadow, 0 0 #0000\), var\(--tw-ring-shadow, 0 0 #0000\), inset 0 1px 0 var\(--surface-rim\), var\(--shadow-milled\)$/);
     // `--tw-shadow` stays out: one elevation language, no shadow-* on top.
     expect(v).not.toContain("--tw-shadow)");
   });
@@ -311,8 +311,8 @@ describe("index.css — the milled surface keeps its depth under a ring (dashboa
   // (2026-11-12) Panels are FLAT (owner-approved): --shadow-milled is no shadow at rest; the composition is kept so a
   // picked-up surface can still take the lift step.
   it(".panel takes the shared rest step (flat) and a linked panel the lift step", () => {
-    expect(shadowOf(".panel")[0]!.value).toBe("var(--shadow-milled)");
-    expect(shadowOf(".panel-link:hover")[0]!.value).toBe("var(--shadow-milled-lift)");
+    expect(shadowOf(".panel")[0]!.value).toBe("inset 0 1px 0 var(--surface-rim), var(--shadow-milled)");
+    expect(shadowOf(".panel-link:hover")[0]!.value).toBe("inset 0 1px 0 var(--surface-rim), var(--shadow-milled-lift)");
   });
 
   it("declares the KPI step with a written reason, and hero stays a separate step", () => {
@@ -408,15 +408,15 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
   it("moves every page together — the shared dials, never one page's own pace", () => {
     const root = CSS.slice(CSS.indexOf("--ease-out:"), CSS.indexOf("--default-transition-duration"));
     for (const [dial, ms] of [
-      ["--dur-press", 120], ["--dur-in", 240], ["--dur-rise", 900], ["--dur-tile", 1000], ["--dur-page", 1000],
-      ["--dur-fade", 900], ["--dur-pop", 400], ["--dur-overlay", 700], ["--dur-out", 500], ["--dur-travel", 600],
-      ["--dur-roll", 550], ["--stagger", 100],
+      ["--dur-press", 120], ["--dur-in", 320], ["--dur-rise", 1200], ["--dur-tile", 1300], ["--dur-page", 1300],
+      ["--dur-fade", 1100], ["--dur-pop", 480], ["--dur-overlay", 800], ["--dur-out", 600], ["--dur-travel", 800],
+      ["--dur-roll", 800], ["--stagger", 120],
     ] as const) {
       expect(root, dial).toMatch(new RegExp(`${dial}:\\s*${ms}ms;`));
     }
     expect(root).toMatch(/--enter-dist:\s*16px;/);
     expect(root).toMatch(/--page-dist:\s*24px;/);
-    expect(root).toContain("--ease-out: cubic-bezier(0.22, 0.61, 0.36, 1)");
+    expect(root).toContain("--ease-out: cubic-bezier(0.22, 1, 0.36, 1)");
     expect(root).toContain("--ease-travel: cubic-bezier(0.45, 0, 0.55, 1)");
     expect(motion).toContain("export const STAGGER_CAP = 8;");
     // The older names ride the new dials: one system, not two.

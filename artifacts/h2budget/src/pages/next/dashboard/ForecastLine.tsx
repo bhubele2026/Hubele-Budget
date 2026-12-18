@@ -1,10 +1,15 @@
 // ⭐ STAGE 2: THE CHECKING FORECAST LINE (lazy chunk; no chart library: one small SVG).
 //
-// Draws the cash signal's `daily` balances as one navy line over a light area, the cushion as a dashed orange line
-// (label at its left) and the low point as a dot with its label. Every number is the server's; this only places them.
-// Y ticks are whole dollars ("$1.5K"), X ticks are dates. Tokens only (light and dark): no colour literal.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+// Draws the cash signal's `daily` balances as one SMOOTH line (a monotone cubic: it never overshoots a real balance, so the
+// low point stays exact) over a soft vertical fill, the cushion as a dashed orange line (label at its left) and the low
+// point as an orange dot with its label. Every number is the server's; this only places them. Y ticks are whole dollars
+// ("$1.5K"), X ticks are dates. Tokens only (light and dark): no colour literal.
+// `hero`: drawn on the navy hero tile, so the line is white (85%) and the fill white-to-clear.
+// Motion (index.css): the line is drawn once, left to right (`.line-draw`); its fill and the low-point mark fade in after.
+// The classes sit on nodes that stay mounted, so a refetch or a resize never replays them.
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { shortDate } from "@/lib/dates";
+import { monotoneArea, monotonePath } from "@/lib/monotone";
 import { whole } from "@/ui";
 
 export interface LinePoint {
@@ -14,6 +19,8 @@ export interface LinePoint {
 
 /** A card-coloured halo behind a label, so it stays readable where the line runs under it. */
 const HALO = { paintOrder: "stroke", stroke: "var(--color-card)", strokeLinejoin: "round" } as const;
+/** The same halo on the navy hero tile. */
+const HALO_HERO = { paintOrder: "stroke", stroke: "var(--hero-to)", strokeLinejoin: "round" } as const;
 const H = 190;
 const PAD = { top: 10, right: 6, bottom: 26, left: 44 };
 const STEPS = [250, 500, 1000, 1500, 2000, 2500, 5000, 10000, 25000, 50000, 100000];
@@ -59,12 +66,15 @@ export default function ForecastLine({
   points,
   cushion,
   low,
+  hero = false,
 }: {
   points: LinePoint[];
   cushion: number | null;
   low: { date: string; value: number } | null;
+  hero?: boolean;
 }) {
   const [ref, W] = useWidth();
+  const gid = `fl-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const g = useMemo(() => {
     const vals = points.map((p) => p.balance);
     const top = Math.max(0, cushion ?? 0, ...vals);
@@ -77,8 +87,9 @@ export default function ForecastLine({
     const n = points.length;
     const x = (i: number) => PAD.left + (n <= 1 ? 0 : (i / (n - 1)) * iw);
     const y = (v: number) => PAD.top + (1 - (v - yMin) / Math.max(1, yMax - yMin)) * ih;
-    const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(p.balance).toFixed(1)}`).join(" ");
-    const area = `${line} L${x(n - 1).toFixed(1)},${y(yMin).toFixed(1)} L${x(0).toFixed(1)},${y(yMin).toFixed(1)} Z`;
+    const px = points.map((p, i) => [x(i), y(p.balance)] as const);
+    const line = monotonePath(px);
+    const area = monotoneArea(px, y(yMin));
     const count = W < 520 ? 4 : 7;
     const xt = n < 2 ? [] : Array.from({ length: count }, (_, k) => Math.round((k / (count - 1)) * (n - 1)));
     const lowIdx = low ? points.findIndex((p) => p.date === low.date) : -1;
@@ -90,42 +101,79 @@ export default function ForecastLine({
   const lowY = g.lowIdx >= 0 && low ? g.y(low.value) : null;
   // The low label sits beside the dot, flipped to its left near the right edge.
   const flip = lowX != null && lowX > W - 150;
+  // The cushion label sits at the line's left end, or at its right end when the low point is in the left half (the two
+  // labels would otherwise land on each other).
+  // The low label goes under its dot, or above it, or further out: wherever it clears the cushion line, the axis and the
+  // balance line itself (the label is ~130 px wide, on the dot's right or, near the right edge, its left).
+  const labelY = (() => {
+    if (lowY == null || lowX == null) return null;
+    const bottom = PAD.top + (H - PAD.top - PAD.bottom);
+    const cy = cushion != null && cushion > 0 ? g.y(cushion) : null;
+    const x0 = flip ? lowX - 140 : lowX + 6;
+    const x1 = flip ? lowX - 6 : lowX + 140;
+    const onLine = (y: number) => points.some((p, i) => g.x(i) >= x0 && g.x(i) <= x1 && g.y(p.balance) >= y - 14 && g.y(p.balance) <= y + 7);
+    const clear = (y: number) => y + 5 <= bottom - 2 && y - 12 >= PAD.top - 4 && (cy == null || cy < y - 12 - 3 || cy > y + 5 + 3) && !onLine(y);
+    for (const d of [17, -11, 31, -25, 45, -39]) if (clear(lowY + d)) return lowY + d;
+    // Nowhere clear: the dot stays and the "Low" chip above the chart already says the figure and the day.
+    return null;
+  })();
+  const cushionRight = lowX != null && lowX < PAD.left + (W - PAD.left) * 0.5;
+  const halo = hero ? HALO_HERO : HALO;
+  const axisInk = hero ? "fill-hero-ink-2" : "fill-secondary-ink";
   return (
     <div ref={ref} className="w-full" data-testid="overview-forecast-line">
       <svg width={W} height={H} role="img" aria-label="Checking balance, next 90 days" className="block overflow-visible">
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" style={{ stopColor: hero ? "var(--color-hero-fill)" : "var(--color-brand-fill)", stopOpacity: hero ? 0.26 : 0.16 }} />
+            <stop offset="100%" style={{ stopColor: hero ? "var(--color-hero-fill)" : "var(--color-brand-fill)", stopOpacity: 0 }} />
+          </linearGradient>
+        </defs>
         {g.ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={g.y(t)} y2={g.y(t)} className="stroke-brand-line" strokeWidth={1} />
-            <text x={PAD.left - 8} y={g.y(t) + 4} textAnchor="end" className="fill-secondary-ink" fontSize={12}>
+            <line x1={PAD.left} x2={W - PAD.right} y1={g.y(t)} y2={g.y(t)} className={hero ? "stroke-hero-grid" : "stroke-chart-grid"} strokeWidth={1} />
+            <text x={PAD.left - 8} y={g.y(t) + 4} textAnchor="end" className={axisInk} fontSize={12}>
               {tickLabel(t)}
             </text>
           </g>
         ))}
-        <path d={g.area} className="fill-chip-bg" opacity={0.7} />
-        <path d={g.line} fill="none" className="stroke-brand-fill" strokeWidth={2} strokeLinejoin="round" />
+        <path d={g.area} fill={`url(#${gid})`} className="fill-fade" />
+        <g className="line-draw">
+          <path d={g.line} fill="none" className={hero ? "stroke-hero-line" : "stroke-brand-fill"} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+        </g>
         {cushion != null && cushion > 0 ? (
-          <g>
-            <line x1={PAD.left} x2={W - PAD.right} y1={g.y(cushion)} y2={g.y(cushion)} className="stroke-bad" strokeWidth={1.25} strokeDasharray="4 3" />
-            <text x={PAD.left + 6} y={g.y(cushion) - 5} className="fill-bad-ink" strokeWidth={3} style={HALO} fontSize={12}>
+          <g className="mark-in">
+            <line x1={PAD.left} x2={W - PAD.right} y1={g.y(cushion)} y2={g.y(cushion)} className={hero ? "stroke-brand-orange" : "stroke-bad"} strokeWidth={1.25} strokeDasharray="4 4" strokeLinecap="round" opacity={0.85} />
+            <text
+              x={cushionRight ? W - PAD.right - 6 : PAD.left + 6}
+              y={g.y(cushion) - 5}
+              textAnchor={cushionRight ? "end" : "start"}
+              className={hero ? "fill-hero-ink-2" : "fill-bad-ink"}
+              strokeWidth={3}
+              style={halo}
+              fontSize={12}
+            >
               Cushion {whole(cushion)}
             </text>
           </g>
         ) : null}
         {lowX != null && lowY != null && low ? (
-          <g data-testid="overview-forecast-low">
-            <circle cx={lowX} cy={lowY} r={4} className="fill-brand-fill" />
+          <g data-testid="overview-forecast-low" className="mark-in">
+            <circle cx={lowX} cy={lowY} r={4.5} className="fill-brand-orange" strokeWidth={2} style={{ stroke: hero ? "var(--hero-to)" : "var(--color-card)" }} />
+            {labelY == null ? null : (
             <text
               x={flip ? lowX - 10 : lowX + 10}
-              y={lowY + 16}
+              y={labelY}
               textAnchor={flip ? "end" : "start"}
-              className="fill-foreground"
+              className={hero ? "fill-hero-ink" : "fill-foreground"}
               strokeWidth={3}
-              style={HALO}
+              style={halo}
               fontSize={12}
-              fontWeight={600}
+              fontWeight={500}
             >
               Low {whole(low.value)} · {shortDate(low.date)}
             </text>
+            )}
           </g>
         ) : null}
         {g.xt.map((i, k) => (
@@ -134,7 +182,7 @@ export default function ForecastLine({
             x={g.x(i)}
             y={H - 6}
             textAnchor={k === 0 ? "start" : k === g.xt.length - 1 ? "end" : "middle"}
-            className="fill-secondary-ink"
+            className={axisInk}
             fontSize={12}
           >
             {shortDate(points[i]!.date)}

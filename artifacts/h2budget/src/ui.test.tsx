@@ -52,12 +52,12 @@ describe("cents rule: whole dollars on big numbers, bars and chips; cents in tab
 });
 
 describe("label, big number, medium number", () => {
-  it("Label is the 12 px semibold wide-tracked capital label", () => {
+  it("Label is the 12 px medium wide-tracked capital label", () => {
     render(<Label>Checking</Label>);
     const el = screen.getByText("Checking");
-    for (const c of ["text-micro", "font-semibold", "uppercase", "tracking-label"]) expect(el.className).toContain(c);
+    for (const c of ["text-micro", "font-medium", "uppercase", "tracking-label"]) expect(el.className).toContain(c);
   });
-  it("BigNumber is 64 px bold with a small grey unit; MediumNumber is the 30 px step; bad is orange", () => {
+  it("BigNumber is 48 px medium with a small grey unit; MediumNumber is the 30 px step; bad is orange", () => {
     render(
       <>
         <BigNumber value="$2,275" unit="today" data-testid="big" />
@@ -67,7 +67,7 @@ describe("label, big number, medium number", () => {
     );
     const big = within(screen.getByTestId("big"));
     expect(big.getByText("$2,275").className).toContain("text-big");
-    expect(big.getByText("$2,275").className).toContain("font-bold");
+    expect(big.getByText("$2,275").className).toContain("font-medium");
     expect(big.getByText("today").className).toContain("text-secondary-ink");
     expect(screen.getByText("$1,881").className).toContain("text-medium");
     expect(within(screen.getByTestId("bad")).getByText("$9").className).toContain("text-bad");
@@ -157,11 +157,11 @@ describe("ranked bars: longest first, sized against the longest", () => {
   });
 });
 
-describe("PlanBar: a 10 px track filled to spent ÷ plan, orange over, a thin tick at today's share", () => {
+describe("PlanBar: a 6 px track filled to spent ÷ plan, orange over, a thin tick at today's share", () => {
   it("fills spent ÷ plan and is navy within the plan", () => {
     render(<PlanBar spent={50} plan={200} todayShare={0.5} data-testid="pb" />);
     const bar = screen.getByTestId("pb");
-    expect(bar.className).toContain("h-2.5");
+    expect(bar.className).toContain("h-1.5");
     const fill = bar.firstElementChild as HTMLElement;
     expect(fill.style.width).toBe("25%");
     expect(fill.className).toContain("bg-brand-fill");
@@ -260,8 +260,8 @@ describe("the kit is drawn on tokens", () => {
     expect(css.slice(darkStart)).toMatch(re);
   });
 
-  it("the card is 14 px and the ground is #eef0f3", () => {
-    expect(css).toMatch(/--radius-card:\s*14px/);
+  it("the card is 20 px and the ground is #eef0f3", () => {
+    expect(css).toMatch(/--radius-card:\s*20px/);
     expect(css).toMatch(/--background:\s*216 17\.2% 94\.3%/);
   });
 });

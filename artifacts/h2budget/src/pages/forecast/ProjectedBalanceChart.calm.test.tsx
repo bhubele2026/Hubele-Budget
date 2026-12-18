@@ -235,7 +235,7 @@ describe("ProjectedBalanceChart — calm (readable forecast)", () => {
     expect(dot.style.transform).toBe(`translate(120px, ${14 + ((AXIS_HI - 900) / (AXIS_HI - AXIS_LO)) * 300}px)`);
     // The card follows, briefly; the library's own jumping dot is off.
     expect(tips.at(-1)!.isAnimationActive).toBe(true);
-    expect(tips.at(-1)!.animationDuration).toBe(160);
+    expect(tips.at(-1)!.animationDuration).toBe(208);
     expect(last().activeDot).toBe(false);
   });
 

@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
+import { GhostDiv } from "@/components/ui/skeleton";
 
 /**
  * ⭐ STAGE 2: a whole card that opens its page on click (and on Enter / Space for a keyboard).
@@ -41,14 +42,14 @@ export function GoCard({
       onKeyDown={key}
       data-testid={testId}
       data-href={href}
-      className={cn("press cursor-pointer rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-fill/40", className)}
+      className={cn("go-card cursor-pointer rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-fill/40", className)}
     >
       {children}
     </div>
   );
 }
 
-/** A card-sized placeholder that holds a lazy card's place, so nothing moves when it arrives. */
+/** A card-sized placeholder that holds a lazy card's place, so nothing moves when it arrives; it fades out over the card. */
 export function CardSkeleton({ className, "data-testid": testId }: { className?: string; "data-testid"?: string }) {
-  return <div className={cn("skeleton w-full rounded-card", className)} data-testid={testId} aria-busy="true" />;
+  return <GhostDiv className={cn("skeleton w-full rounded-card", className)} data-testid={testId} aria-busy="true" />;
 }

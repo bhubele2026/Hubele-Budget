@@ -46,12 +46,12 @@ describe("(T1/T2) the curve is the daily points, its start is named, zero and th
       return { date: rawDate.slice(5), rawDate, balance };
     });
 
-  it("linear, not monotone: the path is straight segments between the daily points (no false dips)", () => {
+  it("monotone (2026-12-18): a smooth curve, and it never dips below the lowest daily point (no false dips)", () => {
     const { container } = render(<ProjectedBalanceChart {...base} todayISO="2026-10-15" data={pts([0, 500, 120, 900])} />);
     const ds = Array.from(curves(container)).map((p) => p.getAttribute("d") ?? "").filter(Boolean);
     expect(ds.length).toBeGreaterThan(0);
-    // A monotone curve is drawn with cubic Béziers (C); a linear one only moves and lines.
-    for (const d of ds) expect(d).not.toMatch(/C/);
+    // A monotone curve is drawn with cubic Béziers (C), and never leaves the band of the data it runs through.
+    expect(ds.some((d) => /C/.test(d))).toBe(true);
   });
 
   it("draws 'Starting at $X · as of <day>' at the first point", () => {

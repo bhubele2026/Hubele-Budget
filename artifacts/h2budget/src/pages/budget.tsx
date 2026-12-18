@@ -36,7 +36,8 @@ import {
   weeklyCategoryIdsOf,
   type EnvelopeRow,
 } from "@/lib/envelopeOver";
-import { BigNumber, Card, ChoiceChips, Chip, Label, PlanBar, btnSecondarySm, btnSm, input as inputControl, whole } from "@/ui";
+import { BigNumber, Card, ChoiceChips, Chip, GrowFill, Label, PlanBar, btnHeroSm, btnSecondarySm, btnSm, input as inputControl, whole } from "@/ui";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { monthLastDay, monthProgress, monthWord, percentSpent } from "./budget/monthMath";
 import { AllRow, FoldRow, GroupCard, OverRow } from "./budget/rows";
 import { OpenRow } from "./budget/openRow";
@@ -69,6 +70,8 @@ export default function BudgetPage() {
   });
   const [view, setView] = useState<View>("over");
   const [openId, setOpenId] = useState<string | null>(null);
+  // The row that is gliding shut (its details stay mounted until the close has played).
+  const [closingId, setClosingId] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState<Record<string, boolean>>({});
   const [foldOpen, setFoldOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -323,8 +326,8 @@ export default function BudgetPage() {
   if ((isLoadingBudget && !budgetData) || (isLoadingCategories && !categories)) {
     return (
       <PageGrid>
-        <div className="skeleton span-7 h-96 w-full rounded-card" />
-        <div className="skeleton span-5 h-96 w-full rounded-card" />
+        <GhostDiv className="skeleton span-7 h-96 w-full rounded-card" aria-busy="true" />
+        <GhostDiv className="skeleton span-5 h-96 w-full rounded-card" aria-busy="true" />
       </PageGrid>
     );
   }
@@ -361,7 +364,7 @@ export default function BudgetPage() {
   );
 
   const stepper0 = (
-    <span className="inline-flex items-center rounded-full bg-chip-bg text-micro font-semibold text-foreground" data-testid="month-stepper">
+    <span className="inline-flex items-center rounded-full bg-hero-chip text-micro font-medium text-hero-ink" data-testid="month-stepper">
       <button
         type="button"
         className="press grid h-7 w-7 place-items-center rounded-full disabled:opacity-30"
@@ -409,7 +412,7 @@ export default function BudgetPage() {
       <Chip tone="good" data-testid="over-chip">Nothing over</Chip>
     );
 
-  const openPanel = (line: BudgetLineWithActual, header: React.ReactNode, incoming = false) => {
+  const openPanel = (line: BudgetLineWithActual, header: React.ReactNode, incoming = false, open = true) => {
     const handByHand = line.planSource === "unbacked" && line.sourceKind === "manual";
     return (
       <OpenRow
@@ -422,6 +425,8 @@ export default function BudgetPage() {
         replacedPendingIds={replacedPendingIds}
         inheritedCategories={inheritedCategories}
         incoming={incoming}
+        open={open}
+        onClosed={() => setClosingId((c) => (c === line.categoryId ? null : c))}
         planReadOnly={weeklySet.has(line.categoryId)}
         onSetPlan={(e) => handleSetPlan(e.categoryId, e.amount)}
         planSaving={upsertLine.isPending}
@@ -433,16 +438,20 @@ export default function BudgetPage() {
     );
   };
 
-  const toggle = (id: string) => setOpenId((cur) => (cur === id ? null : id));
+  const toggle = (id: string) => {
+    // The one that was open (this one, or the one this click replaces) glides shut while the new one opens.
+    if (openId) setClosingId(openId);
+    setOpenId((cur) => (cur === id ? null : id));
+  };
 
   // ── rows ───────────────────────────────────────────────────────────────────
   const overList = (
     <div data-testid="over-list" className="mt-1">
       {summary.overRows.length === 0 ? <div className="py-3 text-body text-secondary-ink">Nothing over</div> : null}
-      {summary.overRows.map((r) => {
+      {summary.overRows.map((r, i) => {
         const line = lineById.get(r.id);
-        const bar = <OverRow row={r} max={summary.overRows[0]?.over ?? 0} open={openId === r.id} onToggle={() => toggle(r.id)} />;
-        return openId === r.id && line ? <div key={r.id} className="my-1">{openPanel(line, bar)}</div> : <div key={r.id}>{bar}</div>;
+        const bar = <OverRow row={r} max={summary.overRows[0]?.over ?? 0} open={openId === r.id} onToggle={() => toggle(r.id)} index={i} />;
+        return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, bar, false, openId === r.id)}</div> : <div key={r.id}>{bar}</div>;
       })}
     </div>
   );
@@ -468,10 +477,10 @@ export default function BudgetPage() {
     const drawn = folded ? visible : shown;
     return (
       <>
-        {drawn.map((r) => {
+        {drawn.map((r, i) => {
           const line = lineById.get(r.id);
-          const row = <AllRow row={r} todayShare={tick} tone={tone} open={openId === r.id} onToggle={() => toggle(r.id)} note={noteFor(r, incoming)} />;
-          return openId === r.id && line ? <div key={r.id} className="my-1">{openPanel(line, row, incoming)}</div> : <div key={r.id}>{row}</div>;
+          const row = <AllRow row={r} todayShare={tick} tone={tone} open={openId === r.id} onToggle={() => toggle(r.id)} note={noteFor(r, incoming)} index={i} />;
+          return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, row, incoming, openId === r.id)}</div> : <div key={r.id}>{row}</div>;
         })}
         {fold && (folded || foldOpen) && shown.length > DEBT_ROWS_SHOWN ? (
           <FoldRow
@@ -560,20 +569,20 @@ export default function BudgetPage() {
     return (
       <PageGrid data-testid="budget-page">
         {refresh}
-        <Card className="span-12" data-testid="budget-strip">
+        <Card hero className="span-12" data-testid="budget-strip">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <Label>Spent · {monthLong}</Label>
             {bigNumber}
             {overChip}
             <Chip data-testid="day-chip">{prog.started ? `Day ${prog.day} of ${prog.days}` : `${prog.days} days`}</Chip>
-            <span className="inline-flex items-center gap-1.5 text-micro text-secondary-ink">
-              <span aria-hidden className="inline-block h-3.5 w-0.5 rounded-full bg-tick" />
+            <span className="inline-flex items-center gap-1.5 text-micro text-hero-ink-2">
+              <span aria-hidden className="inline-block h-3 w-0.5 rounded-full bg-hero-ink" />
               today
             </span>
             <span className="ml-auto flex flex-wrap items-center gap-3">
               {choice}
               {stepper}
-              <button type="button" className={btnSm} onClick={() => setAdding((a) => !a)} data-testid="button-add-envelope">
+              <button type="button" className={btnHeroSm} onClick={() => setAdding((a) => !a)} data-testid="button-add-envelope">
                 Add envelope
               </button>
             </span>
@@ -614,8 +623,8 @@ export default function BudgetPage() {
   return (
     <PageGrid data-testid="budget-page">
       {refresh}
-      <div className="span-7">
-        <Card data-testid="budget-headline-card">
+      <div className="span-7 space-y-4">
+        <Card hero data-testid="budget-headline-card">
           <div className="flex items-start justify-between gap-3">
             <Label>Spent · {monthLong}</Label>
             {stepper}
@@ -623,40 +632,42 @@ export default function BudgetPage() {
           <div className="mt-4">{bigNumber}</div>
           <div className="mt-5 space-y-2">
             <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 text-body">
-              <span className="text-secondary-ink">Month</span>
-              <div className="h-2.5 rounded-full bg-track" aria-hidden>
-                <div className="h-full rounded-full bg-month-fill" style={{ width: `${prog.share * 100}%` }} data-testid="month-bar" />
+              <span className="text-hero-ink-2">Month</span>
+              <div className="h-1.5 rounded-full bg-hero-track" aria-hidden>
+                <GrowFill pct={prog.share * 100} className="bg-hero-ink-2" data-testid="month-bar" />
               </div>
-              <span className="fig min-w-24 text-right font-semibold text-foreground" data-testid="day-label">
+              <span className="fig min-w-24 text-right font-medium text-hero-ink" data-testid="day-label">
                 {prog.started ? `Day ${prog.day} of ${prog.days}` : `${prog.days} days`}
               </span>
             </div>
             <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-4 text-body">
-              <span className="text-secondary-ink">Plan</span>
-              <PlanBar spent={headSpent ?? 0} plan={headPlan ?? 0} data-testid="plan-bar" />
-              <span className={`fig min-w-24 text-right font-semibold ${overHead ? "text-bad" : "text-foreground"}`} data-testid="percent-label">
+              <span className="text-hero-ink-2">Plan</span>
+              <PlanBar spent={headSpent ?? 0} plan={headPlan ?? 0} index={1} data-testid="plan-bar" />
+              <span className={`fig min-w-24 text-right font-medium ${overHead ? "text-brand-orange" : "text-hero-ink"}`} data-testid="percent-label">
                 {pct != null ? `${pct}% spent` : "—"}
               </span>
             </div>
           </div>
           {budgetData ? (
-            <>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {overChip}
-            {income ? (
-              <Chip data-testid="income-chip">
-                Income {whole(income.actual)} of {whole(income.planned)}
-              </Chip>
-            ) : null}
-          </div>
-          <div className="mt-5 flex items-center justify-between gap-3 border-b border-brand-line pb-3">
-            {choice}
-            <span className="text-micro text-secondary-ink">over by</span>
-          </div>
-          {overList}
-            </>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {overChip}
+              {income ? (
+                <Chip data-testid="income-chip">
+                  Income {whole(income.actual)} of {whole(income.planned)}
+                </Chip>
+              ) : null}
+            </div>
           ) : null}
         </Card>
+        {budgetData ? (
+          <Card data-testid="budget-over-card">
+            <div className="flex items-center justify-between gap-3 border-b border-brand-line pb-3">
+              {choice}
+              <span className="text-micro text-secondary-ink">over by</span>
+            </div>
+            {overList}
+          </Card>
+        ) : null}
       </div>
       <div className="span-5 space-y-4">
         {budgetData ? <ByGroupCard groups={summary.groups} todayShare={tick} /> : null}

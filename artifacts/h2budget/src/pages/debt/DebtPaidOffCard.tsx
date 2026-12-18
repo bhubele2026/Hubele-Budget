@@ -74,7 +74,7 @@ export function DebtPaidOffCard({
   const pct = p.payoffPct;
 
   return (
-    <Card className={className} data-testid="avalanche-hero">
+    <Card className={`flex flex-col ${className ?? ""}`} data-testid="avalanche-hero">
       <Label>Debt paid off</Label>
       <div className="mt-2 flex items-baseline gap-2.5">
         <span data-testid="avalanche-payoff-pct">
@@ -91,12 +91,12 @@ export function DebtPaidOffCard({
         <Chip>{open} {open === 1 ? "debt" : "debts"}</Chip>
         {interest != null ? <Chip data-testid="avalanche-interest-left">Interest left {whole(interest)}</Chip> : null}
       </div>
-      <div className="mt-5">
+      <div className="mt-5 min-h-[220px] flex-1">
         {waiting ? (
-          <Skeleton className="h-[220px] w-full" />
+          <Skeleton className="h-full min-h-[220px] w-full" />
         ) : line.length > 1 ? (
-          <Suspense fallback={<Skeleton className="h-[220px] w-full" />}>
-            <PayoffLine data={line} />
+          <Suspense fallback={<Skeleton className="h-full min-h-[220px] w-full" />}>
+            <PayoffLine data={line} height="100%" />
           </Suspense>
         ) : null}
       </div>

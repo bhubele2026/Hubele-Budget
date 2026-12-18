@@ -29,7 +29,7 @@ const longLabel = (m: string) =>
     ? new Date(`${m}T12:00:00Z`).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
     : m;
 
-export default function PayoffLine({ data, height = 220 }: { data: Array<{ month: string; balance: number }>; height?: number }) {
+export default function PayoffLine({ data, height = 220 }: { data: Array<{ month: string; balance: number }>; height?: number | string }) {
   const n = data.length;
   const ticks = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1]
     .filter((v, i, a) => a.indexOf(v) === i)

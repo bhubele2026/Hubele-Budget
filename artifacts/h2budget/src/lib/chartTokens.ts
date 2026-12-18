@@ -303,13 +303,13 @@ export function catColor(index: number): string {
  * One speed dial for the whole kit. Everything below is `base * SPEED`, so
  * the charts draw at the same calm pace as the rest of the app's motion.
  */
-export const SPEED = 1;
+export const SPEED = 1.3; // 2026-12-18: slowed 30% with the dials (index.css --anim-speed, kept equal)
 
 /** Full entrance sweep — bars grow, lines draw, areas rise. */
-export const REVEAL_MS = Math.round(700 * SPEED); // 700
+export const REVEAL_MS = Math.round(700 * SPEED); // 910
 
 /** A shape MOVING to a new value (rank change, rescale) rather than arriving. */
-export const MORPH_MS = Math.round(600 * SPEED); // 600
+export const MORPH_MS = Math.round(600 * SPEED); // 780
 
 /**
  * Recharts animates in JS, so the global CSS reduced-motion guard cannot
@@ -345,9 +345,9 @@ export const ANIM_AREA = ANIM_BAR;
  * `FOLLOW_MS`. Stroke widths for its one line, the cushion rule, the hover
  * hairline and the payday ticks live here too, so the chart file holds none.
  */
-export const DRAW_MS = Math.round(1100 * SPEED); // 1100
-export const PULSE_MS = Math.round(900 * SPEED); // 900
-export const FOLLOW_MS = Math.round(160 * SPEED); // 160
+export const DRAW_MS = Math.round(1100 * SPEED); // 1430
+export const PULSE_MS = Math.round(900 * SPEED); // 1170
+export const FOLLOW_MS = Math.round(160 * SPEED); // 208
 export const CALM_STROKE = {
   // (2026-11-12) Restrained line weights: the one balance line is 1.75 px.
   balance: 1.75,
