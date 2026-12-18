@@ -92,6 +92,7 @@ vi.mock("./lib/routePrefetch", () => {
     importAmex: page("amex"),
     importReviewCategories: page("review-categories"),
     importTransactions: page("transactions"),
+    importRegister: page("transactions"),
     importBills: page("bills"),
     importBillsOverview: page("bills-overview"),
     importBudget: page("budget"),
@@ -201,8 +202,8 @@ const OLD_ROUTES: Row[] = [
   { from: "/allowances", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/wishlist", lands: "/wishlist", page: "wishlist", lit: "Budget", tab: "/budget" },
   { from: "/reports", lands: "/reports", page: "reports", lit: "Budget", tab: "/budget" },
-  { from: "/review", lands: "/review", page: "forecast:review", lit: "Banking", tab: "/banking" },
-  { from: "/review/categories", lands: "/review/categories", page: "review-categories", lit: "Banking", tab: "/banking" },
+  { from: "/review", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
+  { from: "/review/categories", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
   { from: "/amex", lands: "/amex", page: "amex", lit: "Cards", tab: "/amex" },
   // The new route, and the one old route that already has its new home: the payoff plan IS /debt until Stage 6.
@@ -220,8 +221,8 @@ const OLD_ROUTES: Row[] = [
   { from: "/review/suggestions", lands: "/review/suggestions", page: "review-suggestions", lit: "More", tab: null },
   { from: "/next/dashboard", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
   { from: "/next/forecast", lands: "/next/forecast", page: "next-forecast", lit: "Forecast", tab: "/forecast" },
-  { from: "/next/accounts", lands: "/next/accounts", page: "next-accounts", lit: "Banking", tab: "/transactions" },
-  { from: "/next/accounts/:plaidAccountId", lands: "/next/accounts/:plaidAccountId", page: "next-accounts", lit: "Banking", tab: "/transactions" },
+  { from: "/next/accounts", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
+  { from: "/next/accounts/:plaidAccountId", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
   { from: "/plaid-oauth", lands: "/plaid-oauth", page: "plaid-oauth", lit: "none", tab: null },
 ];
 

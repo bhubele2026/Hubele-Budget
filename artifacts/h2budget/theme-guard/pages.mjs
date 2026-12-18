@@ -5,7 +5,7 @@ export const PAGES = [
   { id: "banking", path: "/banking#needs-you", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]', '[data-testid="ny-autodone"]'] },
   // Banking's Details opened (a link that names a pill opens it): the proposed fixes, the five pills and their rows.
   // "Unclear" is the bucket the invented household fills this month.
-  { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-rows"]'] },
+  { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-planned"]'] },
   { id: "amex", path: "/amex", ready: ['[data-testid="cards-owed-total"]', '[data-testid^="row-amex-"]'] },
   // Stage 5: /spending/week, /spending/month and /allowances redirect to /budget (nothing of their own to walk).
   { id: "forecast", path: "/forecast", ready: ['[data-testid="answer-lowest-figure"]', '[data-testid="chart-surface"] .recharts-surface'] },
@@ -19,9 +19,9 @@ export const PAGES = [
   { id: "reports-cashflow", path: "/reports/cashflow", ready: ['[data-testid="cashflow-forecast-card"] .recharts-surface'] },
   { id: "reports-debt", path: "/reports/debt", ready: ['section.panel:has(h2:text-is("Payoff timeline")) .recharts-surface'] },
   { id: "reports-spending", path: "/reports/spending", ready: ['[data-testid="spend-share-row"]', '[data-testid="spending-total"]'] },
-  { id: "review", path: "/review", ready: ['[data-testid="chart-surface"] .recharts-surface', '[data-testid="hero-forecast-balance"]'] },
-  { id: "review-categories", path: "/review/categories", ready: ['[data-testid="review-item"]'] },
-  { id: "transactions", path: "/transactions", ready: ['[data-testid^="row-tx-"]', '[data-testid="card-balance-trend"] .recharts-surface'] },
+  { id: "review", path: "/review", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
+  { id: "review-categories", path: "/review/categories", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
+  { id: "transactions", path: "/transactions", ready: ['[data-testid="register-tiles"]', '[data-testid^="row-tx-"]'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
   { id: "ask", path: "/ask", ready: ['[data-testid="ask"] [data-testid="suggestions"]'] },
 ];

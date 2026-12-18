@@ -134,9 +134,11 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("Stage 1's redirect (/avalanche → /debt) and Stage 5's four (/spending, /spending/week, /spending/month, /allowances → /budget) are on; a row only goes live at or after its stage", () => {
+  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5); every other waits for its stage", () => {
     const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
-    for (const from of ["/avalanche", "/spending", "/spending/week", "/spending/month", "/allowances"]) expect(live).toContain(from);
+    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances"]) {
+      expect(live).toContain(from);
+    }
     // The Stage 12 rows (wish list, reports) wait for the sunset: their pages still hold content nothing else shows.
     for (const from of ["/wishlist", "/reports", "/reports/spending", "/reports/cashflow", "/reports/budget", "/reports/behavior"]) {
       expect(live).not.toContain(from);
@@ -153,7 +155,6 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
 
   it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {
     for (const r of waitingOldRoutes()) expect(oldRouteTarget(r.from)).toBeNull();
-    expect(oldRouteTarget("/next/accounts/acc-1")).toBeNull();
   });
 
   it("a live route lands on its target, keeping the search string, ignoring a trailing slash", () => {
@@ -162,6 +163,17 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(oldRouteTarget("/avalanche/")).toBe("/debt");
     expect(oldRouteTarget("/debt")).toBeNull();
     expect(oldRouteTarget("/home")).toBeNull();
+  });
+
+  it("Stage 3: /review and /review/categories land on Reconcile, /next/accounts on the Register with the account it named", () => {
+    expect(oldRouteTarget("/review")).toBe("/banking");
+    expect(oldRouteTarget("/review", "?month=2026-12")).toBe("/banking?month=2026-12");
+    expect(oldRouteTarget("/review/categories")).toBe("/banking");
+    expect(oldRouteTarget("/next/accounts")).toBe("/transactions");
+    expect(oldRouteTarget("/next/accounts/acc-1")).toBe("/transactions?account=acc-1");
+    expect(oldRouteTarget("/next/accounts/acc%201/", "?month=2026-11-01")).toBe("/transactions?month=2026-11-01&account=acc+1");
+    expect(oldRouteTarget("/transactions")).toBeNull();
+    expect(oldRouteTarget("/banking")).toBeNull();
   });
 
   it("a switched-on prefix row (when a stage flips it) catches children, exact beats prefix", () => {

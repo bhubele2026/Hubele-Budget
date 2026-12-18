@@ -419,6 +419,7 @@ export function ForecastBody({
   setSelectedDate,
   title,
   readable = false,
+  embedded = false,
 }: {
   ctx: ForecastNextCtx;
   tab: RegisterTab;
@@ -434,6 +435,8 @@ export function ForecastBody({
    * as it was — `/review` and `/next/forecast` keep it.
    */
   readable?: boolean;
+  /** (Stage 3) Inside Reconcile's "Planned items": no page title, no Bills / Settings links, and a head that does not stick. */
+  embedded?: boolean;
 }) {
   const { kinded, bank, markers, incomeByDate, dayTotals } = useChartModel(ctx);
   // (Every click glides) The register's view tabs: the selection pill travels.
@@ -515,21 +518,23 @@ export function ForecastBody({
     <div style={stickyTop} data-testid="forecast-screen">
       <div
         ref={headRef}
-        className="page-sticky-head z-30 space-y-2 border-b border-brand-line bg-background pt-2 pb-2 md:sticky md:top-0 md:pt-3"
+        className={embedded ? "space-y-2 border-b border-brand-line pb-2" : "page-sticky-head z-30 space-y-2 border-b border-brand-line bg-background pt-2 pb-2 md:sticky md:top-0 md:pt-3"}
         data-testid="forecast-sticky-head"
       >
-        <div className="flex flex-wrap items-center gap-2">
-          {/* ⭐ The head just names the screen; the register says the rest. */}
-          <h1 className="text-display font-semibold text-foreground">{title}</h1>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <Link href="/bills" data-testid="link-manage-bills" className={btnLink}>
-              Bills
-            </Link>
-            <button type="button" onClick={ctx.openSettings} className={btnLink} data-testid="button-forecast-settings">
-              <SettingsIcon className="h-3 w-3" aria-hidden="true" /> Settings
-            </button>
+        {embedded ? null : (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* ⭐ The head just names the screen; the register says the rest. */}
+            <h1 className="text-display font-semibold text-foreground">{title}</h1>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Link href="/bills" data-testid="link-manage-bills" className={btnLink}>
+                Bills
+              </Link>
+              <button type="button" onClick={ctx.openSettings} className={btnLink} data-testid="button-forecast-settings">
+                <SettingsIcon className="h-3 w-3" aria-hidden="true" /> Settings
+              </button>
+            </div>
           </div>
-        </div>
+        )}
         <div data-testid="forecast-controls">{ctx.horizonControls}</div>
       </div>
 

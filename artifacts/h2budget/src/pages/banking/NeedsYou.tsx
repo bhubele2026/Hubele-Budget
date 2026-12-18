@@ -16,6 +16,7 @@ import {
   undoForecastResolution,
   useAcceptCategorizationDecision,
   useCorrectCategorizationDecision,
+  useSkipCategorizationDecision,
   useUndoCategoryDecision,
   type BankingReviewPlanned,
   type ReviewResolution,
@@ -29,8 +30,9 @@ import { formatDisplayAmount } from "@/lib/amountDisplay";
 import { shortDateOfInstant } from "@/lib/dates";
 import { isTyping } from "@/lib/reviewQueue";
 import { cn } from "@/lib/utils";
-import { btnLink, btnSecondarySm, btnSm, emptyNote, Help } from "@/ui";
-import { StatusBadge } from "@/components/next/StatusBadge";
+import { btnLink, btnSecondarySm, btnSm, Card, cents, categorySelect, categorySelectUnsure, Chip, emptyNote } from "@/ui";
+import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
+import { ProposedFixes } from "./ProposedFixes";
 import { getAutoDoneQueryKey, getNeedsYouQueryKey, planOccurrenceOf, useAutoDone, useNeedsYou, type AutoDoneItem, type NeedsYouItem } from "./needsYouApi";
 import { TxDrawer, type DrawerRow } from "./TxDrawer";
 import { dayWords } from "./words";
@@ -54,10 +56,10 @@ import { useReadyMark } from "@/lib/perfMarks";
  * Every figure is the server's string.
  */
 
-export const NEEDS_YOU_HINT = "Match = this is a planned bill or payment. Category = what kind of spending it is. Keys: j / k to move, Enter = OK, c = Change.";
+export const NEEDS_YOU_HINT = "Keys: j / k move, a or Enter OK, c change, s skip.";
 
 /** (2026-11-12) The list's columns on a desktop — the head row and every row share this one track list. */
-const NY_GRID = "grid md:grid-cols-[4rem_minmax(0,1fr)_9.5rem_8.5rem_6.5rem_8rem] md:items-start md:gap-x-4";
+const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(0,1.1fr)_minmax(0,15rem)_6.5rem_3.5rem] md:gap-x-4";
 
 const accountOf = (i: NeedsYouItem) => `${i.accountName}${i.mask ? ` ••${i.mask.slice(-4)}` : ""}`;
 /** The suggestion in words (its label is written to follow "Looks like "), else why it waits — for the drawer and the
@@ -210,11 +212,22 @@ function MatchChangeDialog({
   );
 }
 
+/** (Stage 3) The picker's short name for a planned item: the planned list's label, else read out of the server's sentence. */
+export function shortMatchLabel(s: { label: string; planOccurrenceId?: string }, planned: readonly BankingReviewPlanned[] | undefined): string {
+  const hit = s.planOccurrenceId ? planned?.find((p) => p.key === s.planOccurrenceId) : undefined;
+  if (hit) return hit.label;
+  const m = /^the (.+?) (?:payment|deposit), planned/.exec(s.label);
+  return m?.[1] ?? s.label;
+}
+
+/** "Sure" = the existing confident-match rule: the server's own confidence is high (an exact, uncontested match, or a category it filed under auto). */
+export const isSureSuggestion = (i: NeedsYouItem): boolean => canOk(i) && i.suggestion?.confidence === "high";
+
 export function NeedsYou({
   planned,
   hrefOfTx,
 }: {
-  /** This page's planned occurrences (GET /banking/review): the choices "Change" offers a match. */
+  /** This page's planned occurrences (GET /banking/review): the choices a match's picker offers. */
   planned?: readonly BankingReviewPlanned[];
   /** The register at a row (the one route rule), for the drawer's "Open in register". */
   hrefOfTx?: (tx: Transaction) => string | null;
@@ -226,14 +239,19 @@ export function NeedsYou({
   const write = useUpsertForecastResolution();
   const accept = useAcceptCategorizationDecision();
   const correct = useCorrectCategorizationDecision();
+  const skip = useSkipCategorizationDecision();
   const update = useUpdateTransaction();
   const followUps = useCategoryFollowUps();
+  // ⭐ THE ONE COUNT: the same number the bar shows (the spine's, which is this list's `count`).
+  const oneCount = useReviewInboxCount();
 
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [at, setAt] = useState(0);
   const [changing, setChanging] = useState<NeedsYouItem | null>(null);
   const [opened, setOpened] = useState<NeedsYouItem | null>(null);
   const [seeDone, setSeeDone] = useState(false);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const moved = useRef(false);
 
@@ -241,7 +259,7 @@ export function NeedsYou({
   const names = useMemo(() => new Map(cats.map((c) => [c.id, c.name] as const)), [cats]);
   const items = useMemo(() => (q.data?.items ?? []).filter((i) => !gone.has(i.id)), [q.data, gone]);
   const cursor = Math.min(at, Math.max(0, items.length - 1));
-  const count = Math.max(0, (q.data?.count ?? 0) - ((q.data?.items ?? []).length - items.length));
+  const count = oneCount ?? Math.max(0, (q.data?.count ?? 0) - ((q.data?.items ?? []).length - items.length));
 
   const leave = (id: string, on: boolean) =>
     setGone((s) => {
@@ -267,24 +285,29 @@ export function NeedsYou({
     void qc.invalidateQueries();
   };
 
-  const resolve = async (item: NeedsYouItem, data: Parameters<typeof write.mutateAsync>[0]["data"], title: string) => {
+  /** `quiet`: the batch's own writes say nothing and offer no Undo each (one line at the end says how many). */
+  const resolve = async (item: NeedsYouItem, data: Parameters<typeof write.mutateAsync>[0]["data"], title: string, quiet = false): Promise<boolean> => {
     leave(item.id, true);
     setOpened(null);
     try {
       const r = await write.mutateAsync({ data });
       refresh();
-      toastWithActions({
-        title,
-        duration: 15_000,
-        actions: [{ label: "Undo", altText: `Undo: ${title}`, onClick: () => void undoMatch(item, r.id, r.replaced ?? []), "data-testid": "ny-undo" }],
-      });
+      if (!quiet) {
+        toastWithActions({
+          title,
+          duration: 15_000,
+          actions: [{ label: "Undo", altText: `Undo: ${title}`, onClick: () => void undoMatch(item, r.id, r.replaced ?? []), "data-testid": "ny-undo" }],
+        });
+      }
+      return true;
     } catch (e) {
       leave(item.id, false);
       toast({ title: "Couldn't save that answer. It's still in the list.", description: (e as Error).message, variant: "destructive" });
+      return false;
     }
   };
 
-  const fileAs = async (item: NeedsYouItem, categoryId: string, how: "accept" | "correct") => {
+  const fileAs = async (item: NeedsYouItem, categoryId: string, how: "accept" | "correct", quiet = false): Promise<boolean> => {
     leave(item.id, true);
     setOpened(null);
     const name = names.get(categoryId) ?? item.suggestion?.label ?? "the category";
@@ -294,41 +317,89 @@ export function NeedsYou({
         const res: ReviewResolution =
           how === "accept" ? await accept.mutateAsync({ decisionId: reviewId }) : await correct.mutateAsync({ decisionId: reviewId, data: { categoryId } });
         refresh();
-        void followUps({ description: item.name }, res, { id: categoryId, name }, () => {
-          leave(item.id, false);
-          refresh();
-        });
+        if (!quiet) {
+          void followUps({ description: item.name }, res, { id: categoryId, name }, () => {
+            leave(item.id, false);
+            refresh();
+          });
+        }
       } else {
         // No review item behind it: the same hand pick the register makes (it teaches H2 this merchant too).
         await update.mutateAsync({ id: item.txId, data: { categoryId } });
         refresh();
-        toast({ title: `Filed under ${name}.`, description: "H2 remembers this merchant for next time." });
+        if (!quiet) toast({ title: `Filed under ${name}.`, description: "H2 remembers this merchant for next time." });
       }
+      return true;
     } catch {
       leave(item.id, false);
       toast({ title: "Couldn't save that answer. It's still in the list.", variant: "destructive" });
+      return false;
     }
   };
 
-  const ok = (item: NeedsYouItem) => {
-    if (!canOk(item)) return;
-    const s = item.suggestion!;
+  /** What the row's picker holds: what the person picked, else H2's own guess ("" = nothing yet). */
+  const valueOf = (item: NeedsYouItem): string => {
+    const p = picked[item.id];
+    if (p !== undefined) return p;
+    if (item.kind === "match") return canOk(item) ? "sug" : "";
+    return item.suggestion?.categoryId ?? "";
+  };
+  const canAnswer = (item: NeedsYouItem) => valueOf(item) !== "";
+  /** The green dot: H2's guess, still untouched, and one it is sure of. */
+  const sureNow = (item: NeedsYouItem) => isSureSuggestion(item) && picked[item.id] === undefined;
+
+  const answer = (item: NeedsYouItem, quiet = false): Promise<boolean> | undefined => {
+    const v = valueOf(item);
+    if (!v) return undefined;
     if (item.kind === "match") {
-      const occ = planOccurrenceOf(s)!;
-      void resolve(item, { status: "matched", recurringItemId: occ.recurringItemId, occurrenceDate: occ.occurrenceDate, matchedTxnId: item.txId }, `Matched to ${s.label}`);
-    } else {
-      // A review item is accepted as H2 proposed it; without one, the suggested category is written by hand.
-      void fileAs(item, s.categoryId ?? "", "accept");
+      if (v === "sug") {
+        const s = item.suggestion!;
+        const occ = planOccurrenceOf(s)!;
+        return resolve(item, { status: "matched", recurringItemId: occ.recurringItemId, occurrenceDate: occ.occurrenceDate, matchedTxnId: item.txId }, `Matched to ${shortMatchLabel(s, planned)}`, quiet);
+      }
+      if (v === "none") return resolve(item, { status: "ignored_unforecasted", matchedTxnId: item.txId }, "Not a planned payment", quiet);
+      const p = (planned ?? []).find((x) => `plan:${x.key}` === v);
+      if (!p) return undefined;
+      return resolve(item, { status: "matched", recurringItemId: p.itemId, occurrenceDate: p.occurrenceDate, matchedTxnId: item.txId }, `Matched to ${p.label} · ${dayWords(p.scheduledDate)}`, quiet);
+    }
+    // A review item is accepted as H2 proposed it; another pick corrects it; without one, the category is written by hand.
+    const accepting = !!item.suggestion?.reviewItemId && v === item.suggestion.categoryId;
+    return fileAs(item, v, accepting ? "accept" : "correct", quiet);
+  };
+  const ok = (item: NeedsYouItem) => void answer(item);
+
+  const sure = items.filter(sureNow);
+  const okSure = async () => {
+    if (busy || sure.length === 0) return;
+    setBusy(true);
+    let done = 0;
+    for (const item of sure) if (await answer(item, true)) done += 1;
+    setBusy(false);
+    refresh();
+    void qc.invalidateQueries();
+    if (done > 0) toast({ title: `OK ${done} ${done === 1 ? "row" : "rows"}` });
+  };
+
+  const skipItem = async (item: NeedsYouItem) => {
+    const id = item.suggestion?.reviewItemId;
+    if (!id) return;
+    leave(item.id, true);
+    try {
+      await skip.mutateAsync({ decisionId: id });
+      refresh();
+    } catch {
+      leave(item.id, false);
+      toast({ title: "Couldn't skip that one. It's still in the list.", variant: "destructive" });
     }
   };
 
-  // j / k move, Enter = OK, c = Change — never while typing, on a button or link, or with a dialog open.
+  // j / k move, a or Enter = OK, c = Change, s = Skip — never while typing, on a button or link, or with a dialog open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || changing || opened) return;
       if (document.querySelector('[role="dialog"]')) return;
       const el = e.target as HTMLElement | null;
-      if (e.key === "Enter" && el && (el.tagName === "BUTTON" || el.tagName === "A" || el.tagName === "SUMMARY")) return;
+      if (e.key === "Enter" && el && (el.tagName === "BUTTON" || el.tagName === "A" || el.tagName === "SUMMARY" || el.tagName === "SELECT")) return;
       const item = items[cursor];
       if (e.key === "j") {
         moved.current = true;
@@ -337,15 +408,16 @@ export function NeedsYou({
         moved.current = true;
         setAt(Math.max(cursor - 1, 0));
       } else if (!item) return;
-      else if (e.key === "Enter") ok(item);
+      else if (e.key === "Enter" || e.key === "a") ok(item);
       else if (e.key === "c") setChanging(item);
+      else if (e.key === "s") void skipItem(item);
       else return;
       e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, cursor, changing, opened]);
+  }, [items, cursor, changing, opened, picked]);
 
   useEffect(() => {
     if (!moved.current) return;
@@ -357,40 +429,85 @@ export function NeedsYou({
     ? { id: opened.txId, date: opened.date, name: opened.name, amount: opened.amount, pending: opened.pending, accountLabel: accountOf(opened) }
     : null;
 
-  const answerButtons = (item: NeedsYouItem, where: "row" | "drawer") => {
-    const okOn = canOk(item);
+  const okButton = (item: NeedsYouItem, where: "row" | "drawer") => {
+    const on = canAnswer(item);
+    const strong = sureNow(item);
     return (
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={btnSm}
-          disabled={!okOn}
-          onClick={(e) => {
-            e.stopPropagation();
-            ok(item);
-          }}
-          aria-label={okOn ? `OK: ${thinkWords(item)}` : "OK (H2 has no suggestion for this row)"}
-          aria-keyshortcuts={where === "row" ? "Enter" : undefined}
-          title={where === "row" ? "OK (Enter)" : undefined}
-          data-testid={`ny-ok-${item.id}${where === "drawer" ? "-drawer" : ""}`}
+      <button
+        type="button"
+        className={cn(strong || where === "drawer" ? btnSm : btnSecondarySm, "min-w-[3.25rem]")}
+        disabled={!on}
+        onClick={(e) => {
+          e.stopPropagation();
+          ok(item);
+        }}
+        aria-label={on ? `OK: ${item.name}` : "OK (pick an answer first)"}
+        aria-keyshortcuts={where === "row" ? "Enter a" : undefined}
+        title={where === "row" ? "OK (Enter)" : undefined}
+        data-testid={`ny-ok-${item.id}${where === "drawer" ? "-drawer" : ""}`}
+      >
+        OK
+      </button>
+    );
+  };
+
+  const answerButtons = (item: NeedsYouItem) => (
+    <div className="flex flex-wrap gap-2">
+      {okButton(item, "drawer")}
+      <button
+        type="button"
+        className={btnSecondarySm}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpened(null);
+          setChanging(item);
+        }}
+        aria-label={`Change: ${item.name}`}
+        data-testid={`ny-change-${item.id}-drawer`}
+      >
+        Change
+      </button>
+    </div>
+  );
+
+  /** The row's picker: a plain select holding H2's best guess; a green dot when H2 is sure, an orange outline when it is not. */
+  const picker = (item: NeedsYouItem) => {
+    const v = valueOf(item);
+    const sureDot = sureNow(item);
+    const unsure = v === "";
+    const onChange = (next: string) => setPicked((m) => ({ ...m, [item.id]: next }));
+    const label = item.kind === "match" ? "Planned item" : "Category";
+    const candidates = item.kind === "match" ? matchCandidates(planned, item.amount).filter((p) => p.key !== item.suggestion?.planOccurrenceId) : [];
+    return (
+      <div className="relative min-w-0" data-testid={`ny-cat-${item.id}`} data-sure={sureDot ? "" : undefined}>
+        {sureDot ? <span aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-2 -translate-y-1/2 rounded-full bg-chip-good-ink" data-testid={`ny-sure-${item.id}`} /> : null}
+        <select
+          value={v}
+          onChange={(e) => onChange(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          aria-label={`${label}: ${item.name}`}
+          data-unsure={unsure ? "" : undefined}
+          className={cn(categorySelect, "h-9 w-full", sureDot && "pl-6", unsure && categorySelectUnsure)}
+          data-testid={`ny-pick-${item.id}`}
         >
-          OK
-        </button>
-        <button
-          type="button"
-          className={okOn ? btnSecondarySm : btnSm}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpened(null);
-            setChanging(item);
-          }}
-          aria-label={`Change: ${item.name}`}
-          aria-keyshortcuts={where === "row" ? "c" : undefined}
-          title={where === "row" ? "Change (c)" : undefined}
-          data-testid={`ny-change-${item.id}${where === "drawer" ? "-drawer" : ""}`}
-        >
-          Change
-        </button>
+          {item.kind === "match" ? (
+            <>
+              <option value="">Pick a match</option>
+              {item.suggestion && canOk(item) ? <option value="sug">{shortMatchLabel(item.suggestion, planned)}</option> : null}
+              {candidates.map((p) => (
+                <option key={p.key} value={`plan:${p.key}`}>{p.label} · {dayWords(p.scheduledDate)}</option>
+              ))}
+              <option value="none">Not a planned payment</option>
+            </>
+          ) : (
+            <>
+              <option value="">Pick a category</option>
+              {cats.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </>
+          )}
+        </select>
       </div>
     );
   };
@@ -401,127 +518,103 @@ export function NeedsYou({
 
   return (
     <>
-      {/* (2026-11-12) ONE panel, an aligned table-like list: date | description and account | category | state |
-          amount (right) | OK · Change. On a phone the same cells wrap into a compact card row. */}
-      <section id="needs-you" className="panel scroll-mt-4" aria-labelledby="needs-you-title" data-testid="needs-you">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-brand-line px-4 py-2.5">
-          <div className="min-w-0">
-            <h2 id="needs-you-title" className="flex items-center gap-2 text-title font-semibold text-foreground">
-              <span>
-                Needs you{q.data ? <span className="fig ml-1 font-normal text-neutral-600" data-testid="ny-count"> ({count})</span> : null}
-              </span>
-              {/* (Fewer words) What Match and Category mean, and the keys, one hover away. */}
-              {q.data && items.length > 0 ? <span data-testid="ny-hint" className="inline-flex font-normal"><Help>{NEEDS_YOU_HINT}</Help></span> : null}
+      {/* The one inbox: date | merchant and account | picker | amount | OK. On a phone the cells wrap into a compact row. */}
+      <Card bare data-testid="needs-you" className="scroll-mt-4">
+        <section id="needs-you" aria-labelledby="needs-you-title">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 md:px-6">
+            <h2 id="needs-you-title" className="flex items-center gap-2.5 text-title font-semibold text-foreground">
+              Needs you
+              {q.data ? <Chip tone="bad" data-testid="ny-count">{count}</Chip> : null}
             </h2>
-          </div>
-        </div>
-        {cold ? (
-          <div className="space-y-2 p-4" aria-busy="true" data-testid="ny-loading">
-            {[0, 1, 2].map((i) => <div key={i} className="skeleton h-12 w-full rounded-control" />)}
-          </div>
-        ) : !q.data ? (
-          <p className="px-4 py-4 text-body text-neutral-700" role="alert" data-testid="ny-failed">
-            Couldn't load what needs you.{" "}
-            <button type="button" className={btnLink} onClick={() => void q.refetch()}>Try again</button>
-          </p>
-        ) : items.length === 0 ? (
-          <div className="px-4 py-5" data-testid="ny-empty">
-            <p className="text-body font-medium text-foreground">All caught up through {shortDay(q.data.throughDate)}.</p>
-          </div>
-        ) : (
-          <>
-            <div aria-hidden className={cn(NY_GRID, "hidden border-b border-brand-line px-4 py-2 text-micro font-medium text-neutral-500 md:grid")}>
-              <span>Date</span>
-              <span>Description</span>
-              <span>Category</span>
-              <span>State</span>
-              <span className="text-right">Amount</span>
-              <span />
-            </div>
-            <ul ref={listRef} className="list-none divide-y divide-brand-line p-0" data-testid="ny-items">
-              {items.map((item, i) => {
-                const here = i === cursor;
-                return (
-                  <li
-                    key={item.id}
-                    ref={rowExitRef}
-                    aria-current={here ? "true" : undefined}
-                    onClick={() => {
-                      setAt(i);
-                      setOpened(item);
-                    }}
-                    className={cn(
-                      "press cursor-pointer border-l-2 px-4 py-3 hover:bg-brand-tint",
-                      here ? "border-l-brand-navy bg-brand-tint" : "border-l-transparent",
-                    )}
-                    data-testid="ny-item"
-                    data-kind={item.kind}
-                  >
-                    <div className={cn(NY_GRID, "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1.5")}>
-                      <span className="fig pt-px text-label text-neutral-600">{dayWords(item.date)}</span>
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          className="max-w-full text-left text-body font-medium text-foreground hover:text-brand-navy hover:underline md:truncate"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAt(i);
-                            setOpened(item);
-                          }}
-                          data-testid={`ny-open-${item.id}`}
-                        >
-                          {item.name}
-                        </button>
-                        <div className="text-micro text-neutral-600" data-testid={`ny-account-${item.id}`}>{accountOf(item)}</div>
-                        {rowWords(item) ? <p className="mt-1 text-label text-neutral-700" data-testid={`ny-think-${item.id}`}>{rowWords(item)}</p> : null}
-                      </div>
-                      {/* Category and state: one wrapping line under the words on a phone, their own columns on a desktop. */}
-                      <div className="col-span-2 col-start-2 row-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 md:contents">
-                        <span className="text-label text-neutral-700 md:pt-px" data-testid={`ny-cat-${item.id}`}>
-                          <span className="sr-only">Category: </span>
-                          {item.categoryName ?? "No category"}
-                        </span>
-                        <span className="flex flex-wrap items-start gap-1">
-                          <StatusBadge state={canOk(item) ? "suggested" : "unresolved"} title={canOk(item) ? "H2 has a suggested answer" : "Waits for your answer"}>
-                            {item.kind === "match" ? "Match" : "Category"}
-                          </StatusBadge>
-                          {item.pending ? <StatusBadge state="pending" /> : null}
-                        </span>
-                      </div>
-                      <span className="fig col-start-3 row-start-1 shrink-0 text-right text-body font-medium text-foreground md:col-start-auto md:row-start-auto" data-testid={`ny-amount-${item.id}`}>
-                        {formatDisplayAmount(Number(item.amount))}
-                      </span>
-                      <div className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto md:justify-self-end">{answerButtons(item, "row")}</div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {q.data.truncated && count > items.length ? (
-              <p className="border-t border-brand-line px-4 py-2 text-micro text-neutral-600" data-testid="ny-more">
-                First <span className="fig">{items.length}</span> of <span className="fig">{count}</span>.
-              </p>
+            {sure.length > 0 ? (
+              <button type="button" className={cn(btnSm, "px-3.5 py-2 text-label")} onClick={() => void okSure()} disabled={busy} data-testid="ny-ok-sure">
+                OK the {sure.length} sure
+              </button>
             ) : null}
-          </>
-        )}
-      </section>
-
-      {autoDone && autoN > 0 ? (
-        <div className="text-label text-neutral-600" data-testid="ny-autodone">
-          <span>
-            H2 sorted <span className="fig">{autoN}</span> {autoN === 1 ? "row" : "rows"} for you since {shortDay(autoDone.since)}
-          </span>
-          {" · "}
-          <button type="button" className={btnLink} aria-expanded={seeDone} onClick={() => setSeeDone((v) => !v)} data-testid="ny-see-them">
-            {seeDone ? "Hide them" : "See them"}
-          </button>
-          {seeDone ? (
-            <div className="mt-2" data-testid="ny-autodone-list">
-              <AutoDoneList />
+          </div>
+          {cold ? (
+            <div className="space-y-2 p-5" aria-busy="true" data-testid="ny-loading">
+              {[0, 1, 2].map((i) => <div key={i} className="skeleton h-12 w-full rounded-control" />)}
+            </div>
+          ) : !q.data ? (
+            <p className="px-5 py-4 text-body text-neutral-700" role="alert" data-testid="ny-failed">
+              Couldn't load what needs you.{" "}
+              <button type="button" className={btnLink} onClick={() => void q.refetch()}>Try again</button>
+            </p>
+          ) : items.length === 0 ? (
+            <div className="px-5 py-5 md:px-6" data-testid="ny-empty">
+              <p className="text-body font-medium text-foreground">All caught up through {shortDay(q.data.throughDate)}.</p>
+            </div>
+          ) : (
+            <>
+              <ul ref={listRef} className="list-none p-0" data-testid="ny-items">
+                {items.map((item, i) => {
+                  const here = i === cursor;
+                  const amount = Number(item.amount);
+                  return (
+                    <li
+                      key={item.id}
+                      ref={rowExitRef}
+                      aria-current={here ? "true" : undefined}
+                      onClick={() => setAt(i)}
+                      className={cn("border-t border-brand-line px-5 py-3 md:px-6", here && "bg-brand-tint")}
+                      data-testid="ny-item"
+                      data-kind={item.kind}
+                    >
+                      <div className={NY_GRID}>
+                        <span className="fig pt-px text-label text-secondary-ink">{dayWords(item.date)}</span>
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            className="max-w-full truncate text-left text-body font-semibold text-foreground hover:underline"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setAt(i);
+                              setOpened(item);
+                            }}
+                            data-testid={`ny-open-${item.id}`}
+                          >
+                            {item.name}
+                          </button>
+                          <span className="ml-1.5 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
+                            {accountOf(item)}{item.pending ? " · pending" : ""}
+                          </span>
+                        </div>
+                        <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>
+                        <span
+                          className={cn("fig col-start-3 row-start-1 text-right text-body font-semibold md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
+                          data-testid={`ny-amount-${item.id}`}
+                        >
+                          {amount > 0 ? "+" : amount < 0 ? "−" : ""}{cents(Math.abs(amount))}
+                        </span>
+                        <div className="col-start-3 row-start-2 justify-self-end md:col-start-auto md:row-start-auto">{okButton(item, "row")}</div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {q.data.truncated && count > items.length ? (
+                <p className="border-t border-brand-line px-5 py-2 text-micro text-secondary-ink" data-testid="ny-more">
+                  First <span className="fig">{items.length}</span> of <span className="fig">{count}</span>.
+                </p>
+              ) : null}
+            </>
+          )}
+          {autoDone && autoN > 0 ? (
+            <div className="border-t border-brand-line px-5 py-2.5 text-micro text-secondary-ink md:px-6" data-testid="ny-autodone">
+              <button type="button" className={btnLink} aria-expanded={seeDone} onClick={() => setSeeDone((v) => !v)} data-testid="ny-see-them">
+                Sorted <span className="fig">{autoN}</span>
+              </button>
+              {seeDone ? (
+                <div className="mt-2" data-testid="ny-autodone-list">
+                  <AutoDoneList />
+                </div>
+              ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
+          <ProposedFixes compact />
+        </section>
+      </Card>
 
       <TxDrawer row={drawerRow} onOpenChange={(o) => !o && setOpened(null)} hrefOfTx={hrefOfTx}>
         {opened ? (
@@ -529,7 +622,7 @@ export function NeedsYou({
             {drawerWords(opened).map((w, i) => (
               <p key={i} className={i === 0 ? "text-label text-neutral-700" : "text-micro text-neutral-600"} data-testid="ny-drawer-words">{w}</p>
             ))}
-            {answerButtons(opened, "drawer")}
+            {answerButtons(opened)}
           </div>
         ) : null}
       </TxDrawer>

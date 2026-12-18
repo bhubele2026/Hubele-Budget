@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil, Loader2 } from "lucide-react";
 import {
   usePutMerchantAlias,
@@ -35,12 +35,15 @@ export function MerchantRenamePopover({
   tx,
   onSplit,
   triggerLabel,
+  triggerNode,
 }: {
   tx: MerchantRenamePopoverTx;
   /** (F4) When given, the popover also offers "Split by category…" for the row. */
   onSplit?: () => void;
   /** (P1) A text trigger ("Rename merchant…") in place of the pencil: a row's details, where words fit. */
   triggerLabel?: string;
+  /** (Stage 3) The caller's own trigger (the merchant's name in the Register). */
+  triggerNode?: ReactNode;
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -124,7 +127,9 @@ export function MerchantRenamePopover({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
-        {triggerLabel ? (
+        {triggerNode ? (
+          triggerNode
+        ) : triggerLabel ? (
           <button
             type="button"
             className="press inline-flex min-h-8 items-center rounded-control px-2 text-label font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-platinum-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"

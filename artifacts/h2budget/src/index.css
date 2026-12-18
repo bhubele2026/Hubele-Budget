@@ -281,6 +281,8 @@
   --color-tick: #1d2330;
   /* Stage 5: the "how much of the month is gone" bar (a quiet blue-grey; orange stays "over"). */
   --color-month-fill: #8792ad;
+  /* (Stage 3) The "still to come" stretch of a segmented bar (Reconcile's planned bar). */
+  --color-track-fill: #b8bfcb;
   /* The lit tab's underline (orange is the one accent here). */
   --color-tab-line: #f68d2e;
   /* Shell geometry: the white bar 54 px, the tab row 40 px. */
@@ -1378,6 +1380,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     --color-track: #2a2d33;
     --color-tick: #f3f4f6;
     --color-month-fill: #6b7690;
+    --color-track-fill: #4b525e;
     --color-tab-line: #f68d2e;
     --shadow-2xs: 0 1px 1px rgb(0 0 0 / 0.3);
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);

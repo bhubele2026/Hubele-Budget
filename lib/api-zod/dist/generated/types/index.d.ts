@@ -243,6 +243,8 @@ export * from "./bankingReviewPlanFate";
 export * from "./bankingReviewPlanKind";
 export * from "./bankingReviewPlanned";
 export * from "./bankingReviewPlannedHook";
+export * from "./bankingReviewPlannedMonth";
+export * from "./bankingReviewPlannedMonthLateItemsItem";
 export * from "./bankingReviewPlanOutcome";
 export * from "./bankingReviewReason";
 export * from "./bankingReviewReconciliation";

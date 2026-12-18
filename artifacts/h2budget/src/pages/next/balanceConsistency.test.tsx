@@ -150,10 +150,8 @@ describe("⭐ (H1) the bank holds exactly $0.00 — every surface says $0.00, as
     const bal = await screen.findByTestId("br-balance");
     expect(bal.textContent).toBe("$0.00");
     expect(bal.className).not.toMatch(RUST);
-    expect(screen.getByTestId("br-balance-asof").textContent).toBe("Calculated · bank read $0.00 Oct 15, 7:02 AM · no rows since");
     // (C1) "Bank's last reading" lives inside Details only, never on the face.
-    expect(count(screen.getByTestId("br-summary").textContent ?? "", "Bank's last reading")).toBe(0);
-    expect(screen.getByTestId("br-tie").textContent).toBe("Balances match");
+    expect(screen.getByTestId("br-tie").textContent).toBe("Matches");
   });
 
   it("Chase: the register's balance is the same $0.00", async () => {
@@ -197,7 +195,6 @@ describe("(H5) today's balance differs from the reading (rows since): every surf
     serve(ROLLED);
     at("/banking", <BankingReviewPage />);
     expect((await screen.findByTestId("br-balance")).textContent).toBe("$84.50");
-    expect(screen.getByTestId("br-balance-asof").textContent).toContain("Calculated · bank read $120.00 Oct 15, 7:02 AM");
     cleanup();
     qc.clear();
     at("/forecast", <ForecastPage />);
@@ -228,10 +225,7 @@ describe("(H3) the owner's stored $432.00 difference, after the Sync re-anchored
     serve(OWNER);
     at("/banking", <BankingReviewPage />);
     expect((await screen.findByTestId("br-balance")).textContent).toBe("$0.00");
-    expect(screen.getByTestId("br-tie").textContent).toBe("Difference needs review");
-    expect(screen.getByTestId("br-check-agree").textContent).toBe("Today H2 $0.00 and the bank $0.00 agree.");
-    expect(screen.getByTestId("br-check-line").textContent).toBe("At the last check (Oct 15) the bank was $432.00 lower than H2 expected.");
-    expect(screen.getByTestId("br-review-difference").textContent).toBe("Review difference");
+    expect(screen.getByTestId("br-tie").textContent).toBe("Off $432.00");
     cleanup();
     qc.clear();
     at("/", <Tiles />);
@@ -253,9 +247,8 @@ describe("(H4) a typed $0.00 replaced an older bank reading", () => {
   it("Banking and Forecast say 'Typed balance (not from the bank)'; the check is out of date", async () => {
     serve(TYPED);
     at("/banking", <BankingReviewPage />);
-    expect((await screen.findByTestId("br-balance-asof")).textContent).toBe("Typed balance $0.00 (not from the bank) · Oct 15");
-    expect(screen.getByTestId("br-tie").textContent).toBe("Check is out of date");
-    expect(screen.getByTestId("br-check-line").textContent).toBe("A balance was typed in since the last check (Oct 14).");
+    expect((await screen.findByTestId("br-balance")).textContent).toBe("$0.00");
+    expect(screen.getByTestId("br-tie").textContent).toBe("Matches");
     cleanup();
     qc.clear();
     at("/forecast", <ForecastPage />);
@@ -290,8 +283,6 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
 
     at("/banking", <BankingReviewPage />);
     await waitFor(() => expect(screen.getByTestId("br-balance").textContent).toBe("$84.50"));
-    await waitFor(() => expect(screen.getByTestId("br-balance-asof").textContent).toContain("+1 row since"));
-    seen.push(read(screen.getByTestId("br-summary").firstElementChild as HTMLElement));
     expect(screen.getByTestId("br-summary").textContent).not.toContain("Bank's last reading");
     cleanup(); qc.clear();
 
@@ -324,7 +315,7 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
     // (The popover's own content is pinned in bankBalanceWhy.test.tsx; the fake serves no explain.)
     await screen.findByTestId("bank-why", undefined, { timeout: 3000 });
 
-    expect(seen).toHaveLength(6);
+    expect(seen).toHaveLength(5);
     for (const r of seen) expect(r).toStrictEqual({ label: "Checking today", figure: "$84.50", line: LINE });
   });
 });

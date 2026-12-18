@@ -19,6 +19,7 @@ import type { BankingReviewPage } from "./bankingReviewPage";
 import type { BankingReviewPeriod } from "./bankingReviewPeriod";
 import type { BankingReviewPlanComparison } from "./bankingReviewPlanComparison";
 import type { BankingReviewPlanned } from "./bankingReviewPlanned";
+import type { BankingReviewPlannedMonth } from "./bankingReviewPlannedMonth";
 import type { BankingReviewReconciliation } from "./bankingReviewReconciliation";
 import type { DataAsOf } from "./dataAsOf";
 /**
@@ -35,6 +36,8 @@ export interface BankingReview {
     planComparison: BankingReviewPlanComparison;
     /** Plan occurrences due in the period (forecast account only), by due date */
     planned: BankingReviewPlanned[];
+    /** (Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of `period.to`; null when plans are not compared for this account */
+    plannedMonth?: BankingReviewPlannedMonth | null;
     notInPlan: BankingReviewNotInPlan;
     asPlanned: BankingReviewAsPlanned;
     reconciliation: BankingReviewReconciliation;

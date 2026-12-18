@@ -122,53 +122,54 @@ describe("Needs you — the list", () => {
   it("opens on the count and one row per item: date, name, account ••mask, pending, amount, what H2 thinks", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    expect(screen.getByTestId("ny-count").textContent).toBe(" (4)");
+    expect(screen.getByTestId("ny-count").textContent).toBe("4");
     expect(screen.getByRole("heading", { name: /Needs you/ })).toBeTruthy();
-    // (Fewer words) What Match and Category mean is one hover away: the "?" beside the title.
-    expect(within(screen.getByTestId("ny-hint")).getByRole("note").getAttribute("aria-label")).toBe(NEEDS_YOU_HINT);
+    // The keys are written once, in the title attribute of the count chip row (no extra words on screen).
+    expect(NEEDS_YOU_HINT).toContain("j / k");
     const first = rows()[0]!;
     expect(first.textContent).toContain("Nov 3");
     expect(first.textContent).toContain("Pine Mutual Auto");
-    expect(screen.getByTestId("ny-account-n1").textContent).toBe("Cedar Hollow Bank Checking ••1234");
-    expect(screen.getByTestId("ny-amount-n1").textContent).toBe("-$112.00");
-    expect(screen.getByTestId("ny-think-n1").textContent).toBe("Looks like the Car insurance payment, planned $112.00 on Nov 3");
-    expect(screen.getByTestId("ny-think-n2").textContent).toBe("Looks like Groceries");
-    // (Fewer words) No suggestion: no line — the state badge says it waits; the reason is in the drawer.
-    expect(screen.queryByTestId("ny-think-n3")).toBeNull();
-    expect(within(rows()[2]!).getByText("Pending")).toBeTruthy();
-    expect(within(rows()[0]!).queryByText("Pending")).toBeNull();
+    expect(screen.getByTestId("ny-account-n1").textContent).toContain("Cedar Hollow Bank Checking");
+    expect(screen.getByTestId("ny-amount-n1").textContent).toBe("−$112.00");
+    // The row's picker holds H2's best guess: a planned item or a category; none picked says "Pick a ...".
+    expect((screen.getByTestId("ny-pick-n1") as HTMLSelectElement).value).toBe("sug");
+    expect((screen.getByTestId("ny-pick-n2") as HTMLSelectElement).value).toBe("cat-g");
+    expect((screen.getByTestId("ny-pick-n3") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByTestId("ny-account-n3").textContent).toContain("pending");
+    expect(screen.getByTestId("ny-account-n1").textContent).not.toContain("pending");
     // Only the one bounded read: the list, no transactions until a row is opened.
     expect(calls.filter((c) => c.path === "/api/transactions").length).toBe(0);
   });
 
-  it("each row says its category today when the server sends it ('No category' for none)", async () => {
+  it("a category row's picker lists the categories; no category yet reads 'Pick a category'", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    expect(screen.getByTestId("ny-cat-n2").textContent).toBe("Category: No category");
-    expect(screen.getByTestId("ny-cat-n4").textContent).toBe("Category: Dining out");
-    expect(screen.getByTestId("ny-cat-n1").textContent).toBe("Category: Insurance");
+    const pick = screen.getByTestId("ny-pick-n2") as HTMLSelectElement;
+    expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(["Pick a category", "Groceries", "Fuel"]);
+    // Only a confident suggestion is 'sure' (a green dot); a low guess is plain; only "no guess" is outlined.
+    expect(screen.queryByTestId("ny-sure-n4")).toBeNull();
+    expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBeNull();
+    expect(screen.getByTestId("ny-pick-n3").getAttribute("data-unsure")).toBe("");
   });
 
   it("a truncated list says how many it shows of how many wait; the count is the server's", async () => {
     needsYou = { ...body(), count: 30, truncated: true };
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    expect(screen.getByTestId("ny-count").textContent).toBe(" (30)");
+    expect(screen.getByTestId("ny-count").textContent).toBe("30");
     expect(screen.getByTestId("ny-more").textContent).toContain("First 4 of 30.");
     fireEvent.click(screen.getByTestId("ny-ok-n1"));
-    expect(screen.getByTestId("ny-count").textContent).toBe(" (29)");
+    expect(screen.getByTestId("ny-count").textContent).toBe("29");
     expect(screen.getByTestId("ny-more").textContent).toContain("First 3 of 29.");
   });
 
-  it("OK is off with no suggestion, and then Change is the primary button", async () => {
+  it("OK is off with no suggestion until a pick is made", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    const ok = screen.getByTestId("ny-ok-n3") as HTMLButtonElement;
-    const change = screen.getByTestId("ny-change-n3");
-    expect(ok.disabled).toBe(true);
-    expect(change.className).toBe((screen.getByTestId("ny-ok-n1") as HTMLElement).className);
+    expect((screen.getByTestId("ny-ok-n3") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("ny-ok-n1") as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByTestId("ny-change-n1").className).not.toBe(screen.getByTestId("ny-ok-n1").className);
+    fireEvent.change(screen.getByTestId("ny-pick-n3"), { target: { value: "plan:ri-gym|2026-11-05" } });
+    expect((screen.getByTestId("ny-ok-n3") as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("empty: 'All caught up through {Mon D}', one line", async () => {
@@ -177,14 +178,14 @@ describe("Needs you — the list", () => {
     await waitFor(() => expect(screen.getByTestId("ny-empty")).toBeTruthy());
     expect(screen.getByTestId("ny-empty").textContent).toContain("All caught up through Nov 10.");
     expect(screen.getByTestId("ny-empty").textContent).not.toContain("New bank rows");
-    expect(screen.getByTestId("ny-count").textContent).toBe(" (0)");
+    expect(screen.getByTestId("ny-count").textContent).toBe("0");
     expect(screen.queryByTestId("ny-hint")).toBeNull();
   });
 
   it("what H2 sorted on its own: one line, and 'See them' opens what it handled", async () => {
     mount();
     await waitFor(() => expect(screen.getByTestId("ny-autodone")).toBeTruthy());
-    expect(screen.getByTestId("ny-autodone").textContent).toContain("H2 sorted 7 rows for you since Nov 3");
+    expect(screen.getByTestId("ny-autodone").textContent).toContain("Sorted 7");
     // Read only once opened.
     expect(calls.some((c) => c.path === "/api/banking/auto-done")).toBe(false);
     fireEvent.click(screen.getByTestId("ny-see-them"));
@@ -215,7 +216,7 @@ describe("Needs you — OK writes the right answer per kind", () => {
     expect(screen.queryByTestId("ny-ok-n1")).toBeNull();
     await waitFor(() => expect(writes("POST", /^\/api\/forecast\/resolutions$/).length).toBe(1));
     expect(writes("POST", /^\/api\/forecast\/resolutions$/)[0]!.body).toEqual({ status: "matched", recurringItemId: "ri-car", occurrenceDate: "2026-11-03", matchedTxnId: "tx-1" });
-    await waitFor(() => expect(h.toasts.some((t) => t.title === "Matched to the Car insurance payment, planned $112.00 on Nov 3")).toBe(true));
+    await waitFor(() => expect(h.toasts.some((t) => /^Matched to .*Car insurance/.test(t.title))).toBe(true));
     const t = h.toasts.find((x) => x.actions)!;
     expect(t.actions![0]!.label).toBe("Undo");
     await act(async () => t.actions![0]!.onClick());
@@ -252,11 +253,31 @@ describe("Needs you — OK writes the right answer per kind", () => {
   });
 });
 
+describe("Needs you — OK the N sure", () => {
+  it("applies the existing OK to exactly the confident rows, one toast at the end", async () => {
+    needsYou = body([
+      { ...ITEMS[0]!, suggestion: { ...ITEMS[0]!.suggestion!, confidence: "high" } },
+      { ...ITEMS[1]!, suggestion: { ...ITEMS[1]!.suggestion!, confidence: "high" } },
+      ITEMS[3]!,
+    ] as never);
+    mount();
+    await waitFor(() => expect(rows().length).toBe(3));
+    const btn = screen.getByTestId("ny-ok-sure");
+    expect(btn.textContent).toContain("2");
+    fireEvent.click(btn);
+    await waitFor(() => expect(rows().length).toBe(1));
+    await waitFor(() => expect(writes("POST", /^\/api\/forecast\/resolutions$/).length).toBe(1));
+    expect(writes("POST", /^\/api\/categorization\/review\/rv-2\/accept$/).length).toBe(1);
+    expect(writes("PATCH", /^\/api\/transactions\/tx-4$/).length).toBe(0);
+  });
+});
+
 describe("Needs you — Change opens the right picker", () => {
   it("a match: the planned items still open (not the paid one, not money in), or 'Not a planned payment', or Add as a bill", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    fireEvent.click(screen.getByTestId("ny-change-n3"));
+    fireEvent.click(screen.getByTestId("ny-open-n3"));
+    fireEvent.click(await screen.findByTestId("ny-change-n3-drawer"));
     const dlg = await screen.findByTestId("ny-match-picker");
     const options = within(dlg).getAllByTestId("ny-plan-option").map((o) => o.textContent);
     expect(options.length).toBe(2);
@@ -271,7 +292,8 @@ describe("Needs you — Change opens the right picker", () => {
   it("a match marked 'Not a planned payment' writes ignored_unforecasted for the row", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    fireEvent.click(screen.getByTestId("ny-change-n1"));
+    fireEvent.click(screen.getByTestId("ny-open-n1"));
+    fireEvent.click(await screen.findByTestId("ny-change-n1-drawer"));
     fireEvent.click(within(await screen.findByTestId("ny-match-picker")).getByTestId("ny-unplanned"));
     await waitFor(() => expect(writes("POST", /^\/api\/forecast\/resolutions$/).length).toBe(1));
     expect(writes("POST", /^\/api\/forecast\/resolutions$/)[0]!.body).toEqual({ status: "ignored_unforecasted", matchedTxnId: "tx-1" });
@@ -281,7 +303,8 @@ describe("Needs you — Change opens the right picker", () => {
   it("a category: the category picker, and a pick corrects the review item", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    fireEvent.click(screen.getByTestId("ny-change-n2"));
+    fireEvent.click(screen.getByTestId("ny-open-n2"));
+    fireEvent.click(await screen.findByTestId("ny-change-n2-drawer"));
     const picker = await screen.findByTestId("category-picker");
     expect(screen.queryByTestId("ny-match-picker")).toBeNull();
     fireEvent.click(await within(picker).findByText("Fuel"));
@@ -311,7 +334,7 @@ describe("Needs you — keys and the drawer", () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
     const before = window.location.href;
-    fireEvent.click(rows()[1]!);
+    fireEvent.click(screen.getByTestId("ny-open-n2"));
     const drawer = await screen.findByTestId("tx-drawer");
     expect(window.location.href).toBe(before);
     expect(within(drawer).getByTestId("tx-drawer-name").textContent).toBe("Corner Market");
@@ -332,7 +355,7 @@ describe("Needs you — words", () => {
   it("a reason that already says 'Looks like …' is not said twice in the drawer", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    fireEvent.click(rows()[0]!);
+    fireEvent.click(screen.getByTestId("ny-open-n1"));
     const drawer = await screen.findByTestId("tx-drawer");
     const words = within(drawer).getAllByTestId("ny-drawer-words").map((p) => p.textContent);
     expect(words).toEqual(["Looks like the Car insurance payment, planned $112.00 on Nov 3. Confirm the match or pick another."]);
