@@ -44,7 +44,7 @@
 // ⚠️ READ-ONLY. No write, no Plaid call: it sits on the spine's path.
 
 import { and, eq, inArray } from "drizzle-orm";
-import { db, planAdjustmentsTable, recurringItemsTable, type AllowancePlan } from "@workspace/db";
+import { db, recurringItemsTable } from "@workspace/db";
 import {
   addDaysISO,
   spendRowOf,
@@ -144,7 +144,6 @@ export interface MoneyPositionRead {
   /** (S3) The money context the week was classified with (category names, the week's overrides). */
   money: MoneyContext;
   /** (S3) The household's allowance plan rows this read capped the week with. */
-  allowancePlans: AllowancePlan[];
   /**
    * (Q1) The bills this ledger only SUGGESTS for rows (`billSuggestionsOf`, a
    * dry run's overlay applied): the evidence rule read them for the week's
@@ -246,7 +245,6 @@ export async function loadPositionInputs(
     nextWeek: { start: nextStart, capCents: null, adjustment: null },
     weekMovement,
     money,
-    allowancePlans: [],
     billSuggestions,
   };
 }

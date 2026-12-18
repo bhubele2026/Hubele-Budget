@@ -240,7 +240,6 @@ export {
   type RefundNets,
 } from "./householdMoney";
 // (Q1) The words for the week's figures (also the `./glossary` subpath).
-export { WEEK_FIGURE_WORDS, type WeekFigure } from "./glossary";
 // (F2) The evidence rule: is an unfiled outflow a purchase, a payment, or unresolved?
 export {
   PFC_PRIMARIES,
@@ -289,16 +288,6 @@ export {
   type PositionWeekRow,
   type WithinPlan,
 } from "./availableToSpend";
-export {
-  EVERYDAY_FUNDING_ITEM_NAMES,
-  MONTHLY_FACTORS,
-  deriveWeeklyLimit,
-  isEverydayFundingItem,
-  monthlyCentsOf,
-  type WeeklyLimitDerivation,
-  type WeeklyLimitInputs,
-  type WeeklyLimitSuggestion,
-} from "./weeklyLimit";
 
 export type SimDebt = {
   id: string;

@@ -1290,7 +1290,6 @@ export default function AmexPage({
   // on the landing path, which has no room for these keys.
   const invalidateSummary = () => {
     void qc.invalidateQueries({ queryKey: ["/api/amex/summary"] });
-    void qc.invalidateQueries({ queryKey: ["/api/money/period-breakdown"] });
   };
   const invalidateTxns = () => {
     invalidateSummary();
