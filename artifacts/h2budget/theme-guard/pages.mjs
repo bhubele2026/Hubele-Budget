@@ -23,6 +23,8 @@ export const PAGES = [
   { id: "review-categories", path: "/review/categories", ready: ['[data-testid="review-item"]'] },
   { id: "transactions", path: "/transactions", ready: ['[data-testid^="row-tx-"]', '[data-testid="card-balance-trend"] .recharts-surface'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
+  // Stage 8: Rules (the counts, the learned names and the ranked categories).
+  { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
   { id: "ask", path: "/ask", ready: ['[data-testid="ask"] [data-testid="suggestions"]'] },
 ];
 /** The fixture's "today", 10:00 in the household's zone. */

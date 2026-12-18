@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // Task #235 — sibling to mappingRulesRestoreNoPrompt.test.tsx. The
 // restore branch test locks in that Undo does NOT surface the
@@ -223,6 +224,7 @@ vi.mock("@workspace/api-client-react", async () => {
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories(rulesState);
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },

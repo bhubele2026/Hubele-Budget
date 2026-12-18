@@ -208,7 +208,7 @@ export function WorkbookImport() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-2 p-4">
+      <div className="flex flex-wrap items-center gap-2 px-5 py-4 md:px-6">
         <span className={`${btnSecondary} relative inline-flex cursor-pointer items-center`}>
           <UploadCloud className="mr-1.5 inline h-4 w-4 align-[-3px]" aria-hidden />
           {stage.kind === "reading" ? "Reading…" : stage.kind === "importing" ? "Importing…" : "Upload .xlsx"}
@@ -230,7 +230,7 @@ export function WorkbookImport() {
 
       <div aria-live="polite">
         {(stage.kind === "preview" || stage.kind === "importing") && (
-          <section className="mx-4 mb-4 rounded-control px-3 py-3 ring-1 ring-brand-line" data-testid="import-preview" aria-labelledby="import-question">
+          <section className="mx-5 mb-4 md:mx-6 rounded-control px-3 py-3 ring-1 ring-brand-line" data-testid="import-preview" aria-labelledby="import-question">
             {stage.kind === "preview" && stage.notice && (
               <p className="mb-2 text-micro font-semibold text-bad-ink" data-testid="import-preview-notice">{stage.notice}</p>
             )}
@@ -276,7 +276,7 @@ export function WorkbookImport() {
         )}
 
         {stage.kind === "invalid" && (
-          <section className="mx-4 mb-4 rounded-control bg-bad-bg px-3 py-3 ring-1 ring-bad/15" data-testid="import-errors">
+          <section className="mx-5 mb-4 md:mx-6 rounded-control bg-bad-bg px-3 py-3 ring-1 ring-bad/15" data-testid="import-errors">
             <p className="text-body font-semibold text-bad-ink">{INVALID_TITLE}</p>
             <ul className="mt-1 list-disc pl-5 text-label text-neutral-700">
               {stage.problems.map((p, i) => (
@@ -288,17 +288,17 @@ export function WorkbookImport() {
         )}
 
         {stage.kind === "failed" && (
-          <p className="mx-4 mb-4 text-label text-bad-ink" data-testid="import-failed">{stage.message}</p>
+          <p className="mx-5 mb-4 md:mx-6 text-label text-bad-ink" data-testid="import-failed">{stage.message}</p>
         )}
         {stage.kind === "done" && (
-          <p className="mx-4 mb-4 text-label font-medium text-foreground" data-testid="import-result">{stage.line}</p>
+          <p className="mx-5 mb-4 md:mx-6 text-label font-medium text-foreground" data-testid="import-result">{stage.line}</p>
         )}
         {restoredMsg && (
-          <p className="mx-4 mb-4 text-label font-medium text-foreground" data-testid="restore-result">{restoredMsg}</p>
+          <p className="mx-5 mb-4 md:mx-6 text-label font-medium text-foreground" data-testid="restore-result">{restoredMsg}</p>
         )}
       </div>
 
-      <div className="border-t border-brand-line px-4 py-3" data-testid="import-history">
+      <div className="border-t border-brand-line px-5 py-3 md:px-6" data-testid="import-history">
         <h3 className={fieldLabel}>History</h3>
         {history.isLoading ? (
           <p className="mt-2 text-label text-neutral-600">Loading…</p>
