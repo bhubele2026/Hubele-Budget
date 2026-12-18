@@ -461,7 +461,7 @@ export function ChoiceChips<T extends string>(props: {
             type="button"
             aria-pressed={on}
             onClick={() => props.onChange(o.value)}
-            className={`press rounded-full px-3 py-1 text-micro font-medium ${
+            className={`press whitespace-nowrap rounded-full px-3 py-1 text-micro font-medium ${
               hero
                 ? on
                   ? "bg-hero-ink text-hero-on-ink"
