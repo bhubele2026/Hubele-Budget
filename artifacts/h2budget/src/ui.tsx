@@ -28,9 +28,9 @@ export const cardHead =
 
 /** Navy is the primary action (owner, 2026-11-12) — never orange. */
 export const btn =
-  "press rounded-full bg-brand-navy px-3.5 py-1.5 text-body font-medium text-white hover:bg-brand-navy2 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-btn-primary px-3.5 py-1.5 text-body font-medium text-white hover:bg-btn-primary-hover disabled:pointer-events-none disabled:opacity-55";
 export const btnSm =
-  "press rounded-full bg-brand-navy px-2.5 py-1 text-micro font-medium text-white hover:bg-brand-navy2 disabled:pointer-events-none disabled:opacity-55";
+  "press rounded-full bg-btn-primary px-2.5 py-1 text-micro font-medium text-white hover:bg-btn-primary-hover disabled:pointer-events-none disabled:opacity-55";
 export const btnSecondary =
   "press rounded-full bg-white px-3.5 py-1.5 text-body font-medium text-neutral-800 ring-1 ring-input hover:bg-neutral-50 disabled:pointer-events-none disabled:opacity-55";
 /** The small button on the navy hero tile: white, with navy ink (a navy button would vanish into it). */
@@ -175,14 +175,14 @@ export function Stat(props: {
   // is rendered as given — never re-format someone else's string.
   const shown = typeof props.value === "number" ? Math.round(props.value) : props.value;
   const clickable = props.onClick
-    ? "surface-lift cursor-pointer text-left hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+    ? "cursor-pointer rounded-control text-left transition-colors duration-[var(--dur-in)] hover:bg-chrome-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
     : "";
   const Tag = props.onClick ? "button" : "div";
   return (
     <Tag
       {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
       data-testid={props["data-testid"]}
-      className={`surface min-w-[132px] rounded-card px-4 py-3 ring-1 ring-brand-line ${clickable}`}
+      className={`min-w-[132px] border-l border-brand-line px-4 py-2 first:border-l-0 first:pl-0 ${clickable}`}
       style={
         props.index != null
           ? { animationDelay: `calc(${Math.min(props.index, 12)} * var(--stagger))` }

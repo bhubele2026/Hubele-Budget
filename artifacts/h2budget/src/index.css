@@ -312,6 +312,10 @@
   --color-track-fill: #b8bfcb;
   /* The lit tab's underline (orange is the one accent here). */
   --color-tab-line: #f68d2e;
+  /* ⭐ Stage 2: the primary button's fill. Light = the brand navy; dark = a lighter navy that holds 3:1 on the card and
+     5:1 under its white label (the brand navy itself vanishes on near-black). A native checkbox's checked fill. */
+  --color-btn-primary: #19315b;
+  --color-btn-primary-hover: #22406e;
   /* ⭐ Stage 2 (shell): the lit button's pill, a lit top edge and a soft two-stop shadow; the strip's edge fade on a phone. */
   --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(17 24 39 / 0.14), 0 6px 14px -6px rgb(25 49 91 / 0.5);
   /* Shell geometry: the white bar 54 px, the tab row 40 px. */
@@ -1421,7 +1425,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
-    .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select,
+    .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select, input[type="checkbox"],
     .bar-sweep, .bar-morph, .row-morph, .list-morph, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
@@ -1584,6 +1588,8 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     --color-month-fill: #6b7690;
     --color-track-fill: #4b525e;
     --color-tab-line: #f68d2e;
+    --color-btn-primary: #3a64ad;
+    --color-btn-primary-hover: #4673bd;
     --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.6);
     --shadow-2xs: 0 1px 1px rgb(0 0 0 / 0.3);
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -1739,6 +1745,39 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     html[data-theme="dark"] :where(input[type="checkbox"], input[type="radio"], input[type="range"]) {
       accent-color: var(--color-brand-fill);
     }
+  }
+}
+
+/* ⭐ Stage 2: THE NATIVE CHECKBOX (tables, lists) takes the soft shared look: a 16 px rounded box on a hairline ring, the
+   primary fill and a white tick when checked, an eased answer. Base layer, so any utility on the box still wins. */
+@layer base {
+  @media screen {
+    :where(input[type="checkbox"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 1rem;
+      height: 1rem;
+      flex: none;
+      margin: 0;
+      vertical-align: middle;
+      border-radius: 5px;
+      background-color: var(--background-color-white);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 12px;
+      box-shadow: 0 0 0 1px hsl(var(--input));
+      cursor: pointer;
+      transition: background-color var(--dur-in) var(--ease-out), box-shadow var(--dur-in) var(--ease-out);
+    }
+    :where(input[type="checkbox"]):hover { box-shadow: 0 0 0 1px var(--color-secondary-ink); }
+    :where(input[type="checkbox"]):checked {
+      background-color: var(--color-btn-primary);
+      box-shadow: 0 0 0 1px var(--color-btn-primary);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.5l2.2 2.2 4.8-5'/%3E%3C/svg%3E");
+    }
+    :where(input[type="checkbox"]):focus-visible { outline: 2px solid var(--color-brand-navy); outline-offset: 2px; }
+    html[data-theme="dark"] :where(input[type="checkbox"]):focus-visible { outline-color: var(--color-brand-fill); }
+    :where(input[type="checkbox"]):disabled { opacity: 0.55; cursor: not-allowed; }
   }
 }
 

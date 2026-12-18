@@ -14,7 +14,7 @@ import type { AvalancheWeekPayControls } from "@/hooks/useAvalancheWeekPay";
  * matte; at least 36 px tall so a thumb finds it.
  */
 export const WEEK_PAY_CTA =
-  "press inline-flex min-h-9 items-center justify-center rounded-control bg-brand-navy px-4 py-1.5 text-body font-medium text-white hover:bg-brand-navy2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55";
+  "press inline-flex min-h-9 items-center justify-center rounded-full bg-btn-primary px-4 py-1.5 text-body font-medium text-white hover:bg-btn-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55";
 
 export function WeekPayButton({ controls, date, className }: { controls: AvalancheWeekPayControls; date: string; className?: string }) {
   return (
