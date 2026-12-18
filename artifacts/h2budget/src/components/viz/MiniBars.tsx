@@ -69,7 +69,7 @@ export function MiniBars({
         const isActive = activeIndex === i;
         const bar = (
           <div
-            className="rounded-full transition-[height] duration-700 ease-out"
+            className="rounded-full transition-[height] duration-[var(--dur-grand)] ease-[var(--ease-out)]"
             style={{
               height: grown ? h : 0,
               background: color,

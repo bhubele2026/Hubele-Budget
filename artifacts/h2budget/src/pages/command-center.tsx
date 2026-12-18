@@ -314,7 +314,7 @@ function PlannedCard({ d }: { d: BankingReview }) {
                 {shown.map((l) => (
                   <tr key={l.key} data-testid="br-late-row">
                     <td className={cn(td, "px-0 text-body font-medium text-foreground")}>{l.label}</td>
-                    <td className={cn(td, "text-secondary-ink")}>{dayWords(l.dueDate)}</td>
+                    <td className={cn(td, "whitespace-nowrap text-secondary-ink")}>{dayWords(l.dueDate)}</td>
                     <td className={cn(td, "fig text-right font-medium", l.planned != null && Number(l.planned) > 0 ? "text-chip-good-ink" : "text-foreground")}>
                       {l.planned == null ? "—" : `${Number(l.planned) > 0 ? "+" : "−"}${cents(Math.abs(Number(l.planned)))}`}
                     </td>

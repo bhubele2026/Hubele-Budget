@@ -640,7 +640,7 @@
     --dur-roll: 0ms;
     --stagger: 0ms;
   }
-  html[data-motion="lite"] :is(.bar-sweep, .bar-morph) { transition: none; }
+  html[data-motion="lite"] .bar-sweep { transition: none; }
   html[data-motion="lite"] :is(.skeleton, .skeleton-hero) { animation: none; }
 }
 
@@ -651,7 +651,6 @@
    you left to the one you picked. Unlayered: these are the browser's pseudo-elements, and nothing else styles them. */
 @keyframes vtPageOut { to { opacity: 0; transform: translateY(-12px); } }
 @keyframes vtPageFade { from { opacity: 0; } }
-@keyframes vtPageRise { from { transform: translateY(var(--page-dist)); } }
 [data-vt-bar] { view-transition-name: h2-bar; }
 [data-vt-tabs] { view-transition-name: h2-tabs; }
 [data-vt-line="top"] { view-transition-name: h2-line-top; }
@@ -944,12 +943,6 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   .chip.gray { color: var(--color-acct-other); background: var(--color-acct-other-bg); }
   /* A badge that only needs to be told apart, not coloured: a hairline box. */
   .chip.line { color: hsl(var(--muted-foreground)); background: transparent; box-shadow: inset 0 0 0 1px var(--color-brand-line); }
-
-  /* Emphasis ring — a flat navy hairline, no blur halo. */
-  .focus-glow {
-    border-color: hsl(var(--primary-ink));
-    box-shadow: inset 0 0 0 1px hsl(var(--primary-ink));
-  }
 }
 
 @layer utilities {
@@ -1079,7 +1072,6 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     to { opacity: 1; }
   }
   @keyframes pageFade { from { opacity: 0; } }
-  @keyframes pageRise { from { transform: translateY(var(--page-dist)); } }
   @keyframes pageOut { to { opacity: 0; transform: translateY(calc(var(--enter-dist) * -1)); } }
   .page-in { animation: pageIn var(--dur-page) var(--ease-out) backwards; }
   .page-in.page-whole {
@@ -1244,7 +1236,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      on something you are meant to watch move. --ease-move spends its time in
      the middle. */
   .bar-sweep {
-    transition: width calc(700ms * var(--anim-speed)) var(--ease-move);
+    transition: width var(--dur-grand) var(--ease-move);
     /* A list's bars grow from zero a small step apart (`--bar-i` is set only on a bar's FIRST growth, `useGrow`). The
        step rides the --stagger dial, so reduced motion zeroes it with the rest. */
     transition-delay: calc(var(--bar-i, 0) * var(--stagger) * 0.5);
@@ -1271,24 +1263,6 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   .row-open {
     border-radius: 16px;
     transition: background-color var(--dur-in) var(--ease-out), box-shadow var(--dur-in) var(--ease-out), margin-bottom var(--dur-in) var(--ease-out);
-  }
-  .bar-morph {
-    transition:
-      width calc(600ms * var(--anim-speed)) var(--ease-move),
-      left calc(600ms * var(--anim-speed)) var(--ease-move),
-      transform calc(600ms * var(--anim-speed)) var(--ease-move),
-      opacity calc(600ms * var(--anim-speed)) linear,
-      background-color calc(600ms * var(--anim-speed)) linear;
-  }
-  .row-morph {
-    transition:
-      transform calc(600ms * var(--anim-speed)) var(--ease-move),
-      opacity calc(600ms * var(--anim-speed)) linear;
-  }
-  .list-morph {
-    transition:
-      height calc(600ms * var(--anim-speed)) var(--ease-move),
-      opacity calc(600ms * var(--anim-speed)) var(--ease-move);
   }
 
   /* ── Disclosures (Home says less, 2026-11-11; every click glides, 2026-11-12)
@@ -1444,7 +1418,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     /* Tailwind's `animate-pulse` skeletons loop on a literal 2s: no dial reaches them. */
     .animate-pulse { animation: none !important; }
     .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select, input[type="checkbox"],
-    .bar-sweep, .bar-rise, .bar-morph, .row-morph, .list-morph, .row-open,
+    .bar-sweep, .bar-rise, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
       transition: none !important;

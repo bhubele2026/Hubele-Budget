@@ -33,6 +33,7 @@ import { tooltipPlanLine } from "@/lib/forecastPastDue";
 import { runsBelow, type MarkerGroup } from "@/lib/forecastEventKinds";
 import { BUF_CHAR_PX, bufferBox, bufferLabelAbove, LOW_CHAR_PX, PLATE_PAD, placeCalmLabels, placeLowLabel, type Box } from "@/lib/chartLabelPlacement";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { CHART_ANIM } from "@/lib/chartAnim";
 
 /**
  * ⭐ THE CASH CURVE — the one chart on the most-used screen in the app.
@@ -464,7 +465,7 @@ export function ProjectedBalanceChart({
             cursor: <HoverCursor domain={scale.domain as [number, number]} glide={!reduced} />,
             isAnimationActive: !reduced,
             animationDuration: FOLLOW_MS,
-            animationEasing: "ease-out" as const,
+            animationEasing: CHART_ANIM.animationEasing,
           }
         : {})}
       content={({ active, payload }: { active?: boolean; payload?: any[] }) => {

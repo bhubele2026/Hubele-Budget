@@ -33,7 +33,7 @@ export type BalanceByRow = Record<string, ChipBalance | undefined>;
 
 const chipBase =
   "flex min-h-[44px] min-w-[11rem] flex-col justify-center gap-0.5 rounded-control border bg-white px-3 py-1.5 text-left " +
-  "transition-colors duration-150 motion-reduce:transition-none hover:bg-platinum-1 " +
+  "transition-colors motion-reduce:transition-none hover:bg-platinum-1 " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 active:translate-y-px motion-reduce:active:translate-y-0";
 
 /** (2026-11-12) Selection is navy (a navy hairline and ring), identity is the account's dot in its chip — no 4 px edge. */
