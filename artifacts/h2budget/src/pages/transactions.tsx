@@ -2709,7 +2709,7 @@ export default function TransactionsPage({
           ? { label: "Remove from forecast", onClick: () => handleToggleForecast(tx) }
           : { label: "Not a planned payment", onClick: () => handleNotPlanned(tx) };
     return {
-      gridClass: `${LEDGER_GRID_REGISTER} min-h-12 border-t border-brand-line`,
+      gridClass: `${LEDGER_GRID_REGISTER} min-h-10 border-t border-brand-line [transition:background-color_var(--dur-in)_var(--ease-out)] hover:bg-brand-tint/60`,
       metaNode: null,
       nameRenames: true,
       showCard: false,

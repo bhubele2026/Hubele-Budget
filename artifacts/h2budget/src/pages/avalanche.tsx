@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { DebtPlaidActions, DebtLastSynced, DebtPlaidSource, DebtReauthBanner, DebtsLoadFailed } from "@/components/debt-plaid-link";
-import { Stat, Field, btn, btnSecondary, btnLink, btnLinkDanger, input, th, td, tdNum, emptyNote, Card, ChoiceChips, Chip, cents, whole, table } from "@/ui";
+import { Stat, Field, btn, btnSecondary, btnLink, btnLinkDanger, input, th, td, tdNum, emptyNote, Card, ChoiceChips, Chip, GrowFill, cents, whole, table } from "@/ui";
 import { cn } from "@/lib/utils";
 import { householdToday } from "@/lib/householdDay";
 import {
@@ -289,7 +289,7 @@ export default function AvalanchePage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <DebtPaidOffCard draftManualExtra={manualExtraDraft} />
+        <DebtPaidOffCard hero draftManualExtra={manualExtraDraft} />
         <PayThisFridayCard
           monthly={monthly}
           chips={
@@ -407,13 +407,13 @@ export default function AvalanchePage() {
                         onClick={() => setOpenId(isOpen ? null : d.id)}
                       >
                         <td className={cn(td, "text-secondary-ink")}>{i + 1}</td>
-                        <td className={cn(td, isNow && "font-semibold")}>
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <td className={cn(td, isNow && "font-medium")}>
+                          <div className="flex min-w-[9.5rem] flex-wrap items-center gap-2 sm:min-w-0">
                             <span className="truncate" title={d.name}>
                               {d.name}
                             </span>
                             {isNow ? (
-                              <span className="inline-flex rounded-full bg-choice-on-bg px-2.5 py-0.5 text-micro font-semibold text-choice-on-ink" data-testid="chip-now">
+                              <span className="inline-flex rounded-full bg-choice-on-bg px-2.5 py-0.5 text-micro font-medium text-choice-on-ink" data-testid="chip-now">
                                 Now
                               </span>
                             ) : null}
@@ -422,22 +422,19 @@ export default function AvalanchePage() {
                         </td>
                         <td className={tdNum}>{isBlank(dbt.apr) ? "—" : fmtPct(d.apr)}</td>
                         <td className={cn(td, "w-[22%] min-w-[110px]")} aria-hidden>
-                          <span className="block h-2.5 rounded-full bg-track">
-                            <span
-                              className={cn("block h-full rounded-full", isNow ? "bg-bad" : "bg-brand-fill")}
-                              style={{ width: `${maxBalance > 0 ? Math.max(1, (d.balance / maxBalance) * 100) : 0}%` }}
-                            />
+                          <span className="block h-1.5 rounded-full bg-track">
+                            <GrowFill pct={maxBalance > 0 ? Math.max(1, (d.balance / maxBalance) * 100) : 0} index={i} className={isNow ? "bg-bad" : "bg-brand-fill"} />
                           </span>
                         </td>
                         <td className={tdNum}>
-                          <div className="font-semibold">{cents(d.balance)}</div>
+                          <div className="font-medium">{cents(d.balance)}</div>
                           {/* The balance already nets tagged payments the creditor has not reported; the hint shows the delta. */}
                           <DebtPendingHint debt={dbt} fmt={cents} />
                         </td>
-                        <td className={cn(tdNum, minBlank && "text-bad-ink font-semibold")}>{minBlank ? "—" : cents(d.minPayment)}</td>
+                        <td className={cn(tdNum, minBlank && "text-bad-ink font-medium")}>{minBlank ? "—" : cents(d.minPayment)}</td>
                         <td className={tdNum}>{days == null ? "—" : `${days} d`}</td>
                         <td className={cn(tdNum, "text-secondary-ink")}>{cents(dailyInterest(d))}</td>
-                        <td className={cn(tdNum, "whitespace-nowrap font-semibold")}>
+                        <td className={cn(tdNum, "whitespace-nowrap font-medium")}>
                           {serverPayoff ? (serverPayoff.get(d.id) ? monthOfIso(serverPayoff.get(d.id)!) : "—") : k ? fmtMonth(k.date) : "—"}
                         </td>
                       </tr>
@@ -461,7 +458,7 @@ export default function AvalanchePage() {
               </tbody>
               {openDebts.length > 0 && (
                 <tfoot>
-                  <tr className="font-semibold">
+                  <tr className="font-medium">
                     <td className={td} />
                     <td className={td}>
                       {openDebts.length} {openDebts.length === 1 ? "debt" : "debts"}
@@ -618,9 +615,11 @@ function DebtDetail({
         <Stat label="Min-only interest" value={minInterest === null ? "—" : cents(minInterest)} tone="bad" />
         <Stat label="A day" value={cents(dailyInterest(sim))} />
       </div>
-      <div className="max-h-72 overflow-auto rounded-control bg-white ring-1 ring-brand-line">
-        <table className={table}>
-          <thead>
+      {/* The schedule is part of the page, never a box that scrolls on its own. On a phone each month is two short lines
+          (month and end balance; then start, interest, min, extra under their small labels) so nothing needs sideways room. */}
+      <div className="border-t border-brand-line" data-testid="debt-schedule">
+        <table className={cn(table, "max-sm:block")}>
+          <thead className="max-sm:sr-only">
             <tr>
               <th className={th}>Month</th>
               <th className={cn(th, "text-right")}>Start</th>
@@ -630,15 +629,15 @@ function DebtDetail({
               <th className={cn(th, "text-right")}>End</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-sm:block">
             {schedule.map((r, i) => (
-              <tr key={i} className={cn(r.paidOff && "font-semibold")}>
-                <td className={cn(td, "whitespace-nowrap")}>{fmtMonth(r.date)}</td>
-                <td className={tdNum}>{cents(r.startBalance)}</td>
-                <td className={tdNum}>{cents(r.interest)}</td>
-                <td className={tdNum}>{cents(r.minPaid)}</td>
-                <td className={tdNum}>{cents(r.extraPaid)}</td>
-                <td className={tdNum}>{r.paidOff ? cents(0) : cents(r.endBalance)}</td>
+              <tr key={i} className={cn(r.paidOff && "font-medium", "max-sm:grid max-sm:grid-cols-4 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:border-b max-sm:border-brand-line max-sm:py-2.5")}>
+                <td className={cn(td, "whitespace-nowrap", PHONE_CELL, "max-sm:order-1 max-sm:col-span-2")}>{fmtMonth(r.date)}</td>
+                <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3", PHONE_LABEL)} data-label="Start">{cents(r.startBalance)}</td>
+                <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3", PHONE_LABEL)} data-label="Interest">{cents(r.interest)}</td>
+                <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3", PHONE_LABEL)} data-label="Min">{cents(r.minPaid)}</td>
+                <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3", PHONE_LABEL)} data-label="Extra">{cents(r.extraPaid)}</td>
+                <td className={cn(tdNum, PHONE_CELL, "max-sm:order-2 max-sm:col-span-2 max-sm:!text-right")}>{r.paidOff ? cents(0) : cents(r.endBalance)}</td>
               </tr>
             ))}
           </tbody>
@@ -647,6 +646,11 @@ function DebtDetail({
     </div>
   );
 }
+
+/** Phone: a schedule cell is a plain block with no padding or hairline of its own (the row draws the hairline). */
+const PHONE_CELL = "max-sm:block max-sm:border-0 max-sm:!p-0 max-sm:text-left";
+/** Phone: the small label above a figure, from its `data-label`. */
+const PHONE_LABEL = "max-sm:before:block max-sm:before:text-micro max-sm:before:font-normal max-sm:before:text-secondary-ink max-sm:before:content-[attr(data-label)]";
 
 /** Paid off / Archived: the old Debts page's rows, in the same table style. */
 function ClosedList({

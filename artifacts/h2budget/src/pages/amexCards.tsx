@@ -59,6 +59,8 @@ import type { RangeMode } from "@/lib/timeRange";
 const LIST_LIMIT = CARDS_LIST_LIMIT;
 /** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
 const cell = `${td} !px-1.5 sm:!px-4`;
+/** Phone: the category cell keeps room for a whole category name (the select fills it), so it never clips. */
+const catCell = `${cell} min-w-[8.5rem] sm:min-w-0`;
 const cellNum = `${tdNum} !px-1.5 sm:!px-4`;
 const head = `${th} !px-1.5 sm:!px-4`;
 const SHOWN_FIRST = 13;
@@ -299,7 +301,7 @@ export default function CardsPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         {/* ── Left: owed, then charged this period. */}
         <div className="grid content-start gap-4">
-          <Card data-testid="cards-owed">
+          <Card hero data-testid="cards-owed">
             <Label>Owed</Label>
             <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
             <div className="space-y-4">
@@ -325,7 +327,7 @@ export default function CardsPage() {
                 );
               })}
             </div>
-            <div className={`${cards.length > 0 ? "mt-4 border-t border-brand-line pt-3" : "mt-4"}`}>
+            <div className={`${cards.length > 0 ? "mt-4 border-t border-hero-grid pt-4" : "mt-4"}`}>
               <PlaidLinkButton label="Connect a card" viewTransactionsPath="/amex" inlineProgress={false} />
             </div>
           </Card>
@@ -362,11 +364,11 @@ export default function CardsPage() {
                   aria-label="Earlier"
                   disabled={prevBlocked}
                   onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, -1))}
-                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press disabled:opacity-40"
+                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-medium text-foreground hover:bg-chrome-press disabled:opacity-40"
                 >
                   ‹
                 </button>
-                <span className="fig px-1 text-micro font-semibold text-foreground" data-testid="cards-period">
+                <span className="fig px-1 text-micro font-medium text-foreground" data-testid="cards-period">
                   {cardsPeriodLabel(mode, period)}
                 </span>
                 <button
@@ -374,7 +376,7 @@ export default function CardsPage() {
                   aria-label="Later"
                   disabled={nextBlocked}
                   onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, 1))}
-                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press disabled:opacity-40"
+                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-medium text-foreground hover:bg-chrome-press disabled:opacity-40"
                 >
                   ›
                 </button>
@@ -388,7 +390,7 @@ export default function CardsPage() {
           </div>
 
           {selected.size > 0 ? (
-            <div className="mb-2 flex flex-wrap items-center gap-3 rounded-card bg-chip-bg px-3 py-2" data-testid="amex-bulk-bar">
+            <div className="mb-2 flex flex-wrap items-center gap-3 rounded-full bg-chip-bg px-4 py-2" data-testid="amex-bulk-bar">
               <span className="fig text-micro font-semibold text-foreground">{selected.size} selected</span>
               <CategorySelect
                 value=""
@@ -459,7 +461,7 @@ export default function CardsPage() {
                               aria-expanded={open}
                               onClick={() => setOpenRow(open ? null : t.id)}
                               data-testid={`cards-row-toggle-${t.id}`}
-                              className="press max-w-[6.5rem] truncate sm:max-w-[14rem] text-left font-semibold text-foreground"
+                              className="press max-w-[6rem] truncate text-left font-medium text-foreground sm:max-w-[14rem]"
                             >
                               {merchant}
                             </button>
@@ -472,7 +474,7 @@ export default function CardsPage() {
                           <td className={`${cell} hidden text-secondary-ink md:table-cell`}>
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
-                          <td className={cell}>
+                          <td className={catCell}>
                             <CategorySelect
                               value={noCategory ? "" : (t.categoryId ?? "")}
                               placeholder={noCategory ? "Category?" : undefined}
@@ -480,10 +482,10 @@ export default function CardsPage() {
                               ariaLabel={`Category for ${merchant}`}
                               options={categoryOptions}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-24 sm:w-36 md:w-52 ${noCategory ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-52 ${noCategory ? "!ring-bad" : ""}`}
                             />
                           </td>
-                          <td className={`${cellNum} whitespace-nowrap font-semibold`} data-testid={`amount-${t.id}`}>
+                          <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>
                             {formatDisplayAmount(displayAmount(t.amount, null, t.source))}
                           </td>
                         </tr>
