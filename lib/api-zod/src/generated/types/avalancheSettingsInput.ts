@@ -8,10 +8,8 @@
 import type { AvalancheSettingsInputBudgetMode } from "./avalancheSettingsInputBudgetMode";
 import type { AvalancheSettingsInputExtraCadence } from "./avalancheSettingsInputExtraCadence";
 import type { AvalancheSettingsInputExtraSource } from "./avalancheSettingsInputExtraSource";
-import type { AvalancheSettingsInputStrategy } from "./avalancheSettingsInputStrategy";
 
 export interface AvalancheSettingsInput {
-  strategy?: AvalancheSettingsInputStrategy;
   extraSource?: AvalancheSettingsInputExtraSource;
   /** @nullable */
   extraBudgetCategoryId?: string | null;

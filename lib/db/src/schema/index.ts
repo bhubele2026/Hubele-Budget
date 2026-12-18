@@ -172,6 +172,7 @@ export const avalancheSettingsTable = pgTable("avalanche_settings", {
     () => householdsTable.id,
     { onDelete: "cascade" },
   ),
+  // (Stage 11) Kept in the table, never read and never written: the payoff order is highest interest first, always.
   strategy: text("strategy").notNull().default("avalanche"),
   extraSource: text("extra_source").notNull().default("manual"),
   extraBudgetCategoryId: uuid("extra_budget_category_id"),

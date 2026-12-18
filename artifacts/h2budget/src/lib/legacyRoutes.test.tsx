@@ -134,9 +134,9 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5), /debts (6); every other waits for its stage", () => {
+  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5), /debts (6), Forecast and Bills three (7); every other waits for its stage", () => {
     const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
-    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances", "/debts"]) {
+    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances", "/debts", "/forecast/overview", "/next/forecast", "/bills/all"]) {
       expect(live).toContain(from);
     }
     // The Stage 12 rows (wish list, reports) wait for the sunset: their pages still hold content nothing else shows.
@@ -144,6 +144,8 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
       expect(live).not.toContain(from);
     }
     expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
+    // A live row's stage is at or before the stage the app is at (7).
+    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 7)).toBe(true);
   });
 
   it("Stage 5's rows land on /budget, keeping the search string", () => {
@@ -151,6 +153,16 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
       expect(oldRouteTarget(from)).toBe("/budget");
     }
     expect(oldRouteTarget("/spending/month", "?month=2026-11-01")).toBe("/budget?month=2026-11-01");
+  });
+
+  it("Stage 7: the old Forecast and Bills pages land on /forecast and /bills, search string kept", () => {
+    expect(oldRouteTarget("/forecast/overview")).toBe("/forecast");
+    expect(oldRouteTarget("/forecast/overview", "?horizon=30")).toBe("/forecast?horizon=30");
+    expect(oldRouteTarget("/next/forecast", "?day=2026-12-31")).toBe("/forecast?day=2026-12-31");
+    expect(oldRouteTarget("/bills/all")).toBe("/bills");
+    expect(oldRouteTarget("/bills/all", "?month=2026-11-01")).toBe("/bills?month=2026-11-01");
+    expect(oldRouteTarget("/forecast")).toBeNull();
+    expect(oldRouteTarget("/bills")).toBeNull();
   });
 
   it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {

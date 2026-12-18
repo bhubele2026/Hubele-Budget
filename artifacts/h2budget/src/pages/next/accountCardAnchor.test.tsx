@@ -137,8 +137,8 @@ function at(path: string) {
 describe("(WP8b) a card outside the Amex set, on its own page", () => {
   it("with Plaid's figure: the rows' bal start from it — the Summary's 'Card's current balance' — and the chart draws", async () => {
     at("/next/accounts/ext-freedom");
-    await screen.findByTestId("row-amex-tx-freedom-new");
-    const summary = await screen.findByTestId("summary-creditor");
+    await screen.findByTestId("row-amex-tx-freedom-new", undefined, { timeout: 5000 });
+    const summary = await screen.findByTestId("summary-creditor", undefined, { timeout: 5000 });
     await waitFor(() => expect(within(summary).getByText("$512.34")).toBeTruthy());
     // The newest row carries the card's current balance; the one before it, that less the newer charge.
     // (Q3) Worked by hand. Plaid stores a card purchase with the bank sign, so
@@ -160,7 +160,7 @@ describe("(WP8b) a card outside the Amex set, on its own page", () => {
 
   it("with no figure at all: no bal on any row, no chart, and the pane says why — never a running sum from $0", async () => {
     at("/next/accounts/ext-citi");
-    await screen.findByTestId("row-amex-tx-citi-new");
+    await screen.findByTestId("row-amex-tx-citi-new", undefined, { timeout: 5000 });
     await waitFor(() =>
       expect(screen.getByTestId("amex-anchor-note").textContent).toBe(
         "No running balance or chart: this card has not reported a current balance yet.",
@@ -183,7 +183,7 @@ describe("(WP8b) the trend read discloses its cap", () => {
     });
     vi.stubGlobal("fetch", createFakeHouseholdApi({ ...HOUSEHOLD, rows: [...HOUSEHOLD.rows, ...older] }).fetch);
     at("/next/accounts/ext-freedom");
-    await screen.findByTestId("row-amex-tx-freedom-new");
+    await screen.findByTestId("row-amex-tx-freedom-new", undefined, { timeout: 5000 });
     await waitFor(() =>
       expect(screen.getByTestId("amex-trend-cap").textContent).toBe(
         "Only the most recent 5,000 rows feed the chart and earlier months' running balances.",

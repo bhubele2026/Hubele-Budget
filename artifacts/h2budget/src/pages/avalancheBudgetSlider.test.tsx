@@ -78,7 +78,6 @@ vi.mock("@workspace/api-client-react", () => {
     useDeleteDebt: () => mutation,
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",

@@ -25,7 +25,7 @@
  *      (c) every visible text node ≥ 4.5:1 against its real ground (3:1 for large text), found by walking up the ancestors and
  *      compositing translucent layers; (d) nothing brown (a dark, half-saturated orange ground or edge); (e) no sideways scroll.
  *      The top bar and the phone drawer (white in light, the card colour in dark since 2026-11-12) are held to the same checks.
- *   5. THE OPEN STATES, dark: a dialog, a select list, the Ask thread, the home drawer, a chart tooltip, a toast, the phone
+ *   5. THE OPEN STATES, dark: a dialog, a select list, the Ask thread, a chart tooltip, a toast, the phone
  *      drawer, the More menu, the Appearance menu: same scan.
  *   6. LIGHT is still light: no data-theme and the light token values on every page (the owner-approved 2026-11-12 neutrals:
  *      ground #eef0f3 (Stage 1 look), card white, navy ink #19315b).
@@ -664,8 +664,6 @@ try {
       steps: [(p) => p.locator('[data-testid="proposal-approve"]').first().click()] },
     { id: "ask-thread", label: "the Ask page with a conversation open", path: "/ask", proof: '[data-testid="thread"] [data-testid="msg-assistant"]',
       steps: [(p) => p.locator('[data-testid="conversation-index"] [data-testid="conversation-item"]').first().click()] },
-    { id: "home-more", label: "the home drawer (Accounts, allowances and tools), open", path: "/home", proof: '[data-testid="dash-more"][open] [data-testid="tile-banking"]',
-      steps: [(p) => p.click('[data-testid="dash-more-summary"]')] },
     { id: "chart-tooltip", label: "a chart tooltip (Reports → Debt, Payoff timeline)", path: "/reports/debt", proof: 'section.panel:has(h2:text-is("Payoff timeline")) .recharts-tooltip-wrapper',
       steps: [async (p) => { const b = await p.locator('section.panel:has(h2:text-is("Payoff timeline")) .recharts-wrapper').boundingBox(); if (b) { await p.mouse.move(b.x + b.width / 2 - 20, b.y + b.height / 2); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); } }] },
     { id: "forecast-tooltip", label: "the Forecast chart's hover card", path: "/forecast", proof: '[data-testid="tooltip-calm"]',

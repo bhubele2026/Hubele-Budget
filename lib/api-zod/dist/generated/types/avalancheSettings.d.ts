@@ -8,9 +8,7 @@
 import type { AvalancheSettingsBudgetMode } from "./avalancheSettingsBudgetMode";
 import type { AvalancheSettingsExtraCadence } from "./avalancheSettingsExtraCadence";
 import type { AvalancheSettingsExtraSource } from "./avalancheSettingsExtraSource";
-import type { AvalancheSettingsStrategy } from "./avalancheSettingsStrategy";
 export interface AvalancheSettings {
-    strategy: AvalancheSettingsStrategy;
     extraSource: AvalancheSettingsExtraSource;
     /** @nullable */
     extraBudgetCategoryId?: string | null;

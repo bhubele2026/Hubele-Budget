@@ -50,7 +50,7 @@
 // the purchase comes out of that month's extra: the extra for the purchase's
 // month is cut by min(amount, extra), every other month keeps the full extra.
 // Otherwise the debt plan is untouched (shift 0, interest delta $0.00). A cut
-// never shows a gain: where the engine's snowball reordering would finish
+// never shows a gain: where the engine's reordering of the debts would finish
 // sooner or pay less interest, the baseline's own figure is kept.
 
 import { walkLedger, type LedgerWalkItem, type LedgerWalkResult } from "./ledgerWalk";
@@ -63,7 +63,7 @@ import {
 } from "./availableToSpend";
 import { debtFreeRange, monthKeyOf, type PlanDebt } from "./debtPlan";
 import { addDaysISO, weekBounds } from "./householdTime";
-import { CENTS, MAX_MONTHS, round2, simulate, type SimDebt, type SimResult, type Strategy } from "./index";
+import { CENTS, MAX_MONTHS, round2, simulate, type SimDebt, type SimResult } from "./index";
 
 /** The share of what was left that a purchase may leave before it reads `tight` (15%, compared ×100 in whole cents). */
 export const AFFORD_TIGHT_PERCENT = 15;
@@ -91,7 +91,7 @@ export interface AffordBaseline {
   categoryPlans: readonly AffordCategoryPlan[];
   /** The plan's debts, netted, as `debtFreeRange` takes them. */
   debts: PlanDebt[];
-  avalanche: { strategy: Strategy; extraMonthly: number; newChargesPerMonth: number };
+  avalanche: { extraMonthly: number; newChargesPerMonth: number };
 }
 
 export interface AffordPurchase {
@@ -229,7 +229,6 @@ function runOf(sim: SimResult): CutRun {
 export interface CutRunOptions {
   debts: SimDebt[];
   extraPerMonth: number;
-  strategy: Strategy;
   startDate: Date;
   newChargesPerMonth?: number;
   /** 1-based simulation month whose extra is lowered. */
@@ -272,7 +271,7 @@ export function composeCutRun(o: CutRunOptions): CutRun {
 
   let interest = 0;
   if (k > 1) {
-    const before = simulate({ debts: live, extraPerMonth: extra, strategy: o.strategy, startDate: o.startDate, newChargesPerMonth: charges });
+    const before = simulate({ debts: live, extraPerMonth: extra, startDate: o.startDate, newChargesPerMonth: charges });
     // Paid off before the cut month: the cut never happens.
     if (before.months.length < k) return runOf(before);
     for (let i = 0; i < k - 1; i++) {
@@ -283,7 +282,6 @@ export function composeCutRun(o: CutRunOptions): CutRun {
   const cutMonth = simulate({
     debts: debtsNow(),
     extraPerMonth: poolFrom(extra - cut),
-    strategy: o.strategy,
     startDate: monthAt(k),
     newChargesPerMonth: charges,
   });
@@ -296,7 +294,6 @@ export function composeCutRun(o: CutRunOptions): CutRun {
   const after = simulate({
     debts: debtsNow(),
     extraPerMonth: poolFrom(extra),
-    strategy: o.strategy,
     startDate: monthAt(k + 1),
     newChargesPerMonth: charges,
   });
@@ -311,7 +308,7 @@ export function composeCutRun(o: CutRunOptions): CutRun {
 export function simulateWithCut(o: CutRunOptions): CutRun {
   const extra = Math.max(0, o.extraPerMonth || 0);
   if (Math.min(Math.max(0, o.cut || 0), extra) <= CENTS) {
-    return runOf(simulate({ debts: o.debts, extraPerMonth: extra, strategy: o.strategy, startDate: o.startDate, newChargesPerMonth: o.newChargesPerMonth }));
+    return runOf(simulate({ debts: o.debts, extraPerMonth: extra, startDate: o.startDate, newChargesPerMonth: o.newChargesPerMonth }));
   }
   return composeCutRun(o);
 }
@@ -334,15 +331,14 @@ export function debtFreeRangeWithCut(
   debts: PlanDebt[],
   extraMonthly: number,
   newChargesPerMonth: number,
-  opts: { strategy?: Strategy; startISO: string; cutMonthIndex: number; cut: number },
+  opts: { startISO: string; cutMonthIndex: number; cut: number },
 ): CutRange {
-  const strategy = opts.strategy ?? "avalanche";
   const startDate = firstOfMonth(opts.startISO);
   const extra = Math.max(0, extraMonthly || 0);
   const charges = Math.max(0, newChargesPerMonth || 0);
   const run = (key: CutRange["runs"][number]["key"], e: number, c: number) => ({
     key,
-    ...simulateWithCut({ debts, extraPerMonth: e, strategy, startDate, newChargesPerMonth: c, cutMonthIndex: opts.cutMonthIndex, cut: Math.min(opts.cut, e) }),
+    ...simulateWithCut({ debts, extraPerMonth: e, startDate, newChargesPerMonth: c, cutMonthIndex: opts.cutMonthIndex, cut: Math.min(opts.cut, e) }),
   });
   const runs = [run("base", extra, 0), run("half_extra", round2(extra / 2), 0), run("new_charges", extra, charges)];
   const months = runs.map((r) => r.debtFreeMonth).filter((m): m is string => m !== null).sort();
@@ -435,9 +431,9 @@ export function evaluateAfford(baseline: AffordBaseline, purchase: AffordPurchas
   });
 
   // ── The debt plan, before and after (the debt rule).
-  const { strategy, extraMonthly, newChargesPerMonth } = baseline.avalanche;
+  const { extraMonthly, newChargesPerMonth } = baseline.avalanche;
   const startISO = todayISO.slice(0, 7);
-  const baseRange = debtFreeRange(baseline.debts, extraMonthly, newChargesPerMonth, { strategy, startISO });
+  const baseRange = debtFreeRange(baseline.debts, extraMonthly, newChargesPerMonth, { startISO });
   const extraCents = Math.max(0, toCents(extraMonthly) ?? 0);
   const availAfter = toCents(propPos.availableUntilPayday);
   const affected = cents > 0 && extraCents > 0 && (availAfter === null || availAfter < extraCents);
@@ -449,7 +445,6 @@ export function evaluateAfford(baseline: AffordBaseline, purchase: AffordPurchas
   let floored = false;
   if (affected) {
     const cut = debtFreeRangeWithCut(baseline.debts, extraMonthly, newChargesPerMonth, {
-      strategy,
       startISO,
       cutMonthIndex: monthsBetween(startISO, cutMonth) + 1,
       cut: cutCents / 100,

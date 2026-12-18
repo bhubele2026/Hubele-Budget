@@ -323,22 +323,6 @@ export interface SpineNextMilestone {
     /** YYYY-MM — a month */
     estimatedMonth: string;
 }
-export type DebtPlanStrategySummaryFirstKill = {
-    debtId: string;
-    month: string;
-} | null;
-export interface DebtPlanStrategySummary {
-    /** @nullable */
-    monthsToFreedom: number | null;
-    /**
-     * YYYY-MM
-     * @nullable
-     */
-    debtFreeMonth: string | null;
-    /** @nullable */
-    totalInterest: number | null;
-    firstKill: DebtPlanStrategySummaryFirstKill;
-}
 export interface DebtPlanAssumption {
     key: string;
     text: string;
@@ -358,49 +342,6 @@ export interface DebtPlanMilestone {
     monthIndex: number;
     estimatedMonth: string;
 }
-export type DebtPlanStrategy = (typeof DebtPlanStrategy)[keyof typeof DebtPlanStrategy];
-export declare const DebtPlanStrategy: {
-    readonly avalanche: "avalanche";
-    readonly snowball: "snowball";
-};
-export type DebtPlanComparisonDelta = {
-    /**
-     * Snowball minus avalanche
-     * @nullable
-     */
-    months: number | null;
-    /**
-     * Snowball minus avalanche
-     * @nullable
-     */
-    interest: number | null;
-};
-export type DebtPlanComparisonKillMonthsItem = {
-    debtId: string;
-    /** @nullable */
-    avalanche: string | null;
-    /** @nullable */
-    snowball: string | null;
-};
-export type DebtPlanComparisonDetailDebtsItem = {
-    debtId: string;
-    name: string;
-    apr: number;
-    balance: number;
-    minPayment: number;
-    /** @nullable */
-    minPaymentSource: string | null;
-};
-export type DebtPlanComparisonDetail = {
-    debts: DebtPlanComparisonDetailDebtsItem[];
-};
-export type DebtPlanComparison = {
-    avalanche: DebtPlanStrategySummary;
-    snowball: DebtPlanStrategySummary;
-    delta: DebtPlanComparisonDelta;
-    killMonths: DebtPlanComparisonKillMonthsItem[];
-    detail: DebtPlanComparisonDetail;
-};
 export type DebtPlanRangeRunsItemKey = (typeof DebtPlanRangeRunsItemKey)[keyof typeof DebtPlanRangeRunsItemKey];
 export declare const DebtPlanRangeRunsItemKey: {
     readonly base: "base";
@@ -457,14 +398,12 @@ export type DebtPlanPlanned60dItem = {
     amount: number;
 };
 /**
- * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.
+ * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.
  */
 export interface DebtPlan {
     asOf: string;
-    strategy: DebtPlanStrategy;
     /** avalanche_settings.manual_extra — the extra the forecast plans */
     extraMonthly: number;
-    comparison: DebtPlanComparison;
     range: DebtPlanRange;
     milestones: DebtPlanMilestones;
     /** Debt minimums and the Avalanche extra still on the cash curve in the next 60 days */
@@ -4474,11 +4413,6 @@ export interface BulkCreateDebtFromPlaidResult {
 export interface BulkCreateDebtsFromPlaidResponse {
     results: BulkCreateDebtFromPlaidResult[];
 }
-export type AvalancheSettingsStrategy = (typeof AvalancheSettingsStrategy)[keyof typeof AvalancheSettingsStrategy];
-export declare const AvalancheSettingsStrategy: {
-    readonly avalanche: "avalanche";
-    readonly snowball: "snowball";
-};
 export type AvalancheSettingsExtraSource = (typeof AvalancheSettingsExtraSource)[keyof typeof AvalancheSettingsExtraSource];
 export declare const AvalancheSettingsExtraSource: {
     readonly budget_net: "budget_net";
@@ -4502,7 +4436,6 @@ export declare const AvalancheSettingsExtraCadence: {
     readonly weekly: "weekly";
 };
 export interface AvalancheSettings {
-    strategy: AvalancheSettingsStrategy;
     extraSource: AvalancheSettingsExtraSource;
     /** @nullable */
     extraBudgetCategoryId?: string | null;
@@ -4520,11 +4453,6 @@ export interface AvalancheSettings {
      */
     extraWeekday: number;
 }
-export type AvalancheSettingsInputStrategy = (typeof AvalancheSettingsInputStrategy)[keyof typeof AvalancheSettingsInputStrategy];
-export declare const AvalancheSettingsInputStrategy: {
-    readonly avalanche: "avalanche";
-    readonly snowball: "snowball";
-};
 export type AvalancheSettingsInputExtraSource = (typeof AvalancheSettingsInputExtraSource)[keyof typeof AvalancheSettingsInputExtraSource];
 export declare const AvalancheSettingsInputExtraSource: {
     readonly budget_net: "budget_net";
@@ -4545,7 +4473,6 @@ export declare const AvalancheSettingsInputExtraCadence: {
     readonly weekly: "weekly";
 };
 export interface AvalancheSettingsInput {
-    strategy?: AvalancheSettingsInputStrategy;
     extraSource?: AvalancheSettingsInputExtraSource;
     /** @nullable */
     extraBudgetCategoryId?: string | null;
@@ -4972,6 +4899,17 @@ export declare const BudgetLineWithActualPlannedSourceKind: {
     readonly derived: "derived";
     readonly manual: "manual";
 };
+/**
+ * Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+
+ */
+export type BudgetLineWithActualPlannedSourceBillsItemBasis = (typeof BudgetLineWithActualPlannedSourceBillsItemBasis)[keyof typeof BudgetLineWithActualPlannedSourceBillsItemBasis];
+export declare const BudgetLineWithActualPlannedSourceBillsItemBasis: {
+    readonly days: "days";
+};
 export type BudgetLineWithActualSourceBreakdownItem = {
     source: BudgetLineWithActualSourceBreakdownItemSource;
     count: number;
@@ -4983,6 +4921,19 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
     amount: string;
     frequency: string;
     eventCount: number;
+    /** Present only on the household's weekly everyday item.
+  "days": `amount` is the weekly amount x days in the month
+  / 7, in whole cents. `eventCount` stays the real number
+  of occurrences.
+   */
+    basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
+    daysInMonth?: number;
+    /** Days this entry covers: the whole month, or the days
+  before / after a split's effective date inside it.
+   */
+    days?: number;
+    /** The weekly amount this entry's figure was made from. */
+    weeklyAmount?: string;
 };
 /**
  * Provenance of the Budgeted amount on this row. Drives the

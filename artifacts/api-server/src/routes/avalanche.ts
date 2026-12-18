@@ -26,7 +26,6 @@ import {
 const router: IRouter = Router();
 
 const DEFAULTS = {
-  strategy: "avalanche" as const,
   extraSource: "manual" as const,
   extraBudgetCategoryId: null as string | null,
   manualExtra: "0",
@@ -239,7 +238,6 @@ async function ensureSettings(householdId: string, ownerUserId: string) {
 
 function present(row: typeof avalancheSettingsTable.$inferSelect) {
   return {
-    strategy: row.strategy,
     extraSource: row.extraSource,
     extraBudgetCategoryId: row.extraBudgetCategoryId,
     manualExtra: row.manualExtra,

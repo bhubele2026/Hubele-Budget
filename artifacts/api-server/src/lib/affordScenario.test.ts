@@ -33,7 +33,6 @@ import {
   type PositionEvent,
   type PositionInputs,
   type SimDebt,
-  type Strategy,
 } from "@workspace/avalanche-core";
 
 const TODAY = "2026-10-07";
@@ -69,7 +68,6 @@ interface Over {
   debts?: PlanDebt[];
   extra?: number;
   charges?: number;
-  strategy?: Strategy;
   categoryPlans?: AffordBaseline["categoryPlans"];
   today?: string;
 }
@@ -117,7 +115,7 @@ function household(o: Over = {}): AffordBaseline {
     toISO: to,
     categoryPlans: o.categoryPlans ?? [{ categoryId: "dining", planned: 300, spentMtd: 120.25 }],
     debts: o.debts ?? [],
-    avalanche: { strategy: o.strategy ?? "avalanche", extraMonthly: o.extra ?? 0, newChargesPerMonth: o.charges ?? 0 },
+    avalanche: { extraMonthly: o.extra ?? 0, newChargesPerMonth: o.charges ?? 0 },
   };
 }
 
@@ -363,7 +361,7 @@ describe("the debt rule", () => {
 
   it("the baseline range is debtFreeRange's own", () => {
     const r = evaluateAfford(household(debt), { amount: 0 });
-    const range = debtFreeRange([VISA], 200, 0, { strategy: "avalanche", startISO: "2026-10" });
+    const range = debtFreeRange([VISA], 200, 0, { startISO: "2026-10" });
     expect(range.runs.map((x) => [x.key, x.debtFreeMonth, x.totalInterest])).toEqual([
       ["base", "2027-01", 22.48],
       ["half_extra", "2027-03", 31.12],
@@ -410,24 +408,6 @@ describe("the debt rule", () => {
     expect(r.debt.cut).toBe("50.00");
   });
 
-  it("a cut never shows a gain: where snowball's re-ordering would pay LESS interest, the baseline stands", () => {
-    // Found by search: under snowball, $131 less in October re-orders the targets and
-    // the engine pays $803.88 of interest instead of $846.12. A purchase cannot help
-    // pay debt, so H2 keeps the plan's own figure and says so.
-    const debts: PlanDebt[] = [
-      { id: "d0", name: "D0", apr: 0.27, balance: 2535, minPayment: 108 },
-      { id: "d1", name: "D1", apr: 0.07, balance: 910, minPayment: 92 },
-      { id: "d2", name: "D2", apr: 0.2, balance: 2313, minPayment: 19 },
-    ];
-    const raw = composeCutRun({ debts, extraPerMonth: 278, strategy: "snowball", startDate: new Date(2026, 9, 1), cutMonthIndex: 1, cut: 131 });
-    expect(raw).toEqual({ debtFreeMonth: "2027-11", totalInterest: 803.88 });
-    // Buffer 2,400 leaves 224.50 until payday, under the $278 extra: October's extra is cut by $131.
-    const r = evaluateAfford(household({ ...NO_CAP, debts, extra: 278, strategy: "snowball", cashBuffer: 2400 }), { amount: 131, dateISO: "2026-10-08" });
-    expect(r.debt).toEqual({ affected: true, cut: "131.00", cutMonth: "2026-10", debtFreeMonthShift: 0, interestDelta: "0.00" });
-    expect(Number(r.proposed.totalInterestLow)).toBeGreaterThanOrEqual(Number(r.baseline.totalInterestLow));
-    expect(r.assumptions).toContain(AFFORD_ASSUMPTIONS.noDebtGain);
-  });
-
   it("no planned extra, or a $0 purchase: nothing to cut", () => {
     expect(evaluateAfford(household({ ...debt, extra: 0, cashBuffer: 2600 }), { amount: 50 }).debt.affected).toBe(false);
     expect(evaluateAfford(household({ ...debt, cashBuffer: 2600 }), { amount: 0 }).debt.affected).toBe(false);
@@ -472,15 +452,14 @@ describe("the engine split: composeCutRun with nothing cut IS simulate (2,000 ra
       const debts = randomDebts(r);
       const extra = r() < 0.2 ? 0 : cents(r, 900);
       const charges = r() < 0.5 ? 0 : cents(r, 300);
-      const strategy: Strategy = r() < 0.5 ? "avalanche" : "snowball";
       const startDate = new Date(2026, 9, 1);
       const k = 1 + Math.floor(r() * 5);
-      const sim = simulate({ debts, extraPerMonth: extra, strategy, startDate, newChargesPerMonth: charges });
+      const sim = simulate({ debts, extraPerMonth: extra, startDate, newChargesPerMonth: charges });
       const want = {
         debtFreeMonth: !sim.ranOutOfTime && sim.debtFreeDate ? monthKeyOf(sim.debtFreeDate) : null,
         totalInterest: !sim.ranOutOfTime ? round2(sim.totalInterestPaid) : null,
       };
-      const got = composeCutRun({ debts, extraPerMonth: extra, strategy, startDate, newChargesPerMonth: charges, cutMonthIndex: k, cut: 0 });
+      const got = composeCutRun({ debts, extraPerMonth: extra, startDate, newChargesPerMonth: charges, cutMonthIndex: k, cut: 0 });
       expect(got, `case ${i}`).toEqual(want);
     }
   });
@@ -491,9 +470,8 @@ describe("the engine split: composeCutRun with nothing cut IS simulate (2,000 ra
       const debts = randomDebts(r);
       const extra = cents(r, 900);
       const charges = cents(r, 200);
-      const strategy: Strategy = r() < 0.5 ? "avalanche" : "snowball";
-      const want = debtFreeRange(debts, extra, charges, { strategy, startISO: "2026-10" });
-      const got = debtFreeRangeWithCut(debts, extra, charges, { strategy, startISO: "2026-10", cutMonthIndex: 1 + Math.floor(r() * 4), cut: 0 });
+      const want = debtFreeRange(debts, extra, charges, { startISO: "2026-10" });
+      const got = debtFreeRangeWithCut(debts, extra, charges, { startISO: "2026-10", cutMonthIndex: 1 + Math.floor(r() * 4), cut: 0 });
       expect(got, `case ${i}`).toEqual({ earliestMonth: want.earliestMonth, latestMonth: want.latestMonth, interestLow: want.interestLow, runs: want.runs });
     }
   });
@@ -519,7 +497,6 @@ function randomHousehold(r: () => number): AffordBaseline {
     debts: randomDebts(r),
     extra: r() < 0.3 ? 0 : cents(r, 600),
     charges: r() < 0.5 ? 0 : cents(r, 200),
-    strategy: r() < 0.5 ? "avalanche" : "snowball",
   });
 }
 

@@ -24,7 +24,6 @@ import { chartsLoaded } from "./speculative";
 // is already the entry.
 export const importCommandCenter = () => import("../pages/command-center");
 export const importForecast = () => import("../pages/forecast");
-export const importForecastOverview = () => import("../pages/forecast-overview");
 export const importReports = () => import("../pages/reports");
 export const importReportsDebt = () => import("../pages/reports/DebtPage");
 export const importReportsCashFlow = () => import("../pages/reports/CashFlowPage");
@@ -39,7 +38,6 @@ export const importTransactions = () => import("../pages/transactions");
 // (Stage 3) Banking › Register: the account tiles over the account's rows.
 export const importRegister = () => import("../pages/banking/Register");
 export const importBills = () => import("../pages/bills");
-export const importBillsOverview = () => import("../pages/bills-overview");
 export const importBudget = () => import("../pages/budget");
 export const importAllowances = () => import("../pages/allowances");
 // (W1) This week / This month — Allowances' page in a titled frame for now.
@@ -51,7 +49,6 @@ export const importSettings = () => import("../pages/settings");
 export const importAsk = () => import("../pages/ask/Ask");
 export const importSuggestions = () => import("../pages/ask/Suggestions");
 // The /next preview pages (lazy; outside the ribbon until the owner approves).
-export const importNextForecast = () => import("../pages/next/Forecast");
 export const importNextAccounts = () => import("../pages/next/Accounts");
 
 // ── href → importer map (keyed exactly as the nav links / routes) ────────────
@@ -60,9 +57,7 @@ export const importNextAccounts = () => import("../pages/next/Accounts");
 // hover warms the right chunk.
 export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/banking": importCommandCenter,
-  "/bills": importBillsOverview,
-  "/bills/all": importBills,
-  "/forecast/overview": importForecastOverview,
+  "/bills": importBills,
   "/forecast": importForecast,
   // (Stage 3) /review and /review/categories redirect to Reconcile: warm that page.
   "/review": importCommandCenter,
@@ -88,7 +83,6 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/settings": importSettings,
   "/ask": importAsk,
   "/mapping-rules": importMappingRules,
-  "/next/forecast": importNextForecast,
   // (Stage 3) /next/accounts redirects to the Register.
   "/next/accounts": importRegister,
 };
@@ -107,7 +101,6 @@ export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/reports/spending",
   "/reports/budget",
   "/reports/behavior",
-  "/next/forecast",
 ]);
 
 /** True when warming `href` would fetch the chart library. */

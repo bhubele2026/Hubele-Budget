@@ -402,24 +402,6 @@ export interface SpineNextMilestone {
   estimatedMonth: string;
 }
 
-export type DebtPlanStrategySummaryFirstKill = {
-  debtId: string;
-  month: string;
-} | null;
-
-export interface DebtPlanStrategySummary {
-  /** @nullable */
-  monthsToFreedom: number | null;
-  /**
-   * YYYY-MM
-   * @nullable
-   */
-  debtFreeMonth: string | null;
-  /** @nullable */
-  totalInterest: number | null;
-  firstKill: DebtPlanStrategySummaryFirstKill;
-}
-
 export interface DebtPlanAssumption {
   key: string;
   text: string;
@@ -443,57 +425,6 @@ export interface DebtPlanMilestone {
   monthIndex: number;
   estimatedMonth: string;
 }
-
-export type DebtPlanStrategy =
-  (typeof DebtPlanStrategy)[keyof typeof DebtPlanStrategy];
-
-export const DebtPlanStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
-
-export type DebtPlanComparisonDelta = {
-  /**
-   * Snowball minus avalanche
-   * @nullable
-   */
-  months: number | null;
-  /**
-   * Snowball minus avalanche
-   * @nullable
-   */
-  interest: number | null;
-};
-
-export type DebtPlanComparisonKillMonthsItem = {
-  debtId: string;
-  /** @nullable */
-  avalanche: string | null;
-  /** @nullable */
-  snowball: string | null;
-};
-
-export type DebtPlanComparisonDetailDebtsItem = {
-  debtId: string;
-  name: string;
-  apr: number;
-  balance: number;
-  minPayment: number;
-  /** @nullable */
-  minPaymentSource: string | null;
-};
-
-export type DebtPlanComparisonDetail = {
-  debts: DebtPlanComparisonDetailDebtsItem[];
-};
-
-export type DebtPlanComparison = {
-  avalanche: DebtPlanStrategySummary;
-  snowball: DebtPlanStrategySummary;
-  delta: DebtPlanComparisonDelta;
-  killMonths: DebtPlanComparisonKillMonthsItem[];
-  detail: DebtPlanComparisonDetail;
-};
 
 export type DebtPlanRangeRunsItemKey =
   (typeof DebtPlanRangeRunsItemKey)[keyof typeof DebtPlanRangeRunsItemKey];
@@ -560,14 +491,12 @@ export type DebtPlanPlanned60dItem = {
 };
 
 /**
- * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.
+ * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.
  */
 export interface DebtPlan {
   asOf: string;
-  strategy: DebtPlanStrategy;
   /** avalanche_settings.manual_extra — the extra the forecast plans */
   extraMonthly: number;
-  comparison: DebtPlanComparison;
   range: DebtPlanRange;
   milestones: DebtPlanMilestones;
   /** Debt minimums and the Avalanche extra still on the cash curve in the next 60 days */
@@ -5086,14 +5015,6 @@ export interface BulkCreateDebtsFromPlaidResponse {
   results: BulkCreateDebtFromPlaidResult[];
 }
 
-export type AvalancheSettingsStrategy =
-  (typeof AvalancheSettingsStrategy)[keyof typeof AvalancheSettingsStrategy];
-
-export const AvalancheSettingsStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
-
 export type AvalancheSettingsExtraSource =
   (typeof AvalancheSettingsExtraSource)[keyof typeof AvalancheSettingsExtraSource];
 
@@ -5126,7 +5047,6 @@ export const AvalancheSettingsExtraCadence = {
 } as const;
 
 export interface AvalancheSettings {
-  strategy: AvalancheSettingsStrategy;
   extraSource: AvalancheSettingsExtraSource;
   /** @nullable */
   extraBudgetCategoryId?: string | null;
@@ -5144,14 +5064,6 @@ safe above the cash buffer; manualExtra stays the monthly target.
    */
   extraWeekday: number;
 }
-
-export type AvalancheSettingsInputStrategy =
-  (typeof AvalancheSettingsInputStrategy)[keyof typeof AvalancheSettingsInputStrategy];
-
-export const AvalancheSettingsInputStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
 
 export type AvalancheSettingsInputExtraSource =
   (typeof AvalancheSettingsInputExtraSource)[keyof typeof AvalancheSettingsInputExtraSource];
@@ -5182,7 +5094,6 @@ export const AvalancheSettingsInputExtraCadence = {
 } as const;
 
 export interface AvalancheSettingsInput {
-  strategy?: AvalancheSettingsInputStrategy;
   extraSource?: AvalancheSettingsInputExtraSource;
   /** @nullable */
   extraBudgetCategoryId?: string | null;
@@ -5686,6 +5597,20 @@ export const BudgetLineWithActualPlannedSourceKind = {
   manual: "manual",
 } as const;
 
+/**
+ * Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+
+ */
+export type BudgetLineWithActualPlannedSourceBillsItemBasis =
+  (typeof BudgetLineWithActualPlannedSourceBillsItemBasis)[keyof typeof BudgetLineWithActualPlannedSourceBillsItemBasis];
+
+export const BudgetLineWithActualPlannedSourceBillsItemBasis = {
+  days: "days",
+} as const;
+
 export type BudgetLineWithActualSourceBreakdownItem = {
   source: BudgetLineWithActualSourceBreakdownItemSource;
   count: number;
@@ -5698,6 +5623,19 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
   amount: string;
   frequency: string;
   eventCount: number;
+  /** Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+ */
+  basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
+  daysInMonth?: number;
+  /** Days this entry covers: the whole month, or the days
+before / after a split's effective date inside it.
+ */
+  days?: number;
+  /** The weekly amount this entry's figure was made from. */
+  weeklyAmount?: string;
 };
 
 /**

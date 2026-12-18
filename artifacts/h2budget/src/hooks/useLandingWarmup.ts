@@ -63,7 +63,8 @@ const STAGES: WarmStage[] = [
     // The command center's chunk; its data is the LAST stage (below).
     warm: () => {},
   },
-  { href: "/forecast/overview", warm: warmForecastBundle },
+  // (Stage 7) Bills carries no chart; the forecast bundle warmed with it is the one /forecast reads.
+  { href: "/bills", warm: warmForecastBundle },
   // (Stage 3) Review is Reconcile now: /banking, already warmed above.
   {
     href: "/reports/spending",

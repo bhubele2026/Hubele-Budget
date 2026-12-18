@@ -14,7 +14,6 @@ import {
   CENTS,
   targetIndex,
   type SimDebt,
-  type Strategy,
 } from "@workspace/avalanche-core";
 import { householdMonthStartDate } from "./householdClock";
 
@@ -26,8 +25,6 @@ export type SimInputDebt = {
   balance: number;
   minPayment: number;
 };
-
-const AVALANCHE: Strategy = "avalanche";
 
 /**
  * Run the avalanche simulation for `debts` with `extraPerMonth` of extra
@@ -57,7 +54,6 @@ export function monthsUntilAvalanchePayoff(
   const sim = simulate({
     debts: work,
     extraPerMonth,
-    strategy: AVALANCHE,
     // Month 1 is the household's current month (America/Chicago), not the
     // server clock's — on the last evening of a month those differ.
     startDate: householdMonthStartDate(),
@@ -84,7 +80,6 @@ export function resolveAvalancheTargetDebt(
       balance: Number(d.balance) || 0,
       apr: Number(d.apr) || 0,
     })),
-    AVALANCHE,
   );
   if (idx === -1) return null;
   const d = active[idx];
@@ -111,7 +106,7 @@ export function avalancheRankOf(
     .filter((d) => (d.status ?? "active") === "active" && Number(d.balance) > CENTS)
     .map((d) => ({ id: d.id, balance: Number(d.balance) || 0, apr: Number(d.apr) || 0 }));
   for (let rank = 1; left.length > 0; rank += 1) {
-    const idx = targetIndex(left, AVALANCHE);
+    const idx = targetIndex(left);
     if (idx === -1) return null;
     if (left[idx]!.id === debtId) return rank;
     left.splice(idx, 1);
@@ -130,7 +125,6 @@ export function avalancheRankOf(
  * months / date and 0 savings rather than an error.
  */
 export interface AvalanchePayoffFacts {
-  strategy: Strategy;
   totalDebt: number;
   // null when the plan never pays off within the sim horizon (underwater).
   monthsToFreedom: number | null;
@@ -155,13 +149,12 @@ function toISODate(d: Date): string {
 }
 
 /**
- * Compute payoff facts for the household's active debts under `strategy` with
+ * Compute payoff facts for the household's active debts highest interest first with
  * `extraPerMonth` of avalanche extra applied. Reuses `simulate` +
  * `simulateMinimumsOnly` from the shared engine — no bespoke math here.
  */
 export function computeAvalanchePayoffFacts(
   debts: DebtRow[],
-  strategy: Strategy,
   extraPerMonth: number,
 ): AvalanchePayoffFacts {
   // Same participation filter the sim itself applies (live balance + positive
@@ -185,7 +178,6 @@ export function computeAvalanchePayoffFacts(
 
   if (work.length === 0) {
     return {
-      strategy,
       totalDebt: 0,
       monthsToFreedom: 0,
       debtFreeDate: null,
@@ -202,8 +194,8 @@ export function computeAvalanchePayoffFacts(
   // Month 1 is the household's current month (America/Chicago), not the server
   // clock's — on the last evening of a month those differ.
   const startDate = householdMonthStartDate();
-  const sim = simulate({ debts: work, extraPerMonth, strategy, startDate });
-  const minOnly = simulateMinimumsOnly({ debts: work, strategy, startDate });
+  const sim = simulate({ debts: work, extraPerMonth, startDate });
+  const minOnly = simulateMinimumsOnly({ debts: work, startDate });
 
   const monthsToFreedom = sim.ranOutOfTime ? null : sim.monthsToFreedom;
   const minOnlyMonthsToFreedom = minOnly.ranOutOfTime
@@ -220,7 +212,6 @@ export function computeAvalanchePayoffFacts(
       : null;
 
   return {
-    strategy,
     totalDebt,
     monthsToFreedom,
     debtFreeDate: sim.debtFreeDate ? toISODate(sim.debtFreeDate) : null,

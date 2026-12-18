@@ -41,7 +41,7 @@ vi.mock("@workspace/api-client-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@workspace/api-client-react")>()),
   useListDebts: () => ({ data: state.debtsFailed ? undefined : state.debts, isLoading: false, isError: state.debtsFailed, refetch: vi.fn() }),
   useListDebtBalanceHistory: () => ({ data: state.historyFailed ? undefined : [], isError: state.historyFailed, refetch: vi.fn() }),
-  useGetAvalancheSettings: () => ({ data: { strategy: "avalanche", manualExtra: "100" } }),
+  useGetAvalancheSettings: () => ({ data: { manualExtra: "100" } }),
   useGetAvalancheExtra: () => ({ data: { amount: 100 } }),
   useGetReportsBudgetFacts: () => ({ data: state.budget, isLoading: false, isError: false }),
   useGetReportsBehaviorFacts: () => ({ data: state.behavior, isLoading: false, isError: false }),
