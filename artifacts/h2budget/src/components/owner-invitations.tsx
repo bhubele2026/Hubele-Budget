@@ -1,4 +1,3 @@
-import { StatusBadge } from "@/components/next/StatusBadge";
 import {
   useGetMe,
   useListInvitations,
@@ -14,10 +13,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Panel } from "@/components/next";
+import { Card, Chip } from "@/ui";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, RotateCw, X } from "lucide-react";
-import { btn, btnLink, btnLinkDanger, fieldLabel, input, td, th } from "@/ui";
+import { btnLink, btnLinkDanger, btnSecondary, input, table, td, th } from "@/ui";
 
 const inviteSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -34,13 +32,10 @@ function formatDate(epoch: number | null | undefined): string {
   }
 }
 
-/** (C8) The invitation state as a `.chip` word; the tint only helps. */
-/** (2026-11-12) An invitation's state in the shared badge look: accepted = confirmed, pending = pending, the rest grey. */
+/** An invitation's state as one word. */
 function InvitationStatus({ status }: { status: string }) {
   const words = status ? status.charAt(0).toUpperCase() + status.slice(1) : status;
-  if (status === "accepted") return <StatusBadge state="confirmed">{words}</StatusBadge>;
-  if (status === "pending") return <StatusBadge state="pending">{words}</StatusBadge>;
-  return <span className="chip gray">{words}</span>;
+  return <Chip tone={status === "accepted" ? "good" : "plain"}>{words}</Chip>;
 }
 
 export function OwnerInvitationsSection() {
@@ -168,171 +163,134 @@ export function OwnerInvitationsSection() {
 
   const emailError = form.formState.errors.email?.message;
 
-  // (C8) A Settings › Household panel on the h2budget kit; test ids unchanged.
+  // Stage 8: the Household card. Invite on the head row, then who is in; invitations only when there are some.
   return (
-    <Panel
-      title="Members & invitations"
-      sub="Invite-only. Everyone in the household shares the same budget, transactions, debts and connected accounts."
-      span={12}
-      variant={["static", "flush"]}
-      data-testid="card-owner-invitations"
-    >
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="flex flex-col gap-3 border-b border-brand-line p-4 md:flex-row md:items-end"
-        data-testid="form-invite"
-        noValidate
-      >
-        <label className="flex flex-1 flex-col gap-1">
-          <span className={fieldLabel}>Email address</span>
+    <Card
+      title="Household"
+      aside={
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="flex items-center gap-2"
+          data-testid="form-invite"
+          noValidate
+        >
           <input
             type="email"
-            placeholder="family@example.com"
+            placeholder="Email"
+            aria-label="Email address"
             autoComplete="off"
-            className={input}
+            className={`${input} w-28 py-1.5 sm:w-44 md:w-56`}
             aria-invalid={emailError ? true : undefined}
             data-testid="input-invite-email"
             {...form.register("email")}
           />
-          {emailError ? (
-            <span className="text-micro text-bad-ink" role="alert">
-              {emailError}
-            </span>
-          ) : null}
-        </label>
-        <button
-          type="submit"
-          className={btn}
-          disabled={createInvitation.isPending}
-          data-testid="button-send-invite"
-        >
-          <Mail className="mr-1.5 inline h-4 w-4 align-[-3px]" />
-          {createInvitation.isPending ? "Sending…" : "Send invite"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            className={btnSecondary}
+            disabled={createInvitation.isPending}
+            data-testid="button-send-invite"
+          >
+            {createInvitation.isPending ? "Sending…" : "Invite"}
+          </button>
+        </form>
+      }
+      data-testid="card-owner-invitations"
+    >
+      {emailError ? (
+        <p className="-mt-2 mb-2 text-micro text-bad-ink" role="alert">
+          {emailError}
+        </p>
+      ) : null}
 
-      <div className="grid gap-0 lg:grid-cols-2 lg:divide-x lg:divide-brand-line">
-        <div className="min-w-0">
-          <h3 className={`px-4 pt-3 ${fieldLabel}`}>Invitations</h3>
-          {invitesLoading ? (
-            <div className="skeleton m-4 h-12 rounded-control" />
-          ) : (invitations ?? []).length === 0 ? (
-            <p className="px-4 py-3 text-body text-neutral-500">No invitations yet.</p>
-          ) : (
-            <div className="overflow-x-auto" data-testid="table-invitations">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={th}>Email</th>
-                    <th className={th}>Status</th>
-                    <th className={th}>Sent</th>
-                    <th className={th}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(invitations ?? []).map((inv) => (
-                    <tr key={inv.id} data-testid={`row-invitation-${inv.id}`}>
-                      <td className={td}>{inv.emailAddress}</td>
-                      <td className={td}>
-                        <InvitationStatus status={inv.status} />
-                      </td>
-                      <td className={`${td} fig text-neutral-500`}>
-                        {formatDate(inv.createdAt)}
-                      </td>
-                      <td className={`${td} text-right`}>
-                        {inv.status === "pending" && (
-                          <div className="flex justify-end gap-1">
-                            <button
-                              type="button"
-                              className={btnLink}
-                              onClick={() => handleResend(inv.id, inv.emailAddress)}
-                              disabled={resendInvitation.isPending}
-                              data-testid={`button-resend-${inv.id}`}
-                            >
-                              <RotateCw className="h-3 w-3" /> Resend
-                            </button>
-                            <button
-                              type="button"
-                              className={btnLinkDanger}
-                              onClick={() => handleRevoke(inv.id, inv.emailAddress)}
-                              disabled={revokeInvitation.isPending}
-                              data-testid={`button-revoke-${inv.id}`}
-                            >
-                              <X className="h-3 w-3" /> Revoke
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+      {membersLoading ? (
+        <div className="skeleton h-12 rounded-control" />
+      ) : (
+        <div className="-mx-2 overflow-x-auto px-2" data-testid="table-members">
+          <table className={table}>
+            <thead>
+              <tr>
+                <th className={th}>Name</th>
+                <th className={th}>Email</th>
+                <th className={th}>Joined</th>
+                <th className={th}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(members ?? []).map((m) => (
+                <tr key={m.id} data-testid={`row-member-${m.id}`}>
+                  <td className={`${td} font-semibold text-foreground`}>
+                    {m.displayName ?? "—"}
+                    {m.isOwner ? (
+                      <span className="ml-2 align-middle" data-testid={`badge-owner-${m.id}`}>
+                        <Chip>Owner</Chip>
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className={`${td} text-secondary-ink`}>{m.email ?? "—"}</td>
+                  <td className={`${td} fig text-secondary-ink`}>{formatDate(m.createdAt)}</td>
+                  <td className={`${td} whitespace-nowrap text-right`}>
+                    {!m.isOwner && (
+                      <button
+                        type="button"
+                        className="press text-label font-semibold text-foreground disabled:opacity-55"
+                        onClick={() => handleRemoveMember(m.id, m.email ?? m.displayName ?? "this member")}
+                        disabled={removeMember.isPending}
+                        data-testid={`button-remove-member-${m.id}`}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+      )}
 
-        <div className="min-w-0">
-          <h3 className={`px-4 pt-3 ${fieldLabel}`}>Members</h3>
-          {membersLoading ? (
-            <div className="skeleton m-4 h-12 rounded-control" />
-          ) : (members ?? []).length === 0 ? (
-            <p className="px-4 py-3 text-body text-neutral-500">No members yet.</p>
-          ) : (
-            <div className="overflow-x-auto" data-testid="table-members">
-              <table className="w-full">
-                <thead>
-                  <tr>
-                    <th className={th}>Email</th>
-                    <th className={th}>Name</th>
-                    <th className={th}>Role</th>
-                    <th className={th}>Joined</th>
-                    <th className={th}>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(members ?? []).map((m) => (
-                    <tr key={m.id} data-testid={`row-member-${m.id}`}>
-                      <td className={td}>{m.email ?? "—"}</td>
-                      <td className={`${td} text-neutral-500`}>{m.displayName ?? "—"}</td>
-                      <td className={td}>
-                        {m.isOwner ? (
-                          <span className="chip info" data-testid={`badge-owner-${m.id}`}>
-                            Owner
-                          </span>
-                        ) : (
-                          <span className="chip gray">Member</span>
-                        )}
-                      </td>
-                      <td className={`${td} fig text-neutral-500`}>
-                        {formatDate(m.createdAt)}
-                      </td>
-                      <td className={`${td} text-right`}>
-                        {!m.isOwner && (
-                          <button
-                            type="button"
-                            className={btnLinkDanger}
-                            onClick={() =>
-                              handleRemoveMember(m.id, m.email ?? m.displayName ?? "this member")
-                            }
-                            disabled={removeMember.isPending}
-                            data-testid={`button-remove-member-${m.id}`}
-                          >
-                            <X className="h-3 w-3" /> Remove
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+      {invitesLoading ? null : (invitations ?? []).length > 0 ? (
+        <div className="mt-3 overflow-x-auto border-t border-brand-line pt-2" data-testid="table-invitations">
+          <table className={table}>
+            <tbody>
+              {(invitations ?? []).map((inv) => (
+                <tr key={inv.id} data-testid={`row-invitation-${inv.id}`}>
+                  <td className={td}>{inv.emailAddress}</td>
+                  <td className={td}>
+                    <InvitationStatus status={inv.status} />
+                  </td>
+                  <td className={`${td} fig text-secondary-ink`}>{formatDate(inv.createdAt)}</td>
+                  <td className={`${td} text-right`}>
+                    {inv.status === "pending" && (
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          className={btnLink}
+                          onClick={() => handleResend(inv.id, inv.emailAddress)}
+                          disabled={resendInvitation.isPending}
+                          data-testid={`button-resend-${inv.id}`}
+                        >
+                          Resend
+                        </button>
+                        <button
+                          type="button"
+                          className={btnLinkDanger}
+                          onClick={() => handleRevoke(inv.id, inv.emailAddress)}
+                          disabled={revokeInvitation.isPending}
+                          data-testid={`button-revoke-${inv.id}`}
+                        >
+                          Revoke
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </Panel>
+      ) : null}
+    </Card>
   );
 }

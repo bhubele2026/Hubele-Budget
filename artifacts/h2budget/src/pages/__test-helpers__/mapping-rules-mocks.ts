@@ -140,3 +140,12 @@ export function defaultMappingRulesWouterMock(
     Link: ({ children }) => children ?? null,
   };
 }
+
+/**
+ * Stage 8: the Rules page starts with every category closed (rows open in place). A test that works on rows opens the
+ * categories its fixture holds by seeding the page's own persisted "open" set before it renders.
+ */
+export function openAllRuleCategories(rules: ReadonlyArray<{ categoryId?: string | null }>): void {
+  const keys = Array.from(new Set(rules.map((r) => r.categoryId ?? "__uncategorized__")));
+  window.localStorage.setItem("h2budget:mappingRules:openCategories", JSON.stringify(keys));
+}

@@ -3,10 +3,8 @@ import { render, screen, cleanup, fireEvent, within, act } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 
-// (C8) Settings as one area with a local tab bar (`?tab=`). Pins the tab
-// model, that every old link to /settings still lands on Banks, what each tab
-// holds (ST-01…19), the bank panels with an AccountChip per account, and that
-// a tab change keeps the page mounted (an unsaved edit survives it).
+// Stage 8: Settings is ONE page (mockup 12), no tabs. Pins the parts, the bank rows with what opens under each, the
+// confirm in front of the paid refresh, and that every old `?tab=` link lands on /settings scrolled to its part.
 
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/components/owner-invitations", () => ({
@@ -22,15 +20,13 @@ vi.mock("@/components/plaid-sync-history", () => ({
   PlaidSyncHistory: ({ itemId }: { itemId: string }) => <div data-testid={`stub-sync-history-${itemId}`} />,
 }));
 vi.mock("react-plaid-link", () => ({ usePlaidLink: () => ({ open: vi.fn(), ready: false }) }));
+const runSync = vi.hoisted(() => vi.fn(async (_opts?: unknown) => undefined));
 vi.mock("@/hooks/use-plaid-sync", () => ({
-  usePlaidSync: () => ({ runSync: vi.fn(async () => undefined), isPending: false }),
+  usePlaidSync: () => ({ runSync, isPending: false }),
   formatPlaidErrorForDisplay: (s: string) => s,
 }));
-// The fold-in tabs are lazy chunks with their own tests; here they are stubs.
-vi.mock("./settings/AutomationTab", () => ({ default: () => <div data-testid="stub-automation" /> }));
-vi.mock("./settings/MorningTextTab", () => ({ default: () => <div data-testid="stub-morning-text" /> }));
-vi.mock("./settings/AiCostTab", () => ({ default: () => <div data-testid="stub-ai-cost" /> }));
-vi.mock("./settings/MemoryTab", () => ({ default: () => <div data-testid="stub-memory" /> }));
+// Money has its own test (MoneyCard.test.tsx); here it is a stub.
+vi.mock("./settings/MoneyCard", () => ({ MoneyCard: () => <div data-testid="stub-money" /> }));
 
 const updateSettings = vi.hoisted(() => vi.fn());
 vi.mock("@workspace/api-client-react", () => {
@@ -97,7 +93,8 @@ vi.mock("@workspace/api-client-react", () => {
 });
 
 import SettingsPage from "./settings";
-import { SETTINGS_TABS, tabHref, tabOf } from "./settings/settingsTabs";
+import { SETTINGS_TABS } from "./settings/settingsTabs";
+import { partOf } from "./settings/settingsTabList";
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
@@ -109,160 +106,129 @@ function open(path: string) {
   );
 }
 
-beforeEach(() => cleanup());
+beforeEach(() => {
+  cleanup();
+  runSync.mockClear();
+});
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
 
-describe("(C8) the tab model", () => {
-  it("eight tabs; Banks is plain /settings; anything unknown is Banks", () => {
-    expect(SETTINGS_TABS.map((t) => t.label)).toEqual([
-      "Banks",
-      "Household",
-      "Data",
-      "Automation",
-      "Morning text",
-      "AI cost",
-      "Memory",
-      "Privacy",
-    ]);
-    expect(tabHref("banks")).toBe("/settings");
-    expect(tabHref("morning-text")).toBe("/settings?tab=morning-text");
-    expect(tabOf("")).toBe("banks");
-    expect(tabOf("?tab=ai")).toBe("ai");
-    expect(tabOf("tab=household&x=1")).toBe("household");
-    expect(tabOf("tab=nope")).toBe("banks");
+describe("(Stage 8) old tab links map to a part of the page", () => {
+  it("each old tab still has a name; the ones whose part stayed map to it, the sunset ones to the top", () => {
+    expect(SETTINGS_TABS).toHaveLength(8);
+    expect(partOf("")).toBeNull();
+    expect(partOf("?tab=banks")).toBeNull();
+    expect(partOf("?tab=household")).toBe("household");
+    expect(partOf("tab=data&x=1")).toBe("data");
+    expect(partOf("?tab=privacy")).toBe("privacy");
+    expect(partOf("?tab=automation")).toBe("money");
+    for (const gone of ["morning-text", "ai", "memory", "nope"]) expect(partOf(`?tab=${gone}`)).toBeNull();
   });
 });
 
-describe("(C8) Settings — tabs", () => {
-  it("/settings opens on Banks, with the env chip, the tab bar and the bank panels", () => {
+describe("(Stage 8) Settings — one page", () => {
+  it("shows every part at once, with no tab bar; the page's name is for screen readers only", () => {
     open("/settings");
-    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(screen.getByTestId("badge-plaid-env").textContent).toBe("Plaid: production");
-    const links = within(screen.getByTestId("settings-tabs")).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(SETTINGS_TABS.map((t) => t.label));
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(SETTINGS_TABS.map((t) => tabHref(t.key)));
-    expect(screen.getByTestId("settings-tab-link-banks").getAttribute("aria-current")).toBe("page");
-    expect(screen.getByTestId("settings-tab-link-household").getAttribute("aria-current")).toBeNull();
+    expect(screen.queryByTestId("settings-tabs")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" }).className).toContain("sr-only");
+    for (const id of ["panel-banks", "stub-owner-invitations", "stub-money", "panel-appearance", "panel-workbook-import", "settings-whats-new", "settings-privacy"]) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
+    // The old allowance, bucket and tracker panels are not on the page.
+    for (const id of ["panel-allowances", "panel-bucket-names", "panel-trackers"]) expect(screen.queryByTestId(id)).toBeNull();
+  });
 
+  it("Banks: a row per bank with its accounts and Sync; the bank opens in place for the rest", () => {
+    open("/settings");
     const banks = screen.getByTestId("panel-banks");
     expect(within(banks).getByTestId("button-link-bank")).toBeTruthy();
-    expect(within(banks).getByTestId("row-refresh-consent-expirations")).toBeTruthy();
-    // One panel per bank, half width on desktop, with the account's identity edge.
+    expect(screen.getByTestId("badge-plaid-env").textContent).toBe("production");
     const chase = screen.getByTestId("plaid-item-item-chase");
-    expect(chase.className).toContain("span-6");
-    expect(chase.className).toContain("panel-accent-checking");
-    expect(screen.getByTestId("plaid-item-item-amex").className).toContain("panel-accent-amex");
-    // Every account as a chip with its masked digits.
-    expect(within(chase).getByText("••4321")).toBeTruthy();
-    expect(within(screen.getByTestId("plaid-item-item-amex")).getByText("••1009")).toBeTruthy();
-    // The cutoff picker only until the first sync.
-    expect(within(chase).queryByLabelText("Import after")).toBeNull();
-    expect(within(screen.getByTestId("plaid-item-item-amex")).getByLabelText("Import after")).toBeTruthy();
+    expect(chase.textContent).toContain("Chase");
+    expect(chase.textContent).toContain("Total Checking ··4321");
     expect(screen.getByTestId("button-sync-item-chase")).toBeTruthy();
+    expect(screen.getByTestId("button-sync-item-amex")).toBeTruthy();
+    // Rarely used controls sit under the bank, not in its row.
+    expect(screen.queryByTestId("button-force-refresh-item-chase")).toBeNull();
+    fireEvent.click(screen.getByTestId("button-bank-open-item-chase"));
     expect(screen.getByTestId("button-force-refresh-item-chase")).toBeTruthy();
     expect(screen.getByTestId("button-unlink-item-chase")).toBeTruthy();
     expect(screen.getByTestId("stub-sync-history-item-chase")).toBeTruthy();
     expect(screen.getByTestId("stub-bank-health-sweep")).toBeTruthy();
-    // Other tabs' sections are not on this one.
-    expect(screen.queryByTestId("panel-allowances")).toBeNull();
-    expect(screen.queryByTestId("panel-workbook-import")).toBeNull();
+    // The import-start picker shows only until the account's first sync.
+    expect(within(screen.getByTestId("bank-open-item-chase")).queryByLabelText("Import after")).toBeNull();
+    fireEvent.click(screen.getByTestId("button-bank-open-item-amex"));
+    expect(within(screen.getByTestId("bank-open-item-amex")).getByLabelText("Import after")).toBeTruthy();
   });
 
-  it("Household holds members, allowances, bucket names (five) and trackers", () => {
-    open("/settings?tab=household");
-    expect(screen.getByTestId("settings-tab-link-household").getAttribute("aria-current")).toBe("page");
-    expect(screen.getByTestId("stub-owner-invitations")).toBeTruthy();
-    expect(screen.getByTestId("panel-allowances").className).toContain("span-6");
-    expect((screen.getByLabelText("Weekly allowance") as HTMLInputElement).value).toBe("100");
-    const buckets = screen.getByTestId("panel-bucket-names");
-    expect(within(buckets).getAllByRole("textbox")).toHaveLength(5);
-    expect(buckets.querySelector('[role="note"]')?.getAttribute("aria-label")).toContain("five weekly spending buckets");
-    expect(screen.getByTestId("panel-trackers").className).toContain("span-12");
-    expect(screen.queryByTestId("panel-banks")).toBeNull();
+  it("Force refresh (the paid pull) asks first, in words about the cost; Sync does not", () => {
+    open("/settings");
+    fireEvent.click(screen.getByTestId("button-sync-item-chase"));
+    expect(runSync).toHaveBeenLastCalledWith({ itemId: "item-chase" });
+    fireEvent.click(screen.getByTestId("button-bank-open-item-chase"));
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByTestId("button-force-refresh-item-chase"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(String(confirm.mock.calls[0]![0])).toMatch(/paid Plaid refresh/);
+    expect(runSync).toHaveBeenCalledTimes(1); // only the plain Sync
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId("button-force-refresh-item-chase"));
+    expect(runSync).toHaveBeenLastCalledWith({ itemId: "item-chase", force: true });
   });
 
-  it("ST-05: the allowance form saves the three amounts, and refuses an empty one", async () => {
-    updateSettings.mockClear();
-    open("/settings?tab=household");
-    const form = screen.getByTestId("panel-allowances").querySelector("form")!;
-    fireEvent.change(screen.getByLabelText("Weekly allowance"), { target: { value: "125" } });
-    await act(async () => {
-      fireEvent.submit(form);
-    });
-    expect(updateSettings).toHaveBeenCalledTimes(1);
-    expect(updateSettings.mock.calls[0]![0]).toEqual({
-      data: {
-        weeklyAllowanceAmount: "125",
-        monthlyAllowanceAmount: "400",
-        unplannedAllowanceAmount: "50",
-        primaryAccount: "",
-      },
-    });
-    fireEvent.change(screen.getByLabelText("Monthly allowance"), { target: { value: "" } });
-    await act(async () => {
-      fireEvent.submit(form);
-    });
-    expect(screen.getByTestId("allowance-form-error").textContent).toBe("Every allowance needs an amount.");
-    expect(updateSettings).toHaveBeenCalledTimes(1);
+  it("Unlink keeps its confirm and does nothing when it is declined", () => {
+    open("/settings");
+    fireEvent.click(screen.getByTestId("button-bank-open-item-chase"));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByTestId("button-unlink-item-chase"));
+    expect(String(confirm.mock.calls[0]![0])).toMatch(/Unlink Chase\?/);
   });
 
-  it("ST-16: bucket names save all five, blanks fall back to the defaults", () => {
-    updateSettings.mockClear();
-    open("/settings?tab=household");
-    const buckets = screen.getByTestId("panel-bucket-names");
-    const boxes = within(buckets).getAllByRole("textbox");
-    fireEvent.change(boxes[0]!, { target: { value: "Food" } });
-    fireEvent.change(boxes[1]!, { target: { value: "  " } });
-    fireEvent.click(within(buckets).getByRole("button", { name: "Save" }));
-    const sent = updateSettings.mock.calls[0]![0] as { data: { preferences: { weeklyBucketLabels: Record<string, string> } } };
-    const labels = sent.data.preferences.weeklyBucketLabels;
-    expect(Object.keys(labels)).toHaveLength(5);
-    expect(labels.groceries).toBe("Food");
-    expect(labels.dining).toBe("Dining");
-  });
-
-  it("Data holds the workbook import; Privacy the privacy words", () => {
-    open("/settings?tab=data");
+  it("Data holds the workbook import; Privacy opens its words in a dialog", () => {
+    open("/settings");
     expect(within(screen.getByTestId("panel-workbook-import")).getByLabelText("Upload workbook")).toBeTruthy();
-    cleanup();
-    open("/settings?tab=privacy");
+    expect(screen.queryByText(/Plaid brokers the bank connection/)).toBeNull();
+    fireEvent.click(screen.getByTestId("settings-privacy"));
     expect(screen.getByTestId("panel-privacy").textContent).toContain("Plaid brokers the bank connection.");
   });
+});
 
-  it("the four fold-in tabs (Automation, Morning text, AI cost, Memory) load their own chunks", async () => {
-    open("/settings?tab=automation");
-    expect(await screen.findByTestId("stub-automation")).toBeTruthy();
-    cleanup();
-    open("/settings?tab=morning-text");
-    expect(await screen.findByTestId("stub-morning-text")).toBeTruthy();
-    cleanup();
-    open("/settings?tab=ai");
-    expect(await screen.findByTestId("stub-ai-cost")).toBeTruthy();
-    cleanup();
-    open("/settings?tab=memory");
-    expect(await screen.findByTestId("stub-memory")).toBeTruthy();
+describe("(Stage 8) old /settings?tab= links land on the one page, never blank", () => {
+  const scrolled: string[] = [];
+  beforeEach(() => {
+    scrolled.length = 0;
+    vi.useFakeTimers();
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
   });
+  afterEach(() => vi.useRealTimers());
 
-  it("an unknown tab is Banks, never a blank page", () => {
-    open("/settings?tab=wat");
+  it.each([
+    ["household", "settings-part-household"],
+    ["data", "settings-part-data"],
+    ["privacy", "settings-part-privacy"],
+    ["automation", "settings-part-money"],
+  ])("?tab=%s scrolls to its part", (tab, id) => {
+    open(`/settings?tab=${tab}`);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(scrolled).toEqual([id]);
     expect(screen.getByTestId("panel-banks")).toBeTruthy();
   });
 
-  it("a tab change keeps the page mounted: an unsaved allowance edit survives a look at Banks", () => {
-    open("/settings?tab=household");
-    fireEvent.change(screen.getByLabelText("Weekly allowance"), { target: { value: "125" } });
+  it.each(["morning-text", "ai", "memory", "wat"])("?tab=%s opens the page at the top", (tab) => {
+    open(`/settings?tab=${tab}`);
     act(() => {
-      fireEvent.click(screen.getByTestId("settings-tab-link-banks"));
+      vi.advanceTimersByTime(200);
     });
+    expect(scrolled).toEqual([]);
     expect(screen.getByTestId("panel-banks")).toBeTruthy();
-    expect(window.location.search).toBe("");
-    act(() => {
-      fireEvent.click(screen.getByTestId("settings-tab-link-household"));
-    });
-    expect(window.location.search).toBe("?tab=household");
-    expect((screen.getByLabelText("Weekly allowance") as HTMLInputElement).value).toBe("125");
   });
 });
