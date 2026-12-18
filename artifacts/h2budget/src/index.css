@@ -1142,6 +1142,9 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   .bar-btn { scroll-snap-align: start; }
   .bar-btn { transition-property: color, background-color, transform; transition-duration: var(--dur-in), var(--dur-in), var(--dur-press); }
+  /* The label the pill is travelling TO turns white as the pill reaches it, not before: white on the bar's own ground
+     left the word missing for the length of the glide. The button it leaves has no delay. */
+  .bar-btn[aria-current="page"] { transition-delay: calc(var(--dur-travel) * 0.5), 0s, 0s; }
   .bar-strip {
     scroll-padding-inline: 0px;
     scroll-snap-type: x proximity;
@@ -1430,13 +1433,15 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
     .page-in, .page-out, .rise-in, .roll-in, .settle-in, .tile-glow,
-    .line-draw, .fill-fade, .mark-in, .body-in {
+    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole {
       animation: none !important;
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
+    /* Tailwind's `animate-pulse` skeletons loop on a literal 2s: no dial reaches them. */
+    .animate-pulse { animation: none !important; }
     .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select, input[type="checkbox"],
-    .bar-sweep, .bar-morph, .row-morph, .list-morph, .row-open,
+    .bar-sweep, .bar-rise, .bar-morph, .row-morph, .list-morph, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
       transition: none !important;
@@ -1796,10 +1801,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
    utility such as `absolute` or `after:` on a control still wins. */
 @layer base {
   @media screen and ((max-width: 47.99rem) or (pointer: coarse)) {
-    :where(button, [role="button"], [role="tab"], summary) {
+    :where(button, [role="button"], [role="tab"], summary, a[href]:not(.bar-btn)) {
       position: relative;
     }
-    :where(button, [role="button"], [role="tab"], summary)::after {
+    :where(button, [role="button"], [role="tab"], summary, a[href]:not(.bar-btn))::after {
       content: "";
       position: absolute;
       top: 50%;
@@ -1813,6 +1818,18 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     :where(select, input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"])) {
       min-height: 36px;
     }
+    /* The 16 px checkbox keeps its look and takes a 36 px hit area: 10 px of transparent border (its fill stops at the
+       padding box, its ring is drawn inset), pulled back by a negative margin so nothing in the row moves. */
+    :where(input[type="checkbox"]) {
+      box-sizing: content-box;
+      border: 10px solid transparent;
+      border-radius: 15px;
+      background-clip: padding-box;
+      margin: -10px;
+      box-shadow: inset 0 0 0 1px hsl(var(--input));
+    }
+    :where(input[type="checkbox"]):hover { box-shadow: inset 0 0 0 1px var(--color-secondary-ink); }
+    :where(input[type="checkbox"]):checked { box-shadow: inset 0 0 0 1px var(--color-btn-primary); }
   }
 }
 
@@ -1882,5 +1899,8 @@ html[data-motion="lite"] .bar-rise { transition: none; }
     -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
     mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent 100%);
     padding-right: 22px;
+    /* The row scrolls, so it clips: give the chips' 36 px hit areas room inside it (and take the room back outside). */
+    padding-block: 6px;
+    margin-block: -6px;
   }
 }

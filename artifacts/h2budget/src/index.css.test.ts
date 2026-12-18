@@ -155,6 +155,11 @@ describe("index.css — the literal-duration kills stay, because dials cannot re
     expect(kills).toMatch(/\.skeleton[^{]*\{[^}]*animation:\s*none\s*!important/s);
   });
 
+  it("the Tailwind `animate-pulse` skeletons are killed under reduced motion (literal loop, no dial reaches it)", () => {
+    const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(kills).toMatch(/\.animate-pulse\s*\{\s*animation:\s*none\s*!important/);
+  });
+
   it("(Every click glides) the arrival classes are named in the reduced-motion kill list too", () => {
     const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     for (const c of [".page-in", ".page-out", ".rise-in", ".roll-in", ".tile-glow"]) {

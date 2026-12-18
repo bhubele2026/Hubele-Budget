@@ -362,8 +362,8 @@ export default function AvalanchePage() {
 
         {filter === "open" ? (
           <div className="overflow-x-auto px-5 pb-4 md:px-6">
-            <table className={cn(table, "min-w-[760px]")}>
-              <thead>
+            <table className={cn(table, "min-w-[760px] max-sm:block max-sm:min-w-0")}>
+              <thead className="max-sm:sr-only">
                 <tr>
                   <th className={th}>#</th>
                   <th className={th}>Debt</th>
@@ -378,10 +378,10 @@ export default function AvalanchePage() {
                   <th className={cn(th, "text-right")}>Gone</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block">
                 {openDebts.length === 0 && (
-                  <tr>
-                    <td colSpan={9} className={emptyNote}>
+                  <tr className="max-sm:block">
+                    <td colSpan={9} className={cn(emptyNote, "max-sm:block")}>
                       No open debts
                     </td>
                   </tr>
@@ -403,11 +403,11 @@ export default function AvalanchePage() {
                         }}
                         data-testid={`row-debt-${d.id}`}
                         aria-expanded={isOpen}
-                        className={cn("cursor-pointer transition-colors duration-[--dur-soft] hover:bg-chrome-hover", isNow && "bg-brand-tint")}
+                        className={cn("cursor-pointer transition-colors duration-[--dur-soft] hover:bg-chrome-hover", isNow && "bg-brand-tint", DEBT_ROW_PHONE)}
                         onClick={() => setOpenId(isOpen ? null : d.id)}
                       >
-                        <td className={cn(td, "text-secondary-ink")}>{i + 1}</td>
-                        <td className={cn(td, isNow && "font-medium")}>
+                        <td className={cn(td, "text-secondary-ink", PHONE_CELL, "max-sm:order-1 max-sm:col-span-1")}>{i + 1}</td>
+                        <td className={cn(td, isNow && "font-medium", PHONE_CELL, "max-sm:order-1 max-sm:col-span-6")}>
                           <div className="flex min-w-[9.5rem] flex-wrap items-center gap-2 sm:min-w-0">
                             <span className="truncate" title={d.name}>
                               {d.name}
@@ -420,27 +420,27 @@ export default function AvalanchePage() {
                             {stale ? <Chip tone="bad">{stale}</Chip> : null}
                           </div>
                         </td>
-                        <td className={tdNum}>{isBlank(dbt.apr) ? "—" : fmtPct(d.apr)}</td>
-                        <td className={cn(td, "w-[22%] min-w-[110px]")} aria-hidden>
+                        <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2", PHONE_LABEL)} data-label="APR">{isBlank(dbt.apr) ? "—" : fmtPct(d.apr)}</td>
+                        <td className={cn(td, "w-[22%] min-w-[110px]", PHONE_CELL, "max-sm:order-2 max-sm:col-span-10 max-sm:min-w-0 max-sm:w-auto")} aria-hidden>
                           <span className="block h-1.5 rounded-full bg-track">
                             <GrowFill pct={maxBalance > 0 ? Math.max(1, (d.balance / maxBalance) * 100) : 0} index={i} className={isNow ? "bg-bad" : "bg-brand-fill"} />
                           </span>
                         </td>
-                        <td className={tdNum}>
+                        <td className={cn(tdNum, PHONE_CELL, "max-sm:order-1 max-sm:col-span-3 max-sm:!text-right")}>
                           <div className="font-medium">{cents(d.balance)}</div>
                           {/* The balance already nets tagged payments the creditor has not reported; the hint shows the delta. */}
                           <DebtPendingHint debt={dbt} fmt={cents} />
                         </td>
-                        <td className={cn(tdNum, minBlank && "text-bad-ink font-medium")}>{minBlank ? "—" : cents(d.minPayment)}</td>
-                        <td className={tdNum}>{days == null ? "—" : `${days} d`}</td>
-                        <td className={cn(tdNum, "text-secondary-ink")}>{cents(dailyInterest(d))}</td>
-                        <td className={cn(tdNum, "whitespace-nowrap font-medium")}>
+                        <td className={cn(tdNum, minBlank && "text-bad-ink font-medium", PHONE_CELL, "max-sm:order-3 max-sm:col-span-2", PHONE_LABEL)} data-label="Minimum">{minBlank ? "—" : cents(d.minPayment)}</td>
+                        <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2", PHONE_LABEL)} data-label="Due">{days == null ? "—" : `${days} d`}</td>
+                        <td className={cn(tdNum, "text-secondary-ink", PHONE_CELL, "max-sm:order-3 max-sm:col-span-2", PHONE_LABEL)} data-label="A day">{cents(dailyInterest(d))}</td>
+                        <td className={cn(tdNum, "whitespace-nowrap font-medium", PHONE_CELL, "max-sm:order-3 max-sm:col-span-2", PHONE_LABEL)} data-label="Gone">
                           {serverPayoff ? (serverPayoff.get(d.id) ? monthOfIso(serverPayoff.get(d.id)!) : "—") : k ? fmtMonth(k.date) : "—"}
                         </td>
                       </tr>
                       {isOpen && drillDebt ? (
-                        <tr data-testid={`detail-debt-${d.id}`}>
-                          <td colSpan={9} className="border-b border-brand-line bg-chrome-hover p-4">
+                        <tr data-testid={`detail-debt-${d.id}`} className="max-sm:block">
+                          <td colSpan={9} className="border-b border-brand-line bg-chrome-hover p-4 max-sm:block">
                             <DebtDetail
                               debt={drillDebt}
                               schedule={drillSchedule}
@@ -457,19 +457,19 @@ export default function AvalanchePage() {
                 })}
               </tbody>
               {openDebts.length > 0 && (
-                <tfoot>
-                  <tr className="font-medium">
-                    <td className={td} />
-                    <td className={td}>
+                <tfoot className="max-sm:block">
+                  <tr className="font-medium max-sm:grid max-sm:grid-cols-10 max-sm:items-end max-sm:gap-x-2 max-sm:gap-y-2 max-sm:px-1 max-sm:pt-3">
+                    <td className="max-sm:hidden" />
+                    <td className={cn(td, PHONE_CELL, "max-sm:order-1 max-sm:col-span-7")}>
                       {openDebts.length} {openDebts.length === 1 ? "debt" : "debts"}
                     </td>
-                    <td className={td} />
-                    <td className={td} />
-                    <td className={tdNum}>{cents(totalBalance)}</td>
-                    <td className={tdNum}>{cents(totalMin)}</td>
-                    <td className={td} />
-                    <td className={tdNum}>{cents(totalDaily)}</td>
-                    <td className={tdNum}>
+                    <td className="max-sm:hidden" />
+                    <td className="max-sm:hidden" />
+                    <td className={cn(tdNum, PHONE_CELL, "max-sm:order-1 max-sm:col-span-3 max-sm:!text-right")}>{cents(totalBalance)}</td>
+                    <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-3 max-sm:!text-left", PHONE_LABEL)} data-label="Minimum">{cents(totalMin)}</td>
+                    <td className="max-sm:hidden" />
+                    <td className={cn(tdNum, PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-7 max-sm:!text-left", PHONE_LABEL)} data-label="A day">{cents(totalDaily)}</td>
+                    <td className={cn(tdNum, "whitespace-nowrap", PHONE_CELL, "max-sm:order-3 max-sm:col-span-2 max-sm:col-start-9 max-sm:!text-left", PHONE_LABEL)} data-label="Gone">
                       {serverPayoff
                         ? fri.debtFreeDate
                           ? monthOfIso(fri.debtFreeDate)
@@ -649,6 +649,8 @@ function DebtDetail({
 
 /** Phone: a schedule cell is a plain block with no padding or hairline of its own (the row draws the hairline). */
 const PHONE_CELL = "max-sm:block max-sm:border-0 max-sm:!p-0 max-sm:text-left";
+/** Phone: one payoff-order row is a short card: number, debt and balance; the bar; then APR, Minimum, Due, A day, Gone under their small labels. */
+const DEBT_ROW_PHONE = "max-sm:grid max-sm:grid-cols-10 max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-2 max-sm:border-b max-sm:border-brand-line max-sm:px-1 max-sm:py-3";
 /** Phone: the small label above a figure, from its `data-label`. */
 const PHONE_LABEL = "max-sm:before:block max-sm:before:text-micro max-sm:before:font-normal max-sm:before:text-secondary-ink max-sm:before:content-[attr(data-label)]";
 

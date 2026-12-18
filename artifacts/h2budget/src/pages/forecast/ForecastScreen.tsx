@@ -99,10 +99,12 @@ export function ForecastScreen({
   return (
     <div className="space-y-4" data-testid="forecast-screen">
       <Card hero data-testid="forecast-head">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Label>Lowest · next {horizonLabel}</Label>
+        {/* Phone: the label, then its figure straight under it, then the range chips, then the other chips (flex order; the header row dissolves). */}
+        <div className="flex flex-col sm:block">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:contents">
+          <Label className="max-sm:order-1">Lowest · next {horizonLabel}</Label>
           {api ? (
-            <div className="flex flex-wrap items-center gap-1.5" data-testid="horizon-tabs">
+            <div className="flex flex-wrap items-center gap-1.5 max-sm:order-3 max-sm:mt-3.5" data-testid="horizon-tabs">
               <ChoiceChips
                 ariaLabel="Range"
                 value={String(ctx.horizonDays)}
@@ -125,7 +127,7 @@ export function ForecastScreen({
           ) : null}
         </div>
         {api?.lookbackOpen ? (
-          <div className="mt-2 flex items-center justify-end gap-2" data-testid="forecast-lookback-panel">
+          <div className="mt-2 flex items-center justify-end gap-2 max-sm:order-4" data-testid="forecast-lookback-panel">
             <label htmlFor="forecast-from" className="text-micro font-medium text-hero-ink-2">
               From
             </label>
@@ -145,14 +147,14 @@ export function ForecastScreen({
         ) : null}
 
         <BigNumber
-          className="mt-2.5"
+          className="mt-2.5 max-sm:order-2 max-sm:mt-1"
           data-testid="forecast-lowest"
           value={lowShown ? whole(lowest) : "—"}
           unit={lowShown && proj?.lowestDate ? shortDate(proj.lowestDate) : undefined}
           tone={lowShown && lowest < 0 ? "bad" : "ink"}
         />
 
-        <div className="mt-3.5 flex flex-wrap items-center gap-2" data-testid="forecast-chips">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 max-sm:order-5 max-sm:mt-2.5" data-testid="forecast-chips">
           <Chip data-testid="chip-today">Today {ctx.bankBalance != null ? whole(ctx.bankBalance) : "—"}</Chip>
           {payday ? (
             <Chip tone="good" data-testid="chip-payday">
@@ -180,6 +182,7 @@ export function ForecastScreen({
           >
             Show bills
           </button>
+        </div>
         </div>
       </Card>
 

@@ -60,7 +60,7 @@ const LIST_LIMIT = CARDS_LIST_LIMIT;
 /** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
 const cell = `${td} !px-1.5 sm:!px-4`;
 /** Phone: the category cell keeps room for a whole category name (the select fills it), so it never clips. */
-const catCell = `${cell} min-w-[8.5rem] sm:min-w-0`;
+const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0`;
 const cellNum = `${tdNum} !px-1.5 sm:!px-4`;
 const head = `${th} !px-1.5 sm:!px-4`;
 const SHOWN_FIRST = 13;

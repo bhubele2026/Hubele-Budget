@@ -35,6 +35,7 @@ export function H2Wordmark({
   size = 26,
   className,
   "data-testid": testId,
+  wordClassName,
 }: {
   /**
    * `white` = on the navy chrome (header, hero band): the box is a white ring
@@ -47,6 +48,8 @@ export function H2Wordmark({
   size?: number;
   className?: string;
   "data-testid"?: string;
+  /** Extra classes on the "Budget" word (the top bar drops it on a phone and keeps the mark). */
+  wordClassName?: string;
 }) {
   const S = size;
   // At the default rail size this lands on 8px — `--radius-control` exactly —
@@ -89,6 +92,7 @@ export function H2Wordmark({
       </span>
       <span
         aria-hidden
+        className={wordClassName}
         style={{
           fontSize: S * 0.56,
           fontWeight: 600,
