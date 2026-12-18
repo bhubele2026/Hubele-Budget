@@ -26,6 +26,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useListCategories: () => ({ data: [{ id: "c-x", name: "X" }], isLoading: false }),
   useUpsertBudgetLine: () => ({ mutate: vi.fn(), isPending: false }),
   usePinBudgetLine: () => ({ mutate: vi.fn(), isPending: false }),
+  usePinBudgetMonth: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateCategory: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteCategory: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateCategory: () => ({ mutate: vi.fn(), isPending: false }),

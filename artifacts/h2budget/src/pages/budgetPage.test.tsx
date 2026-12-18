@@ -43,6 +43,7 @@ const categories = [
 const updateTxMock = vi.fn(async (_a: { id: string; data: { categoryId: string | null } }) => undefined);
 const upsertMutate = vi.fn();
 const pinMutate = vi.fn();
+const pinMonthMutate = vi.fn();
 const createMutate = vi.fn();
 const toastMock = vi.fn((_t: unknown) => ({ dismiss: vi.fn() }));
 const location = vi.fn();
@@ -67,6 +68,7 @@ vi.mock("@workspace/api-client-react", () => ({
   useListCategories: () => ({ data: categories, isLoading: false }),
   useUpsertBudgetLine: () => ({ mutate: upsertMutate, isPending: false }),
   usePinBudgetLine: () => ({ mutate: pinMutate, isPending: false }),
+  usePinBudgetMonth: () => ({ mutate: pinMonthMutate, isPending: false }),
   useCreateCategory: () => ({ mutate: createMutate, isPending: false }),
   useDeleteCategory: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateCategory: () => ({ mutate: vi.fn(), isPending: false }),
@@ -118,7 +120,7 @@ beforeEach(() => {
   cleanup();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-05-17T18:00:00Z"));
-  for (const m of [updateTxMock, upsertMutate, pinMutate, createMutate, toastMock, location]) m.mockClear();
+  for (const m of [updateTxMock, upsertMutate, pinMutate, pinMonthMutate, createMutate, toastMock, location]) m.mockClear();
   txParams.length = 0;
   queryFailure = "none";
   weeklySplit = { weeklyItemId: "wk", weeklyAmount: "350.00", effectiveFrom: "2026-05-01", valid: true, lines: [
@@ -174,9 +176,13 @@ describe("Over list", () => {
     expect(screen.getByTestId("over-chip").textContent).toBe("$390 over · 3 envelopes");
   });
 
-  it("carries no suggestion, no week view, no allowance, no pin", () => {
+  it("carries no suggestion, no week view, no allowance; the month has a Pin chip", () => {
     renderPage();
-    expect(document.body.textContent).not.toMatch(/suggest|allowance|weekly|unplanned|\bpin(ned)?\b/i);
+    expect(document.body.textContent).not.toMatch(/suggest|allowance|weekly|unplanned/i);
+    const pin = screen.getByTestId("button-toggle-pin-month").querySelector("button")!;
+    expect(pin.textContent).toBe("Pin");
+    fireEvent.click(pin);
+    expect(pinMonthMutate.mock.calls[0]![0]).toEqual({ monthStart: TEST_MONTH, data: { pinned: true } });
   });
 });
 
