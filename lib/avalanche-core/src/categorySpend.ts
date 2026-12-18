@@ -40,6 +40,14 @@ export interface CategorySpendRow {
   categoryId: string | null;
   /** The row sits in a tier-2 bill pair (counted by the bill, not as spending). */
   tier2Paired?: boolean;
+  /**
+   * A SPLIT parent whose parts add up to it (the caller passes only those): the
+   * row counts by its PARTS, each part's signed dollars (same sign convention as
+   * `spend`) in that part's own category, on the row's account and coverage. The
+   * parent's own `categoryId` and `spend` are then not read. Absent: the row
+   * counts whole, as before.
+   */
+  parts?: readonly { categoryId: string | null; spend: number | string }[];
 }
 
 const cents = (v: number | string): number => {
@@ -49,15 +57,19 @@ const cents = (v: number | string): number => {
 
 /**
  * ⭐ WHAT A PERIOD HAS SPENT IN A SET OF CATEGORIES, in cents: the sum of the
- * spending rows filed under one of them, refunds netted per account and never
+ * spending rows filed under one of them (a split row: its parts filed under one of them), refunds netted per account and never
  * below zero (each account is one pool, as `spendNetCents` nets).
  */
 export function categorySpentCents(rows: readonly CategorySpendRow[], categoryIds: ReadonlySet<string>): number {
   if (categoryIds.size === 0) return 0;
   const byAccount = new Map<string, number>();
   for (const r of rows) {
-    if (r.tier2Paired || !isSpendCoverage(r.coverage) || r.categoryId == null || !categoryIds.has(r.categoryId)) continue;
-    byAccount.set(r.account, (byAccount.get(r.account) ?? 0) + cents(r.spend));
+    if (r.tier2Paired || !isSpendCoverage(r.coverage)) continue;
+    const shares = r.parts ?? [{ categoryId: r.categoryId, spend: r.spend }];
+    for (const sh of shares) {
+      if (sh.categoryId == null || !categoryIds.has(sh.categoryId)) continue;
+      byAccount.set(r.account, (byAccount.get(r.account) ?? 0) + cents(sh.spend));
+    }
   }
   let total = 0;
   for (const v of byAccount.values()) total += Math.max(0, v);

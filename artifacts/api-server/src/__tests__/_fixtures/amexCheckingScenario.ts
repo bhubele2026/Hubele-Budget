@@ -477,7 +477,8 @@ export function expectedToday(step: StepId): Observed {
 // ⭐ (Stage 9) No plan, no cap: Monthly Spend (stored 200.00) is filed under Home; the
 //   weekly item reads no category spend. The weekly payoff is Platinum's own 410.00
 //   (425 − 15 refund) + max(0, stored 450 − own 410 = 40) = 450.00. The Blue card's monthly payoff is its own 45.00 + max(0, 200 −
-//   Home spent in October: AMAZON 45 + TARGET 30 = 75) = 45 + 125 = 170.00.
+//   Home spent in October: AMAZON 45 + TARGET 30 + the Home part of the split
+//   TRADER JOE S 20 = 95; a split charge counts by its parts, as the Budget does) = 45 + 105 = 150.00.
 // Spending facts for the week: Platinum 425 + 300 not mine − 15 refund = 710
 //   (⭐ Stage 9: the reimbursable TARGET 30 is ordinary spend, in) + Gold 250 = 960.00.
 export const S5_NOW = at("2026-10-08T12:00:00");
@@ -555,7 +556,7 @@ export const S5_EXPECTED = {
     statement: "1100.00",
     plan: { kind: "debt", name: "Amex Gold", minimum: "35.00", avalancheRank: 1, status: "active" },
   },
-  blueMonth: { purchases: "45.00/1", monthlyPlan: "45.00", plan: "monthly_hook 170.00 2026-10-28 stored_amount" },
+  blueMonth: { purchases: "45.00/1", monthlyPlan: "45.00", plan: "monthly_hook 150.00 2026-10-28 stored_amount" },
   all: {
     purchases: "675.00/8",
     refunds: "15.00/1",
