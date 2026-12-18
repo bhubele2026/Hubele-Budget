@@ -5,6 +5,7 @@
 // weekly avalanche never do.
 
 import { and, asc, eq } from "drizzle-orm";
+import { daysInMonth } from "./monthBounds";
 import {
   budgetCategoriesTable,
   db,
@@ -12,7 +13,7 @@ import {
   settingsTable,
   weeklySplitLinesTable,
 } from "@workspace/db";
-import { dollarsToCents, isValidWeeklySplit, readEverydayHooks, splitOccurrenceCents, weeklyMonthPlan } from "@workspace/avalanche-core";
+import { dollarsToCents, isValidWeeklySplit, readEverydayHooks, splitOccurrenceCents, weeklyMonthPlan, WEEKLY_BY_DAYS_FROM } from "@workspace/avalanche-core";
 
 /** `db` or a transaction on it. */
 export type WeeklySplitExec = Pick<typeof db, "select">;
@@ -189,57 +190,79 @@ export function weeklySplitShares(
 }
 
 /**
- * ⭐ (STAGE 10) Whether the Budget month counts this recurring item BY DAYS
- * (amount x days in the month / 7) instead of by its dates: only the household's
- * weekly everyday hook item, only while it is weekly and an expense. Every other
- * item, weekly or not, counts on its real dates.
+ * ⭐ (STAGE 10) Whether the Budget month starting `monthStart` counts this
+ * recurring item BY DAYS (amount x days in the month / 7) instead of by its
+ * dates: only the household's weekly everyday hook item, only while it is active,
+ * weekly and an expense, and only for months from `WEEKLY_BY_DAYS_FROM` on (an
+ * earlier month is never re-planned). Every other item counts on its real dates.
  */
-export function countsByDays(hook: WeeklyHookItem | null, item: { id: string; frequency: string | null; kind: string }): boolean {
-  return hook !== null && item.id === hook.id && item.frequency === "weekly" && item.kind !== "income";
-}
-
-/** Whole days from `fromISO` to `toISO`, both included (YYYY-MM-DD). */
-export function daysInclusive(fromISO: string, toISO: string): number {
-  const t = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-  return Math.round((t(toISO) - t(fromISO)) / 86_400_000) + 1;
+export function countsByDays(
+  hook: WeeklyHookItem | null,
+  item: { id: string; frequency: string | null; kind: string; active: string },
+  monthStart: string,
+): boolean {
+  return (
+    hook !== null &&
+    item.id === hook.id &&
+    item.active === "true" &&
+    item.frequency === "weekly" &&
+    item.kind !== "income" &&
+    monthStart >= WEEKLY_BY_DAYS_FROM
+  );
 }
 
 /**
- * Where the weekly hook item's month goes, by days, in whole cents: the item's
- * own category and each split category (only when `split` is usable for this
- * month), with how many REAL occurrences each period holds.
+ * Where the weekly hook item's month goes, by days, in whole cents: ONE row per
+ * category (a split line naming the item's own category merges into its row),
+ * with the real occurrences and the days each row covers. `weeklyCents` on a row
+ * is the weekly amount its figure was made from: the line's, the item's, or the
+ * item's when the row holds both a before-the-split and an after portion.
  */
 export function weeklyHookMonthShares(input: {
   weeklyCents: number;
-  monthFromISO: string;
-  monthToISO: string;
+  monthStart: string;
   split: StoredWeeklySplit | null;
   ownCategoryId: string;
   occurrenceDates: ReadonlyArray<string>;
 }): {
   daysInMonth: number;
   totalCents: number;
-  rows: Array<{ categoryId: string; cents: number; weeklyCents: number; count: number }>;
+  rows: Array<{ categoryId: string; cents: number; weeklyCents: number; count: number; days: number }>;
 } {
-  const daysInMonth = daysInclusive(input.monthFromISO, input.monthToISO);
+  const days = daysInMonth(input.monthStart);
   const from = input.split?.effectiveFrom ?? null;
-  const daysBeforeSplit = !input.split || from === null ? daysInMonth : from <= input.monthFromISO ? 0 : Math.min(daysInclusive(input.monthFromISO, from) - 1, daysInMonth);
+  const daysBeforeSplit =
+    !input.split || from === null
+      ? days
+      : from <= input.monthStart
+        ? 0
+        : Math.min(Math.round((Date.parse(from) - Date.parse(input.monthStart)) / 86_400_000), days);
   const lines = input.split && from !== null ? input.split.lines : [];
-  const plan = weeklyMonthPlan({ weeklyCents: input.weeklyCents, daysInMonth, daysBeforeSplit, lines });
-  const inSplit = (d: string) => from !== null && lines.length > 0 && d >= from;
-  const rows = [
+  const plan = weeklyMonthPlan({ weeklyCents: input.weeklyCents, daysInMonth: days, daysBeforeSplit, lines });
+  const inSplit = (d: string) => from !== null && plan.lines.length > 0 && d >= from;
+  const rows: Array<{ categoryId: string; cents: number; weeklyCents: number; count: number; days: number }> = [
     {
       categoryId: input.ownCategoryId,
       cents: plan.ownCents,
       weeklyCents: input.weeklyCents,
       count: input.occurrenceDates.filter((d) => !inSplit(d)).length,
+      days: plan.lines.length > 0 ? daysBeforeSplit : days,
     },
-    ...lines.map((l, i) => ({
-      categoryId: l.categoryId,
-      cents: plan.lines[i]!.cents,
-      weeklyCents: l.cents,
-      count: input.occurrenceDates.filter(inSplit).length,
-    })),
   ];
-  return { daysInMonth, totalCents: plan.totalCents, rows };
+  const splitDays = days - daysBeforeSplit;
+  const splitCount = input.occurrenceDates.filter(inSplit).length;
+  plan.lines.forEach((pl, i) => {
+    const l = lines[i]!;
+    const at = rows.find((r) => r.categoryId === l.categoryId);
+    if (at) {
+      // The line names the item's own category: one row, never two.
+      at.weeklyCents = daysBeforeSplit > 0 ? input.weeklyCents : l.cents;
+      at.cents += pl.cents;
+      at.count += splitCount;
+      at.days += splitDays;
+    } else {
+      rows.push({ categoryId: l.categoryId, cents: pl.cents, weeklyCents: l.cents, count: splitCount, days: splitDays });
+    }
+  });
+  return { daysInMonth: days, totalCents: plan.totalCents, rows };
 }

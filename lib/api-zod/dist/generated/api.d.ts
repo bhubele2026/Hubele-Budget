@@ -6579,6 +6579,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: zod.ZodNumber;
                 basis: zod.ZodOptional<zod.ZodEnum<["days"]>>;
                 daysInMonth: zod.ZodOptional<zod.ZodNumber>;
+                days: zod.ZodOptional<zod.ZodNumber>;
                 weeklyAmount: zod.ZodOptional<zod.ZodString>;
             }, "strip", zod.ZodTypeAny, {
                 id: string;
@@ -6588,6 +6589,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }, {
                 id: string;
@@ -6597,6 +6599,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }>, "many">;
         }, "strip", zod.ZodTypeAny, {
@@ -6609,6 +6612,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         }, {
@@ -6621,6 +6625,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         }>>;
@@ -6655,6 +6660,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         } | undefined;
@@ -6689,6 +6695,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         } | undefined;
@@ -6736,6 +6743,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: zod.ZodNumber;
                     basis: zod.ZodOptional<zod.ZodEnum<["days"]>>;
                     daysInMonth: zod.ZodOptional<zod.ZodNumber>;
+                    days: zod.ZodOptional<zod.ZodNumber>;
                     weeklyAmount: zod.ZodOptional<zod.ZodString>;
                 }, "strip", zod.ZodTypeAny, {
                     id: string;
@@ -6745,6 +6753,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }, {
                     id: string;
@@ -6754,6 +6763,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }>, "many">;
             }, "strip", zod.ZodTypeAny, {
@@ -6766,6 +6776,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             }, {
@@ -6778,6 +6789,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             }>>;
@@ -6812,6 +6824,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;
@@ -6846,6 +6859,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;
@@ -6882,6 +6896,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;
@@ -6921,6 +6936,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;
@@ -7329,6 +7345,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         } | undefined;
@@ -7366,6 +7383,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;
@@ -7497,6 +7515,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                 eventCount: number;
                 basis?: "days" | undefined;
                 weeklyAmount?: string | undefined;
+                days?: number | undefined;
                 daysInMonth?: number | undefined;
             }[];
         } | undefined;
@@ -7534,6 +7553,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
                     eventCount: number;
                     basis?: "days" | undefined;
                     weeklyAmount?: string | undefined;
+                    days?: number | undefined;
                     daysInMonth?: number | undefined;
                 }[];
             } | undefined;

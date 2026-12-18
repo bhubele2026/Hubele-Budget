@@ -84,7 +84,7 @@ describe("weekly month plan — by days", () => {
     expect(weeklyMonthTotalCents(1, 4)).toBe(1); // 0.57
     expect(weeklyMonthTotalCents(1, 31)).toBe(4); // 4.43
     expect(weeklyMonthTotalCents(2, 31)).toBe(9); // 8.86
-    expect(weeklyMonthTotalCents(35000, 31)).toBe(155000);
+    expect(weeklyMonthTotalCents(9100, 31)).toBe(40300);
     expect(weeklyMonthTotalCents(-7000, 31)).toBe(-31000);
   });
 
@@ -118,6 +118,16 @@ describe("weekly month plan — by days", () => {
     expect(p.ownCents).toBe(10000);
     expect(p.lines.map((l) => l.cents)).toEqual([12000, 6000, 3000]);
     expect(p.ownCents + p.lines.reduce((t, l) => t + l.cents, 0)).toBe(p.totalCents);
+  });
+
+  it("apportionCents refuses what cannot foot: no weights, zero weights, a repeated key", () => {
+    expect(() => apportionCents(100, [])).toThrow(/no weights/);
+    expect(() => apportionCents(100, [{ key: "a", weight: 0 }])).toThrow(/no weights/);
+    expect(() => apportionCents(100, [{ key: "a", weight: 1 }, { key: "a", weight: 2 }])).toThrow(/repeats/);
+  });
+
+  it("a split dated after the month emits no line rows at all", () => {
+    expect(weeklyMonthPlan({ weeklyCents: 7000, daysInMonth: 30, daysBeforeSplit: 30, lines }).lines).toEqual([]);
   });
 
   it("a month entirely before the date, or no lines, is all own category", () => {

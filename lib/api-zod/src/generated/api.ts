@@ -3830,6 +3830,12 @@ export const GetBudgetMonthResponse = zod.object({
                     'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
                   ),
                 daysInMonth: zod.number().optional(),
+                days: zod
+                  .number()
+                  .optional()
+                  .describe(
+                    "Days this entry covers: the whole month, or the days\nbefore \/ after a split's effective date inside it.\n",
+                  ),
                 weeklyAmount: zod
                   .string()
                   .optional()
@@ -3922,6 +3928,12 @@ export const GetBudgetMonthResponse = zod.object({
                         'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
                       ),
                     daysInMonth: zod.number().optional(),
+                    days: zod
+                      .number()
+                      .optional()
+                      .describe(
+                        "Days this entry covers: the whole month, or the days\nbefore \/ after a split's effective date inside it.\n",
+                      ),
                     weeklyAmount: zod
                       .string()
                       .optional()

@@ -13,7 +13,6 @@ import { and, eq } from "drizzle-orm";
 
 const OWNER = `test-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const OTHER = `${OWNER}-member`;
-const STRANGER = `${OWNER}-stranger`;
 
 let TEST_HOUSEHOLD_ID: string;
 let ACTOR = OWNER;
@@ -47,6 +46,7 @@ import {
   recurringItemsTable,
   settingsTable,
   weeklySplitLinesTable,
+  avalancheSettingsTable,
   pool,
 } from "@workspace/db";
 import budgetRouter from "../routes/budget";
@@ -68,6 +68,9 @@ const cat: Record<"pool" | "a" | "b" | "c" | "pay" | "monthly" | "otherWeekly", 
 let payId: string;
 let monthlyId: string;
 let otherWeeklyId: string;
+let strangerHousehold: string;
+let strangerItem: string;
+const STRANGER = `${OWNER}-stranger`;
 
 // Calendar months, one per length. Weekly 70.00 anchored on a Saturday.
 const MONTHS = {
@@ -126,8 +129,8 @@ const GOOD = () => [
 const sumCents = (d: MonthBody, ids: string[]) => ids.reduce((t, id) => t + cents(line(d, id).plannedAmount), 0);
 /** The OLD rule, for the same data: with no hook set the item is an ordinary weekly bill counted on its dates. */
 const HOOKS_ON = { budgetMay2026AmountsV1: true, everydayHooks: { weekly: { recurringItemId: "" } } };
-const setHook = async (on: boolean) => {
-  const prefs = on ? { ...HOOKS_ON, everydayHooks: { weekly: { recurringItemId: itemId } } } : { budgetMay2026AmountsV1: true };
+const setHook = async (on: boolean | string) => {
+  const prefs = on ? { ...HOOKS_ON, everydayHooks: { weekly: { recurringItemId: on === true ? itemId : on } } } : { budgetMay2026AmountsV1: true };
   await db.update(settingsTable).set({ preferences: prefs }).where(eq(settingsTable.userId, OWNER));
 };
 const pinMonth = async (m: string) => {
@@ -174,6 +177,10 @@ beforeAll(async () => {
     .insert(settingsTable)
     .values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, preferences: { budgetMay2026AmountsV1: true } })
     .onConflictDoUpdate({ target: settingsTable.userId, set: { preferences: { budgetMay2026AmountsV1: true } } });
+  strangerHousehold = (await createTestHousehold(STRANGER)).householdId;
+  strangerItem = (
+    await db.insert(recurringItemsTable).values({ userId: STRANGER, householdId: strangerHousehold, name: "Foreign weekly", kind: "bill", amount: "70.00", frequency: "weekly", anchorDate: ANCHOR }).returning({ id: recurringItemsTable.id })
+  )[0]!.id;
   await setHook(true);
 });
 
@@ -181,6 +188,7 @@ afterAll(async () => {
   for (const t of [weeklySplitLinesTable, recurringItemsTable, budgetLinesTable, budgetMonthsTable, budgetCategoriesTable, settingsTable]) {
     await db.delete(t).where(eq(t.householdId, TEST_HOUSEHOLD_ID));
   }
+  for (const t of [recurringItemsTable, budgetCategoriesTable, settingsTable]) await db.delete(t).where(eq(t.householdId, strangerHousehold));
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
@@ -197,7 +205,7 @@ describe("stage 10 — the weekly item counts by days (no split)", () => {
       const pool = line(now, cat.pool);
       expect(cents(pool.plannedAmount)).toBe(m.total);
       expect(pool.plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: (m.total / 100).toFixed(2), frequency: "weekly", eventCount: occ, basis: "days", daysInMonth: m.days, weeklyAmount: "70.00" },
+        { id: itemId, name: "Weekly everyday", amount: (m.total / 100).toFixed(2), frequency: "weekly", eventCount: occ, basis: "days", daysInMonth: m.days, weeklyAmount: "70.00", days: m.days },
       ]);
       // plannedTotal moves by (new month total - occurrences x amount), and by nothing else.
       expect(cents(now.planBySource.plannedTotal) - cents(old.planBySource.plannedTotal)).toBe(m.total - occ * WEEKLY);
@@ -279,7 +287,7 @@ describe("stage 10 — the weekly split foots to the month total, to the cent", 
       expect([cat.a, cat.b, cat.c].map((id) => line(dec, id).plannedAmount)).toEqual(["177.14", "88.57", "44.29"]);
       // Each split line's entry says how it was made.
       expect(line(dec, cat.b).plannedSource.bills).toEqual([
-        { id: itemId, name: "Weekly everyday", amount: "88.57", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 31, weeklyAmount: "20.00" },
+        { id: itemId, name: "Weekly everyday", amount: "88.57", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 31, weeklyAmount: "20.00", days: 31 },
       ]);
     } finally {
       await putSplit([]);
@@ -414,5 +422,296 @@ describe("stage 10 — what must not move", () => {
     for (let i = 1; i < dates.length; i++) {
       expect((Date.parse(`${dates[i]}T00:00:00Z`) - Date.parse(`${dates[i - 1]}T00:00:00Z`)) / 86_400_000).toBe(7);
     }
+  });
+});
+
+const money = (c: number) => (c / 100).toFixed(2);
+const poolBill = (d: MonthBody) => line(d, cat.pool).plannedSource.bills;
+const NOV = "2026-11-01"; // the month BEFORE the cutover: 30 days, Saturdays 7, 14, 21, 28
+const itemPatch = async (patch: Record<string, unknown>) => {
+  const [before] = await db.select().from(recurringItemsTable).where(eq(recurringItemsTable.id, itemId));
+  await db.update(recurringItemsTable).set(patch).where(eq(recurringItemsTable.id, itemId));
+  return async () => {
+    await db.update(recurringItemsTable).set({ kind: before!.kind, frequency: before!.frequency, active: before!.active, anchorDate: before!.anchorDate }).where(eq(recurringItemsTable.id, itemId));
+  };
+};
+const wipeMonth = async (m: string) => {
+  await db.delete(budgetLinesTable).where(and(eq(budgetLinesTable.householdId, TEST_HOUSEHOLD_ID), eq(budgetLinesTable.monthStart, m)));
+  await db.delete(budgetMonthsTable).where(and(eq(budgetMonthsTable.householdId, TEST_HOUSEHOLD_ID), eq(budgetMonthsTable.monthStart, m)));
+};
+const storedPool = async (m: string) =>
+  (await db.select().from(budgetLinesTable).where(eq(budgetLinesTable.householdId, TEST_HOUSEHOLD_ID))).find((l) => l.monthStart === m && l.categoryId === cat.pool)?.plannedAmount;
+
+describe("stage 10 — the cutover: a month before 2026-12 is never re-planned", () => {
+  it("November 2026 equals the occurrences rule exactly: the same response with the hook set and unset", async () => {
+    await setHook(false);
+    const old = await month(NOV);
+    await setHook(true);
+    expect(await month(NOV)).toEqual(old);
+    expect(line(old, cat.pool).plannedAmount).toBe("280.00");
+    expect(poolBill(old)).toEqual([{ id: itemId, name: "Weekly everyday", amount: "280.00", frequency: "weekly", eventCount: 4 }]);
+  });
+
+  it("with a split, November keeps the old per-occurrence split (160 / 80 / 40) and carries no by-days fields", async () => {
+    await putSplit(GOOD());
+    try {
+      const d = await month(NOV);
+      expect([cat.a, cat.b, cat.c].map((id) => line(d, id).plannedAmount)).toEqual(["160.00", "80.00", "40.00"]);
+      expect(line(d, cat.pool).plannedAmount).toBe("0.00");
+      expect(line(d, cat.b).plannedSource.bills).toEqual([{ id: itemId, name: "Weekly everyday", amount: "80.00", frequency: "weekly", eventCount: 4 }]);
+      expect(d.lines.some((l) => l.plannedSource.bills.some((b) => b.basis !== undefined))).toBe(false);
+    } finally {
+      await putSplit([]);
+    }
+  });
+
+  it("a pin of November stores the occurrences figure; December (the cutover month) stores by days", async () => {
+    try {
+      await pinMonth(NOV);
+      expect(await storedPool(NOV)).toBe("280.00");
+      await pinMonth(MONTHS.dec2026.start);
+      expect(await storedPool(MONTHS.dec2026.start)).toBe("310.00");
+    } finally {
+      await wipeMonth(NOV);
+      await wipeMonth(MONTHS.dec2026.start);
+    }
+  });
+});
+
+describe("stage 10 — a split line that names the item's own category", () => {
+  const two = () => [
+    { categoryId: cat.pool, amount: "40.00" },
+    { categoryId: cat.b, amount: "30.00" },
+  ];
+  it("full month: ONE entry per category, 177.14 + 132.86 = 310.00, occurrences counted once", async () => {
+    await putSplit(two());
+    try {
+      const d = await month(MONTHS.dec2026.start);
+      expect(poolBill(d)).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: "177.14", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 31, weeklyAmount: "40.00", days: 31 },
+      ]);
+      expect(line(d, cat.b).plannedSource.bills).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: "132.86", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 31, weeklyAmount: "30.00", days: 31 },
+      ]);
+      expect(sumCents(d, [cat.pool, cat.b])).toBe(31000);
+    } finally {
+      await putSplit([]);
+    }
+  });
+
+  it("mid-month date (day 11 of 31): own 100.00 + its line 120.00 on ONE row; the row counts all 4 Saturdays", async () => {
+    await putSplit(two());
+    await redate("2026-12-11");
+    try {
+      const d = await month(MONTHS.dec2026.start);
+      // own 70.00 x 10 / 7 = 100.00; the rest 210.00 -> pool 40/70 = 120.00, B 90.00.
+      expect(poolBill(d)).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: "220.00", frequency: "weekly", eventCount: 4, basis: "days", daysInMonth: 31, weeklyAmount: "70.00", days: 31 },
+      ]);
+      expect(line(d, cat.b).plannedSource.bills).toEqual([
+        { id: itemId, name: "Weekly everyday", amount: "90.00", frequency: "weekly", eventCount: 3, basis: "days", daysInMonth: 31, weeklyAmount: "30.00", days: 21 },
+      ]);
+      expect(sumCents(d, [cat.pool, cat.b])).toBe(31000);
+    } finally {
+      await putSplit([]);
+    }
+  });
+
+  it("the own row says how many days it covers when the date is mid-month", async () => {
+    await putSplit(GOOD());
+    await redate("2027-02-15");
+    try {
+      const d = await month(MONTHS.feb2027.start);
+      expect(poolBill(d)[0]).toMatchObject({ amount: "140.00", days: 14, weeklyAmount: "70.00", eventCount: 2 });
+      expect(line(d, cat.a).plannedSource.bills[0]).toMatchObject({ days: 14, weeklyAmount: "40.00", eventCount: 2 });
+    } finally {
+      await putSplit([]);
+    }
+  });
+});
+
+describe("stage 10 — splits that leave leftover cents", () => {
+  it("a one-line split carries the whole month", async () => {
+    await putSplit([{ categoryId: cat.a, amount: "70.00" }]);
+    try {
+      const d = await month(MONTHS.dec2026.start);
+      expect(line(d, cat.a).plannedAmount).toBe("310.00");
+      expect(line(d, cat.pool).plannedAmount).toBe("0.00");
+    } finally {
+      await putSplit([]);
+    }
+  });
+
+  it("7 lines of 10.00 in a 31-day month sum to exactly 310.00; the 4 spare cents go to the first four by id", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const [row] = await db
+        .insert(budgetCategoriesTable)
+        .values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, name: `Day seven ${i}`, kind: "expense", sourceKind: "manual", groupName: "Everyday", sortOrder: 20 + i })
+        .returning({ id: budgetCategoriesTable.id });
+      ids.push(row!.id);
+    }
+    await putSplit(ids.map((categoryId) => ({ categoryId, amount: "10.00" })));
+    try {
+      const d = await month(MONTHS.dec2026.start);
+      const got = ids.map((id) => cents(line(d, id).plannedAmount));
+      expect(got.reduce((t, c) => t + c, 0)).toBe(31000);
+      expect(got.every((c) => c === 4428 || c === 4429)).toBe(true);
+      const bumped = ids.filter((id) => cents(line(d, id).plannedAmount) === 4429).sort();
+      expect(bumped).toEqual([...ids].sort().slice(0, 4));
+    } finally {
+      await putSplit([]);
+    }
+  });
+});
+
+describe("stage 10 — hook items that are not counted by days", () => {
+  it("a biweekly hook item keeps the occurrences rule", async () => {
+    const restore = await itemPatch({ frequency: "biweekly" });
+    try {
+      const b = poolBill(await month(MONTHS.dec2026.start))[0]!;
+      expect(b.basis).toBeUndefined();
+      expect(b).toMatchObject({ frequency: "biweekly", eventCount: 2, amount: "140.00" });
+    } finally {
+      await restore();
+    }
+  });
+
+  it("a hook id pointing at a deleted item, or at another household's item, changes nothing", async () => {
+    try {
+      for (const id of [randomUUID(), strangerItem]) {
+        await setHook(id);
+        const b = poolBill(await month(MONTHS.dec2026.start))[0]!;
+        expect(b).toEqual({ id: itemId, name: "Weekly everyday", amount: "280.00", frequency: "weekly", eventCount: 4 });
+      }
+    } finally {
+      await setHook(true);
+    }
+  });
+
+  it("an inactive hook item plans nothing; an oddly-cased active value plans 0.00 as before, never a by-days amount", async () => {
+    let restore = await itemPatch({ active: "false" });
+    try {
+      expect(poolBill(await month(MONTHS.dec2026.start))).toEqual([]);
+    } finally {
+      await restore();
+    }
+    restore = await itemPatch({ active: "TRUE" });
+    try {
+      const b = poolBill(await month(MONTHS.dec2026.start))[0]!;
+      expect(b).toMatchObject({ amount: "0.00", eventCount: 0 });
+      expect(b.basis).toBeUndefined();
+    } finally {
+      await restore();
+    }
+  });
+
+  it("a pinned line on the item's own category shows its stored value under by-days", async () => {
+    const m = MONTHS.apr2027.start;
+    const res = await fetch(`${baseUrl}/budget/lines/pin`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ monthStart: m, categoryId: cat.pool, pinned: true }),
+    });
+    expect(res.status).toBe(200);
+    try {
+      await db
+        .update(budgetLinesTable)
+        .set({ plannedAmount: "123.00" })
+        .where(and(eq(budgetLinesTable.householdId, TEST_HOUSEHOLD_ID), eq(budgetLinesTable.monthStart, m), eq(budgetLinesTable.categoryId, cat.pool)));
+      const d = await month(m);
+      expect(line(d, cat.pool).plannedAmount).toBe("123.00");
+      expect(line(d, cat.pool).plannedSource.kind).toBe("pinned");
+      // The popover still shows the live by-days amount.
+      expect(poolBill(d)[0]).toMatchObject({ amount: "300.00", basis: "days" });
+    } finally {
+      await wipeMonth(m);
+    }
+  });
+});
+
+describe("stage 10 — a pin and the avalanche headroom", () => {
+  // /avalanche/extra reads the household's CURRENT month. The item is anchored on that month's
+  // first day so it has 5 occurrences (1, 8, 15, 22, 29) in any month of 29+ days.
+  const cur = householdTodayISO().slice(0, 7) + "-01";
+  const curDays = Math.round((Date.parse(`${(() => { const [y, mo] = cur.split("-").map(Number); return new Date(Date.UTC(y!, mo!, 1)).toISOString().slice(0, 10); })()}T00:00:00Z`) - Date.parse(`${cur}T00:00:00Z`)) / 86_400_000);
+  type Extra = { source: string; amount: string; plannedExpenses: string; availableMoney: string };
+  const extra = async () => (await (await fetch(`${baseUrl}/avalanche/extra`)).json()) as Extra;
+
+  for (const manual of [false, true]) {
+    it(`${manual ? "manual extra source: the extra amount itself" : "headroom"} moves by exactly (by-days - occurrences x amount)`, async () => {
+      const restore = await itemPatch({ anchorDate: cur });
+      if (manual) {
+        await db
+          .insert(avalancheSettingsTable)
+          .values({ userId: OWNER, householdId: TEST_HOUSEHOLD_ID, extraSource: "manual", manualExtra: "123.00" })
+          .onConflictDoUpdate({ target: avalancheSettingsTable.userId, set: { extraSource: "manual", manualExtra: "123.00" } });
+      }
+      try {
+        const occ = 5;
+        const byDays = Math.round((WEEKLY * curDays) / 7);
+        // The old rule's pin: the item as an ordinary weekly bill (hook unset).
+        await setHook(false);
+        await wipeMonth(cur);
+        await pinMonth(cur);
+        expect(await storedPool(cur)).toBe(money(occ * WEEKLY));
+        const old = await extra();
+        // The new rule's pin.
+        await setHook(true);
+        await wipeMonth(cur);
+        await pinMonth(cur);
+        expect(await storedPool(cur)).toBe(money(byDays));
+        const now = await extra();
+        expect(Math.round((Number(now.plannedExpenses) - Number(old.plannedExpenses)) * 100)).toBe(byDays - occ * WEEKLY);
+        // Income is not in this fixture's plan; so available money moves by the same figure, the other way (floored at 0).
+        if (Number(old.availableMoney) > 0 && Number(now.availableMoney) > 0) {
+          expect(Math.round((Number(now.availableMoney) - Number(old.availableMoney)) * 100)).toBe(-(byDays - occ * WEEKLY));
+        }
+        if (manual) {
+          expect(old.amount).toBe("123.00");
+          expect(now.amount).toBe("123.00");
+        }
+        // eslint-disable-next-line no-console
+        console.log(`[stage10 headroom] month ${cur} days ${curDays}: stored ${money(occ * WEEKLY)} -> ${money(byDays)}; plannedExpenses ${old.plannedExpenses} -> ${now.plannedExpenses}; amount ${old.amount} -> ${now.amount}; availableMoney ${old.availableMoney} -> ${now.availableMoney}`);
+      } finally {
+        await wipeMonth(cur);
+        await restore();
+        await db.delete(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, OWNER));
+      }
+    });
+  }
+});
+
+describe("stage 10 — the money endpoints do not depend on the month rule", () => {
+  it("the hook item's forecast events are the same real Saturdays at the full weekly amount, hook preference set or unset", async () => {
+    const events = async () => {
+      const body = (await (await fetch(`${baseUrl}/forecast`)).json()) as { events?: Array<{ itemId?: string; date: string; amount: number }> };
+      return (body.events ?? []).filter((e) => e.itemId === itemId);
+    };
+    await setHook(false);
+    const unset = await events();
+    await setHook(true);
+    const set = await events();
+    expect(set).toEqual(unset);
+    expect(set.length).toBeGreaterThan(8);
+    for (const e of set) expect(Math.abs(e.amount)).toBe(70);
+    // (The hook preference itself legitimately moves the forecast CURVE: the hook occurrence is sized by
+    // the allowance plan, not the month plan. That is why the whole bodies are not compared across it.)
+  });
+
+  it("nothing but the Budget month view and the pin snapshot can reach the by-days rule", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const root = join(__dirname, "..");
+    const hits: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.ts$/.test(f) && !/\.test\.ts$/.test(f) && /countsByDays|weeklyHookMonthShares|weeklyMonthTotalCents|WEEKLY_BY_DAYS_FROM/.test(readFileSync(p, "utf8"))) hits.push(p.slice(root.length + 1));
+      }
+    };
+    walk(root);
+    expect(hits.sort()).toEqual(["lib/weeklySplitStore.ts", "routes/budget.ts"]);
   });
 });

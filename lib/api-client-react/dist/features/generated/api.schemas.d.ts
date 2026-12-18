@@ -4968,6 +4968,10 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
    */
     basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
     daysInMonth?: number;
+    /** Days this entry covers: the whole month, or the days
+  before / after a split's effective date inside it.
+   */
+    days?: number;
     /** The weekly amount this entry's figure was made from. */
     weeklyAmount?: string;
 };

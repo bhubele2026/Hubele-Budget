@@ -1047,6 +1047,7 @@ export {
   isValidWeeklySplit,
   splitOccurrenceCents,
   apportionCents,
+  WEEKLY_BY_DAYS_FROM,
   weeklyMonthPlan,
   weeklyMonthTotalCents,
   type WeeklyMonthPlan,

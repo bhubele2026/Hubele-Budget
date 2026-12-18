@@ -71,7 +71,6 @@ import {
   ownCategoryUsable,
   readWeeklyHookItem,
   countsByDays,
-  daysInclusive,
   weeklyHookMonthShares,
   splittableCategory,
   usableWeeklySplit,
@@ -1967,6 +1966,7 @@ export async function buildBudgetMonthView(
       basis?: "days";
       daysInMonth?: number;
       weeklyAmount?: string;
+      days?: number;
     };
     const linkedBillsByCat = new Map<string, LinkedBill[]>();
 
@@ -2012,14 +2012,13 @@ export async function buildBudgetMonthView(
         if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
         if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
         const events = expandItem(r, monthFromDate, monthToDate);
-        if (countsByDays(weeklyHook, r)) {
+        if (countsByDays(weeklyHook, r, monthStart)) {
           // ⭐ (STAGE 10) The weekly everyday item counts BY DAYS in the month plan
           // (amount x days / 7, whole cents); every other item counts on its dates.
           // With a usable split the lines share that total by largest remainder.
           const plan = weeklyHookMonthShares({
             weeklyCents: dollarsToCents(Math.abs(Number(r.amount) || 0)),
-            monthFromISO: fmtISO(monthFromDate),
-            monthToISO: fmtISO(monthToDate),
+            monthStart,
             split: weeklySplit && r.id === weeklySplit.itemId ? weeklySplit : null,
             ownCategoryId: r.categoryId,
             occurrenceDates: events.map((e) => e.date),
@@ -2037,6 +2036,7 @@ export async function buildBudgetMonthView(
               basis: "days",
               daysInMonth: plan.daysInMonth,
               weeklyAmount: (row.weeklyCents / 100).toFixed(2),
+              days: row.days,
             });
             linkedBillsByCat.set(row.categoryId, arr);
           }
@@ -2648,13 +2648,13 @@ async function snapshotAutoLinesForMonth(
       if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
       const events = expandItem(r, monthFromDate, monthToDate);
       let total = 0;
-      if (countsByDays(weeklyHook, r)) {
+      if (countsByDays(weeklyHook, r, monthStart)) {
         // ⭐ (STAGE 10) What the page shows without a split: the weekly everyday
         // item by days. The split never reaches a stored line.
         total =
           weeklyMonthTotalCents(
             dollarsToCents(Math.abs(Number(r.amount) || 0)),
-            daysInclusive(fmtISO(monthFromDate), fmtISO(monthToDate)),
+            daysInMonth(monthStart),
           ) / 100;
       } else {
         for (const ev of events) total += Math.abs(ev.amount);
