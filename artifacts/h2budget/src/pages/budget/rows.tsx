@@ -62,6 +62,8 @@ export function AllRow(props: {
   tone?: "ink" | "money";
   open: boolean;
   onToggle: () => void;
+  /** A small chip after the name ("$350 a week", "2 paydays"). */
+  note?: ReactNode;
 }) {
   const { row } = props;
   const over = row.over > 0;
@@ -73,7 +75,10 @@ export function AllRow(props: {
       data-testid={`row-${row.id}`}
       className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
     >
-      <span className="truncate text-foreground">{row.name}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-foreground">
+        <span className="truncate">{row.name}</span>
+        {props.note}
+      </span>
       <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} />
       <span className={`fig text-right font-semibold ${over ? "text-bad" : "text-foreground"}`}>{whole(row.spent)}</span>
       <span className="fig text-right text-secondary-ink">
@@ -117,5 +122,23 @@ export function GroupCard(props: {
       </div>
       {props.children}
     </Card>
+  );
+}
+
+/** The folded rows of a group as ONE row ("6 smaller minimums"): the sum of what it hides; click to open the rest in place. */
+export function FoldRow(props: { label: string; spent: number; plan: number; todayShare?: number; open: boolean; onToggle: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onToggle}
+      aria-expanded={props.open}
+      data-testid={props.testId}
+      className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
+    >
+      <span className="truncate text-foreground">{props.open ? "Fewer" : props.label}</span>
+      <MiniBar spent={props.spent} plan={props.plan} todayShare={props.todayShare} />
+      <span className="fig text-right font-semibold text-foreground">{whole(props.spent)}</span>
+      <span className="fig text-right text-secondary-ink">{whole(props.plan)}</span>
+    </button>
   );
 }

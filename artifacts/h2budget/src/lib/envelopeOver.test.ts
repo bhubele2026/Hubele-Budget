@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  weeklyCategoryIdsOf,
   envelopeRow,
   envelopesFromLines,
   groupOfLine,
@@ -112,5 +113,35 @@ describe("envelopesFromLines", () => {
     expect(got.map((g) => g.id)).toEqual(["e", "b"]);
     expect(got[0]!.extraToDebt).toBe(true);
     expect(got[1]!.extraToDebt).toBe(false);
+  });
+});
+
+describe("the weekly spending amount (grouping only)", () => {
+  const ln = (id: string, bills: string[], o: Record<string, string> = {}) => ({
+    categoryId: id, categoryName: id, plannedAmount: "100", actualAmount: "130", kind: "expense", planSource: "bills",
+    plannedSource: { bills: bills.map((b) => ({ id: b })) }, ...o,
+  });
+  const lines = [ln("groc", ["wk"]), ln("dine", ["wk"]), ln("rent", ["rent-bill"]), ln("pay", ["wk"], { kind: "income", planSource: "income" })];
+
+  it("finds the categories the weekly item feeds (never income)", () => {
+    expect([...weeklyCategoryIdsOf(lines, "wk")].sort()).toEqual(["dine", "groc"]);
+    expect(weeklyCategoryIdsOf(lines, null).size).toBe(0);
+  });
+  it("moves them from Bills to Everyday and marks them weekly; no figure moves", () => {
+    const plain = summarizeEnvelopes(envelopesFromLines(lines));
+    const grouped = summarizeEnvelopes(envelopesFromLines(lines, weeklyCategoryIdsOf(lines, "wk")));
+    expect(plain.groups[0]!.rows.map((r) => r.id).sort()).toEqual(["dine", "groc", "rent"]);
+    expect(grouped.groups[0]!.rows.map((r) => r.id)).toEqual(["rent"]);
+    expect(grouped.groups[1]!.rows.map((r) => r.id).sort()).toEqual(["dine", "groc"]);
+    expect(grouped.groups[1]!.rows.every((r) => r.weekly)).toBe(true);
+    expect(grouped.spentTotal).toBe(plain.spentTotal);
+    expect(grouped.planTotal).toBe(plain.planTotal);
+    expect(grouped.overTotal).toBe(plain.overTotal);
+    expect(grouped.overRows.map((r) => r.id)).toEqual(plain.overRows.map((r) => r.id));
+  });
+  it("a weekly category that is a debt line stays a debt line", () => {
+    const d = envelopesFromLines([ln("x", ["wk"], { planSource: "debts" })], ["x"]);
+    expect(d[0]!.group).toBe("debt");
+    expect(d[0]!.weekly).toBe(false);
   });
 });

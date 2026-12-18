@@ -12,6 +12,7 @@ import {
   useSeedDefaultBudget,
   usePinBudgetLine,
   useListTransactions,
+  useGetWeeklySplit,
   useUpdateTransaction,
   getBudgetMonth,
   getGetBudgetMonthQueryKey,
@@ -31,11 +32,12 @@ import {
   envelopeRow,
   envelopesFromLines,
   summarizeEnvelopes,
+  weeklyCategoryIdsOf,
   type EnvelopeRow,
 } from "@/lib/envelopeOver";
 import { BigNumber, Card, ChoiceChips, Chip, Label, PlanBar, btnSecondarySm, btnSm, input as inputControl, whole } from "@/ui";
 import { monthLastDay, monthProgress, monthWord, percentSpent } from "./budget/monthMath";
-import { AllRow, GroupCard, OverRow } from "./budget/rows";
+import { AllRow, FoldRow, GroupCard, OverRow } from "./budget/rows";
 import { OpenRow } from "./budget/openRow";
 import { BiggestCharges, ByGroupCard, type BigCharge } from "./budget/sideCards";
 
@@ -46,6 +48,8 @@ const MY_BUDGET_GROUP = "My budget";
 const BIGGEST_FLOOR = "50";
 const BIGGEST_LIMIT = 100;
 const BIGGEST_SHOWN = 7;
+/** The debt card shows its biggest rows and folds the rest into one row (an over row or an open row is never folded). */
+const DEBT_ROWS_SHOWN = 6;
 
 type View = "over" | "all";
 
@@ -65,6 +69,7 @@ export default function BudgetPage() {
   const [view, setView] = useState<View>("over");
   const [openId, setOpenId] = useState<string | null>(null);
   const [showEmpty, setShowEmpty] = useState<Record<string, boolean>>({});
+  const [foldOpen, setFoldOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
 
@@ -168,7 +173,19 @@ export default function BudgetPage() {
   // ── data → figures ─────────────────────────────────────────────────────────
   const lines = budgetData?.lines ?? [];
   const lineById = useMemo(() => new Map<string, BudgetLineWithActual>(lines.map((l) => [l.categoryId, l])), [lines]);
-  const summary = useMemo(() => summarizeEnvelopes(envelopesFromLines(lines)), [lines]);
+  // The weekly spending amount: which envelopes it feeds (read from the month's own bills) and each one's weekly share.
+  const splitQ = useGetWeeklySplit();
+  const split = splitQ.data;
+  const weeklySet = useMemo(() => weeklyCategoryIdsOf(lines, split?.weeklyItemId), [lines, split?.weeklyItemId]);
+  const weeklyShare = (categoryId: string): number | null => {
+    if (!split || !weeklySet.has(categoryId)) return null;
+    if (split.lines.length > 0) {
+      const l = split.lines.find((x) => x.categoryId === categoryId);
+      return l ? Number.parseFloat(l.amount) || 0 : null;
+    }
+    return split.weeklyAmount != null ? Number.parseFloat(split.weeklyAmount) || 0 : null;
+  };
+  const summary = useMemo(() => summarizeEnvelopes(envelopesFromLines(lines, weeklySet)), [lines, weeklySet]);
   const replacedPendingIds = budgetData?.replacedPendingIds ?? EMPTY;
   const inheritedCategories = budgetData?.inheritedCategories ?? EMPTY_PAIRS;
 
@@ -192,7 +209,7 @@ export default function BudgetPage() {
       const a = Number.parseFloat(t.amount) || 0;
       if (a >= 0 || t.isTransfer || replaced.has(t.id) || !isCountedSpend(t)) continue;
       if (t.occurredOn < currentMonth || t.occurredOn > monthEnd) continue;
-      out.push({ id: t.id, name: t.description, amount: -a });
+      out.push({ id: t.id, name: t.displayName || t.description, amount: -a });
     }
     return out.sort((x, y) => y.amount - x.amount).slice(0, BIGGEST_SHOWN);
   }, [biggestQ.data, replacedPendingIds, currentMonth, monthEnd]);
@@ -382,6 +399,7 @@ export default function BudgetPage() {
         replacedPendingIds={replacedPendingIds}
         inheritedCategories={inheritedCategories}
         incoming={incoming}
+        planReadOnly={weeklySet.has(line.categoryId)}
         onSetPlan={(e) => handleSetPlan(e.categoryId, e.amount)}
         planSaving={upsertLine.isPending}
         onReassign={handleReassign}
@@ -406,17 +424,43 @@ export default function BudgetPage() {
     </div>
   );
 
-  const rowList = (rows: readonly EnvelopeRow[], groupKey: string, tone?: "ink" | "money", incoming = false) => {
+  const noteFor = (r: EnvelopeRow, incoming: boolean) => {
+    if (incoming) {
+      const line = lineById.get(r.id);
+      const n = (line?.plannedSource?.bills ?? []).reduce((t, b) => t + (b.eventCount || 0), 0);
+      return n > 0 ? <Chip data-testid={`paydays-${r.id}`}>{n} {n === 1 ? "payday" : "paydays"}</Chip> : null;
+    }
+    const w = weeklyShare(r.id);
+    return w != null && r.weekly ? <Chip data-testid={`weekly-${r.id}`}>{whole(w)} a week</Chip> : null;
+  };
+
+  const rowList = (rows: readonly EnvelopeRow[], groupKey: string, tone?: "ink" | "money", incoming = false, fold = false) => {
     const live = rows.filter((r) => r.plan > 0 || r.spent > 0 || r.id === openId);
     const empty = rows.length - live.length;
     const shown = showEmpty[groupKey] ? rows : live;
+    const keep = (r: EnvelopeRow, i: number) => !fold || foldOpen || i < DEBT_ROWS_SHOWN || r.over > 0 || r.id === openId;
+    const visible = shown.filter(keep);
+    const hidden = shown.filter((r, i) => !keep(r, i));
+    const folded = fold && hidden.length >= 2;
+    const drawn = folded ? visible : shown;
     return (
       <>
-        {shown.map((r) => {
+        {drawn.map((r) => {
           const line = lineById.get(r.id);
-          const row = <AllRow row={r} todayShare={tick} tone={tone} open={openId === r.id} onToggle={() => toggle(r.id)} />;
+          const row = <AllRow row={r} todayShare={tick} tone={tone} open={openId === r.id} onToggle={() => toggle(r.id)} note={noteFor(r, incoming)} />;
           return openId === r.id && line ? <div key={r.id} className="my-1">{openPanel(line, row, incoming)}</div> : <div key={r.id}>{row}</div>;
         })}
+        {fold && (folded || foldOpen) && shown.length > DEBT_ROWS_SHOWN ? (
+          <FoldRow
+            testId="fold-debt"
+            label={`${hidden.length} smaller minimums`}
+            spent={(folded ? hidden : shown.slice(DEBT_ROWS_SHOWN)).reduce((t, r) => t + r.spent, 0)}
+            plan={(folded ? hidden : shown.slice(DEBT_ROWS_SHOWN)).reduce((t, r) => t + r.plan, 0)}
+            todayShare={tick}
+            open={foldOpen}
+            onToggle={() => setFoldOpen((o) => !o)}
+          />
+        ) : null}
         {empty > 0 ? (
           <button
             type="button"
@@ -536,7 +580,7 @@ export default function BudgetPage() {
             {rowList(everyday.rows, "everyday")}
           </GroupCard>
           <GroupCard title="Debt payments" spent={debt.spent} plan={debt.plan} testId="group-card-debt">
-            {rowList(debt.rows, "debt")}
+            {rowList(debt.rows, "debt", undefined, false, true)}
           </GroupCard>
         </div>
       </PageGrid>
@@ -572,6 +616,8 @@ export default function BudgetPage() {
               </span>
             </div>
           </div>
+          {budgetData ? (
+            <>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {overChip}
             {income ? (
@@ -585,10 +631,12 @@ export default function BudgetPage() {
             <span className="text-micro text-secondary-ink">over by</span>
           </div>
           {overList}
+            </>
+          ) : null}
         </Card>
       </div>
       <div className="span-5 space-y-4">
-        <ByGroupCard groups={summary.groups} todayShare={tick} />
+        {budgetData ? <ByGroupCard groups={summary.groups} todayShare={tick} /> : null}
         <BiggestCharges charges={bigCharges} aside={biggestCapped ? `${monthLong} · newest ${BIGGEST_LIMIT}` : monthLong} />
       </div>
     </PageGrid>

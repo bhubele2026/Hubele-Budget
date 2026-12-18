@@ -41,6 +41,8 @@ export function OpenRow(props: {
   planSaving: boolean;
   /** Income rows: a deposit shows as a plain amount, not a minus. */
   incoming?: boolean;
+  /** The plan is set elsewhere (the weekly spending amount): shown, never edited here. */
+  planReadOnly?: boolean;
   onReassign: (txId: string, next: string, prev: string | null) => void;
   reassigning: boolean;
   /** Rename and delete exist only for an envelope planned by hand (not backed by a bill or a debt). */
@@ -83,7 +85,7 @@ export function OpenRow(props: {
       <div className="px-2 pb-2 pt-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-micro font-semibold uppercase tracking-label text-neutral-700">Budget</span>
-          {isExtra ? (
+          {isExtra || props.planReadOnly ? (
             <span className="fig text-body font-semibold text-foreground">{whole(planned)}</span>
           ) : (
             <PlanField key={`${line.categoryId}-${line.plannedAmount}`} planned={planned} saving={props.planSaving} onSet={(amount) => props.onSetPlan({ categoryId: line.categoryId, amount })} />
@@ -114,7 +116,7 @@ export function OpenRow(props: {
             <div key={t.id} role="row" data-testid={`charge-${t.id}`} className={`${CHARGE_GRID} border-b border-brand-line py-2 text-label`}>
               <span role="cell" className="whitespace-nowrap">{dayWord(t.occurredOn)}</span>
               <span role="cell" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                {t.description}
+                {t.displayName || t.description}
                 {t.pending ? <Chip>Pending</Chip> : null}
               </span>
               <span role="cell" className="hidden truncate text-secondary-ink sm:block">{t.account ?? ""}</span>
@@ -122,7 +124,7 @@ export function OpenRow(props: {
                 <CategorySelect
                   value={line.categoryId}
                   options={options}
-                  ariaLabel={`Category for ${t.description}`}
+                  ariaLabel={`Category for ${t.displayName || t.description}`}
                   onChange={(next) => {
                     if (next !== line.categoryId) props.onReassign(t.id, next, t.categoryId ?? null);
                   }}

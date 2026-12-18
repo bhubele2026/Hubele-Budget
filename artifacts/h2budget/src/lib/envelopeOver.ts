@@ -11,6 +11,7 @@
  *   Over total = the sum of the overs; over count = the envelopes that are over.
  *   Rows sort biggest over first (ties: bigger spend, then name).
  *   Three groups: Bills, Everyday, Debt payments. Income is not an envelope here.
+ *   An envelope fed by the weekly spending amount is everyday spending (`weekly: true`), whatever bill backs it.
  *
  * Usage:
  *   const m = summarizeEnvelopes(envelopesFromLines(month.lines));
@@ -40,6 +41,8 @@ export interface EnvelopeInput {
   spent: number | string;
   /** The extra-to-debt line: never over, never "No budget". */
   extraToDebt?: boolean;
+  /** Fed by the weekly spending amount (a split line, or the weekly item's own category). Grouping only. */
+  weekly?: boolean;
 }
 
 export interface EnvelopeRow {
@@ -53,6 +56,7 @@ export interface EnvelopeRow {
   /** Spending and no plan. Such a row is over by all its spending. */
   noBudget: boolean;
   extraToDebt: boolean;
+  weekly: boolean;
 }
 
 export interface GroupTotals {
@@ -97,6 +101,7 @@ export function envelopeRow(input: EnvelopeInput): EnvelopeRow {
     over: toDollars(over),
     noBudget,
     extraToDebt: extra,
+    weekly: input.weekly === true,
   };
 }
 
@@ -152,24 +157,52 @@ export interface MonthLineLike {
   actualAmount: string;
   kind: string;
   planSource?: string | null;
+  plannedSource?: { bills: ReadonlyArray<{ id: string }> } | null;
 }
 
 /**
- * Where a month line sits: debt payments (`debts`), Bills (`bills`: backed by a bill or the weekly split),
- * Everyday (an envelope with no bill behind it), or `null` for income (not an envelope).
+ * Where a month line sits: debt payments (`debts`), Bills (`bills`: backed by a bill), Everyday (an envelope with no
+ * bill behind it, or one fed by the weekly spending amount: pass `weekly`), or `null` for income (not an envelope).
  */
-export function groupOfLine(line: Pick<MonthLineLike, "kind" | "planSource">): EnvelopeGroup | null {
+export function groupOfLine(
+  line: Pick<MonthLineLike, "kind" | "planSource">,
+  weekly = false,
+): EnvelopeGroup | null {
   if (line.kind === "income" || line.planSource === "income") return null;
   if (line.planSource === "debts") return "debt";
-  if (line.planSource === "bills") return "bills";
+  if (line.planSource === "bills") return weekly ? "everyday" : "bills";
   return "everyday";
 }
 
-/** A month's lines as rule inputs: income is dropped, everything else lands in one of the three groups. */
-export function envelopesFromLines(lines: readonly MonthLineLike[]): EnvelopeInput[] {
+/**
+ * The categories the weekly spending amount feeds this month: every line whose bills include the weekly item.
+ * (With a split that is each split category and the item's own category; with none, the item's own category.)
+ * Read from the month response alone; `weeklyItemId` is the weekly item's id from the weekly split.
+ */
+export function weeklyCategoryIdsOf(lines: readonly MonthLineLike[], weeklyItemId: string | null | undefined): Set<string> {
+  const out = new Set<string>();
+  if (!weeklyItemId) return out;
+  for (const l of lines) {
+    if (l.kind === "income" || l.planSource === "income") continue;
+    if (l.plannedSource?.bills?.some((b) => b.id === weeklyItemId)) out.add(l.categoryId);
+  }
+  return out;
+}
+
+/**
+ * A month's lines as rule inputs: income is dropped, everything else lands in one of the three groups.
+ * `weeklyCategoryIds` (optional, from `weeklyCategoryIdsOf`) moves the envelopes the weekly spending amount feeds
+ * from Bills to Everyday and marks them `weekly`. Grouping only: no plan or spent figure changes.
+ */
+export function envelopesFromLines(
+  lines: readonly MonthLineLike[],
+  weeklyCategoryIds?: ReadonlySet<string> | readonly string[],
+): EnvelopeInput[] {
+  const weeklySet = weeklyCategoryIds instanceof Set ? weeklyCategoryIds : new Set(weeklyCategoryIds ?? []);
   const out: EnvelopeInput[] = [];
   for (const l of lines) {
-    const group = groupOfLine(l);
+    const weekly = weeklySet.has(l.categoryId);
+    const group = groupOfLine(l, weekly);
     if (!group) continue;
     out.push({
       id: l.categoryId,
@@ -178,6 +211,7 @@ export function envelopesFromLines(lines: readonly MonthLineLike[]): EnvelopeInp
       plan: l.plannedAmount,
       spent: l.actualAmount,
       extraToDebt: l.categoryName === EXTRA_TO_DEBT_NAME,
+      weekly: weekly && group === "everyday",
     });
   }
   return out;
