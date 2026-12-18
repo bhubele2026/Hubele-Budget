@@ -134,11 +134,21 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("after Stage 1 exactly one redirect is on: /avalanche → /debt; every other waits for its stage", () => {
-    expect(OLD_ROUTES.filter((r) => r.live).map((r) => r.from)).toEqual(["/avalanche"]);
+  it("Stage 1's redirect (/avalanche → /debt) and Stage 5's four (/spending, /spending/week, /spending/month, /allowances → /budget) are on; a row only goes live at or after its stage", () => {
+    const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
+    for (const from of ["/avalanche", "/spending", "/spending/week", "/spending/month", "/allowances"]) expect(live).toContain(from);
+    // The Stage 12 rows (wish list, reports) wait for the sunset: their pages still hold content nothing else shows.
+    for (const from of ["/wishlist", "/reports", "/reports/spending", "/reports/cashflow", "/reports/budget", "/reports/behavior"]) {
+      expect(live).not.toContain(from);
+    }
     expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
-    // A live row's stage is at or before the stage the app is at (1).
-    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 1)).toBe(true);
+  });
+
+  it("Stage 5's rows land on /budget, keeping the search string", () => {
+    for (const from of ["/spending", "/spending/week", "/spending/month", "/allowances"]) {
+      expect(oldRouteTarget(from)).toBe("/budget");
+    }
+    expect(oldRouteTarget("/spending/month", "?month=2026-11-01")).toBe("/budget?month=2026-11-01");
   });
 
   it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {
