@@ -315,6 +315,15 @@ export function amexSummary(q) {
     period: { from, to, timezone: TZ },
     owed: { tracked: null, current: money(owed), statement: money(owed), asOf: fx.SNAPSHOT_AT, source: "plaid" },
     purchases: { ...total(buys), reimbursable: total(buys.filter((t) => t.reimbursable)) },
+    // (Stage 4) Every day of the period, the purchases of that day (the days add up to `purchases`).
+    purchasesByDay: (() => {
+      const out = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) {
+        const day = buys.filter((t) => t.occurredOn === d);
+        out.push({ date: d, ...total(day) });
+      }
+      return out;
+    })(),
     refunds: total(refunds),
     payments: total(payments),
     otherCredits: { amount: "0.00", count: 0 },

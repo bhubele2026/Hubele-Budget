@@ -1,0 +1,476 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useBulkUpdateTransactions,
+  useGetAmexWeeklyPayoff,
+  useListCategories,
+  useListDebtBalanceHistory,
+  useListDebts,
+  useListPlaidItems,
+  useListTransactions,
+  useUpdateTransaction,
+  getListTransactionsQueryKey,
+  getGetBudgetMonthQueryKey,
+  getListDebtsQueryKey,
+  getGetAmexWeeklyPayoffQueryKey,
+  type RepointedRule,
+  type Transaction,
+} from "@workspace/api-client-react";
+import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
+import { Card, CategorySelect, Chip, ChoiceChips, Label, BigNumber, MediumNumber, table, td, tdNum, th, whole, cents } from "@/ui";
+import { ChargeBars, BalanceHistory, OwedCardLine, RowMore } from "@/components/cards-parts";
+import { AddToAvalanche } from "@/components/add-card-to-avalanche";
+import { PlaidLinkButton } from "@/components/plaid-link-button";
+import { PostLinkProgressBanner } from "@/components/post-link-progress";
+import { PlaidReauthBannerView } from "@/components/plaid-reauth-banner";
+import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
+import { useBulkRecategorizePrompt, bulkRuleFromRepointed, bulkRuleFromRuleAction } from "@/hooks/use-bulk-recategorize-prompt";
+import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
+import { useToast } from "@/hooks/use-toast";
+import { useUrlState } from "@/hooks/useUrlState";
+import { useReadyMark } from "@/lib/perfMarks";
+import { ruleActionMessage } from "@/lib/ruleActionMessage";
+import { useRuleActionUndo } from "@/lib/useRuleActionUndo";
+import { scoped, amexSummaryMatches } from "@/lib/queryState";
+import { amexSummaryParams, amexAllScope, CARDS_LIST_LIMIT } from "@/pages/amexQueries";
+import { relevantAmexPlaidItemIds } from "@/pages/amexPlaidScope";
+import { modeParam, monthParam, pickParam } from "@/lib/ledgerUrl";
+import { monthFirstISO } from "@/components/account-page";
+import { householdDayOfAt, householdToday } from "@/lib/householdDay";
+import { cardsPeriodOf, cardsPeriodLabel, chargeBars, dayWords, shiftCardsAnchor } from "@/lib/cardsPeriod";
+import { displayAmount, formatDisplayAmount } from "@/lib/amountDisplay";
+import type { RangeMode } from "@/lib/timeRange";
+
+/**
+ * ⭐ CARDS (Stage 4, mockup 04): one page for every card, in place of the per-card pages.
+ *
+ * Left: what is owed (the combined figure and each card: balance, APR, statement or minimum, how it is paid), and what
+ * was charged this period by day. Right: the charges of both cards in one list, with a Both / each-card filter.
+ *
+ * Every figure is an existing answer: `GET /amex/summary` (owed, charged, charged per day, paid, refunds, the cards and
+ * their pay modes), the debt rows (APR, statement, minimum), the transaction list (bounded: one period, 100 rows at most).
+ * No tag is shown or asked for; a row takes a category and nothing else.
+ */
+
+const LIST_LIMIT = CARDS_LIST_LIMIT;
+/** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
+const cell = `${td} !px-1.5 sm:!px-4`;
+const cellNum = `${tdNum} !px-1.5 sm:!px-4`;
+const head = `${th} !px-1.5 sm:!px-4`;
+const SHOWN_FIRST = 13;
+const MODES: ReadonlyArray<{ value: RangeMode; label: string }> = [
+  { value: "wk", label: "Week" },
+  { value: "mo", label: "Month" },
+  { value: "yr", label: "Year" },
+];
+const MODE_WORD: Record<RangeMode, string> = { wk: "week", mo: "month", yr: "year" };
+
+export default function CardsPage() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { offerBulkRecategorize, previewDialog } = useBulkRecategorizePrompt();
+  const buildRuleUndoAction = useRuleActionUndo();
+  const [splitTx, setSplitTx] = useState<Transaction | null>(null);
+  const today = householdToday();
+
+  // The view lives in the address: Week / Month / Year and the card (`?card=` from the old per-card links).
+  const [mode, setMode] = useUrlState<RangeMode>("mode", modeParam, "wk");
+  const [cardFilter, setCardFilter] = useUrlState<string>("card", pickParam, "all", { push: true });
+  // A link from Budget (`?month=YYYY-MM-01`) opens that month.
+  const [anchor, setAnchor] = useState<string>(() => {
+    const raw = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("month");
+    const m = monthParam.read(raw);
+    return m ? monthFirstISO(m) : today;
+  });
+  const period = useMemo(() => cardsPeriodOf(mode, anchor), [mode, anchor]);
+  const nextBlocked = shiftCardsAnchor(mode, anchor, 1) > today && cardsPeriodOf(mode, shiftCardsAnchor(mode, anchor, 1)).from > today;
+
+  // ── Figures: the summary of every card (the cards, owed) and, with one card picked, that card's own.
+  const paramsAll = amexSummaryParams("all", period);
+  const allRaw = useGetAmexSummary(paramsAll, { query: { queryKey: getGetAmexSummaryQueryKey(paramsAll) } });
+  const all = scoped(allRaw, (s) => amexSummaryMatches(s, paramsAll)).data;
+  const paramsOne = amexSummaryParams(cardFilter, period);
+  const oneRaw = useGetAmexSummary(paramsOne, {
+    query: { queryKey: getGetAmexSummaryQueryKey(paramsOne), enabled: cardFilter !== "all" },
+  });
+  const one = cardFilter === "all" ? undefined : scoped(oneRaw, (s) => amexSummaryMatches(s, paramsOne)).data;
+  const charged = cardFilter === "all" ? all : one;
+  useReadyMark("h2:page-ready:/amex", all !== undefined);
+
+  // Largest balance first (an unknown balance last), as the mockup lists them.
+  const cards = useMemo(
+    () => [...(all?.scope.cards ?? [])].sort((a, b) => (b.owed == null ? -1 : Number(b.owed)) - (a.owed == null ? -1 : Number(a.owed))),
+    [all],
+  );
+  const { data: debts } = useListDebts();
+  const { data: payoff } = useGetAmexWeeklyPayoff();
+  const { data: plaidItems } = useListPlaidItems();
+  const { data: categories } = useListCategories();
+  const debtById = useMemo(() => new Map((debts ?? []).map((d) => [d.id, d] as const)), [debts]);
+  const maxOwed = cards.reduce((m, c) => Math.max(m, c.owed == null ? 0 : Number(c.owed)), 0);
+  const cardName = useMemo(() => new Map(cards.map((c) => [c.accountId, c.name] as const)), [cards]);
+
+  // ── The charges: one bounded read of the period (newest first), by card when one is picked.
+  const listParams = useMemo(
+    () => ({
+      limit: LIST_LIMIT,
+      from: period.from,
+      to: period.to,
+      ...(cardFilter === "all" ? (amexAllScope() as { source: string }) : { plaidAccountId: cardFilter }),
+    }),
+    [period, cardFilter],
+  );
+  const listQ = useListTransactions(listParams, { query: { queryKey: getListTransactionsQueryKey(listParams) } });
+  const rows = listQ.isPlaceholderData ? undefined : listQ.data;
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => setShowAll(false), [mode, anchor, cardFilter]);
+  const shown = rows ? (showAll ? rows : rows.slice(0, SHOWN_FIRST)) : [];
+
+  // ── Needs you: the SAME count the top bar reads (`useReviewInboxCount`, the spine's `reviewCount`).
+  const needsYou = useReviewInboxCount();
+
+  // ── Writes (the existing mutations).
+  const updateTx = useUpdateTransaction();
+  const bulkUpdateTx = useBulkUpdateTransactions();
+  const categoryById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c] as const)), [categories]);
+  const categoryOptions = useMemo(
+    () => [...(categories ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.id, label: c.name })),
+    [categories],
+  );
+  const uncategorizedId = useMemo(() => (categories ?? []).find((c) => c.name === "Uncategorized")?.id ?? null, [categories]);
+  const invalidate = (months: Iterable<string> = []) => {
+    void qc.invalidateQueries({ queryKey: ["/api/amex/summary"] });
+    void qc.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
+    for (const m of new Set(months)) void qc.invalidateQueries({ queryKey: getGetBudgetMonthQueryKey(m) });
+  };
+  const monthOf = (d: string) => `${d.slice(0, 7)}-01`;
+
+  const setCategory = async (t: Transaction, categoryId: string | null) => {
+    try {
+      const updated = await updateTx.mutateAsync({ id: t.id, data: { categoryId } });
+      invalidate([monthOf(t.occurredOn)]);
+      if (!categoryId) return;
+      const words = ruleActionMessage(updated.ruleAction);
+      if (words) {
+        const made = toast({ title: "Categorized", description: words });
+        const undo = buildRuleUndoAction(updated.ruleAction, made.id);
+        if (undo) made.update({ id: made.id, action: undo });
+      }
+      // The auto-learn flow may offer "apply to past charges?" (the same prompt as Register).
+      const repointed: RepointedRule[] = updated.repointedRules ?? [];
+      for (const rule of repointed) {
+        const r = bulkRuleFromRepointed(rule, rule.toCategoryId ? categoryById.get(rule.toCategoryId)?.name : undefined);
+        if (r) offerBulkRecategorize(r);
+      }
+      const created = bulkRuleFromRuleAction(
+        updated.ruleAction,
+        updated.ruleAction?.toCategoryId ? categoryById.get(updated.ruleAction.toCategoryId)?.name : undefined,
+      );
+      if (created) offerBulkRecategorize(created);
+    } catch (e) {
+      toast({ title: "Couldn't update category", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+  const setFlag = (t: Transaction, data: { isTransfer: false } | { isExternalCardPayment: boolean }) =>
+    updateTx.mutate({ id: t.id, data }, { onSuccess: () => invalidate([monthOf(t.occurredOn)]) });
+  const setReviewed = async (t: Transaction, next: boolean) => {
+    try {
+      await bulkUpdateTx.mutateAsync({ data: { ids: [t.id], patch: { reviewed: next } } });
+      invalidate();
+    } catch (e) {
+      toast({ title: "Couldn't update", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
+  // Bulk category change.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const visible = new Set(shown.map((t) => t.id));
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [shown]);
+  const toggleOne = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allShownSelected = shown.length > 0 && shown.every((t) => selected.has(t.id));
+  const bulkCategory = async (categoryId: string) => {
+    const ids = [...selected];
+    if (ids.length === 0 || !categoryId) return;
+    try {
+      const res = await bulkUpdateTx.mutateAsync({ data: { ids, patch: { categoryId } } });
+      const ok = new Set(res.results.filter((r) => r.ok).map((r) => r.id));
+      const failed = ids.length - ok.size;
+      invalidate(shown.filter((t) => ok.has(t.id)).map((t) => monthOf(t.occurredOn)));
+      setSelected(new Set(ids.filter((id) => !ok.has(id))));
+      toast({
+        title: failed === 0 ? `Updated ${ok.size}` : `Updated ${ok.size}, ${failed} failed`,
+        ...(failed > 0 ? { variant: "destructive" as const } : {}),
+      });
+    } catch (e) {
+      toast({ title: "Couldn't update", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
+  // Row details and the balance history open in place.
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [historyCard, setHistoryCard] = useState<string | null>(null);
+  const { data: historyAll } = useListDebtBalanceHistory({ query: { enabled: historyCard != null } as never });
+
+  // The card's reconnect banner, scoped to the items that own these cards.
+  const scopedItems = useMemo(() => {
+    const debtRows = cards.map((c) => debtById.get(c.debtId ?? "")?.plaidAccountId).filter((x): x is string => !!x);
+    const ids = new Set(relevantAmexPlaidItemIds(plaidItems, cards.map((c) => c.accountId), debtRows));
+    return (plaidItems ?? []).filter((it) => ids.has(it.id));
+  }, [plaidItems, cards, debtById]);
+
+  const refreshAfterAdd = async () => {
+    await qc.invalidateQueries({ queryKey: getListDebtsQueryKey() });
+    await qc.invalidateQueries({ queryKey: getGetAmexWeeklyPayoffQueryKey() });
+    void qc.invalidateQueries({ queryKey: ["/api/amex/summary"] });
+  };
+
+  const bars = charged ? chargeBars(mode, charged.purchasesByDay) : [];
+  const owedTotal = all?.owed.current ?? null;
+  const owedOn = all?.owed.asOf ? dayWords(householdDayOfAt(all.owed.asOf)).short : null;
+
+  const dataTestId = "amex-page";
+  return (
+    <div className="space-y-4" data-testid={dataTestId}>
+      {scopedItems.length > 0 ? <PlaidReauthBannerView items={scopedItems} /> : null}
+      <PostLinkProgressBanner viewTransactionsPath="/amex" />
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        {/* ── Left: owed, then charged this period. */}
+        <div className="grid content-start gap-4">
+          <Card data-testid="cards-owed">
+            <Label>Owed</Label>
+            <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+            <div className="space-y-4">
+              {cards.map((c) => {
+                const debt = c.debtId ? debtById.get(c.debtId) : undefined;
+                const payoffCard = payoff?.cards?.find((p) => p.accountId === c.accountId);
+                return (
+                  <OwedCardLine
+                    key={c.accountId}
+                    card={c}
+                    debt={debt}
+                    max={maxOwed}
+                    historyOpen={historyCard === c.accountId}
+                    onToggleHistory={() => setHistoryCard((h) => (h === c.accountId ? null : c.accountId))}
+                    addNode={payoffCard ? <AddToAvalanche card={payoffCard} onCreated={refreshAfterAdd} /> : undefined}
+                    history={
+                      <BalanceHistory
+                        entries={c.debtId ? (historyAll ?? []).filter((e) => e.debtId === c.debtId) : []}
+                        current={c.owed}
+                      />
+                    }
+                  />
+                );
+              })}
+            </div>
+            <div className={`${cards.length > 0 ? "mt-4 border-t border-brand-line pt-3" : "mt-4"}`}>
+              <PlaidLinkButton label="Connect a card" viewTransactionsPath="/amex" inlineProgress={false} />
+            </div>
+          </Card>
+
+          <Card data-testid="cards-charged">
+            <Label>Charged this {MODE_WORD[mode]}</Label>
+            <MediumNumber
+              className="mb-4 mt-2.5"
+              value={whole(charged?.purchases.amount)}
+              unit={charged ? `${charged.purchases.count} ${charged.purchases.count === 1 ? "charge" : "charges"}` : null}
+            />
+            <ChargeBars bars={bars} />
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Chip>Paid {whole(charged?.payments.amount)}</Chip>
+              <Chip>Refunds {whole(charged?.refunds.amount)}</Chip>
+            </div>
+          </Card>
+        </div>
+
+        {/* ── Right: the charges of both cards. */}
+        <Card bare className="px-3 pb-2 pt-4 md:px-6" data-testid="cards-list">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ChoiceChips
+                ariaLabel="Card"
+                value={cardFilter}
+                onChange={setCardFilter}
+                options={[{ value: "all", label: "Both" }, ...cards.map((c) => ({ value: c.accountId, label: c.name }))]}
+              />
+              <ChoiceChips ariaLabel="Range" value={mode} onChange={setMode} options={MODES} />
+              <div className="flex items-center gap-1" role="group" aria-label="Period">
+                <button
+                  type="button"
+                  aria-label="Earlier"
+                  onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, -1))}
+                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press"
+                >
+                  ‹
+                </button>
+                <span className="fig px-1 text-micro font-semibold text-foreground" data-testid="cards-period">
+                  {cardsPeriodLabel(mode, period)}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Later"
+                  disabled={nextBlocked}
+                  onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, 1))}
+                  className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press disabled:opacity-40"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+            {needsYou != null && needsYou > 0 ? (
+              <Chip tone="bad" data-testid="cards-needs-you">
+                {needsYou} needs you
+              </Chip>
+            ) : null}
+          </div>
+
+          {selected.size > 0 ? (
+            <div className="mb-2 flex flex-wrap items-center gap-3 rounded-card bg-chip-bg px-3 py-2" data-testid="amex-bulk-bar">
+              <span className="fig text-micro font-semibold text-foreground">{selected.size} selected</span>
+              <CategorySelect
+                value=""
+                placeholder="Set category"
+                ariaLabel="Set category for the selected charges"
+                options={categoryOptions}
+                onChange={(v) => void bulkCategory(v)}
+              />
+              <button type="button" className="press text-micro font-semibold text-brand-navy underline" onClick={() => setSelected(new Set())}>
+                Clear
+              </button>
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto">
+            <table className={table}>
+              <thead>
+                <tr>
+                  <th scope="col" className={`${th} w-6 !px-1 sm:w-8`}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all shown"
+                      checked={allShownSelected}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(shown.map((t) => t.id)) : new Set())}
+                    />
+                  </th>
+                  <th scope="col" className={`${head} hidden sm:table-cell`}>Date</th>
+                  <th scope="col" className={head}>Merchant</th>
+                  <th scope="col" className={`${head} hidden md:table-cell`}>Card</th>
+                  <th scope="col" className={head}>Category</th>
+                  <th scope="col" className={`${head} text-right`}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows === undefined && listQ.isLoading ? (
+                  <tr>
+                    <td colSpan={6} className={`${td} text-secondary-ink`}>…</td>
+                  </tr>
+                ) : shown.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className={`${td} text-secondary-ink`}>{rows ? "No charges" : "—"}</td>
+                  </tr>
+                ) : (
+                  shown.map((t) => {
+                    const d = dayWords(t.occurredOn.slice(0, 10));
+                    const merchant = t.displayName || t.description;
+                    const noCategory = !t.categoryId || t.categoryId === uncategorizedId;
+                    const open = openRow === t.id;
+                    return (
+                      <Fragment key={t.id}>
+                        <tr data-testid={`row-amex-${t.id}`}>
+                          <td className={`${td} !px-1`}>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${merchant}`}
+                              checked={selected.has(t.id)}
+                              onChange={() => toggleOne(t.id)}
+                            />
+                          </td>
+                          <td className={`${cell} hidden whitespace-nowrap sm:table-cell`}>{d.long}</td>
+                          <td className={cell}>
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              onClick={() => setOpenRow(open ? null : t.id)}
+                              data-testid={`cards-row-toggle-${t.id}`}
+                              className="press max-w-[6.5rem] truncate sm:max-w-[14rem] text-left font-semibold text-foreground"
+                            >
+                              {merchant}
+                            </button>
+                            {t.pending ? <span className="ml-2 hidden sm:inline-block"><Chip>Pending</Chip></span> : null}
+                            <span className="block text-micro text-secondary-ink sm:hidden">
+                              {d.short}
+                              {t.pending ? " · Pending" : ""}
+                            </span>
+                          </td>
+                          <td className={`${cell} hidden text-secondary-ink md:table-cell`}>
+                            {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
+                          </td>
+                          <td className={cell}>
+                            <CategorySelect
+                              value={noCategory ? "" : (t.categoryId ?? "")}
+                              placeholder={noCategory ? "Category?" : undefined}
+                              unsure={noCategory}
+                              ariaLabel={`Category for ${merchant}`}
+                              options={categoryOptions}
+                              onChange={(v) => void setCategory(t, v || null)}
+                              className={`w-24 sm:w-36 md:w-52 ${noCategory ? "!ring-bad" : ""}`}
+                            />
+                          </td>
+                          <td className={`${cellNum} whitespace-nowrap font-semibold`} data-testid={`amount-${t.id}`}>
+                            {formatDisplayAmount(displayAmount(t.amount, null, t.source))}
+                          </td>
+                        </tr>
+                        {open ? (
+                          <tr>
+                            <td />
+                            <td colSpan={5} className="border-b border-brand-line">
+                              <RowMore
+                                t={t}
+                                disabled={updateTx.isPending}
+                                onSplit={() => setSplitTx(t)}
+                                onClearTransfer={() => setFlag(t, { isTransfer: false })}
+                                onSetExternal={(v) => setFlag(t, { isExternalCardPayment: v })}
+                                onSetReviewed={(next) => void setReviewed(t, next)}
+                              />
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {rows && rows.length > 0 ? (
+            <div className="flex items-center justify-between border-t border-brand-line py-3 text-micro text-secondary-ink">
+              <span className="fig">
+                {shown.length} of {rows.length}
+                {rows.length >= LIST_LIMIT ? "+" : ""}
+              </span>
+              {rows.length > SHOWN_FIRST ? (
+                <button type="button" className="press font-semibold text-brand-navy" onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? "Show fewer" : "Show all"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
+      </div>
+      <SplitByCategoryHost tx={splitTx} categories={categories ?? []} onClose={() => setSplitTx(null)} />
+      {previewDialog}
+    </div>
+  );
+}
+
