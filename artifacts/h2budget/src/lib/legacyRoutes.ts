@@ -92,9 +92,9 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   { from: "/avalanche", to: "/debt", stage: 1, live: true },
   { from: "/debts", to: "/debt", stage: 6, live: false },
   { from: "/reports/debt", to: "/debt", stage: 12, live: false },
-  { from: "/forecast/overview", to: "/forecast", stage: 7, live: false },
-  { from: "/next/forecast", to: "/forecast", stage: 7, live: false },
-  { from: "/bills/all", to: "/bills", stage: 7, live: false },
+  { from: "/forecast/overview", to: "/forecast", stage: 7, live: true },
+  { from: "/next/forecast", to: "/forecast", stage: 7, live: true },
+  { from: "/bills/all", to: "/bills", stage: 7, live: true },
   { from: "/ask", to: "/home", stage: 12, live: false },
   { from: "/review/suggestions", to: "/home", stage: 12, live: false },
 ];

@@ -63,7 +63,8 @@ const STAGES: WarmStage[] = [
     // The command center's chunk; its data is the LAST stage (below).
     warm: () => {},
   },
-  { href: "/forecast/overview", warm: warmForecastBundle },
+  // (Stage 7) Bills carries no chart; the forecast bundle warmed with it is the one /forecast reads.
+  { href: "/bills", warm: warmForecastBundle },
   // Review renders the same ForecastPage in a different mode, reading the bundle
   // the stage above warmed (a no-op the second time: `prefetchQuery` honours staleTime).
   { href: "/review", warm: warmForecastBundle },

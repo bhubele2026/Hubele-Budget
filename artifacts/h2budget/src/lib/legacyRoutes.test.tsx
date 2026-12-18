@@ -134,11 +134,23 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("after Stage 1 exactly one redirect is on: /avalanche → /debt; every other waits for its stage", () => {
-    expect(OLD_ROUTES.filter((r) => r.live).map((r) => r.from)).toEqual(["/avalanche"]);
+  it("a redirect is on only once its stage has folded the page: /avalanche (Stage 1), the Forecast and Bills three (Stage 7)", () => {
+    const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
+    expect(live).toContain("/avalanche");
+    for (const from of ["/forecast/overview", "/next/forecast", "/bills/all"]) expect(live).toContain(from);
     expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
-    // A live row's stage is at or before the stage the app is at (1).
-    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 1)).toBe(true);
+    // A live row's stage is at or before the stage the app is at (7).
+    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 7)).toBe(true);
+  });
+
+  it("Stage 7: the old Forecast and Bills pages land on /forecast and /bills, search string kept", () => {
+    expect(oldRouteTarget("/forecast/overview")).toBe("/forecast");
+    expect(oldRouteTarget("/forecast/overview", "?horizon=30")).toBe("/forecast?horizon=30");
+    expect(oldRouteTarget("/next/forecast", "?day=2026-12-31")).toBe("/forecast?day=2026-12-31");
+    expect(oldRouteTarget("/bills/all")).toBe("/bills");
+    expect(oldRouteTarget("/bills/all", "?month=2026-11-01")).toBe("/bills?month=2026-11-01");
+    expect(oldRouteTarget("/forecast")).toBeNull();
+    expect(oldRouteTarget("/bills")).toBeNull();
   });
 
   it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {

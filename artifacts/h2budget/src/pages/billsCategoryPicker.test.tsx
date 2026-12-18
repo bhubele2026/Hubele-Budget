@@ -228,18 +228,16 @@ beforeEach(() => {
 });
 
 describe("Bills page — Category chip + picker (#690, #691)", () => {
-  it("renders the category chip only for bills with a resolvable categoryId", () => {
+  it("names the envelope only for bills with a resolvable categoryId", () => {
     renderPage();
 
-    // Linked bill shows the chip with the category's name.
-    const linkedChip = screen.getByTestId("chip-category-bill-power");
-    expect(linkedChip.textContent).toBe("Utilities");
-    expect(linkedChip.getAttribute("title")).toMatch(/Fixed.*Utilities/);
+    // Linked bill: its envelope column reads the category's name.
+    expect(screen.getByTestId("chip-category-bill-power").textContent).toBe("Utilities");
 
-    // Unlinked bills and bills with stale categoryIds get no chip at all
-    // — the row stays clean instead of advertising a broken link.
-    expect(screen.queryByTestId("chip-category-bill-unlinked")).toBeNull();
-    expect(screen.queryByTestId("chip-category-bill-orphan")).toBeNull();
+    // Unlinked bills and bills with stale categoryIds name no envelope: the cell stays empty
+    // instead of advertising a broken link.
+    expect(screen.getByTestId("chip-category-bill-unlinked").textContent).toBe("");
+    expect(screen.getByTestId("chip-category-bill-orphan").textContent).toBe("");
   });
 
   it("renders the Category picker in the edit modal pre-selected to the bill's current category", async () => {
@@ -265,13 +263,39 @@ describe("Bills page — Category chip + picker (#690, #691)", () => {
   });
 });
 
-describe("Bills page — C4 grid placement", () => {
-  it("lays out the due window and group cards in a span-8 column, the month tables in a span-4 column", () => {
+describe("Bills page — Stage 7 layout", () => {
+  it("is the month strip on top, then the bills beside the money coming in", () => {
     renderPage();
-    const main = screen.getByTestId("bills-due-lead").parentElement;
-    expect(main?.className).toContain("span-8");
-    expect(screen.getByTestId("card-actual-this-month").parentElement?.className).toContain("span-4");
-    expect(main?.parentElement?.className).toContain("grid-12");
+    expect(screen.getByTestId("month-strip")).toBeTruthy();
+    const list = screen.getByTestId("bills-list");
+    const money = screen.getByTestId("money-in");
+    // The two cards share one grid row.
+    expect(list.parentElement).toBe(money.parentElement?.parentElement);
+    expect(list.parentElement?.className).toContain("grid");
+    // The one heading that reads "Bills" is the list's own.
     expect(screen.getByRole("heading", { name: /^bills$/i })).toBeTruthy();
+  });
+
+  it("orders by size when asked", () => {
+    bills = bills.map((b) => ({ ...b, amount: String(b.amountCents / 100) }));
+    renderPage();
+    const order = () => Array.from(document.querySelectorAll('[data-testid^="row-bill-"]')).map((r) => r.getAttribute("data-testid"));
+    expect(order()).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "By size" }));
+    expect(order()).toEqual(["row-bill-bill-power", "row-bill-bill-orphan", "row-bill-bill-unlinked"]);
+  });
+
+  it("shows the status of an unmatched bill and opens the add dialog", async () => {
+    renderPage();
+    expect(screen.getByTestId("status-bill-power").textContent).not.toBe("");
+    fireEvent.click(screen.getByTestId("button-add-bill"));
+    expect(await screen.findByTestId("input-name")).toBeTruthy();
+  });
+
+  it("steps the month through the route", () => {
+    renderPage();
+    expect(screen.getByTestId("text-current-month").textContent).toContain("May");
+    expect(screen.getByTestId("button-next-month")).toBeTruthy();
+    expect(screen.getByTestId("button-prev-month")).toBeTruthy();
   });
 });

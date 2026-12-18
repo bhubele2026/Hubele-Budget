@@ -1,0 +1,589 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { Link } from "wouter";
+import { Maximize2 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useSpine } from "@/hooks/useSpine";
+import { householdToday } from "@/lib/householdDay";
+import { shortDate } from "@/lib/dates";
+import { addDaysIso, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
+import { BigNumber, Card, Chip, ChoiceChips, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
+import { usePageReadyMark } from "@/lib/perfMarks";
+import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
+import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
+import type { ForecastNextCtx } from "../next/forecast/types";
+
+// "Use it" (the goal's spend dialog) loads only when the button is first pressed.
+const SavingsPanel = lazy(() => import("../next/dashboard/SavingsPanel"));
+
+/**
+ * ⭐ THE FORECAST SCREEN (Stage 7) — `/forecast`. One layout over `ForecastPage`'s own hooks and figures:
+ * the lowest balance and its day, four chips, the chart; under it the next 14 days, the biggest things ahead,
+ * in and out for the range, the balance on a day you pick, savings, and the late count.
+ *
+ * ⚠️ NOTHING HERE IS A SECOND FORMULA. Every figure is read off the cash signal the page already holds
+ * (`ctx.proj`: lowest, ending, money in and out, the daily curve, its events and bank rows). The balance on a
+ * day is the curve's own close for that day; the next-14-days rows are the walk's items with the curve's close;
+ * "biggest ahead" sorts the walk's outflows. Sorting and grouping are the only work done.
+ */
+
+const DAY_NAME = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
+/** "Sat Dec 19" for a YYYY-MM-DD day. */
+function dayName(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? DAY_NAME.format(new Date(Date.UTC(y, m - 1, d))).replace(",", "") : "";
+}
+
+function readShowBills(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_BILLS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const num = (v: string | number | null | undefined): number => {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
+  return Number.isFinite(n) ? n : NaN;
+};
+
+export function ForecastScreen({
+  ctx,
+  selectedDate,
+  setSelectedDate,
+}: {
+  ctx: ForecastNextCtx;
+  selectedDate: string | null;
+  setSelectedDate: (d: string | null) => void;
+}) {
+  const { proj, projReady } = ctx;
+  usePageReadyMark(projReady);
+  const { kinded, bank, markers, incomeByDate, dayTotals } = useChartModel(ctx);
+  const today = householdToday();
+  const api = ctx.horizonApi;
+  const horizonLabel = api?.options.find((o) => o.days === ctx.horizonDays)?.label ?? `${ctx.horizonDays} days`;
+  const noCurve = ctx.dailySeries.length === 0 || proj?.status === "no_data";
+  // "Show bills": the calm chart draws paydays only until it is on (remembered in this browser).
+  const [showBills, setShowBills] = useState<boolean>(() => typeof window !== "undefined" && readShowBills());
+  const toggleBills = useCallback(() => {
+    setShowBills((on) => {
+      try {
+        window.localStorage.setItem(SHOW_BILLS_KEY, on ? "0" : "1");
+      } catch {
+        /* storage can be blocked; the toggle still works for this visit */
+      }
+      return !on;
+    });
+  }, []);
+
+  // ── Head: the lowest balance in the range and its day ─────────────────────
+  const lowest = proj?.lowestProjected != null ? num(proj.lowestProjected) : NaN;
+  const lowShown = projReady && Number.isFinite(lowest);
+  const ended = !!proj && proj.status !== "no_data";
+  const payday = useMemo(() => {
+    let date: string | null = null;
+    let amount = 0;
+    for (const e of kinded) {
+      if (e.kind !== "payday" || e.date < today) continue;
+      if (date == null || e.date < date) {
+        date = e.date;
+        amount = 0;
+      }
+      if (e.date === date) amount += e.amount;
+    }
+    return date ? { date, amount } : null;
+  }, [kinded, today]);
+
+  return (
+    <div className="space-y-4" data-testid="forecast-screen">
+      <Card data-testid="forecast-head">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Label>Lowest · next {horizonLabel}</Label>
+          {api ? (
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="horizon-tabs">
+              <ChoiceChips
+                ariaLabel="Range"
+                value={String(ctx.horizonDays)}
+                onChange={(v) => api.set(Number(v))}
+                options={api.options.map((o) => ({ value: String(o.days), label: o.label }))}
+              />
+              <button
+                type="button"
+                aria-pressed={api.lookbackOpen}
+                aria-expanded={api.lookbackOpen}
+                onClick={api.toggleLookback}
+                data-testid="toggle-forecast-lookback"
+                className={`press ml-2 rounded-full px-3 py-1 text-micro font-semibold ${
+                  api.lookbackOpen ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+                }`}
+              >
+                Look back
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {api?.lookbackOpen ? (
+          <div className="mt-2 flex items-center justify-end gap-2" data-testid="forecast-lookback-panel">
+            <label htmlFor="forecast-from" className="text-micro font-semibold text-secondary-ink">
+              From
+            </label>
+            <input
+              id="forecast-from"
+              type="date"
+              value={api.from}
+              min={api.minFrom}
+              max={api.maxFrom}
+              onChange={(e) => api.setFrom(e.target.value)}
+              data-testid="input-forecast-from"
+              data-pending={api.fromPending ? "true" : undefined}
+              aria-busy={api.fromPending || undefined}
+              className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+            />
+          </div>
+        ) : null}
+
+        <BigNumber
+          className="mt-2.5"
+          data-testid="forecast-lowest"
+          value={lowShown ? whole(lowest) : "—"}
+          unit={lowShown && proj?.lowestDate ? shortDate(proj.lowestDate) : undefined}
+          tone={lowShown && lowest < 0 ? "bad" : "ink"}
+        />
+
+        <div className="mb-4 mt-3.5 flex flex-wrap items-center gap-2" data-testid="forecast-chips">
+          <Chip data-testid="chip-today">Today {ctx.bankBalance != null ? whole(ctx.bankBalance) : "—"}</Chip>
+          {payday ? (
+            <Chip tone="good" data-testid="chip-payday">
+              Payday {shortDate(payday.date)} · +{whole(payday.amount)}
+            </Chip>
+          ) : null}
+          {ended ? (
+            <Chip tone={num(proj!.endingBalance) < 0 ? "bad" : "plain"} data-testid="chip-ends">
+              Ends {whole(proj!.endingBalance)}
+              {proj!.endingDate ? ` · ${shortDate(proj!.endingDate)}` : ""}
+            </Chip>
+          ) : null}
+          {/* The cushion setting: this opens the page's own forecast settings (cushion, days ahead, opening). */}
+          <button type="button" onClick={ctx.openSettings} data-testid="chip-cushion" aria-haspopup="dialog" className="press rounded-full">
+            <Chip>Cushion {Number.isFinite(ctx.cashBufferNum) ? whole(ctx.cashBufferNum) : "—"} ▾</Chip>
+          </button>
+          <button
+            type="button"
+            aria-pressed={showBills}
+            data-testid="chart-show-bills"
+            onClick={toggleBills}
+            className={`press ml-auto rounded-full px-3 py-1 text-micro font-semibold ${
+              showBills ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
+            }`}
+          >
+            Show bills
+          </button>
+        </div>
+
+        <ScreenChart
+          ctx={ctx}
+          kinded={kinded}
+          markers={markers}
+          incomeByDate={incomeByDate}
+          dayTotals={dayTotals}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
+          noCurve={noCurve}
+          showBills={showBills}
+        />
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-4" data-testid="forecast-lower">
+        <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
+        <div className="space-y-4">
+          <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
+          <InOut ctx={ctx} label={horizonLabel} />
+        </div>
+        <div className="space-y-4">
+          <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
+          <SavingsCard />
+          <LateCard ctx={ctx} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── The chart: the page's own interactions (hover a day, pin a day, arrow keys, expand on a phone) ───────
+function ScreenChart({
+  ctx,
+  kinded,
+  markers,
+  incomeByDate,
+  dayTotals,
+  selectedDate,
+  onSelectDate,
+  noCurve,
+  showBills,
+}: {
+  ctx: ForecastNextCtx;
+  kinded: ReturnType<typeof useChartModel>["kinded"];
+  markers: ReturnType<typeof useChartModel>["markers"];
+  incomeByDate: ReturnType<typeof useChartModel>["incomeByDate"];
+  dayTotals: ReturnType<typeof useChartModel>["dayTotals"];
+  selectedDate: string | null;
+  onSelectDate: (d: string | null) => void;
+  noCurve: boolean;
+  showBills: boolean;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const opening = ctx.proj?.opening ?? null;
+  const chart = (
+    <ProjectedBalanceChart
+      variant="expanded"
+      data={ctx.dailySeries}
+      cashBuffer={ctx.cashBufferNum}
+      lowestPoint={ctx.lowestPoint}
+      bigBillMarkers={ctx.bigBillMarkers}
+      eventsByDate={ctx.eventsByDate}
+      onJumpToPlan={ctx.jumpToPlan}
+      onMarkMissed={ctx.onMarkMissed}
+      lockedPlanKeys={ctx.partialPlanKeys}
+      todayISO={householdToday()}
+      markers={markers}
+      incomeByDate={incomeByDate}
+      riskShading
+      selectedDate={selectedDate}
+      onSelectDate={onSelectDate}
+      hoverSelects
+      horizonKey={ctx.horizonDays}
+      openingBalance={opening?.reading ? Number(opening.balance) : null}
+      calm
+      showBills={showBills}
+      dayTotals={dayTotals}
+      sessionKey={FORECAST_DRAW_KEY}
+    />
+  );
+  // A horizon switch keeps the last curve on screen, dimmed, until the asked-for horizon answers.
+  const shownHorizon = ctx.proj?.horizonDays ?? null;
+  const horizonLoading = shownHorizon != null && shownHorizon !== ctx.horizonDays;
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        onSelectDate(stepDate(ctx.dailySeries, selectedDate, e.key === "ArrowRight" ? 1 : -1));
+      } else if (e.key === "Escape" && selectedDate) {
+        e.preventDefault();
+        onSelectDate(null);
+      }
+    },
+    [ctx.dailySeries, selectedDate, onSelectDate],
+  );
+  if (ctx.cashProjectionLoading && ctx.dailySeries.length === 0) return <Skeleton className="h-[280px] w-full" />;
+  if (noCurve) {
+    return (
+      <div className="flex h-[280px] w-full flex-col items-center justify-center gap-3 text-center" data-testid="empty-projected-balance">
+        {/* The bank's reading is the only checking balance: Sync reads it. */}
+        <p className="text-body text-secondary-ink">Sync to read the bank balance</p>
+        {ctx.hasCheckingLink ? null : (
+          <Link href="/settings" className="press text-label font-semibold text-brand-navy underline" data-testid="button-empty-link-bank">
+            Link a bank
+          </Link>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="relative">
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="Projected cash chart. Left and right arrow keys move the selected day; Escape clears it."
+        onKeyDown={onKeyDown}
+        className="relative h-[230px] w-full rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 lg:h-[262px]"
+        data-testid="chart-surface"
+      >
+        <div className={`h-full w-full transition-opacity ${horizonLoading ? "opacity-60" : ""}`} aria-busy={horizonLoading} data-testid="chart-hold">
+          {chart}
+        </div>
+        {horizonLoading ? (
+          <span
+            role="status"
+            className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded-control bg-white px-2 py-0.5 text-micro text-secondary-ink shadow-lift ring-1 ring-brand-line"
+            data-testid="chart-horizon-loading"
+          >
+            …
+          </span>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        onClick={() => setSheetOpen(true)}
+        aria-label="Expand chart"
+        className="press absolute right-0 top-0 inline-flex items-center rounded-control p-1.5 text-secondary-ink ring-1 ring-brand-line hover:bg-chrome-hover lg:hidden"
+        data-testid="chart-expand"
+      >
+        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+      <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DialogContent className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-3 rounded-none p-4 sm:rounded-none" data-testid="chart-sheet">
+          <DialogTitle className="text-title font-semibold text-foreground">Forecast</DialogTitle>
+          <div className="min-h-0 flex-1" onKeyDown={onKeyDown}>
+            {sheetOpen && chart}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <span className="sr-only" aria-live="polite" data-testid="selected-day-live">
+        {selectedDate ? `Selected day ${selectedDate}. ${kinded.filter((e) => e.date === selectedDate).length} events.` : ""}
+      </span>
+    </div>
+  );
+}
+
+// ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
+type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number };
+
+function NextDays({
+  ctx,
+  kinded,
+  bank,
+  today,
+  selectedDate,
+  onSelect,
+  noCurve,
+}: {
+  ctx: ForecastNextCtx;
+  kinded: ReturnType<typeof useChartModel>["kinded"];
+  bank: ReturnType<typeof useChartModel>["bank"];
+  today: string;
+  selectedDate: string | null;
+  onSelect: (d: string) => void;
+  noCurve: boolean;
+}) {
+  const [days, setDays] = useState<14 | 30>(14);
+  const rows = useMemo<DayRow[]>(() => {
+    if (noCurve) return [];
+    const end = addDaysIso(today, days);
+    const items = new Map<string, Array<{ name: string; amount: number }>>();
+    const put = (date: string, name: string, amount: number) => {
+      const list = items.get(date) ?? [];
+      list.push({ name, amount });
+      items.set(date, list);
+    };
+    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount);
+    for (const b of bank) put(b.date, b.label, b.amount);
+    const out: DayRow[] = [];
+    for (const d of ctx.dailySeries) {
+      if (d.rawDate < today || d.rawDate >= end || !Number.isFinite(d.balance)) continue;
+      const list = items.get(d.rawDate);
+      if (!list?.length) continue;
+      // Money in first, then the larger outflows first; the day's last row carries the curve's close.
+      list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
+      list.forEach((it, i) =>
+        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance }),
+      );
+    }
+    return out;
+  }, [noCurve, kinded, bank, ctx.dailySeries, today, days]);
+
+  return (
+    <Card
+      className="lg:col-span-2"
+      title={`Next ${days} days`}
+      aside={
+        <button
+          type="button"
+          onClick={() => setDays((d) => (d === 14 ? 30 : 14))}
+          aria-pressed={days === 30}
+          data-testid="next-days-toggle"
+          className="press rounded-control font-semibold text-foreground hover:underline"
+        >
+          {days === 14 ? "30 days" : "14 days"}
+        </button>
+      }
+      data-testid="next-days-panel"
+    >
+      {rows.length === 0 ? (
+        <p className="py-3 text-body text-secondary-ink" data-testid="next-days-empty">
+          {ctx.cashProjectionLoading && ctx.dailySeries.length === 0 ? "…" : "—"}
+        </p>
+      ) : (
+        <div className={days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}>
+          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4`} data-testid="next-days-list">
+            <thead>
+              <tr>
+                <th className={th}>Day</th>
+                <th className={`${th} hidden sm:table-cell`}>
+                  <span className="sr-only">Item</span>
+                </th>
+                <th className={`${th} text-right`}>Amount</th>
+                <th className={`${th} text-right`}>Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  key={r.key}
+                  data-testid={`next-day-${r.date}`}
+                  data-selected={r.date === selectedDate ? "true" : undefined}
+                  onClick={() => onSelect(r.date)}
+                  className={`cursor-pointer hover:bg-chrome-hover ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
+                >
+                  <td className={`${td} whitespace-nowrap ${r.first ? "" : "text-secondary-ink"}`}>
+                    {dayName(r.date)}
+                    {/* A phone has no room for a column of names: the name sits under the day. */}
+                    <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
+                  </td>
+                  <td className={`${td} hidden max-w-[16rem] truncate sm:table-cell`}>{r.name}</td>
+                  <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-semibold text-chip-good-ink" : ""}`}>
+                    {r.amount > 0 ? "+" : "−"}
+                    {cents(Math.abs(r.amount))}
+                  </td>
+                  <td className={`${tdNum} whitespace-nowrap font-semibold ${r.last && r.close < 0 ? "text-bad-ink" : ""}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
+                    {r.last ? cents(r.close) : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── Biggest ahead: the walk's largest outflows from today ─────────────────────────────────────────────
+function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof useChartModel>["kinded"]; today: string; onSelect: (d: string) => void }) {
+  const rows = useMemo(
+    () =>
+      kinded
+        .filter((e) => e.amount < 0 && e.date >= today)
+        .map((e, i) => ({
+          key: `${e.date}-${e.itemId ?? e.label}-${i}`,
+          name: `${shortEventLabel(e)} · ${shortDate(e.date)}`,
+          value: Math.abs(e.amount),
+          amount: whole(Math.abs(e.amount)),
+          onClick: () => onSelect(e.date),
+        }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 4),
+    [kinded, today, onSelect],
+  );
+  if (rows.length === 0) return null;
+  return (
+    <Card title="Biggest ahead" data-testid="biggest-ahead">
+      <RankedBars rows={rows} tone="ink" />
+    </Card>
+  );
+}
+
+// ── In and out for the range ──────────────────────────────────────────────────────────────────────────
+function InOut({ ctx, label }: { ctx: ForecastNextCtx; label: string }) {
+  const { proj, projReady } = ctx;
+  if (!projReady || !proj) return null;
+  const inn = num(proj.projectedIncome);
+  const out = num(proj.projectedExpenses);
+  const max = Math.max(inn || 0, out || 0);
+  const row = (name: string, value: number, tone: "money" | "ink", id: string) => (
+    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3.5 py-1.5 text-body" data-testid={id}>
+      <span className="text-foreground">{name}</span>
+      <span className="h-3 rounded-sm" aria-hidden>
+        <span className={`block h-full rounded-sm ${tone === "money" ? "bg-money-in" : "bg-brand-fill"}`} style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }} />
+      </span>
+      <span className="fig min-w-[3.5rem] text-right font-semibold text-foreground">{whole(value)}</span>
+    </div>
+  );
+  return (
+    <Card title={label} data-testid="in-out">
+      {row("In", inn, "money", "in-out-in")}
+      {row("Out", out, "ink", "in-out-out")}
+    </Card>
+  );
+}
+
+// ── The balance on a day you pick: the curve's own close for that day ──────────────────────────────────
+function OnDay({ ctx, today, selectedDate }: { ctx: ForecastNextCtx; today: string; selectedDate: string | null }) {
+  const daily = ctx.proj?.status === "no_data" ? [] : (ctx.proj?.daily ?? []);
+  const first = daily[0]?.date;
+  const last = daily.at(-1)?.date;
+  // Opens on the month's last day when the curve has it, else the curve's last day.
+  const monthEnd = `${today.slice(0, 8)}${String(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
+  const preset = daily.some((d) => d.date === monthEnd) ? monthEnd : (last ?? "");
+  const [picked, setPicked] = useState("");
+  // A day pinned on the chart is the day shown here.
+  useEffect(() => {
+    if (selectedDate) setPicked(selectedDate);
+  }, [selectedDate]);
+  const date = picked || preset;
+  const point = daily.find((d) => d.date === date);
+  const amount = point ? Number(point.balance) : NaN;
+  return (
+    <Card data-testid="forecast-date-balance">
+      <div className="flex items-center justify-between gap-3">
+        <Label>
+          <label htmlFor="forecast-balance-date">On</label>
+        </Label>
+        <input
+          id="forecast-balance-date"
+          type="date"
+          value={date}
+          min={first}
+          max={last}
+          disabled={!daily.length}
+          onChange={(e) => setPicked(e.target.value)}
+          className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+        />
+      </div>
+      <BigNumber className="mt-3" size="medium" data-testid="forecast-date-balance-figure" value={Number.isFinite(amount) ? whole(amount) : "—"} tone={Number.isFinite(amount) && amount < 0 ? "bad" : "ink"} />
+    </Card>
+  );
+}
+
+// ── Savings: what is held back and the next addition; "Use it" opens the goal's spend dialog ───────────
+function SavingsCard() {
+  const sv = useSpine().data?.savings ?? null;
+  const [open, setOpen] = useState(false);
+  const [ever, setEver] = useState(false);
+  if (!sv) return null;
+  const add = Number(sv.perPaycheck);
+  return (
+    <Card data-testid="forecast-savings">
+      <div className="flex items-center justify-between gap-3">
+        <Label>Savings</Label>
+        <button
+          type="button"
+          data-testid="savings-use"
+          onClick={() => {
+            setEver(true);
+            setOpen(true);
+          }}
+          className="press rounded-control text-label font-semibold text-brand-navy hover:underline"
+        >
+          Use it
+        </button>
+      </div>
+      <BigNumber
+        className="mt-3"
+        size="medium"
+        data-testid="forecast-savings-held"
+        value={whole(sv.held)}
+        unit={add > 0 && sv.nextOn ? `+${whole(sv.perPaycheck)} ${shortDate(sv.nextOn)}` : undefined}
+      />
+      {ever ? (
+        <Suspense fallback={null}>
+          <SavingsPanel goalId={sv.goalId} name={sv.name} held={sv.held} open={open} onOpenChange={setOpen} />
+        </Suspense>
+      ) : null}
+    </Card>
+  );
+}
+
+// ── Late: planned items still unpaid past their day; Reconcile is where they are answered ──────────────
+function LateCard({ ctx }: { ctx: ForecastNextCtx }) {
+  // The page's own counts: carried past-due plans plus the ones older than 14 days (off the curve).
+  const n = (ctx.listCounts?.unpaid ?? 0) + (ctx.listCounts?.olderUnpaid ?? 0);
+  return (
+    <Card data-testid="forecast-late">
+      <Label>Late</Label>
+      <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={String(n)} tone={n > 0 ? "bad" : "ink"} unit={n === 1 ? "item" : "items"} />
+      <Link href="/banking" className="press mt-2 inline-block text-label font-semibold text-brand-navy hover:underline" data-testid="link-reconcile">
+        Reconcile →
+      </Link>
+    </Card>
+  );
+}

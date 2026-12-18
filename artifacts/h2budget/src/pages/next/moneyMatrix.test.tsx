@@ -49,7 +49,6 @@ import BankingReviewPage from "../command-center";
 import NextAccountsPage from "./Accounts";
 import TransactionsPage from "../transactions";
 import ForecastPage from "../forecast";
-import ForecastOverviewPage from "../forecast-overview";
 
 class ResizeObserverStub {
   observe() {}
@@ -145,7 +144,7 @@ describe("(Task 6) the week — the dashboard tile and Banking's household block
   });
 });
 
-describe("(Task 6) the forecast low point at 90 days — dashboard tile = detail KPI = Overview stat", () => {
+describe("(Task 6) the forecast low point at 90 days — dashboard tile = detail KPI = the Forecast screen's lowest", () => {
   const LOW: FakeChecking = { reading: READ, today: "84.50", cashBuffer: "500.00", lowPoint: { value: "-40.00", date: "2026-10-22" } };
 
   it("one figure, one day; the tile opens that day at 90 days", async () => {
@@ -164,8 +163,9 @@ describe("(Task 6) the forecast low point at 90 days — dashboard tile = detail
     expect(kpi.textContent).toContain("Below zero on Oct 22");
     cleanup(); qc.clear();
 
-    at("/forecast/overview?horizon=90", <ForecastOverviewPage />);
-    await waitFor(() => expect(screen.getByTestId("fo-stat-low-point").textContent).toContain("-$40.00"));
-    expect(screen.getByTestId("fo-stat-low-point").textContent).toContain("Below zero on Oct 22");
+    // (Stage 7) The Forecast screen's big number is the same low point in whole dollars, with its day.
+    at("/forecast?horizon=90", <ForecastPage screen />);
+    await waitFor(() => expect(screen.getByTestId("forecast-lowest").textContent).toContain("-$40"));
+    expect(screen.getByTestId("forecast-lowest").textContent).toContain("Oct 22");
   });
 });
