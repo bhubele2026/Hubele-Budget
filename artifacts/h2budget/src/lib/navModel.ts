@@ -10,7 +10,7 @@
  *   one, named like their button.
  * - `···` on the right opens Rules and Settings (`MORE_ITEMS`) and the account menu.
  * - Each route has ONE owner (`owns`), the longest matching path wins, so
- *   /reports/debt is Debt's and /reports/spending is Budget's. An OLD route
+ *   an OLD route
  *   (one that redirects at a later stage, see `lib/legacyRoutes.ts`) is owned by
  *   the section it will land in, so the bar lights the right button while its
  *   old content is still on screen.
@@ -48,13 +48,6 @@ export const MORE_ITEMS: NavItem[] = [
   { name: "Settings", href: "/settings" },
 ];
 
-/**
- * Pages that are no longer in any menu (the Stage 12 sunset list) but whose routes
- * keep working until their stage. They belong to `more`, so the shell draws
- * around them and lights no button.
- */
-export const SUNSET_ROUTES: OwnedRoute[] = [{ path: "/ask" }, { path: "/review/suggestions" }];
-
 export const SECTIONS: Section[] = [
   {
     id: "overview",
@@ -87,13 +80,11 @@ export const SECTIONS: Section[] = [
       {
         name: "Budget",
         href: "/budget",
-        // The week, monthly-allowance, allowances and wish-list pages fold into Budget at Stage 5; Reports at Stage 12.
+        // The week, monthly-allowance and allowances pages fold into Budget at Stage 5 (Part B of Stage 12 retires them).
         owns: [
           { path: "/budget" },
           { path: "/spending" },
           { path: "/allowances" },
-          { path: "/wishlist" },
-          { path: "/reports" },
         ],
       },
     ],
@@ -106,8 +97,8 @@ export const SECTIONS: Section[] = [
       {
         name: "Debt",
         href: "/debt",
-        // The payoff plan (/avalanche), the debts list and the debt report fold into Debt at Stage 6.
-        owns: [{ path: "/debt" }, { path: "/avalanche" }, { path: "/debts" }, { path: "/reports/debt" }],
+        // The payoff plan (/avalanche) and the debts list fold into Debt at Stage 6.
+        owns: [{ path: "/debt" }, { path: "/avalanche" }, { path: "/debts" }],
       },
     ],
   },
@@ -125,7 +116,7 @@ export const SECTIONS: Section[] = [
     name: "More",
     href: "/mapping-rules",
     tabs: MORE_ITEMS.map((m) => ({ name: m.name, href: m.href })),
-    owns: [...MORE_ITEMS.map((m) => ({ path: m.href })), ...SUNSET_ROUTES],
+    owns: MORE_ITEMS.map((m) => ({ path: m.href })),
   },
 ];
 

@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { render, screen, cleanup, waitFor, within, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
@@ -49,12 +49,9 @@ vi.mock("@/components/add-card-to-avalanche", () => ({ AddToAvalanche: () => nul
 vi.mock("@/pages/banking/ProposedFixes", () => ({ ProposedFixes: () => null }));
 vi.mock("@/components/avalanche-schedule-card", () => ({ AvalancheScheduleCard: () => null }));
 
-import Tiles from "./dashboard/Tiles";
 import BankingReviewPage from "../command-center";
-import NextAccountsPage from "./Accounts";
 import TransactionsPage from "../transactions";
 import ForecastPage from "../forecast";
-import ReportsPage from "../reports";
 
 class ResizeObserverStub {
   observe() {}
@@ -130,19 +127,6 @@ const RUST = /text-bad|text-bad-ink/;
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
 describe("⭐ (H1) the bank holds exactly $0.00 — every surface says $0.00, as of the reading, never rust", () => {
-  it("Dashboard: the Banking tile", async () => {
-    serve(ZERO);
-    at("/", <Tiles />);
-    const fig = await screen.findByTestId("tile-banking-balance");
-    await waitFor(() => expect(fig.textContent).toBe("$0.00"));
-    expect(fig.className).not.toMatch(RUST);
-    // The check's words are Banking's own.
-    expect((await screen.findByTestId("tile-banking-check")).textContent).toBe("Balances match");
-    // The low point at $0.00 is under the $500 buffer: quiet, never rust.
-    expect(screen.getByTestId("tile-forecast-status").textContent).toBe("Under the $500 buffer");
-    expect(screen.getByTestId("tile-forecast-status").getAttribute("data-tone")).toBe("neutral");
-  });
-
   it("Banking: H2 balance $0.00 · as of Oct 15 · the bank's last reading, once; the check matches", async () => {
     serve(ZERO);
     at("/banking", <BankingReviewPage />);
@@ -159,15 +143,6 @@ describe("⭐ (H1) the bank holds exactly $0.00 — every surface says $0.00, as
     const panel = await screen.findByTestId("chase-stats-balance");
     await waitFor(() => expect(panel.textContent).toContain("$0.00"));
     expect(panel.textContent).not.toContain("—");
-  });
-
-  it("Accounts: the checking chip says Balance $0.00 and names the bank's reading under it", async () => {
-    serve(ZERO);
-    at("/next/accounts", <NextAccountsPage />);
-    await waitFor(() => expect(screen.getAllByTestId("chip-balance").length).toBeGreaterThan(0));
-    const chip = screen.getAllByTestId("chip-balance")[0]!.closest("[data-testid^='account-chip']") ?? document.body;
-    await waitFor(() => expect(within(chip as HTMLElement).getByTestId("chip-balance").textContent).toBe("Balance $0.00"));
-    expect(within(chip as HTMLElement).getByTestId("chip-snapshot").textContent).toBe("Bank's last reading $0.00 · Oct 15");
   });
 
   it("Forecast: the card is 'Checking today' $0.00 (not the raw reading) and the KPI says the same, as of Oct 15", async () => {
@@ -203,12 +178,6 @@ describe("(H5) today's balance differs from the reading (rows since): every surf
     expect(screen.getByTestId("text-bank-calculated").textContent).toContain("Calculated · bank read $120.00");
   });
 
-  it("the Dashboard tile quotes $84.50 too", async () => {
-    serve(ROLLED);
-    at("/", <Tiles />);
-    const fig = await screen.findByTestId("tile-banking-balance");
-    await waitFor(() => expect(fig.textContent).toBe("$84.50"));
-  });
 });
 
 describe("(H3) the owner's stored $432.00 difference, after the Sync re-anchored to $0.00", () => {
@@ -220,17 +189,11 @@ describe("(H3) the owner's stored $432.00 difference, after the Sync re-anchored
     },
   };
 
-  it("Banking: $0.00 today, the agreement said, the check's own difference, Review difference; the tile says the same chip", async () => {
+  it("Banking: $0.00 today, the agreement said, the check's own difference, Review difference", async () => {
     serve(OWNER);
     at("/banking", <BankingReviewPage />);
     expect((await screen.findByTestId("br-balance")).textContent).toBe("$0.00");
     expect(screen.getByTestId("br-tie").textContent).toBe("Off $432.00");
-    cleanup();
-    qc.clear();
-    at("/", <Tiles />);
-    expect((await screen.findByTestId("tile-banking-check")).textContent).toBe("Difference needs review");
-    // The balance itself is still a plain $0.00.
-    expect(screen.getByTestId("tile-banking-balance").className).not.toMatch(RUST);
   });
 });
 
@@ -258,7 +221,7 @@ describe("(H4) a typed $0.00 replaced an older bank reading", () => {
   });
 });
 
-describe("⭐ (C1) one Checking today block — the same label, figure and calculated line on every surface", () => {
+describe("⭐ (C1) one Checking today block — the same label, figure and calculated line on every surface (Banking, Forecast)", () => {
   const ROLLED2: FakeChecking = { reading: { balance: "120.00", at: READ_AT, source: "plaid" }, today: "84.50", cashBuffer: "500.00" };
   const LINE = "Calculated · bank read $120.00 Oct 15, 7:02 AM · +1 row since";
 
@@ -268,17 +231,9 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
     line: scope.querySelector("[data-testid='checking-balance-line'], [data-testid='br-balance-asof'], [data-testid='text-bank-calculated'], [data-testid='kpi-bank-today-line']")!.textContent,
   });
 
-  it("Dashboard tile, Banking cell, Forecast KPI, Forecast card, Overview stat and Reports hub agree; the bank's reading is inside Details only", async () => {
+  it("Banking cell, Forecast KPI, Forecast card and the Forecast screen agree; the bank's reading is inside Details only", async () => {
     serve(ROLLED2);
     const seen: Array<{ label: string | null; figure: string | null; line: string | null }> = [];
-
-    at("/", <Tiles />);
-    await waitFor(() => expect(screen.getByTestId("tile-banking-balance").textContent).toBe("$84.50"));
-    // The tile's note (calculated line + Details) is its own chunk: wait for it. Its label/figure are the tile's Fig.
-    const tileLine = (await screen.findByTestId("checking-balance-line", undefined, { timeout: 3000 })).textContent;
-    seen.push({ label: within(screen.getByTestId("tile-banking")).getByText("Checking today").textContent, figure: screen.getByTestId("tile-banking-balance").textContent, line: tileLine });
-    expect(screen.getByTestId("tile-banking").textContent).not.toContain("Bank's last reading");
-    cleanup(); qc.clear();
 
     at("/banking", <BankingReviewPage />);
     await waitFor(() => expect(screen.getByTestId("br-balance").textContent).toBe("$84.50"));
@@ -296,25 +251,7 @@ describe("⭐ (C1) one Checking today block — the same label, figure and calcu
     at("/forecast", <ForecastPage screen />);
     await waitFor(() => expect(screen.getByTestId("chip-today").textContent).toBe("Today $85"));
 
-    cleanup(); qc.clear();
-
-    // (R) Reports hub: the same block, from the same spine.
-    at("/reports", <ReportsPage />);
-    await waitFor(() => expect(within(screen.getByTestId("reports-tile-bank")).getByTestId("checking-balance-figure").textContent).toBe("$84.50"));
-    seen.push(read(screen.getByTestId("reports-tile-bank")));
-    const hubText = screen.getByTestId("reports-tile-bank").textContent ?? "";
-    // Details is inside the tile, the bank's own reading only in the calculated line (never "Bank balance" / "Plaid ·").
-    expect(within(screen.getByTestId("reports-tile-bank")).getByTestId("checking-balance-details").textContent).toBe("Details");
-    expect(hubText).not.toMatch(/Bank balance|Plaid ·|Manual ·|Bank's last reading/);
-    cleanup(); qc.clear();
-    // Details opens the existing "Why this number?" — the one place the bank's reading is named.
-    at("/", <Tiles />);
-    await waitFor(() => expect(screen.getByTestId("tile-banking-balance").textContent).toBe("$84.50"));
-    fireEvent.click(screen.getByTestId("tile-banking-details"));
-    // (The popover's own content is pinned in bankBalanceWhy.test.tsx; the fake serves no explain.)
-    await screen.findByTestId("bank-why", undefined, { timeout: 3000 });
-
-    expect(seen).toHaveLength(4);
+    expect(seen).toHaveLength(2);
     for (const r of seen) expect(r).toStrictEqual({ label: "Checking today", figure: "$84.50", line: LINE });
   });
 });

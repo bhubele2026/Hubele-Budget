@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 const cad = vi.hoisted(() => ({ cadence: "weekly" as "weekly" | "monthly", schedule: 0 }));
-vi.mock("@/components/plan/DebtRangePanel", () => ({ DebtRangePanel: () => null }));
 // The card-config panel below the plan is not what this file tests.
 vi.mock("@/components/avalanche-card-config", () => ({ AvalancheCardConfig: () => null }));
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";

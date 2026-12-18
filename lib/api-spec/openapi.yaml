@@ -136,261 +136,6 @@ paths:
         "503":
           description: Jobs are not running on this instance
 
-  /recap/settings:
-    get:
-      operationId: getRecapSettings
-      tags: [recap, features]
-      summary: |
-        (AI-4b) The caller's own daily-recap text settings (created with defaults
-        on first read). Never carries the full phone number: only its last four digits.
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapSettings" }
-    put:
-      operationId: updateRecapSettings
-      tags: [recap, features]
-      summary: |
-        (AI-4b) Change the caller's recap settings. Turning the recap on needs a
-        verified phone number and recorded consent, and not an opt-out.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapSettingsInput" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapSettings" }
-        "400":
-          description: Invalid setting, or the recap cannot be turned on yet
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/verify/start:
-    post:
-      operationId: startRecapVerification
-      tags: [recap, features]
-      summary: |
-        (AI-4b) Record consent and text a 6-digit code (valid 10 minutes, at most
-        3 starts per day) to the given US mobile number.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapVerifyStartInput" }
-      responses:
-        "200":
-          description: Code sent
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapVerifyStartResult" }
-        "400":
-          description: Invalid number, or consent not given
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "429":
-          description: Too many starts today
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "502":
-          description: The text could not be sent
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/verify/confirm:
-    post:
-      operationId: confirmRecapVerification
-      tags: [recap, features]
-      summary: (AI-4b) Confirm the 6-digit code (5 tries per code). Marks the number verified.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapVerifyConfirmInput" }
-      responses:
-        "200":
-          description: Verified
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapSettings" }
-        "400":
-          description: Wrong, expired or missing code
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "429":
-          description: Too many wrong tries; start again
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/test-send:
-    post:
-      operationId: sendRecapTest
-      tags: [recap, features]
-      summary: (AI-4b) Text the fixed test line to the caller's verified number (3 per day).
-      responses:
-        "200":
-          description: Sent
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapTestSendResult" }
-        "400":
-          description: No verified number, or opted out
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "429":
-          description: Test limit reached for today
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "502":
-          description: The text could not be sent
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/pause:
-    post:
-      operationId: pauseRecap
-      tags: [recap, features]
-      summary: (AI-4b) Pause recap texts until the given time (null or a past time resumes).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapPauseInput" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapSettings" }
-        "400":
-          description: Not a time, or more than a year away
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/unsubscribe:
-    post:
-      operationId: unsubscribeRecap
-      tags: [recap, features]
-      summary: (AI-4b) Opt out of recap texts and turn the recap off.
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapSettings" }
-
-  /recap/deliveries:
-    get:
-      operationId: listRecapDeliveries
-      tags: [recap, features]
-      summary: (AI-4b) The caller's most recent text deliveries (newest first, at most 30).
-      parameters:
-        - in: query
-          name: limit
-          required: false
-          schema: { type: integer, minimum: 1, maximum: 30 }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/RecapDeliveryItem" }
-
-  /recap/preview:
-    post:
-      operationId: previewRecap
-      tags: [recap, features]
-      summary: (AI-4a) Draft the morning recap for a day without storing or sending it (model draft and template).
-      description: |
-        Builds the facts for the caller and returns both drafts. The model draft counts against the
-        household's daily `recap` call cap; it is null when AI is off, over budget, refused, or when
-        its text failed validation twice. With the demo provider the model text is a labelled fixture.
-        Nothing is stored and nothing is sent.
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapPreviewInput" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapPreview" }
-        "400":
-          description: Not a usable date
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
-  /recap/history:
-    get:
-      operationId: listRecapHistory
-      tags: [recap, features]
-      summary: (AI-4a) The caller's most recent recaps, newest first (at most 30), with their delivery status.
-      parameters:
-        - in: query
-          name: limit
-          required: false
-          schema: { type: integer, minimum: 1, maximum: 30 }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/RecapHistoryItem" }
-
-  /recap/generate-now:
-    post:
-      operationId: generateRecapNow
-      tags: [recap]
-      summary: (AI-4a) Owner only. Generate and store a member's recap for a day now (ops); does not send it.
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/RecapGenerateNowInput" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapGenerateNowResult" }
-        "400":
-          description: Not a usable date, or not a member of this household
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "403":
-          description: Only the household owner may do this
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-        "409":
-          description: That recap was already sent and cannot be replaced
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/RecapError" }
-
   /dashboard:
     get:
       operationId: getDashboard
@@ -1955,63 +1700,6 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SpendingFacts" }
 
-  /reports/behavior-facts:
-    get:
-      operationId: getReportsBehaviorFacts
-      tags: [reports]
-      summary: Clean personality-driven Behavior facts for the Reports Behavior & Fun tab
-      description: |
-        Returns deterministic Behavior facts (days-since-last buckets, no-dining
-        and coffee-free streaks, fun facts, hourly spending clock, day-of-week
-        spend, hall of fame) for the Reports Behavior & Fun tab, on top of the
-        same real-spend definition as Spending. `from`/`to` are optional
-        (default last 30 days); ranges before the tracking start are clamped
-        server-side (range.floorApplied = true).
-      parameters:
-        - in: query
-          name: from
-          description: Range start (YYYY-MM-DD). Defaults to 30 days ago.
-          schema: { type: string }
-        - in: query
-          name: to
-          description: Range end (YYYY-MM-DD). Defaults to today.
-          schema: { type: string }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/BehaviorFacts" }
-
-  /reports/budget-facts:
-    get:
-      operationId: getReportsBudgetFacts
-      tags: [reports]
-      summary: Clean class-aware Budget facts for the Reports Budget tab
-      description: |
-        Returns deterministic, class-aware Budget facts (range, income, bills,
-        debts, flex with pace/projection/burndown, and a trailing streak board)
-        for the Reports Budget tab. Every line is classified into
-        income/debt/bill/flex and judged on its own axis. `monthStart` is
-        optional (defaults to the current month's first day; normalized to the
-        first of its month and clamped to the 2026-04-01 floor). `monthsBack`
-        controls the streak-board window (default 6, clamped 1..12).
-      parameters:
-        - in: query
-          name: monthStart
-          description: First day of the budget month (YYYY-MM-DD). Defaults to the current month.
-          schema: { type: string }
-        - in: query
-          name: monthsBack
-          description: Streak-board window in months (default 6, clamped 1..12).
-          schema: { type: integer }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/BudgetFacts" }
-
   /forecast/closed-months:
     post:
       operationId: closeForecastMonth
@@ -2194,53 +1882,6 @@ paths:
         "400": { description: "A bad date, from after to or after today, a period before tracking began or longer than 366 days, or a bad rowsPerGroup" }
         "404": { description: The card is not one of this household's Amex cards }
 
-  /dashboard-budgets:
-    get:
-      operationId: listDashboardBudgets
-      tags: [dashboard-budgets]
-      parameters:
-        - in: query
-          name: bucket
-          schema: { type: string }
-        - in: query
-          name: periodKey
-          schema: { type: string }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/DashboardBudget" }
-    put:
-      operationId: upsertDashboardBudget
-      tags: [dashboard-budgets]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/DashboardBudgetInput" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DashboardBudget" }
-    delete:
-      operationId: deleteDashboardBudget
-      tags: [dashboard-budgets]
-      parameters:
-        - in: query
-          name: bucket
-          required: true
-          schema: { type: string }
-        - in: query
-          name: periodKey
-          required: true
-          schema: { type: string }
-      responses:
-        "204": { description: Deleted }
 
   /weekly-settlements:
     get:
@@ -3010,9 +2651,7 @@ paths:
         the same function the owning page's endpoint calls — bank/forecast from
         computeCashSignal, spend from buildSpendingFacts, bills from
         buildBillsSummary, payoff from @workspace/avalanche-core, review count
-        from computeReviewCount, position from buildMoneyPosition (as GET
-        /money/position), monthAllowance from readMonthAllowance (as GET
-        /money/period-breakdown?period=month: plan, actual, remaining, over) — and an integration test asserts each one
+        from computeReviewCount — and an integration test asserts each one
         equals the owning endpoint's value to the cent. The debt field carries a
         PERCENTAGE ONLY; this response never contains a balance or an amount
         owed, because it is what the landing page paints.
@@ -3023,227 +2662,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Spine" }
 
-  /money/position:
-    get:
-      operationId: getMoneyPosition
-      tags: [money, features]
-      summary: How much is safe to spend now, until payday and this week (the money position)
-      description: >-
-        computePosition (avalanche-core) over one read of the household: the
-        forecast curve computeCashSignal builds (the spine's own horizon of 90
-        days), the current Sunday–Saturday week classified by classifyMovement,
-        the weekly cap from allowance_plans and the bank's freshness. The spine's
-        `position` is the same call; an integration test asserts they agree to
-        the cent. Never carries credit, a limit, a debt balance or an amount owed.
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MoneyPosition" }
 
-  /money/afford:
-    post:
-      operationId: evaluateAfford
-      tags: [money, features]
-      summary: Can we afford this? One purchase against the money position, before and after
-      description: >-
-        evaluateAfford (avalanche-core) over one read of the household — the same
-        read GET /money/position makes, plus the debt plan's debts and settings
-        and this month's category plans. The purchase is one more outflow on the
-        same curve: the curve is re-walked, the position re-computed (a purchase
-        this week counts against this week's cap) and the debt-free range re-run
-        with that month's extra cut when what is left until payday falls under it.
-        A $0 purchase reproduces the baseline to the cent, and a purchase never
-        shows a higher figure than the baseline. Stateless; nothing is written.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/EvaluateAffordBody" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AffordResult" }
-        "400": { description: "Invalid purchase, or a date past the forecast window" }
-        "404": { description: The category or member is not in this household }
 
-  /allowance-plans:
-    get:
-      operationId: listAllowancePlans
-      tags: [money, features]
-      summary: The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AllowancePlans" }
-    post:
-      operationId: createAllowancePlan
-      tags: [money, features]
-      summary: Set the household's weekly or monthly plan from this period on (household owner only)
-      description: >-
-        (S2) The owner's confirmed "Use $X as the weekly plan from this week".
-        A weekly plan starts on a household week start (Sunday, America/Chicago),
-        a monthly one on the 1st, this period or later; the amount is more than
-        $0, dollars and cents. A household-pool row already starting that day is
-        updated (`created: false`); otherwise one is inserted. Rows of past
-        periods are never touched. Written only through allowancePlanWriter.ts,
-        which no job or agent may import. (F1) With `dryRun=1` nothing is
-        written: the answer is an AllowancePlanDryRun.
-      parameters:
-        - in: query
-          name: dryRun
-          required: false
-          description: (F1) "1" (or "true") — show the plan's effect on the forecast; write nothing
-          schema: { type: string, enum: ["1", "true"] }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CreateAllowancePlanBody" }
-      responses:
-        "200":
-          description: OK — the plan written, and the plans in effect after it; or (dryRun) its effect, nothing written
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: "#/components/schemas/AllowancePlanSaved"
-                  - $ref: "#/components/schemas/AllowancePlanDryRun"
-        "400":
-          description: Invalid amount, not a period start, or a past period
-        "403":
-          description: Only the household owner sets a plan
-        "409":
-          description: >-
-            Another save for the same start won the race; or (F1) the plan gate
-            refused (`code: plan_unsafe`): the household has an everyday hook and
-            either the card-obligations model is off or an Amex card the hook
-            depends on has no payoff mode yet. Nothing is written.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PlanUnsafe" }
-
-  /allowance-plans/{id}:
-    put:
-      operationId: updateAllowancePlan
-      tags: [money, features]
-      summary: Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
-      description: >-
-        (S2) Never rewrites history. A row that started before the current period
-        (this week's Sunday, or this month's 1st) is left as it is — past weeks
-        keep the cap they were judged against — and the edit is written as the
-        plan from the current period (or `effectiveFrom`) on: that day's row is
-        updated or a new one inserted (`created: true`). A row starting in the
-        current period or later is edited in place. A new `effectiveFrom` must be
-        a period start (Sunday / the 1st), this period or later.
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AllowancePlanUpdate" }
-      responses:
-        "200":
-          description: OK — the row written (the edited one, or the new one from this period) and the plans in effect after it
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AllowancePlanSaved" }
-        "400":
-          description: Invalid amount or date, a start that is not a period start, or a start in a past period
-        "403":
-          description: Only the household owner sets a plan
-        "404":
-          description: No such plan in this household
-        "409":
-          description: >-
-            Another plan for the same member and period already starts on that
-            date; or (F1) the plan gate refused (`code: plan_unsafe`). Nothing is
-            written.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PlanUnsafe" }
 
   # ── (V5) A way back when the week is over ─────────────────────────────────
-  /money/ways-back:
-    get:
-      operationId: getWaysBack
-      tags: [money, features]
-      summary: A way back when the week is over — how far over, what is left per day, what to trim, next week carried
-      description: >-
-        computeWaysBack (avalanche-core) over the money position (the same read
-        GET /money/position makes) and the rows of this week and the 8 before it,
-        classified by classifyMovement and read through allowanceRowOf (S6: a
-        refund nets its category, as every allowance figure nets it). Code only;
-        every amount is WHOLE CENTS (integers). Read-only: nothing is written.
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WaysBack" }
 
   # ── (S3) "Why are we over?" — one period's allowance, broken down ─────────
-  /money/period-breakdown:
-    get:
-      operationId: getPeriodBreakdown
-      tags: [money, features]
-      summary: Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
-      description: >-
-        week = the weekly allowance (the cap's pool: weekly-flagged + unfiled
-        spending — exactly GET /money/position's spentWeekDiscretionary, and for
-        the current week built from the very rows the position counted). month =
-        the monthly allowance (monthly-flagged spending over the calendar month —
-        exactly what the Monthly Spend hook counts). Refunds net per account and
-        never below zero; `refundFloorAdjustment` is what that floor added, so
-        Σ categories.amount + needsClassification.amount + refundFloorAdjustment
-        = actual, to the cent. (F2) The plan comparison (remaining, over,
-        withinPlan) reads `known` — confirmed purchases only; the unfiled rows
-        with contrary evidence are `unresolved` (known + unresolved.amount =
-        actual) and `provisional` says when they could change the answer.
-        `actual` stays the money position's cautious figure. With no plan in
-        effect (or a $0 one) the plan is "not_set" and remaining, over and
-        withinPlan are null — never $0. Household America/Chicago dates.
-        Read-only.
-      parameters:
-        - in: query
-          name: period
-          required: true
-          schema: { type: string, enum: [week, month] }
-        - in: query
-          name: start
-          required: true
-          description: The period's first day (YYYY-MM-DD) — a Sunday for a week, the 1st for a month. Not a future period.
-          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
-        - in: query
-          name: account
-          required: false
-          description: >-
-            `plaid_accounts.id` — that account's contribution only (exact: the
-            figures net per account). The plan stays the household's
-            (`planScope`).
-          schema: { type: string, maxLength: 64 }
-        - in: query
-          name: rowsPerGroup
-          required: false
-          description: Rows listed per group, largest first (each group's amount and count still cover every row).
-          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PeriodBreakdown" }
-        "400": { description: "A bad period or start (not a Sunday / the 1st, a future period, before tracking began), or a bad account or rowsPerGroup" }
-        "404": { description: The account is not this household's }
 
   /banking/review:
     get:
@@ -3575,46 +2999,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CorrectionRefusal" }
 
-  /money/week-adjustments:
-    post:
-      operationId: createWeekAdjustment
-      tags: [money, features]
-      summary: Start a week lower — carry an overage into it (household owner only)
-      description: >-
-        Upserts the household's carry-over for one week (unique on household,
-        week and kind). amountCents is whole cents and must be negative: an
-        adjustment can only LOWER a week. weekStart must be a Sunday, this week
-        or later. The money position subtracts it from that week's
-        remainingWeek.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CreateWeekAdjustmentBody" }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WeekAdjustment" }
-        "400": { description: "amountCents is not negative whole cents, or weekStart is not a Sunday this week or later" }
-        "403": { description: "owner_only — a member of the household may not choose this" }
 
-  /money/week-adjustments/{weekStart}:
-    delete:
-      operationId: deleteWeekAdjustment
-      tags: [money, features]
-      summary: Remove a week's carry-over (household owner only)
-      parameters:
-        - in: path
-          name: weekStart
-          required: true
-          schema: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
-      responses:
-        "204": { description: Removed }
-        "400": { description: weekStart is not a calendar date }
-        "403": { description: "owner_only — a member of the household may not choose this" }
-        "404": { description: No carry-over for that week in this household }
 
   /agent/findings:
     get:
@@ -4070,276 +3455,6 @@ paths:
         "404": { description: Not found }
 
   # ── (AI-2) Ask: conversations, chat (SSE), proposals, memory, wish list, AI usage ──
-  /ai/conversations:
-    post:
-      operationId: createAiConversation
-      tags: [ai, features]
-      summary: Start a conversation with Ask
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AiConversation" }
-    get:
-      operationId: listAiConversations
-      tags: [ai, features]
-      summary: The signed-in person's conversations, newest first
-      parameters:
-        - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AiConversationList" }
-
-  /ai/conversations/{id}:
-    get:
-      operationId: getAiConversation
-      tags: [ai, features]
-      summary: One conversation with its messages (the polling fallback after a dropped stream)
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AiConversationDetail" }
-        "404": { description: No such conversation for this person }
-
-  /ai/chat:
-    post:
-      operationId: aiChat
-      tags: [ai, ai-stream]
-      summary: Ask a question; the answer streams back as server-sent events
-      description: >-
-        (AI-2) `text/event-stream`. Each frame is `event: <type>` and
-        `data: <AiChatEvent as JSON>`; a `: ping` comment arrives every 15
-        seconds. The model reads through tools and may propose changes; it never
-        applies one. After `done` (or a dropped stream) read the stored answer
-        from `GET /ai/conversations/{id}`. Tagged `ai-stream`: generated for
-        the zod package only — the web client reads the stream itself.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AiChatRequest" }
-      responses:
-        "200":
-          description: The event stream
-          content:
-            text/event-stream:
-              schema: { $ref: "#/components/schemas/AiChatEvent" }
-            # The payload of one frame, so the zod package carries a validator for it.
-            application/json:
-              schema: { $ref: "#/components/schemas/AiChatEvent" }
-        "400": { description: Invalid request }
-        "404": { description: No such conversation for this person }
-        "409": { description: This conversation is already answering }
-        "429": { description: Too many requests (30 a minute per person) }
-
-  /agent/proposals:
-    get:
-      operationId: listAgentProposals
-      tags: [agent, features]
-      summary: Changes Ask proposed, newest first (open by default)
-      parameters:
-        - in: query
-          name: status
-          schema: { type: string, enum: [proposed, approved, rejected, applied, expired, all], default: proposed }
-        - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AgentProposalList" }
-
-  /agent/proposals/{id}/approve:
-    post:
-      operationId: approveAgentProposal
-      tags: [agent, features]
-      summary: Approve a proposal and apply it through the app's own writer
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Applied
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AgentProposal" }
-        "403": { description: Only the household owner sets the weekly limit }
-        "404": { description: No such proposal in this household }
-        "409": { description: "Not open (decided or expired), or its target changed; or (F1) a weekly limit the plan gate refused (`code: plan_unsafe`, `reason`); or (Q2) a set_category that would file money against its direction (`code: direction_conflict`, nothing written)" }
-
-  /agent/proposals/{id}/reject:
-    post:
-      operationId: rejectAgentProposal
-      tags: [agent, features]
-      summary: Reject a proposal
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Rejected
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AgentProposal" }
-        "404": { description: No such proposal in this household }
-        "409": { description: Not open }
-
-  /memory:
-    get:
-      operationId: listMemory
-      tags: [memory, features]
-      summary: What the household (or Ask, visibly) keeps in memory
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MemoryList" }
-
-  /memory/{scope}/{key}:
-    put:
-      operationId: putMemory
-      tags: [memory, features]
-      summary: State a preference or decision (replaces what the key held)
-      parameters:
-        - { in: path, name: scope, required: true, schema: { type: string, enum: [categorization, spending, debt, general] } }
-        - { in: path, name: key, required: true, schema: { type: string, minLength: 1, maxLength: 60 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/PutMemoryBody" }
-      responses:
-        "200":
-          description: Saved
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MemoryItem" }
-        "400": { description: Invalid key or value }
-        "409": { description: The household's memory is full }
-
-  /memory/{id}:
-    delete:
-      operationId: deleteMemory
-      tags: [memory, features]
-      summary: Forget one memory (it leaves every list and every prompt)
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      responses:
-        "204": { description: Forgotten }
-        "404": { description: No such memory in this household }
-
-  /wishlist:
-    get:
-      operationId: listWishlist
-      tags: [wishlist, features]
-      summary: The wish list, with each item's waiting period
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WishlistList" }
-    post:
-      operationId: createWishlistItem
-      tags: [wishlist, features]
-      summary: Add something to the wish list (starts a waiting period)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/CreateWishlistItemBody" }
-      responses:
-        "201":
-          description: Added
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WishlistItem" }
-        "400": { description: Invalid item }
-
-  /wishlist/{id}:
-    patch:
-      operationId: updateWishlistItem
-      tags: [wishlist, features]
-      summary: Edit an item or decide it (a yes waits out the waiting period)
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/UpdateWishlistItemBody" }
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WishlistItem" }
-        "400": { description: Invalid edit }
-        "404": { description: No such item in this household }
-        "409": { description: Still in the waiting period }
-
-  /wishlist/{id}/evaluate:
-    post:
-      operationId: evaluateWishlistItem
-      tags: [wishlist, features]
-      summary: Evaluate one wish-list item now, as if bought today, and store the answer
-      description: >-
-        The nightly wishlist.evaluate job's work for one item: evaluateAfford with
-        the item's amount (and category) today, stored in the item's
-        last_evaluation.
-      parameters:
-        - { in: path, name: id, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Evaluated
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/WishlistEvaluationResult" }
-        "400": { description: The item has no amount to evaluate }
-        "404": { description: No such item in this household }
-
-  /ai/usage/summary:
-    get:
-      operationId: getAiUsageSummary
-      tags: [ai, features]
-      summary: This month's AI cost, calls, caps and the latest runs
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AiUsageSummary" }
-
-  /ai/budget:
-    put:
-      operationId: updateAiBudget
-      tags: [ai, features]
-      summary: Owner sets the monthly caps and the pause
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/UpdateAiBudgetBody" }
-      responses:
-        "200":
-          description: Saved
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AiBudget" }
-        "400": { description: Invalid caps }
-        "403": { description: Only the household owner sets the budget }
-
   /goals:
     get:
       operationId: listGoals
@@ -4570,184 +3685,6 @@ components:
           type: string
           enum: [live, preview]
           description: live only when Twilio is the provider and every credential is present; console and fake are preview.
-
-    RecapError:
-      type: object
-      required: [error]
-      properties:
-        error: { type: string }
-        code: { type: string }
-
-    RecapSettings:
-      type: object
-      required:
-        - enabled
-        - sendTimeLocal
-        - timezone
-        - phoneLast4
-        - verified
-        - pausedUntil
-        - skipWeekends
-        - extraAlerts
-        - consentedAt
-        - optedOutAt
-        - consentText
-        - consentTextVersion
-        - delivery
-      properties:
-        enabled: { type: boolean }
-        delivery: { $ref: "#/components/schemas/RecapDeliveryState" }
-        sendTimeLocal: { type: string, description: "HH:MM, 24-hour, in `timezone`" }
-        timezone: { type: string, description: IANA zone }
-        phoneLast4: { type: ["string", "null"] }
-        verified: { type: boolean }
-        pausedUntil: { type: ["string", "null"], description: ISO-8601 instant }
-        skipWeekends: { type: boolean }
-        extraAlerts: { type: boolean }
-        consentedAt: { type: ["string", "null"], description: ISO-8601 instant }
-        optedOutAt: { type: ["string", "null"], description: ISO-8601 instant }
-        consentText: { type: string, description: The exact sentence the member agrees to }
-        consentTextVersion: { type: string }
-
-    RecapDeliveryState:
-      type: object
-      required: [mode, providerConfigured, phoneVerified, scheduled, sendTimeLocal, timezone, lastDelivery]
-      properties:
-        mode: { type: string, enum: [live, preview], description: preview = texts are written to the server log and never sent }
-        providerConfigured: { type: boolean }
-        phoneVerified: { type: boolean }
-        scheduled: { type: boolean, description: enabled, verified, not opted out and not paused }
-        sendTimeLocal: { type: string }
-        timezone: { type: string }
-        lastDelivery:
-          oneOf:
-            - type: object
-              required: [status, provider, at]
-              properties:
-                status: { type: string, enum: [queued, sent, delivered, undelivered, failed, previewed], description: previewed = a console row, never sent }
-                provider: { type: string, enum: [twilio, console, fake] }
-                at: { type: string }
-            - type: "null"
-
-    RecapSettingsInput:
-      type: object
-      properties:
-        enabled: { type: boolean }
-        sendTimeLocal: { type: string }
-        timezone: { type: string }
-        skipWeekends: { type: boolean }
-        extraAlerts: { type: boolean }
-
-    RecapVerifyStartInput:
-      type: object
-      required: [phoneE164, consent]
-      properties:
-        phoneE164: { type: string, description: A US mobile number; any common format is normalised to E.164 }
-        consent: { type: boolean, description: Must be true }
-
-    RecapVerifyStartResult:
-      type: object
-      required: [sent, expiresAt]
-      properties:
-        sent: { type: boolean }
-        expiresAt: { type: string }
-        devCode:
-          type: string
-          description: Present only outside production when no real provider is configured.
-
-    RecapVerifyConfirmInput:
-      type: object
-      required: [code]
-      properties:
-        code: { type: string }
-
-    RecapTestSendResult:
-      type: object
-      required: [status, mode, deliveryId]
-      properties:
-        status: { type: string, enum: [sent, previewed], description: previewed = no text was sent }
-        mode: { type: string, enum: [live, preview] }
-        deliveryId: { type: ["string", "null"] }
-        text: { type: ["string", "null"], description: The text that would have been sent; present in preview. }
-
-    RecapPauseInput:
-      type: object
-      required: [until]
-      properties:
-        until: { type: ["string", "null"], description: ISO-8601 instant, or null to resume }
-
-    RecapDeliveryItem:
-      type: object
-      required: [id, kind, forDate, status, provider, createdAt]
-      properties:
-        id: { type: string }
-        kind: { type: string, enum: [scheduled, test, verification, alert, reply] }
-        forDate: { type: ["string", "null"] }
-        status: { type: string, enum: [queued, sent, delivered, undelivered, failed, previewed] }
-        provider: { type: string, enum: [twilio, console, fake] }
-        createdAt: { type: string }
-
-    RecapPreviewInput:
-      type: object
-      properties:
-        forDate: { type: string, description: "YYYY-MM-DD; defaults to today in the member's time zone" }
-
-    RecapPreview:
-      type: object
-      required: [model, template, facts]
-      properties:
-        model:
-          oneOf:
-            - type: object
-              required: [text, source, demo]
-              properties:
-                text: { type: string }
-                source: { type: string, enum: [model] }
-                demo: { type: boolean, description: True when the demo provider wrote it (no model ran) }
-            - type: "null"
-        template:
-          type: object
-          required: [text]
-          properties:
-            text: { type: string }
-        facts:
-          type: object
-          additionalProperties: true
-          description: The deterministic facts both drafts were written from (money in dollars)
-
-    RecapHistoryItem:
-      type: object
-      required: [id, forDate, text, source, status, generatedAt, delivery]
-      properties:
-        id: { type: string }
-        forDate: { type: string }
-        text: { type: string }
-        source: { type: string, enum: [model, template] }
-        status: { type: string, enum: [drafted, sent, failed, skipped, previewed] }
-        generatedAt: { type: string }
-        delivery:
-          oneOf:
-            - type: object
-              required: [status, provider, createdAt]
-              properties:
-                status: { type: string, enum: [queued, sent, delivered, undelivered, failed, previewed] }
-                provider: { type: string, enum: [twilio, console, fake] }
-                createdAt: { type: string }
-            - type: "null"
-
-    RecapGenerateNowInput:
-      type: object
-      properties:
-        forDate: { type: string }
-        userId: { type: string, description: A member of the owner's household; defaults to the caller }
-        replace: { type: boolean, description: Replace a recap that has not been sent }
-
-    RecapGenerateNowResult:
-      type: object
-      required: [created, recap]
-      properties:
-        created: { type: boolean }
-        recap: { $ref: "#/components/schemas/RecapHistoryItem" }
 
     OpsJobQueueCount:
       type: object
@@ -5171,7 +4108,7 @@ components:
     Spine:
       type: object
       required:
-        [asOf, bank, spentMonth, spentWeek, nextBill, billsDueCount, forecast, debt, reviewCount, position, monthAllowance,
+        [asOf, bank, spentMonth, spentWeek, nextBill, billsDueCount, forecast, debt, reviewCount,
          bankConfidence, savings]
       properties:
         asOf: { type: string, description: ISO timestamp the snapshot was read }
@@ -5284,8 +4221,6 @@ components:
             GET /banking/needs-you .count (bank rows this household month still
             waiting for a match, plus charges only the categorization queue
             holds; a charge on both counts once)
-        position: { $ref: "#/components/schemas/SpinePosition" }
-        monthAllowance: { $ref: "#/components/schemas/SpineMonthAllowance" }
         bankConfidence: { $ref: "#/components/schemas/SpineBankConfidence" }
         savings:
           description: "(SAVINGS) The money an active goal holds in checking; null when none"
@@ -5366,442 +4301,16 @@ components:
         count: { type: integer }
         through: { type: string, description: "The household day (YYYY-MM-DD) the roll runs through: today" }
 
-    SpinePosition:
-      type: object
-      description: >-
-        (PR-B1) The headline of the money position — the same buildMoneyPosition
-        call GET /money/position makes, field for field. Never credit, a limit,
-        a debt balance or an amount owed.
-      required:
-        [safeToSpendNow, remainingWeek, availableUntilPayday, paydayDate, horizonKind, withinPlan, confidence, degraded, weekAdjustment,
-         knownWeek, unresolvedWeek, provisional, remainingWeekKnown, weekCap, weekForecastAmount]
-      properties:
-        weekCap: { type: ["string", "null"], description: "(PERF) MoneyPosition.weekCap — this week's cap; null when none is set" }
-        weekForecastAmount:
-          type: ["string", "null"]
-          description: >-
-            (PERF) The forecast's own amount for this week with no plan: the earliest weekly hook reserve of
-            GET /forecast/cash-signal?horizonDays=90 when it is sized from the stored amount (basis stored_amount),
-            its storedAmount; null otherwise. What Home's "Spent this week" measures against when weekCap is null.
-        safeToSpendNow: { type: ["string", "null"], description: MoneyPosition.safeToSpendNow }
-        remainingWeek: { type: ["string", "null"], description: MoneyPosition.remainingWeek }
-        knownWeek: { type: string, description: "(Q1) MoneyPosition.knownWeek — Counts toward plan" }
-        unresolvedWeek: { type: string, description: "(Q1) MoneyPosition.unresolvedWeek — Unconfirmed" }
-        provisional: { type: boolean, description: "(Q1) MoneyPosition.provisional" }
-        remainingWeekKnown: { type: ["string", "null"], description: "(Q1) MoneyPosition.remainingWeekKnown; null when the plan is not set" }
-        availableUntilPayday: { type: ["string", "null"], description: MoneyPosition.availableUntilPayday }
-        paydayDate: { type: ["string", "null"], description: MoneyPosition.paydayDate }
-        horizonKind: { type: string, enum: [payday, week_end], description: MoneyPosition.horizon.kind }
-        withinPlan: { type: ["string", "null"], enum: [over, tight, "yes", null], description: MoneyPosition.withinPlan }
-        confidence: { type: string, enum: [firm, estimated] }
-        degraded: { type: boolean, description: The bank data is stale; every figure is from the last good snapshot }
-        weekAdjustment:
-          oneOf:
-            - $ref: "#/components/schemas/PositionWeekAdjustment"
-            - type: "null"
-          description: MoneyPosition.weekAdjustment
 
-    PositionWeekAdjustment:
-      type: object
-      description: >-
-        (V5) The carry-over the household chose for this week. It lowers
-        remainingWeek (and so safeToSpendNow); weekCap stays the cap.
-      required: [amount, reason, weekStart]
-      properties:
-        amount: { type: string, description: "Signed two-decimal dollars, never positive (e.g. \"-40.00\")" }
-        reason: { type: ["string", "null"] }
-        weekStart: { type: string, description: The Sunday of the week it lowers }
 
-    MoneyPositionEstimate:
-      type: object
-      required: [itemId, label, amount, date]
-      properties:
-        itemId: { type: string }
-        label: { type: string }
-        amount: { type: string, description: Signed like the plan (negative is money out) }
-        date: { type: string }
 
-    EvaluateAffordBody:
-      type: object
-      additionalProperties: false
-      required: [amount]
-      properties:
-        amount: { type: number, exclusiveMinimum: 0, maximum: 100000, description: "Dollars." }
-        date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Today when omitted; a past date is counted today." }
-        categoryId: { type: string }
-        member: { type: string, maxLength: 200, description: "The member making the purchase (the shared weekly cap is used)." }
 
-    AffordFigures:
-      type: object
-      additionalProperties: false
-      required: [safeToSpendNow, remainingWeek, remainingWeekKnown, availableUntilPayday, lowest, lowestDate, debtFreeEarliest, debtFreeLatest, totalInterestLow]
-      properties:
-        safeToSpendNow: { type: ["string", "null"] }
-        remainingWeek: { type: ["string", "null"], description: "The cautious total's remaining (includes unconfirmed)" }
-        remainingWeekKnown: { type: ["string", "null"], description: "(Q5 fix) The plan against what counts toward it (= the position's remainingWeekKnown); null with no cap" }
-        availableUntilPayday: { type: ["string", "null"] }
-        lowest: { type: string, description: "The curve's lowest end-of-day balance over its window." }
-        lowestDate: { type: ["string", "null"] }
-        debtFreeEarliest: { type: ["string", "null"], description: "YYYY-MM." }
-        debtFreeLatest: { type: ["string", "null"], description: "YYYY-MM; null when open-ended." }
-        totalInterestLow: { type: ["string", "null"] }
 
-    AffordDelta:
-      type: object
-      additionalProperties: false
-      required: [safeToSpendNow, remainingWeek, remainingWeekKnown, availableUntilPayday, lowest, lowestDate, debtFreeEarliest, debtFreeLatest, totalInterestLow]
-      properties:
-        safeToSpendNow: { type: ["string", "null"] }
-        remainingWeek: { type: ["string", "null"] }
-        remainingWeekKnown: { type: ["string", "null"] }
-        availableUntilPayday: { type: ["string", "null"] }
-        lowest: { type: string }
-        lowestDate: { type: ["string", "null"], description: "The proposed lowest day when the purchase moved it." }
-        debtFreeEarliest: { type: ["integer", "null"], description: "Months later." }
-        debtFreeLatest: { type: ["integer", "null"], description: "Months later." }
-        totalInterestLow: { type: ["string", "null"] }
 
-    AffordCategoryEffect:
-      type: object
-      additionalProperties: false
-      required: [categoryId, remainingBefore, remainingAfter]
-      properties:
-        categoryId: { type: string }
-        remainingBefore: { type: ["string", "null"] }
-        remainingAfter: { type: ["string", "null"] }
 
-    AffordDebtEffect:
-      type: object
-      additionalProperties: false
-      required: [affected, cut, cutMonth, debtFreeMonthShift, interestDelta]
-      properties:
-        affected: { type: boolean }
-        cut: { type: string }
-        cutMonth: { type: ["string", "null"] }
-        debtFreeMonthShift: { type: ["integer", "null"] }
-        interestDelta: { type: ["string", "null"] }
 
-    AffordResult:
-      type: object
-      additionalProperties: false
-      required: [amount, dateISO, baseline, proposed, delta, category, debt, verdict, assumptions]
-      properties:
-        amount: { type: string }
-        dateISO: { type: string }
-        baseline: { $ref: "#/components/schemas/AffordFigures" }
-        proposed: { $ref: "#/components/schemas/AffordFigures" }
-        delta: { $ref: "#/components/schemas/AffordDelta" }
-        category:
-          oneOf:
-            - { $ref: "#/components/schemas/AffordCategoryEffect" }
-            - { type: "null" }
-        debt: { $ref: "#/components/schemas/AffordDebtEffect" }
-        verdict: { type: string, enum: [fits, tight, breaks_buffer, breaks_zero] }
-        assumptions: { type: array, items: { type: string } }
 
-    WishlistEvaluation:
-      type: object
-      additionalProperties: false
-      required: [evaluatedAt, verdict, safeToSpendNowAfter, availableUntilPaydayAfter]
-      properties:
-        evaluatedAt: { type: string, format: date-time }
-        verdict: { type: string, enum: [fits, tight, breaks_buffer, breaks_zero] }
-        safeToSpendNowAfter: { type: ["string", "null"] }
-        availableUntilPaydayAfter: { type: ["string", "null"] }
 
-    WishlistEvaluationResult:
-      type: object
-      additionalProperties: false
-      required: [itemId, lastEvaluation]
-      properties:
-        itemId: { type: string }
-        lastEvaluation: { $ref: "#/components/schemas/WishlistEvaluation" }
-
-    MoneyPosition:
-      type: object
-      description: >-
-        (PR-B1) computePosition's answer. Money is a two-decimal string. Payday is
-        the first income plan on the forecast curve after today, within 45 days,
-        of at least 25% of the largest active income plan; the window runs from
-        today through payday, and on payday the bills count before the paycheck
-        (that day reads its balance less every income plan dated payday).
-        Without a payday the window runs through this week's Saturday.
-        availableUntilPayday = max(0, lowest end-of-day balance in the window −
-        cash buffer − reserves held), null —
-        never a false zero — with no bank data or no curve. remainingWeek =
-        weekCap + weekAdjustment − spentWeekDiscretionary (weekly-allowance
-        spend plus spend not yet filed; weekAdjustment is the household's own
-        carry-over for this week, never positive, 0 when none).
-        safeToSpendNow = max(0, min(remainingWeek, availableUntilPayday)).
-        (Q1) The week contract (names in avalanche-core glossary.ts):
-        knownWeek ("Counts toward plan") = spentWeekDiscretionary without the
-        F2 evidence rule's unresolved rows, netted the same way; unresolvedWeek
-        ("Unconfirmed") = spentWeekDiscretionary − knownWeek; provisional =
-        unresolvedWeek > max($25, 5% of the cap); remainingWeekKnown = weekCap +
-        weekAdjustment − knownWeek, null with no cap. Each equals GET
-        /money/period-breakdown's current week (known, unresolved.amount,
-        provisional, remaining) to the cent. remainingWeek, withinPlan and
-        safeToSpendNow stay cautious.
-      required:
-        [todayISO, status, paydayDate, payday, horizon, lowestUntilPayday, lowestUntilPaydayDate, committedUntilPayday,
-         cashBuffer, reservesHeld, availableUntilPayday, weekStart, weekEnd, weekCap, weekAdjustment, spentWeekDiscretionary,
-         needsClassificationWeek, unplannedWeek, monthlyWeek, remainingWeek, knownWeek, unresolvedWeek, provisional,
-         remainingWeekKnown, paceAllowedToday, withinPlan, safeToSpendNow, confidence, estimates, assumptions, degraded,
-         degradedReason]
-      properties:
-        todayISO: { type: string }
-        status: { type: string, enum: [ready, tight, not_yet, no_data], description: computeCashSignal().status }
-        paydayDate: { type: ["string", "null"] }
-        payday:
-          oneOf:
-            - type: object
-              required: [itemId, label, amount]
-              properties:
-                itemId: { type: string }
-                label: { type: string }
-                amount: { type: string }
-            - type: "null"
-        horizon:
-          type: object
-          required: [kind, endDate, lastDay]
-          properties:
-            kind: { type: string, enum: [payday, week_end] }
-            endDate: { type: string, description: "The payday, or this week's Saturday" }
-            lastDay: { type: string, description: "The last day the cash figures count (payday itself, before its paycheck; or the Saturday)" }
-        lowestUntilPayday: { type: ["string", "null"] }
-        lowestUntilPaydayDate: { type: ["string", "null"] }
-        committedUntilPayday: { type: string, description: "Sum of the planned outflows landing in the window, payday's own bills included" }
-        cashBuffer: { type: string }
-        reservesHeld: { type: string, description: "Money the active goals hold back in checking (reserved in checking, not backed by an account)" }
-        availableUntilPayday: { type: ["string", "null"] }
-        weekStart: { type: string }
-        weekEnd: { type: string }
-        weekCap: { type: ["string", "null"], description: "This week's cap from allowance_plans (or the week's override); null when none is set, and a $0 week is none" }
-        weekAdjustment:
-          oneOf:
-            - $ref: "#/components/schemas/PositionWeekAdjustment"
-            - type: "null"
-          description: (V5) The household's own carry-over for this week, or null
-        spentWeekDiscretionary: { type: string }
-        needsClassificationWeek: { type: string, description: The part of spentWeekDiscretionary not yet filed — it counts against the cap until it is }
-        unplannedWeek: { type: string }
-        monthlyWeek: { type: string }
-        remainingWeek: { type: ["string", "null"], description: "Cautious: weekCap + weekAdjustment − spentWeekDiscretionary; null when the plan is not set" }
-        knownWeek:
-          type: string
-          description: >-
-            (Q1) Counts toward plan: spentWeekDiscretionary without its
-            unresolved rows (the F2 evidence rule), refunds netted per account
-            and never below zero, exactly as spentWeekDiscretionary is
-        unresolvedWeek: { type: string, description: "(Q1) Unconfirmed: spentWeekDiscretionary − knownWeek (≥ 0)" }
-        provisional: { type: boolean, description: "(Q1) unresolvedWeek > max($25, 5% of the cap; $25 with no cap)" }
-        remainingWeekKnown: { type: ["string", "null"], description: "(Q1) weekCap + weekAdjustment − knownWeek (negative when over); null when the plan is not set — never \"0.00\"" }
-        paceAllowedToday: { type: ["string", "null"], description: weekCap × days elapsed (today included) ÷ 7 }
-        withinPlan: { type: ["string", "null"], enum: [over, tight, "yes", null] }
-        safeToSpendNow: { type: ["string", "null"] }
-        confidence: { type: string, enum: [firm, estimated] }
-        estimates:
-          type: array
-          items: { $ref: "#/components/schemas/MoneyPositionEstimate" }
-        assumptions:
-          type: array
-          items: { type: string }
-        degraded: { type: boolean }
-        degradedReason: { type: ["string", "null"], enum: [refresh_failed, old, manual_old, null] }
-
-    PeriodBreakdown:
-      type: object
-      description: >-
-        (S3) One period's allowance, broken down. Money is a two-decimal string.
-        actual: week → weekly-flagged + unfiled spending (the weekly cap's pool),
-        month → monthly-flagged spending; refunds netted per account, never
-        below zero — the money position's own figure (cautious: it counts
-        unresolved rows). (F2) known = actual without the unresolved rows,
-        netted the same way; known + unresolved.amount = actual, exactly. The
-        plan comparison reads KNOWN: remaining = plan + carryOver − known
-        (negative when over); over = max(0, −remaining); both null with no plan.
-        provisional = unresolved.amount > max($25, 5% of the plan). Σ
-        categories.amount + needsClassification.amount + refundFloorAdjustment
-        = actual, exactly (the unresolved rows are also in needsClassification).
-      required:
-        [period, basis, start, end, isCurrent, timezone, scope, planScope, plan, carryOver, actual, known, remaining, over,
-         withinPlan, provisional, categories, needsClassification, unresolved, excludedPayments, refundFloorAdjustment,
-         usualBasis, usualThrough, beside, limitations]
-      properties:
-        period: { type: string, enum: [week, month] }
-        basis: { type: string, enum: [weekly_allowance, monthly_allowance] }
-        start: { type: string, description: "First day (YYYY-MM-DD)" }
-        end: { type: string, description: "Last day (YYYY-MM-DD), inclusive" }
-        isCurrent: { type: boolean, description: The household's current week / month }
-        timezone: { type: string, enum: [America/Chicago] }
-        scope: { $ref: "#/components/schemas/PeriodBreakdownScope" }
-        planScope: { type: string, enum: [household], description: The plan is always the household's, even for one account }
-        plan: { $ref: "#/components/schemas/PeriodBreakdownPlan" }
-        carryOver:
-          type: ["string", "null"]
-          description: (week) The household's carry-over for the week, signed (never positive); null when none (and always for a month)
-        actual: { type: string, description: What counts against the plan (see the schema description); "0.00" for a quiet period }
-        known:
-          type: string
-          description: >-
-            (F2) Confirmed purchases only: actual without the unresolved rows,
-            netted per account and never below zero exactly as actual is. For a
-            month it equals actual (a monthly flag is the household's own
-            confirmation).
-        remaining: { type: ["string", "null"], description: "(F2) plan + carryOver − known; negative when over; null when the plan is not set" }
-        over: { type: ["string", "null"], description: "max(0, −remaining); null when the plan is not set" }
-        withinPlan: { type: ["boolean", "null"], description: "remaining ≥ 0; null when the plan is not set" }
-        provisional:
-          type: boolean
-          description: "(F2) unresolved.amount > max($25, 5% of the plan; $25 with no plan): the comparison may change"
-        categories:
-          type: array
-          description: The rows filed to this plan (weekly / monthly flag), by category, largest first
-          items: { $ref: "#/components/schemas/PeriodBreakdownCategory" }
-        needsClassification: { $ref: "#/components/schemas/PeriodBreakdownGroup" }
-        unresolved: { $ref: "#/components/schemas/PeriodBreakdownUnresolved" }
-        excludedPayments: { $ref: "#/components/schemas/PeriodBreakdownPayments" }
-        refundFloorAdjustment:
-          type: string
-          description: "actual − Σ groups (≥ 0): non-zero only where an account's refunds outran its purchases and its pool floored at 0"
-        usualBasis:
-          type: string
-          enum: [same_days, full_period]
-          description: >-
-            (F3) How each category's usual was read. same_days (the current
-            period): each prior period cut at the same point — a week on the same
-            weekday, a month on the same day of the month capped at that month's
-            last day (Oct 31 → Sep 30, Mar 31 → Feb 28/29) — so a period still
-            running is compared with the same days of the others. full_period (a
-            past period): whole periods.
-        usualThrough:
-          type: ["string", "null"]
-          description: "(F3) With same_days: today (YYYY-MM-DD), the point each prior period is cut at; null for full_period"
-        beside: { $ref: "#/components/schemas/PeriodBreakdownBeside" }
-        limitations:
-          type: array
-          items: { type: string }
-          description: >-
-            What the answer cannot see, as codes: "tier2_pairs_only_since:<date>"
-            (a past period: bill pairs the forecast suggests are known only from
-            that day, so an unfiled bill payment before it reads as unfiled);
-            "tracking_start:<date>" (the period began before tracking did; rows
-            before that day are not read); "usual_periods:<n>" (usual reads n
-            prior periods, fewer than the full 8 weeks / 3 months).
-
-    PeriodBreakdownScope:
-      type: object
-      description: Household, or one account (its identity). The plan is the household's either way.
-      required: [kind, id, institution, name, mask]
-      properties:
-        kind: { type: string, enum: [household, account] }
-        id: { type: ["string", "null"], description: "plaid_accounts.id; null for the household" }
-        institution: { type: ["string", "null"] }
-        name: { type: ["string", "null"] }
-        mask: { type: ["string", "null"] }
-
-    PeriodBreakdownPlan:
-      type: object
-      required: [status, amount, source, planId, effectiveFrom]
-      properties:
-        status: { type: string, enum: [set, not_set], description: "not_set: no plan in effect, or a $0 one — never a $0 cap" }
-        amount: { type: ["string", "null"], description: The cap; null when not set }
-        source: { type: string, enum: [override, plan, none], description: "The week's own override, an allowance_plans row, or nothing" }
-        planId: { type: ["string", "null"], description: The allowance_plans row in effect when source is plan }
-        effectiveFrom: { type: ["string", "null"], description: That row's start when source is plan }
-
-    PeriodBreakdownCategory:
-      type: object
-      required: [categoryId, name, amount, shareBp, count, usual, usualFullPeriod, aboveUsual, historyPeriods, rows, truncated]
-      properties:
-        categoryId: { type: ["string", "null"], description: Null for rows with no category (or one that is no longer the household's) }
-        name: { type: ["string", "null"] }
-        amount: { type: string, description: "Signed: purchases less refunds filed here (can be negative)" }
-        shareBp: { type: ["integer", "null"], description: "amount ÷ actual in basis points (rounded); null when actual is 0" }
-        count: { type: integer, description: Rows (split parts count one each) }
-        usual:
-          type: ["string", "null"]
-          description: >-
-            Median of the category's amount over the prior 8 weeks (3 months); a
-            period with none counts as 0, periods before tracking began are left
-            out; null when none is left. (F3) For the current period each prior
-            period is read only to the same point (usualBasis same_days,
-            through usualThrough): the usual by today, not a whole period.
-            (Q1) Null when fewer than 2 of those prior periods hold rows of the
-            category (historyPeriods < 2): "Not enough history", never "0.00".
-            (Final #10) Also null when fewer than half of them do (4 of 8
-            weeks, 2 of 3 months). With enough history a real "0.00" stays.
-        usualFullPeriod:
-          type: ["string", "null"]
-          description: "(F3) The same median over the whole prior periods (\"a full month usually\"); equals usual for a past period. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the prior periods)"
-        aboveUsual: { type: ["string", "null"], description: "max(0, amount − usual); null when usual is null (including too little history). (F3) Against the to-date usual for the current period" }
-        historyPeriods:
-          type: integer
-          minimum: 0
-          description: >-
-            (Q1) How many of the prior periods usual reads (8 weeks, 3 months,
-            after tracking began) hold rows of this category. Below 2, or
-            (Final #10) below half of those periods, usual, usualFullPeriod and
-            aboveUsual are null: the screen says "Not enough history".
-        rows:
-          type: array
-          description: Largest first, at most rowsPerGroup
-          items: { $ref: "#/components/schemas/PeriodBreakdownRow" }
-        truncated: { type: boolean, description: More rows than listed }
-
-    PeriodBreakdownGroup:
-      type: object
-      description: >-
-        Spending not filed to any allowance yet. It counts against the WEEKLY cap
-        until it is filed (countsAgainstPlan true for a week); it never counts
-        against the monthly plan, so for a month the group is empty.
-      required: [amount, count, rows, truncated, countsAgainstPlan]
-      properties:
-        amount: { type: string }
-        count: { type: integer }
-        rows:
-          type: array
-          items: { $ref: "#/components/schemas/PeriodBreakdownRow" }
-        truncated: { type: boolean }
-        countsAgainstPlan: { type: boolean }
-
-    PeriodBreakdownUnresolved:
-      type: object
-      description: >-
-        (F2) Rows of the plan's pool (unfiled) with contrary evidence and no
-        household confirmation: Plaid says loan payment, transfer or income, or
-        the forecast suggests a bill (see RowEvidence). They still count in
-        actual (and in the money position and safe-to-spend); the plan
-        comparison leaves them out. amount = actual − known: what they add
-        ("may add up to"). Σ rows = amount + nettedByRefunds.
-      required: [amount, nettedByRefunds, count, rows, truncated]
-      properties:
-        amount: { type: string }
-        nettedByRefunds:
-          type: string
-          description: "What a refund on the same account already took off these rows (usually 0.00)"
-        count: { type: integer }
-        rows:
-          type: array
-          description: Largest first, at most rowsPerGroup; each row's `evidence` says why
-          items: { $ref: "#/components/schemas/PeriodBreakdownRow" }
-        truncated: { type: boolean }
-
-    PeriodBreakdownPayments:
-      type: object
-      description: >-
-        (F2) Money out in scope that is NOT spending, by a household fact the
-        spending rule already reads (a transfer, a debt or card payment, an
-        excluded category, a confirmed or tier-2 bill match). Informational:
-        never in actual, known or the plan comparison.
-      required: [amount, count, rows, truncated]
-      properties:
-        amount: { type: string }
-        count: { type: integer }
-        rows:
-          type: array
-          items: { $ref: "#/components/schemas/PeriodBreakdownRow" }
-        truncated: { type: boolean }
 
     RowEvidence:
       type: object
@@ -5868,40 +4377,7 @@ components:
         planned: { type: ["string", "null"], description: "(Task 6) The occurrence's planned amount, signed (negative: money out); null when not known" }
         skipped: { type: boolean, description: "(Task 6) The household skipped this occurrence" }
 
-    PeriodBreakdownRow:
-      type: object
-      required: [id, date, displayName, amount, account, pending, category, reason, splitPart, evidence]
-      properties:
-        id: { type: string, description: The transaction id (a split part keeps its parent's) }
-        date: { type: string }
-        displayName: { type: string, description: The household's merchant alias, else the cleaned bank description }
-        amount: { type: string, description: "What the row adds to its group: + a purchase, − a refund" }
-        account: { $ref: "#/components/schemas/PeriodBreakdownAccount" }
-        pending: { type: boolean }
-        category:
-          oneOf:
-            - $ref: "#/components/schemas/PeriodBreakdownRowCategory"
-            - type: "null"
-        reason: { $ref: "#/components/schemas/PeriodBreakdownReason" }
-        splitPart:
-          oneOf:
-            - $ref: "#/components/schemas/PeriodBreakdownSplitPart"
-            - type: "null"
-        evidence:
-          description: (F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit)
-          oneOf:
-            - $ref: "#/components/schemas/RowEvidence"
-            - type: "null"
 
-    PeriodBreakdownAccount:
-      type: object
-      description: The account the row is on (a split part keeps its parent's); all null for a row with no linked account
-      required: [id, institution, name, mask]
-      properties:
-        id: { type: ["string", "null"], description: plaid_accounts.id }
-        institution: { type: ["string", "null"] }
-        name: { type: ["string", "null"] }
-        mask: { type: ["string", "null"] }
 
     PeriodBreakdownRowCategory:
       type: object
@@ -5910,48 +4386,8 @@ components:
         id: { type: string }
         name: { type: string }
 
-    PeriodBreakdownReason:
-      type: object
-      description: Why the row counts where it does — classifyMovement's own answer
-      required: [coverage, nets, rule]
-      properties:
-        coverage:
-          type: string
-          enum: [transfer, debt_payment, card_payment, bill_matched, unplanned, allowance_monthly, allowance_weekly, reimbursable, needs_classification, income, excluded, refund]
-        nets:
-          type: ["string", "null"]
-          description: For a refund, the coverage it takes money off; null otherwise
-        rule:
-          type: string
-          enum:
-            [transfer, bank_noise, debt_payment, card_payment, excluded_category, income_category, income, inflow_other,
-             bill_match_confirmed, bill_match_tier2, reimbursable, unplanned_flag, monthly_flag, weekly_flag, unfiled]
 
-    PeriodBreakdownSplitPart:
-      type: object
-      required: [index, count, parentAmount]
-      properties:
-        index: { type: integer, description: "0-based" }
-        count: { type: integer }
-        parentAmount: { type: string, description: What the whole row adds; the parts add up to it }
 
-    PeriodBreakdownBeside:
-      type: object
-      description: >-
-        The period's other spending, netted the same way, in the same scope — it
-        does not count against this plan.
-      required: [unplanned, weekly, monthly, billMatched, reimbursable, householdSpend]
-      properties:
-        unplanned: { type: string }
-        weekly: { type: ["string", "null"], description: "The weekly pool (weekly-flagged + unfiled); null for a week (it is `actual`)" }
-        monthly: { type: ["string", "null"], description: "Monthly-flagged; null for a month (it is `actual`)" }
-        billMatched: { type: string, description: Rows paired to a bill already in the plan }
-        reimbursable: { type: string }
-        householdSpend:
-          type: ["string", "null"]
-          description: >-
-            Every purchase on any account over the period (buildSpendingFacts —
-            for the current week, the spine's spentWeek); null for one account
 
     BankingReview:
       type: object
@@ -5993,11 +4429,6 @@ components:
         reviewInbox: { $ref: "#/components/schemas/BankingReviewInbox" }
         balanceTie: { $ref: "#/components/schemas/BankingReviewBalanceTie" }
         balanceCheck: { $ref: "#/components/schemas/BankingReviewBalanceCheck" }
-        household:
-          description: Secondary and labelled — all accounts, this week (the money position's figures); null when not read
-          oneOf:
-            - $ref: "#/components/schemas/BankingReviewHousehold"
-            - type: "null"
         page:
           description: With `bucket`, one page of that bucket's rows; null otherwise
           oneOf:
@@ -6296,12 +4727,8 @@ components:
     BankingReviewRowFlags:
       type: object
       description: The row's own marks — shown, never a rule
-      required: [unplannedAllowance, weeklyAllowance, monthlyAllowance, reimbursable, transfer, cardPayment]
+      required: [transfer, cardPayment]
       properties:
-        unplannedAllowance: { type: boolean }
-        weeklyAllowance: { type: boolean }
-        monthlyAllowance: { type: boolean }
-        reimbursable: { type: boolean }
         transfer: { type: boolean }
         cardPayment: { type: boolean }
 
@@ -6603,20 +5030,6 @@ components:
           type: ["string", "null"]
           enum: [late_rows_tie, manual_rows_match, unknown, null]
 
-    BankingReviewHousehold:
-      type: object
-      required: [scope, weekStart, weekEnd, spentWeek, weekPlan, remainingWeek, knownWeek, unresolvedWeek, provisional, remainingWeekKnown]
-      properties:
-        scope: { type: string, enum: ["all accounts · this week"] }
-        weekStart: { type: string }
-        weekEnd: { type: string }
-        spentWeek: { type: string, description: "GET /money/position spentWeekDiscretionary — the cautious total (includes unconfirmed)" }
-        weekPlan: { type: ["string", "null"], description: "GET /money/position weekCap; null when the plan is not set" }
-        remainingWeek: { type: ["string", "null"], description: "GET /money/position remainingWeek (cautious); null when the plan is not set" }
-        knownWeek: { type: string, description: "(Q1) GET /money/position knownWeek — Counts toward plan (confirmed purchases)" }
-        unresolvedWeek: { type: string, description: "(Q1) GET /money/position unresolvedWeek — Unconfirmed; knownWeek + unresolvedWeek = spentWeek" }
-        provisional: { type: boolean, description: "(Q1) GET /money/position provisional" }
-        remainingWeekKnown: { type: ["string", "null"], description: "(Q1) GET /money/position remainingWeekKnown; null when the plan is not set" }
 
     BankingReviewPage:
       type: object
@@ -6633,152 +5046,14 @@ components:
         nextCursor: { type: ["string", "null"] }
         limit: { type: integer }
 
-    SpineMonthAllowance:
-      type: object
-      description: >-
-        (S3) This month's monthly allowance — the same function GET
-        /money/period-breakdown?period=month answers with (plan.amount, actual,
-        and S6: remaining, over — allowancePeriodFigures, the breakdown's own
-        call). A screen quotes remaining / over; it never subtracts plan −
-        actual itself. Never a debt balance, credit or a limit.
-      required: [plan, actual, status, remaining, over]
-      properties:
-        plan: { type: ["string", "null"], description: The monthly plan; null when not set (never "0.00") }
-        actual: { type: string }
-        status: { type: string, enum: [not_set, within, over] }
-        remaining:
-          type: ["string", "null"]
-          description: >-
-            (S6) plan − actual (negative when over), two decimals — the
-            breakdown's `remaining`. Null when no plan is set (never "0.00").
-        over:
-          type: ["string", "null"]
-          description: >-
-            (S6) max(0, −remaining), two decimals — the breakdown's `over`.
-            Null when no plan is set.
-
-    WaysBackAdjustment:
-      type: object
-      required: [weekStart, amountCents, reason]
-      properties:
-        weekStart: { type: string, description: The Sunday of the week it lowers }
-        amountCents: { type: integer, description: "Whole cents, negative" }
-        reason: { type: ["string", "null"] }
-
-    WaysBackTrim:
-      type: object
-      required: [categoryId, name, spentWeek, usualWeek, usualFullWeek, historyPeriods]
-      properties:
-        categoryId: { type: string }
-        name: { type: string }
-        spentWeek:
-          type: integer
-          description: >-
-            This week's spend in the category, whole cents: (S6) purchases less
-            refunds, as the week's spent figure and the period breakdown's
-            category amount net them. Always > 0 (a fully refunded category is
-            not a trim).
-        usualWeek:
-          type: ["integer", "null"]
-          description: >-
-            Median weekly spend in the category over the 8 weeks before this
-            one (a week with none counts as 0; weeks before tracking began are
-            left out), whole cents, refunds netted the same way; null when no
-            week counts. (F3) Each week read only to today's weekday (Sunday
-            through usualThrough's weekday): the usual by today. (Q1) Null
-            when fewer than 2 of the weeks hold rows of the category
-            (historyPeriods); (Final #10) also when fewer than half of them do
-            (4 of 8).
-        usualFullWeek:
-          type: ["integer", "null"]
-          description: "(F3) The same median over the whole 8 weeks, whole cents; null when no week counts. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the weeks)"
-        historyPeriods:
-          type: integer
-          minimum: 0
-          description: >-
-            (Q1) How many of the 8 weeks hold rows of the category. Below 2,
-            or (Final #10) below half of the weeks, usualWeek and usualFullWeek
-            are null ("Not enough history").
 
 
-    WaysBack:
-      type: object
-      description: >-
-        (V5) A way back when the week is over. Every amount is WHOLE CENTS.
-        overBy = max(0, −remainingWeek). hold.perDay = floor(max(0,
-        remainingWeek) ÷ daysLeft), null with no cap; hold.leavesUntilPayday =
-        availableUntilPayday (null with no bank data). trims = the three
-        categories that spent most this week among the rows counting against
-        the cap. carryOver.nextWeekCap = max(0, next week's cap + the applied
-        adjustment, or − overBy when none is applied); null with no cap.
-      required: [weekStart, weekEnd, overBy, daysLeft, hold, trims, usualBasis, usualThrough, carryOver]
-      properties:
-        weekStart: { type: string }
-        weekEnd: { type: string }
-        overBy: { type: integer, minimum: 0, description: "How far past the cap this week is, whole cents; 0 when not over" }
-        daysLeft: { type: integer, minimum: 1, maximum: 7, description: "Days left in the week, today included" }
-        hold:
-          type: object
-          required: [perDay, leavesUntilPayday]
-          properties:
-            perDay: { type: ["integer", "null"] }
-            leavesUntilPayday: { type: ["integer", "null"] }
-        trims:
-          type: array
-          items: { $ref: "#/components/schemas/WaysBackTrim" }
-        usualBasis: { type: string, enum: [same_days], description: "(F3) Each trim's usualWeek reads the prior weeks to the same weekday" }
-        usualThrough: { type: string, description: "(F3) Today (YYYY-MM-DD): each prior week is cut at its weekday" }
-        carryOver:
-          type: object
-          required: [nextWeekStart, nextWeekCap, applied, adjustment]
-          properties:
-            nextWeekStart: { type: string }
-            nextWeekCap: { type: ["integer", "null"] }
-            applied: { type: boolean, description: The household already chose a carry-over for next week }
-            adjustment:
-              oneOf:
-                - $ref: "#/components/schemas/WaysBackAdjustment"
-                - type: "null"
 
-    CreateWeekAdjustmentBody:
-      type: object
-      additionalProperties: false
-      required: [weekStart, amountCents]
-      properties:
-        weekStart: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "The Sunday of the week to lower: this week or later." }
-        amountCents: { type: integer, maximum: -1, minimum: -10000000, description: "Whole cents, negative: an adjustment only lowers a week." }
-        reason: { type: string, maxLength: 200 }
 
-    WeekAdjustment:
-      type: object
-      required: [weekStart, kind, amountCents, reason, createdAt]
-      properties:
-        weekStart: { type: string }
-        kind: { type: string, enum: [carry_over] }
-        amountCents: { type: integer, description: "Whole cents, negative" }
-        reason: { type: ["string", "null"] }
-        createdAt: { type: string }
 
-    AllowancePlan:
-      type: object
-      required: [id, memberUserId, period, amount, effectiveFrom, source, derivation, createdAt]
-      properties:
-        id: { type: string }
-        memberUserId: { type: ["string", "null"], description: Null for the household's shared pool }
-        period: { type: string, enum: [weekly, monthly] }
-        amount: { type: string }
-        effectiveFrom: { type: string }
-        source: { type: string, enum: [owner, derived] }
-        derivation: { description: The suggestion's working when the owner accepted it; null for a typed amount }
-        createdAt: { type: string }
 
-    AllowancePlanUpdate:
-      type: object
-      required: [amount]
-      additionalProperties: false
-      properties:
-        amount: { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', description: "Dollars, at most two decimals" }
-        effectiveFrom: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+
+
 
     WeeklyLimitDerivation:
       type: object
@@ -6791,56 +5066,8 @@ components:
         goalsMonthly: { type: string }
         discretionaryMonthly: { type: string }
 
-    AllowancePlans:
-      type: object
-      required: [plans, suggested, inEffect, prefills]
-      properties:
-        plans:
-          type: array
-          items: { $ref: "#/components/schemas/AllowancePlan" }
-        suggested:
-          type: object
-          required: [weekly, derivation]
-          description: A suggestion only — nothing writes it; the owner sets the cap.
-          properties:
-            weekly: { type: string, description: "Discretionary per week, rounded down to whole $5" }
-            derivation: { $ref: "#/components/schemas/WeeklyLimitDerivation" }
-        inEffect: { $ref: "#/components/schemas/AllowancePlansInEffect" }
-        prefills:
-          type: array
-          description: >-
-            (S2) Amounts a plan may start from — options only, nothing writes
-            them: the everyday hook's stored amount (`hook_stored`, e.g. "Weekly
-            Spend reserve"), the suggested weekly cap, and the allowance saved on
-            the classic Allowances page. Only amounts above $0.
-          items: { $ref: "#/components/schemas/AllowancePlanPrefill" }
 
-    AllowancePlansInEffect:
-      type: object
-      required: [weekly, monthly]
-      description: >-
-        (S2) The household-pool plan row in effect for this week and for this
-        month, by the money position's own rule: a $0 row is no plan (null),
-        never a $0 cap. A week's per-week override is not a plan row (the money
-        position and the period breakdown report it as `source: override`).
-      properties:
-        weekly:
-          oneOf:
-            - $ref: "#/components/schemas/AllowancePlan"
-            - type: "null"
-        monthly:
-          oneOf:
-            - $ref: "#/components/schemas/AllowancePlan"
-            - type: "null"
 
-    AllowancePlanPrefill:
-      type: object
-      required: [period, amount, source, label]
-      properties:
-        period: { type: string, enum: [weekly, monthly] }
-        amount: { type: string, description: "Dollars, two decimals, more than 0" }
-        source: { type: string, enum: [hook_stored, suggested, settings] }
-        label: { type: string }
 
     PlanUnsafe:
       type: object
@@ -6892,93 +5119,7 @@ components:
         error: { type: string }
         code: { type: string, enum: [no_weekly_item, invalid_split, not_expense_category, item_not_splittable] }
         reason: { type: string }
-    CreateAllowancePlanBody:
-      type: object
-      required: [period, amount, effectiveFrom]
-      additionalProperties: false
-      properties:
-        period: { type: string, enum: [weekly, monthly] }
-        amount: { type: string, pattern: '^\d{1,8}(\.\d{1,2})?$', description: "Dollars, at most two decimals, more than 0" }
-        effectiveFrom:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          description: A Sunday (weekly) or the 1st (monthly), this period or later
 
-    AllowancePlanDryRunReserve:
-      type: object
-      required: [amount, onCurve, basis, incurred, paid, carried, allowanceLeft]
-      properties:
-        amount: { type: string, description: "Before payment evidence and answers (hookReserves[].amount)" }
-        onCurve: { type: string, description: What lands on the curve (amount − paid) }
-        basis: { type: string, enum: [plan, stored_amount] }
-        incurred: { type: string }
-        paid: { type: string }
-        carried: { type: string }
-        allowanceLeft: { type: string }
-    AllowancePlanDryRun:
-      type: object
-      description: >-
-        (F1) `POST /allowance-plans?dryRun=1`: nothing written. Each hook
-        occurrence the plan governs (its cadence, its period on) — and any other
-        whose figures move — before → after with its split, and the forecast's
-        low point (90 days) before → after. `allowed`/`reason`: the plan gate's
-        answer (a refused plan still shows its effect).
-      required: [dryRun, allowed, reason, plan, occurrences, lowPoint]
-      properties:
-        dryRun: { type: boolean, enum: [true] }
-        allowed: { type: boolean }
-        reason: { type: ["string", "null"] }
-        plan:
-          type: object
-          required: [period, amount, effectiveFrom]
-          properties:
-            period: { type: string, enum: [weekly, monthly] }
-            amount: { type: string }
-            effectiveFrom: { type: string }
-        occurrences:
-          type: array
-          items:
-            type: object
-            required: [planKey, hook, occurrenceDate, label, before, after, cards]
-            properties:
-              planKey: { type: string }
-              hook: { type: string, enum: [weekly, monthly] }
-              occurrenceDate: { type: string }
-              label: { type: string }
-              before:
-                oneOf:
-                  - $ref: "#/components/schemas/AllowancePlanDryRunReserve"
-                  - type: "null"
-              after: { $ref: "#/components/schemas/AllowancePlanDryRunReserve" }
-              cards:
-                type: array
-                items: { $ref: "#/components/schemas/HookReserveCard" }
-        lowPoint:
-          type: object
-          required: [before, after]
-          properties:
-            before:
-              type: object
-              required: [amount, date]
-              properties:
-                amount: { type: ["string", "null"] }
-                date: { type: ["string", "null"] }
-            after:
-              type: object
-              required: [amount, date]
-              properties:
-                amount: { type: ["string", "null"] }
-                date: { type: ["string", "null"] }
-    AllowancePlanSaved:
-      allOf:
-        - $ref: "#/components/schemas/AllowancePlan"
-        - type: object
-          required: [created, inEffect]
-          properties:
-            created:
-              type: boolean
-              description: True when a new row was written; false when a row of this period or later was updated in place
-            inEffect: { $ref: "#/components/schemas/AllowancePlansInEffect" }
 
     VersionInfo:
       type: object
@@ -6994,7 +5135,7 @@ components:
 
     Transaction:
       type: object
-      required: [id, occurredOn, description, amount, forecastFlag, weeklyAllowance, monthlyAllowance, unplannedAllowance, reimbursable, reimbursed, reviewed, isTransfer, isTransferUserOverridden, isExternalCardPayment, pending, source]
+      required: [id, occurredOn, description, amount, forecastFlag, reviewed, isTransfer, isTransferUserOverridden, isExternalCardPayment, pending, source]
       properties:
         id: { type: string }
         occurredOn: { type: string }
@@ -7004,12 +5145,6 @@ components:
         account: { type: ["string", "null"] }
         categoryId: { type: ["string", "null"] }
         forecastFlag: { type: boolean }
-        weeklyAllowance: { type: boolean }
-        weeklyBucket: { type: ["string", "null"], enum: [groceries, dining, alcohol, entertainment, misc, null] }
-        monthlyAllowance: { type: boolean }
-        unplannedAllowance: { type: boolean }
-        reimbursable: { type: boolean }
-        reimbursed: { type: boolean }
         reviewed:
           type: boolean
           description: |
@@ -7080,7 +5215,6 @@ components:
         notes: { type: ["string", "null"] }
         source: { type: string }
         member: { type: ["string", "null"] }
-        owedBy: { type: ["string", "null"] }
         plaidTransactionId: { type: ["string", "null"] }
         plaidAccountId: { type: ["string", "null"] }
         debtId: { type: ["string", "null"] }
@@ -7396,19 +5530,12 @@ components:
         account: { type: ["string", "null"] }
         categoryId: { type: ["string", "null"] }
         forecastFlag: { type: boolean }
-        weeklyAllowance: { type: boolean }
-        weeklyBucket: { type: ["string", "null"], enum: [groceries, dining, alcohol, entertainment, misc, null] }
-        monthlyAllowance: { type: boolean }
-        unplannedAllowance: { type: boolean }
-        reimbursable: { type: boolean }
-        reimbursed: { type: boolean }
         reviewed: { type: boolean }
         isTransfer: { type: boolean }
         isExternalCardPayment: { type: boolean }
         notes: { type: ["string", "null"] }
         source: { type: string }
         member: { type: ["string", "null"] }
-        owedBy: { type: ["string", "null"] }
         debtId: { type: ["string", "null"] }
         plaidAccountId:
           type: ["string", "null"]
@@ -7442,19 +5569,12 @@ components:
         account: { type: ["string", "null"] }
         categoryId: { type: ["string", "null"] }
         forecastFlag: { type: boolean }
-        weeklyAllowance: { type: boolean }
-        weeklyBucket: { type: ["string", "null"], enum: [groceries, dining, alcohol, entertainment, misc, null] }
-        monthlyAllowance: { type: boolean }
-        unplannedAllowance: { type: boolean }
-        reimbursable: { type: boolean }
-        reimbursed: { type: boolean }
         reviewed: { type: boolean }
         isTransfer: { type: boolean }
         isExternalCardPayment: { type: boolean }
         notes: { type: ["string", "null"] }
         source: { type: string }
         member: { type: ["string", "null"] }
-        owedBy: { type: ["string", "null"] }
         debtId: { type: ["string", "null"] }
         rememberPattern:
           type: ["string", "null"]
@@ -8672,13 +6792,12 @@ components:
         unexplained: { type: string, description: "Must be 0.00: the part no term explains, disclosed rather than hidden" }
     SpendingReconciliationTerms:
       type: object
-      required: [futureDated, cardPayments, debtPayments, excludedNames, reimbursable, bankNoise, splitsOutsideLines, uncategorized, parkedUncategorized, refundsNetted]
+      required: [futureDated, cardPayments, debtPayments, excludedNames, bankNoise, splitsOutsideLines, uncategorized, parkedUncategorized, refundsNetted]
       properties:
         futureDated: { type: string, description: "Budget rows dated after today" }
         cardPayments: { type: string, description: "Budget rows that are card payments (the card's purchases are counted already)" }
         debtPayments: { type: string, description: "Budget rows that pay a debt (debt-tagged, or in a debt line)" }
         excludedNames: { type: string, description: "Budget rows in a category excluded by name (Transfer, Ignore, Reimbursement…)" }
-        reimbursable: { type: string, description: "Budget rows flagged reimbursable" }
         bankNoise: { type: string, description: "Budget rows with a bank-noise description (ACH PMT, WEB ID…)" }
         splitsOutsideLines: { type: string, description: "Signed: split parts the Budget counts less what spending counts of the same rows; normally ≤ 0" }
         uncategorized: { type: string, description: "Purchases with no category (spending counts them; no Budget line does)" }
@@ -9262,17 +7381,9 @@ components:
     SettingsPreferences:
       type: object
       properties:
-        weeklyBucketLabels: { $ref: "#/components/schemas/WeeklyBucketLabels" }
         daysSinceTrackers:
           type: array
           items: { $ref: "#/components/schemas/DaysSinceTracker" }
-        weeklyAllowanceOverrides:
-          type: object
-          description: >-
-            Per-week weekly-allowance overrides, keyed by the week's Sunday
-            (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both
-            partners see the same per-week edit.
-          additionalProperties: { type: string }
         amexCardBrands:
           type: object
           description: >-
@@ -9418,11 +7529,8 @@ components:
           description: Not read by the server; use /categorization/settings
     Settings:
       type: object
-      required: [weeklyAllowanceAmount, monthlyAllowanceAmount, unplannedAllowanceAmount]
+      required: []
       properties:
-        weeklyAllowanceAmount: { type: string }
-        monthlyAllowanceAmount: { type: string }
-        unplannedAllowanceAmount: { type: string }
         primaryAccount: { type: ["string", "null"] }
         preferences:
           oneOf:
@@ -9431,9 +7539,6 @@ components:
     SettingsInput:
       type: object
       properties:
-        weeklyAllowanceAmount: { type: string }
-        monthlyAllowanceAmount: { type: string }
-        unplannedAllowanceAmount: { type: string }
         primaryAccount: { type: ["string", "null"] }
         preferences:
           oneOf:
@@ -10234,7 +8339,6 @@ components:
             reimbursementTotal: { type: number }
             ignoreTotal: { type: number }
             cardPayments: { type: number, description: Payments to a credit card from another account — flagged, Plaid-classified or matched by description. Recognized in totals only; no row is re-tagged. }
-            reimbursable: { type: number, description: Charges flagged reimbursable. }
             replacedPending: { type: number, description: "Pending outflows a posted row replaced when the sync never linked them (pairPendingWithPosted, PR4c). The charge counts once, on its posted row; this is the pending half left out. No row is deleted or re-tagged." }
             expiredHolds: { type: number, description: "(F6 round 3) Outflows on expired holds - rows still pending more than 7 days after their date that no posted row replaced - and their reversals. They count nowhere (owner's decision 2026-10-15). Worked out on read; no row is deleted or re-tagged." }
         byCategory:
@@ -10314,326 +8418,6 @@ components:
                   properties:
                     name: { type: string }
                     total: { type: number }
-        reimbursable:
-          type: object
-          required: [personalTotal, outstandingReimbursableTotal]
-          properties:
-            personalTotal: { type: number }
-            outstandingReimbursableTotal: { type: number }
-
-    BudgetLineFact:
-      type: object
-      required: [categoryId, name, class, planned, actual, pct, status]
-      properties:
-        categoryId: { type: string }
-        name: { type: string }
-        class: { type: string, enum: [income, debt, bill, flex] }
-        planned: { type: number }
-        actual: { type: number }
-        pct: { type: number }
-        status: { type: string, enum: [good, watch, miss] }
-
-    FlexLineFact:
-      type: object
-      required:
-        [categoryId, name, class, planned, actual, pct, status, unbudgeted]
-      properties:
-        categoryId: { type: string }
-        name: { type: string }
-        class: { type: string, enum: [income, debt, bill, flex] }
-        planned: { type: number }
-        actual: { type: number }
-        pct: { type: number }
-        status: { type: string, enum: [good, watch, miss] }
-        unbudgeted: { type: boolean }
-
-    BudgetClassSection:
-      type: object
-      required: [paidCount, totalCount, lines]
-      properties:
-        paidCount: { type: integer }
-        totalCount: { type: integer }
-        lines:
-          type: array
-          items: { $ref: "#/components/schemas/BudgetLineFact" }
-
-    BudgetFlexSection:
-      type: object
-      required:
-        [
-          paidCount,
-          totalCount,
-          lines,
-          plannedTotal,
-          actualTotal,
-          pacePlanToDate,
-          paceStatus,
-          projectedMonthEnd,
-          projectedVsPlan,
-          burndown,
-        ]
-      properties:
-        paidCount: { type: integer }
-        totalCount: { type: integer }
-        lines:
-          type: array
-          items: { $ref: "#/components/schemas/FlexLineFact" }
-        plannedTotal: { type: number }
-        actualTotal: { type: number }
-        pacePlanToDate: { type: number }
-        paceStatus: { type: string, enum: [under, on_track, over] }
-        projectedMonthEnd: { type: number }
-        projectedVsPlan: { type: number }
-        burndown:
-          type: array
-          items:
-            type: object
-            required: [day, date, plannedCumulative, actualCumulative]
-            properties:
-              day: { type: integer }
-              date: { type: string }
-              plannedCumulative: { type: number }
-              actualCumulative: { type: ["number", "null"] }
-
-    BudgetStreakCell:
-      type: object
-      required: [status, pct]
-      properties:
-        status: { type: string, enum: [good, watch, miss] }
-        pct: { type: number }
-
-    BudgetStreakRow:
-      type: object
-      required:
-        [categoryId, name, class, currentStreakGood, longestStreakGood, cells]
-      properties:
-        categoryId: { type: string }
-        name: { type: string }
-        class: { type: string, enum: [income, debt, bill, flex] }
-        currentStreakGood: { type: integer }
-        longestStreakGood: { type: integer }
-        cells:
-          type: array
-          items:
-            oneOf:
-              - { $ref: "#/components/schemas/BudgetStreakCell" }
-              - { type: "null" }
-
-    BudgetFacts:
-      type: object
-      required: [range, income, bills, debts, flex, streak]
-      properties:
-        range:
-          type: object
-          required:
-            [
-              monthStart,
-              monthEnd,
-              daysInMonth,
-              daysElapsed,
-              monthHasPassed,
-              monthLabel,
-              monthsBack,
-            ]
-          properties:
-            monthStart: { type: string }
-            monthEnd: { type: string }
-            daysInMonth: { type: integer }
-            daysElapsed: { type: integer }
-            monthHasPassed: { type: boolean }
-            monthLabel: { type: string }
-            monthsBack: { type: integer }
-        income: { $ref: "#/components/schemas/BudgetClassSection" }
-        bills: { $ref: "#/components/schemas/BudgetClassSection" }
-        debts: { $ref: "#/components/schemas/BudgetClassSection" }
-        flex: { $ref: "#/components/schemas/BudgetFlexSection" }
-        streak:
-          type: object
-          required: [monthKeys, rows]
-          properties:
-            monthKeys:
-              type: array
-              items: { type: string }
-            rows:
-              type: array
-              items: { $ref: "#/components/schemas/BudgetStreakRow" }
-
-    BehaviorFacts:
-      type: object
-      required:
-        [
-          range,
-          daysSinceLast,
-          streaks,
-          funFacts,
-          hourlySpendingClock,
-          dayOfWeekSpend,
-          hallOfFame,
-        ]
-      properties:
-        range:
-          type: object
-          required: [start, end, daysCovered, trackingStart, floorApplied]
-          properties:
-            start: { type: string }
-            end: { type: string }
-            daysCovered: { type: integer }
-            trackingStart: { type: string }
-            floorApplied: { type: boolean }
-        daysSinceLast:
-          type: object
-          required:
-            [dining, amazon, coffee, gasStation, groceries, onlineShopping]
-          properties:
-            dining: { $ref: "#/components/schemas/DaysSinceEntry" }
-            amazon: { $ref: "#/components/schemas/DaysSinceEntry" }
-            coffee: { $ref: "#/components/schemas/DaysSinceEntry" }
-            gasStation: { $ref: "#/components/schemas/DaysSinceEntry" }
-            groceries: { $ref: "#/components/schemas/DaysSinceEntry" }
-            onlineShopping: { $ref: "#/components/schemas/DaysSinceEntry" }
-        streaks:
-          type: object
-          required: [noDining, coffeeFree]
-          properties:
-            noDining: { $ref: "#/components/schemas/StreakEntry" }
-            coffeeFree: { $ref: "#/components/schemas/StreakEntry" }
-        funFacts:
-          type: object
-          required:
-            [
-              biggestSplurge,
-              mostVisitedMerchant,
-              quietestDay,
-              mostExpensiveDay,
-              impulseBuyCount,
-              subscriptionsCount,
-              nextPaycheckCountdown,
-            ]
-          properties:
-            biggestSplurge:
-              oneOf:
-                - { $ref: "#/components/schemas/TxnRef" }
-                - type: "null"
-            mostVisitedMerchant:
-              oneOf:
-                - type: object
-                  required: [name, count, total, sampleCategoryName]
-                  properties:
-                    name: { type: string }
-                    count: { type: integer }
-                    total: { type: number }
-                    sampleCategoryName: { type: ["string", "null"] }
-                - type: "null"
-            quietestDay:
-              oneOf:
-                - { $ref: "#/components/schemas/DaySpend" }
-                - type: "null"
-            mostExpensiveDay:
-              oneOf:
-                - { $ref: "#/components/schemas/DaySpend" }
-                - type: "null"
-            impulseBuyCount:
-              type: object
-              required: [count, total, exampleMerchants]
-              properties:
-                count: { type: integer }
-                total: { type: number }
-                exampleMerchants:
-                  type: array
-                  items: { type: string }
-            subscriptionsCount:
-              type: object
-              required: [count, monthlyTotal, topThree]
-              properties:
-                count: { type: integer }
-                monthlyTotal: { type: number }
-                topThree:
-                  type: array
-                  items:
-                    type: object
-                    required: [name, amount, frequency]
-                    properties:
-                      name: { type: string }
-                      amount: { type: number }
-                      frequency: { type: string }
-            nextPaycheckCountdown:
-              oneOf:
-                - type: object
-                  required: [days, paycheckLabel, expectedAmount, expectedDate]
-                  properties:
-                    days: { type: integer }
-                    paycheckLabel: { type: string }
-                    expectedAmount: { type: number }
-                    expectedDate: { type: string }
-                - type: "null"
-        hourlySpendingClock:
-          type: array
-          items:
-            type: object
-            required: [hour, total, count]
-            properties:
-              hour: { type: integer }
-              total: { type: number }
-              count: { type: integer }
-        dayOfWeekSpend:
-          type: array
-          items:
-            type: object
-            required: [dow, label, total, count, avgPerDay]
-            properties:
-              dow: { type: integer }
-              label: { type: string }
-              total: { type: number }
-              count: { type: integer }
-              avgPerDay: { type: number }
-        hallOfFame:
-          type: object
-          required: [biggestExpense, biggestIncome]
-          properties:
-            biggestExpense:
-              oneOf:
-                - { $ref: "#/components/schemas/TxnRef" }
-                - type: "null"
-            biggestIncome:
-              oneOf:
-                - { $ref: "#/components/schemas/TxnRef" }
-                - type: "null"
-
-    DaysSinceEntry:
-      oneOf:
-        - type: object
-          required: [days, lastDate, lastMerchant, lastAmount]
-          properties:
-            days: { type: integer }
-            lastDate: { type: string }
-            lastMerchant: { type: string }
-            lastAmount: { type: number }
-        - type: "null"
-
-    StreakEntry:
-      type: object
-      required: [currentDays, longestDays, longestEndDate]
-      properties:
-        currentDays: { type: integer }
-        longestDays: { type: integer }
-        longestEndDate: { type: string }
-
-    TxnRef:
-      type: object
-      required: [amount, date, merchant, categoryName]
-      properties:
-        amount: { type: number }
-        date: { type: string }
-        merchant: { type: string }
-        categoryName: { type: ["string", "null"] }
-
-    DaySpend:
-      type: object
-      required: [date, total, dayOfWeek]
-      properties:
-        date: { type: string }
-        total: { type: number }
-        dayOfWeek: { type: string }
 
     AvalancheSchedule:
       type: object
@@ -10998,7 +8782,7 @@ components:
     AmexSummary:
       type: object
       required:
-        [scope, period, owed, purchases, purchasesByDay, refunds, payments, otherCredits, otherCharges, notMine, householdContribution, planLink, needsAttention, reconciliation, limitations]
+        [scope, period, owed, purchases, purchasesByDay, refunds, payments, otherCredits, otherCharges, notMine, planLink, limitations]
       properties:
         scope: { $ref: "#/components/schemas/AmexSummaryScope" }
         period: { $ref: "#/components/schemas/AmexSummaryPeriod" }
@@ -11017,10 +8801,7 @@ components:
         otherCredits: { $ref: "#/components/schemas/AmexSummaryTotal" }
         otherCharges: { $ref: "#/components/schemas/AmexSummaryTotal" }
         notMine: { $ref: "#/components/schemas/AmexSummaryTotal" }
-        householdContribution: { $ref: "#/components/schemas/AmexSummaryHouseholdContribution" }
         planLink: { $ref: "#/components/schemas/AmexSummaryPlanLink" }
-        needsAttention: { $ref: "#/components/schemas/AmexSummaryNeedsAttention" }
-        reconciliation: { $ref: "#/components/schemas/AmexSummaryReconciliation" }
         limitations:
           type: array
           description: What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped.
@@ -11148,34 +8929,11 @@ components:
 
     AmexSummaryPurchases:
       type: object
-      required: [amount, count, reimbursable]
+      required: [amount, count]
       properties:
         amount: { type: string }
         count: { type: integer }
-        reimbursable: { $ref: "#/components/schemas/AmexSummaryTotal" }
 
-    AmexSummaryHouseholdContribution:
-      type: object
-      description: >-
-        What the card(s) added to the HOUSEHOLD's allowances over the period —
-        the household's plan, never this card's budget. Refunds net per
-        account, never below zero. (hh-split) Each plan figure is the cautious
-        total, split by the F2 evidence rule exactly as GET
-        /money/period-breakdown splits `actual` (`evidenceSplitCents`, the
-        same money context and the same forecast suggestions): known +
-        unresolved = the plan figure, to the cent. For one card and a week,
-        weeklyPlan / weeklyKnown / weeklyUnresolved = that breakdown's
-        actual / known / unresolved.amount with `account=` the card.
-      required: [weeklyPlan, weeklyKnown, weeklyUnresolved, monthlyPlan, monthlyKnown, monthlyUnresolved, unfiled, link]
-      properties:
-        weeklyPlan: { type: string, description: "Weekly-flagged + unfiled spending (the weekly cap's pool): the cautious total" }
-        weeklyKnown: { type: string, description: "(hh-split) weeklyPlan without its unresolved rows — Counts toward plan" }
-        weeklyUnresolved: { type: string, description: "(hh-split) weeklyPlan − weeklyKnown — Unconfirmed; \"0.00\" when none" }
-        monthlyPlan: { type: string, description: Monthly-flagged spending }
-        monthlyKnown: { type: string, description: "(hh-split) monthlyPlan without its unresolved rows — Counts toward plan" }
-        monthlyUnresolved: { type: string, description: "(hh-split) monthlyPlan − monthlyKnown — Unconfirmed; \"0.00\" when none" }
-        unfiled: { type: string, description: The part of weeklyPlan not filed to an allowance yet }
-        link: { type: string, description: "Where the household week is reviewed: always /spending/week" }
 
     AmexSummaryPlanLink:
       type: object
@@ -11205,25 +8963,7 @@ components:
         avalancheRank: { type: ["integer", "null"] }
         status: { type: ["string", "null"] }
 
-    AmexSummaryNeedsAttention:
-      type: object
-      required: [unplanned, unfiled, uncategorized, truncated]
-      properties:
-        unplanned: { $ref: "#/components/schemas/AmexSummaryAttentionGroup" }
-        unfiled: { $ref: "#/components/schemas/AmexSummaryAttentionGroup" }
-        uncategorized: { $ref: "#/components/schemas/AmexSummaryAttentionGroup" }
-        truncated: { type: boolean, description: Some group lists fewer rows than it counts }
 
-    AmexSummaryAttentionGroup:
-      type: object
-      required: [amount, count, rows, truncated]
-      properties:
-        amount: { type: string, description: "Σ the group's purchases (every row, not only those listed)" }
-        count: { type: integer }
-        rows:
-          type: array
-          items: { $ref: "#/components/schemas/AmexSummaryRow" }
-        truncated: { type: boolean }
 
     AmexSummaryRow:
       type: object
@@ -11253,90 +8993,9 @@ components:
         name: { type: string }
         mask: { type: ["string", "null"] }
 
-    AmexSummaryReconciliation:
-      type: object
-      description: >-
-        (Task 5) The period's purchases — exactly the rows `purchases` counts —
-        each in ONE group, by the placement the household window already gave
-        it (`classifyMovement`, the read householdContribution sums) and, inside
-        the weekly plan and the monthly allowance, the F2 evidence class (the
-        known / unresolved test `evidenceSplitCents` uses). No rule of its own.
-        Σ groups = purchases (`ties`). Refunds are beside the groups, never in
-        them (`net` = purchases − refunds). A plan group equals its
-        householdContribution figure while that plan holds only these
-        purchases: householdContribution also nets the card's refunds into the
-        plan they belong to and reads rows the payoff leaves out ("not mine").
-      required: [purchases, refunds, net, unresolved, ties, groups]
-      properties:
-        purchases:
-          $ref: "#/components/schemas/AmexSummaryTotal"
-          description: The top-level purchases (the same rows)
-        refunds:
-          $ref: "#/components/schemas/AmexSummaryTotal"
-          description: The top-level refunds — credits, in no group
-        net: { type: string, description: "purchases − refunds; negative when the refunds are larger" }
-        unresolved:
-          $ref: "#/components/schemas/AmexSummaryTotal"
-          description: weekly_unresolved + monthly_unresolved — awaiting a decision
-        ties: { type: boolean, description: "Σ the groups' amounts and counts = purchases, to the cent" }
-        groups:
-          type: array
-          description: >-
-            Always all nine, in this order: weekly_known, weekly_unresolved,
-            monthly_known, monthly_unresolved, bills, unplanned, reimbursable,
-            not_counted (a transfer, an excluded category, any placement outside
-            the plans), no_bucket (a purchase the window did not place).
-          items: { $ref: "#/components/schemas/AmexSummaryReconciliationGroup" }
 
-    AmexSummaryReconciliationGroup:
-      type: object
-      required: [key, label, amount, count, rows, truncated]
-      properties:
-        key:
-          type: string
-          enum: [weekly_known, weekly_unresolved, monthly_known, monthly_unresolved, bills, unplanned, reimbursable, not_counted, no_bucket]
-        label: { type: string, description: "The group's words (\"This week's plan\", \"Monthly allowance\", …)" }
-        amount: { type: string, description: "Σ the group's purchases (every row, not only those listed); \"0.00\" when none" }
-        count: { type: integer }
-        rows:
-          type: array
-          description: At most rowsPerGroup, largest first
-          items: { $ref: "#/components/schemas/AmexSummaryReconciliationRow" }
-        truncated: { type: boolean }
 
-    AmexSummaryReconciliationRow:
-      type: object
-      required: [id, date, displayName, amount, pending, card, notes]
-      properties:
-        id: { type: string }
-        date: { type: string }
-        displayName: { type: string, description: The household's merchant alias, else the cleaned bank description }
-        amount: { type: string, description: The purchase, positive dollars }
-        pending: { type: boolean }
-        card: { $ref: "#/components/schemas/AmexSummaryRowCard" }
-        notes:
-          type: array
-          description: "What is true of the row beside its group: not filed to an allowance yet, no category, pending"
-          items:
-            type: string
-            enum: [not_filed, no_category, pending]
 
-    DashboardBudget:
-      type: object
-      required: [id, bucket, periodKey, amount, isDefault]
-      properties:
-        id: { type: string }
-        bucket: { type: string }
-        periodKey: { type: string }
-        amount: { type: string }
-        isDefault: { type: boolean }
-    DashboardBudgetInput:
-      type: object
-      required: [bucket, periodKey, amount]
-      properties:
-        bucket: { type: string }
-        periodKey: { type: string }
-        amount: { type: string }
 
     WeeklySettlement:
       type: object
@@ -12436,16 +10095,13 @@ components:
     CorrectionRowState:
       type: object
       description: (Q2) The columns a fix writes on a row
-      required: [categoryId, categoryLockedByUser, categoryProvisional, isTransfer, isTransferUserOverridden, weeklyAllowance, monthlyAllowance, unplannedAllowance]
+      required: [categoryId, categoryLockedByUser, categoryProvisional, isTransfer, isTransferUserOverridden]
       properties:
         categoryId: { type: ["string", "null"] }
         categoryLockedByUser: { type: boolean }
         categoryProvisional: { type: boolean }
         isTransfer: { type: boolean }
         isTransferUserOverridden: { type: boolean }
-        weeklyAllowance: { type: boolean }
-        monthlyAllowance: { type: boolean }
-        unplannedAllowance: { type: boolean }
 
     CorrectionRow:
       type: object
@@ -13052,242 +10708,6 @@ components:
           items: { $ref: "#/components/schemas/TransactionSplit" }
 
     # ── (AI-2) ─────────────────────────────────────────────────────────────
-    AiConversation:
-      type: object
-      additionalProperties: false
-      required: [id, title, createdAt, lastMessageAt]
-      properties:
-        id: { type: string }
-        title: { type: string }
-        createdAt: { type: string, format: date-time }
-        lastMessageAt: { type: string, format: date-time }
-
-    AiConversationList:
-      type: object
-      additionalProperties: false
-      required: [conversations]
-      properties:
-        conversations:
-          type: array
-          items: { $ref: "#/components/schemas/AiConversation" }
-
-    AiMessage:
-      type: object
-      additionalProperties: false
-      required: [id, role, content, runId, createdAt]
-      properties:
-        id: { type: string }
-        role: { type: string, enum: [user, assistant, tool] }
-        content:
-          type: object
-          additionalProperties: true
-          description: "user / assistant: `{ text }` (assistant also `grounded`, `demo`, `tools`); tool: `{ name }` only."
-        runId: { type: ["string", "null"] }
-        createdAt: { type: string, format: date-time }
-
-    AiConversationDetail:
-      type: object
-      additionalProperties: false
-      required: [conversation, messages]
-      properties:
-        conversation: { $ref: "#/components/schemas/AiConversation" }
-        messages:
-          type: array
-          items: { $ref: "#/components/schemas/AiMessage" }
-
-    AiChatRequest:
-      type: object
-      additionalProperties: false
-      required: [conversationId, text]
-      properties:
-        conversationId: { type: string }
-        text: { type: string, minLength: 1, maxLength: 2000 }
-        userAskedToChange:
-          type: boolean
-          default: false
-          description: True only when the person's own action asked Ask to file the charge (a button), never inferred from text.
-
-    AiChatEvent:
-      type: object
-      additionalProperties: false
-      description: >-
-        One server-sent event. `token` carries `text`; `tool` carries `name`
-        and `status`; `done` carries `runId`, `messageId`, the final `text`
-        (it replaces the streamed tokens), `grounded` and `demo`; `error`
-        carries `code`, `message`, `retryable` (and `runId` once a run exists).
-      required: [type]
-      properties:
-        type: { type: string, enum: [token, tool, done, error] }
-        text: { type: string }
-        name: { type: string }
-        status: { type: string, enum: [running, done, error] }
-        runId: { type: string }
-        messageId: { type: string }
-        grounded: { type: boolean }
-        demo: { type: boolean }
-        code: { type: string }
-        message: { type: string }
-        retryable: { type: boolean }
-
-    AgentProposal:
-      type: object
-      additionalProperties: false
-      required: [id, kind, status, payload, rationale, runId, decidedBy, decidedAt, appliedActionId, expiresAt, createdAt]
-      properties:
-        id: { type: string }
-        kind: { type: string, enum: [set_category, weekly_limit, budget_line, extra_debt_payment, bill_amount] }
-        status: { type: string, enum: [proposed, approved, rejected, applied, expired] }
-        payload:
-          type: object
-          additionalProperties: true
-          description: "`target`, `before`, `after`, `label` (figures read by code), plus `txnId` / `categoryId` for a category proposal."
-        rationale: { type: string }
-        runId: { type: string }
-        decidedBy: { type: ["string", "null"] }
-        decidedAt: { type: ["string", "null"], format: date-time }
-        appliedActionId: { type: ["string", "null"] }
-        expiresAt: { type: string, format: date-time }
-        createdAt: { type: string, format: date-time }
-
-    AgentProposalList:
-      type: object
-      additionalProperties: false
-      required: [proposals]
-      properties:
-        proposals:
-          type: array
-          items: { $ref: "#/components/schemas/AgentProposal" }
-
-    MemoryItem:
-      type: object
-      additionalProperties: false
-      required: [id, scope, key, value, source, createdByKind, memberUserId, updatedAt]
-      properties:
-        id: { type: string }
-        scope: { type: string, enum: [categorization, spending, debt, general] }
-        key: { type: string }
-        value:
-          type: object
-          additionalProperties: true
-          description: "`{ text }`; an agent note also carries `kind` (preference | decision)."
-        source: { type: string, enum: [user_stated, inferred, agent_proposed] }
-        createdByKind: { type: string, enum: [user, agent] }
-        memberUserId: { type: ["string", "null"] }
-        updatedAt: { type: string, format: date-time }
-
-    MemoryList:
-      type: object
-      additionalProperties: false
-      required: [memories]
-      properties:
-        memories:
-          type: array
-          items: { $ref: "#/components/schemas/MemoryItem" }
-
-    PutMemoryBody:
-      type: object
-      additionalProperties: false
-      required: [value]
-      properties:
-        value: { type: string, minLength: 1, maxLength: 300 }
-        mine: { type: boolean, default: false, description: "Keep it for the signed-in member only." }
-
-    WishlistItem:
-      type: object
-      additionalProperties: false
-      required: [id, title, amount, url, categoryId, targetDate, requestedBy, requestedAt, waitingUntil, waitingDaysLeft, decision, decidedAt]
-      properties:
-        id: { type: string }
-        title: { type: string }
-        amount: { type: ["number", "null"] }
-        url: { type: ["string", "null"] }
-        categoryId: { type: ["string", "null"] }
-        targetDate: { type: ["string", "null"] }
-        requestedBy: { type: string }
-        requestedAt: { type: string, format: date-time }
-        waitingUntil: { type: string }
-        waitingDaysLeft: { type: integer, description: "0 once the waiting period is over." }
-        decision: { type: string, enum: [pending, approved, declined, bought] }
-        decidedAt: { type: ["string", "null"], format: date-time }
-
-    WishlistList:
-      type: object
-      additionalProperties: false
-      required: [items, waitDays]
-      properties:
-        waitDays: { type: integer }
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/WishlistItem" }
-
-    CreateWishlistItemBody:
-      type: object
-      additionalProperties: false
-      required: [title]
-      properties:
-        title: { type: string, minLength: 1, maxLength: 120 }
-        amount: { type: number, minimum: 0, maximum: 1000000 }
-        url: { type: string, maxLength: 500 }
-        categoryId: { type: string }
-        targetDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
-
-    UpdateWishlistItemBody:
-      type: object
-      additionalProperties: false
-      properties:
-        title: { type: string, minLength: 1, maxLength: 120 }
-        amount: { type: ["number", "null"], minimum: 0, maximum: 1000000 }
-        url: { type: ["string", "null"], maxLength: 500 }
-        targetDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
-        decision: { type: string, enum: [pending, approved, declined, bought] }
-
-    AiBudget:
-      type: object
-      additionalProperties: false
-      required: [monthlyCapUsd, hardCapUsd, dailyCaps, pausedUntil]
-      properties:
-        monthlyCapUsd: { type: number }
-        hardCapUsd: { type: number }
-        dailyCaps:
-          type: object
-          additionalProperties: { type: integer }
-        pausedUntil: { type: ["string", "null"], format: date-time }
-
-    UpdateAiBudgetBody:
-      type: object
-      additionalProperties: false
-      properties:
-        monthlyCapUsd: { type: number, minimum: 0, maximum: 1000 }
-        hardCapUsd: { type: number, minimum: 0, maximum: 1000 }
-        pausedUntil: { type: ["string", "null"], format: date-time }
-
-    AiUsageSummary:
-      type: object
-      additionalProperties: false
-      required: [month, byTask, budget, monthToDateUsd, recentRuns]
-      properties:
-        month: { type: string, description: "UTC month, YYYY-MM" }
-        monthToDateUsd: { type: number }
-        calls: { type: integer }
-        failures: { type: integer }
-        blocked: { type: integer }
-        cacheHitRatio: { type: ["number", "null"] }
-        byTask:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [task, costUsd, calls, failures]
-            properties:
-              task: { type: string }
-              costUsd: { type: number }
-              calls: { type: integer }
-              failures: { type: integer }
-        budget: { $ref: "#/components/schemas/AiBudget" }
-        recentRuns:
-          type: array
-          items: { $ref: "#/components/schemas/AgentRun" }
-
     Goal:
       type: object
       additionalProperties: false

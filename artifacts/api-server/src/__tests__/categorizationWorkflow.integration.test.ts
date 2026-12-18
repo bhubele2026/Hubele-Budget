@@ -12,9 +12,6 @@
 //      (a mapping rule) and hand the rest to the model job;
 //   2. the job asks the scripted model; its suggestions wait in
 //      GET /categorization/review (and /review/count);
-//   3. the morning recap, through POST /recap/preview, /recap/generate-now and
-//      the scheduled send, quotes the spine's figures and the review counts,
-//      and goes out through the console transport only (nothing sent);
 //   4. Accept files the row (period breakdown, Amex summary, review count
 //      move); Skip leaves the row exactly as it was and records the answer;
 //      Undo puts the row back exactly;
@@ -71,9 +68,7 @@ import { invalidateTaskConfigCache } from "../ai/config";
 import { _emittedForTests } from "../jobs/emit";
 import { QUEUES } from "../jobs/queues";
 import { categorizeSendOptions, runCategorizeJob, type CategorizeJobData } from "../jobs/handlers/categorize";
-import { sendScheduledRecap } from "../jobs/handlers/recapJobs";
 import { listReviewQueue } from "../lib/categorizer/review";
-import { registerCategorizationReviewCount } from "../recap/facts";
 import { getSmsConfig, getSmsProvider } from "../lib/sms";
 import { sentSms } from "../lib/sms/fake";
 import { pinEnv } from "./_helpers/aiEnv";
@@ -189,8 +184,6 @@ beforeAll(async () => {
   row.rule = await addCardRow(HH, OWNER, CARD, "SYNTH RULE 04", "-20.00");
   row.typed = await addCardRow(HH, OWNER, CARD, "SYNTH TYPED 05", "-11.00", { categoryId: cat.groceries! });
   row.provisional = await addCardRow(HH, OWNER, CARD, "SYNTH HOME 06", "-30.00");
-  // (index.ts) Production registers the categorizer's review count for the recap.
-  registerCategorizationReviewCount(async (householdId) => (await listReviewQueue(householdId, 1)).total);
   server = createServer(app);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const addr = server.address();
@@ -199,7 +192,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  registerCategorizationReviewCount(null);
   resetFake();
   await new Promise<void>((r) => server.close(() => r()));
   const { householdsTable } = await import("@workspace/db");
@@ -268,77 +260,6 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     // The run is on the trail: succeeded, its summary in words.
     const [run] = await db.select().from(agentRunsTable).where(and(eq(agentRunsTable.householdId, HH), eq(agentRunsTable.kind, "categorize")));
     expect(run).toMatchObject({ status: "succeeded", summary: "Filed 1 charge, 2 waiting for you." });
-  });
-
-  describe("3. the morning recap through the real routes, console transport only", () => {
-    it("its figures are the money position's, and its review count is the queue's", async () => {
-      const prev = await api("POST", "/recap/preview", {});
-      expect(prev.status).toBe(200);
-      const facts = prev.json.facts;
-      const spine = (await api("GET", "/spine")).json;
-      const pos = (await api("GET", "/money/position")).json;
-      const count = (await api("GET", "/categorization/review/count")).json.total;
-      expect(facts.position).toMatchObject({
-        safeToSpendNow: pos.safeToSpendNow === null ? null : Number(pos.safeToSpendNow),
-        availableUntilPayday: pos.availableUntilPayday === null ? null : Number(pos.availableUntilPayday),
-        paydayDate: pos.paydayDate,
-        horizonKind: pos.horizon.kind,
-        confidence: pos.confidence,
-        degraded: pos.degraded,
-      });
-      expect(facts.weekToDate.withinPlan).toBe(pos.withinPlan);
-      expect(facts.weekToDate.remainingWeek).toBe(pos.remainingWeek === null ? null : Number(pos.remainingWeek));
-      expect(facts.reviewCount).toBe(spine.reviewCount);
-      expect(facts.categorizationReviewCount).toBe(count);
-      expect(count).toBe(3);
-      // (BANK-AUTO) The spine's count already holds the queue.
-      expect(facts.needsLookCount).toBe(spine.reviewCount);
-      // The template (what is sent when the model is off) says the same count.
-      const n = facts.needsLookCount;
-      expect(prev.json.template.text).toContain(`${n} ${n === 1 ? "charge needs" : "charges need"} a look.`);
-      // The demo model draft is labelled as such (no model was called).
-      expect(prev.json.model).toMatchObject({ demo: true });
-      // The recap does not quote Checking today, the week's counted/unconfirmed split or the low point.
-      for (const k of ["bank", "knownWeek", "unresolvedWeek", "lowPoint", "lowPointDate"]) {
-        expect(JSON.stringify(facts)).not.toContain(`"${k}"`);
-      }
-    });
-
-    it("generate + the scheduled send go out through the console provider: previewed, nothing sent", async () => {
-      expect(getSmsProvider().name).toBe("console");
-      expect(getSmsConfig()).toEqual({ provider: "console", configured: false, mode: "preview" });
-      // A verified synthetic number (555-01xx is reserved for fiction); the preview above created the row.
-      const on = { enabled: true, phoneE164: "+15555550123", verifiedAt: new Date(), consentedAt: new Date(), timezone: "America/Chicago" };
-      await db
-        .insert(recapSettingsTable)
-        .values({ householdId: HH, userId: OWNER, ...on })
-        .onConflictDoUpdate({ target: [recapSettingsTable.householdId, recapSettingsTable.userId], set: on });
-      // The template, as the morning text is sent when the model is off.
-      process.env.AI_ENABLED = "false";
-      let gen;
-      try {
-        gen = await api("POST", "/recap/generate-now", {});
-      } finally {
-        process.env.AI_ENABLED = "true";
-      }
-      expect(gen.status).toBe(200);
-      expect(gen.json.recap).toMatchObject({ source: "template", status: "drafted", delivery: null });
-      const preview = (await api("POST", "/recap/preview", {})).json;
-      expect(gen.json.recap.text).toBe(preview.template.text);
-      const forDate = gen.json.recap.forDate as string;
-      const outcome = await sendScheduledRecap({ householdId: HH, userId: OWNER, forDate });
-      expect(outcome).toBe("sent");
-      const deliveries = await db.select().from(recapDeliveriesTable).where(eq(recapDeliveriesTable.userId, OWNER));
-      expect(deliveries).toHaveLength(1);
-      expect(deliveries[0]).toMatchObject({ provider: "console", kind: "scheduled", forDate });
-      expect(sentSms).toHaveLength(0);
-      const hist = (await api("GET", "/recap/history")).json;
-      expect(hist[0]).toMatchObject({ forDate, status: "previewed", delivery: { provider: "console", status: "previewed" } });
-      const settings = (await api("GET", "/recap/settings")).json;
-      expect(settings.delivery).toMatchObject({ mode: "preview", providerConfigured: false, lastDelivery: { provider: "console", status: "previewed" } });
-      await db.delete(recapDeliveriesTable).where(eq(recapDeliveriesTable.userId, OWNER));
-      await db.delete(recapsTable).where(eq(recapsTable.userId, OWNER));
-    });
   });
 
   let pre: Awaited<ReturnType<typeof views>>;

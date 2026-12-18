@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/next/PageHeader";
 import { ChevronLeft, ChevronRight, ChevronDown, Pencil, Split } from "lucide-react";
 import { PageGrid } from "@/components/next";
-import { AffordLauncher } from "@/components/afford/AffordLauncher";
 import { WaysBackLauncher } from "@/components/ways-back/WaysBackLauncher";
 import { useSpine } from "@/hooks/useSpine";
 import { carryOverLine } from "@/lib/waysBack";
@@ -1035,7 +1034,7 @@ export default function AllowancesPage() {
 
   return (
     <PageGrid>
-      <PageHeader className="span-12" title="Allowances" actions={<AffordLauncher />} />
+      <PageHeader className="span-12" title="Allowances" />
       <div className="span-12 flex flex-wrap items-center justify-between gap-3 empty:hidden">
         {/* Streak state, in words. The chip is the whole message — the prose
             banners it replaces said this same fact in a paragraph. */}

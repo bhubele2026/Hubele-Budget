@@ -72,8 +72,6 @@ import { _flushPlaidSyncSchedulerForTests, _resetPlaidSyncSchedulerForTests } fr
 import { _emittedForTests } from "../jobs/emit";
 import { handleTxnArrived } from "../jobs/handlers/txnArrived";
 import { computeBankFreshness } from "../lib/bankFreshness";
-import { recapFacts } from "../recap/facts";
-import { renderRecapTemplate } from "../recap/template";
 
 process.env.PLAID_WEBHOOK_VERIFICATION_DISABLED = "true";
 process.env.PLAID_SYNC_DEBOUNCE_MS = "60000";
@@ -272,9 +270,9 @@ describe("GET /plaid/items — autoUpdates", () => {
   });
 });
 
-describe("a bank quiet for 3 days is stale, never 'nothing spent'", () => {
-  it("the recap says the bank data is old and does not claim nothing was spent", async () => {
-    const user = `v3-recap-${process.pid}-${randomUUID().slice(0, 8)}`;
+describe("a bank quiet for 3 days is stale", () => {
+  it("the freshness reading says the bank data is old", async () => {
+    const user = `v3-stale-${process.pid}-${randomUUID().slice(0, 8)}`;
     extraUsers.push(user);
     const { householdId } = await createTestHousehold(user);
     const real = new Date();
@@ -291,10 +289,5 @@ describe("a bank quiet for 3 days is stale, never 'nothing spent'", () => {
     });
     const fr = await computeBankFreshness(householdId, user, real);
     expect(fr).toMatchObject({ stale: true, staleReason: "old" });
-    const facts = await recapFacts(householdId, user, user, real.toISOString().slice(0, 10));
-    expect(facts.freshness.stale).toBe(true);
-    const text = renderRecapTemplate(facts);
-    expect(text).toMatch(/Bank data last updated \d+ days? ago/);
-    expect(text).not.toMatch(/nothing spent/i);
   });
 });

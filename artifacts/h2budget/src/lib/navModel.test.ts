@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { BAR_SECTIONS, MORE_ITEMS, SECTIONS, SUNSET_ROUTES, isAtOrUnder, litTabOf, moreItemOf, sectionFor } from "./navModel";
+import { BAR_SECTIONS, MORE_ITEMS, SECTIONS, isAtOrUnder, litTabOf, moreItemOf, sectionFor } from "./navModel";
 
 describe("navModel (Stage 1): six buttons, eight tabs, Rules and Settings", () => {
   it("the bar is exactly Overview · Banking · Cards · Budget · Debt · Forecast, in that order", () => {
@@ -39,15 +39,6 @@ describe("navModel (Stage 1): six buttons, eight tabs, Rules and Settings", () =
     expect(labels.some((l) => /^home$/i.test(l) || /^dashboard$/i.test(l))).toBe(false);
   });
 
-  it("sunset pages are in no menu, but their routes stay owned (the shell draws around them)", () => {
-    const listed = SECTIONS.flatMap((s) => s.tabs.map((t) => t.href));
-    for (const r of SUNSET_ROUTES) {
-      expect(listed).not.toContain(r.path);
-      expect(sectionFor(r.path)?.id).toBe("more");
-      expect(litTabOf(sectionFor(r.path), r.path)).toBeNull();
-    }
-  });
-
   it.each([
     ["/home", "overview"],
     ["/banking", "banking"],
@@ -65,24 +56,16 @@ describe("navModel (Stage 1): six buttons, eight tabs, Rules and Settings", () =
     ["/next/accounts/x", "banking"],
     ["/spending/week", "budget"],
     ["/allowances", "budget"],
-    ["/wishlist", "budget"],
-    ["/reports/spending", "budget"],
     ["/avalanche", "debt"],
     ["/debts", "debt"],
-    ["/reports/debt", "debt"],
     ["/forecast/overview", "forecast"],
     ["/next/forecast", "forecast"],
     ["/bills/all", "forecast"],
-    ["/ask", "more"],
-    ["/review/suggestions", "more"],
   ])("%s belongs to %s", (path, id) => {
     expect(sectionFor(path)?.id).toBe(id);
   });
 
-  it("the longest owned path wins: /reports/debt is Debt's, /reports/spending Budget's", () => {
-    expect(sectionFor("/reports/debt")?.id).toBe("debt");
-    expect(sectionFor("/reports/spending")?.id).toBe("budget");
-    expect(sectionFor("/review/suggestions")?.id).toBe("more");
+  it("the longest owned path wins: /review is Banking's", () => {
     expect(sectionFor("/review")?.id).toBe("banking");
   });
 

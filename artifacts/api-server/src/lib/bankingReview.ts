@@ -52,7 +52,7 @@ import {
 import { computeCashSignalDetailed, type DetailedCashSignal } from "./cashSignal";
 import { patchRows, tier2PairedAfter, type CorrectionOverlay } from "./correctionOverlay";
 import { bankFetchedAt, computeBankFreshness } from "./bankFreshness";
-import { buildMoneyPosition, POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
+import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { computeReviewCount } from "./reviewCount";
 import { computePlannedMonth } from "./plannedMonth";
 import { loadMoneyContext } from "./moneyContext";
@@ -95,9 +95,6 @@ import type { LedgerPlanFate, LedgerPlanOccurrence } from "./forecastLedger";
  *                  the bank's figure (and field) beside H2's, the direction —
  *                  recomputed from the stored previous anchor in one query,
  *                  never a Plaid call. Kept apart from reviewInbox and freshness.
- *   household      secondary: the money position's week, all accounts —
- *                  (Q1) the cautious total (`spentWeek`) beside "Counts toward
- *                  plan" (`knownWeek`) and "Unconfirmed" (`unresolvedWeek`).
  *
  * ⚠️ The plan comparison runs on the forecast's account only, over rows dated
  * from the ledger's matching window (today − 59) through today. Older rows,
@@ -114,7 +111,6 @@ export const BADGE_SCOPE = "this calendar month, forecast account";
  * flagged for the forecast, that no answer decides. Not the badge's scope.
  */
 export const INBOX_SCOPE = "this account · this period";
-export const HOUSEHOLD_SCOPE = "all accounts · this week";
 
 const bad = (code: string, message: string) => new LedgerRequestError(400, code, message);
 
@@ -454,7 +450,7 @@ export async function buildBankingReview(
   debtLinkedRead.catch(() => {});
 
   const t = transactionsTable;
-  const [cash, register, freshness, badgeCount, settingsRows, position, rowsAsStored] = await Promise.all([
+  const [cash, register, freshness, badgeCount, settingsRows, rowsAsStored] = await Promise.all([
     cashPromise,
     loadRegister(scope),
     freshnessPromise,
@@ -463,7 +459,6 @@ export async function buildBankingReview(
       .select({ tie: forecastSettingsTable.lastBankReconciliation, anchorAt: forecastSettingsTable.bankSnapshotAt })
       .from(forecastSettingsTable)
       .where(eq(forecastSettingsTable.userId, ownerUserId)),
-    buildMoneyPosition(householdId, ownerUserId, { cash: cashPromise, freshness: freshnessPromise, ...(overlay ? { overlay } : {}) }),
     db
       .select({
         id: t.id,
@@ -877,22 +872,6 @@ export async function buildBankingReview(
       ? { status: tie!.status, checkedAt: tie!.checkedAt, unexplained: tie!.unexplained }
       : { status: "not_checked" as const, checkedAt: null, unexplained: null },
     balanceCheck: presentBalanceCheck(balanceCheck),
-    household: {
-      scope: HOUSEHOLD_SCOPE,
-      weekStart: position.weekStart,
-      weekEnd: position.weekEnd,
-      // The cautious total (unconfirmed included) — kept, unchanged.
-      spentWeek: position.spentWeekDiscretionary,
-      weekPlan: position.weekCap,
-      remainingWeek: position.remainingWeek,
-      // ⭐ (Q1) The week contract, from the same position (avalanche-core
-      // `glossary.ts`): "Counts toward plan" = knownWeek, "Unconfirmed" =
-      // unresolvedWeek. knownWeek + unresolvedWeek = spentWeek.
-      knownWeek: position.knownWeek,
-      unresolvedWeek: position.unresolvedWeek,
-      provisional: position.provisional,
-      remainingWeekKnown: position.remainingWeekKnown,
-    },
     page: q.bucket
       ? { bucket: q.bucket, kind: q.kind ?? null, rows: pageRows.map(rowOut), nextCursor, limit: q.limit }
       : null,

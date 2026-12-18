@@ -19,8 +19,8 @@ const OLD: Array<[string, string]> = [
   ["/plan/bills", "/bills"],
   ["/plan/debt", "/debt"],
   ["/plan/categories", "/budget"],
-  ["/plan/wishlist", "/wishlist"],
-  ["/plan/proposals", "/review/suggestions"],
+  ["/plan/wishlist", "/budget"],
+  ["/plan/proposals", "/home"],
   ["/ask/memory", "/settings?tab=memory"],
   ["/household", "/settings?tab=household"],
   ["/household/members", "/settings?tab=household"],
@@ -134,18 +134,26 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(OLD_ROUTES.map((r) => r.from).sort()).toEqual(PROMPT_TABLE.map((r) => r[0]).sort());
   });
 
-  it("the redirects that are on: /avalanche (1), Banking's three (3), Budget's four (5), /debts (6), Forecast and Bills three (7); every other waits for its stage", () => {
-    const live = OLD_ROUTES.filter((r) => r.live).map((r) => r.from);
-    for (const from of ["/avalanche", "/next/accounts", "/review", "/review/categories", "/spending", "/spending/week", "/spending/month", "/allowances", "/debts", "/forecast/overview", "/next/forecast", "/bills/all"]) {
-      expect(live).toContain(from);
-    }
-    // The Stage 12 rows (wish list, reports) wait for the sunset: their pages still hold content nothing else shows.
+  it("every row is on: Stage 12 turned the sunset rows (reports, wish list, Ask, Suggestions) on, so no old URL renders a page of its own", () => {
+    expect(OLD_ROUTES.every((r) => r.live)).toBe(true);
+    expect(waitingOldRoutes()).toEqual([]);
+    expect(OLD_ROUTES.every((r) => r.stage <= 12)).toBe(true);
+  });
+
+  it("Stage 12: the sunset URLs land on the page that is left, search string kept", () => {
     for (const from of ["/wishlist", "/reports", "/reports/spending", "/reports/cashflow", "/reports/budget", "/reports/behavior"]) {
-      expect(live).not.toContain(from);
+      expect(oldRouteTarget(from), from).toBe("/budget");
+      expect(oldRouteTarget(from, "?x=1"), from).toBe("/budget?x=1");
     }
-    expect(waitingOldRoutes().every((r) => r.stage > 1)).toBe(true);
-    // A live row's stage is at or before the stage the app is at (7).
-    expect(OLD_ROUTES.filter((r) => r.live).every((r) => r.stage <= 7)).toBe(true);
+    expect(oldRouteTarget("/reports/debt")).toBe("/debt");
+    expect(oldRouteTarget("/reports/debt", "?range=90")).toBe("/debt?range=90");
+    expect(oldRouteTarget("/ask")).toBe("/home");
+    expect(oldRouteTarget("/ask", "?q=a")).toBe("/home?q=a");
+    expect(oldRouteTarget("/review/suggestions")).toBe("/home");
+    // A child path of a retired section lands too; the longest row still wins (/reports/debt is Debt's).
+    expect(oldRouteTarget("/reports/anything/else")).toBe("/budget");
+    expect(oldRouteTarget("/wishlist/abc")).toBe("/budget");
+    expect(oldRouteTarget("/reports/debt/")).toBe("/debt");
   });
 
   it("Stage 5's rows land on /budget, keeping the search string", () => {
@@ -165,8 +173,8 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     expect(oldRouteTarget("/bills")).toBeNull();
   });
 
-  it("a waiting route is NOT redirected: its own page keeps rendering inside the new shell", () => {
-    for (const r of waitingOldRoutes()) expect(oldRouteTarget(r.from)).toBeNull();
+  it("a route that is not in the table is never redirected", () => {
+    for (const p of ["/budget", "/forecast", "/bills", "/mapping-rules", "/settings", "/amex"]) expect(oldRouteTarget(p)).toBeNull();
   });
 
   it("a live route lands on its target, keeping the search string, ignoring a trailing slash", () => {
@@ -203,7 +211,7 @@ describe("OLD_ROUTES — every row of the rebuild's Old routes table is register
     const declared = new Set(Array.from(source.matchAll(/path="([^"]+)"/g), (m) => m[1]!));
     for (const r of OLD_ROUTES) {
       expect(declared.has(r.to), `${r.from} → ${r.to}: target is declared`).toBe(true);
-      expect(declared.has(r.from), `${r.from} still has its own route`).toBe(true);
+      expect(declared.has(r.from) || r.live, `${r.from} is served by its own route or its live redirect`).toBe(true);
     }
   });
 

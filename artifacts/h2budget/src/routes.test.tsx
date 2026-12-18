@@ -80,13 +80,6 @@ vi.mock("./lib/routePrefetch", () => {
   return {
     importCommandCenter: page("command-center"),
     importForecast: page("forecast"),
-    importReports: page("reports"),
-    importReportsDebt: page("reports-debt"),
-    importReportsCashFlow: page("reports-cashflow"),
-    importReportsSpending: page("reports-spending"),
-    importReportsBudget: page("reports-budget"),
-    importReportsBehavior: page("reports-behavior"),
-    importDebts: page("debts"),
     importAvalanche: page("avalanche"),
     importAmex: page("amex"),
     importReviewCategories: page("review-categories"),
@@ -96,12 +89,8 @@ vi.mock("./lib/routePrefetch", () => {
     importBudget: page("budget"),
     importAllowances: page("allowances"),
     importSpendingPeriod: page("spending-period"),
-    importWishlist: page("wishlist"),
     importMappingRules: page("mapping-rules"),
     importSettings: page("settings"),
-    importAsk: page("ask"),
-    importSuggestions: page("review-suggestions"),
-    importNextAccounts: page("next-accounts"),
     prefetchRoute: () => {},
     whenRouteChunkLoaded: () => null,
   };
@@ -109,9 +98,6 @@ vi.mock("./lib/routePrefetch", () => {
 // (C11) The landing IS the dashboard page, statically imported by App.tsx.
 vi.mock("./pages/next/Dashboard", () => ({
   default: () => <div data-testid="page-next-dashboard" />,
-}));
-vi.mock("./pages/next/dashboard/DashboardSkeleton", () => ({
-  DashboardSkeleton: () => null,
 }));
 vi.mock("./pages/auth", () => ({
   SignInPage: () => <div data-testid="page-sign-in" />,
@@ -184,7 +170,7 @@ const OLD_ROUTES: Row[] = [
   { from: "/sign-up", lands: "/sign-up", page: "sign-up", lit: "no header", tab: null },
   { from: "/banking", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/dashboard", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
-  // Old pages keep their old content, inside the new shell, until the stage that folds them (their redirects are OFF; Stage 7's Forecast and Bills pages are on).
+  // Every old page lands on the page that now holds what it showed (Stage 12 turned the last redirects on).
   // Stage 5: /spending, /spending/week, /spending/month and /allowances are folded into Budget and land on /budget.
   { from: "/forecast/overview", lands: "/forecast", page: "forecast:overall", lit: "Forecast", tab: "/forecast" },
   { from: "/forecast", lands: "/forecast", page: "forecast:overall", lit: "Forecast", tab: "/forecast" },
@@ -194,11 +180,11 @@ const OLD_ROUTES: Row[] = [
   { from: "/spending/week", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/spending/month", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/spending", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
-  { from: "/reports/spending", lands: "/reports/spending", page: "reports-spending", lit: "Budget", tab: "/budget" },
+  { from: "/reports/spending", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/budget", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/allowances", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
-  { from: "/wishlist", lands: "/wishlist", page: "wishlist", lit: "Budget", tab: "/budget" },
-  { from: "/reports", lands: "/reports", page: "reports", lit: "Budget", tab: "/budget" },
+  { from: "/wishlist", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
+  { from: "/reports", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/review", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/review/categories", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
@@ -207,15 +193,15 @@ const OLD_ROUTES: Row[] = [
   { from: "/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
   { from: "/avalanche", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
   { from: "/debts", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
-  { from: "/reports/debt", lands: "/reports/debt", page: "reports-debt", lit: "Debt", tab: "/debt" },
-  { from: "/reports/cashflow", lands: "/reports/cashflow", page: "reports-cashflow", lit: "Budget", tab: "/budget" },
-  { from: "/reports/budget", lands: "/reports/budget", page: "reports-budget", lit: "Budget", tab: "/budget" },
-  { from: "/reports/behavior", lands: "/reports/behavior", page: "reports-behavior", lit: "Budget", tab: "/budget" },
+  { from: "/reports/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
+  { from: "/reports/cashflow", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
+  { from: "/reports/budget", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
+  { from: "/reports/behavior", lands: "/budget", page: "budget", lit: "Budget", tab: "/budget" },
   { from: "/mapping-rules", lands: "/mapping-rules", page: "mapping-rules", lit: "More", tab: "/mapping-rules" },
   { from: "/settings", lands: "/settings", page: "settings", lit: "More", tab: "/settings" },
-  // Sunset pages: out of every menu, route still works until Stage 12.
-  { from: "/ask", lands: "/ask", page: "ask", lit: "More", tab: null },
-  { from: "/review/suggestions", lands: "/review/suggestions", page: "review-suggestions", lit: "More", tab: null },
+  // Sunset pages (Stage 12): the old link lands on the nearest page that is left, inside the shell.
+  { from: "/ask", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
+  { from: "/review/suggestions", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
   { from: "/next/dashboard", lands: "/home", page: "next-dashboard", lit: "Overview", tab: "/home" },
   { from: "/next/forecast", lands: "/forecast", page: "forecast:overall", lit: "Forecast", tab: "/forecast" },
   { from: "/next/accounts", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
@@ -275,6 +261,20 @@ describe("every old route still works, and lands where it should", () => {
     open("/avalanche?focus=d1");
     expect(await screen.findByTestId("page-avalanche")).toBeTruthy();
     expect(window.location.pathname + window.location.search).toBe("/debt?focus=d1");
+  });
+
+  it("a sunset URL lands with its query string kept, and a child path of a sunset route still lands", async () => {
+    open("/reports/spending?from=2026-01-01");
+    expect(await screen.findByTestId("page-budget")).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/budget?from=2026-01-01");
+    cleanup();
+    open("/reports/whatever/else");
+    expect(await screen.findByTestId("page-budget")).toBeTruthy();
+    expect(window.location.pathname).toBe("/budget");
+    cleanup();
+    open("/ask?q=anything");
+    expect(await screen.findByTestId("page-next-dashboard")).toBeTruthy();
+    expect(window.location.pathname + window.location.search).toBe("/home?q=anything");
   });
 
   it("control: a path that was never a route falls through to NotFound", async () => {

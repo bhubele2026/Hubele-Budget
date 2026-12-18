@@ -24,13 +24,6 @@ import { chartsLoaded } from "./speculative";
 // is already the entry.
 export const importCommandCenter = () => import("../pages/command-center");
 export const importForecast = () => import("../pages/forecast");
-export const importReports = () => import("../pages/reports");
-export const importReportsDebt = () => import("../pages/reports/DebtPage");
-export const importReportsCashFlow = () => import("../pages/reports/CashFlowPage");
-export const importReportsSpending = () => import("../pages/reports/SpendingPage");
-export const importReportsBudget = () => import("../pages/reports/BudgetPage");
-export const importReportsBehavior = () => import("../pages/reports/BehaviorPage");
-export const importDebts = () => import("../pages/debts");
 export const importAvalanche = () => import("../pages/avalanche");
 export const importReviewCategories = () => import("../pages/review-categories");
 export const importAmex = () => import("../pages/amexCards");
@@ -43,13 +36,7 @@ export const importAllowances = () => import("../pages/allowances");
 // (W1) This week / This month — Allowances' page in a titled frame for now.
 export const importSpendingPeriod = () => import("../pages/spending-period");
 export const importMappingRules = () => import("../pages/mapping-rules");
-export const importWishlist = () => import("../pages/wishlist");
 export const importSettings = () => import("../pages/settings");
-// (F8) Ask, outside the five areas, and Review › Suggestions (its proposals).
-export const importAsk = () => import("../pages/ask/Ask");
-export const importSuggestions = () => import("../pages/ask/Suggestions");
-// The /next preview pages (lazy; outside the ribbon until the owner approves).
-export const importNextAccounts = () => import("../pages/next/Accounts");
 
 // ── href → importer map (keyed exactly as the nav links / routes) ────────────
 // A route may map to a shared page component (e.g. /forecast + /review both
@@ -62,7 +49,6 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   // (Stage 3) /review and /review/categories redirect to Reconcile: warm that page.
   "/review": importCommandCenter,
   "/review/categories": importCommandCenter,
-  "/review/suggestions": importSuggestions,
   "/debt": importAvalanche,
   "/avalanche": importAvalanche,
   "/amex": importAmex,
@@ -71,20 +57,8 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/allowances": importAllowances,
   "/spending/week": importSpendingPeriod,
   "/spending/month": importSpendingPeriod,
-  "/wishlist": importWishlist,
-  // Stage 6: /debts lands on /debt, so hovering it warms the one Debt page.
-  "/debts": importAvalanche,
-  "/reports": importReports,
-  "/reports/debt": importReportsDebt,
-  "/reports/cashflow": importReportsCashFlow,
-  "/reports/spending": importReportsSpending,
-  "/reports/budget": importReportsBudget,
-  "/reports/behavior": importReportsBehavior,
   "/settings": importSettings,
-  "/ask": importAsk,
   "/mapping-rules": importMappingRules,
-  // (Stage 3) /next/accounts redirects to the Register.
-  "/next/accounts": importRegister,
 };
 
 // ── Which routes' chunks STATICALLY pull the chart library (vendor-charts) ───
@@ -95,12 +69,6 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
 export const CHART_ROUTES: ReadonlySet<string> = new Set([
   "/forecast",
   "/amex",
-  "/reports",
-  "/reports/debt",
-  "/reports/cashflow",
-  "/reports/spending",
-  "/reports/budget",
-  "/reports/behavior",
 ]);
 
 /** True when warming `href` would fetch the chart library. */

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import AttentionPanel from "@/pages/next/dashboard/AttentionPanel";
 import { HandledByH2 } from "./HandledByH2";
 
 /**
@@ -155,50 +154,3 @@ const dashSources: Handler[] = [
   on("GET", "/api/categories", []),
   on("GET", "/api/transactions", []),
 ];
-
-describe("Needs attention — the dashboard's findings panel", () => {
-  it("asks for the 10 open findings; Resolve and Dismiss post to their own endpoints and refetch", async () => {
-    const api = apiWith(
-      [],
-      [finding("f1", "duplicate_charge"), finding("f2", "shortfall_before_income", { severity: "high", confidence: "confirmed", payload: { shortfall: 212 } })],
-      [on("POST", /agent\/findings\/f1\/dismiss$/, finding("f1", "duplicate_charge")), on("POST", /agent\/findings\/f2\/resolve$/, finding("f2", "shortfall_before_income")), ...dashSources],
-    );
-    mount(<AttentionPanel />);
-    const found = await screen.findAllByTestId("finding");
-    const q = api.find("GET", /agent\/findings$/)[0]!.query;
-    expect([q.get("status"), q.get("limit")]).toEqual(["open", "10"]);
-    expect(found).toHaveLength(2);
-    expect(within(found[1]!).getByTestId("finding-severity").textContent).toBe("Important");
-    expect(within(found[1]!).getByRole("link", { name: "See forecast" }).getAttribute("href")).toBe("/forecast");
-    expect(within(found[0]!).getByRole("link", { name: "See charges" }).getAttribute("href")).toBe("/transactions");
-    fireEvent.click(within(found[0]!).getByTestId("finding-dismiss"));
-    await waitFor(() => expect(api.find("POST", /findings\/f1\/dismiss$/)).toHaveLength(1));
-    fireEvent.click(within(screen.getAllByTestId("finding")[1]!).getByTestId("finding-resolve"));
-    await waitFor(() => expect(api.find("POST", /findings\/f2\/resolve$/)).toHaveLength(1));
-    await waitFor(() => expect(api.find("GET", /agent\/findings$/).length).toBeGreaterThan(1));
-  });
-
-  it("Why? shows the finding's figures", async () => {
-    apiWith([], [finding("f2", "shortfall_before_income", { payload: { shortfall: 212 } })], dashSources);
-    mount(<AttentionPanel />);
-    fireEvent.click(await screen.findByRole("button", { name: "Why?" }));
-    expect((await screen.findByTestId("why-figures")).textContent).toContain("Shortfall$212");
-  });
-
-  it("a refused dismiss says so and keeps the finding", async () => {
-    apiWith([], [finding("f1", "bank_stale")], [on("POST", /dismiss$/, { error: "no" }, 500), ...dashSources]);
-    mount(<AttentionPanel />);
-    fireEvent.click(await screen.findByTestId("finding-dismiss"));
-    expect(await screen.findByText("Couldn't dismiss that. It's still here.")).toBeTruthy();
-    expect(screen.getAllByTestId("finding")).toHaveLength(1);
-  });
-
-  it("nothing open, or no answer yet, draws no findings block (a finding that is not there is not a zero)", async () => {
-    const api = apiWith([], [], dashSources);
-    mount(<AttentionPanel />);
-    await waitFor(() => expect(api.find("GET", /agent\/findings$/)).toHaveLength(1));
-    expect(await screen.findByTestId("dash-attention")).toBeTruthy();
-    expect(screen.queryByTestId("dash-findings")).toBeNull();
-    expect(screen.queryByTestId("finding")).toBeNull();
-  });
-});

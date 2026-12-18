@@ -188,21 +188,11 @@ const ROUTES: Array<[string, string | null, string[], string | null]> = [
   ["/spending/week", "Budget", [ONE.Budget!], "/budget"],
   ["/spending/month", "Budget", [ONE.Budget!], "/budget"],
   ["/allowances", "Budget", [ONE.Budget!], "/budget"],
-  ["/wishlist", "Budget", [ONE.Budget!], "/budget"],
-  ["/reports", "Budget", [ONE.Budget!], "/budget"],
-  ["/reports/spending", "Budget", [ONE.Budget!], "/budget"],
-  ["/reports/cashflow", "Budget", [ONE.Budget!], "/budget"],
-  ["/reports/budget", "Budget", [ONE.Budget!], "/budget"],
-  ["/reports/behavior", "Budget", [ONE.Budget!], "/budget"],
   ["/avalanche", "Debt", [ONE.Debt!], "/debt"],
   ["/debts", "Debt", [ONE.Debt!], "/debt"],
-  ["/reports/debt", "Debt", [ONE.Debt!], "/debt"],
   ["/forecast/overview", "Forecast", ["Forecast /forecast", "Bills /bills"], "/forecast"],
   ["/next/forecast", "Forecast", ["Forecast /forecast", "Bills /bills"], "/forecast"],
   ["/bills/all", "Forecast", ["Forecast /forecast", "Bills /bills"], "/bills"],
-  // Sunset pages are in no menu: no button lit, the row has no tab lit.
-  ["/ask", null, [], null],
-  ["/review/suggestions", null, [], null],
 ];
 
 describe("six buttons on every route, one lit", () => {

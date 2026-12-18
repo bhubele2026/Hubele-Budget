@@ -27,7 +27,6 @@ import { householdDayOf, householdTodayISO } from "./householdClock";
 import { loadMoneyContext, loadMovementRows } from "./moneyContext";
 import {
   POSITION_HORIZON_DAYS,
-  buildMoneyPosition,
   tier2PairedTxnIdsOf,
 } from "./moneyPosition";
 import { TRACKING_START, buildSpendingFacts } from "./spendingFacts";
@@ -178,8 +177,7 @@ export async function computeMetricsForDay(
       .where(eq(plaidItemsTable.householdId, householdId)),
     listReviewQueue(householdId, 1),
   ]);
-  const [position, netted, spend, facts, goals] = await Promise.all([
-    buildMoneyPosition(householdId, ownerUserId, { cash, freshness }),
+  const [netted, spend, facts, goals] = await Promise.all([
     withPendingPayments(householdId, debtRows),
     liveSpend(householdId, ownerUserId, today, tier2PairedTxnIdsOf(cash.ledger)),
     buildSpendingFacts(householdId, monthStartOf(today), today),
@@ -188,7 +186,6 @@ export async function computeMetricsForDay(
   return computeDailyMetrics({
     ...base,
     debts: netted.length > 0 ? netted : null,
-    position: { weekCap: position.weekCap, withinPlan: position.withinPlan },
     weekRows: spend.weekRows,
     monthRows: spend.monthRows,
     uncategorizedCount: facts.uncategorized.transactionCount,

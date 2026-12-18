@@ -7,7 +7,7 @@ Measurement only. Nothing here changes a figure, and nothing here runs in the de
 | Layer | Source |
 |---|---|
 | Each API request's own time | `Server-Timing` on every `/api` response (`artifacts/api-server/src/lib/requestTiming.ts`): `total`, `db` (summed query time + count), `poolwait` (waiting for a pooled connection), `ledger` (90-day-style forecast-ledger builds this request started, + ms), `base400` (the weekly avalanche's 400-day base builds, + ms), `share` (builds joined instead of started), `auth` (Clerk middleware + `requireAuth`), and the spine's branches (`sp.*`). Durations and counts only. The same fields go to one `debug` log line per request (`LOG_LEVEL=debug`). |
-| When the real numbers are on screen | `performance.mark`s from `artifacts/h2budget/src/lib/perfMarks.ts`: `h2:home-numbers-ready`, `h2:weekly-pay-ready`, `h2:page-ready:<path>` (/forecast, /review, /transactions, /amex, /reports, /banking), `h2:entry-eval`, `h2:warmup-start`, `h2:theme-repaint`, `h2:nav` per route change. LCP/CLS/INP in `window.__h2perf`. Nothing is sent anywhere. |
+| When the real numbers are on screen | `performance.mark`s from `artifacts/h2budget/src/lib/perfMarks.ts`: `h2:home-numbers-ready`, `h2:weekly-pay-ready`, `h2:page-ready:<path>` (/forecast, /review, /transactions, /amex, /banking), `h2:entry-eval`, `h2:warmup-start`, `h2:theme-repaint`, `h2:nav` per route change. LCP/CLS/INP in `window.__h2perf`. Nothing is sent anywhere. |
 | The browser waterfall | Navigation + resource timing per `/api` call (with its Server-Timing) in a headless Chromium. |
 
 In production the same header and marks are visible in DevTools (Network → Timing shows Server-Timing; Performance shows the marks).
