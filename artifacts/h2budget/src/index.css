@@ -312,6 +312,8 @@
   --color-track-fill: #b8bfcb;
   /* The lit tab's underline (orange is the one accent here). */
   --color-tab-line: #f68d2e;
+  /* ⭐ Stage 2 (shell): the lit button's pill, a lit top edge and a soft two-stop shadow; the strip's edge fade on a phone. */
+  --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(17 24 39 / 0.14), 0 6px 14px -6px rgb(25 49 91 / 0.5);
   /* Shell geometry: the white bar 54 px, the tab row 40 px. */
   --bar-h: 3.375rem;
   --tabrow-h: 2.5rem;
@@ -656,8 +658,18 @@
 html[data-vt="page"]::view-transition-old(root) {
   animation: vtPageOut var(--dur-out) var(--ease-travel) both;
 }
+/* ⭐ Stage 2: the page you leave fades on --dur-out and the next one fades in, overlapped. The MOVE belongs to the
+   page's own tiles (they rise once, in a soft stagger), so the page itself no longer also lifts: one arrival, never two.
+   The ground sits under both pictures, so the overlap never dips to the browser's white. */
+html[data-vt="page"]::view-transition-group(root) {
+  background: hsl(var(--background));
+}
+/* The top bar stays put in a click's cross-fade: only its live picture shows, so the lit pill's own glide is what you
+   see (a second, faded copy of the old bar would show two pills). */
+html[data-vt="page"]::view-transition-old(h2-bar) { display: none; }
+html[data-vt="page"]::view-transition-new(h2-bar) { animation: none; }
 html[data-vt="page"]::view-transition-new(root) {
-  animation: vtPageFade var(--dur-fade) var(--ease-out) both, vtPageRise var(--dur-page) var(--ease-out) both;
+  animation: vtPageFade var(--dur-fade) var(--ease-out) both;
   animation-delay: calc(var(--dur-out) * 0.3);
 }
 /* A tab row only one of the two pages has comes and goes WITH its page, never ahead of it over the other page's title. */
@@ -1055,16 +1067,16 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      `backwards`, never `both`: an animation that ENDS holding a transform leaves
      a containing block behind, and every position:fixed inside would re-anchor. */
   @keyframes pageIn {
-    from { opacity: 0; transform: translateY(var(--enter-dist)); }
+    from { opacity: 0; }
     35% { opacity: 1; }
-    to { opacity: 1; transform: none; }
+    to { opacity: 1; }
   }
   @keyframes pageFade { from { opacity: 0; } }
   @keyframes pageRise { from { transform: translateY(var(--page-dist)); } }
   @keyframes pageOut { to { opacity: 0; transform: translateY(calc(var(--enter-dist) * -1)); } }
   .page-in { animation: pageIn var(--dur-page) var(--ease-out) backwards; }
   .page-in.page-whole {
-    animation: pageFade var(--dur-fade) var(--ease-out) backwards, pageRise var(--dur-page) var(--ease-out) backwards;
+    animation: pageFade var(--dur-fade) var(--ease-out) backwards;
   }
   .page-in.page-crossed { animation: none; }
   .page-out { animation: pageOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none; }
@@ -1080,6 +1092,71 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   .rise-in { animation: riseIn var(--dur-rise) var(--ease-out) backwards; }
   .rise-in .rise-in { animation: none; }
+  /* ⭐ Stage 2: THE FIRST OPEN OF A VISIT. The frame is already painted; the tiles take a soft rise from a visible
+     start (never from nothing: a tile that starts invisible would hold the first and largest paint back). */
+  @keyframes riseSoft {
+    from { opacity: 0.55; transform: translateY(calc(var(--enter-dist) * 0.75)); }
+    to { opacity: 1; transform: none; }
+  }
+  .rise-in.rise-soft { animation-name: riseSoft; }
+
+  /* ⭐ Stage 2: THE LIT BUTTON'S PILL (layout.tsx `useBarPill`) sits under the six buttons and glides to the one you
+     press; the strip fades at an edge only where more buttons wait beyond it. */
+  .bar-pill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 0;
+    width: 0;
+    height: 0;
+    border-radius: 999px;
+    background: var(--color-choice-on-bg);
+    box-shadow: var(--bar-pill-shadow);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, width;
+  }
+  .bar-pill[data-ready] {
+    transition:
+      transform var(--dur-travel) var(--ease-travel),
+      width var(--dur-travel) var(--ease-travel),
+      opacity var(--dur-in) var(--ease-out);
+  }
+  /* ⭐ Stage 2: THE ONE SOFT SELECT (ui.tsx `categorySelect`): the browser's chevron is replaced by a small caret in the
+     secondary ink, the field eases its ring and ground on --dur-in. */
+  .soft-select {
+    -webkit-appearance: none;
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--color-secondary-ink) 50%),
+      linear-gradient(135deg, var(--color-secondary-ink) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    transition: box-shadow var(--dur-in) var(--ease-out), background-color var(--dur-in) var(--ease-out);
+  }
+  .bar-btn { scroll-snap-align: start; }
+  .bar-btn { transition-property: color, background-color, transform; transition-duration: var(--dur-in), var(--dur-in), var(--dur-press); }
+  .bar-strip {
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+  }
+  /* A tab's hover: a soft pill that fades in behind the word (the underline stays the only mark of "here"). */
+  .tab-link::before {
+    content: "";
+    position: absolute;
+    inset: 6px 2px;
+    z-index: -1;
+    border-radius: 999px;
+    background: var(--color-chrome-press);
+    opacity: 0;
+    transition: opacity var(--dur-in) var(--ease-out);
+  }
+  .tab-link:hover:not([aria-current="page"])::before { opacity: 1; }
+  .tab-link { transition-property: color, transform; transition-duration: var(--dur-in), var(--dur-press); }
 
   /* A FIGURE that changes on a click ROLLS (components/figure-roll.tsx): the old
      text slides up and out while the new rises into the same cell. Only the old
@@ -1344,6 +1421,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
+    .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select,
     .bar-sweep, .bar-morph, .row-morph, .list-morph, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
@@ -1506,6 +1584,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     --color-month-fill: #6b7690;
     --color-track-fill: #4b525e;
     --color-tab-line: #f68d2e;
+    --bar-pill-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -6px rgb(0 0 0 / 0.6);
     --shadow-2xs: 0 1px 1px rgb(0 0 0 / 0.3);
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
 

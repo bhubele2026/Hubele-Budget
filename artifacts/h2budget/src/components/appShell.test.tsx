@@ -230,8 +230,8 @@ describe("six buttons on every route, one lit", () => {
 
   it("the lit button is the filled pill (token classes), the others are not", () => {
     mount("/budget");
-    expect(screen.getByTestId("topnav-budget").className).toContain("bg-choice-on-bg");
-    expect(screen.getByTestId("topnav-debt").className).not.toContain("bg-choice-on-bg");
+    expect(screen.getByTestId("topnav-budget").className).toContain("text-choice-on-ink");
+    expect(screen.getByTestId("topnav-debt").className).not.toContain("text-choice-on-ink");
   });
 
   it("hovering a button warms its page", () => {

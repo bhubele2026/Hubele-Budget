@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { Info, LogOut, UserRound } from "lucide-react";
@@ -63,6 +63,65 @@ function reviewPillWords(total: number, queue: number | null | undefined): strin
   return `${total} ${total === 1 ? "needs" : "need"} you${q > 0 ? `, including ${q} categor${q === 1 ? "y" : "ies"} to confirm` : ""}`;
 }
 
+/**
+ * ⭐ THE LIT BUTTON'S PILL TRAVELS. One pill sits under the six buttons and glides from the button you left to the one
+ * you pressed on `--dur-travel` (transform and width only; index.css `.bar-pill`). It is placed before first paint, so the
+ * first frame already has it, and it only starts to glide after that. In a page cross-fade the bar's live picture shows (its old copy is hidden), so
+ * the same glide plays. Under `···` (no lit button) it is simply hidden. The strip's soft edge fades show
+ * only on the side that still has buttons beyond it.
+ */
+function useBarPill(navRef: React.RefObject<HTMLElement | null>, pillRef: React.RefObject<HTMLElement | null>, key: string | null) {
+  const place = () => {
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    if (!nav || !pill) return;
+    const on = nav.querySelector<HTMLElement>("[aria-current=page]");
+    if (!on || on.offsetWidth === 0) {
+      pill.style.opacity = "0";
+      return;
+    }
+    pill.style.opacity = "1";
+    pill.style.width = `${on.offsetWidth}px`;
+    pill.style.height = `${on.offsetHeight}px`;
+    pill.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+  };
+  const fades = () => {
+    const nav = navRef.current;
+    if (!nav) return;
+    nav.style.setProperty("--fade-l", nav.scrollLeft > 4 ? "12px" : "0px");
+    nav.style.setProperty("--fade-r", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 ? "28px" : "0px");
+  };
+  useLayoutEffect(() => {
+    place();
+    fades();
+    const pill = pillRef.current;
+    // After the first placement: from now on a move glides.
+    const id = requestAnimationFrame(() => pill?.setAttribute("data-ready", ""));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useLayoutEffect(() => {
+    place();
+    fades();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const ro = new ResizeObserver(() => {
+      place();
+      fades();
+    });
+    ro.observe(nav);
+    nav.addEventListener("scroll", fades, { passive: true });
+    return () => {
+      ro.disconnect();
+      nav.removeEventListener("scroll", fades);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   // The section this route is in lights its button; the bar itself never
@@ -115,8 +174,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // The lit button scrolls into view in the phone's sideways strip.
   const barRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  useBarPill(barRef, pillRef, `${sectionId ?? ""}|${hasReviewCount ? 1 : 0}`);
   useEffect(() => {
-    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "center", block: "nearest" });
+    barRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ inline: "start", block: "nearest" });
     // Again when the Needs-you chip arrives: it narrows the strip after the first scroll.
   }, [sectionId, hasReviewCount]);
 
@@ -140,8 +201,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             ref={barRef}
             aria-label="Sections"
             data-testid="global-nav"
-            className="scrollbar-none flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+            className="bar-strip scrollbar-none relative -my-2 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2"
           >
+            <span ref={pillRef} aria-hidden className="bar-pill" />
             {BAR_SECTIONS.map((s) => {
               const on = section?.id === s.id;
               return (
@@ -152,9 +214,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-current={on ? "page" : undefined}
                   data-testid={`topnav-${s.id}`}
                   className={cn(
-                    "press flex min-h-9 flex-none items-center whitespace-nowrap rounded-control px-3.5 py-1.5 text-label",
+                    "press bar-btn relative z-[1] flex min-h-9 flex-none items-center whitespace-nowrap rounded-full px-3 py-1.5 text-label md:px-3.5",
                     on
-                      ? "bg-choice-on-bg font-semibold text-choice-on-ink"
+                      ? "font-semibold text-choice-on-ink"
                       : "font-medium text-chrome-ink-2 hover:bg-chrome-press hover:text-chrome-ink-hover",
                   )}
                 >
@@ -172,10 +234,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label={reviewPillWords(reviewCount, queueTotal)}
                 title={reviewPillWords(reviewCount, queueTotal)}
                 data-testid="topnav-review-badge"
-                className="press flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-control bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
+                className="press flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white px-3 py-1.5 text-label font-semibold text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
                 <span className="hidden sm:inline">Needs you</span>
-                <span className="fig rounded-md bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
+                <span className="fig rounded-full bg-bad px-1.5 py-0.5 text-micro font-bold leading-none text-on-bad">
                   {reviewCount}
                 </span>
               </Link>
@@ -189,9 +251,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <div
         data-testid="section-nav"
         data-vt-tabs=""
-        className="flex h-[var(--tabrow-h)] shrink-0 items-stretch justify-between gap-3 border-b border-brand-line bg-card pl-2 pr-3 md:pl-4 md:pr-5"
+        className="flex h-[var(--tabrow-h)] shrink-0 items-stretch justify-between gap-2 border-b border-brand-line bg-card pl-2 pr-3 md:gap-3 md:pl-4 md:pr-5"
       >
-        <div className="min-w-0">
+        <div className="min-w-0 flex-none">
           <TabRibbon
             tabs={tabRibbon}
             activeHref={litTab?.href ?? null}
@@ -201,7 +263,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             testIdPrefix="sectionnav"
           />
         </div>
-        <div className="flex min-w-[7.5rem] flex-none items-center justify-end">
+        <div className="flex min-w-0 flex-1 items-center justify-end overflow-hidden md:min-w-[7.5rem] md:flex-none">
           <Suspense fallback={null}>
             <ShellSync />
           </Suspense>
@@ -255,7 +317,7 @@ function MoreMenu({
           aria-label="More"
           data-testid="topnav-more"
           className={cn(
-            "press grid h-9 w-9 place-items-center rounded-control bg-white text-label font-bold leading-none ring-1 ring-brand-line hover:bg-chrome-hover data-[state=open]:bg-chrome-press",
+            "press grid h-9 w-9 place-items-center rounded-full bg-white text-label font-bold leading-none ring-1 ring-brand-line hover:bg-chrome-hover data-[state=open]:bg-chrome-press",
             moreActive ? "text-chrome-ink" : "text-chrome-ink-2",
           )}
         >
@@ -326,8 +388,9 @@ function MoreMenu({
 function PageFrame({ path, children }: { path: string; children: React.ReactNode }) {
   const [kind] = useState(() => {
     const k = takeArrival(path);
-    // The first page of a visit is simply there: its sections do not rise either.
-    if (k !== "first") notePageArrived();
+    // The first page of a visit is simply there (no page fade, so first and largest paint never wait); its sections
+    // still take a soft rise from a visible start (`useRise` reads `firstOpen`, index.css `.rise-soft`).
+    notePageArrived(k === "first");
     return k;
   });
   useEffect(() => {
@@ -340,7 +403,7 @@ function PageFrame({ path, children }: { path: string; children: React.ReactNode
       data-page=""
       className={`shell-pad mx-auto max-w-[1600px] ${cls}`}
       onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget && e.animationName === "pageRise") e.currentTarget.style.animation = "none";
+        if (e.target === e.currentTarget && (e.animationName === "pageFade" || e.animationName === "pageIn")) e.currentTarget.style.animation = "none";
       }}
     >
       {children}

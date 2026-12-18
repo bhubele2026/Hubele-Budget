@@ -45,7 +45,7 @@ export function TabUnderline({ line = "top" }: { line?: "top" | "section" }) {
     <span
       aria-hidden
       data-vt-line={line}
-      className="tab-underline pointer-events-none absolute inset-x-3 bottom-0 h-[2px] origin-left bg-tab-line"
+      className="tab-underline pointer-events-none absolute inset-x-3 bottom-0 h-[2px] origin-left rounded-full bg-tab-line"
     />
   );
 }
@@ -161,7 +161,7 @@ export function TabRibbon({
                 data-testid={`${testIdPrefix}-${t.href.slice(1)}`}
                 aria-current={on ? "page" : undefined}
                 {...(onPrefetch ? warmHandlers(onPrefetch, t.href) : {})}
-                className={`press relative flex flex-none items-center whitespace-nowrap px-3 text-label ${
+                className={`press tab-link relative isolate flex flex-none items-center whitespace-nowrap px-2.5 text-label md:px-3 ${
                   light
                     ? on
                       ? "font-semibold text-brand-navy"

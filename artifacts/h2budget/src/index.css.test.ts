@@ -458,14 +458,29 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     expect(layout).toContain('data-vt-tabs=""');
     // Without the API: the old page out, then the next arrives whole.
     expect(SRC).toMatch(/\.page-out \{ animation: pageOut var\(--dur-out\) var\(--ease-travel\)/);
-    expect(SRC).toMatch(/\.page-in\.page-whole \{\s*animation: pageFade var\(--dur-fade\)[^;]*pageRise var\(--dur-page\)/);
+    expect(SRC).toMatch(/\.page-in\.page-whole \{\s*animation: pageFade var\(--dur-fade\) var\(--ease-out\) backwards;\s*\}/);
     expect(SRC).toMatch(/\.page-in\.page-crossed \{ animation: none; \}/);
     // The frame decides once, and a whole arrival stands down when it lands so nothing replays.
     expect(layout).toMatch(/const \[kind\] = useState\(\(\) => \{\s*const k = takeArrival\(path\);/);
     // The first page of a visit (deep link, reload) is simply there: a fade from zero hid the real numbers (LCP 40 → 1,244 ms).
     expect(motion).toContain('const kind = firstPage ? "first"');
     expect(layout).toContain('kind === "first" ? ""');
-    expect(layout).toContain('e.animationName === "pageRise") e.currentTarget.style.animation = "none"');
+    expect(layout).toContain('e.animationName === "pageFade" || e.animationName === "pageIn"');
+    // Stage 2: the page itself only fades (its tiles do the rising: one arrival, never two) over a ground, so no white dip.
+    expect(SRC).not.toMatch(/html\[data-vt="page"\]::view-transition-new\(root\) \{[^}]*vtPageRise/);
+    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-group\(root\) \{\s*background: hsl\(var\(--background\)\);/);
+  });
+
+  it("opens the first page softly, from a visible start, and glides the lit button's pill", () => {
+    // The first open's tiles rise from a visible start (never from nothing: first and largest paint do not wait).
+    expect(SRC).toMatch(/@keyframes riseSoft \{\s*from \{ opacity: 0\.55;/);
+    expect(SRC).toContain(".rise-in.rise-soft { animation-name: riseSoft; }");
+    expect(motion).toContain('firstOpen ? "rise-in rise-soft" : "rise-in"');
+    expect(layout).toContain("notePageArrived(k === \"first\")");
+    // The pill travels on the travel dial; in a page cross-fade the bar's live picture shows; reduced motion stops both.
+    expect(SRC).toMatch(/\.bar-pill\[data-ready\] \{\s*transition:\s*transform var\(--dur-travel\) var\(--ease-travel\)/);
+    expect(SRC).toContain('html[data-vt="page"]::view-transition-old(h2-bar) { display: none; }');
+    expect(SRC).toMatch(/\.bar-pill, \.tab-link::before, \.bar-btn, \.tab-link,/);
   });
 
   it("lets sections rise once, capped, never twice", () => {

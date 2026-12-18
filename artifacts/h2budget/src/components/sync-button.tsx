@@ -163,10 +163,10 @@ export function SyncButton({
         : "Not synced"
       : null;
     return (
-      <div className="flex items-center gap-3 text-micro" data-testid="shell-sync">
+      <div className="flex min-w-0 items-center gap-2 text-micro md:gap-3" data-testid="shell-sync">
         {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
         {displayError ? (
-          <span className="flex max-w-[40vw] items-center gap-1 truncate text-bad-ink" title={displayError} data-testid="text-sync-error">
+          <span className="hidden min-w-0 max-w-[40vw] shrink items-center gap-1 truncate text-bad-ink sm:flex" title={displayError} data-testid="text-sync-error">
             <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
             <span className="truncate">{displayError}</span>
           </span>
