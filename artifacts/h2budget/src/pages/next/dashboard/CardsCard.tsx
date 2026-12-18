@@ -1,0 +1,87 @@
+// ⭐ STAGE 2: CARDS (lazy chunk: it reads the `features` API module). Shows nothing of its own.
+//   owed per card + the owed total : `GET /amex/summary`, "all" cards, this week: the Cards page's own first request
+//                                    (same params builder, same key, so the page and this card share one answer)
+//   charged this week              : the summary's `purchases.amount` (the server's week total)
+//   the week's biggest charges     : the Cards page's own first list (this week, both cards, 100 rows at most),
+//                                    ranked by size. A bounded read; never an unbounded pull.
+// The spine never carries an amount owed; balances come from the summary, as on the Cards page.
+import { useMemo } from "react";
+import { useListTransactions, getListTransactionsQueryKey } from "@workspace/api-client-react";
+import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
+import { cardLabelOf } from "@/components/cards-parts";
+import { displayAmount } from "@/lib/amountDisplay";
+import { isCountedSpend } from "@/lib/countedRows";
+import { cardsPeriodLabel } from "@/lib/cardsPeriod";
+import { scoped, amexSummaryMatches } from "@/lib/queryState";
+import { amexFirstParams } from "@/pages/amexQueries";
+import { BarRow, Card, whole } from "@/ui";
+import { GoCard } from "./overviewParts";
+
+/** The mockup lists three charges. */
+export const CHARGES_SHOWN = 3;
+
+export default function CardsCard() {
+  const first = useMemo(() => amexFirstParams(), []);
+  const raw = useGetAmexSummary(first.summary, { query: { queryKey: getGetAmexSummaryQueryKey(first.summary) } });
+  const summary = scoped(raw, (s) => amexSummaryMatches(s, first.summary)).data;
+  const listQ = useListTransactions(first.list, { query: { queryKey: getListTransactionsQueryKey(first.list) } });
+
+  const cards = useMemo(
+    () => [...(summary?.scope.cards ?? [])].sort((a, b) => (b.owed == null ? -1 : Number(b.owed)) - (a.owed == null ? -1 : Number(a.owed))),
+    [summary],
+  );
+  const maxOwed = cards.reduce((m, c) => Math.max(m, c.owed == null ? 0 : Number(c.owed)), 0);
+
+  const charges = useMemo(() => {
+    const out: Array<{ id: string; name: string; amount: number }> = [];
+    for (const t of listQ.data ?? []) {
+      if (t.isTransfer || !isCountedSpend(t)) continue;
+      const a = displayAmount(t.amount, null, t.source);
+      if (!(a < 0)) continue;
+      out.push({ id: t.id, name: t.displayName || t.description, amount: -a });
+    }
+    return out.sort((x, y) => y.amount - x.amount).slice(0, CHARGES_SHOWN);
+  }, [listQ.data]);
+  const maxCharge = charges[0]?.amount ?? 0;
+
+  const period = cardsPeriodLabel("wk", first.summary);
+  const owedTotal = summary?.owed.current ?? null;
+  const weekTotal = summary?.purchases.amount ?? null;
+
+  return (
+    <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
+      <Card title="Cards" aside={owedTotal != null ? `owed · ${whole(owedTotal)}` : "owed · —"} className="h-full">
+        {summary == null && !raw.isError ? (
+          <div className="skeleton h-24 w-full rounded-control" aria-busy="true" />
+        ) : (
+          <div data-testid="overview-cards-owed">
+            {cards.map((c) => (
+              <BarRow
+                key={c.accountId}
+                name={cardLabelOf(c)}
+                value={c.owed == null ? 0 : Number(c.owed)}
+                max={maxOwed}
+                amount={whole(c.owed)}
+                tone="money"
+                data-testid={`overview-card-${c.accountId}`}
+              />
+            ))}
+          </div>
+        )}
+        <div className="mt-5 border-t border-brand-line pt-5">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h3 className="text-title font-semibold text-foreground">Charged this week</h3>
+            <div className="fig text-micro text-secondary-ink" data-testid="overview-cards-week">
+              {period} · {whole(weekTotal)}
+            </div>
+          </div>
+          <div data-testid="overview-cards-charges">
+            {charges.map((c) => (
+              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" />
+            ))}
+          </div>
+        </div>
+      </Card>
+    </GoCard>
+  );
+}
