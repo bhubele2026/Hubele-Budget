@@ -11,7 +11,8 @@ import {
   type MonthKey,
 } from "@/components/account-page/month-navigator";
 import { AMEX_SOURCES } from "@/lib/amexSources";
-import { amexSummaryPeriod } from "@/lib/amexSummaryView";
+import { cardsPeriodOf } from "@/lib/cardsPeriod";
+import { householdToday } from "@/lib/householdDay";
 
 /**
  * (P4) The Amex page's FIRST requests, built in one place so the page and the
@@ -40,13 +41,17 @@ export function amexSummaryParams(accountId: string, period: { from: string; to:
   return { accountId, from: period?.from ?? "", to: period?.to ?? "", rowsPerGroup: AMEX_ROWS_PER_GROUP };
 }
 
-/** What /amex asks first with an empty address: the "all cards" summary for this week, and this month's rows. */
+/**
+ * What /amex asks first with an empty address (Stage 4: the Cards page): the "all cards" summary for this week, and the
+ * week's charges of every card (one bounded read: this week, 100 rows at most).
+ */
+export const CARDS_LIST_LIMIT = 100;
 export function amexFirstParams(now: Date = new Date()) {
-  const month = monthKeyOf(now);
+  const period = cardsPeriodOf("wk", householdToday(now));
   return {
-    summary: amexSummaryParams("all", amexSummaryPeriod("wk", month, now)),
-    month: amexMonthParams(month, amexAllScope()),
-    summaryOn: amexSummaryPeriod("wk", month, now) != null,
+    summary: amexSummaryParams("all", period),
+    list: { limit: CARDS_LIST_LIMIT, from: period.from, to: period.to, ...amexAllScope() },
+    summaryOn: true,
   };
 }
 
@@ -59,7 +64,7 @@ export function warmAmex(qc: QueryClient): void {
     });
   }
   void qc.prefetchQuery({
-    queryKey: getListTransactionsQueryKey(first.month),
-    queryFn: () => listTransactions(first.month),
+    queryKey: getListTransactionsQueryKey(first.list),
+    queryFn: () => listTransactions(first.list),
   });
 }
