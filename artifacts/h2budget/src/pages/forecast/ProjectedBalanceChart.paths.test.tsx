@@ -46,14 +46,45 @@ describe("(T1/T2) the curve is the daily points, its start is named, zero and th
       return { date: rawDate.slice(5), rawDate, balance };
     });
 
-  it("monotone (2026-12-18): a smooth curve, and it never dips below the lowest daily point (no false dips)", () => {
-    const { container } = render(<ProjectedBalanceChart {...base} todayISO="2026-10-15" data={pts([0, 500, 120, 900])} />);
-    const ds = Array.from(curves(container)).map((p) => p.getAttribute("d") ?? "").filter(Boolean);
+  it("monotone (2026-12-18): a smooth curve whose sampled height never leaves the band of the daily points (no false dips or peaks)", () => {
+    // A sharp low (120 between 500 and 900) is where a plain spline would ring below the data.
+    const { container } = render(<ProjectedBalanceChart {...base} todayISO="2026-10-15" data={pts([0, 500, 120, 900, 880, 90, 400])} />);
+    const ds = Array.from(curves(container)).map((p) => p.getAttribute("d") ?? "").filter((d) => /C/.test(d)); // a series with no points (the empty "future" half here) draws no curve
     expect(ds.length).toBeGreaterThan(0);
-    // A monotone curve is drawn with cubic Béziers (C), and never leaves the band of the data it runs through.
-    expect(ds.some((d) => /C/.test(d))).toBe(true);
+    let sampled = 0;
+    for (const d of ds) {
+      const cmds = d.split(/(?=[MC])/).map((c) => ({ op: c[0], n: (c.slice(1).match(/-?\d*\.?\d+(?:e-?\d+)?/gi) ?? []).map(Number) }));
+      const anchors: Array<[number, number]> = [];
+      for (const c of cmds) {
+        if (c.op === "M") anchors.push([c.n[0]!, c.n[1]!]);
+        if (c.op === "C") anchors.push([c.n[4]!, c.n[5]!]);
+      }
+      const eps = 0.01;
+      let lo = Infinity, hi = -Infinity, curveLo = Infinity, curveHi = -Infinity;
+      for (const [, y] of anchors) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      let prev = anchors[0]!;
+      for (const c of cmds.filter((x) => x.op === "C")) {
+        const [x1, y1, x2, y2, x3, y3] = c.n as [number, number, number, number, number, number];
+        void x1; void x2; void x3;
+        const y0 = prev[1];
+        const segLo = Math.min(y0, y3), segHi = Math.max(y0, y3);
+        for (let i = 0; i <= 40; i++) {
+          const t = i / 40, u = 1 - t;
+          const y = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
+          curveLo = Math.min(curveLo, y); curveHi = Math.max(curveHi, y);
+          // Within each hop the curve stays between its two neighbouring points...
+          expect(y).toBeGreaterThanOrEqual(segLo - eps);
+          expect(y).toBeLessThanOrEqual(segHi + eps);
+          sampled++;
+        }
+        prev = [x3, y3];
+      }
+      // ...so overall it never goes below the lowest daily point or above the highest (pixel y runs downward).
+      expect(curveLo).toBeGreaterThanOrEqual(lo - eps);
+      expect(curveHi).toBeLessThanOrEqual(hi + eps);
+    }
+    expect(sampled).toBeGreaterThan(40);
   });
-
   it("draws 'Starting at $X · as of <day>' at the first point", () => {
     const { getByTestId } = render(
       <ProjectedBalanceChart {...base} todayISO="2026-10-15" data={pts([0, 300, 600])} startLabel="Starting at $0.00 · as of Oct 15" />,
