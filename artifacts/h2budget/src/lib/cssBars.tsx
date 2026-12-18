@@ -306,7 +306,7 @@ export function CssBars({
               style={{ width: labelWidth }}
               className={cn(
                 "shrink-0 truncate text-right text-xs",
-                selected ? "font-semibold text-primary" : "text-muted-foreground",
+                selected ? "font-medium text-primary" : "text-muted-foreground",
               )}
             >
               {r.label}
@@ -343,7 +343,7 @@ export function CssBars({
             >
               <span
                 className={cn(
-                  "font-semibold",
+                  "font-medium",
                   isDelta && v > 0 && "text-primary",
                   isDelta && v < 0 && "text-[hsl(var(--negative))]",
                   isDelta && v === 0 && "text-muted-foreground",

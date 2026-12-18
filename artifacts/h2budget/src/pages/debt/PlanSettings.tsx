@@ -191,7 +191,7 @@ export function PlanSettings({
               </tr>
               <tr>
                 <td className={cn(td, "font-medium")}>Net</td>
-                <td className={cn(tdNum, "font-semibold")}>{cents(extra)}</td>
+                <td className={cn(tdNum, "font-medium")}>{cents(extra)}</td>
               </tr>
             </tbody>
           </table>
@@ -200,7 +200,7 @@ export function PlanSettings({
         {source === "manual" ? (
           <div>
             <div className="mb-2 flex items-baseline justify-between">
-              <span className="fig text-label font-semibold text-foreground" data-testid="text-avalanche-budget-live">
+              <span className="fig text-label font-medium text-foreground" data-testid="text-avalanche-budget-live">
                 {whole(Math.min(liveManualExtra, MANUAL_EXTRA_CAP))}
                 <span className="font-normal text-secondary-ink">
                   {" / "}
@@ -209,7 +209,7 @@ export function PlanSettings({
               </span>
               <button
                 type="button"
-                className="press text-micro font-semibold text-secondary-ink hover:text-foreground"
+                className="press text-micro font-medium text-secondary-ink hover:text-foreground"
                 onClick={() => onUpdate({ manualExtra: "0" })}
               >
                 Reset

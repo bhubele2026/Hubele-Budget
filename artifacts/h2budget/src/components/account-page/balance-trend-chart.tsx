@@ -592,7 +592,7 @@ function MultiSeriesBalanceTrendChart({
                         boxShadow: "var(--shadow-md)",
                       }}
                     >
-                      <div style={{ fontWeight: 600 }}>{labelDate}</div>
+                      <div style={{ fontWeight: 500 }}>{labelDate}</div>
                       {isFuture ? (
                         <>
                           {hasForecast && (
@@ -602,7 +602,7 @@ function MultiSeriesBalanceTrendChart({
                                 style={{
                                   fontVariantNumeric: "tabular-nums",
                                   color: forecastColor,
-                                  fontWeight: 600,
+                                  fontWeight: 500,
                                 }}
                               >
                                 {formatCurrency(row.forecast as number)}
@@ -616,7 +616,7 @@ function MultiSeriesBalanceTrendChart({
                                 style={{
                                   fontVariantNumeric: "tabular-nums",
                                   color: actualColor,
-                                  fontWeight: 600,
+                                  fontWeight: 500,
                                 }}
                               >
                                 {formatCurrency(row.actual as number)}
@@ -645,7 +645,7 @@ function MultiSeriesBalanceTrendChart({
                             style={{
                               fontVariantNumeric: "tabular-nums",
                               color: actualColor,
-                              fontWeight: 600,
+                              fontWeight: 500,
                             }}
                           >
                             {hasActual

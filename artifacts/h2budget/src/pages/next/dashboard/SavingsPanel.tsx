@@ -26,7 +26,7 @@ const ROW =
 function Section({ title, help, children }: { title: string; help?: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2 border-t border-brand-line pt-3 first:border-t-0 first:pt-0">
-      <h3 className="flex items-center gap-1.5 text-body font-semibold text-foreground">
+      <h3 className="flex items-center gap-1.5 text-body font-medium text-foreground">
         {title}
         {help ? <Help>{help}</Help> : null}
       </h3>
@@ -73,7 +73,7 @@ function Charges({ goalId, held, enabled }: { goalId: string; held: number; enab
                 data-testid="savings-charge"
                 aria-pressed={picked?.txnId === c.txnId}
                 onClick={() => pick(c)}
-                className={cn(ROW, picked?.txnId === c.txnId ? "bg-brand-tint font-semibold ring-2 ring-inset ring-brand-navy" : "hover:bg-brand-tint")}
+                className={cn(ROW, picked?.txnId === c.txnId ? "bg-brand-tint font-medium ring-2 ring-inset ring-brand-navy" : "hover:bg-brand-tint")}
               >
                 <span className="w-14 shrink-0 text-label text-neutral-600">{dayLabel(c.date)}</span>
                 <span className="min-w-0 flex-1 truncate">
@@ -121,7 +121,7 @@ function Charges({ goalId, held, enabled }: { goalId: string; held: number; enab
         </form>
       ) : null}
       {spend.isError ? (
-        <p role="alert" data-testid="savings-spend-error" className="text-label font-semibold text-bad-ink">Not saved. Try again.</p>
+        <p role="alert" data-testid="savings-spend-error" className="text-label font-medium text-bad-ink">Not saved. Try again.</p>
       ) : null}
     </Section>
   );
@@ -169,7 +169,7 @@ function Moves({ goalId, enabled }: { goalId: string; enabled: boolean }) {
         </ul>
       )}
       {undo.isError ? (
-        <p role="alert" data-testid="savings-undo-error" className="text-label font-semibold text-bad-ink">Not undone. Try again.</p>
+        <p role="alert" data-testid="savings-undo-error" className="text-label font-medium text-bad-ink">Not undone. Try again.</p>
       ) : null}
     </Section>
   );
@@ -210,7 +210,7 @@ function Correct({ goalId }: { goalId: string }) {
           <button type="submit" data-testid="savings-adjust-save" className={btn} disabled={!ok || adjust.isPending}>Save</button>
           <button type="button" className={btnSecondary} onClick={() => setOpen(false)}>Cancel</button>
           {adjust.isError ? (
-            <p role="alert" data-testid="savings-adjust-error" className="basis-full text-label font-semibold text-bad-ink">Not saved. Try again.</p>
+            <p role="alert" data-testid="savings-adjust-error" className="basis-full text-label font-medium text-bad-ink">Not saved. Try again.</p>
           ) : null}
         </form>
       )}
@@ -226,7 +226,7 @@ export default function SavingsPanel({
       <DialogContent data-testid="savings-panel" className="max-h-[90dvh] max-w-lg grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{name}</DialogTitle>
-          <DialogDescription className="fig text-body font-semibold text-foreground" data-testid="savings-held">
+          <DialogDescription className="fig text-body font-medium text-foreground" data-testid="savings-held">
             {money(held)}
           </DialogDescription>
         </DialogHeader>

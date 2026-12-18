@@ -497,7 +497,7 @@ export default function BudgetPage() {
           <button
             type="button"
             onClick={() => setShowEmpty((s) => ({ ...s, [groupKey]: !s[groupKey] }))}
-            className="press mt-2 rounded-full bg-chip-bg px-3 py-1 text-micro font-semibold text-foreground"
+            className="press mt-2 rounded-full bg-chip-bg px-3 py-1 text-micro font-medium text-foreground"
             data-testid={`empty-${groupKey}`}
           >
             {showEmpty[groupKey] ? "Hide empty" : `${empty} empty`}
@@ -598,7 +598,7 @@ export default function BudgetPage() {
               title="Income"
               aside={
                 <>
-                  <span className="font-semibold text-foreground">{whole(income?.actual)}</span> of {whole(income?.planned)}
+                  <span className="font-medium text-foreground">{whole(income?.actual)}</span> of {whole(income?.planned)}
                 </>
               }
               data-testid="group-card-income"

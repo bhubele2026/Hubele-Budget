@@ -115,7 +115,7 @@ export function Kpi({
       <div
         data-testid={testid ? `${testid}-value` : undefined}
         className={cn(
-          "fig mt-1 whitespace-nowrap text-kpi font-semibold",
+          "fig mt-1 whitespace-nowrap text-kpi font-medium",
           // neutral-500, not 400: the dash is still information (2.6:1 at 400).
           missing || tone === "muted" ? "text-neutral-500" : tone === "bad" ? "text-bad-ink" : "text-foreground",
         )}

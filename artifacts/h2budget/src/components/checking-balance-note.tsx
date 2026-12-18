@@ -6,7 +6,7 @@ import { CheckingBalance, type CheckingBalanceSize } from "@/components/checking
 const BankBalanceWhy = lazy(() => import("@/components/bank-balance-why").then((m) => ({ default: m.BankBalanceWhy })));
 
 const DETAILS_BTN =
-  "press rounded-control font-semibold text-brand-navy underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
+  "press rounded-control font-medium text-brand-navy underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
 
 /**
  * ⭐ (C1) "Details" — the existing "Why this number?" popover (BankBalanceWhy), mounted on the first press

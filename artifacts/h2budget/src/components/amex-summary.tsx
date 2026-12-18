@@ -61,7 +61,7 @@ function Figure({
   const body = (
     <>
       <span className={figLabel}>{label}</span>
-      <span className="fig text-kpi font-semibold text-foreground">{moneyFace(amount)}</span>
+      <span className="fig text-kpi font-medium text-foreground">{moneyFace(amount)}</span>
       {sub ? <span className="text-micro text-neutral-600">{sub}</span> : null}
       {!onClick && extra ? extra : null}
     </>
@@ -224,7 +224,7 @@ export function AmexSummaryPanel({
           <div className="space-y-1 text-body text-brand-ink" data-testid="amex-plan-lines">
             {plan ? (
               <p data-testid="amex-plan-line">
-                {plan.label} <span className="fig font-semibold">{moneyFace(plan.amount)}</span>
+                {plan.label} <span className="fig font-medium">{moneyFace(plan.amount)}</span>
                 {" · "}
                 <Link href={plan.to} className={LINK} data-testid="amex-plan-link">{plan.linkText}</Link>
               </p>

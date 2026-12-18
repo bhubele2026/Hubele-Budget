@@ -754,11 +754,11 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Headings: semibold, charcoal, a hair of negative tracking. Nothing bolder
-     than 600 anywhere. */
+  /* Headings: medium, charcoal, a hair of negative tracking. Nothing bolder
+     than 500 anywhere. */
   h1, h2, h3, h4, h5, h6 {
     @apply font-display text-foreground;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.25;
     letter-spacing: -0.011em;
   }

@@ -23,7 +23,7 @@ export function StatBlock(props: {
       <div className={figLabel}>{props.label}</div>
       <div
         className={cn(
-          "mt-0.5 fig text-title font-semibold",
+          "mt-0.5 fig text-title font-medium",
           props.tone === "bad" ? "text-bad" : "text-foreground",
         )}
       >

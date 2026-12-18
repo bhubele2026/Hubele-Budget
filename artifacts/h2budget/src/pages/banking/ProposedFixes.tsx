@@ -125,8 +125,8 @@ function Proposal({
   return (
     <li className="space-y-1.5 px-4 py-3" data-testid="br-fix" data-kind={p.kind}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-body font-semibold text-foreground">{kindTitle(p)}</h3>
-        <span className="fig text-body font-semibold text-foreground" data-testid="br-fix-total">{formatCurrency(p.total)}</span>
+        <h3 className="text-body font-medium text-foreground">{kindTitle(p)}</h3>
+        <span className="fig text-body font-medium text-foreground" data-testid="br-fix-total">{formatCurrency(p.total)}</span>
       </div>
       <ul className="space-y-0.5">
         {shown.map((r) => {
@@ -143,14 +143,14 @@ function Proposal({
         })}
       </ul>
       {more > 0 || all ? (
-        <button type="button" className="press text-micro font-semibold text-brand-navy underline" onClick={() => setAll((v) => !v)} data-testid="br-fix-rows-toggle">
+        <button type="button" className="press text-micro font-medium text-brand-navy underline" onClick={() => setAll((v) => !v)} data-testid="br-fix-rows-toggle">
           {all ? "Show fewer" : `Show all ${p.rows.length} rows`}
         </button>
       ) : null}
       {lines.length ? <p className="text-micro text-neutral-600" data-testid="br-fix-evidence">{lines.slice(0, EVIDENCE_SHOWN).join(" · ")}</p> : null}
       {lines.length > EVIDENCE_SHOWN ? (
         <details className="text-micro text-neutral-600" data-testid="br-fix-why">
-          <summary className="inline cursor-pointer font-semibold text-brand-navy" aria-label={`Why? ${subjectOf(p)}`}>Why?</summary>
+          <summary className="inline cursor-pointer font-medium text-brand-navy" aria-label={`Why? ${subjectOf(p)}`}>Why?</summary>
           <p className="mt-0.5" data-testid="br-fix-why-lines">{lines.join(" · ")}</p>
         </details>
       ) : null}
@@ -168,10 +168,10 @@ function Proposal({
           <span className="text-micro text-neutral-600" data-testid="br-fix-readonly">The household owner applies fixes.</span>
         )}
         {p.applyWith.includes("review_mark_matched") ? (
-          <Link href="/review" className="font-semibold text-brand-navy underline" data-testid="br-fix-link-match">In Review</Link>
+          <Link href="/review" className="font-medium text-brand-navy underline" data-testid="br-fix-link-match">In Review</Link>
         ) : null}
         {p.applyWith.includes("categories_change") ? (
-          <Link href="/review/categories" className="font-semibold text-brand-navy underline" data-testid="br-fix-link-categories">In Categories</Link>
+          <Link href="/review/categories" className="font-medium text-brand-navy underline" data-testid="br-fix-link-categories">In Categories</Link>
         ) : null}
       </div>
     </li>
@@ -191,7 +191,7 @@ function AppliedFixes({ onUndo, owner }: { onUndo: (id: string, label: string) =
   if (items.length === 0) return null;
   return (
     <div className="border-t border-brand-line" data-testid="br-applied">
-      <h3 className="px-4 pt-3 text-label font-semibold text-foreground">Applied fixes</h3>
+      <h3 className="px-4 pt-3 text-label font-medium text-foreground">Applied fixes</h3>
       <ul className="divide-y divide-brand-line">
         {items.map((a) => (
           <li key={a.id} className="flex items-baseline justify-between gap-3 px-4 py-2 text-label" data-testid="br-applied-row">
@@ -201,7 +201,7 @@ function AppliedFixes({ onUndo, owner }: { onUndo: (id: string, label: string) =
               {a.undoneAt ? <span className="ml-2 chip gray" data-testid="br-applied-undone">Undone</span> : null}
             </span>
             {!a.undoneAt && a.undoable ? (
-              <button type="button" className="press shrink-0 font-semibold text-brand-navy underline" onClick={() => onUndo(a.id, a.label)} aria-label={undoName(a)} data-testid={`br-applied-undo-${a.id}`}>Undo</button>
+              <button type="button" className="press shrink-0 font-medium text-brand-navy underline" onClick={() => onUndo(a.id, a.label)} aria-label={undoName(a)} data-testid={`br-applied-undo-${a.id}`}>Undo</button>
             ) : null}
           </li>
         ))}
@@ -292,9 +292,9 @@ export function ProposedFixes({ defaultOpen = false, compact = false }: { defaul
             const what = `${first ? first.displayName : kindTitle(p)}${p.rowCount > 1 ? ` +${p.rowCount - 1}` : ""} → ${p.action.target.label}`;
             return (
               <li key={p.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 md:px-6" data-testid="br-fix" data-kind={p.kind}>
-                <span className="text-micro font-semibold uppercase tracking-wider text-secondary-ink">Fix</span>
+                <span className="text-micro font-medium uppercase tracking-wider text-secondary-ink">Fix</span>
                 <span className="min-w-0 flex-1 truncate text-body text-foreground" title={what} data-testid="br-fix-action">{what}</span>
-                <span className="fig text-body font-semibold text-foreground" data-testid="br-fix-total">{cents(Math.abs(Number(p.total)))}</span>
+                <span className="fig text-body font-medium text-foreground" data-testid="br-fix-total">{cents(Math.abs(Number(p.total)))}</span>
                 <span className="flex gap-2">
                   <button type="button" className={btnSecondarySm} onClick={(e) => openDialog(p, false, e.currentTarget)} aria-label={`Preview: ${subjectOf(p)}`} data-testid="br-fix-preview">Preview</button>
                   <button type="button" className={btnSecondarySm} onClick={(e) => openDialog(p, true, e.currentTarget)} aria-label={`Apply: ${subjectOf(p)}`} data-testid="br-fix-apply">Apply</button>
@@ -304,7 +304,7 @@ export function ProposedFixes({ defaultOpen = false, compact = false }: { defaul
           })}
           {justApplied.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 md:px-6" data-testid="br-fix-applied">
-              <span className="text-micro font-semibold uppercase tracking-wider text-secondary-ink">Fix</span>
+              <span className="text-micro font-medium uppercase tracking-wider text-secondary-ink">Fix</span>
               <span className="min-w-0 flex-1 truncate text-body text-foreground">{a.label}</span>
               <button type="button" className={btnSecondarySm} onClick={() => void undo(a.id, a.label)} aria-label={`Undo: ${a.label}`} data-testid={`br-applied-undo-${a.id}`}>Undo</button>
             </li>
@@ -352,7 +352,7 @@ export function ProposedFixes({ defaultOpen = false, compact = false }: { defaul
       <summary ref={summaryRef} className="press block cursor-pointer px-4 py-3" data-testid="br-fixes-summary">
         {/* Two lines, always: the height is reserved while the count is on its way, so nothing below moves. */}
         <span className="flex items-baseline justify-between gap-3">
-          <span className="text-body font-semibold text-foreground" data-testid="br-fixes-title">
+          <span className="text-body font-medium text-foreground" data-testid="br-fixes-title">
             {d ? (
               <><span className="fig" data-testid="br-fixes-count">{d.count}</span> proposed {d.count === 1 ? "fix" : "fixes"}</>
             ) : q.isError ? "Proposed fixes" : <span className="skeleton inline-block h-5 w-36 rounded-control align-middle" aria-busy="true" data-testid="br-fixes-count-loading" />}

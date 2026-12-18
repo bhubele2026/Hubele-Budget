@@ -136,7 +136,7 @@ export function AppearanceRow({ tone, className, chips }: { tone: "chrome" | "pa
                 pick(key);
               }}
               className={cn(
-                chips ? "press rounded-full font-semibold" : "press rounded-control font-semibold",
+                chips ? "press rounded-full font-medium" : "press rounded-control font-medium",
                 chrome
                   ? cn(
                       "px-2 py-1 text-micro",

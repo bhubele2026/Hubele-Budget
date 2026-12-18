@@ -25,7 +25,7 @@ export function PillToggle<T extends string>({
               active ? "bg-brand-navy text-white" : "text-neutral-600 hover:bg-white",
             )}
           >
-            <div className="text-body font-semibold leading-tight">{opt.label}</div>
+            <div className="text-body font-medium leading-tight">{opt.label}</div>
             <div
               className={cn(
                 "mt-0.5 text-micro",

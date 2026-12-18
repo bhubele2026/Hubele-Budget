@@ -65,7 +65,7 @@ export function Tile({
       <span aria-hidden className="tile-glow pointer-events-none absolute inset-0 -z-10" />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className={cell ? "text-micro font-medium text-neutral-600" : "text-body font-semibold text-foreground"}>
+          <h2 className={cell ? "text-micro font-medium text-neutral-600" : "text-body font-medium text-foreground"}>
             <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full align-[0.05em]", DOT[accent])} />
             <Link
               href={href}
@@ -102,7 +102,7 @@ export function Fig({ label, value, tone = "neutral", big = false, testid }: {
       {label ? <div className={figLabel}>{label}</div> : null}
       <div
         data-testid={testid}
-        className={cn("fig font-semibold", big ? "text-kpi" : "text-body", tone === "bad" ? "text-bad-ink" : "text-foreground")}
+        className={cn("fig font-medium", big ? "text-kpi" : "text-body", tone === "bad" ? "text-bad-ink" : "text-foreground")}
       >
         <RollIf value={value} />
       </div>

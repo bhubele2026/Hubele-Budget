@@ -18,7 +18,7 @@ export const CHARGE_CAP = 25;
 // Phone: date, merchant, amount on the first line and the category picker under the merchant. From `sm`: five columns.
 const CHARGE_GRID =
   "grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[4.5rem_minmax(0,1.6fr)_minmax(0,1fr)_minmax(9rem,12rem)_5.5rem] sm:gap-x-4";
-const head = "text-micro font-semibold uppercase tracking-label text-secondary-ink";
+const head = "text-micro font-medium uppercase tracking-label text-secondary-ink";
 
 export interface PlanEdit {
   categoryId: string;
@@ -96,9 +96,9 @@ export function OpenRow(props: {
       <Collapse open={shown} onClosed={props.onClosed}>
       <div className="px-2 pb-2 pt-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-micro font-semibold uppercase tracking-label text-neutral-700">Budget</span>
+          <span className="text-micro font-medium uppercase tracking-label text-neutral-700">Budget</span>
           {isExtra || props.planReadOnly ? (
-            <span className="fig text-body font-semibold text-foreground">{whole(planned)}</span>
+            <span className="fig text-body font-medium text-foreground">{whole(planned)}</span>
           ) : (
             <PlanField key={`${line.categoryId}-${line.plannedAmount}`} planned={planned} saving={props.planSaving} onSet={(amount) => props.onSetPlan({ categoryId: line.categoryId, amount })} />
           )}
@@ -143,7 +143,7 @@ export function OpenRow(props: {
                   className={`w-full ${props.reassigning ? "pointer-events-none opacity-60" : ""}`}
                 />
               </span>
-              <span role="cell" className="fig text-right font-semibold sm:col-start-auto">
+              <span role="cell" className="fig text-right font-medium sm:col-start-auto">
                 {cents((props.incoming ? 1 : -1) * (Number.parseFloat(t.amount) || 0))}
               </span>
             </div>

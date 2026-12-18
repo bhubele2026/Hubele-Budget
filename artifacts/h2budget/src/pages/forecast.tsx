@@ -2028,7 +2028,7 @@ export default function ForecastPage({
     return (
       <div className="space-y-4">
         {/* The screen names itself while it loads and when it failed; a failed first read leaves no skeleton pulsing under the error. */}
-        <h1 className="text-display font-semibold text-foreground">{forecastTitle(mode)}</h1>
+        <h1 className="text-display font-medium text-foreground">{forecastTitle(mode)}</h1>
         {forecastError ? <div role="alert" className={errorBanner}>Couldn't load the forecast. <button type="button" className={btnLink} onClick={() => void refetchForecast()}>Retry forecast</button></div> : <Skeleton className="h-10 w-48" />}
         {!forecastError && <Skeleton className="h-96 w-full" />}
       </div>
@@ -2597,7 +2597,7 @@ export default function ForecastPage({
                   className="h-4 w-4 text-neutral-500"
                   aria-hidden="true"
                 />
-                <h2 className="sr-only text-title font-semibold text-foreground">
+                <h2 className="sr-only text-title font-medium text-foreground">
                   From Chase · {monthFilter}
                 </h2>
                 <span className="chip warn">{bankReconcile.pending} pending</span>
@@ -3059,7 +3059,7 @@ export default function ForecastPage({
                 <section className={kitCard}>
                   <div className={`${cardHead} flex-wrap`}>
                     {/* Folded (readable), the section's head already says it: the heading is read, not shown twice. */}
-                    <h2 className={readable ? "sr-only" : "text-title font-semibold text-foreground"}>
+                    <h2 className={readable ? "sr-only" : "text-title font-medium text-foreground"}>
                       Planned items
                     </h2>
                     <Help>
@@ -3122,7 +3122,7 @@ export default function ForecastPage({
                 <CollapsibleSection id="missed" title={`Missed · ${monthFilter}`} count={missed.length} chipClass="chip bad" total={formatCurrency(missedTotal)} forceOpen={bucketHasHighlight(listed)}>
                 <section className={kitCard} data-testid="missed-bucket-panel">
                   <div className={cardHead}>
-                    <h2 className="sr-only text-title font-semibold text-foreground">
+                    <h2 className="sr-only text-title font-medium text-foreground">
                       Missed · {monthFilter}
                     </h2>
                     <span className="chip bad">{missed.length}</span>
@@ -3227,7 +3227,7 @@ export default function ForecastPage({
                       className="h-4 w-4 text-neutral-500"
                       aria-hidden="true"
                     />
-                    <h2 className="sr-only text-title font-semibold text-foreground">
+                    <h2 className="sr-only text-title font-medium text-foreground">
                       Moved · {monthFilter}
                     </h2>
                     <span className="chip info">{moved.length}</span>
@@ -3348,7 +3348,7 @@ export default function ForecastPage({
               const bucketTotal = bucket.reduce((s, b) => s + b.amount, 0);
               return (
                 <div className={cardHead} data-testid="review-bucket-header">
-                  <h2 className="sr-only text-title font-semibold text-foreground">
+                  <h2 className="sr-only text-title font-medium text-foreground">
                     Review bucket
                   </h2>
                   <span className="chip gray" data-testid="review-bucket-count">

@@ -57,7 +57,7 @@ export function PageHeader({
             </span>
           ) : null}
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="text-display font-semibold text-foreground" data-testid={titleTestId}>
+            <h1 className="text-display font-medium text-foreground" data-testid={titleTestId}>
               {title}
               {context ? <span className="font-normal text-neutral-500"> · {context}</span> : null}
             </h1>

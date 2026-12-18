@@ -76,14 +76,14 @@ function TileFigures({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {head}
-          <div className="mt-2 fig text-title font-semibold leading-none text-foreground" data-testid={`amex-owed-${accountId}`}>
+          <div className="mt-2 fig text-title font-medium leading-none text-foreground" data-testid={`amex-owed-${accountId}`}>
             {loading ? <span className="inline-block h-5 w-24 animate-pulse rounded bg-platinum-2 align-middle" aria-busy="true" /> : moneyFace(figures.owed)}
           </div>
           <div className="mt-1 text-micro text-neutral-500">Owed</div>
           {showPurchases ? (
             <div className="mt-2 text-micro text-neutral-500" data-testid={`amex-band-purchases-${accountId}`}>
               Purchases{" "}
-              <span className="fig font-semibold text-foreground">
+              <span className="fig font-medium text-foreground">
                 {loading ? "…" : moneyFace(figures.purchases)}
               </span>
             </div>

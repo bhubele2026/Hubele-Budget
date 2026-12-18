@@ -216,14 +216,14 @@ export function CardPayMode({
   // The fix line, when the card has no mode in effect: the cause, and where to fix it.
   const remedy = showsRemedy(card) ? block : null;
   const addInRemedy = remedy?.reason === "no_debt" && addNode != null;
-  const LINKC = "font-semibold text-brand-navy underline";
+  const LINKC = "font-medium text-brand-navy underline";
   return (
     <div className="space-y-1 text-body" data-testid={`amex-paymode-${card.accountId}`}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {showName ? <span className="text-neutral-600">{label}:</span> : null}
-        <span className="font-semibold text-brand-ink" data-testid="amex-paymode-word">{payModeWords(card)}</span>
+        <span className="font-medium text-brand-ink" data-testid="amex-paymode-word">{payModeWords(card)}</span>
         {canSet ? (
-          <button type="button" className="press text-label font-semibold text-brand-navy underline" onClick={() => setPick(current ?? "in_full")} data-testid="amex-paymode-change">
+          <button type="button" className="press text-label font-medium text-brand-navy underline" onClick={() => setPick(current ?? "in_full")} data-testid="amex-paymode-change">
             Change
           </button>
         ) : owner === "unknown" ? (
@@ -245,7 +245,7 @@ export function CardPayMode({
       <div>
         <button
           type="button"
-          className="press inline-flex min-h-8 items-center text-label font-semibold text-brand-navy underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          className="press inline-flex min-h-8 items-center text-label font-medium text-brand-navy underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
           aria-expanded={whyOpen}
           aria-controls={whyId}
           onClick={() => setWhyOpen((o) => !o)}
@@ -336,7 +336,7 @@ export function CardPayModeChip({ card, addNode }: { card: AmexSummaryCard; addN
         aria-controls={bodyId}
         onClick={() => setOpen((o) => !o)}
         data-testid={`amex-paymode-chip-${card.accountId}`}
-        className={`press fig inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-micro font-semibold ${
+        className={`press fig inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-micro font-medium ${
           needs ? "bg-bad-bg text-bad-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press"
         }`}
       >

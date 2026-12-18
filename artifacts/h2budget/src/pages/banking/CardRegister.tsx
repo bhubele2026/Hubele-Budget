@@ -164,7 +164,7 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
                   dateNode={t.pending ? <Chip>Pending</Chip> : <span className="fig">{dayWords(t.occurredOn.slice(0, 10))}</span>}
                   unsure={!t.categoryId}
                   amountNode={
-                    <span className={cn("fig font-semibold", amount > 0 ? "text-chip-good-ink" : "text-foreground")} data-testid={`amount-${t.id}`}>
+                    <span className={cn("fig font-medium", amount > 0 ? "text-chip-good-ink" : "text-foreground")} data-testid={`amount-${t.id}`}>
                       {amount > 0 ? "+" : ""}{formatCurrency(amount)}
                     </span>
                   }

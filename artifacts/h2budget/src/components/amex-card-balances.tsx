@@ -90,7 +90,7 @@ export function AmexCardBalances({
                     aria-label={`${label}: owed ${owed}, purchases ${bought}${word ? `, ${word.text}` : ""}`}
                   >
                     <span className="min-w-0 text-label font-medium text-brand-navy [overflow-wrap:anywhere]">{label}</span>
-                    <span className="text-right fig text-label font-semibold text-foreground" data-testid={`amex-card-owed-${c.accountId}`}>
+                    <span className="text-right fig text-label font-medium text-foreground" data-testid={`amex-card-owed-${c.accountId}`}>
                       {owed}
                     </span>
                     <span className="fig text-micro text-neutral-600 sm:text-right sm:text-label sm:text-foreground" data-testid={`amex-card-purchases-${c.accountId}`}>
@@ -101,7 +101,7 @@ export function AmexCardBalances({
                       {word ? (
                         <>
                           {word.text}
-                          {word.choose ? <span className="font-semibold text-brand-navy underline"> · Choose</span> : null}
+                          {word.choose ? <span className="font-medium text-brand-navy underline"> · Choose</span> : null}
                         </>
                       ) : null}
                     </span>

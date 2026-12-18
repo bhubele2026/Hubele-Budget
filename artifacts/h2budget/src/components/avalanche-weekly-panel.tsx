@@ -72,7 +72,7 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
   return (
     <div className="panel span-12" data-testid="panel-avalanche-weekly">
       <div className="panel-head">
-        <span className="text-title font-semibold text-foreground">Avalanche payments</span>
+        <span className="text-title font-medium text-foreground">Avalanche payments</span>
         <Help className="ml-auto">
           Weekly pays the most the forecast says is safe each week, never taking checking below your cash
           cushion. The monthly amount stays as the target. When a debt is paid off, its minimum joins the
@@ -146,7 +146,7 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
               <div data-testid="avalanche-this-week">
                 <div className={fieldLabel}>{thisLabel}</div>
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                  <span className="fig text-kpi font-semibold text-foreground">
+                  <span className="fig text-kpi font-medium text-foreground">
                     {formatCurrency(shown)}
                   </span>
                   <span className="text-body text-neutral-600">
@@ -166,7 +166,7 @@ export function AvalancheWeeklyPanel({ settings, onUpdate, saving = false }: Pro
                 )}
                 {paidHere && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-label text-neutral-600" data-testid="avalanche-week-paid-row">
-                    <span className="font-semibold text-brand-navy">Paid</span>
+                    <span className="font-medium text-brand-navy">Paid</span>
                     {paidHere.targets
                       .filter((t) => t.paidOff)
                       .map((t) => (

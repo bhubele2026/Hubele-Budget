@@ -105,7 +105,7 @@ export function TxDrawer({
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <StatusBadge state={row.pending ? "pending" : "confirmed"} data-testid="tx-drawer-state">{row.pending ? "Pending" : "Posted"}</StatusBadge>
-              <span className="fig text-kpi font-semibold text-foreground" data-testid="tx-drawer-amount">
+              <span className="fig text-kpi font-medium text-foreground" data-testid="tx-drawer-amount">
                 {formatDisplayAmount(Number(row.amount))}
               </span>
             </div>

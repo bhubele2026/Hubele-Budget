@@ -252,7 +252,7 @@ export function PointLabels({
       dataKey={dataKey}
       position={position}
       formatter={fmt}
-      style={{ fontSize: 10, fontWeight: 600, fill: color }}
+      style={{ fontSize: 10, fontWeight: 500, fill: color }}
     />
   );
 }
@@ -316,7 +316,7 @@ function SeriesTooltip({
       style={{ minWidth: 150 }}
     >
       {label != null && (
-        <div className="mb-1 font-semibold text-foreground">
+        <div className="mb-1 font-medium text-foreground">
           {shortMonth(String(label))}
         </div>
       )}
@@ -574,7 +574,7 @@ export function HBar({
               dataKey={valueKey}
               position="right"
               formatter={axisFmt}
-              style={{ fontSize: 11, fontWeight: 600, fill: CHART_INK.label }}
+              style={{ fontSize: 11, fontWeight: 500, fill: CHART_INK.label }}
             />
           </Bar>
         </ComposedChart>
@@ -661,7 +661,7 @@ export function Donut({
             pointerEvents: "none",
           }}
         >
-          <span className="fig text-xl font-semibold text-foreground">
+          <span className="fig text-xl font-medium text-foreground">
             {fmt(total)}
           </span>
           {centerLabel && (

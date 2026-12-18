@@ -112,7 +112,7 @@ export default function WhatsNewSheet(props: WhatsNewSheetProps) {
             const Title = i === 0 ? DialogTitle : "h2";
             return (
               <section key={u.id} data-whats-new-update={u.id} className={cn(i > 0 && "mt-5 border-t border-brand-line pt-5")}>
-                <Title className={cn("mt-1 text-title font-semibold leading-snug text-foreground")}>{u.headline}</Title>
+                <Title className={cn("mt-1 text-title font-medium leading-snug text-foreground")}>{u.headline}</Title>
                 <p className="mt-1 text-label text-neutral-600">
                   {formatDay(u.id)}
                   {unreadIds.has(u.id) ? <NewChip /> : null}
@@ -121,7 +121,7 @@ export default function WhatsNewSheet(props: WhatsNewSheetProps) {
                 <ul className="mt-3 flex list-none flex-col gap-3 p-0">
                   {u.items.map((item) => (
                     <li key={item.title}>
-                      <p className="text-body font-semibold text-foreground">{item.title}</p>
+                      <p className="text-body font-medium text-foreground">{item.title}</p>
                       <p className="mt-0.5 text-body leading-relaxed text-neutral-700">{item.body}</p>
                     </li>
                   ))}
@@ -135,7 +135,7 @@ export default function WhatsNewSheet(props: WhatsNewSheetProps) {
               <div className="mt-2 flex flex-col gap-4">
                 {earlier.map((u) => (
                   <div key={u.id} data-whats-new-update={u.id}>
-                    <p className="text-body font-semibold text-foreground">
+                    <p className="text-body font-medium text-foreground">
                       {u.headline}
                       {unreadIds.has(u.id) ? <NewChip /> : null}
                     </p>
@@ -144,7 +144,7 @@ export default function WhatsNewSheet(props: WhatsNewSheetProps) {
                     <ul className="mt-1 flex list-none flex-col gap-1 p-0">
                       {u.items.map((item) => (
                         <li key={item.title} className="text-label leading-relaxed text-neutral-700">
-                          <span className="font-semibold text-foreground">{item.title}.</span> {item.body}
+                          <span className="font-medium text-foreground">{item.title}.</span> {item.body}
                         </li>
                       ))}
                     </ul>

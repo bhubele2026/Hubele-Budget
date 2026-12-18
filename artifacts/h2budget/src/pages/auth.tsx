@@ -44,7 +44,7 @@ function PendingInvitationCheck() {
       <div className="flex items-start gap-2.5">
         <Mail className="w-4 h-4 mt-0.5 text-accent-foreground shrink-0" />
         <div>
-          <p className="font-semibold text-foreground">Invited recently?</p>
+          <p className="font-medium text-foreground">Invited recently?</p>
           <p className="text-muted-foreground">
             H2 Budget is invite-only. Open the link from your invitation
             email to finish setting up your account — signing in here
@@ -116,7 +116,7 @@ function MarketingHero() {
         <p className="text-label font-medium text-brand-navy">
           The household, handled
         </p>
-        <h1 className="text-4xl xl:text-5xl font-semibold tracking-tight text-foreground leading-[1.05]">
+        <h1 className="text-4xl xl:text-5xl font-medium tracking-tight text-foreground leading-[1.05]">
           Where your money has nowhere to hide.
         </h1>
         <p className="text-base text-muted-foreground leading-relaxed">
@@ -205,7 +205,7 @@ function AuthLayout({
               {intro.eyebrow}
             </p>
             <h2
-              className="text-2xl lg:text-[28px] font-semibold tracking-tight text-foreground"
+              className="text-2xl lg:text-[28px] font-medium tracking-tight text-foreground"
               data-testid="auth-title"
             >
               {intro.title}

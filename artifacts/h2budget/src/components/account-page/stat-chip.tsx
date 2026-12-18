@@ -60,7 +60,7 @@ export function StatChip({
       </div>
       <div
         className={cn(
-          "tabular-nums font-semibold tracking-[-0.02em] leading-none text-[1.9rem]",
+          "tabular-nums font-medium tracking-[-0.02em] leading-none text-[1.9rem]",
           (isLoading || isMissing) &&
             "text-base font-normal text-muted-foreground",
           !(isLoading || isMissing) && valueClassName,
@@ -130,7 +130,7 @@ export function StatChipUnavailable({
       <div className="text-[11px] font-medium tracking-[0.1em] text-warning flex items-center gap-1">
         <AlertTriangle className="h-3 w-3" /> {label}
       </div>
-      <div className="tabular-nums font-semibold text-lg leading-none">
+      <div className="tabular-nums font-medium text-lg leading-none">
         Unavailable
       </div>
       <div className="text-[11px] leading-tight">{hint}</div>

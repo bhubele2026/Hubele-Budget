@@ -53,7 +53,7 @@ export function AvalancheScheduleCard() {
   return (
     <div className="panel" data-testid="card-avalanche-schedule">
       <div className="panel-head">
-        <span className="text-title font-semibold text-foreground">Schedule</span>
+        <span className="text-title font-medium text-foreground">Schedule</span>
         {target && (
           <span className="truncate text-micro text-neutral-500">
             {target.debtName} · {(target.apr * 100).toFixed(2)}% APR
@@ -74,7 +74,7 @@ export function AvalancheScheduleCard() {
             data-testid="button-toggle-avalanche-schedule"
             className="press flex w-full items-center gap-2 px-4 py-2.5 text-left text-body text-neutral-600 hover:text-brand-navy"
           >
-            <span className="fig text-label font-semibold text-foreground">
+            <span className="fig text-label font-medium text-foreground">
               {formatCurrency(data.totalProposed)}
             </span>
             <span className="text-micro text-neutral-500">
@@ -127,7 +127,7 @@ export function AvalancheScheduleCard() {
                       <td className={`${td} text-micro font-medium text-neutral-500`}>
                         Total
                       </td>
-                      <td className={`${tdNum} font-semibold`}>
+                      <td className={`${tdNum} font-medium`}>
                         {formatCurrency(data.totalProposed)}
                       </td>
                       <td className={`${td} text-neutral-500`} colSpan={2}>

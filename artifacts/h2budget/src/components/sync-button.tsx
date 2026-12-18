@@ -178,7 +178,7 @@ export function SyncButton({
         ) : null}
         <button
           type="button"
-          className="press -mr-1 flex min-h-9 min-w-9 flex-none items-center justify-center rounded-control px-2 py-0.5 text-micro font-semibold text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
+          className="press -mr-1 flex min-h-9 min-w-9 flex-none items-center justify-center rounded-control px-2 py-0.5 text-micro font-medium text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
           onClick={() => {
             void runSync();
           }}
@@ -362,7 +362,7 @@ function ReauthPopover({
           Reconnect
           {count > 1 ? (
             <span
-              className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
+              className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground"
               data-testid="badge-plaid-reconnect-count"
             >
               {count}

@@ -164,10 +164,10 @@ export function TabRibbon({
                 className={`press tab-link relative isolate flex flex-none items-center whitespace-nowrap px-2 text-label md:px-3 ${
                   light
                     ? on
-                      ? "font-semibold text-brand-navy"
+                      ? "font-medium text-brand-navy"
                       : "font-medium text-neutral-600 hover:text-foreground"
                     : on
-                      ? "font-semibold text-chrome-ink"
+                      ? "font-medium text-chrome-ink"
                       : "font-medium text-chrome-ink-3 hover:text-chrome-ink-hover"
                 }`}
               >

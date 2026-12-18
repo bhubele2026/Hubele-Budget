@@ -71,7 +71,7 @@ function ChipButton({ children, open, onClick, testId }: { children: React.React
       aria-expanded={open}
       onClick={onClick}
       data-testid={testId}
-      className="press fig inline-flex items-center whitespace-nowrap rounded-full bg-chip-bg px-3 py-1 text-micro font-semibold text-foreground hover:bg-chrome-press"
+      className="press fig inline-flex items-center whitespace-nowrap rounded-full bg-chip-bg px-3 py-1 text-micro font-medium text-foreground hover:bg-chrome-press"
     >
       {children}
     </button>
@@ -322,7 +322,7 @@ export default function AvalanchePage() {
 
       <Card bare data-testid="payoff-order">
         <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-5 md:px-6">
-          <h2 className="text-title font-semibold text-foreground">Payoff order</h2>
+          <h2 className="text-title font-medium text-foreground">Payoff order</h2>
           <ChoiceChips<Filter>
             ariaLabel="Which debts"
             value={filter}
@@ -590,7 +590,7 @@ function DebtDetail({
   return (
     <div className="sticky left-0 w-[calc(100vw-4.5rem)] max-w-full space-y-3 md:w-auto" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-2 text-title font-semibold text-foreground">{debt.name}</h3>
+        <h3 className="mr-2 text-title font-medium text-foreground">{debt.name}</h3>
         <button type="button" className={btn} onClick={onPay} data-testid="btn-pay-debt">
           Pay
         </button>

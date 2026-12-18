@@ -51,7 +51,7 @@ export function AccountSelector({
         data-testid="account-chip-all"
         className={cn(chipBase, selectedId === null ? SELECTED : "border-brand-line")}
       >
-        <span className="text-label font-semibold text-foreground">All accounts</span>
+        <span className="text-label font-medium text-foreground">All accounts</span>
         <span className="text-micro text-neutral-500">Recent activity from every account</span>
       </Link>
       {entries.map((e) => {

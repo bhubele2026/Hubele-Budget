@@ -72,7 +72,7 @@ export default function CardsCard() {
         )}
         <div className="mt-5 border-t border-brand-line pt-5">
           <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h3 className="text-title font-semibold text-foreground">Charged this week</h3>
+            <h3 className="text-title font-medium text-foreground">Charged this week</h3>
             <div className="fig text-micro text-secondary-ink" data-testid="overview-cards-week">
               {period} · {whole(weekTotal)}
             </div>

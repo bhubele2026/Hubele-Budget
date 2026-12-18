@@ -2567,10 +2567,10 @@ export default function TransactionsPage({
                     amount={rangeTotals.net}
                     colored
                     signed
-                    className="fig text-title font-semibold"
+                    className="fig text-title font-medium"
                   />
                 ) : (
-                  <span className="fig text-title font-semibold text-neutral-500">
+                  <span className="fig text-title font-medium text-neutral-500">
                     —
                   </span>
                 )}
@@ -2587,7 +2587,7 @@ export default function TransactionsPage({
               actions={
                 balanceUnavailable ? (
                   <span
-                    className="text-label font-semibold text-neutral-500"
+                    className="text-label font-medium text-neutral-500"
                     title="Only the account the bank balance reads has a balance here."
                     data-testid="chase-balance-unavailable"
                   >
@@ -2596,10 +2596,10 @@ export default function TransactionsPage({
                 ) : checkingEnd != null ? (
                   <MoneyText
                     amount={checkingEnd}
-                    className="fig text-title font-semibold text-foreground"
+                    className="fig text-title font-medium text-foreground"
                   />
                 ) : (
-                  <span className="fig text-title font-semibold text-neutral-500">
+                  <span className="fig text-title font-medium text-neutral-500">
                     —
                   </span>
                 )
@@ -2720,7 +2720,7 @@ export default function TransactionsPage({
       // H2 is not sure: no category yet, or one it only guessed.
       unsure: !tx.categoryId || tx.categoryProvisional === true,
       amountNode: (
-        <span className={cn("fig font-semibold", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
+        <span className={cn("fig font-medium", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
           {parseSigned(tx.amount) > 0 ? "+" : ""}{formatCurrency(parseSigned(tx.amount))}
         </span>
       ),
@@ -2926,7 +2926,7 @@ export default function TransactionsPage({
               style={{ top: "var(--page-sticky-top, 0px)" }}
               data-testid="bulk-bar"
             >
-              <span className="fig text-label font-semibold text-brand-navy">
+              <span className="fig text-label font-medium text-brand-navy">
                 {allMatching ? allMatching.count.toLocaleString("en-US") : selected.size} selected
               </span>
               {/* Forecast actions need row ids; "all matching" reviews by filter only. */}

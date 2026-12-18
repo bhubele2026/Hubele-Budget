@@ -47,7 +47,7 @@ function SetPlanLink({ view }: { view: "week" | "month" }) {
   return (
     <Link
       href={`/spending/${view}?plan=1`}
-      className="text-micro font-semibold text-brand-navy underline"
+      className="text-micro font-medium text-brand-navy underline"
       onClick={(e: { stopPropagation: () => void }) => e.stopPropagation()}
       data-testid="plan-hook-set-plan"
     >
@@ -266,7 +266,7 @@ export function PlanDropRow({
               data-testid={`plan-hook-details-${testKey}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <summary className="cursor-pointer font-semibold text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 rounded-control">
+              <summary className="cursor-pointer font-medium text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 rounded-control">
                 Details
               </summary>
               <p className="mt-1" data-testid={`plan-hook-item-${testKey}`}>{itemNote}</p>
