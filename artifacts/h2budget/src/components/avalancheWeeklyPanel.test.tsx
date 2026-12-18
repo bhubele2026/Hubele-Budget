@@ -86,7 +86,6 @@ const PLAN: AvalancheWeeklyPlan = {
 };
 
 const settings = (over: Partial<AvalancheSettings> = {}): AvalancheSettings => ({
-  strategy: "avalanche",
   extraSource: "manual",
   extraBudgetCategoryId: null,
   manualExtra: "2600.00",

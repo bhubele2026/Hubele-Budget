@@ -1,12 +1,12 @@
-// (PR-D) The debt plan's pure maths: strategies, the debt-free range and the
+// (PR-D) The debt plan's pure maths: the debt-free range and the
 // milestones — all readings of the one engine, `simulate`.
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import {
-  compareStrategies,
   debtFreeRange,
   milestonesFor,
   planAssumptions,
+  round2,
   simulate,
   type PlanDebt,
   type SimDebt,
@@ -15,30 +15,20 @@ import {
 
 // ⚠️ PINNED FROM THE PARENT COMMIT (0352c748), before PR-D touched
 // `simulate`: months, interest, kill order and a sha256 of the WHOLE result
-// (every month, every per-debt row) for avalanche and snowball on three fixed
+// (every month, every per-debt row) for the avalanche on three fixed
 // synthetic portfolios. PR-D added an optional `newChargesPerMonth`; with it
 // absent the engine must produce these byte for byte.
 const PINS: Record<string, { months: number | null; interest: number; kills: string; digest: string }> = {
   "p1|0|avalanche": { months: 57, interest: 5559.63, kills: "b@47,c@55,a@57", digest: "0d40dcbdb53ca25a21c2b162f43bd1f3aec62326a0a153c78f0bc1f1540feaae" },
-  "p1|0|snowball": { months: 57, interest: 5583.4, kills: "b@47,c@54,a@57", digest: "12dacd292c5c9eccfad686fab7250beff6aeb57003b4ee02d859e73d62ea9b94" },
   "p1|150|avalanche": { months: 35, interest: 2618.91, kills: "a@19,b@23,c@35", digest: "4eb6e13ceae2943baa8f5864c73e0d78920ecc8dd8e6734a4fe9e1b3190c0a51" },
-  "p1|150|snowball": { months: 35, interest: 2769.67, kills: "b@9,a@23,c@35", digest: "563a5904e6239d5cc3bf73bc82ba8e46f9e152e410ef021cdb74fffd6d1a3e0d" },
   "p1|300|avalanche": { months: 26, interest: 1828.4, kills: "a@12,b@15,c@26", digest: "0b1c09ab9765fd9d1084519afaad4c6a3c352bb3502367aad8533061112e47df" },
-  "p1|300|snowball": { months: 26, interest: 1924.84, kills: "b@5,a@15,c@26", digest: "c9bedc54724e5960a513dc3a0604020b71a3ed1a6a0a68cf9efd962901e57bdd" },
   "p1|1000|avalanche": { months: 12, interest: 818.62, kills: "a@4,b@6,c@12", digest: "cad6258ad5f2c15669faf78438ab2abacf24f09742582a7d7b9d73106f2f3a20" },
-  "p1|1000|snowball": { months: 12, interest: 853.09, kills: "b@2,a@6,c@12", digest: "4f2e32e82ef5179f30b53fcddd9d2d8c426c850cc1efe3ed909f52d1a729bd21" },
   "p2|0|avalanche": { months: 45, interest: 1478.73, kills: "d3@14,d1@24,d2@41,d4@45", digest: "67b33fd20b54535ecb0af9c62cbb17bfd04022d228fd7ebe1d43b935343b21e5" },
-  "p2|0|snowball": { months: 45, interest: 1478.73, kills: "d3@14,d1@24,d2@41,d4@45", digest: "67b33fd20b54535ecb0af9c62cbb17bfd04022d228fd7ebe1d43b935343b21e5" },
   "p2|75|avalanche": { months: 32, interest: 745.08, kills: "d1@8,d3@14,d2@22,d4@32", digest: "635804f523a380b967c9dc421eb026adc8250d56c53c16047e620a065e151e57" },
-  "p2|75|snowball": { months: 32, interest: 753.37, kills: "d3@4,d1@9,d2@22,d4@32", digest: "0a3c4954a03a2213c0027be2aacd0d2c619389a7376a730a315cba26f6fccfdb" },
   "p2|150|avalanche": { months: 24, interest: 497.26, kills: "d1@4,d3@14,d2@15,d4@24", digest: "41979ca207422d7df134e75d5f8e71d91e624ea652db30db378b12e3ff6f8bc3" },
-  "p2|150|snowball": { months: 25, interest: 513.11, kills: "d3@2,d1@6,d2@15,d4@25", digest: "d6a72ab889a4119086d1b3973bd4533f85e8d9dc056f7fd15701e76cc7c25c0a" },
   "p3|0|avalanche": { months: null, interest: 8503322772.14, kills: "v@41", digest: "3785da286b074a73b46667e12824615ce0175f689f9ba08ffe3c6e4f79fd284c" },
-  "p3|0|snowball": { months: null, interest: 8503322772.14, kills: "v@41", digest: "3785da286b074a73b46667e12824615ce0175f689f9ba08ffe3c6e4f79fd284c" },
   "p3|200|avalanche": { months: 50, interest: 8139.29, kills: "v@41,u@50", digest: "5c6dbcb497d81c24afd3f20ae8aba4b40eec38675f605607fcca0d9393edebb1" },
-  "p3|200|snowball": { months: 53, interest: 9470.71, kills: "v@9,u@53", digest: "9ed2dfe49ba9956e59847fe42188a4838ffb295fbcf0c526b801d3d971e7d288" },
   "p3|500|avalanche": { months: 22, interest: 3112.41, kills: "u@20,v@22", digest: "4a946d700dfbb7f95f9c2133229be4ecac7aa9cd51a75441472acee15d6a427a" },
-  "p3|500|snowball": { months: 23, interest: 3670.78, kills: "v@4,u@23", digest: "4da3a2f376814017c79a02f57b3793cd3058716a6cba06159d34150fd9aa51a5" },
 };
 
 const P: Record<string, { debts: SimDebt[]; extras: number[] }> = {
@@ -74,9 +64,9 @@ function digest(r: SimResult): string {
 
 describe("simulate — byte-identical to the parent commit", () => {
   for (const [key, pin] of Object.entries(PINS)) {
-    const [name, extra, strategy] = key.split("|") as [string, string, "avalanche" | "snowball"];
+    const [name, extra] = key.split("|") as [string, string, string];
     it(`${key}`, () => {
-      const opts = { debts: P[name]!.debts, extraPerMonth: Number(extra), strategy, startDate: START };
+      const opts = { debts: P[name]!.debts, extraPerMonth: Number(extra), startDate: START };
       const r = simulate(opts);
       expect(r.ranOutOfTime ? null : r.monthsToFreedom).toBe(pin.months);
       expect(r.totalInterestPaid).toBe(pin.interest);
@@ -88,46 +78,25 @@ describe("simulate — byte-identical to the parent commit", () => {
   }
 });
 
-describe("compareStrategies", () => {
-  it("avalanche is exactly simulate(avalanche); snowball exactly simulate(snowball)", () => {
+describe("the pinned avalanche runs", () => {
+  it("each pin is exactly simulate(): months, interest and first payoff (highest interest first)", () => {
     for (const [name, p] of Object.entries(P)) {
       for (const extra of p.extras) {
-        const c = compareStrategies(p.debts, extra, "2026-10");
-        for (const strategy of ["avalanche", "snowball"] as const) {
-          const pin = PINS[`${name}|${extra}|${strategy}`]!;
-          const s = c[strategy];
-          expect(s.monthsToFreedom).toBe(pin.months);
-          expect(s.totalInterest).toBe(pin.months === null ? null : pin.interest);
-          const first = pin.kills.split(",")[0]!.split("@")[0]!;
-          expect(s.firstKill?.debtId).toBe(first);
-        }
+        const pin = PINS[`${name}|${extra}|avalanche`]!;
+        const sim = simulate({ debts: p.debts, extraPerMonth: extra, startDate: START });
+        const done = !sim.ranOutOfTime;
+        expect(done ? sim.monthsToFreedom : null).toBe(pin.months);
+        expect(done ? round2(sim.totalInterestPaid) : null).toBe(pin.months === null ? null : pin.interest);
+        expect(sim.killedOrder[0]?.id).toBe(pin.kills.split(",")[0]!.split("@")[0]!);
       }
     }
   });
 
-  it("snowball pays the smallest balance first; avalanche the highest APR", () => {
-    const c = compareStrategies(P.p1!.debts, 300, "2026-10");
-    expect(c.avalanche.firstKill).toEqual({ debtId: "a", month: "2027-09" });
-    expect(c.snowball.firstKill).toEqual({ debtId: "b", month: "2027-02" });
-    // Avalanche saves interest here; the delta says by how much, snowball − avalanche.
-    expect(c.delta.months).toBe(0);
-    expect(c.delta.interest).toBe(96.44);
-    expect(c.avalanche.debtFreeMonth).toBe("2028-11");
-    expect(c.killMonths.find((k) => k.debtId === "b")).toEqual({ debtId: "b", avalanche: "2027-12", snowball: "2027-02" });
-  });
-
-  it("snowball ≠ avalanche whenever the orders differ (a mutant that aliases them fails here)", () => {
-    const c = compareStrategies(P.p3!.debts, 200, "2026-10");
-    expect(c.avalanche.monthsToFreedom).toBe(50);
-    expect(c.snowball.monthsToFreedom).toBe(53);
-    expect(c.delta).toEqual({ months: 3, interest: 1331.42 });
-  });
-
   it("a plan that never finishes reports null, never Infinity or a fake date", () => {
-    const c = compareStrategies(P.p3!.debts, 0, "2026-10");
-    expect(c.avalanche).toMatchObject({ monthsToFreedom: null, debtFreeMonth: null, totalInterest: null });
-    expect(c.delta).toEqual({ months: null, interest: null });
-    expect(JSON.stringify(c)).not.toContain("Infinity");
+    const r = debtFreeRange(P.p3!.debts, 0, 0, { startISO: "2026-10" });
+    expect(r.runs[0]).toMatchObject({ debtFreeMonth: null, totalInterest: null });
+    expect(r.latestMonth).toBeNull();
+    expect(JSON.stringify(r)).not.toContain("Infinity");
   });
 });
 
@@ -193,7 +162,7 @@ describe("milestonesFor", () => {
     { id: "b", name: "Card B", apr: 0.1799, balance: 1500, minPayment: 45, type: "credit_card", originalBalance: 1500 },
     { id: "c", name: "Loan C", apr: 0.0699, balance: 9800, minPayment: 210, type: "loan", originalBalance: 12000 },
   ];
-  const sim = simulate({ debts, extraPerMonth: 300, strategy: "avalanche", startDate: START });
+  const sim = simulate({ debts, extraPerMonth: 300, startDate: START });
 
   it("lists each payoff, the first card at $0, and every 25% step not yet reached, in month order", () => {
     const m = milestonesFor(sim, debts);
@@ -218,7 +187,7 @@ describe("milestonesFor", () => {
     expect(m.some((x) => x.key === "pct_25")).toBe(true);
     // 28,500 original, 15,500 owed → 45.6% paid at the start: 25% is behind.
     const higher = debts.map((d) => (d.id === "c" ? { ...d, originalBalance: 22000 } : d));
-    const m2 = milestonesFor(simulate({ debts: higher, extraPerMonth: 300, strategy: "avalanche", startDate: START }), higher);
+    const m2 = milestonesFor(simulate({ debts: higher, extraPerMonth: 300, startDate: START }), higher);
     expect(m2.some((x) => x.key === "pct_25")).toBe(false);
   });
 
@@ -227,7 +196,7 @@ describe("milestonesFor", () => {
       { id: "l", name: "Small loan", apr: 0.3, balance: 200, minPayment: 50, type: "loan" },
       { id: "k", name: "Card K", apr: 0.2, balance: 3000, minPayment: 90, type: "credit_card" },
     ];
-    const s = simulate({ debts: loanFirst, extraPerMonth: 100, strategy: "avalanche", startDate: START });
+    const s = simulate({ debts: loanFirst, extraPerMonth: 100, startDate: START });
     const m = milestonesFor(s, loanFirst);
     expect(s.killedOrder[0]!.id).toBe("l");
     expect(m.find((x) => x.key === "first_card_zero")!.debtId).toBe("k");
@@ -246,7 +215,7 @@ describe("milestonesFor", () => {
     // Large enough that leaving it out would move the % steps.
     const zero: PlanDebt = { id: "z", name: "Card Z", apr: 0.2, balance: 6000, minPayment: 150, type: "credit_card", status: "active", originalBalance: 0 };
     const all = [...debts, zero];
-    const s2 = simulate({ debts: all, extraPerMonth: 300, strategy: "avalanche", startDate: START });
+    const s2 = simulate({ debts: all, extraPerMonth: 300, startDate: START });
     // max(anchor, owed) = 6,000: the same as anchoring it at its balance — never dropped.
     expect(milestonesFor(s2, all)).toEqual(milestonesFor(s2, all.map((d) => (d.id === "z" ? { ...d, originalBalance: 6000 } : d))));
     // And it is in the basis: leaving it out (WP4 dropped a $0.00 anchor) gives other steps.

@@ -106,7 +106,6 @@ export default function DebtPage() {
       <DebtSection
         debts={debts ?? []}
         balanceHistory={debtBalanceHistory ?? []}
-        strategy={(avSettings?.strategy as "avalanche" | "snowball") ?? "avalanche"}
         extraPerMonth={Number(avExtra?.amount ?? avSettings?.manualExtra ?? 0)}
         today={today}
       />
@@ -117,21 +116,19 @@ export default function DebtPage() {
 function DebtSection({
   debts,
   balanceHistory,
-  strategy,
   extraPerMonth,
   today,
 }: {
   debts: import("@workspace/api-client-react").Debt[];
   balanceHistory: DebtBalanceHistoryEntry[];
-  strategy: "avalanche" | "snowball";
   extraPerMonth: number;
   today: Date;
 }) {
   const gid = useId().replace(/:/g, "");
   const simDebts = useMemo(() => debts.map(debtToSim), [debts]);
   const sim = useMemo(
-    () => simulate({ debts: simDebts, extraPerMonth, strategy }),
-    [simDebts, extraPerMonth, strategy],
+    () => simulate({ debts: simDebts, extraPerMonth }),
+    [simDebts, extraPerMonth],
   );
   const { totalBalance, totalMin } = useMemo(() => totalsForDebts(debts), [debts]);
 
@@ -429,7 +426,7 @@ function DebtSection({
         <PanelCard
           title="Payoff order"
           span={6}
-          help="Projected payoff date for every debt, in the order the current strategy clears them."
+          help="Projected payoff date for every debt, in the order the plan clears them (highest APR first)."
         >
           {killed.length === 0 ? (
             <div className={emptyNote}>No projected payoffs yet</div>
@@ -518,10 +515,7 @@ function DebtSection({
         Projection assumes a total monthly payment of{" "}
         {formatCurrency(totalMin + extraPerMonth)} — {formatCurrency(totalMin)} in
         minimums plus {formatCurrency(extraPerMonth)} extra — on the{" "}
-        {strategy === "avalanche"
-          ? "avalanche strategy (highest APR first)"
-          : "snowball strategy (smallest balance first)"}
-        .
+        avalanche strategy (highest APR first).
       </p>
     </PageGrid>
   );

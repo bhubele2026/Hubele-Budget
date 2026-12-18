@@ -16,59 +16,13 @@ function Money({ value }: { value: string | number | null | undefined }) {
   );
 }
 
-function Comparison({ plan, chosen }: { plan: DebtPlan; chosen: "avalanche" | "snowball" }) {
-  const name = (id: string) => plan.comparison.detail.debts.find((d) => d.debtId === id)?.name ?? "A debt";
-  const cols = [
-    { key: "avalanche" as const, label: "Avalanche", s: plan.comparison.avalanche },
-    { key: "snowball" as const, label: "Snowball", s: plan.comparison.snowball },
-  ];
-  const rows: Array<[string, (s: (typeof cols)[number]["s"]) => React.ReactNode]> = [
-    ["Months to go", (s) => (s.monthsToFreedom == null ? "—" : s.monthsToFreedom)],
-    ["Debt-free around", (s) => (s.debtFreeMonth ? monthWords(s.debtFreeMonth) : "—")],
-    ["Projected interest", (s) => (s.totalInterest == null ? "—" : <Money value={s.totalInterest} />)],
-    ["First one cleared", (s) => (s.firstKill ? `${name(s.firstKill.debtId)}, ${monthWords(s.firstKill.month)}` : "—")],
-  ];
-  return (
-    <table className="w-full border-collapse text-body" data-testid="comparison">
-      <caption className="sr-only">Avalanche and snowball side by side</caption>
-      <thead>
-        <tr>
-          <th scope="col" className="py-1.5 pr-2 text-left">
-            <span className="sr-only">Measure</span>
-          </th>
-          {cols.map((c) => (
-            <th key={c.key} scope="col" className="py-1.5 pl-2 text-right text-label font-semibold text-brand-navy" aria-current={c.key === chosen ? "true" : undefined}>
-              {c.label}
-              {c.key === chosen && <span className="block text-micro font-normal text-neutral-500">your plan</span>}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([label, cell]) => (
-          <tr key={label} className="border-t border-brand-line">
-            <th scope="row" className="py-1.5 pr-2 text-left text-body font-normal text-neutral-600">
-              {label}
-            </th>
-            {cols.map((c) => (
-              <td key={c.key} className="py-1.5 pl-2 text-right fig text-foreground">
-                {cell(c.s)}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 /**
  * ⭐ WHEN IT ENDS (F11) — the server's debt plan as a RANGE: "Debt-free around
- * Mar 2028 to Aug 2028", the projected interest range, avalanche against
- * snowball, and the milestones. Read-only: strategy and extra are set above.
+ * Mar 2028 to Aug 2028", the projected interest range and the milestones.
+ * Read-only: the extra is set above.
  *
  * ⚠️ NO ONE DATE. This panel never says "debt-free on <day>", and never shows
- * a balance (the plan's per-debt detail carries them and is not shown here).
+ * a balance (the plan carries none).
  */
 export function DebtRangePanel() {
   const q = useGetDebtPlan({ query: { staleTime: 5 * 60_000, gcTime: 30 * 60_000 } as never });
@@ -98,7 +52,7 @@ export function DebtRangePanel() {
           )}
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2">
           <section data-testid="range-section">
             <div className={fieldLabel}>Debt-free</div>
             {!range || range.earliestMonth == null ? (
@@ -128,13 +82,6 @@ export function DebtRangePanel() {
                 )}
               </>
             )}
-          </section>
-
-          <section data-testid="comparison-section">
-            <div className={fieldLabel}>Avalanche or snowball</div>
-            <div className="mt-1">
-              <Comparison plan={p} chosen={p.strategy === "snowball" ? "snowball" : "avalanche"} />
-            </div>
           </section>
 
           <section data-testid="milestones-section">

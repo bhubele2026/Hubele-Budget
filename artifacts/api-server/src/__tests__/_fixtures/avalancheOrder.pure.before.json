@@ -1,0 +1,200 @@
+{
+ "distinct-aprs": {
+  "sha": {
+   "minOnly": "7a56e3b0e4dfd54651167a055e52a511c36efb86bf15df59ee3ef3492cbdf290",
+   "needs": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+   "range": "3f3e69f70b4e8ef7338e2fda454aaad6bc8e148402c7e55fcaba2fdc7e9e04ef",
+   "sim": "14d10ad0167ccf27d18c76999f781156aa6370af095b6f6dd43af44f7576fbc3",
+   "sorted": "08516721c46690425eb6e0a134d86e429ad32659ff3a20d9d20015a99e9ddce9",
+   "weekly": "b1d7b45c2e9763cede51858470e36961fec3b90bc1da16490b226bf48f822cac"
+  },
+  "monthly": {
+   "debtFreeDate": "2028-08-01T05:00:00.000Z",
+   "totalInterest": 2185.3,
+   "months": 20,
+   "payoffOrder": [
+    "d1",
+    "d2",
+    "d3",
+    "d5",
+    "d4"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2027-09-17",
+   "totalInterest": 647.76,
+   "weeks": 39,
+   "payoffs": [
+    "d1@2027-03-03",
+    "d2@2027-04-02",
+    "d3@2027-04-16",
+    "d5@2027-05-14",
+    "d4@2027-09-17"
+   ]
+  }
+ },
+ "equal-aprs": {
+  "sha": {
+   "minOnly": "ecade67a586793fd8c38243997f36e729bf20b5685b0c2295f34c312c1cfcaf1",
+   "needs": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+   "range": "cb2c718c58045af8dc0798920a06c460d5a59c444d083df310d97108773021bb",
+   "sim": "4c3fd8224211fa49372116b4045a592d515e7b14ca0ebc5f75e0ae8e23184b29",
+   "sorted": "62cf5a612597c3e13668c208f975c0259b9ebf3e5c70118a90632bbf69e5143f",
+   "weekly": "fa3caf20dbe2fcc9780ea3a851410103a8f6ee8ac01eefc670f5b88e69e21336"
+  },
+  "monthly": {
+   "debtFreeDate": "2028-12-01T06:00:00.000Z",
+   "totalInterest": 3210.51,
+   "months": 24,
+   "payoffOrder": [
+    "e2",
+    "e1",
+    "e3",
+    "e4"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2028-11-16",
+   "totalInterest": 3040.03,
+   "weeks": 100,
+   "payoffs": [
+    "e2@2027-04-08",
+    "e1@2027-11-11",
+    "e3@2028-09-18",
+    "e4@2028-11-16"
+   ]
+  }
+ },
+ "zero-and-tiny": {
+  "sha": {
+   "minOnly": "9245335a3d4e8401a9d3677c7bc458db9370dc1dd43e12b77dbaffe74ac8def3",
+   "needs": "9ae2bdd7beedc2e766c6b76585530e16925115707dc7a06ab5ee4aa2776b2c7b",
+   "range": "d6f01c736235ec96d448a31d557c0f68258e328a6715f4a3961071353f37611a",
+   "sim": "8dfe32b228da40faa3d51d11dbf22da566efd250e447943c6b558bb518785bc8",
+   "sorted": "85313431b9f2e750440a5f4262081c09893b1082ccffe59c568a96bd9337983a",
+   "weekly": "f8aed4f26bdf90619931c55ba3ac854006f8e763c112859cc8b6860b87cd06b7"
+  },
+  "monthly": {
+   "debtFreeDate": "2029-09-01T05:00:00.000Z",
+   "totalInterest": 3877.59,
+   "months": 33,
+   "payoffOrder": [
+    "z2",
+    "z3",
+    "z4",
+    "z1"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2027-08-20",
+   "totalInterest": 632.88,
+   "weeks": 35,
+   "payoffs": [
+    "z2@2027-02-02",
+    "z3@2027-05-14",
+    "z4@2027-06-11",
+    "z1@2027-08-20"
+   ]
+  }
+ },
+ "weekly-curve": {
+  "sha": {
+   "minOnly": "4590e9d0e70f5616ff1633f65ccc44143141b9fb10df477c7f91d46caf32d8ac",
+   "needs": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+   "range": "8d5b0741135717678c3ace7d48a2bc192616cf623fe3fb2e888236deed3345c3",
+   "sim": "26cecbd0e1c17f047bccd78610b4fcb965d8c96106513716566f1d01b5d89792",
+   "sorted": "c0f5c5ff5961283df73e8ba18a489db678b9c6365522768d098b9e887905dcf8",
+   "weekly": "741f4c42bd6eff3073a807a1a83ceb1c5b5ddcc7fa978262132f366dade702fd"
+  },
+  "monthly": {
+   "debtFreeDate": "2027-10-01T05:00:00.000Z",
+   "totalInterest": 2590.71,
+   "months": 10,
+   "payoffOrder": [
+    "w1",
+    "w2",
+    "w3",
+    "w4",
+    "w5",
+    "w6",
+    "w7"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2027-10-15",
+   "totalInterest": 2323.5,
+   "weeks": 43,
+   "payoffs": [
+    "w1@2027-01-08",
+    "w2@2027-02-05",
+    "w3@2027-03-19",
+    "w4@2027-05-14",
+    "w5@2027-06-11",
+    "w6@2027-06-11",
+    "w7@2027-10-15"
+   ]
+  }
+ },
+ "monthly-plain": {
+  "sha": {
+   "minOnly": "fe266ae05db922102276267478757695702b4603a38e26743565aa7b754fddba",
+   "needs": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+   "range": "6d70c826fdba9b6d17f68cfb12481a6ccf7865647313c1fc5f2e63cab0d4373e",
+   "sim": "772416fa842de6b25247dc6979e349b22fcb2931ede69acc81c331d108aec4b8",
+   "sorted": "24f8ffadee08268d73316d8ef188b34ad15b02ee52610608bb2c4590a0c49e94",
+   "weekly": "c0b10c3372924e862ce39497034fa4fa5c00521c6c0adb5c5f8e28c1c6d2f469"
+  },
+  "monthly": {
+   "debtFreeDate": "2028-09-01T05:00:00.000Z",
+   "totalInterest": 1651.42,
+   "months": 21,
+   "payoffOrder": [
+    "m1",
+    "m2",
+    "m4",
+    "m3"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2027-09-22",
+   "totalInterest": 535.55,
+   "weeks": 40,
+   "payoffs": [
+    "m1@2027-02-10",
+    "m2@2027-04-07",
+    "m3@2027-09-08",
+    "m4@2027-09-22"
+   ]
+  }
+ },
+ "no-extra": {
+  "sha": {
+   "minOnly": "dcce8c07ce6dc89504b542b03e28b76c0e0663d578272dfe71f188a05e4d5900",
+   "needs": "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+   "range": "784cc4fb31417f0c063d09cf1eb817ab28bfe7e806fc32f6015b4c60b8cca4db",
+   "sim": "d6ca51573fc7ff87b6e0d1135ca4a551e404dcb6e9ac60bf87900f64fae89069",
+   "sorted": "97ba49b430cc3f2dacb61c1abcb4ab0c4e8947b0ba1f595038eeb0d6fb69a177",
+   "weekly": "a95f543f42ae4996c8a0d2fc2b71fd40747c384833714997b3421d684473db1d"
+  },
+  "monthly": {
+   "debtFreeDate": "2029-12-01T06:00:00.000Z",
+   "totalInterest": 1758.38,
+   "months": 36,
+   "payoffOrder": [
+    "n3",
+    "n1",
+    "n2"
+   ]
+  },
+  "weekly": {
+   "debtFreeDate": "2027-04-02",
+   "totalInterest": 107.89,
+   "weeks": 15,
+   "payoffs": [
+    "n3@2026-12-25",
+    "n1@2027-02-05",
+    "n2@2027-04-02"
+   ]
+  }
+ }
+}

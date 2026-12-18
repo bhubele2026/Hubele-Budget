@@ -16,7 +16,7 @@
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { avalancheSettingsTable, db, debtsTable, forecastResolutionsTable, recurringItemsTable } from "@workspace/db";
-import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger, type Strategy } from "@workspace/avalanche-core";
+import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger } from "@workspace/avalanche-core";
 import { buildForecastLedger } from "./forecastLedger";
 import type { PlanOverride } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
@@ -56,7 +56,6 @@ export type WeeklyAvalanchePlan = WeeklyPlan & {
   /** `avalanche_settings.manual_extra`: the target per month. */
   monthlyTarget: number;
   cashBuffer: number;
-  strategy: Strategy;
 };
 
 /**
@@ -164,7 +163,6 @@ async function buildWeeklyAvalanchePlan(
   const answeredDates = new Set(answers.map((a) => a.occurrenceDate).filter((d): d is string => !!d));
 
   const monthlyTarget = round2(Math.max(0, Number(settings?.manualExtra ?? 0) || 0));
-  const strategy: Strategy = settings?.strategy === "snowball" ? "snowball" : "avalanche";
   const plan = planWeeklyAvalanche({
     debts,
     monthlyTarget,
@@ -172,11 +170,10 @@ async function buildWeeklyAvalanchePlan(
     cashBuffer: ledger.cashBuffer,
     todayISO,
     curve,
-    strategy,
     answeredDates,
     // ⭐ (11/18) A bank reading the day outran (`bankReadOutrun.ts`) never sets a payment above the target pace:
     // 11/13/2026 one priced a $2,543.66 Friday on $1,832.22 that was not there. Re-read → the most that is safe.
     capAtTarget: readOutrun,
   });
-  return { ...plan, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer), strategy };
+  return { ...plan, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer) };
 }

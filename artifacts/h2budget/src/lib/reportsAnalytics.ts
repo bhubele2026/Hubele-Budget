@@ -7,7 +7,7 @@ import type {
   BudgetMonthDetail,
   DebtBalanceHistoryEntry,
 } from "@workspace/api-client-react";
-import { simulate, type SimResult, type Strategy, type SimDebt } from "./avalanche";
+import { simulate, type SimResult, type SimDebt } from "./avalanche";
 import { effectiveDebtBalance, remainingDebtTotal } from "./debtBalance";
 import { isCounted } from "./countedRows";
 
@@ -959,7 +959,7 @@ export function totalsForDebts(debts: Debt[]) {
 }
 
 export { simulate };
-export type { Strategy, SimResult, SimDebt };
+export type { SimResult, SimDebt };
 
 // Used by Recharts components that don't accept undefined for `payload`.
 export function safeNumber(n: number | string | null | undefined, fallback = 0): number {

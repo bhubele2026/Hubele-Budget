@@ -3001,7 +3001,6 @@ export const getAvalancheSettingsResponseExtraWeekdayMin = 0;
 export const getAvalancheSettingsResponseExtraWeekdayMax = 6;
 
 export const GetAvalancheSettingsResponse = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string(),
@@ -3022,7 +3021,6 @@ export const updateAvalancheSettingsBodyExtraWeekdayMin = 0;
 export const updateAvalancheSettingsBodyExtraWeekdayMax = 6;
 
 export const UpdateAvalancheSettingsBody = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]).optional(),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]).optional(),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string().optional(),
@@ -3047,7 +3045,6 @@ export const updateAvalancheSettingsResponseExtraWeekdayMin = 0;
 export const updateAvalancheSettingsResponseExtraWeekdayMax = 6;
 
 export const UpdateAvalancheSettingsResponse = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string(),
@@ -9251,61 +9248,11 @@ export const RemoveMemberParams = zod.object({
 export const GetDebtPlanResponse = zod
   .object({
     asOf: zod.string(),
-    strategy: zod.enum(["avalanche", "snowball"]),
     extraMonthly: zod
       .number()
       .describe(
         "avalanche_settings.manual_extra — the extra the forecast plans",
       ),
-    comparison: zod.object({
-      avalanche: zod.object({
-        monthsToFreedom: zod.number().nullable(),
-        debtFreeMonth: zod.string().nullable().describe("YYYY-MM"),
-        totalInterest: zod.number().nullable(),
-        firstKill: zod.union([
-          zod.object({
-            debtId: zod.string(),
-            month: zod.string(),
-          }),
-          zod.null(),
-        ]),
-      }),
-      snowball: zod.object({
-        monthsToFreedom: zod.number().nullable(),
-        debtFreeMonth: zod.string().nullable().describe("YYYY-MM"),
-        totalInterest: zod.number().nullable(),
-        firstKill: zod.union([
-          zod.object({
-            debtId: zod.string(),
-            month: zod.string(),
-          }),
-          zod.null(),
-        ]),
-      }),
-      delta: zod.object({
-        months: zod.number().nullable().describe("Snowball minus avalanche"),
-        interest: zod.number().nullable().describe("Snowball minus avalanche"),
-      }),
-      killMonths: zod.array(
-        zod.object({
-          debtId: zod.string(),
-          avalanche: zod.string().nullable(),
-          snowball: zod.string().nullable(),
-        }),
-      ),
-      detail: zod.object({
-        debts: zod.array(
-          zod.object({
-            debtId: zod.string(),
-            name: zod.string(),
-            apr: zod.number(),
-            balance: zod.number(),
-            minPayment: zod.number(),
-            minPaymentSource: zod.string().nullable(),
-          }),
-        ),
-      }),
-    }),
     range: zod.object({
       earliestMonth: zod.string().nullable(),
       latestMonth: zod
@@ -9391,7 +9338,7 @@ export const GetDebtPlanResponse = zod
     ),
   })
   .describe(
-    "(PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.",
+    "(PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.",
   );
 
 /**

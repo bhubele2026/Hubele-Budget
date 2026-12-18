@@ -142,7 +142,7 @@ import {
   type DebtLite,
   type RecurringLite,
 } from "@/lib/forecastDebts";
-import { simulate, type SimDebt, type Strategy } from "@/lib/avalanche";
+import { simulate, type SimDebt } from "@/lib/avalanche";
 import { debtToSim } from "@/lib/debtBalance";
 import {
   Lock,
@@ -781,7 +781,6 @@ export default function ForecastPage({
     return m;
   }, [categories]);
 
-  const strategy: Strategy = (avaSettings?.strategy as Strategy) ?? "avalanche";
   const extraPerMonth = useMemo(() => {
     const r = Number(resolvedExtra?.amount);
     if (Number.isFinite(r)) return r;
@@ -792,8 +791,8 @@ export default function ForecastPage({
     // (C10) Netted via `debtToSim`, so this page's payoff dates match the ones
     // /avalanche and /debts show for the same debts.
     const simDebts: SimDebt[] = (debts ?? []).map(debtToSim);
-    return simulate({ debts: simDebts, extraPerMonth, strategy });
-  }, [debts, extraPerMonth, strategy]);
+    return simulate({ debts: simDebts, extraPerMonth });
+  }, [debts, extraPerMonth]);
 
   const debtLinks = useMemo(
     () =>

@@ -40,7 +40,6 @@ import {
   computeAvalanchePayoffFacts,
   type AvalanchePayoffFacts,
 } from "./avalancheSim";
-import type { Strategy } from "@workspace/avalanche-core";
 
 // A window is only treated as a payment slot when it has at least this
 // much projected headroom over the cash buffer at its lowest point.
@@ -151,12 +150,10 @@ export async function buildAvalancheSchedule(
   const cumulativeCap = monthlyBudget * 12;
 
   // Deterministic payoff facts (how long until debt-free, interest/months
-  // saved vs minimums-only). Uses the SAME debts + strategy + monthly extra
+  // saved vs minimums-only). Uses the SAME debts + monthly extra
   // that drive the schedule; runs the shared avalanche-core simulator. Never
   // throws — unconvergent (underwater) sims yield null months gracefully.
-  const strategy: Strategy =
-    avaSettingsRow?.strategy === "snowball" ? "snowball" : "avalanche";
-  const payoff = computeAvalanchePayoffFacts(debtsList, strategy, monthlyBudget);
+  const payoff = computeAvalanchePayoffFacts(debtsList, monthlyBudget);
 
   const empty: AvalancheScheduleFacts = {
     proposedPayments: [],

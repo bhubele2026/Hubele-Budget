@@ -72,7 +72,6 @@ export function debtBalanceHistory() {
 }
 
 export function debtPlan() {
-  const detail = ACTIVE.map((d) => ({ debtId: d.id, name: d.name, apr: Number(d.apr), balance: Number(d.balance), minPayment: Number(d.minPayment), minPaymentSource: "manual" }));
   const planned60d = [];
   for (const it of fx.ITEMS.filter((i) => i.debtId)) {
     for (const occ of fx.expandItem(it, TODAY, addDays(TODAY, 60)))
@@ -95,20 +94,7 @@ export function debtPlan() {
   ];
   return {
     asOf: fx.COMPUTED_AT,
-    strategy: "avalanche",
     extraMonthly: 2600,
-    comparison: {
-      avalanche: { monthsToFreedom: 19, debtFreeMonth: "2028-06", totalInterest: 3412.18, firstKill: { debtId: "debt-maple", month: "2027-04" } },
-      snowball: { monthsToFreedom: 19, debtFreeMonth: "2028-06", totalInterest: 3987.55, firstKill: { debtId: "debt-northwind", month: "2026-12" } },
-      delta: { months: 0, interest: 575.37 },
-      killMonths: [
-        { debtId: "debt-maple", avalanche: "2027-04", snowball: "2027-05" },
-        { debtId: "debt-northwind", avalanche: "2027-05", snowball: "2026-12" },
-        { debtId: "debt-harbor", avalanche: "2027-10", snowball: "2027-10" },
-        { debtId: "debt-summit", avalanche: "2028-06", snowball: "2028-06" },
-      ],
-      detail: { debts: detail },
-    },
     range: {
       earliestMonth: "2028-06",
       latestMonth: "2029-09",
