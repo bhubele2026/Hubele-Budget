@@ -364,6 +364,7 @@ function withDimCents(value: ReactNode): ReactNode {
  * (`.settle-in`: a start at opacity 0 kept the largest paint waiting for the end of the roll); after that a change rolls as before. */
 function SettleRoll({ value }: { value: ReactNode }) {
   const done = useRef(false);
+  const wrapped = useRef(false);
   const [play, setPlay] = useState(false);
   const text = typeof value === "string" ? value : null;
   useLayoutEffect(() => {
@@ -371,10 +372,13 @@ function SettleRoll({ value }: { value: ReactNode }) {
     done.current = true;
     if (!reducedMotion()) setPlay(true);
   }, [text]);
-  if (play) {
+  // Once it has played, the figure KEEPS its cell: taking the wrapper away at the end repaints the text as a new, larger
+  // node, and the browser then counts the page's largest paint from the END of the roll (Budget measured 0.9 s late).
+  if (done.current && (play || wrapped.current)) {
+    wrapped.current = true;
     return (
-      <span className="inline-grid overflow-clip align-bottom">
-        <span className="settle-in whitespace-nowrap" style={{ gridArea: "1 / 1" }} onAnimationEnd={() => setPlay(false)}>
+      <span className={play ? "inline-grid overflow-clip align-bottom" : "inline-grid align-bottom"}>
+        <span className={play ? "settle-in whitespace-nowrap" : "whitespace-nowrap"} style={{ gridArea: "1 / 1" }} onAnimationEnd={() => setPlay(false)}>
           {withDimCents(value)}
         </span>
       </span>
