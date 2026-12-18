@@ -121,7 +121,7 @@ export function FixDialog({ proposal, title, hrefOf, onClose, onApplied, startCo
         ) : (
           <div className="space-y-3">
             <section data-testid="fix-rows">
-              <h3 className="text-label font-semibold text-brand-navy">{preview.rows.length} {preview.rows.length === 1 ? "row" : "rows"}</h3>
+              <h3 className="text-label font-medium text-brand-navy">{preview.rows.length} {preview.rows.length === 1 ? "row" : "rows"}</h3>
               <ul className="mt-1 divide-y divide-brand-line/70">
                 {preview.rows.map((row) => {
                   const src = proposal.rows.find((r) => r.id === row.id);
@@ -146,7 +146,7 @@ export function FixDialog({ proposal, title, hrefOf, onClose, onApplied, startCo
             </section>
 
             <section data-testid="fix-totals">
-              <h3 className="text-label font-semibold text-brand-navy">Totals that change</h3>
+              <h3 className="text-label font-medium text-brand-navy">Totals that change</h3>
               {changes.length === 0 ? (
                 <p className="mt-1 text-label text-neutral-600" data-testid="fix-no-change">No total changes.</p>
               ) : (

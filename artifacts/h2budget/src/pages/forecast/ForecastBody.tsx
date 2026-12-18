@@ -74,7 +74,7 @@ const cents = (v: string | null | undefined): number => (v == null || v === "" ?
 /** One line of the disclosure: its words and its figure in one element (tests read "Matched impact …" as one line). */
 function AddsUpLine({ label, value, testid, strong }: { label: string; value: string; testid: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${strong ? "font-semibold text-foreground" : ""}`} data-testid={testid}>
+    <div className={`flex justify-between gap-3 ${strong ? "font-medium text-foreground" : ""}`} data-testid={testid}>
       {label}
       <span className={`fig ${strong ? "text-foreground" : "text-neutral-700"}`}>{value}</span>
     </div>
@@ -111,7 +111,7 @@ function AddsUp({ ctx, onOpenList }: { ctx: ForecastNextCtx; onOpenList: ((key: 
   const shown = lines.filter((l) => l.n > 0);
   return (
     <details className="mt-3 text-micro text-neutral-600" data-testid="hero-adds-up">
-      <summary className="press w-fit cursor-pointer rounded-control text-label font-semibold text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40">
+      <summary className="press w-fit cursor-pointer rounded-control text-label font-medium text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40">
         How this adds up
       </summary>
       <div className="mt-2 space-y-1">
@@ -180,7 +180,7 @@ function ForecastHero({ ctx, onOpenList }: { ctx: ForecastNextCtx; onOpenList: (
       }
     >
       <div
-        className={`fig text-display font-semibold ${
+        className={`fig text-display font-medium ${
           projReady && Number.isFinite(endingNum) && endingNum < 0 ? "text-bad" : "text-foreground"
         }`}
         data-testid="hero-forecast-balance"
@@ -321,7 +321,7 @@ function AnswerLine({ ctx, kinded, onSeeDay }: { ctx: ForecastNextCtx; kinded: K
     }
   }
   const label = "text-label text-neutral-600";
-  const fig = "fig text-title font-semibold sm:text-display";
+  const fig = "fig text-title font-medium sm:text-display";
   const item = "flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 sm:border-l sm:border-brand-line sm:pl-5 sm:first:border-l-0 sm:first:pl-0";
   return (
     <section className="span-12 rounded-card bg-white px-4 py-3 ring-1 ring-brand-line" data-testid="forecast-answer" aria-label="The forecast in one line">
@@ -344,7 +344,7 @@ function AnswerLine({ ctx, kinded, onSeeDay }: { ctx: ForecastNextCtx; kinded: K
             <span className={label} data-testid="answer-lowest-date">on {shortDate(proj.lowestDate)}</span>
           ) : null}
           {lowWord ? (
-            <span className={`text-micro font-semibold ${low.tone === "bad" ? "text-bad-ink" : "text-warn"}`} data-testid="answer-lowest-word">
+            <span className={`text-micro font-medium ${low.tone === "bad" ? "text-bad-ink" : "text-warn"}`} data-testid="answer-lowest-word">
               {lowWord}
             </span>
           ) : null}
@@ -390,7 +390,7 @@ function ForecastDetails({ children }: { children: ReactNode }) {
   return (
     <details className="group span-12 min-w-0" data-testid="forecast-details">
       <summary
-        className="press inline-flex cursor-pointer list-none items-center gap-1.5 rounded-control px-2 py-1 text-label font-semibold text-brand-navy hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 [&::-webkit-details-marker]:hidden"
+        className="press inline-flex cursor-pointer list-none items-center gap-1.5 rounded-control px-2 py-1 text-label font-medium text-brand-navy hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 [&::-webkit-details-marker]:hidden"
         data-testid="forecast-details-summary"
       >
         <ChevronDown className="h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -524,7 +524,7 @@ export function ForecastBody({
         {embedded ? null : (
           <div className="flex flex-wrap items-center gap-2">
             {/* ⭐ The head just names the screen; the register says the rest. */}
-            <h1 className="text-display font-semibold text-foreground">{title}</h1>
+            <h1 className="text-display font-medium text-foreground">{title}</h1>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Link href="/bills" data-testid="link-manage-bills" className={btnLink}>
                 Bills

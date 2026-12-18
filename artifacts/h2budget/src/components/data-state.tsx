@@ -60,7 +60,7 @@ export function FreshnessLine({
   }
   return (
     <span data-testid="text-bank-freshness-stale" data-reason={bank.staleReason ?? "unknown"}>
-      <span className={f.alarm ? "font-semibold text-bad-ink" : "font-semibold text-neutral-600"}>{f.status}</span> · {updated}
+      <span className={f.alarm ? "font-medium text-bad-ink" : "font-medium text-neutral-600"}>{f.status}</span> · {updated}
     </span>
   );
 }

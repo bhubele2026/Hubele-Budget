@@ -17,12 +17,15 @@ export function CheckExplain({
   label = "Review difference",
   open: openProp,
   onOpenChange,
+  triggerClassName,
 }: {
   defaultOpen?: boolean;
   label?: string;
   /** Controlled: the page opens it from elsewhere too ("Why this number?" → Review difference). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Extra classes for the trigger (white on the navy hero). */
+  triggerClassName?: string;
 }) {
   const [openState, setOpenState] = useState(defaultOpen);
   const open = openProp ?? openState;
@@ -36,12 +39,12 @@ export function CheckExplain({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button type="button" className="press font-medium text-brand-navy underline" data-testid="br-review-difference">
+        <button type="button" className={`press font-medium underline ${triggerClassName ?? "text-brand-navy"}`} data-testid="br-review-difference">
           {label}
         </button>
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] max-w-lg overflow-y-auto" data-testid="check-explain">
-        <DialogTitle className="text-title font-semibold text-foreground">Review difference</DialogTitle>
+        <DialogTitle className="text-title font-medium text-foreground">Review difference</DialogTitle>
         <DialogDescription className="sr-only">What the last balance check compared, and what explains the difference.</DialogDescription>
         <Suspense fallback={<p className="text-label text-neutral-600">Loading…</p>}>
           <Body query={query} />

@@ -592,14 +592,14 @@ export default function BillsPage() {
   return (
     <div className="space-y-4" data-testid="bills-screen">
       {/* ⚠️ The one heading that reads "Bills" is the list's own (e2e looks for it by role and name). */}
-      <Card data-testid="bills-month-strip">
+      <Card hero data-testid="bills-month-strip">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Label>{monthLong} · day by day</Label>
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone="good" data-testid="chip-in">In {whole(incomeMonthly)}</Chip>
             <Chip data-testid="chip-bills">Bills {whole(billsMonthly)}</Chip>
             <Chip data-testid="chip-debt">Debt {whole(debtMin)}</Chip>
-            <span className="ml-1 inline-flex items-center rounded-full bg-chip-bg text-micro font-semibold text-foreground">
+            <span className="ml-1 inline-flex items-center rounded-full bg-hero-chip text-micro font-medium text-hero-ink">
               <button
                 type="button"
                 className="press rounded-full px-2.5 py-1 disabled:opacity-40"
@@ -632,7 +632,7 @@ export default function BillsPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <Card data-testid="bills-list">
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 className="text-title font-semibold text-foreground">Bills</h2>
+            <h2 className="text-title font-medium text-foreground">Bills</h2>
             <Chip data-testid="bills-count">{sorted.length}</Chip>
             <ChoiceChips<"date" | "size">
               ariaLabel="Order"
@@ -668,7 +668,7 @@ export default function BillsPage() {
                     className="cursor-pointer hover:bg-chrome-hover"
                   >
                     <td className={`${td} whitespace-nowrap`}>{r.date ? shortDate(r.date) : "—"}</td>
-                    <td className={`${td} font-semibold ${r.active ? "text-foreground" : "text-secondary-ink line-through"}`}>
+                    <td className={`${td} font-medium ${r.active ? "text-foreground" : "text-secondary-ink line-through"}`}>
                       <span className="block max-w-[5.5rem] truncate sm:max-w-[18rem]">{r.name}</span>
                     </td>
                     <td className={`${td} hidden text-secondary-ink sm:table-cell`}>
@@ -679,7 +679,7 @@ export default function BillsPage() {
                       )}
                     </td>
                     <td className={`${td} hidden whitespace-nowrap text-secondary-ink sm:table-cell`}>{r.every}</td>
-                    <td className={`${tdNum} whitespace-nowrap font-semibold`}>{cents(r.amount)}</td>
+                    <td className={`${tdNum} whitespace-nowrap font-medium`}>{cents(r.amount)}</td>
                     <td className={`${td} whitespace-nowrap text-right`} data-testid={r.item ? `status-${r.item.id}` : undefined}>
                       <StatusChip row={r} />
                     </td>
@@ -691,7 +691,7 @@ export default function BillsPage() {
           <div className="mt-3 flex items-center justify-between text-micro text-secondary-ink">
             <span className="fig">{showAll || sorted.length <= PAGE ? `${sorted.length} of ${sorted.length}` : `${PAGE} of ${sorted.length}`}</span>
             {sorted.length > PAGE ? (
-              <button type="button" className="press rounded-control text-label font-semibold text-foreground hover:underline" onClick={() => setShowAll((v) => !v)} data-testid="bills-show-all">
+              <button type="button" className="press rounded-control text-label font-medium text-foreground hover:underline" onClick={() => setShowAll((v) => !v)} data-testid="bills-show-all">
                 {showAll ? "Show fewer" : "Show all"}
               </button>
             ) : null}
@@ -701,9 +701,9 @@ export default function BillsPage() {
         <div className="space-y-4">
           <Card data-testid="money-in">
             <div className="mb-3 flex items-center gap-3">
-              <h2 className="text-title font-semibold text-foreground">Money in</h2>
+              <h2 className="text-title font-medium text-foreground">Money in</h2>
               <Chip data-testid="money-in-count">{incomeRows.length}</Chip>
-              <button type="button" className={`${btnSecondary} ml-auto`} onClick={() => addNew("income")} data-testid="button-add-income">
+              <button type="button" className={`${btnSm} ml-auto`} onClick={() => addNew("income")} data-testid="button-add-income">
                 Add
               </button>
             </div>
@@ -1096,7 +1096,7 @@ function MoneyInRow({ row, today, onOpen }: { row: BillsSummaryRow; today: strin
   const notIn = active && !(Number(row.actualAmount) > 0) && row.nextOccurrence != null && row.nextOccurrence < today;
   return (
     <tr onClick={onOpen} data-testid={`row-bill-${item.id}`} className="cursor-pointer hover:bg-chrome-hover">
-      <td className={`${td} font-semibold ${active ? "text-foreground" : "text-secondary-ink line-through"}`}>
+      <td className={`${td} font-medium ${active ? "text-foreground" : "text-secondary-ink line-through"}`}>
         <span className="inline-flex flex-wrap items-center gap-2">
           {item.name}
           {notIn ? <Chip tone="bad" className="font-normal" data-testid={`not-in-${item.id}`}>not in</Chip> : null}
@@ -1104,7 +1104,7 @@ function MoneyInRow({ row, today, onOpen }: { row: BillsSummaryRow; today: strin
         </span>
       </td>
       <td className={`${td} whitespace-nowrap text-secondary-ink`}>{row.nextOccurrence ? shortDate(row.nextOccurrence) : "—"}</td>
-      <td className={`${tdNum} whitespace-nowrap font-semibold text-chip-good-ink`}>{cents(Math.abs(Number(item.amount) || 0))}</td>
+      <td className={`${tdNum} whitespace-nowrap font-medium text-chip-good-ink`}>{cents(Math.abs(Number(item.amount) || 0))}</td>
     </tr>
   );
 }

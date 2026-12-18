@@ -205,9 +205,9 @@ export function OwnerInvitationsSection() {
       {membersLoading ? (
         <div className="skeleton h-12 rounded-control" />
       ) : (
-        <div className="-mx-2 overflow-x-auto px-2" data-testid="table-members">
-          <table className={table}>
-            <thead>
+        <div className="-mx-2 overflow-x-auto px-2 max-sm:overflow-visible" data-testid="table-members">
+          <table className={`${table} max-sm:block`}>
+            <thead className="max-sm:sr-only">
               <tr>
                 <th className={th}>Name</th>
                 <th className={th}>Email</th>
@@ -217,10 +217,10 @@ export function OwnerInvitationsSection() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {(members ?? []).map((m) => (
-                <tr key={m.id} data-testid={`row-member-${m.id}`}>
-                  <td className={`${td} font-semibold text-foreground`}>
+                <tr key={m.id} data-testid={`row-member-${m.id}`} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-brand-line max-sm:py-2">
+                  <td className={`${td} font-medium text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:!border-0 max-sm:!px-0 max-sm:!pb-0`}>
                     {m.displayName ?? "—"}
                     {m.isOwner ? (
                       <span className="ml-2 align-middle" data-testid={`badge-owner-${m.id}`}>
@@ -228,13 +228,13 @@ export function OwnerInvitationsSection() {
                       </span>
                     ) : null}
                   </td>
-                  <td className={`${td} text-secondary-ink`}>{m.email ?? "—"}</td>
-                  <td className={`${td} fig text-secondary-ink`}>{formatDate(m.createdAt)}</td>
-                  <td className={`${td} whitespace-nowrap text-right`}>
+                  <td className={`${td} text-secondary-ink max-sm:col-start-1 max-sm:row-start-2 max-sm:!border-0 max-sm:!px-0 max-sm:!py-0 max-sm:break-all`}>{m.email ?? "—"}</td>
+                  <td className={`${td} fig text-secondary-ink max-sm:col-start-2 max-sm:row-start-1 max-sm:!border-0 max-sm:!px-0 max-sm:!pb-0 max-sm:text-right`}>{formatDate(m.createdAt)}</td>
+                  <td className={`${td} whitespace-nowrap text-right max-sm:col-start-2 max-sm:row-start-2 max-sm:!border-0 max-sm:!px-0 max-sm:!py-0`}>
                     {!m.isOwner && (
                       <button
                         type="button"
-                        className="press text-label font-semibold text-foreground disabled:opacity-55"
+                        className="press text-label font-medium text-foreground disabled:opacity-55"
                         onClick={() => handleRemoveMember(m.id, m.email ?? m.displayName ?? "this member")}
                         disabled={removeMember.isPending}
                         data-testid={`button-remove-member-${m.id}`}
@@ -251,11 +251,11 @@ export function OwnerInvitationsSection() {
       )}
 
       {invitesLoading ? null : (invitations ?? []).length > 0 ? (
-        <div className="mt-3 overflow-x-auto border-t border-brand-line pt-2" data-testid="table-invitations">
-          <table className={table}>
-            <tbody>
+        <div className="mt-3 overflow-x-auto border-t border-brand-line pt-2 max-sm:overflow-visible" data-testid="table-invitations">
+          <table className={`${table} max-sm:block`}>
+            <tbody className="max-sm:block">
               {(invitations ?? []).map((inv) => (
-                <tr key={inv.id} data-testid={`row-invitation-${inv.id}`}>
+                <tr key={inv.id} data-testid={`row-invitation-${inv.id}`} className="max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-brand-line max-sm:py-1 max-sm:[&>td]:!border-0 max-sm:[&>td]:!px-0">
                   <td className={td}>{inv.emailAddress}</td>
                   <td className={td}>
                     <InvitationStatus status={inv.status} />

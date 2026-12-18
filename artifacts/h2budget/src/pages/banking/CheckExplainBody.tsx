@@ -57,14 +57,14 @@ function Explanation({ e }: { e: BankingCheckExplain }) {
   return (
     <div className="space-y-3" data-testid="check-explain-body">
       <div>
-        <div className="text-label font-semibold text-brand-ink" data-testid="check-explain-title">{w.title}</div>
+        <div className="text-label font-medium text-brand-ink" data-testid="check-explain-title">{w.title}</div>
         {w.account ? <div className="text-micro text-neutral-600">{w.account}</div> : null}
       </div>
       <dl className="divide-y divide-brand-line rounded-control ring-1 ring-brand-line">
         {w.lines.map((l) => (
           <div key={l.key} className="px-3 py-2" data-testid={`check-explain-${l.key}`}>
-            <dt className="text-micro font-semibold text-neutral-600">{l.label}</dt>
-            <dd className="mt-0.5 text-label font-semibold tabular-nums text-brand-ink">{l.value}</dd>
+            <dt className="text-micro font-medium text-neutral-600">{l.label}</dt>
+            <dd className="mt-0.5 text-label font-medium tabular-nums text-brand-ink">{l.value}</dd>
             {l.rows.length ? (
               <ul className="mt-1 space-y-0.5 text-micro text-neutral-700">
                 {l.rows.map((r) => (

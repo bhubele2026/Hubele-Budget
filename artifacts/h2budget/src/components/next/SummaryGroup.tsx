@@ -28,6 +28,6 @@ export function SummaryGroup({
 /** The label above a summary figure: 12/500 grey, with room for a help mark. */
 export const SUMMARY_LABEL = "flex items-center gap-1.5 text-micro font-medium text-neutral-600";
 /** The summary figure: 22–28/600 charcoal, tabular lining figures. */
-export const SUMMARY_FIGURE = "fig mt-1.5 whitespace-nowrap text-kpi font-semibold text-foreground";
+export const SUMMARY_FIGURE = "fig mt-1.5 whitespace-nowrap text-kpi font-medium text-foreground";
 /** The one support line under a figure. */
 export const SUMMARY_SUPPORT = "mt-1 text-micro text-neutral-600";

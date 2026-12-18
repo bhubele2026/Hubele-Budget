@@ -2567,10 +2567,10 @@ export default function TransactionsPage({
                     amount={rangeTotals.net}
                     colored
                     signed
-                    className="fig text-title font-semibold"
+                    className="fig text-title font-medium"
                   />
                 ) : (
-                  <span className="fig text-title font-semibold text-neutral-500">
+                  <span className="fig text-title font-medium text-neutral-500">
                     —
                   </span>
                 )}
@@ -2587,7 +2587,7 @@ export default function TransactionsPage({
               actions={
                 balanceUnavailable ? (
                   <span
-                    className="text-label font-semibold text-neutral-500"
+                    className="text-label font-medium text-neutral-500"
                     title="Only the account the bank balance reads has a balance here."
                     data-testid="chase-balance-unavailable"
                   >
@@ -2596,10 +2596,10 @@ export default function TransactionsPage({
                 ) : checkingEnd != null ? (
                   <MoneyText
                     amount={checkingEnd}
-                    className="fig text-title font-semibold text-foreground"
+                    className="fig text-title font-medium text-foreground"
                   />
                 ) : (
-                  <span className="fig text-title font-semibold text-neutral-500">
+                  <span className="fig text-title font-medium text-neutral-500">
                     —
                   </span>
                 )
@@ -2709,7 +2709,7 @@ export default function TransactionsPage({
           ? { label: "Remove from forecast", onClick: () => handleToggleForecast(tx) }
           : { label: "Not a planned payment", onClick: () => handleNotPlanned(tx) };
     return {
-      gridClass: `${LEDGER_GRID_REGISTER} min-h-12 border-t border-brand-line`,
+      gridClass: `${LEDGER_GRID_REGISTER} min-h-10 border-t border-brand-line [transition:background-color_var(--dur-in)_var(--ease-out)] hover:bg-brand-tint/60`,
       metaNode: null,
       nameRenames: true,
       showCard: false,
@@ -2720,7 +2720,7 @@ export default function TransactionsPage({
       // H2 is not sure: no category yet, or one it only guessed.
       unsure: !tx.categoryId || tx.categoryProvisional === true,
       amountNode: (
-        <span className={cn("fig font-semibold", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
+        <span className={cn("fig font-medium", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
           {parseSigned(tx.amount) > 0 ? "+" : ""}{formatCurrency(parseSigned(tx.amount))}
         </span>
       ),
@@ -2926,7 +2926,7 @@ export default function TransactionsPage({
               style={{ top: "var(--page-sticky-top, 0px)" }}
               data-testid="bulk-bar"
             >
-              <span className="fig text-label font-semibold text-brand-navy">
+              <span className="fig text-label font-medium text-brand-navy">
                 {allMatching ? allMatching.count.toLocaleString("en-US") : selected.size} selected
               </span>
               {/* Forecast actions need row ids; "all matching" reviews by filter only. */}
@@ -3260,7 +3260,7 @@ export default function TransactionsPage({
             if ((e.currentTarget as HTMLDetailsElement).open) setHouseholdOpen(true);
           }}
         >
-          <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card border border-brand-line bg-white px-4 text-body font-medium text-foreground hover:bg-brand-tint [&::-webkit-details-marker]:hidden">
+          <summary className="press flex min-h-11 cursor-pointer list-none items-center gap-2 surface rounded-card ring-1 ring-brand-line px-4 text-body font-medium text-foreground hover:ring-brand-navy/20 [&::-webkit-details-marker]:hidden">
             <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-500 transition-transform group-open/household:rotate-90" />
             Household · all accounts
           </summary>

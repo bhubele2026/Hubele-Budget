@@ -264,9 +264,9 @@ export function BanksCard() {
       {items.length === 0 ? (
         <p className="py-3 text-body text-secondary-ink">No banks linked yet.</p>
       ) : (
-        <div className="-mx-2 overflow-x-auto px-2">
-          <table className={table}>
-            <thead>
+        <div className="-mx-2 overflow-x-auto px-2 max-sm:overflow-visible">
+          <table className={`${table} max-sm:block`}>
+            <thead className="max-sm:sr-only">
               <tr>
                 <th className={th}>Bank</th>
                 <th className={`${th} hidden sm:table-cell`}>Accounts</th>
@@ -276,7 +276,7 @@ export function BanksCard() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {items.map((item) => {
                 const isSyncing = isSyncPending && syncingItemId === item.id;
                 const isAnySyncing = isSyncPending;
@@ -288,11 +288,11 @@ export function BanksCard() {
                   .join(" · ");
                 return (
                   <Fragment key={item.id}>
-                    <tr data-testid={`plaid-item-${item.id}`}>
-                      <td className={`${td} font-semibold text-foreground`}>
+                    <tr data-testid={`plaid-item-${item.id}`} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:border-b max-sm:border-brand-line max-sm:py-2 max-sm:[&>td]:!border-0">
+                      <td className={`${td} font-medium text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:!pb-0`}>
                         <button
                           type="button"
-                          className="press text-left font-semibold"
+                          className="press text-left font-medium"
                           aria-expanded={isOpen}
                           aria-label={`${item.institutionName || "Linked institution"} details`}
                           onClick={() => setOpen(isOpen ? null : item.id)}
@@ -325,7 +325,7 @@ export function BanksCard() {
                         </span>
                       </td>
                       <td className={`${td} hidden text-secondary-ink sm:table-cell`}>{accounts || "—"}</td>
-                      <td className={`${td} fig text-secondary-ink`} data-testid={`text-last-synced-${item.id}`}>
+                      <td className={`${td} fig text-secondary-ink max-sm:col-start-1 max-sm:row-start-2 max-sm:!pt-0`} data-testid={`text-last-synced-${item.id}`}>
                         <span
                           title={
                             item.lastSyncedAt
@@ -336,7 +336,7 @@ export function BanksCard() {
                           {item.lastSyncedAt ? clock(item.lastSyncedAt) : "Not yet synced"}
                         </span>
                       </td>
-                      <td className={`${td} whitespace-nowrap text-right`}>
+                      <td className={`${td} whitespace-nowrap text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 max-sm:flex max-sm:items-center max-sm:justify-end`}>
                         {needsReconnect && (
                           <span className="mr-2 inline-block align-middle">
                             <PlaidReconnectButton
@@ -348,7 +348,7 @@ export function BanksCard() {
                         )}
                         <button
                           type="button"
-                          className="press text-label font-semibold text-foreground disabled:opacity-55"
+                          className="press min-h-9 min-w-9 text-label font-medium text-foreground disabled:opacity-55"
                           onClick={() => handleSync(item.id)}
                           disabled={isAnySyncing}
                           data-testid={`button-sync-${item.id}`}
@@ -358,8 +358,8 @@ export function BanksCard() {
                       </td>
                     </tr>
                     {isOpen && (
-                      <tr data-testid={`bank-open-${item.id}`}>
-                        <td colSpan={4} className="border-b border-brand-line bg-chrome-hover/40 px-4 py-3">
+                      <tr data-testid={`bank-open-${item.id}`} className="max-sm:block">
+                        <td colSpan={4} className="border-b border-brand-line bg-chrome-hover/40 px-4 py-3 max-sm:block">
                           <div className="space-y-2">
                             {item.lastSyncError && (
                               <div className="text-micro text-bad-ink" data-testid={`text-last-sync-error-${item.id}`}>

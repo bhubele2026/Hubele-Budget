@@ -68,7 +68,9 @@ import {
   BigNumber,
   Card,
   Chip,
+  GrowFill,
 } from "@/ui";
+import { Collapse } from "@/components/collapse";
 import { useListLearnedRules, getListLearnedRulesQueryKey } from "@workspace/api-client-react/features";
 /**
  * The "this is what will happen" panel above Add / below an edit row. Quiet
@@ -1867,7 +1869,7 @@ export default function MappingRulesPage() {
                 {categoryId ? (
                   <span>
                     <span
-                      className="fig font-semibold text-foreground"
+                      className="fig font-medium text-foreground"
                       data-testid="rule-add-preview-count"
                     >
                       {addPreview.candidateCount}
@@ -1884,7 +1886,7 @@ export default function MappingRulesPage() {
                   <span>
                     This would match{" "}
                     <span
-                      className="fig font-semibold text-foreground"
+                      className="fig font-medium text-foreground"
                       data-testid="rule-add-preview-count"
                     >
                       {addPreview.candidateCount}
@@ -1992,7 +1994,7 @@ export default function MappingRulesPage() {
             <div className={previewPanel} data-testid="focus-pill">
               <span className="flex-1">
                 <span
-                  className="fig font-semibold text-foreground"
+                  className="fig font-medium text-foreground"
                   data-testid="focus-pill-count"
                 >
                   {matchedFocusIds.length}
@@ -2169,7 +2171,7 @@ export default function MappingRulesPage() {
                     <p className={emptyNote}>No rules match your search.</p>
                   ) : (
                     <div data-testid="rule-category-cards">
-                      {shownGroups.map((group) => {
+                      {shownGroups.map((group, groupIndex) => {
                         // Search and the focus filter already prune the list; a category that survives shows its
                         // rules. The ?focus deep-link target's category is forced open so the scroll lands on a row.
                         const groupHasFocusTarget = !!focusId && group.rules.some((r) => r.id === focusId);
@@ -2185,16 +2187,16 @@ export default function MappingRulesPage() {
                             data-testid={`rule-category-card-toggle-${group.key}`}
                           >
                             <span
-                              className={`truncate text-foreground ${isCollapsed ? "" : "font-semibold"}`}
+                              className={`truncate text-foreground ${isCollapsed ? "" : "font-medium"}`}
                               data-testid={`rule-category-card-name-${group.key}`}
                             >
                               {group.name}
                             </span>
-                            <span className="h-2.5 rounded-full" aria-hidden>
-                              <span className="block h-full rounded-full bg-brand-fill" style={{ width: `${pct}%` }} />
+                            <span className="h-1.5 rounded-full bg-track" aria-hidden>
+                              <GrowFill pct={pct} index={groupIndex} className="bg-brand-fill" />
                             </span>
                             <span
-                              className="fig min-w-[2rem] text-right font-semibold text-foreground"
+                              className="fig min-w-[2rem] text-right font-medium text-foreground"
                               data-testid={`rule-category-card-count-${group.key}`}
                             >
                               {group.rules.length}
@@ -2204,21 +2206,21 @@ export default function MappingRulesPage() {
                         return (
                           <section
                             key={group.key}
-                            className={
+                            className={`row-open ${
                               isCollapsed
                                 ? "px-2"
-                                : "my-1.5 rounded-control p-2 ring-2 ring-brand-navy"
-                            }
+                                : "my-1.5 bg-brand-wash/5 p-2 ring-1 ring-brand-line"
+                            }`}
                             data-testid={`rule-category-card-${group.key}`}
                             data-collapsed={isCollapsed ? "true" : undefined}
                           >
                             {header}
-                            {!isCollapsed && (
+                            <Collapse open={!isCollapsed}>
                               <div
                                 className="mt-1 max-h-96 overflow-y-auto"
                                 data-testid={`rule-category-card-list-${group.key}`}
                               >
-                                <div className="hidden grid-cols-[7.5rem_4rem_minmax(0,1fr)_auto] gap-x-3 border-b border-brand-line px-2 pb-1.5 text-micro font-semibold uppercase tracking-label text-secondary-ink sm:grid">
+                                <div className="hidden grid-cols-[7.5rem_4rem_minmax(0,1fr)_auto] gap-x-3 border-b border-brand-line px-2 pb-1.5 text-micro font-medium uppercase tracking-label text-secondary-ink sm:grid">
                                   <span>#</span>
                                   <span>If it</span>
                                   <span>Text</span>
@@ -2354,7 +2356,7 @@ export default function MappingRulesPage() {
                                           >
                                             <span>
                                               <span
-                                                className="fig font-semibold text-foreground"
+                                                className="fig font-medium text-foreground"
                                                 data-testid={`rule-edit-preview-count-${rule.id}`}
                                               >
                                                 {editPreview.candidateCount}
@@ -2429,7 +2431,7 @@ export default function MappingRulesPage() {
                                   })}
                                 </div>
                               </div>
-                            )}
+                            </Collapse>
                           </section>
                         );
                       })}
@@ -2443,7 +2445,7 @@ export default function MappingRulesPage() {
                     data-testid="rule-drag-overlay"
                   >
                     <GripVertical className="h-4 w-4 text-neutral-400" />
-                    <span className="rounded-[4px] bg-platinum-3 px-2 py-0.5 font-mono text-micro text-foreground">
+                    <span className="rounded-full bg-platinum-3 px-2 py-0.5 font-mono text-micro text-foreground">
                       {activeDragRule.pattern}
                     </span>
                     <span className={fieldLabel}>
@@ -2461,7 +2463,7 @@ export default function MappingRulesPage() {
                   </span>
                   <button
                     type="button"
-                    className="press text-label font-semibold text-foreground"
+                    className="press text-label font-medium text-foreground"
                     onClick={() => setShowAllCategories((v) => !v)}
                     data-testid="rule-show-all"
                   >

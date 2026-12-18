@@ -125,17 +125,20 @@ Chase register; other pages move in Step 2.)
   **Never brown.** No Tailwind palette utilities (`red-*`, `green-*`, …), no
   arbitrary colour literals: add a token.
 - **Surfaces (rebuild, Stage 1):** a light grey ground (`#eef0f3`, `--background`);
-  **white cards, 14 px radius (`--radius-card`), ONE soft shadow
-  (`--shadow-card`), no border** (dark keeps a faint rim, `--card-edge`); 6 px
-  controls (`--radius-control`), 4 px status badges. No gradient, no tinted
-  shadow, no hover stain. A heavier shadow only for what sits OVER the page
+  **tiles with a finish, not plain boxes (owner, 2026-12-18; see "The pro
+  look" below): 20 px radius (`--radius-card`), a soft white-to-near-white
+  wash, a lit top rim, a two-stop shadow (`--shadow-card`), no border** (dark
+  keeps a faint rim, `--card-edge`); 10 px controls (`--radius-control`);
+  chips, pills, buttons, bars and tracks fully round. No tinted shadow, no
+  hover stain. A heavier shadow only for what sits OVER the page
   (menus, dialogs, a dragged row). Inside a card, sections are split by
   hairlines — never a card inside a card. Every value is a token in
   `src/index.css` with a light and a dark value, so dark gets the same
   layout through the same tokens. **Type:** Inter only, tabular figures; a
-  12 px semibold wide-tracked capital label above every big number (`label`),
-  the big number 64 px bold (`text-big`) with a small grey unit beside it, the
-  medium number 30 px (`text-medium`).
+  12 px wide-tracked capital label above every big number (`label`), the big
+  number 48 px at weight 500 (`text-big`) with a small grey unit beside it and
+  its cents dimmed, the medium number 26 px (`text-medium`). Nothing in the
+  app is heavier than 500 (owner, 2026-12-18).
 - **The map (rebuild, Stage 1; `lib/navModel.ts`):** ONE white top bar (54 px,
   `--bar-h`): the H2 mark, SIX buttons — **Overview** · Banking · Cards ·
   Budget · Debt · Forecast — the current one a filled navy pill, then
@@ -180,8 +183,10 @@ Chase register; other pages move in Step 2.)
   row, balances shown on account panels and the dashboard. The 720 px reading
   column and "one figure per screen" are gone.
 - **Charts:** quiet furniture — 12 px Inter labels, a neutral horizontal grid,
-  hairline axes, 1.5–2 px lines, a flat faint tint under an area (no gradient
-  wash), a white tooltip panel with a fine border. Large and readable — recharts in `vendor-charts`, lazy, never on
+  hairline axes, smooth 1.75 px lines (monotone: `lib/monotone.ts`, recharts
+  `type="monotone"`; a monotone curve never dips below or rises above its own
+  data), a soft top-to-clear fill under an area, a white tooltip panel with a
+  fine border. Large and readable — recharts in `vendor-charts`, lazy, never on
   the landing path; readable axes and a legend; actual values visibly distinct
   from projections; hover on desktop, tap/scrub on phone; a selected day stays
   selected across refetches (key by date, never by index). `CssBars` for small
@@ -194,7 +199,7 @@ Chase register; other pages move in Step 2.)
   section `--text-title` 15/600 · summary figure `--text-kpi` 22–28/600 · a
   figure in a row `--text-body` 14/500 · table text `--text-label` 13/400 ·
   labels `--text-micro` 12/500 · support 12/400 (never below 12 px). Body 400,
-  labels 500, headings 600; nothing heavier. `--text-hero` stays for the one
+  labels 500, headings 500; nothing heavier than 500 (owner, 2026-12-18). `--text-hero` stays for the one
   number a screen exists for, at most one per screen. Labels are sentence
   case, not shouting caps. A new step must also be taught to `cn()`
   (`lib/utils.ts`), or tailwind-merge drops it beside a text colour.
@@ -202,6 +207,41 @@ Chase register; other pages move in Step 2.)
   slower load, animated, professional … no click should ever be abrupt"). ONE
   calm system at KFI-Housing v220's pace; see "Motion — every click glides".
 - **Voice:** calm, supportive, plain; the app is "H2", never "I"; no sass.
+
+### ⭐⭐⭐ The pro look (owner, 2026-12-18)
+
+The owner rejected the rebuild's first look ("juvenile", "no animations",
+"every tile has just square boxes") and set this direction: **slow, smooth
+motion; smooth lines; tiles with a finish.** It replaces the flat-panel half
+of the 11-12 businesslike pass wherever the two disagree. Look and motion
+only: no figure, query or control changed with it.
+
+- **One navy hero tile per screen** (`<Card hero>`, `--hero-*` tokens): the
+  navy gradient, a faint corner glow, white ink, translucent white chips. It
+  holds the screen's one big figure. Rules and Settings have none. Anything
+  that OPENS on a hero (a form, a picker) sits on its own light surface.
+- **Tiles:** 20 px radius, soft wash, lit rim, two-stop shadow, a 2 px lift on
+  hover for a clickable tile. One radius set: controls `rounded-control`,
+  tiles/dialogs/popovers/skeletons `rounded-card`, chips/pills/buttons/bars
+  `rounded-full`; no bracket radii. One focus ring: `ring-2
+  ring-brand-navy/40` (`ring-hero-ink/60` on the hero).
+- **Bars:** 6 px, fully round, on a soft track; they grow ONCE to their share
+  (`lib/useGrow.ts`, `.bar-sweep`) and never replay on a refetch.
+- **Lines:** monotone, 1.75 px, a gradient fill; the line draws left to right,
+  then the fill fades in (`.line-draw`, `.fill-fade`). The Debt payoff line is
+  hand-drawn SVG (`pages/debt/PayoffLine.tsx`), not recharts.
+- **The top bar's lit button** is a pill that glides to the button you press
+  (`.bar-pill`, `useBarPill`); the label turns white as the pill arrives. On a
+  phone the strip scrolls; a user's own scroll is never undone.
+- **Arriving:** first open = tiles rise softly from 55% and the big figure
+  settles; page to page = the page fades and its tiles rise. No second
+  page-level lift.
+- **First paint is protected:** nothing that carries the screen's main figure
+  may start at opacity 0 or be re-mounted when its animation ends. Measure
+  LCP against `main` before shipping a motion change.
+- **Reduced motion and dark** follow the rules below unchanged: every new
+  animating class is in the kill list, and dark is the same layout through
+  the same tokens.
 
 ### ⭐⭐ Motion — every click glides (owner, 2026-11-12)
 
@@ -213,11 +253,12 @@ overshoot, sideways slides or flying cards; keyframes move with opacity and
 transform only.
 
 - **Dials** (`index.css :root`, read in script by `cssMs`, never copied):
-  `--ease-out` (0.22,0.61,0.36,1) arrivals · `--ease-travel` (0.45,0,0.55,1)
-  anything you watch move · press 120 · in 240 · rise 900 (solid 50%) · tile
-  1000 · page 1000 (solid 35%) · fade 900 · pop 400 · overlay 700 (solid 18%)
-  · out 500 · travel 600 · roll 550 · stagger 100 (cap 8) · enter-dist 16px ·
-  page-dist 24px. `--anim-speed` stays 1 = `SPEED` in `chartTokens.ts`.
+  `--ease-out` (0.22,1,0.36,1) arrivals · `--ease-travel` (0.45,0,0.55,1)
+  anything you watch move · press 120 · in 320 · rise 1200 · tile 1300 · page
+  1300 · fade 1100 · pop 480 · overlay 800 · out 600 · travel 800 · roll 800 ·
+  stagger 120 (cap 8) · enter-dist 16px · page-dist 24px (slowed about 30%,
+  owner, 2026-12-18: "slow down the animations"). `--anim-speed` is 1.3 and
+  MUST equal `SPEED` in `chartTokens.ts`.
 - **A click into another page** (`lib/motion.ts`, wired as wouter's
   `aroundNav` in `App.tsx`; only within `GESTURE_MS` of a click/Enter) is one
   View Transition: the old page drifts up 12px and fades on `--dur-out`; the
@@ -227,9 +268,10 @@ transform only.
   (`data-vt-line`) travels. The click waits ≤ `CHUNK_WAIT_MS` for the page's
   chunk so the fade lands on the page. Back/Forward cross-fade the same way
   (heard before wouter). No View Transitions → `.page-out` then
-  `.page-in.page-whole`. The FIRST page of a visit (deep link, reload) is
-  simply there — no fade, no rises (a fade from zero hid the real numbers: LCP
-  40 → 1,244 ms). `PageFrame` (`layout.tsx`) decides once; a filter or hash on
+  `.page-in.page-whole`. The FIRST page of a visit (deep link, reload) has no
+  page fade; its tiles rise softly from a VISIBLE start (`.rise-soft`, from
+  55%, never from zero: a fade from zero hid the real numbers, LCP 40 →
+  1,244 ms). `PageFrame` (`layout.tsx`) decides once; a filter or hash on
   the same path never glides.
 - **Inside a page**: `Panel`, `PageHeader` and `SummaryGroup` rise once with
   their page (`useRise`, `--stagger` apart, capped) — never twice (`.rise-in
@@ -245,8 +287,12 @@ transform only.
   (`rowExitRef`); light ⇄ dark is one cross-fade (`theme.ts`).
 - **Figures never count.** A figure that changes after a click on the same page
   ROLLS (`components/figure-roll.tsx`: old slides out, new rises in; only old or
-  new ever visible; never on first paint; a dash filling in is a plain swap;
-  assistive tech reads only the final value). Never animate a payment or an
+  new ever visible; assistive tech reads only the final value). The ONE number
+  a card is about (`BigNumber`) settles up into its cell once when it first
+  has its value (`SettleRoll`, `.settle-in`): it starts visible (55%, part-way
+  up) and KEEPS its cell afterwards, because a start at zero or a wrapper
+  removed at the end makes the browser count the largest paint from the end of
+  the roll (measured 0.9 s late on Budget). Never animate a payment or an
   improvement that did not happen.
 - **Hover**: a clickable tile glows (`.tile-glow` + `glowAt`, navy ink token);
   everything clickable takes `.press`.

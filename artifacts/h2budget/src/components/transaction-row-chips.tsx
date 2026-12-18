@@ -358,7 +358,7 @@ export function TransactionRowChips({
             type="button"
             aria-label="Clear Transfer flag"
             data-testid={`button-clear-transfer-${tx.id}`}
-            className="press -mr-0.5 ml-0.5 inline-flex items-center justify-center rounded hover:text-brand-navy focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-navy"
+            className="press -mr-0.5 ml-0.5 inline-flex items-center justify-center rounded-control hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
             onClick={(e) => {
               e.stopPropagation();
               onClearTransfer(tx);

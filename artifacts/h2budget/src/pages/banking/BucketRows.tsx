@@ -197,7 +197,7 @@ function RowLine({ row, href, bucket, first, onOpen }: { row: BankingReviewRow; 
         </div>
         {variance && row.plan ? (
           <span className="shrink-0 text-right" data-testid={`br-variance-box-${row.id}`}>
-            <span className={`fig block text-body font-semibold ${pinches ? "text-bad-ink" : "text-foreground"}`} data-testid={`br-variance-${row.id}`}>{variance}</span>
+            <span className={`fig block text-body font-medium ${pinches ? "text-bad-ink" : "text-foreground"}`} data-testid={`br-variance-${row.id}`}>{variance}</span>
             <span className="fig block text-micro text-neutral-600" data-testid={`br-amount-${row.id}`}>{formatDisplayAmount(Number(row.amount))}</span>
           </span>
         ) : (

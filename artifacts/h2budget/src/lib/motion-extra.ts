@@ -31,7 +31,8 @@ export function cssMs(dial: Dial, fallback: number): number {
   return ms ?? fallback;
 }
 
-const ARRIVE = "cubic-bezier(0.22,0.61,0.36,1)";
+/** The arrival curve as a string for the Web Animations API: the JS twin of `--ease-out` in index.css (ONE copy). */
+export const ARRIVE = "cubic-bezier(0.22,1,0.36,1)";
 const TRAVEL = "cubic-bezier(0.45,0,0.55,1)";
 
 /**
@@ -57,7 +58,7 @@ export function ghostOut(el: HTMLElement): (() => void) | null {
   stand.style.cssText += `;position:absolute;margin:0;left:${r.left - box.left}px;top:${r.top - box.top}px;width:${r.width}px;height:${r.height}px`;
   clip.appendChild(stand);
   document.body.appendChild(clip);
-  const anim = stand.animate([{ opacity: 1 }, { opacity: 0 }], { duration: cssMs("--dur-in", 240), easing: ARRIVE, fill: "forwards" });
+  const anim = stand.animate([{ opacity: 1 }, { opacity: 0 }], { duration: cssMs("--dur-in", 320), easing: ARRIVE, fill: "forwards" });
   const drop = () => clip.remove();
   anim.onfinish = drop;
   anim.oncancel = drop;
@@ -95,7 +96,7 @@ export function rowExit(el: HTMLElement): void {
       { opacity: 0, height: `${h}px`, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, offset: 0.4 },
       { opacity: 0, height: "0px", paddingTop: "0px", paddingBottom: "0px" },
     ],
-    { duration: cssMs("--dur-in", 240) * 1.5, easing: TRAVEL },
+    { duration: cssMs("--dur-in", 320) * 1.5, easing: TRAVEL },
   );
   const drop = () => stand.remove();
   a.onfinish = drop;
@@ -130,7 +131,7 @@ export function slidePill(g: HTMLElement, was: HTMLElement, on: HTMLElement): vo
   g.appendChild(pill);
   const a = pill.animate(
     [{ transform: `translateX(${from.left - to.left}px) scaleX(${from.width / to.width})` }, { transform: "none" }],
-    { duration: cssMs("--dur-travel", 600), easing: TRAVEL },
+    { duration: cssMs("--dur-travel", 800), easing: TRAVEL },
   );
   const end = () => {
     pill.remove();
@@ -152,7 +153,7 @@ export function travelLine(u: HTMLElement, was: { left: number; width: number },
   if (was.left === now.left || now.width === 0 || reducedMotion() || document.documentElement.dataset["vt"] || typeof u.animate !== "function") return;
   u.animate(
     [{ transform: `translateX(${was.left - now.left}px) scaleX(${was.width / now.width})` }, { transform: "none" }],
-    { duration: cssMs("--dur-travel", 600), easing: TRAVEL },
+    { duration: cssMs("--dur-travel", 800), easing: TRAVEL },
   );
 }
 

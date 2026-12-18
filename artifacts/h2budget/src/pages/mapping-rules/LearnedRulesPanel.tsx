@@ -208,13 +208,13 @@ function LearnedRuleRow({
       <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4rem] items-center gap-x-3">
         <p
           className={cn(
-            "flex min-w-0 items-center gap-2 text-body font-semibold",
+            "flex min-w-0 items-center gap-2 text-body font-medium",
             rule.disabled ? "text-neutral-400" : "text-foreground",
           )}
         >
           <button
             type="button"
-            className="press min-w-0 truncate text-left font-semibold"
+            className="press min-w-0 truncate text-left font-medium"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             data-testid={`learned-rule-name-${rule.id}`}
@@ -229,7 +229,7 @@ function LearnedRuleRow({
         <span className="flex items-center justify-end gap-2">
             <button
               type="button"
-              className="press text-label font-semibold text-foreground disabled:opacity-55"
+              className="press text-label font-medium text-foreground disabled:opacity-55"
               disabled={busy || confirmingDelete}
               onClick={() => setConfirmingDelete(true)}
               data-testid={`learned-rule-delete-${rule.id}`}
@@ -239,7 +239,7 @@ function LearnedRuleRow({
         </span>
         {confirmingDelete ? (
             <span className="col-span-3 mt-1 flex items-center justify-end gap-1.5" data-testid={`learned-rule-delete-ask-${rule.id}`}>
-              <span className="text-micro font-semibold text-neutral-700">Forget this?</span>
+              <span className="text-micro font-medium text-neutral-700">Forget this?</span>
               <button
                 type="button"
                 className={btnLinkDanger}
@@ -378,7 +378,7 @@ function LearnedRuleRow({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-micro text-neutral-600">
               <span
-                className="fig font-semibold text-foreground"
+                className="fig font-medium text-foreground"
                 data-testid={`learned-rule-preview-count-${rule.id}`}
               >
                 {preview.count}
@@ -518,7 +518,7 @@ export function LearnedRulesPanel({
     body = (
       <>
         <div
-          className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4rem] gap-x-3 border-b border-brand-line pb-2 text-micro font-semibold uppercase tracking-label text-secondary-ink"
+          className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4rem] gap-x-3 border-b border-brand-line pb-2 text-micro font-medium uppercase tracking-label text-secondary-ink"
           aria-hidden
         >
           <span>Merchant</span>
@@ -546,7 +546,7 @@ export function LearnedRulesPanel({
         <span className="flex items-center gap-2">
           Learned
           {hasData(state) && rules.length > 0 ? (
-            <span className="fig rounded-full bg-chip-bg px-2.5 py-0.5 text-micro font-semibold" data-testid="learned-rules-count">
+            <span className="fig rounded-full bg-chip-bg px-2.5 py-0.5 text-micro font-medium" data-testid="learned-rules-count">
               {rules.length}
             </span>
           ) : null}
@@ -556,7 +556,7 @@ export function LearnedRulesPanel({
         hasData(state) && rules.length > LIMIT ? (
           <button
             type="button"
-            className="press text-label font-semibold text-foreground"
+            className="press text-label font-medium text-foreground"
             onClick={() => setShowAll((v) => !v)}
             data-testid="learned-rules-all"
           >

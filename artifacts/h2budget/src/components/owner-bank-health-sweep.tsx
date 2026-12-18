@@ -77,19 +77,19 @@ export function OwnerBankHealthSweepSection() {
 
         {result && (
           <div
-            className="space-y-3 rounded-control bg-platinum-2 p-3 text-body ring-1 ring-brand-line"
+            className="space-y-3 border-t border-brand-line pt-3 text-body"
             data-testid="bank-health-sweep-result"
           >
             <div className="flex flex-wrap gap-x-6 gap-y-1">
               <div>
                 <span className="text-neutral-500">Scanned: </span>
-                <span className="fig font-semibold text-foreground" data-testid="text-sweep-scanned">
+                <span className="fig font-medium text-foreground" data-testid="text-sweep-scanned">
                   {result.scanned}
                 </span>
               </div>
               <div>
                 <span className="text-neutral-500">Flagged: </span>
-                <span className="fig font-semibold text-foreground" data-testid="text-sweep-flagged">
+                <span className="fig font-medium text-foreground" data-testid="text-sweep-flagged">
                   {result.flagged}
                 </span>
               </div>

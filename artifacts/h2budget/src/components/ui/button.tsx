@@ -9,11 +9,11 @@ import { cn } from "@/lib/utils"
 // happens — one edit, all of them. No gradients, no candy: the house style is
 // thin marks and small corners.
 const buttonVariants = cva(
-  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-brand-navy text-white hover:bg-brand-navy2",
+        default: "bg-btn-primary text-white hover:bg-btn-primary-hover",
         // ⚠️ Deep orange #e16d3e, and the hover is a DEEPER orange — a crimson
         // hover under an orange rest state reads as two different buttons.
         destructive: "bg-bad text-on-bad hover:bg-bad-hover",
@@ -28,7 +28,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "min-h-9 px-3.5 py-1.5",
-        sm: "min-h-8 rounded-control px-2.5 text-label font-medium",
+        sm: "min-h-8 max-sm:min-h-9 rounded-control px-2.5 text-label font-medium",
         lg: "min-h-10 rounded-control px-8",
         icon: "h-9 w-9",
       },

@@ -152,7 +152,7 @@ export function DebtPlaidSource({ debt }: { debt: Debt }) {
       title={fullLabel}
     >
       {inst ? (
-        <span className="rounded bg-platinum-3 px-1 py-0.5 text-[10px] text-neutral-500 truncate max-w-[96px]">
+        <span className="rounded-full bg-platinum-3 px-1 py-0.5 text-[10px] text-neutral-500 truncate max-w-[96px]">
           {inst}
         </span>
       ) : null}
@@ -687,7 +687,7 @@ function PlaidAccountPicker({
             // a heuristic miss can never trap a user from mapping an
             // existing account.
             <div
-              className="py-6 px-3 text-center text-sm space-y-3 border rounded-md bg-muted/30"
+              className="py-6 px-3 text-center text-sm space-y-3 rounded-card bg-muted/30"
               data-testid={`text-debt-picker-no-matches-${debt.id}`}
             >
               <p className="text-neutral-500">
@@ -712,7 +712,7 @@ function PlaidAccountPicker({
               </button>
             </div>
           ) : (
-            <div className="max-h-80 overflow-y-auto border rounded-md divide-y">
+            <div className="max-h-80 overflow-y-auto surface rounded-card ring-1 ring-brand-line divide-y">
               {(showAllAccounts ? items : matchedItems).map((a) => {
                 const taken = a.linkedDebt && a.linkedDebt.id !== debt.id;
                 // (#44) Only offer "Add as new debt" when the account is
@@ -959,12 +959,12 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
 
   return (
     <div
-      className="relative flex items-center gap-3 rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-brand-navy"
+      className="relative flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap sm:items-center rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-brand-navy"
       data-testid="banner-debt-reauth"
       role="alert"
     >
-      <AlertTriangle className="h-5 w-5 shrink-0 text-warning" />
-      <div className="flex-1 min-w-0">
+      <AlertTriangle className="h-5 w-5 shrink-0 text-bad-ink" />
+      <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0">
         <div className="font-medium" data-testid="text-debt-reauth-headline">
           {headline}
         </div>
@@ -987,7 +987,8 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
           </div>
         )}
       </div>
-      <PlaidReconnectButton
+      <div className="ml-8 flex items-center gap-2 sm:ml-0">
+        <PlaidReconnectButton
         itemId={worst.itemId}
         institutionName={worst.institutionName}
         size="sm"
@@ -995,13 +996,14 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
       <Button
         variant="ghost"
         size="icon"
-        className="h-7 w-7"
+        className="h-9 w-9 sm:h-7 sm:w-7"
         onClick={() => setDismissedKey(dismissKey)}
         aria-label="Dismiss"
         data-testid="button-debt-reauth-dismiss"
       >
         <X className="h-4 w-4" />
       </Button>
+      </div>
     </div>
   );
 }

@@ -74,12 +74,12 @@ describe("index.css — the reduced-motion switch actually reaches the dials", (
     expect(speedDecls).toHaveLength(2);
   });
 
-  it("sets the default dial to 1 at top level, outside every @layer", () => {
+  it("sets the default dial to 1.3 at top level, outside every @layer", () => {
     const base = speedDecls.find((d) => !inReduceMedia(d.stack))!;
     expect(base).toBeDefined();
     expect(base.stack).toEqual([":root"]);
     expect(isLayered(base.stack)).toBe(false);
-    expect(SRC).toMatch(/--anim-speed:\s*1\s*;/);
+    expect(SRC).toMatch(/--anim-speed:\s*1\.3\s*;/);
   });
 
   /**
@@ -153,6 +153,11 @@ describe("index.css — the literal-duration kills stay, because dials cannot re
     expect(SRC).toMatch(/animation:\s*skeletonSweep\s+1\.6s/); // literal, infinite
     const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(kills).toMatch(/\.skeleton[^{]*\{[^}]*animation:\s*none\s*!important/s);
+  });
+
+  it("the Tailwind `animate-pulse` skeletons are killed under reduced motion (literal loop, no dial reaches it)", () => {
+    const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    expect(kills).toMatch(/\.animate-pulse\s*\{\s*animation:\s*none\s*!important/);
   });
 
   it("(Every click glides) the arrival classes are named in the reduced-motion kill list too", () => {
@@ -293,7 +298,7 @@ describe("index.css — the milled surface keeps its depth under a ring (dashboa
     const decls = shadowOf(".surface");
     expect(decls).toHaveLength(1);
     const v = decls[0]!.value.replace(/\s+/g, " ");
-    expect(v).toMatch(/^var\(--tw-ring-offset-shadow, 0 0 #0000\), var\(--tw-ring-shadow, 0 0 #0000\), var\(--shadow-milled\)$/);
+    expect(v).toMatch(/^var\(--tw-ring-offset-shadow, 0 0 #0000\), var\(--tw-ring-shadow, 0 0 #0000\), inset 0 1px 0 var\(--surface-rim\), var\(--shadow-milled\)$/);
     // `--tw-shadow` stays out: one elevation language, no shadow-* on top.
     expect(v).not.toContain("--tw-shadow)");
   });
@@ -311,8 +316,8 @@ describe("index.css — the milled surface keeps its depth under a ring (dashboa
   // (2026-11-12) Panels are FLAT (owner-approved): --shadow-milled is no shadow at rest; the composition is kept so a
   // picked-up surface can still take the lift step.
   it(".panel takes the shared rest step (flat) and a linked panel the lift step", () => {
-    expect(shadowOf(".panel")[0]!.value).toBe("var(--shadow-milled)");
-    expect(shadowOf(".panel-link:hover")[0]!.value).toBe("var(--shadow-milled-lift)");
+    expect(shadowOf(".panel")[0]!.value).toBe("inset 0 1px 0 var(--surface-rim), var(--shadow-milled)");
+    expect(shadowOf(".panel-link:hover")[0]!.value).toBe("inset 0 1px 0 var(--surface-rim), var(--shadow-milled-lift)");
   });
 
   it("declares the KPI step with a written reason, and hero stays a separate step", () => {
@@ -408,15 +413,15 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
   it("moves every page together — the shared dials, never one page's own pace", () => {
     const root = CSS.slice(CSS.indexOf("--ease-out:"), CSS.indexOf("--default-transition-duration"));
     for (const [dial, ms] of [
-      ["--dur-press", 120], ["--dur-in", 240], ["--dur-rise", 900], ["--dur-tile", 1000], ["--dur-page", 1000],
-      ["--dur-fade", 900], ["--dur-pop", 400], ["--dur-overlay", 700], ["--dur-out", 500], ["--dur-travel", 600],
-      ["--dur-roll", 550], ["--stagger", 100],
+      ["--dur-press", 120], ["--dur-in", 320], ["--dur-rise", 1200], ["--dur-tile", 1300], ["--dur-page", 1300],
+      ["--dur-fade", 1100], ["--dur-pop", 480], ["--dur-overlay", 800], ["--dur-out", 600], ["--dur-travel", 800],
+      ["--dur-roll", 800], ["--stagger", 120],
     ] as const) {
       expect(root, dial).toMatch(new RegExp(`${dial}:\\s*${ms}ms;`));
     }
     expect(root).toMatch(/--enter-dist:\s*16px;/);
     expect(root).toMatch(/--page-dist:\s*24px;/);
-    expect(root).toContain("--ease-out: cubic-bezier(0.22, 0.61, 0.36, 1)");
+    expect(root).toContain("--ease-out: cubic-bezier(0.22, 1, 0.36, 1)");
     expect(root).toContain("--ease-travel: cubic-bezier(0.45, 0, 0.55, 1)");
     expect(motion).toContain("export const STAGGER_CAP = 8;");
     // The older names ride the new dials: one system, not two.
@@ -458,14 +463,29 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     expect(layout).toContain('data-vt-tabs=""');
     // Without the API: the old page out, then the next arrives whole.
     expect(SRC).toMatch(/\.page-out \{ animation: pageOut var\(--dur-out\) var\(--ease-travel\)/);
-    expect(SRC).toMatch(/\.page-in\.page-whole \{\s*animation: pageFade var\(--dur-fade\)[^;]*pageRise var\(--dur-page\)/);
+    expect(SRC).toMatch(/\.page-in\.page-whole \{\s*animation: pageFade var\(--dur-fade\) var\(--ease-out\) backwards;\s*\}/);
     expect(SRC).toMatch(/\.page-in\.page-crossed \{ animation: none; \}/);
     // The frame decides once, and a whole arrival stands down when it lands so nothing replays.
     expect(layout).toMatch(/const \[kind\] = useState\(\(\) => \{\s*const k = takeArrival\(path\);/);
     // The first page of a visit (deep link, reload) is simply there: a fade from zero hid the real numbers (LCP 40 → 1,244 ms).
     expect(motion).toContain('const kind = firstPage ? "first"');
     expect(layout).toContain('kind === "first" ? ""');
-    expect(layout).toContain('e.animationName === "pageRise") e.currentTarget.style.animation = "none"');
+    expect(layout).toContain('e.animationName === "pageFade" || e.animationName === "pageIn"');
+    // Stage 2: the page itself only fades (its tiles do the rising: one arrival, never two) over a ground, so no white dip.
+    expect(SRC).not.toMatch(/html\[data-vt="page"\]::view-transition-new\(root\) \{[^}]*vtPageRise/);
+    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-group\(root\) \{\s*background: hsl\(var\(--background\)\);/);
+  });
+
+  it("opens the first page softly, from a visible start, and glides the lit button's pill", () => {
+    // The first open's tiles rise from a visible start (never from nothing: first and largest paint do not wait).
+    expect(SRC).toMatch(/@keyframes riseSoft \{\s*from \{ opacity: 0\.55;/);
+    expect(SRC).toContain(".rise-in.rise-soft { animation-name: riseSoft; }");
+    expect(motion).toContain('firstOpen ? "rise-in rise-soft" : "rise-in"');
+    expect(layout).toContain("notePageArrived(k === \"first\")");
+    // The pill travels on the travel dial; in a page cross-fade the bar's live picture shows; reduced motion stops both.
+    expect(SRC).toMatch(/\.bar-pill\[data-ready\] \{\s*transition:\s*transform var\(--dur-travel\) var\(--ease-travel\)/);
+    expect(SRC).toContain('html[data-vt="page"]::view-transition-old(h2-bar) { display: none; }');
+    expect(SRC).toMatch(/\.bar-pill, \.tab-link::before, \.bar-btn, \.tab-link,/);
   });
 
   it("lets sections rise once, capped, never twice", () => {

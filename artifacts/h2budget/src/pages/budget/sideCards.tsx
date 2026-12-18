@@ -9,14 +9,14 @@ export function ByGroupCard(props: { groups: readonly GroupTotals[]; todayShare?
       title="By group"
       aside={
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden className="inline-block h-3.5 w-0.5 rounded-full bg-tick" />
+          <span aria-hidden className="inline-block h-3 w-0.5 rounded-full bg-tick" />
           today
         </span>
       }
       data-testid="by-group"
     >
       <div className="space-y-3">
-        {props.groups.map((g) => {
+        {props.groups.map((g, gi) => {
           const over = g.plan > 0 ? g.spent > g.plan : g.spent > 0;
           return (
             <div
@@ -25,8 +25,8 @@ export function ByGroupCard(props: { groups: readonly GroupTotals[]; todayShare?
               className="grid grid-cols-[auto_minmax(2rem,1fr)_3.75rem_3.5rem] items-center gap-3 text-body sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
             >
               <span className="truncate text-foreground">{g.label}</span>
-              <MiniBar spent={g.spent} plan={g.plan} todayShare={props.todayShare} over={over} />
-              <span className="fig text-right font-semibold text-foreground">{whole(g.spent)}</span>
+              <MiniBar spent={g.spent} plan={g.plan} todayShare={props.todayShare} over={over} index={gi} />
+              <span className="fig text-right font-medium text-foreground">{whole(g.spent)}</span>
               <span className="fig text-right text-secondary-ink">{whole(g.plan)}</span>
             </div>
           );

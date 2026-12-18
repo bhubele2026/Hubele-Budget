@@ -51,7 +51,7 @@ export function AccountPageHeader({
         <div className="min-w-0">
           {/* `Page`'s display step — an account page is a page, so its title
               is the same size as every other page title in the app. */}
-          <h1 className="text-display font-semibold text-foreground">
+          <h1 className="text-display font-medium text-foreground">
             {title}
           </h1>
           {subtitle ? (

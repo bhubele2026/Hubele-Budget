@@ -7,6 +7,7 @@ import { useGetBudgetMonth, useGetWeeklySplit } from "@workspace/api-client-reac
 import { householdToday } from "@/lib/householdDay";
 import { envelopesFromLines, summarizeEnvelopes, weeklyCategoryIdsOf } from "@/lib/envelopeOver";
 import { BarRow, Card, whole } from "@/ui";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { monthWord } from "@/pages/budget/monthMath";
 import { GoCard } from "./overviewParts";
 
@@ -44,16 +45,16 @@ export default function OverBudgetCard() {
     <GoCard href="/budget" label="Over budget" className="span-6" data-testid="overview-over">
       <Card title="Over budget" aside={aside} className="h-full">
         {summary == null ? (
-          q.isError ? <div className="py-3 text-body text-secondary-ink">—</div> : <div className="skeleton h-40 w-full rounded-control" aria-busy="true" />
+          q.isError ? <div className="py-3 text-body text-secondary-ink">—</div> : <GhostDiv className="skeleton h-40 w-full rounded-control" aria-busy="true" />
         ) : rows.length === 0 ? (
           <div className="py-3 text-body text-secondary-ink" data-testid="overview-over-none">Nothing over</div>
         ) : (
-          <div data-testid="overview-over-list">
-            {shown.map((r) => (
-              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" data-testid={`overview-over-${r.id}`} />
+          <div data-testid="overview-over-list" className="body-in">
+            {shown.map((r, i) => (
+              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} data-testid={`overview-over-${r.id}`} />
             ))}
             {more > 0 ? (
-              <Link href="/budget" className="mt-1 block text-micro font-semibold text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
+              <Link href="/budget" className="mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
                 {more} more
               </Link>
             ) : null}

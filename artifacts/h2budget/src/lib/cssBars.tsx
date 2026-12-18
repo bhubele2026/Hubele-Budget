@@ -288,7 +288,7 @@ export function CssBars({
             tabIndex={onPick && active ? 0 : -1}
             title={`${r.label} — ${format(v)}`}
             className={cn(
-              "absolute inset-x-0 flex items-center gap-3 rounded px-1 text-left",
+              "absolute inset-x-0 flex items-center gap-3 rounded-control px-1 text-left",
               onPick && "hover:bg-muted/60 active:bg-muted",
               selected && "bg-brand-wash/[0.06] ring-1 ring-inset ring-primary/20",
             )}
@@ -306,7 +306,7 @@ export function CssBars({
               style={{ width: labelWidth }}
               className={cn(
                 "shrink-0 truncate text-right text-xs",
-                selected ? "font-semibold text-primary" : "text-muted-foreground",
+                selected ? "font-medium text-primary" : "text-muted-foreground",
               )}
             >
               {r.label}
@@ -315,7 +315,7 @@ export function CssBars({
             <span className="relative h-[14px] flex-1">
               {isDelta ? (
                 <span
-                  className="absolute inset-y-0 rounded-sm"
+                  className="absolute inset-y-0 rounded-full"
                   style={{
                     background: color,
                     left: v >= 0 ? "50%" : `${50 - drawn / 2}%`,
@@ -325,7 +325,7 @@ export function CssBars({
                 />
               ) : (
                 <span
-                  className="absolute inset-y-0 left-0 rounded-sm"
+                  className="absolute inset-y-0 left-0 rounded-full"
                   style={{
                     background: color,
                     width: `${drawn}%`,
@@ -343,7 +343,7 @@ export function CssBars({
             >
               <span
                 className={cn(
-                  "font-semibold",
+                  "font-medium",
                   isDelta && v > 0 && "text-primary",
                   isDelta && v < 0 && "text-[hsl(var(--negative))]",
                   isDelta && v === 0 && "text-muted-foreground",

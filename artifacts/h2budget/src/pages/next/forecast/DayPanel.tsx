@@ -73,13 +73,13 @@ export function DayPanel({
   return (
     <div data-testid="day-panel" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-label font-semibold text-brand-navy" data-testid="day-panel-date">
+        <div className="text-label font-medium text-brand-navy" data-testid="day-panel-date">
           {formatDate(selectedDate)}
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="press rounded-control px-2 py-1 text-micro font-semibold text-neutral-600 ring-1 ring-brand-line hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          className="press rounded-control px-2 py-1 text-micro font-medium text-neutral-600 ring-1 ring-brand-line hover:text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
           data-testid="day-panel-clear"
         >
           Clear
@@ -148,7 +148,7 @@ export function DayPanel({
                     {ev.itemId && (
                       <button
                         type="button"
-                        className="press rounded-control px-2 py-1 text-micro font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                        className="press rounded-control px-2 py-1 text-micro font-medium text-brand-navy ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
                         onClick={() => onOpenRegister(() => ctx.jumpToPlan(ev.itemId!, selectedDate))}
                         aria-label={`Open ${ev.label} in the register`}
                         data-testid={`day-jump-${ev.itemId}`}
@@ -159,7 +159,7 @@ export function DayPanel({
                     {canMissed && (
                       <button
                         type="button"
-                        className="press rounded-control px-2 py-1 text-micro font-semibold text-bad ring-1 ring-bad/25 hover:bg-bad-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bad/40"
+                        className="press rounded-control px-2 py-1 text-micro font-medium text-bad ring-1 ring-bad/25 hover:bg-bad-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bad/40"
                         onClick={() =>
                           ctx.onMarkMissed(
                             tooltipPlanLine(
@@ -183,7 +183,7 @@ export function DayPanel({
                     {dragRow && !locked && (
                       <button
                         type="button"
-                        className="press rounded-control px-2 py-1 text-micro font-semibold text-neutral-600 ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                        className="press rounded-control px-2 py-1 text-micro font-medium text-neutral-600 ring-1 ring-brand-line hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
                         onClick={() => ctx.onSkipDraggingPlan(dragRow)}
                         data-testid={`day-skip-${ev.itemId}`}
                       >

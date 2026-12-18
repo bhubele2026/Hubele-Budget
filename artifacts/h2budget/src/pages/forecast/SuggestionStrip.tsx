@@ -49,7 +49,7 @@ export function SuggestionStrip({
             TONE[s.confidence] ?? TONE.low
           }`}
         >
-          <span className="max-w-[140px] truncate font-semibold">
+          <span className="max-w-[140px] truncate font-medium">
             {s.plan.label}
           </span>
           <span className="fig text-neutral-500">

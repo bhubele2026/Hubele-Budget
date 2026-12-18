@@ -15,6 +15,7 @@ import { cardsPeriodLabel } from "@/lib/cardsPeriod";
 import { scoped, amexSummaryMatches } from "@/lib/queryState";
 import { amexFirstParams } from "@/pages/amexQueries";
 import { BarRow, Card, whole } from "@/ui";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { GoCard } from "./overviewParts";
 
 /** The mockup lists three charges. */
@@ -52,10 +53,10 @@ export default function CardsCard() {
     <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
       <Card title="Cards" aside={owedTotal != null ? `owed · ${whole(owedTotal)}` : "owed · —"} className="h-full">
         {summary == null && !raw.isError ? (
-          <div className="skeleton h-24 w-full rounded-control" aria-busy="true" />
+          <GhostDiv className="skeleton h-24 w-full rounded-control" aria-busy="true" />
         ) : (
-          <div data-testid="overview-cards-owed">
-            {cards.map((c) => (
+          <div data-testid="overview-cards-owed" className="body-in">
+            {cards.map((c, i) => (
               <BarRow
                 key={c.accountId}
                 name={cardLabelOf(c)}
@@ -63,6 +64,7 @@ export default function CardsCard() {
                 max={maxOwed}
                 amount={whole(c.owed)}
                 tone="money"
+                index={i}
                 data-testid={`overview-card-${c.accountId}`}
               />
             ))}
@@ -70,14 +72,14 @@ export default function CardsCard() {
         )}
         <div className="mt-5 border-t border-brand-line pt-5">
           <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h3 className="text-title font-semibold text-foreground">Charged this week</h3>
+            <h3 className="text-title font-medium text-foreground">Charged this week</h3>
             <div className="fig text-micro text-secondary-ink" data-testid="overview-cards-week">
               {period} · {whole(weekTotal)}
             </div>
           </div>
-          <div data-testid="overview-cards-charges">
-            {charges.map((c) => (
-              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" />
+          <div data-testid="overview-cards-charges" className="body-in">
+            {charges.map((c, i) => (
+              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" index={i} />
             ))}
           </div>
         </div>

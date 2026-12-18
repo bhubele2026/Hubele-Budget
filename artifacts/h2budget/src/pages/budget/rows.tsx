@@ -1,18 +1,18 @@
 import type { ReactNode } from "react";
-import { Card, Chip, whole } from "@/ui";
+import { Card, Chip, GrowFill, whole } from "@/ui";
 import type { EnvelopeRow } from "@/lib/envelopeOver";
 
-/** A 10 px track with a fill (orange over, teal money in, navy otherwise) and the thin tick at today's share. */
-export function MiniBar(props: { spent: number; plan: number; todayShare?: number; tone?: "ink" | "money"; over?: boolean }) {
+/** A 6 px track with a fill (orange over, teal money in, navy otherwise) and the thin tick at today's share. It grows from zero once. */
+export function MiniBar(props: { spent: number; plan: number; todayShare?: number; tone?: "ink" | "money"; over?: boolean; index?: number }) {
   const over = props.over ?? (props.plan > 0 ? props.spent > props.plan : props.spent > 0);
   const fill = props.plan > 0 ? Math.max(0, Math.min(1, props.spent / props.plan)) : props.spent > 0 ? 1 : 0;
   const color = over ? "bg-bad" : props.tone === "money" ? "bg-money-in" : "bg-brand-fill";
   return (
-    <div className="relative h-2.5 w-full rounded-full bg-track" aria-hidden>
-      <div className={`h-full rounded-full ${color}`} style={{ width: `${fill * 100}%` }} />
+    <div className="relative h-1.5 w-full rounded-full bg-track" aria-hidden>
+      <GrowFill pct={fill * 100} index={props.index} className={color} />
       {props.todayShare != null && props.todayShare > 0 ? (
         <span
-          className="absolute -top-0.5 h-3.5 w-0.5 rounded-full bg-tick"
+          className="absolute -top-[3px] h-3 w-0.5 rounded-full bg-tick"
           style={{ left: `calc(${Math.max(0, Math.min(1, props.todayShare)) * 100}% - 1px)` }}
         />
       ) : null}
@@ -29,7 +29,7 @@ export function NoBudgetChip() {
  * One envelope on the "Over" view: name (with its mark), an orange bar sized against the biggest over, the amount over.
  * Its own grid, so the name may wrap on a phone instead of clipping its "No budget" mark.
  */
-export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; onToggle: () => void }) {
+export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; onToggle: () => void; index?: number }) {
   const { row } = props;
   const pct = props.max > 0 ? Math.max(0, Math.min(100, (row.over / props.max) * 100)) : 0;
   return (
@@ -38,16 +38,16 @@ export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; o
       onClick={props.onToggle}
       aria-expanded={props.open}
       data-testid={`row-${row.id}`}
-      className="press grid w-full grid-cols-[minmax(0,1.5fr)_minmax(2rem,1fr)_auto] items-center gap-3 py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4"
+      className="press grid w-full grid-cols-[minmax(0,1.5fr)_minmax(2rem,1fr)_auto] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:gap-4"
     >
-      <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground ${props.open ? "font-semibold" : ""}`}>
+      <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground ${props.open ? "font-medium" : ""}`}>
         {row.name}
         {row.noBudget ? <NoBudgetChip /> : null}
       </span>
-      <span className="h-2.5 rounded-full bg-transparent" aria-hidden>
-        <span className="block h-full rounded-full bg-bad" style={{ width: `${pct}%` }} />
+      <span className="h-1.5 rounded-full bg-track" aria-hidden>
+        <GrowFill pct={pct} index={props.index} className="bg-bad" />
       </span>
-      <span className="fig min-w-[3.5rem] text-right font-semibold text-foreground">{whole(row.over)}</span>
+      <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(row.over)}</span>
     </button>
   );
 }
@@ -64,6 +64,7 @@ export function AllRow(props: {
   onToggle: () => void;
   /** A small chip after the name ("$350 a week", "2 paydays"). */
   note?: ReactNode;
+  index?: number;
 }) {
   const { row } = props;
   const over = row.over > 0;
@@ -73,21 +74,21 @@ export function AllRow(props: {
       onClick={props.onToggle}
       aria-expanded={props.open}
       data-testid={`row-${row.id}`}
-      className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
+      className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
     >
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-foreground">
         <span className="truncate">{row.name}</span>
         {props.note}
       </span>
-      <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} />
-      <span className={`fig text-right font-semibold ${over ? "text-bad" : "text-foreground"}`}>{whole(row.spent)}</span>
+      <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} index={props.index} />
+      <span className={`fig text-right font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(row.spent)}</span>
       <span className="fig text-right text-secondary-ink">
         {row.plan > 0 ? (
           whole(row.plan)
         ) : row.extraToDebt ? (
           whole(0)
         ) : (
-          <span className="inline-block rounded-md bg-chip-bg px-2.5 py-0.5 text-micro font-semibold text-foreground">Set</span>
+          <span className="inline-block rounded-full bg-chip-bg px-2.5 py-0.5 text-micro font-medium text-foreground">Set</span>
         )}
       </span>
     </button>
@@ -110,7 +111,7 @@ export function GroupCard(props: {
       title={props.title}
       aside={
         <>
-          <span className={`font-semibold ${over ? "text-bad" : "text-foreground"}`}>{whole(props.spent)}</span> of {whole(props.plan)}
+          <span className={`font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(props.spent)}</span> of {whole(props.plan)}
         </>
       }
     >
@@ -133,11 +134,11 @@ export function FoldRow(props: { label: string; spent: number; plan: number; tod
       onClick={props.onToggle}
       aria-expanded={props.open}
       data-testid={props.testId}
-      className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
+      className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
     >
       <span className="truncate text-foreground">{props.open ? "Fewer" : props.label}</span>
       <MiniBar spent={props.spent} plan={props.plan} todayShare={props.todayShare} />
-      <span className="fig text-right font-semibold text-foreground">{whole(props.spent)}</span>
+      <span className="fig text-right font-medium text-foreground">{whole(props.spent)}</span>
       <span className="fig text-right text-secondary-ink">{whole(props.plan)}</span>
     </button>
   );

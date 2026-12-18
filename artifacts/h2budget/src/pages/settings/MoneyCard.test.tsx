@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   categorization: vi.fn(),
   run: vi.fn(),
   owner: true,
+  loading: false,
   extraSource: "manual" as "manual" | "budget_net",
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
@@ -31,7 +32,7 @@ vi.mock("@workspace/api-client-react", () => ({
 vi.mock("@workspace/api-client-react/features", () => ({
   getGetCategorizationSettingsQueryKey: () => ["categorization-settings"],
   useGetCategorizationSettings: () => ({
-    data: { autoCategorize: true, backlog: { unfiled: 15, oldestUnfiledOn: "2026-10-01", provisional: 0 } },
+    data: m.loading ? undefined : { autoCategorize: true, backlog: { unfiled: 15, oldestUnfiledOn: "2026-10-01", provisional: 0 } },
   }),
   useUpdateCategorizationSettings: () => ({ mutate: m.categorization, isPending: false }),
   useRunCategorization: () => ({ mutate: m.run, isPending: false }),
@@ -50,6 +51,7 @@ function renderCard() {
 
 beforeEach(() => {
   m.owner = true;
+  m.loading = false;
   m.extraSource = "manual";
   for (const f of [m.forecast, m.avalanche, m.categorization, m.run]) f.mockClear();
 });
@@ -62,6 +64,14 @@ describe("Settings > Money", () => {
     expect((screen.getByTestId("select-extra-to-debt") as HTMLSelectElement).value).toBe("1200");
     expect(screen.getByTestId("backlog-line").textContent).toBe("15");
     expect(screen.getByTestId("auto-file").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("while the settings load, auto-categorize shows a dash, never a switch that reads off", () => {
+    m.loading = true;
+    renderCard();
+    expect(screen.queryByTestId("auto-file")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByTestId("auto-file-loading").textContent).toBe("—");
   });
 
   it("the cushion writes cashBuffer alone; the extra writes manualExtra alone", () => {

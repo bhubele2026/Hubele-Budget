@@ -6,7 +6,10 @@ import { debtFreeRange, findExtraForPayoff, simulate, simulateMinimumsOnly, sort
 import { planWeeklyAvalanche, type WeeklyPlanDebt } from "../../lib/avalancheWeekly";
 
 
-export const START_DATE = new Date(2027, 0, 1);
+// Midnight on 2027-01-01 in Chicago, as an instant. `new Date(2027, 0, 1)` reads
+// the zone the module LOADS in, and the engines run inside `inChicago`: under
+// UTC (CI) that put the start on Dec 31 Chicago time and every month one early.
+export const START_DATE = new Date("2027-01-01T06:00:00.000Z");
 export const START_ISO = "2027-01";
 export const TODAY_ISO = "2026-12-21"; // a Monday
 

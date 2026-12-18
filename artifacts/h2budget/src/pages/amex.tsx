@@ -2054,7 +2054,7 @@ export default function AmexPage({
               {figure ? (
                 <p className="text-micro text-neutral-600" role="status" data-testid="amex-figure-note">
                   Showing {FIGURE_WORDS[figure].toLowerCase()}.{" "}
-                  <button type="button" className="font-semibold text-brand-navy underline" onClick={() => setFigure(null)}>Show all</button>
+                  <button type="button" className="font-medium text-brand-navy underline" onClick={() => setFigure(null)}>Show all</button>
                 </p>
               ) : null}
               {anchorNote ? (
@@ -2082,7 +2082,7 @@ export default function AmexPage({
               style={{ top: "var(--page-sticky-top, 0px)" }}
               data-testid="amex-bulk-bar"
             >
-              <span className="fig text-label font-semibold text-foreground">
+              <span className="fig text-label font-medium text-foreground">
                 {selected.size} selected
               </span>
               <BulkCategoryPicker
@@ -2134,7 +2134,7 @@ export default function AmexPage({
                 role="alert"
               >
                 <div className="flex items-center gap-2">
-                  <span className="text-label font-semibold text-bad">
+                  <span className="text-label font-medium text-bad">
                     {bulkFailures.label}
                   </span>
                   <div className="ml-auto flex items-center gap-1">
@@ -2263,7 +2263,7 @@ export default function AmexPage({
                       disabled={updateTx.isPending}
                       amountNode={
                         <div className="flex flex-col items-end">
-                          <span className="font-semibold text-brand-navy" data-testid={`amount-${t.id}`}>
+                          <span className="font-medium text-brand-navy" data-testid={`amount-${t.id}`}>
                             {signedAmount(t)}
                           </span>
                           {runningBalanceMap.has(t.id) && (

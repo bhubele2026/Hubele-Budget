@@ -1,8 +1,10 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import type { AmexSummaryCard, Debt, DebtBalanceHistoryEntry, Transaction } from "@workspace/api-client-react";
 import { MerchantRenamePopover } from "@/components/merchant-rename-popover";
 import { CardPayModeChip } from "@/components/amex-pay-mode";
-import { Chip, whole } from "@/ui";
+import { Collapse } from "@/components/collapse";
+import { useGrow } from "@/lib/useGrow";
+import { Chip, GrowFill, useHero, whole } from "@/ui";
 import { fmtPct } from "@/lib/avalanche";
 import type { DayBar } from "@/lib/cardsPeriod";
 
@@ -13,7 +15,7 @@ import type { DayBar } from "@/lib/cardsPeriod";
  */
 
 const ACTION =
-  "press inline-flex min-h-8 items-center rounded-full bg-chip-bg px-3 text-micro font-semibold text-foreground hover:bg-chrome-press disabled:opacity-50";
+  "press inline-flex min-h-8 items-center rounded-full bg-chip-bg px-3 text-micro font-medium text-foreground hover:bg-chrome-press disabled:opacity-50";
 
 /** The card's name ••last4, as its tab and the summary word it. */
 export function cardLabelOf(c: Pick<AmexSummaryCard, "name" | "mask">): string {
@@ -44,30 +46,43 @@ export function OwedCardLine({
   const statement = debt?.statement?.balance != null && Number(debt.statement.balance) > 0 ? whole(debt.statement.balance) : null;
   const minimum = debt && Number(debt.minPayment) > 0 ? whole(debt.minPayment) : null;
   const pct = owed != null && max > 0 ? Math.max(2, Math.min(100, (owed / max) * 100)) : 0;
+  const hero = useHero();
   return (
-    <div className="border-t border-brand-line pt-4" data-testid={`cards-owed-${card.accountId}`}>
+    <div className={`border-t pt-4 ${hero ? "border-hero-grid" : "border-brand-line"}`} data-testid={`cards-owed-${card.accountId}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-title font-semibold text-foreground">{cardLabelOf(card)}</h3>
+        <h3 className={`text-title font-medium ${hero ? "text-hero-ink" : "text-foreground"}`}>{cardLabelOf(card)}</h3>
         <button
           type="button"
           onClick={onToggleHistory}
           aria-expanded={historyOpen}
           aria-label={`${cardLabelOf(card)} balance history`}
           data-testid={`cards-balance-${card.accountId}`}
-          className="press fig rounded-control text-[1.375rem] font-bold leading-tight text-foreground hover:bg-chrome-hover"
+          className={`press fig rounded-control px-1.5 text-medium font-medium leading-tight tracking-figure ${hero ? "text-hero-ink hover:bg-hero-chip" : "text-foreground hover:bg-chrome-hover"}`}
         >
           {whole(card.owed)}
         </button>
       </div>
-      <div className="my-2 h-2.5 rounded-full bg-chip-bg" aria-hidden>
-        <div className="h-full rounded-full bg-money-in" style={{ width: `${pct}%` }} />
+      <div className={`my-2.5 h-1.5 rounded-full ${hero ? "bg-hero-track" : "bg-track"}`} aria-hidden>
+        <GrowFill pct={pct} className={hero ? "bg-hero-good" : "bg-money-in"} />
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {apr ? <Chip>{apr}</Chip> : null}
         {statement ? <Chip>Statement {statement}</Chip> : minimum ? <Chip>Minimum {minimum}</Chip> : null}
         <CardPayModeChip card={card} addNode={addNode} />
       </div>
-      {historyOpen ? history : null}
+      <Collapse open={historyOpen}>{history}</Collapse>
+    </div>
+  );
+}
+
+/** One upright bar: a soft rounded track with a fully rounded fill that grows from the base once (`useGrow`, as the row bars do). */
+function UprightBar({ pct, index, tone }: { pct: number; index: number; tone: string }) {
+  const hero = useHero();
+  const grow = useGrow(pct, index);
+  const style: CSSProperties = { height: grow.style.width, ["--bar-i" as string]: (grow.style as Record<string, string | number>)["--bar-i"] };
+  return (
+    <div className={`flex h-full w-1.5 items-end rounded-full sm:w-2.5 ${hero ? "bg-hero-track" : "bg-track"}`}>
+      <div className={`bar-rise w-full rounded-full ${tone}`} style={style} onTransitionEnd={grow.onTransitionEnd} />
     </div>
   );
 }
@@ -76,13 +91,15 @@ export function OwedCardLine({
 export function ChargeBars({ bars }: { bars: ReadonlyArray<DayBar> }) {
   const max = useMemo(() => bars.reduce((m, b) => Math.max(m, b.value), 0), [bars]);
   return (
-    <div className="flex h-28 items-end gap-1" role="img" aria-label="Charged by day" data-testid="cards-day-bars">
-      {bars.map((b) => {
-        const h = max > 0 ? Math.max(2, (b.value / max) * 100) : 2;
+    <div className="flex h-28 items-stretch gap-1" role="img" aria-label="Charged by day" data-testid="cards-day-bars">
+      {bars.map((b, i) => {
+        const h = max > 0 && b.value > 0 ? Math.max(4, (b.value / max) * 100) : 0;
         return (
-          <div key={b.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${b.key}: ${whole(b.value)}`}>
-            <div className="w-full rounded-sm bg-brand-fill" style={{ height: `calc(${h}% - 1.25rem)`, minHeight: 2 }} />
-            <span className="mt-1 h-4 whitespace-nowrap text-micro leading-4 text-secondary-ink">{b.label}</span>
+          <div key={b.key} className="flex h-full min-w-0 flex-1 flex-col items-center" title={`${b.key}: ${whole(b.value)}`}>
+            <div className="flex min-h-0 w-full flex-1 justify-center">
+              <UprightBar pct={h} index={i} tone="bg-brand-fill" />
+            </div>
+            <span className="mt-1.5 h-4 whitespace-nowrap text-micro leading-4 text-secondary-ink">{b.label}</span>
           </div>
         );
       })}
@@ -103,20 +120,22 @@ export function BalanceHistory({ entries, current }: { entries: ReadonlyArray<De
     return [...last.entries()].slice(-12).map(([key, v]) => ({ key, ...v }));
   }, [entries]);
   const max = months.reduce((m, x) => Math.max(m, x.balance), 0);
+  const hero = useHero();
   const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return (
-    <div className="mt-3 rounded-card bg-chrome-hover p-3" data-testid="cards-balance-history">
+    <div className={`mt-3 border-t pt-3 ${hero ? "border-hero-grid" : "border-brand-line"}`} data-testid="cards-balance-history">
       {months.length === 0 ? (
-        <p className="text-micro text-secondary-ink">{current == null ? "—" : "No history yet"}</p>
+        <p className={`text-micro ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>{current == null ? "—" : "No history yet"}</p>
       ) : (
-        <div className="flex h-24 items-end gap-1">
-          {months.map((m) => (
-            <div key={m.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${m.on}: ${whole(m.balance)}`}>
-              <div
-                className="w-full rounded-sm bg-money-in"
-                style={{ height: `calc(${max > 0 ? Math.max(2, (m.balance / max) * 100) : 2}% - 1.25rem)`, minHeight: 2 }}
-              />
-              <span className="mt-1 h-4 whitespace-nowrap text-micro leading-4 text-secondary-ink">{names[Number(m.key.slice(5, 7)) - 1]}</span>
+        <div className="flex h-24 items-stretch gap-1">
+          {months.map((m, i) => (
+            <div key={m.key} className="flex h-full min-w-0 flex-1 flex-col items-center" title={`${m.on}: ${whole(m.balance)}`}>
+              <div className="flex min-h-0 w-full flex-1 justify-center">
+                <UprightBar pct={max > 0 && m.balance > 0 ? Math.max(4, (m.balance / max) * 100) : 0} index={i} tone={hero ? "bg-hero-good" : "bg-money-in"} />
+              </div>
+              <span className={`mt-1.5 h-4 whitespace-nowrap text-micro leading-4 ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>
+                {names[Number(m.key.slice(5, 7)) - 1]}
+              </span>
             </div>
           ))}
         </div>

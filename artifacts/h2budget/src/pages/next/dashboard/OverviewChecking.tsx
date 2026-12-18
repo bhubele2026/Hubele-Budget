@@ -6,6 +6,7 @@ import { lastKnown } from "@/lib/lastKnown";
 import { lowPointView } from "@/lib/lowPoint";
 import { householdToday } from "@/lib/householdDay";
 import { BigNumber, Card, Chip, Label, whole } from "@/ui";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { useCashSignalQ } from "./queries";
 import { dayLabel } from "./shared";
 import { GoCard } from "./overviewParts";
@@ -73,7 +74,7 @@ export default function OverviewChecking() {
 
   return (
     <GoCard href="/forecast" label="Checking" className="span-6" data-testid="overview-checking">
-      <Card className="h-full">
+      <Card hero className="h-full">
         <Label>Checking</Label>
         <BigNumber
           className="mt-2"
@@ -99,11 +100,11 @@ export default function OverviewChecking() {
         </div>
         <div className={`mt-4 ${LINE_H}`}>
           {hasLine ? (
-            <Suspense fallback={<div className={`skeleton w-full rounded-control ${LINE_H}`} />}>
-              <ForecastLine points={points} cushion={cushion} low={lowLine} />
+            <Suspense fallback={<GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />}>
+              <ForecastLine points={points} cushion={cushion} low={lowLine} hero />
             </Suspense>
           ) : !proj && !cash.isError ? (
-            <div className={`skeleton w-full rounded-control ${LINE_H}`} />
+            <GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />
           ) : null}
         </div>
       </Card>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   useListPlaidItems,
   type PlaidItemDetail,
@@ -15,6 +16,21 @@ import { format, formatDistanceToNowStrict, isToday } from "date-fns";
 import { usePlaidSync, formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { PlaidReconnectButton } from "@/components/plaid-reconnect-button";
 import { findPlaidItemsNeedingReauth } from "@/components/plaid-reauth-banner";
+
+const PHONE_QUERY = "(max-width: 639.98px)";
+const subscribePhone = (cb: () => void) => {
+  if (typeof window === "undefined" || !window.matchMedia) return () => {};
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener?.("change", cb);
+  return () => mql.removeEventListener?.("change", cb);
+};
+const isPhone = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE_QUERY).matches;
+
+/** The shell's phone slot for the failed-sync line, or null (wider than a phone, or no shell around). */
+function usePhoneNoteSlot(enabled: boolean): HTMLElement | null {
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  return enabled && phone && typeof document !== "undefined" ? document.getElementById("shell-sync-note") : null;
+}
 
 export function SyncButton({
   size = "sm",
@@ -52,6 +68,7 @@ export function SyncButton({
   relevantItemIds?: string[];
 }) {
   const { data: plaidItems } = useListPlaidItems();
+  const phoneNote = usePhoneNoteSlot(row === true);
   const { runSync, isPending } = usePlaidSync();
 
   // (#speed) Elapsed-time progress while a sync is in flight. The sync is a
@@ -155,6 +172,16 @@ export function SyncButton({
       ? formatPlaidErrorForDisplay(latestError)
       : null;
 
+  // Phone (under 640 px): the failed-sync words sit on their own line under the tab row (the slot `layout.tsx` leaves
+  // there), so the row keeps Reconnect and Sync unclipped. From 640 px up the line stays inline in the row. One element
+  // either way, so a screen reader meets it once.
+  const errorNote = (rootClass: string, textClass: string) => (
+    <span className={rootClass} title={displayError ?? undefined} data-testid="text-sync-error">
+      <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden />
+      <span className={textClass}>{displayError}</span>
+    </span>
+  );
+
   if (row) {
     // "Synced 9:06 AM" today, "Synced Dec 15" on an older day; the exact words stay in the tooltip.
     const stamp = hasFilteredItems
@@ -163,22 +190,23 @@ export function SyncButton({
         : "Not synced"
       : null;
     return (
-      <div className="flex items-center gap-3 text-micro" data-testid="shell-sync">
+      <div className="flex min-w-0 items-center gap-1 text-micro md:gap-3" data-testid="shell-sync">
         {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
         {displayError ? (
-          <span className="flex max-w-[40vw] items-center gap-1 truncate text-bad-ink" title={displayError} data-testid="text-sync-error">
-            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="truncate">{displayError}</span>
-          </span>
+          phoneNote ? (
+            createPortal(errorNote("flex w-full items-start gap-1.5 px-3 py-1 text-micro text-bad-ink", "line-clamp-2 min-w-0"), phoneNote)
+          ) : (
+            errorNote("flex min-w-0 max-w-[40vw] shrink items-center gap-1 truncate text-bad-ink", "truncate")
+          )
         ) : null}
         {stamp ? (
-          <span className="fig whitespace-nowrap text-secondary-ink" title={relative} data-testid="shell-synced">
+          <span className={`fig whitespace-nowrap text-secondary-ink ${reauthItems.length > 0 ? "max-sm:hidden" : ""}`} title={relative} data-testid="shell-synced">
             {isPending ? `Syncing… ${Math.round(elapsed)}s` : stamp}
           </span>
         ) : null}
         <button
           type="button"
-          className="press -mx-1 rounded-control px-1 py-0.5 text-micro font-semibold text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
+          className="press -mr-1 flex min-h-9 min-w-9 flex-none items-center justify-center rounded-control px-2 py-0.5 text-micro font-medium text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
           onClick={() => {
             void runSync();
           }}
@@ -233,7 +261,7 @@ export function SyncButton({
         <div className="w-[180px] mt-1" data-testid="sync-progress">
           <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
             <div
-              className="h-full rounded-full bg-brand-fill transition-[width] duration-300 ease-out"
+              className="h-full rounded-full bg-brand-fill transition-[width] duration-[var(--dur-in)] ease-[var(--ease-out)]"
               style={{ width: `${syncPct}%` }}
             />
           </div>
@@ -353,15 +381,16 @@ function ReauthPopover({
           size={size}
           title={triggerTitle}
           data-testid="button-plaid-reconnect-trigger"
+          className="max-sm:min-h-9 max-sm:px-2.5"
           onMouseEnter={handleHoverOpen}
           onMouseLeave={handleHoverClose}
           onFocus={clearTimers}
         >
-          <Link2 className="w-3.5 h-3.5 mr-1" />
+          <Link2 className="w-3.5 h-3.5 mr-1 max-sm:hidden" />
           Reconnect
           {count > 1 ? (
             <span
-              className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground"
+              className="ml-1.5 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground"
               data-testid="badge-plaid-reconnect-count"
             >
               {count}
@@ -385,7 +414,7 @@ function ReauthPopover({
           {items.map((it) => (
             <li
               key={it.id}
-              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-accent"
+              className="flex items-center justify-between gap-2 rounded-control px-2 py-1.5 hover:bg-accent"
               data-testid={`row-plaid-reconnect-${it.id}`}
             >
               <span

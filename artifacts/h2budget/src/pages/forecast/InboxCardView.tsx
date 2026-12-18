@@ -120,7 +120,7 @@ export function InboxCardView({
         <GripVertical className="w-4 h-4" />
       </button>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-body font-semibold text-neutral-700">
+        <div className="truncate text-body font-medium text-neutral-700">
           {card.bank.txn.description}
         </div>
         {showDragHint && (
@@ -143,7 +143,7 @@ export function InboxCardView({
         </div>
       </div>
       <span
-        className={`fig text-label font-semibold ${
+        className={`fig text-label font-medium ${
           card.bank.amount < 0 ? "text-foreground" : "text-brand-navy"
         }`}
       >

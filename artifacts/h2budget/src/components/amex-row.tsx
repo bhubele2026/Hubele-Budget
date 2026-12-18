@@ -172,9 +172,9 @@ const SECTION = "min-w-0 space-y-1";
 const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 /** A renamed merchant whose bank words differ (beyond case and spacing). */
 const differs = (name: string | null | undefined, bank: string) => !!name && norm(name) !== norm(bank);
-const LABEL = "text-micro font-semibold text-neutral-600";
+const LABEL = "text-micro font-medium text-neutral-600";
 const ACTION =
-  "press inline-flex min-h-8 items-center rounded-control px-2 text-label font-semibold text-brand-navy ring-1 ring-brand-line hover:bg-platinum-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-50";
+  "press inline-flex min-h-8 items-center rounded-control px-2 text-label font-medium text-brand-navy ring-1 ring-brand-line hover:bg-platinum-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-50";
 
 /**
  * A row's details, in place under it. Escape inside closes it and gives focus
@@ -253,7 +253,7 @@ export function AmexRowDetails({
               {provenanceWords(provenance)}{" "}
               <Link
                 href={`/mapping-rules?focus=${encodeURIComponent(provenance.ruleId)}`}
-                className="font-semibold text-brand-navy underline"
+                className="font-medium text-brand-navy underline"
                 data-testid={`link-matched-rule-amex-${t.id}`}
               >
                 Open rule
@@ -339,7 +339,7 @@ export function AmexRowDetails({
                   void onQuickDate(draft);
                 }
               }}
-              className="min-h-8 rounded-control bg-white px-2 text-label ring-1 ring-brand-line focus:outline-none focus:ring-2 focus:ring-brand-navy"
+              className="min-h-8 rounded-control bg-white px-2 text-label ring-1 ring-brand-line focus:outline-none focus:ring-2 focus:ring-brand-navy/40"
               data-testid={`input-inline-date-${t.id}`}
             />
             <button
@@ -390,7 +390,7 @@ export function AmexRowDetails({
       <div className="sm:col-span-2">
         <button
           type="button"
-          className="press inline-flex min-h-8 items-center rounded-control bg-brand-navy px-3 text-label font-semibold text-white hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          className="press inline-flex min-h-8 items-center rounded-control bg-brand-navy px-3 text-label font-medium text-white hover:bg-brand-navy/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
           onClick={onClose}
           data-testid={`button-row-details-done-${t.id}`}
         >

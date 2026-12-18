@@ -37,7 +37,7 @@ export function DataCard() {
   const { toast } = useToast();
   return (
     <Card bare data-testid="panel-workbook-import">
-      <h2 className="px-5 pt-5 text-title font-semibold text-foreground md:px-6 md:pt-6">Data</h2>
+      <h2 className="px-5 pt-5 text-title font-medium text-foreground md:px-6 md:pt-6">Data</h2>
       <WorkbookImport />
       <div className="px-5 pb-2 md:px-6">
         {/* Development only, as before: links made in another Plaid environment. */}
@@ -78,7 +78,7 @@ export function DataCard() {
             {unread ? <Chip tone="bad">{unread}</Chip> : null}
             <button
               type="button"
-              className="press text-label font-semibold text-foreground"
+              className="press text-label font-medium text-foreground"
               onClick={requestWhatsNewOpen}
               data-testid="settings-whats-new"
             >
@@ -90,7 +90,7 @@ export function DataCard() {
           <span className="text-body text-foreground">Privacy</span>
           <button
             type="button"
-            className="press text-label font-semibold text-foreground"
+            className="press text-label font-medium text-foreground"
             onClick={() => setPrivacy(true)}
             data-testid="settings-privacy"
           >

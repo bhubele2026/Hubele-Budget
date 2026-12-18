@@ -69,7 +69,7 @@ export function MiniBars({
         const isActive = activeIndex === i;
         const bar = (
           <div
-            className="rounded-[3px] transition-[height] duration-700 ease-out"
+            className="rounded-full transition-[height] duration-[var(--dur-grand)] ease-[var(--ease-out)]"
             style={{
               height: grown ? h : 0,
               background: color,
@@ -86,7 +86,7 @@ export function MiniBars({
             key={i}
             type="button"
             onClick={() => onBarClick(i)}
-            className="flex-1 flex items-end justify-center h-full min-w-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-[3px]"
+            className="flex-1 flex items-end justify-center h-full min-w-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 rounded-control"
             title={b.label}
             aria-label={b.label ?? `Bar ${i + 1}`}
           >

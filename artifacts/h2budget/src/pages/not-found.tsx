@@ -13,8 +13,8 @@ export default function NotFound() {
   return (
     <div className="min-h-[62vh] w-full flex items-center justify-center px-4">
       <div className="text-center max-w-md">
-        <p className="fig text-kpi font-semibold text-neutral-500">404</p>
-        <h1 className="mt-2 text-display font-semibold text-foreground">
+        <p className="fig text-kpi font-medium text-neutral-500">404</p>
+        <h1 className="mt-2 text-display font-medium text-foreground">
           This page doesn&apos;t exist.
         </h1>
         <p className="mt-2 text-body text-neutral-600">

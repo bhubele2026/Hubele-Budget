@@ -132,7 +132,7 @@ function PlanRow({ row, prefix, missedWord, h }: { row: DraggingPlanRow; prefix:
 }
 
 const groupHead = "flex flex-wrap items-center gap-2 border-t border-brand-line px-4 pt-3 pb-1";
-const groupTitle = "text-label font-semibold text-brand-navy";
+const groupTitle = "text-label font-medium text-brand-navy";
 
 /**
  * ⭐ (T3) THE LISTS THE CASH SIGNAL RETURNS, ALL ON SCREEN. Before, only the
@@ -177,7 +177,7 @@ export function ListedPlans({
 
   const unpaidHead = (
     <div className={cardHead}>
-      <h2 className="text-title font-semibold text-foreground">Unpaid items</h2>
+      <h2 className="text-title font-medium text-foreground">Unpaid items</h2>
       {/* (Fewer words) What resolving one does, one hover away. */}
       {hasCarried && <Help>Resolving a row here removes it from the projection for that day.</Help>}
       {hasCarried && (
@@ -337,7 +337,7 @@ export function ListedPlans({
       {incomeNotArrived.length > 0 && (
         <section className={`${kitCard} ${anchorClass}`} id={ANCHOR.income} tabIndex={-1} data-testid="card-income-not-arrived">
           <div className={cardHead}>
-            <h2 className="text-title font-semibold text-foreground">Income not arrived</h2>
+            <h2 className="text-title font-medium text-foreground">Income not arrived</h2>
             <span className="chip warn">{incomeNotArrived.length} · off the curve</span>
           </div>
           {incomeList}

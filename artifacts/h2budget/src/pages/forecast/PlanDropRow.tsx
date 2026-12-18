@@ -35,7 +35,7 @@ function SetPlanLink({ view }: { view: "week" | "month" }) {
   const owner = useOwner();
   const word = view === "week" ? "weekly" : "monthly";
   if (owner === "unknown") {
-    return <span className="skeleton inline-block h-3 w-28 rounded align-middle" aria-busy="true" data-testid="plan-hook-set-plan-unknown" />;
+    return <span className="skeleton inline-block h-3 w-28 rounded-card align-middle" aria-busy="true" data-testid="plan-hook-set-plan-unknown" />;
   }
   if (owner === false) {
     return (
@@ -47,7 +47,7 @@ function SetPlanLink({ view }: { view: "week" | "month" }) {
   return (
     <Link
       href={`/spending/${view}?plan=1`}
-      className="text-micro font-semibold text-brand-navy underline"
+      className="text-micro font-medium text-brand-navy underline"
       onClick={(e: { stopPropagation: () => void }) => e.stopPropagation()}
       data-testid="plan-hook-set-plan"
     >
@@ -221,7 +221,7 @@ export function PlanDropRow({
           <div className="flex items-center gap-2 truncate text-body font-medium text-neutral-700">
             <button
               type="button"
-              className="min-w-0 truncate text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy"
+              className="min-w-0 truncate text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(row);
@@ -266,7 +266,7 @@ export function PlanDropRow({
               data-testid={`plan-hook-details-${testKey}`}
               onClick={(e) => e.stopPropagation()}
             >
-              <summary className="cursor-pointer font-semibold text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 rounded-control">
+              <summary className="cursor-pointer font-medium text-brand-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 rounded-control">
                 Details
               </summary>
               <p className="mt-1" data-testid={`plan-hook-item-${testKey}`}>{itemNote}</p>

@@ -59,7 +59,7 @@ export function MonthNavigator({
   onChange: (next: MonthKey) => void;
 }) {
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border bg-card px-1 py-1">
+    <div className="inline-flex items-center gap-0.5 rounded-full surface ring-1 ring-brand-line px-1 py-1">
       <Button
         variant="ghost"
         size="icon"
@@ -71,7 +71,7 @@ export function MonthNavigator({
         <ChevronLeft className="h-3.5 w-3.5" />
       </Button>
       <div
-        className="min-w-[58px] text-center fig text-xs font-semibold"
+        className="min-w-[58px] text-center fig text-xs font-medium"
         data-testid="text-selected-month"
       >
         {formatMonthLabel(value)}

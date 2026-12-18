@@ -60,7 +60,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      "press inline-flex h-8 shrink-0 items-center justify-center rounded-control bg-white px-3 text-label font-medium ring-1 ring-brand-line ring-offset-background hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy disabled:pointer-events-none disabled:opacity-55 group-[.destructive]:ring-bad/25 group-[.destructive]:text-bad group-[.destructive]:hover:bg-bad group-[.destructive]:hover:text-on-bad",
+      "press inline-flex h-8 shrink-0 items-center justify-center rounded-control bg-white px-3 text-label font-medium ring-1 ring-brand-line hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-55 group-[.destructive]:ring-bad/25 group-[.destructive]:text-bad group-[.destructive]:hover:bg-bad group-[.destructive]:hover:text-on-bad",
       className
     )}
     {...props}
@@ -78,7 +78,7 @@ const ToastClose = React.forwardRef<
       // ⚠️ No red anywhere: under the navy palette the only alarm colour is
       // deep orange #e16d3e (`bad`), and a stray Tailwind red next to it reads
       // as a second, competing severity.
-      "absolute right-2 top-2 rounded-control p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy group-hover:opacity-100 group-[.destructive]:text-bad/70 group-[.destructive]:hover:text-bad group-[.destructive]:focus-visible:ring-bad",
+      "absolute right-2 top-2 rounded-control p-1 text-foreground/50 opacity-0 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 group-hover:opacity-100 group-[.destructive]:text-bad/70 group-[.destructive]:hover:text-bad group-[.destructive]:focus-visible:ring-bad",
       className
     )}
     toast-close=""
@@ -95,7 +95,7 @@ const ToastTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitives.Title
     ref={ref}
-    className={cn("text-sm font-semibold", className)}
+    className={cn("text-sm font-medium", className)}
     {...props}
   />
 ))

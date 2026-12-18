@@ -51,7 +51,7 @@ export function RegisterToolbar({
         <button type="button" className={arrow} onClick={onPrev} aria-label="Earlier" data-testid="register-prev">
           <ChevronLeft aria-hidden className="size-4" />
         </button>
-        <span className="fig px-1 text-label font-semibold text-foreground" data-testid="register-range-label">{label}</span>
+        <span className="fig px-1 text-label font-medium text-foreground" data-testid="register-range-label">{label}</span>
         <button type="button" className={arrow} onClick={onNext} disabled={nextDisabled} aria-label="Later" data-testid="register-next">
           <ChevronRight aria-hidden className="size-4" />
         </button>
