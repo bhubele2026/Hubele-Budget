@@ -199,11 +199,20 @@ describe("the entry path and the generated client's sub-modules", () => {
       "pages/next/dashboard/RecapPreview.tsx",
       "pages/next/dashboard/queriesLazy.ts",
       "pages/forecast/ProjectedBalanceChart.tsx",
+      // (Stage 2, Overview) The Debt page's cards, the Over budget and Cards cards, the chart and the weekly warm-up
+      // all read the lazy features module (or draw a chart) and load behind same-size placeholders.
+      "pages/next/dashboard/OverBudgetCard.tsx",
+      "pages/next/dashboard/CardsCard.tsx",
+      "pages/next/dashboard/ForecastLine.tsx",
+      "pages/next/dashboard/PayFridayMount.tsx",
+      "pages/next/dashboard/warmWeekly.ts",
+      "pages/debt/DebtPaidOffCard.tsx",
+      "pages/debt/PayThisFriday.tsx",
     ]) {
       expect(files.has(lazyFile), `${lazyFile} must stay off the open path`).toBe(false);
     }
-    // …while the first screen (header, the four numbers) is on it.
-    for (const eager of ["DashboardHeader", "FourNumbers"]) {
+    // …while the first screen (the Overview's Checking card) is on it.
+    for (const eager of ["OverviewChecking"]) {
       expect(files.has(`pages/next/dashboard/${eager}.tsx`), `${eager} is the first screen`).toBe(true);
     }
     // No chart library is imported by anything on the open path.

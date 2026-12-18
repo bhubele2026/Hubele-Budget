@@ -25,6 +25,7 @@ import { accountViewOf, buildEntries } from "@/pages/next/accounts/entries";
 import { cn } from "@/lib/utils";
 import { Card, Chip, Label, MediumNumber, btnSecondarySm, cents, table, td, th } from "@/ui";
 import { useSpine } from "@/hooks/useSpine";
+import { bankMatches } from "@/lib/bankMatches";
 import { useReadyMark } from "@/lib/perfMarks";
 import { isDay, presetOf, presetRange, PRESETS, sanitizeRange, type Preset } from "./banking/reviewDates";
 import { bankingBase, bankingSummaryParams } from "./banking/reviewParams";
@@ -135,7 +136,7 @@ function BankAndH2({
   const bank = d.balance.reading ?? check.bank?.balance ?? null;
   const h2 = d.balance.today ?? check.h2?.balance ?? null;
   const known = bank != null && h2 != null;
-  const same = check.status === "matches" || (known && check.status !== "off_by" && Math.round(Number(bank) * 100) === Math.round(Number(h2) * 100));
+  const same = bankMatches({ status: check.status, difference: check.difference, bank, h2 }).state === "matches";
   const identity = [d.account.institution, d.account.mask ? `··${d.account.mask.slice(-4)}` : null].filter(Boolean).join(" ");
   const span = spanWords(range.from, range.to).toUpperCase();
   const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;

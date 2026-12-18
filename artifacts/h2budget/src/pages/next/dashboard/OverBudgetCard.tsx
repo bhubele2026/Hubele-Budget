@@ -1,0 +1,65 @@
+// ⭐ STAGE 2: OVER BUDGET (lazy chunk). Shows nothing of its own: the Budget page's own month read and its own rule.
+//   rows   = summarizeEnvelopes(envelopesFromLines(lines, weeklyCategoryIdsOf(lines, split?.weeklyItemId))).overRows
+//   header = the server's household pair (`summary.expenses.actual` of `.budget`), the same pair the Budget headline shows.
+import { useMemo } from "react";
+import { Link } from "wouter";
+import { useGetBudgetMonth, useGetWeeklySplit } from "@workspace/api-client-react";
+import { householdToday } from "@/lib/householdDay";
+import { envelopesFromLines, summarizeEnvelopes, weeklyCategoryIdsOf } from "@/lib/envelopeOver";
+import { BarRow, Card, whole } from "@/ui";
+import { monthWord } from "@/pages/budget/monthMath";
+import { GoCard } from "./overviewParts";
+
+/** The mockup shows seven; the rest are one quiet "N more" that opens Budget. */
+export const OVER_SHOWN = 7;
+
+/** The month the Overview reads: this household month, as the Budget page opens. */
+export const thisMonthStart = () => `${householdToday(new Date()).slice(0, 7)}-01`;
+
+/** The Overview's figures for one month, from the SAME hooks the Budget page calls. */
+export function useOverBudget(monthStart: string) {
+  const q = useGetBudgetMonth(monthStart);
+  const split = useGetWeeklySplit();
+  const lines = q.data?.lines;
+  const summary = useMemo(
+    () => (lines ? summarizeEnvelopes(envelopesFromLines(lines, weeklyCategoryIdsOf(lines, split.data?.weeklyItemId))) : null),
+    [lines, split.data?.weeklyItemId],
+  );
+  const e = q.data?.summary.expenses;
+  const spent = e ? Number.parseFloat(e.actual) || 0 : null;
+  const plan = e ? Number.parseFloat(e.budget) || 0 : null;
+  return { q, summary, spent, plan };
+}
+
+export default function OverBudgetCard() {
+  const month = thisMonthStart();
+  const { q, summary, spent, plan } = useOverBudget(month);
+  const rows = summary?.overRows ?? [];
+  const shown = rows.slice(0, OVER_SHOWN);
+  const more = rows.length - shown.length;
+  const max = shown[0]?.over ?? 0;
+  const aside =
+    spent != null && plan != null ? `${monthWord(month, "long")} · ${whole(spent)} of ${whole(plan)}` : monthWord(month, "long");
+  return (
+    <GoCard href="/budget" label="Over budget" className="span-6" data-testid="overview-over">
+      <Card title="Over budget" aside={aside} className="h-full">
+        {summary == null ? (
+          q.isError ? <div className="py-3 text-body text-secondary-ink">—</div> : <div className="skeleton h-40 w-full rounded-control" aria-busy="true" />
+        ) : rows.length === 0 ? (
+          <div className="py-3 text-body text-secondary-ink" data-testid="overview-over-none">Nothing over</div>
+        ) : (
+          <div data-testid="overview-over-list">
+            {shown.map((r) => (
+              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" data-testid={`overview-over-${r.id}`} />
+            ))}
+            {more > 0 ? (
+              <Link href="/budget" className="mt-1 block text-micro font-semibold text-secondary-ink hover:text-foreground" data-testid="overview-over-more">
+                {more} more
+              </Link>
+            ) : null}
+          </div>
+        )}
+      </Card>
+    </GoCard>
+  );
+}
