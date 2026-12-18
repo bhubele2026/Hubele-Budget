@@ -1420,13 +1420,13 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
     .page-in, .page-out, .rise-in, .roll-in, .tile-glow,
-    .line-draw, .fill-fade, .mark-in, .body-in {
+    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole {
       animation: none !important;
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
     .bar-pill, .tab-link::before, .bar-btn, .tab-link, .soft-select, input[type="checkbox"],
-    .bar-sweep, .bar-morph, .row-morph, .list-morph, .row-open,
+    .bar-sweep, .bar-rise, .bar-morph, .row-morph, .list-morph, .row-open,
     .surface-lift, .go-card, .panel-link, .chart-glide, .chart-calm .recharts-reference-dot,
     .chart-calm .recharts-reference-area, .chart-calm [data-plate] {
       transition: none !important;
