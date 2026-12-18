@@ -61,7 +61,8 @@ const TABLE: Row[] = [
   ["4 · a category linked to a debt", { categoryId: "sky", description: "AMEX EPAYMENT ACH PMT" }, "debt_payment", "4-debt-category", false],
   ["5 · an excluded category name", { categoryId: "ignore" }, "excluded_category", "5-excluded-category", false],
   ["6 · an income category", { categoryId: "paycheck", description: "PAYROLL REVERSAL" }, "income", "6-income-category", false],
-  ["7 · a reimbursable charge", { reimbursable: true, source: "plaid:amex" }, "reimbursable", "7-reimbursable", false],
+  // Stage 9: rule 7 is retired. A reimbursable mark is never read, so the charge is ordinary spend.
+  ["7 · (retired) a reimbursable charge is ordinary categorized spend", { reimbursable: true, source: "plaid:amex" }, "spend", "10-spend", true],
   ["8 · Plaid calls it a credit-card payment", { categoryId: "misc", description: "PAYMENT 88231", pfcDetailed: PFC_CARD_PAYMENT }, "card_payment", "8-pfc-card-payment", false],
   ["9 · the description names a card payment", { categoryId: "misc", description: "CAPITAL ONE   CRCARDPMT 5KX9" }, "card_payment", "9-card-payment-pattern", false],
   ["9b · bank noise, unchanged from before PR7", { categoryId: "misc", description: "ORIG CO NAME:ACME ACH PMT WEB ID: 1234" }, "bank_noise", "9b-bank-noise", false],
@@ -86,7 +87,7 @@ describe("classifyOutflow — the 12-row table", () => {
       "4-debt-category",
       "5-excluded-category",
       "6-income-category",
-      "7-reimbursable",
+      "10-spend",
       "8-pfc-card-payment",
       "9-card-payment-pattern",
       "9b-bank-noise",
@@ -116,7 +117,7 @@ describe("classifyOutflow — the edges", () => {
 
   it("first match wins: a transfer tagged to a debt is a transfer", () => {
     expect(classifyOutflow({ ...base, isTransfer: true, debtId: "debt-sky" }, ctx).rule).toBe("1-transfer");
-    // A reimbursable card payment is a card payment.
+    // A card payment is a card payment, reimbursable mark or not.
     expect(
       classifyOutflow({ ...base, reimbursable: true, isExternalCardPayment: true }, ctx).rule,
     ).toBe("3-external-card-payment");
@@ -132,9 +133,9 @@ describe("classifyOutflow — the edges", () => {
     expect(classifyOutflow({ ...base, categoryId: "uncat" }, ctx).kind).toBe("spend");
   });
 
-  it("the Amex payoff option counts a reimbursable charge and nothing else", () => {
+  it("(Stage 9) a reimbursable charge is spend with or without the retired payoff option; a card payment never is", () => {
     const reimb = { ...base, reimbursable: true };
-    expect(isRealSpend(reimb, ctx)).toBe(false);
+    expect(isRealSpend(reimb, ctx)).toBe(true);
     expect(isRealSpend(reimb, ctx, { reimbursableIsSpend: true })).toBe(true);
     const cardPayment = { ...base, description: "DISCOVER E-PAYMENT 7788" };
     expect(isRealSpend(cardPayment, ctx, { reimbursableIsSpend: true })).toBe(false);

@@ -84,17 +84,12 @@ function userStateScore(
   if (t.forecastFlag) score += 2;
   if (t.categoryId) score += 2;
   if (t.debtId) score += 1;
-  if (t.weeklyAllowance) score += 1;
-  if (t.monthlyAllowance) score += 1;
-  if (t.unplannedAllowance) score += 1;
-  if (t.reimbursable) score += 1;
-  if (t.reimbursed) score += 1;
-  if (t.weeklyBucket) score += 1;
+  // ⭐ (Stage 9) A person worked the row (reviewed, or worked before the tags went): the retired tags score nothing.
+  if (t.reviewed || t.worked) score += 1;
   if (t.notes && t.notes.trim().length > 0 && t.notes !== "[pending]") {
     score += 1;
   }
   if (t.member) score += 1;
-  if (t.owedBy) score += 1;
   if (t.isTransfer) score += 1;
   return score;
 }
@@ -120,16 +115,10 @@ export function mergeStatePatch(
   if (categoryCarried) patch.categoryId = loser.categoryId;
   if (!survivor.debtId && loser.debtId) patch.debtId = loser.debtId;
   if (!survivor.forecastFlag && loser.forecastFlag) patch.forecastFlag = true;
-  if (!survivor.weeklyAllowance && loser.weeklyAllowance) patch.weeklyAllowance = true;
-  if (!survivor.monthlyAllowance && loser.monthlyAllowance) patch.monthlyAllowance = true;
-  if (!survivor.unplannedAllowance && loser.unplannedAllowance) {
-    patch.unplannedAllowance = true;
-  }
-  if (!survivor.reimbursable && loser.reimbursable) patch.reimbursable = true;
-  if (!survivor.reimbursed && loser.reimbursed) patch.reimbursed = true;
-  if (!survivor.weeklyBucket && loser.weeklyBucket) patch.weeklyBucket = loser.weeklyBucket;
+  // ⭐ (Stage 9) The retired tags are not merged. What the loser's tags used to protect from a bank-sync
+  // delete is carried as `worked`: if the loser was worked (reviewed, or worked), so is the survivor.
+  if (!survivor.worked && (loser.worked || loser.reviewed)) patch.worked = true;
   if (!survivor.member && loser.member) patch.member = loser.member;
-  if (!survivor.owedBy && loser.owedBy) patch.owedBy = loser.owedBy;
   const transferCarried = !survivor.isTransfer && !!loser.isTransfer;
   if (transferCarried) patch.isTransfer = true;
   // (round 5, review M; round 6, review d) The signal effectiveFiling

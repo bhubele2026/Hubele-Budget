@@ -190,6 +190,15 @@ export interface MovementClassification {
 export interface ClassifyMovementOptions {
   /** Also say which rule placed the row (`rule`, `outflowRule`). Off by default. */
   explain?: boolean;
+  /**
+   * ⭐ (Stage 9, category only) Place the row as if it carried NO tag: the
+   * Weekly / Monthly / Unplanned / Reimbursable flags are never read, so a
+   * purchase is `bill_matched` (a confirmed match, or a tier-2 pair) or
+   * `needs_classification` — never a flag's coverage. Everything that survives
+   * the retirement of the tags classifies this way; only the screens on the
+   * Stage 12 sunset list still call it without.
+   */
+  tagFree?: boolean;
 }
 
 /**
@@ -298,7 +307,7 @@ export function classifyMovement(
       // (B6) A refund nets the coverage a purchase with its flags would have.
       // (S6) On any issuer's credit account, not only an Amex source.
       if (classifyRefund(row, ctx, { reimbursableIsSpend: true, isCardAccount: onCardAccount(row, ctx.cardAccountIds) })) {
-        const place = placeOf(row, ctx);
+        const place = placeOf(row, ctx, opts.tagFree === true);
         return said({ coverage: "refund", timing, nets: place.coverage }, place.rule, core.rule);
       }
       return said({ coverage: "excluded", timing }, "inflow_other", core.rule);
@@ -307,7 +316,7 @@ export function classifyMovement(
     case "spend":
       break;
   }
-  const place = placeOf(row, ctx);
+  const place = placeOf(row, ctx, opts.tagFree === true);
   return said(
     place.conflict
       ? { coverage: place.coverage, conflict: place.conflict, timing }
@@ -321,7 +330,14 @@ export function classifyMovement(
 function placeOf(
   row: MovementRow,
   ctx: MovementContext,
+  tagFree = false,
 ): { coverage: RefundNets; conflict?: MovementConflict; rule: MovementRule } {
+  if (tagFree) {
+    // ⭐ (Stage 9) No tag is read: a confirmed match, a tier-2 pair, else unfiled.
+    if (ctx.matchedTxnIds.has(row.id)) return { coverage: "bill_matched", rule: "bill_match_confirmed" };
+    if (ctx.tier2PairedTxnIds?.has(row.id)) return { coverage: "bill_matched", rule: "bill_match_tier2" };
+    return { coverage: "needs_classification", rule: "unfiled" };
+  }
   // Step 2: a confirmed match beats every flag, and says which one it beat.
   if (ctx.matchedTxnIds.has(row.id)) {
     if (row.unplannedAllowance) {

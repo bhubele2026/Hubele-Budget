@@ -35,8 +35,12 @@ export interface SpendTxn {
   debtId: string | null;
   /** The user's explicit "this is a card payment" flag (rule 3). */
   isExternalCardPayment: boolean;
-  /** Paid back by someone else (rule 7). */
-  reimbursable: boolean;
+  /**
+   * (Stage 9, category only) RETIRED: the Reimbursable tag is never read. A
+   * charge someone else pays back is household spending like any other; rule 7
+   * never fires. Kept optional so a caller need not supply it.
+   */
+  reimbursable?: boolean;
   /** Plaid `personal_finance_category.detailed` (rule 8). */
   pfcDetailed: string | null;
 }
@@ -526,9 +530,9 @@ export interface OutflowClassification {
 
 export interface ClassifyOptions {
   /**
-   * Skip rule 7. The Amex payoff counts what is owed on the card, and a
-   * reimbursable charge is owed to Amex whoever pays it back. Spending never
-   * sets this.
+   * (Stage 9) Ignored: rule 7 (reimbursable) is retired with the tag, so a
+   * reimbursable mark never takes a charge out of spending. Kept so existing
+   * callers compile.
    */
   reimbursableIsSpend?: boolean;
 }
@@ -584,9 +588,7 @@ export function classifyOutflow(
     if (cat.kind === "income") return out("income", "6-income-category");
   }
 
-  if (tx.reimbursable === true && !opts.reimbursableIsSpend) {
-    return out("reimbursable", "7-reimbursable");
-  }
+  // (Stage 9) Rule 7 (reimbursable) is retired: the tag is never read.
 
   if ((tx.pfcDetailed ?? "").toUpperCase() === PFC_CARD_PAYMENT) {
     return out("card_payment", "8-pfc-card-payment");
@@ -760,7 +762,6 @@ export function isRefundCandidate(
     if (isExcludedCategoryName(cat.name)) return false;
     if (cat.kind === "income") return false;
   }
-  if (tx.reimbursable === true && !opts.reimbursableIsSpend) return false;
   if (NOT_A_REFUND_PFC.test((tx.pfcDetailed ?? "").toUpperCase())) return false;
   if (matchesCardPaymentPattern(tx.description)) return false;
   if (matchesTransferPattern(tx.description)) return false;
@@ -1015,7 +1016,6 @@ export function categoryDirectionConflict(
   if (filed.isExternalCardPayment === true) return null;
   if (isDebtCategory(filed, ctx)) return null;
   if (isExcludedCategoryName(cat.name)) return null;
-  if (filed.reimbursable === true) return null;
   if (cat.kind === "income") {
     return spendAmount(filed) > 0 ? "outflow_into_income" : null;
   }

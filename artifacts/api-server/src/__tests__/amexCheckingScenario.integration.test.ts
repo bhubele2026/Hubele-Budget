@@ -474,7 +474,8 @@ beforeAll(async () => {
   ] as const) {
     const [p] = await db
       .insert(recurringItemsTable)
-      .values({ ...owned, name, kind, amount, frequency, dayOfMonth: Number(anchorDate.slice(8, 10)), anchorDate, active: "true" })
+      // ⭐ (Stage 9) The Weekly Spend hook is filed under Groceries: that category's spending is what it reads.
+      .values({ ...owned, name, kind, amount, frequency, dayOfMonth: Number(anchorDate.slice(8, 10)), anchorDate, active: "true", ...(key === "weeklySpend" ? { categoryId: cat.groceries! } : {}) })
       .returning();
     plan[key] = p!.id;
   }

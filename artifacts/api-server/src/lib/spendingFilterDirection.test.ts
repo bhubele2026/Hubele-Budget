@@ -117,9 +117,12 @@ describe("categoryDirectionConflict — what must NOT change", () => {
     expect(categoryDirectionConflict(tx({ description: "CAFE RFND", pfcDetailed: null, amount: "4.00" }), DINING, ctx, CHECKING)).toBeNull();
   });
 
-  it("reimbursables: money paid back belongs with what it repays, either direction", () => {
-    expect(categoryDirectionConflict(tx({ reimbursable: true }), DINING, ctx, CHECKING)).toBeNull();
-    expect(categoryDirectionConflict(cafe({ reimbursable: true }), PAYCHECK, ctx, CHECKING)).toBeNull();
+  it("(Stage 9) the retired Reimbursable mark excuses nothing: direction is judged by category alone", () => {
+    expect(categoryDirectionConflict(tx({ reimbursable: true }), DINING, ctx, CHECKING)).toBe("inflow_into_expense");
+    expect(categoryDirectionConflict(cafe({ reimbursable: true }), PAYCHECK, ctx, CHECKING)).toBe("outflow_into_income");
+    // Same verdicts with the mark off: the mark changes nothing.
+    expect(categoryDirectionConflict(tx({ reimbursable: false }), DINING, ctx, CHECKING)).toBe("inflow_into_expense");
+    expect(categoryDirectionConflict(cafe({ reimbursable: false }), PAYCHECK, ctx, CHECKING)).toBe("outflow_into_income");
   });
 
   it("transfers: never a direction question", () => {

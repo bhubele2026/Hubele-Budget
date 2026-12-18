@@ -17,7 +17,7 @@
 //   - `householdContribution` = GET /money/period-breakdown for that account
 //     (week and month), to the cent; (hh-split) its known / unresolved split
 //     too, per card, and "all" = Σ cards;
-//   - per card, purchases − reimbursable + not mine − refunds = what spending
+//   - per card, purchases + not mine − refunds = what spending
 //     facts count for the card (Σ = household spend for the week);
 //   - owed is the anchor's own answer; unknown is null, never "0.00".
 
@@ -222,7 +222,8 @@ beforeAll(async () => {
   ] as const) {
     const [p] = await db
       .insert(recurringItemsTable)
-      .values({ ...owned, name, kind: "bill", amount, frequency, dayOfMonth: Number(anchorDate.slice(8, 10)), anchorDate, active: "true" })
+      // ⭐ (Stage 9) Monthly Spend is filed under Home (the monthly hook reads its category); the weekly hook reads none, its Groceries filing is incidental.
+      .values({ ...owned, name, kind: "bill", amount, frequency, dayOfMonth: Number(anchorDate.slice(8, 10)), anchorDate, active: "true", categoryId: key === "weekly" ? cat.Groceries! : cat.Home! })
       .returning();
     hookIds[key] = p!.id;
   }
@@ -483,12 +484,13 @@ describe("S5 · GET /amex/summary — one card's week", () => {
     });
   });
 
-  it("per card, purchases − reimbursable + not mine − refunds = what spending facts count; Σ = the week's household spend", async () => {
+  it("per card, purchases + not mine − refunds = what spending facts count; Σ = the week's household spend", async () => {
     const facts = await buildSpendingFacts(HH[OWNER]!.householdId, S5_WEEK.from, S5_WEEK.to);
     let total = 0;
     for (const key of ["plat", "gold", "blue"] as const) {
       const s = await summary(ext[key]!);
-      total += Math.max(0, cents(s.purchases.amount) - cents(s.purchases.reimbursable.amount) + cents(s.notMine.amount) - cents(s.refunds.amount));
+      // (Stage 9) No reimbursable exception: a reimbursable-flagged charge is ordinary spend.
+      total += Math.max(0, cents(s.purchases.amount) + cents(s.notMine.amount) - cents(s.refunds.amount));
     }
     expect(facts.householdSpend.total).toBe(S5_EXPECTED.spendingFactsWeek);
     expect(total).toBe(cents(facts.householdSpend.total));
@@ -557,8 +559,8 @@ describe("S5 · the debt-linked card and every card", () => {
     expect([ac(s.purchases), ac(s.refunds), ac(s.payments)]).toEqual([e.purchases, e.refunds, e.payments]);
     expect(s.householdContribution).toEqual({ ...e.household, link: "/spending/week" });
     expect(ac(s.needsAttention.unfiled)).toBe(e.unfiled);
-    // The hook that bills the band's cards (weekly first): the Saturday payoff.
-    expect([s.planLink.kind, s.planLink.payoff].join(" ")).toBe("weekly_hook 600.00");
+    // The hook that bills the band's cards (weekly first): the Saturday payoff, 410 own + max(0, 450 − 410) = 450 (Stage 9).
+    expect([s.planLink.kind, s.planLink.payoff].join(" ")).toBe("weekly_hook 450.00");
   });
 
   it("⭐ (P3) \"all\" carries each card's purchases = that card's own summary, to the cent; Σ cards = all (week and month)", async () => {

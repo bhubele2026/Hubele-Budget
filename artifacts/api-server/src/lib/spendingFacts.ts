@@ -374,7 +374,8 @@ async function buildSpendingFactsUncached(
       else if (!t.reimbursable) personalTotal += spend;
     }
 
-    const c = classifyOutflow(tx, ctx);
+    // ⭐ (Stage 9) A reimbursable mark no longer takes a charge out of household spending: the tag is retired.
+    const c = classifyOutflow(tx, ctx, { reimbursableIsSpend: true });
 
     if (c.kind === "not_outflow") {
       // Inflow side. Only earned money counts (see `isRealIncome`); a transfer
@@ -388,7 +389,7 @@ async function buildSpendingFactsUncached(
       } else {
         // (B6) A refund nets its account's spending (and its category's), below.
         // (S6) Money back on any issuer's credit card, not only an Amex source.
-        const rf = classifyRefund(tx, ctx, { isCardAccount: onCardAccount(t, cardAccountIds) });
+        const rf = classifyRefund(tx, ctx, { reimbursableIsSpend: true, isCardAccount: onCardAccount(t, cardAccountIds) });
         if (rf) {
           const acct = netAccountOf(t);
           refundCount += 1;
@@ -725,10 +726,10 @@ export function classifierHouseholdSpend(
   const byAcct = new Map<string, number>();
   let count = 0;
   for (const row of rows) {
-    const m = classifyMovement(row, ctx);
+    // ⭐ (Stage 9) No tag is read: a reimbursable mark no longer takes a row out, and the flags place nothing.
+    const m = classifyMovement(row, ctx, { tagFree: true });
     const refund = m.coverage === "refund";
-    // Today's rule 7: reimbursable is out before any flag or match counts.
-    if (!counted(refund ? (m.nets ?? "") : m.coverage) || (mode === "today" && row.reimbursable)) continue;
+    if (!counted(refund ? (m.nets ?? "") : m.coverage)) continue;
     const acct = netAccountOf(row);
     const cents = refund ? -toCents(creditAmount(row)) : toCents(spendAmount(row));
     byAcct.set(acct, (byAcct.get(acct) ?? 0) + cents);

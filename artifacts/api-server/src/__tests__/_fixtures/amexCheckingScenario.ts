@@ -161,7 +161,7 @@ export const EXPECTED: Record<StepId, Observed> = {
         other: "0.00/0 0.00/0 0.00/0",
         weeklyPlan: "0.00",
         unfiled: "0.00",
-        plan: "weekly_hook 300.00 2026-10-10 plan",
+        plan: "weekly_hook 300.00 2026-10-10 stored_amount",
         attention: [],
       },
       month: { owed: "500.00", purchases: "0.00/0", refunds: "0.00/0", payments: "0.00/0" },
@@ -181,7 +181,9 @@ const CHASE_KROGER = "Chase ••1234 | 2026-10-05 | KROGER #442 | -42.10 | pos
 
 // S1 · Mon 10/5 — the Amex charge arrives pending. It is owed on the card, it is
 // household spending this week, and it moves allowance from "left" to
-// "charged": the Saturday payoff holds at $300.00 (86.33 + 213.67).
+// "charged". ⭐ (Stage 9) No allowance plan and no cap: the open week holds the card's
+// own charges (86.33) + max(0, stored 300.00 − own 86.33 = 213.67) = 300.00; it reads no
+// category spend, so the filing of the charge never moves it.
 // (WP8, owner's decision 2026-10-10) The Amex page bills what the hook bills —
 // every charge on the card, filed or not — so it shows the unfiled $86.33 now
 // (it showed $0.00 until a person filed it, at S3a).
@@ -193,7 +195,14 @@ EXPECTED.S1 = {
   spentWeek: "86.33",
   spentMonth: "86.33",
   debt: { ...EXPECTED.S0.debt, payoffPct: "41.367" },
-  position: { ...EXPECTED.S0.position, remainingWeek: "213.67", needsClassificationWeek: "86.33", safeToSpendNow: "213.67" },
+  // The curve's low point moves with the hook: 2,200.00 on 10/10; available = low − the 500.00 buffer.
+  position: { ...EXPECTED.S0.position, remainingWeek: "213.67", needsClassificationWeek: "86.33", safeToSpendNow: "213.67", lowestUntilPayday: "2200.00 @ 2026-10-10", availableUntilPayday: "1700.00" },
+  // Bank today 2,500.00 − 300.00 = 2,200.00 on 10/10 and 10/12; +2,000.00 on 10/16; −300.00 on 10/17.
+  forecast: {
+    ...EXPECTED.S0.forecast,
+    hookEvents: ["2026-10-10 -300.00", "2026-10-17 -300.00"],
+    curve: { "2026-10-10": "2200.00", "2026-10-12": "2200.00", "2026-10-16": "4200.00", "2026-10-17": "3900.00" },
+  },
   // (S5) One unfiled purchase: in the card's purchases, in the household week, to resolve.
   amexSummary: {
     week: {
@@ -201,15 +210,17 @@ EXPECTED.S1 = {
       purchases: "86.33/1",
       weeklyPlan: "86.33",
       unfiled: "86.33",
+      plan: "weekly_hook 300.00 2026-10-10 stored_amount",
       attention: ["unfiled | Kroger #442 | 86.33 | pending | — | unfiled uncategorized"],
     },
     month: { ...EXPECTED.S0.amexSummary.month, owed: "586.33", purchases: "86.33/1" },
   },
 };
 
-// S2 · Mon 10/5 — the checking charge posts. It already left the bank, so the
-// payoff shrinks by exactly that debit (257.90 = 86.33 + 171.57) and the curve
-// on Saturday reads the same 2,200.00.
+// S2 · Mon 10/5 — the checking charge posts. It already left the bank (cash 2,457.90).
+// ⭐ (Stage 9) The Chase debit is not a card charge, so own stays 86.33 and the hook
+// stays 86.33 + 213.67 = 300.00 (before: the debit shrank the allowance, 257.90); the
+// curve on 10/10 reads 2,457.90 − 300.00 = 2,157.90.
 EXPECTED.S2 = {
   ...EXPECTED.S1,
   rows: [AMEX_PENDING, CHASE_KROGER, HIST],
@@ -219,16 +230,21 @@ EXPECTED.S2 = {
   spentMonth: "128.43",
   cash: "2457.90",
   reviewCount: 1,
-  position: { ...EXPECTED.S1.position, remainingWeek: "171.57", needsClassificationWeek: "128.43", safeToSpendNow: "171.57" },
-  forecast: { ...EXPECTED.S1.forecast, hookEvents: ["2026-10-10 -257.90", "2026-10-17 -300.00"] },
+  position: { ...EXPECTED.S1.position, remainingWeek: "171.57", needsClassificationWeek: "128.43", safeToSpendNow: "171.57", lowestUntilPayday: "2157.90 @ 2026-10-10", availableUntilPayday: "1657.90" },
+  forecast: {
+    ...EXPECTED.S1.forecast,
+    hookEvents: ["2026-10-10 -300.00", "2026-10-17 -300.00"],
+    curve: { "2026-10-10": "2157.90", "2026-10-12": "2157.90", "2026-10-16": "4157.90", "2026-10-17": "3857.90" },
+  },
   // (S4) The checking purchase was not in any plan: unmatched spending, never a bill.
   banking: { ...EXPECTED.S1.banking, rows: ["unmatched no_plan spending | KROGER #442 -42.10"], net: "-42.10" },
   // (S5) The Chase purchase is not the card's; only the hook's payoff moves.
-  amexSummary: { ...EXPECTED.S1.amexSummary, week: { ...EXPECTED.S1.amexSummary.week, plan: "weekly_hook 257.90 2026-10-10 plan" } },
+  amexSummary: { ...EXPECTED.S1.amexSummary, week: { ...EXPECTED.S1.amexSummary.week, plan: "weekly_hook 300.00 2026-10-10 stored_amount" } },
 };
 
-// S3a · Tue 10/6 — a person files the pending Amex charge as Groceries. No figure
-// moves. (WP8) The Amex page already counted the charge unfiled ($86.33 since S1);
+// S3a · Tue 10/6 — a person files the pending Amex charge as Groceries. ⭐ (Stage 9) The
+// hook's category now has 86.33 spent in it: held back 300.00 − 86.33 = 213.67, so the
+// hook is 86.33 + 213.67 = 300.00 and the 10/10 curve is 2,457.90 − 300.00 = 2,157.90. (WP8) The Amex page already counted the charge unfiled ($86.33 since S1);
 // before the owner's decision it counted filed charges only and moved here.
 const AMEX_PENDING_FILED = "American Express ••1005 | 2026-10-05 | KROGER #442 | -86.33 | pending | Groceries | locked";
 EXPECTED.S3a = {
@@ -236,10 +252,16 @@ EXPECTED.S3a = {
   rows: [AMEX_PENDING_FILED, CHASE_KROGER, HIST],
   chaseEndOfDay: ["2500.00", "2457.90", "2457.90", null, null, null, null, null, null],
   amex: { ...EXPECTED.S2.amex, weekCharges: "86.33", chargeCount: 1, combinedWeekCharges: "86.33" },
+  position: { ...EXPECTED.S2.position, lowestUntilPayday: "2157.90 @ 2026-10-10", availableUntilPayday: "1657.90" },
+  forecast: {
+    ...EXPECTED.S2.forecast,
+    hookEvents: ["2026-10-10 -300.00", "2026-10-17 -300.00"],
+    curve: { "2026-10-10": "2157.90", "2026-10-12": "2157.90", "2026-10-16": "4157.90", "2026-10-17": "3857.90" },
+  },
   // (S5) Categorized, still not filed to an allowance: still to resolve.
   amexSummary: {
     ...EXPECTED.S2.amexSummary,
-    week: { ...EXPECTED.S2.amexSummary.week, attention: ["unfiled | Kroger #442 | 86.33 | pending | Groceries | unfiled"] },
+    week: { ...EXPECTED.S2.amexSummary.week, plan: "weekly_hook 300.00 2026-10-10 stored_amount", attention: ["unfiled | Kroger #442 | 86.33 | pending | Groceries | unfiled"] },
   },
 };
 
@@ -258,9 +280,9 @@ EXPECTED.S3b = {
 };
 
 // S4 · Thu 10/8 — a $20.00 refund on the card. The brief: refunds net (spend
-// 108.43, remaining 191.57, Amex charges 66.33); the payoff for the open week is
-// 257.90 either way (66.33 + 191.57 = 86.33 + 171.57). The refund is queued as a
-// refund of the Kroger charge, not filed.
+// 108.43, remaining 191.57, Amex charges 66.33). ⭐ (Stage 9) The hook is the card's
+// net charges (own) 66.33 + (300.00 − 66.33 = 233.67) = 300.00; the 10/10 curve is
+// 2,457.90 − 300.00 = 2,157.90.
 const AMEX_REFUND = "American Express ••1005 | 2026-10-08 | KROGER #442 REFUND | 20.00 | posted | — | unlocked";
 EXPECTED.S4 = {
   ...EXPECTED.S3b,
@@ -272,12 +294,17 @@ EXPECTED.S4 = {
   // ⭐ (BANK-AUTO) One count: the KROGER refund waiting in the category queue counts too.
   reviewCount: 2,
   debt: { ...EXPECTED.S3b.debt, payoffPct: "43.367" },
-  position: { ...EXPECTED.S3b.position, remainingWeek: "191.57", needsClassificationWeek: "108.43", safeToSpendNow: "191.57" },
+  position: { ...EXPECTED.S3b.position, remainingWeek: "191.57", needsClassificationWeek: "108.43", safeToSpendNow: "191.57", lowestUntilPayday: "2157.90 @ 2026-10-10", availableUntilPayday: "1657.90" },
   queue: ["KROGER #442 REFUND | refund | queue | Groceries"],
+  forecast: {
+    ...EXPECTED.S3b.forecast,
+    hookEvents: ["2026-10-10 -300.00", "2026-10-17 -300.00"],
+    curve: { "2026-10-10": "2157.90", "2026-10-12": "2157.90", "2026-10-16": "4157.90", "2026-10-17": "3857.90" },
+  },
   // (S5) The refund is its own bucket: purchases − refunds = 66.33 = the card's weekCharges.
   // The household week nets it (66.33); the purchase to resolve is still the 86.33 charge.
   amexSummary: {
-    week: { ...EXPECTED.S3b.amexSummary.week, refunds: "20.00/1", weeklyPlan: "66.33", unfiled: "66.33" },
+    week: { ...EXPECTED.S3b.amexSummary.week, refunds: "20.00/1", weeklyPlan: "66.33", unfiled: "66.33", plan: "weekly_hook 300.00 2026-10-10 stored_amount" },
     month: { ...EXPECTED.S3b.amexSummary.month, owed: "566.33", refunds: "20.00/1" },
   },
 };
@@ -336,7 +363,7 @@ EXPECTED.S5 = {
   // (S5) The week closed: its payoff is its charges alone (66.33). The card's
   // payment lands in the month's payments — never a purchase, never a refund.
   amexSummary: {
-    week: { ...EXPECTED.S4.amexSummary.week, plan: "weekly_hook 66.33 2026-10-10 plan" },
+    week: { ...EXPECTED.S4.amexSummary.week, plan: "weekly_hook 66.33 2026-10-10 stored_amount" },
     month: { ...EXPECTED.S4.amexSummary.month, owed: "466.33", payments: "100.00/1" },
   },
 };
@@ -447,8 +474,12 @@ export function expectedToday(step: StepId): Observed {
 // The Saturday payoff (10/10): Platinum's 410.00 + what is left of the $1,000.00
 //   week (1000 − 560 − 250 = 190) = 600.00. The Monthly Spend hook has no plan:
 //   its stored $200.00.
-// Spending facts for the week: Platinum 695 − 15 = 680 (reimbursable out, "not
-//   mine" in) + Gold 250 = 930.00.
+// ⭐ (Stage 9) No plan, no cap: Monthly Spend (stored 200.00) is filed under Home; the
+//   weekly item reads no category spend. The weekly payoff is Platinum's own 410.00
+//   (425 − 15 refund) + max(0, stored 450 − own 410 = 40) = 450.00. The Blue card's monthly payoff is its own 45.00 + max(0, 200 −
+//   Home spent in October: AMAZON 45 + TARGET 30 = 75) = 45 + 125 = 170.00.
+// Spending facts for the week: Platinum 425 + 300 not mine − 15 refund = 710
+//   (⭐ Stage 9: the reimbursable TARGET 30 is ordinary spend, in) + Gold 250 = 960.00.
 export const S5_NOW = at("2026-10-08T12:00:00");
 export const S5_WEEK = { from: "2026-10-04", to: "2026-10-10" } as const;
 
@@ -521,7 +552,7 @@ export const S5_EXPECTED = {
     weekCharges: 410,
     owed: "842.10",
     household: { weeklyPlan: "560.00", weeklyKnown: "535.00", weeklyUnresolved: "25.00", monthlyPlan: "0.00", monthlyKnown: "0.00", monthlyUnresolved: "0.00", unfiled: "350.00" },
-    plan: "weekly_hook 600.00 2026-10-10 plan",
+    plan: "weekly_hook 450.00 2026-10-10 stored_amount",
     attention: {
       unplanned: ["Best Buy 88 120.00 Electronics unplanned"],
       unfiled: ["Shell Oil 123 40.00 Gas unfiled", "Affirm Inc 25.00 — unfiled uncategorized"],
@@ -535,7 +566,7 @@ export const S5_EXPECTED = {
     statement: "1100.00",
     plan: { kind: "debt", name: "Amex Gold", minimum: "35.00", avalancheRank: 1, status: "active" },
   },
-  blueMonth: { purchases: "45.00/1", monthlyPlan: "45.00", plan: "monthly_hook 200.00 2026-10-28 stored_amount" },
+  blueMonth: { purchases: "45.00/1", monthlyPlan: "45.00", plan: "monthly_hook 170.00 2026-10-28 stored_amount" },
   all: {
     purchases: "675.00/8",
     refunds: "15.00/1",
@@ -544,6 +575,6 @@ export const S5_EXPECTED = {
     household: { weeklyPlan: "810.00", weeklyKnown: "785.00", weeklyUnresolved: "25.00", monthlyPlan: "0.00", monthlyKnown: "0.00", monthlyUnresolved: "0.00", unfiled: "600.00" },
     unfiled: "315.00/3",
   },
-  spendingFactsWeek: 930,
+  spendingFactsWeek: 960,
   combinedWeekCharges: 410,
 } as const;

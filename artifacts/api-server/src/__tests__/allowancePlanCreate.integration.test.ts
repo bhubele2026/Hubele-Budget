@@ -20,9 +20,10 @@
 //   No plan: the open week and later ones keep the stored 380 (basis
 //   stored_amount); (F1) a closed week owes its unpaid card purchases — last
 //   week 120 (the Platinum has no debt row: paid in full).
-//   After POST weekly 380 from 10/11: this week's payoff = card charges 40 +
-//   what is left (380 − 65 = 315) = 355; next weeks 380; LAST week (no plan
-//   then) is untouched by the plan — it still owes its 120.
+//   ⭐ (Stage 9) The hook reads no plan: the item is filed under Groceries, so this
+//   week = card charges 40 + (380 − 40 spent in Groceries = 340) = 380, with or
+//   without a plan (after POST weekly 380 it was 355 before Stage 9); next weeks
+//   380; last week still owes its 120.
 //
 // Household Q — history: a weekly plan $300 from Sun 9/27 (a fixture row, as if
 //   set two weeks ago), a monthly plan $600 from 5/1, and last week's stored
@@ -65,6 +66,7 @@ vi.mock("../middlewares/requireAuth", () => ({
 import {
   db,
   allowancePlansTable,
+  budgetCategoriesTable,
   forecastSettingsTable,
   householdMembersTable,
   householdMetricsDailyTable,
@@ -180,7 +182,7 @@ async function seedAccount(user: string, key: string, slug: "chase" | "amex", na
   return row!.id;
 }
 
-async function txn(user: string, t: { on: string; desc: string; amount: string; account: string; weekly?: boolean }) {
+async function txn(user: string, t: { on: string; desc: string; amount: string; account: string; weekly?: boolean; categoryId?: string }) {
   const isChase = t.account.endsWith("chase");
   await db.insert(transactionsTable).values({
     userId: user,
@@ -191,13 +193,14 @@ async function txn(user: string, t: { on: string; desc: string; amount: string; 
     plaidAccountId: acct[t.account]!,
     source: isChase ? "plaid:chase" : "plaid:amex",
     weeklyAllowance: t.weekly ?? false,
+    categoryId: t.categoryId ?? null,
     forecastFlag: isChase,
     createdAt: createdAtStartOfHouseholdDay(t.on),
   });
 }
 
 /** A household with checking, a card, a forecast anchor and (optionally) a Weekly Spend hook. */
-async function seedHousehold(user: string, prefix: string, opts: { hookStored?: string }) {
+async function seedHousehold(user: string, prefix: string, opts: { hookStored?: string; hookCategoryId?: string }) {
   const hh = HH[user]!.householdId;
   const chase = await seedAccount(user, `${prefix}chase`, "chase", "Chase Checking", prefix === "p" ? "7701" : "7702", "depository", "checking");
   await seedAccount(user, `${prefix}plat`, "amex", "Amex Platinum", prefix === "p" ? "3301" : "3302", "credit", "credit card");
@@ -216,7 +219,7 @@ async function seedHousehold(user: string, prefix: string, opts: { hookStored?: 
   if (opts.hookStored) {
     const [ws] = await db
       .insert(recurringItemsTable)
-      .values({ userId: user, householdId: hh, name: "Weekly Spend", kind: "bill", amount: opts.hookStored, frequency: "weekly", anchorDate: "2026-10-17", active: "true" })
+      .values({ userId: user, householdId: hh, name: "Weekly Spend", kind: "bill", amount: opts.hookStored, frequency: "weekly", anchorDate: "2026-10-17", active: "true", ...(opts.hookCategoryId ? { categoryId: opts.hookCategoryId } : {}) })
       .returning();
     hookId = ws!.id;
   }
@@ -244,9 +247,14 @@ beforeAll(async () => {
   await cleanup();
 
   // ── Household P: no plan, a hook stored at $380.
-  pWeeklySpend = (await seedHousehold(P, "p", { hookStored: "380" }))!;
+  // ⭐ (Stage 9) The hook is filed under Groceries: that category's spending is what it reads (no plan, no cap).
+  const [pGroceries] = await db
+    .insert(budgetCategoriesTable)
+    .values({ userId: P, householdId: HH[P]!.householdId, name: "Groceries", kind: "expense", groupName: "S2" })
+    .returning();
+  pWeeklySpend = (await seedHousehold(P, "p", { hookStored: "380", hookCategoryId: pGroceries!.id }))!;
   await txn(P, { on: "2026-10-06", desc: "TARGET", amount: "-120.00", account: "pplat", weekly: true });
-  await txn(P, { on: "2026-10-12", desc: "HEB GROCERY", amount: "-40.00", account: "pplat", weekly: true });
+  await txn(P, { on: "2026-10-12", desc: "HEB GROCERY", amount: "-40.00", account: "pplat", weekly: true, categoryId: pGroceries!.id });
   await txn(P, { on: "2026-10-13", desc: "SHELL OIL", amount: "-25.00", account: "pchase", weekly: true });
 
   // ── Household Q: a weekly plan from two weeks ago, a monthly plan from May.
@@ -315,13 +323,13 @@ describe("household P — no weekly plan: 'Plan not set', and the forecast keeps
     expect(b.actual).toBe("65.00");
   });
 
-  it("the cash signal: no plan — the open and later weeks keep the stored 380 (basis stored_amount); (F1) the closed week owes its card purchases, 120", async () => {
+  it("the cash signal: the open and later weeks are the stored 380 (basis stored_amount); (F1) the closed week owes its card purchases, 120", async () => {
     const sig = await get<Signal>(SIGNAL, P);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
     expect(sig.hookAmountIgnored).toBeUndefined();
     // (F1) Last week (10/4 – 10/10) closed with TARGET 120 on the card unpaid: it
     // owes that, nothing more (before F1: the stored 380). This week: HEB 40
-    // charged + 340 of the stored reserve left = 380.
+    // charged + (stored 380 − 40 spent in Groceries = 340) held back = 380.
     for (const [d, amount] of [
       ["2026-10-10", "120.00"],
       ["2026-10-17", "380.00"],
@@ -420,15 +428,16 @@ describe("household P — POST weekly 380 from this Sunday (the owner's one tap)
     expect(spine.position.withinPlan).toBe(pos.withinPlan);
   });
 
-  it("⭐ the forecast hook is now card charges + what is left (basis plan): 40 + 315 = 355; later weeks 380; LAST week (no plan then) owes its card purchases, 120", async () => {
+  it("⭐ (Stage 9) the plan does not move the forecast hook: still 40 + (380 − 40) = 380 this week, 380 later weeks, basis stored_amount; LAST week owes its card purchases, 120", async () => {
     const sig = await get<Signal>(SIGNAL, P);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
-    expect(reserveOn(sig, "2026-10-17")).toMatchObject({ amount: "355.00", basis: "plan", label: "Weekly Spend" });
-    expect(hookEventOn(sig, "2026-10-17")?.amount).toBe("-355.00");
-    expect(reserveOn(sig, "2026-10-24")).toMatchObject({ amount: "380.00", basis: "plan" });
-    // Past weeks are untouched: last week had no plan (basis stored_amount); (F1) closed, it owes its unpaid card purchases.
+    // Before Stage 9 the 380 plan made this week 40 + (380 − 65) = 355, basis plan. No plan is read now:
+    // the hook is the card's 40 + the stored 380 less the 40 spent in Groceries = 380.
+    expect(reserveOn(sig, "2026-10-17")).toMatchObject({ amount: "380.00", basis: "stored_amount", label: "Weekly Spend" });
+    expect(hookEventOn(sig, "2026-10-17")?.amount).toBe("-380.00");
+    expect(reserveOn(sig, "2026-10-24")).toMatchObject({ amount: "380.00", basis: "stored_amount" });
     expect(reserveOn(sig, "2026-10-10")).toMatchObject({ amount: "120.00", basis: "stored_amount" });
-    expect(sig.hookAmountIgnored).toEqual([{ itemId: pWeeklySpend, cadence: "weekly", storedAmount: "380.00" }]);
+    expect(sig.hookAmountIgnored).toBeUndefined();
   });
 
   it("a plan below what is spent reads over (negative remaining); a second POST for the same Sunday updates that row (created: false)", async () => {

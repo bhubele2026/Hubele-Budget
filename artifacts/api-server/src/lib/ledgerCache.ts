@@ -70,6 +70,8 @@ export const LEDGER_READ_TABLES = [
   "category_decisions",
   "goals",
   "goal_moves",
+  // Stage 9: the weekly split names the hook categories the forecast reads.
+  "weekly_split_lines",
   // Who owns the household (the money context reads owner_user_id).
   "households",
 ] as const;

@@ -367,7 +367,7 @@ function specPlace(r: MovementRow, c: MovementContext): Omit<MovementClassificat
   if (!anyFlag && (c.tier2PairedTxnIds ?? new Set()).has(r.id)) return { coverage: "bill_matched" };
   // 3-7. (PR-B2, owner's rule 2026-09-15) A reimbursable charge is its own row: ahead of every flag.
   const ladder: [boolean, MovementCoverage][] = [
-    [r.reimbursable, "reimbursable"],
+    [r.reimbursable === true, "reimbursable"],
     [flags.unplanned, "unplanned"],
     [flags.monthly, "allowance_monthly"],
     [flags.weekly, "allowance_weekly"],

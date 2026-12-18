@@ -23,10 +23,11 @@ export interface UserChange {
   flagsAfter?: DecisionRowFlags | null;
 }
 
-/** (Q2) The five row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
+/** (Q2; Stage 9: two) The row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
 export const DECISION_FLAG_COLUMNS = {
   isTransfer: transactionsTable.isTransfer,
   isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
+  // Stage 9: read back as stored for responses only; no write sets them.
   weeklyAllowance: transactionsTable.weeklyAllowance,
   monthlyAllowance: transactionsTable.monthlyAllowance,
   unplannedAllowance: transactionsTable.unplannedAllowance,
@@ -48,7 +49,7 @@ export function decisionFlagsOf(row: DecisionRowFlags): DecisionRowFlags {
 /** (Q2) The flags `setCategoryByHand` (and PATCH with `{ categoryId }`) leaves on a row. */
 export function flagsAfterHandPick(before: DecisionRowFlags, pickingTransfer: boolean): DecisionRowFlags {
   return pickingTransfer
-    ? { isTransfer: true, isTransferUserOverridden: true, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false }
+    ? { ...before, isTransfer: true, isTransferUserOverridden: true }
     : { ...before, isTransfer: false, isTransferUserOverridden: true };
 }
 
@@ -173,17 +174,15 @@ export function handPickPatch(
   categoryProvisional: false;
   isTransferUserOverridden: true;
   isTransfer: boolean;
-  weeklyAllowance?: false;
-  monthlyAllowance?: false;
-  unplannedAllowance?: false;
+  worked: true;
 } {
   return {
     categoryId,
+    worked: true,
     categoryLockedByUser: true,
     categoryProvisional: false,
     isTransferUserOverridden: true,
     isTransfer: pickingTransfer,
-    ...(pickingTransfer ? { weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false } : {}),
   };
 }
 

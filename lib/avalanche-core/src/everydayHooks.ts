@@ -548,11 +548,16 @@ export interface HookOccurrenceFacts {
   itemId: string;
   occurrenceDate: string;
   periodEnd: string;
-  /** The period's cap in cents, or null: no plan. */
-  capCents: number | null;
   /** The hook item's stored amount, cents (≥ 0). */
   storedCents: number;
-  /** What the open period has spent from its allowance (any account), cents; ignored otherwise. */
+  /**
+   * ⭐ (Stage 9) What the open period has "spent" against the stored amount,
+   * cents; ignored once the period is closed. No cap, plan or tag: the open
+   * period holds back `max(0, storedCents − spentCents)`. The caller passes the
+   * MONTHLY item's category spend (`categorySpentCents`, its own category) and,
+   * for the WEEKLY item, the in-full cards' own charges (`ownCents`): the weekly
+   * hook reads no category spend and no weekly split.
+   */
   spentCents: number;
   /** Its own period's in_full obligations (purchases − refunds), cents (≥ 0). */
   ownCents: number;
@@ -624,11 +629,7 @@ export function hookOccurrenceAmounts(facts: readonly HookOccurrenceFacts[], tod
     const own = Math.max(0, Math.round(f.ownCents));
     const paid = Math.min(own, Math.max(0, Math.round(f.paidCents)));
     const capped = Math.min(own - paid, Math.max(0, Math.round(f.cappedCents ?? 0)));
-    const allowanceLeft = closed || f.reserveClosed
-      ? 0
-      : f.capCents != null
-        ? Math.max(0, Math.round(f.capCents) - Math.round(f.spentCents))
-        : Math.max(0, Math.round(f.storedCents) - own);
+    const allowanceLeft = closed || f.reserveClosed ? 0 : Math.max(0, Math.round(f.storedCents) - Math.max(0, Math.round(f.spentCents)));
     out.set(f.key, {
       incurredCents: own - paid - capped,
       paidCents: paid,

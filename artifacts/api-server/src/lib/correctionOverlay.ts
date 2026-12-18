@@ -31,9 +31,6 @@ export interface CorrectionRowPatch {
   categoryProvisional?: boolean;
   isTransfer?: boolean;
   isTransferUserOverridden?: boolean;
-  weeklyAllowance?: boolean;
-  monthlyAllowance?: boolean;
-  unplannedAllowance?: boolean;
 }
 
 export interface CorrectionOverlay {
@@ -62,9 +59,6 @@ const PATCH_KEYS: ReadonlyArray<keyof CorrectionRowPatch> = [
   "categoryProvisional",
   "isTransfer",
   "isTransferUserOverridden",
-  "weeklyAllowance",
-  "monthlyAllowance",
-  "unplannedAllowance",
 ];
 
 /**

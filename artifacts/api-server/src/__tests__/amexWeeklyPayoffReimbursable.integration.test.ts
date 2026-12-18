@@ -1,7 +1,7 @@
-// (PR7 review L2) The Amex weekly payoff uses the one spending rule with one
-// exception: a reimbursable charge is still owed to Amex, so it stays in "what
-// to pay this card" while the Spending report leaves it out. Through the real
-// route, beside the report for the same week.
+// (PR7 review L2; Stage 9) The Amex weekly payoff and the Spending report use the
+// one spending rule, and it has no reimbursable exception any more: a charge
+// flagged reimbursable is an ordinary charge, owed to Amex AND counted as
+// spending. Through the real route, beside the report for the same week.
 
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
@@ -141,8 +141,8 @@ afterAll(async () => {
   await cleanup();
 });
 
-describe("GET /amex/weekly-payoff — reimbursable charges are still owed", () => {
-  it("counts the reimbursable charge in what to pay; the Spending report leaves it out", async () => {
+describe("GET /amex/weekly-payoff — a reimbursable-flagged charge is ordinary (Stage 9)", () => {
+  it("counts the reimbursable-flagged charge in what to pay AND in the Spending report (both 90.00)", async () => {
     const payoff = await get<{
       cards: { accountId: string; weekCharges: number; chargeCount: number }[];
       combinedWeekCharges: number;
@@ -155,8 +155,9 @@ describe("GET /amex/weekly-payoff — reimbursable charges are still owed", () =
       householdSpend: { total: number };
       excluded: { reimbursable: number; cardPayments: number };
     }>(`/reports/spending-facts?from=${WEEK_START}&to=${WEEK_END}`);
-    expect(facts.householdSpend.total).toBe(50);
-    expect(facts.excluded.reimbursable).toBe(40);
+    // 50 + 40 = 90 spend (the 30 card payment is out of both); the flag is inert, so nothing is "reimbursable".
+    expect(facts.householdSpend.total).toBe(90);
+    expect(facts.excluded.reimbursable).toBe(0);
     expect(facts.excluded.cardPayments).toBe(30);
   });
 });

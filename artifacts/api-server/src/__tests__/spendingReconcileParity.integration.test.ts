@@ -264,9 +264,12 @@ describe("(WP6) spendingReconciliation on a randomized ledger", () => {
     expect(recon.unexplained).toBe("0.00");
 
     // Not vacuous: the ledger exercised the terms (rows after today only when today is not the month's last day).
-    for (const k of ["cardPayments", "debtPayments", "excludedNames", "reimbursable", "bankNoise", "uncategorized", "parkedUncategorized", "refundsNetted"]) {
+    for (const k of ["cardPayments", "debtPayments", "excludedNames", "bankNoise", "uncategorized", "parkedUncategorized", "refundsNetted"]) {
       expect(cents(t[k]!), k).toBeGreaterThan(0);
     }
+    // (Stage 9) The reimbursable term stays on the page for older readers but is always 0.00:
+    // a reimbursable-flagged row (the fixture's OFFICE SUPPLY CO 60.00) is ordinary spend.
+    expect(t.reimbursable).toBe("0.00");
     expect(cents(t.splitsOutsideLines!)).not.toBe(0);
     if (TODAY < MONTH.end) expect(cents(t.futureDated!)).toBeGreaterThan(0);
   });

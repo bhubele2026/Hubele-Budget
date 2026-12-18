@@ -1978,6 +1978,23 @@ export declare const transactionsTable: import("drizzle-orm/pg-core").PgTableWit
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        worked: import("drizzle-orm/pg-core").PgColumn<{
+            name: "worked";
+            tableName: "transactions";
+            dataType: "boolean";
+            columnType: "PgBoolean";
+            data: boolean;
+            driverParam: boolean;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         isTransfer: import("drizzle-orm/pg-core").PgColumn<{
             name: "is_transfer";
             tableName: "transactions";
@@ -5284,7 +5301,6 @@ export declare const dashboardBudgetsTable: import("drizzle-orm/pg-core").PgTabl
 }>;
 export declare const insertDebtSchema: import("zod/v4").ZodObject<{
     name: import("zod/v4").ZodString;
-    sortOrder: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
     balance: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     originalBalance: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     apr: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
@@ -5292,6 +5308,7 @@ export declare const insertDebtSchema: import("zod/v4").ZodObject<{
     payment: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     type: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     status: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
+    sortOrder: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
     dueDay: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodInt>>;
     statementDay: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodInt>>;
     notes: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
@@ -5307,29 +5324,29 @@ export declare const insertDebtSchema: import("zod/v4").ZodObject<{
 }>;
 export declare const insertCategorySchema: import("zod/v4").ZodObject<{
     name: import("zod/v4").ZodString;
+    sortOrder: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
+    debtId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
     kind: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     groupName: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     sourceKind: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
-    sortOrder: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
-    debtId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
     excludeFromBudget: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
 }, {
     out: {};
     in: {};
 }>;
 export declare const insertBudgetMonthSchema: import("zod/v4").ZodObject<{
-    note: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     monthStart: import("zod/v4").ZodString;
+    note: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     pinned: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
 }, {
     out: {};
     in: {};
 }>;
 export declare const insertBudgetLineSchema: import("zod/v4").ZodObject<{
-    categoryId: import("zod/v4").ZodUUID;
-    note: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     monthStart: import("zod/v4").ZodString;
+    note: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     pinned: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
+    categoryId: import("zod/v4").ZodUUID;
     plannedAmount: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
 }, {
     out: {};
@@ -5337,9 +5354,9 @@ export declare const insertBudgetLineSchema: import("zod/v4").ZodObject<{
 }>;
 export declare const insertRecurringSchema: import("zod/v4").ZodObject<{
     name: import("zod/v4").ZodString;
-    kind: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     active: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     debtId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
+    kind: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     categoryId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
     amount: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     frequency: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
@@ -5351,6 +5368,7 @@ export declare const insertRecurringSchema: import("zod/v4").ZodObject<{
     in: {};
 }>;
 export declare const insertTransactionSchema: import("zod/v4").ZodObject<{
+    member: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     notes: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     plaidAccountId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     debtId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
@@ -5368,6 +5386,7 @@ export declare const insertTransactionSchema: import("zod/v4").ZodObject<{
     reimbursable: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     reimbursed: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     reviewed: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
+    worked: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     isTransfer: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     isTransferUserOverridden: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     occurredOnUserOverridden: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
@@ -5380,7 +5399,6 @@ export declare const insertTransactionSchema: import("zod/v4").ZodObject<{
     adoptedFromHousehold: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     importBatchId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
     source: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
-    member: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     owedBy: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     plaidTransactionId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
     pfcPrimary: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
@@ -5396,9 +5414,9 @@ export declare const insertTransactionSchema: import("zod/v4").ZodObject<{
 export declare const insertMappingRuleSchema: import("zod/v4").ZodObject<{
     updatedAt: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodDate>>;
     categoryId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
-    priority: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
     pattern: import("zod/v4").ZodString;
     matchType: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
+    priority: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
 }, {
     out: {};
     in: {};

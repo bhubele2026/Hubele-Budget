@@ -269,7 +269,7 @@ describe("Chase sync preserves manual work across pending→posted", () => {
 });
 
 describe("`removed` never hard-deletes a user-touched row", () => {
-  it("keeps categorized / bucketed rows that Plaid removes, but still deletes an untouched one", async () => {
+  it("keeps categorized / worked rows that Plaid removes, but still deletes an untouched one and a row with only a retired tag", async () => {
     const { itemRowId, externalAcctId } = await seedChaseAccount();
 
     // Categorized row...
@@ -284,7 +284,7 @@ describe("`removed` never hard-deletes a user-touched row", () => {
       plaidAccountId: externalAcctId,
       categoryId: CAT_ID,
     });
-    // ...bucketed-only row (no category, but weekly allowance set)...
+    // ...worked-only row (no category; Stage 9: `worked` is what the old tags backfill to)...
     await db.insert(transactionsTable).values({
       userId: TEST_USER,
       householdId: TEST_HOUSEHOLD_ID,
@@ -293,6 +293,18 @@ describe("`removed` never hard-deletes a user-touched row", () => {
       amount: "-20.00",
       source: "plaid:chase",
       plaidTransactionId: "BUCKD",
+      plaidAccountId: externalAcctId,
+      worked: true,
+    });
+    // ...a row with only a retired Weekly tag is inert: as untouched as the next.
+    await db.insert(transactionsTable).values({
+      userId: TEST_USER,
+      householdId: TEST_HOUSEHOLD_ID,
+      occurredOn: "2026-05-10",
+      description: "TAGGED ONLY",
+      amount: "-15.00",
+      source: "plaid:chase",
+      plaidTransactionId: "TAGGD",
       plaidAccountId: externalAcctId,
       weeklyAllowance: true,
     });
@@ -314,6 +326,7 @@ describe("`removed` never hard-deletes a user-touched row", () => {
       removed: [
         { transaction_id: "CATED" },
         { transaction_id: "BUCKD" },
+        { transaction_id: "TAGGD" },
         { transaction_id: "UNTCH" },
       ],
     };
@@ -324,7 +337,7 @@ describe("`removed` never hard-deletes a user-touched row", () => {
       .from(transactionsTable)
       .where(eq(transactionsTable.userId, TEST_USER));
     const ids = survivors.map((r) => r.ptid).sort();
-    expect(ids).toEqual(["BUCKD", "CATED"]); // touched rows kept
+    expect(ids).toEqual(["BUCKD", "CATED"]); // touched rows kept; TAGGD (tag only) and UNTCH deleted
     // untouched one deleted
     const gone = await db
       .select()

@@ -155,7 +155,7 @@ const EVENTS_AFTER = [
   "2026-10-17 Weekly Spend -300.00",
   "2026-10-24 Weekly Spend -300.00",
   "2026-10-31 Weekly Spend -300.00",
-  "2026-11-01 Monthly Spend -400.00",
+  "2026-11-01 Monthly Spend -250.00",
   "2026-11-04 Amex Blue Cash minimum -45.00",
   "2026-11-07 Weekly Spend -300.00",
 ];
@@ -190,10 +190,11 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
       "2026-10-23 3660.00",
       "2026-10-24 3360.00",
       "2026-10-31 3060.00",
-      "2026-11-01 2660.00",
-      "2026-11-04 2615.00",
-      "2026-11-06 4415.00",
-      "2026-11-07 4115.00",
+      // Stage 9: 3,060 − 250 (Monthly Spend, the stored amount) = 2,810; − 45 = 2,765; + 1,800 = 4,565; − 300 = 4,265.
+      "2026-11-01 2810.00",
+      "2026-11-04 2765.00",
+      "2026-11-06 4565.00",
+      "2026-11-07 4265.00",
     ]);
     expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1860.00 @ 2026-10-17");
   });
@@ -244,17 +245,17 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
     expect(weeklyReserves(b.sig)).toEqual(weeklyReserves(a.sig));
     const weekly = (sig: CashSignal, id: string) => (sig.events ?? []).filter((e) => e.itemId === id).map((e) => `${e.date} ${e.amount}`);
     expect(weekly(b.sig, plain.weeklySpendId)).toEqual(weekly(a.sig, h.weeklySpendId));
-    // Unanswered, October's open Monthly Spend reserve (400 left of the plan, nothing charged) drags as before.
+    // Unanswered, October's open Monthly Spend reserve (the stored 250 left — Stage 9, no plan: nothing spent in its category — nothing charged) drags as before.
     expect(events(b.sig).filter((e) => e.includes("Monthly Spend"))).toEqual([
-      "2026-10-15 Monthly Spend -400.00 (2026-10-01 overdue_assumed_unpaid)",
-      "2026-11-01 Monthly Spend -400.00",
+      "2026-10-15 Monthly Spend -250.00 (2026-10-01 overdue_assumed_unpaid)",
+      "2026-11-01 Monthly Spend -250.00",
     ]);
   });
 
-  it("Monthly Spend: a missed answer closes the reserve (October's 400 left → 0); nothing was owed (Blue is on the debt plan); off the curve as before", async () => {
+  it("Monthly Spend: a missed answer closes the reserve (October's 250 left → 0); nothing was owed (Blue is on the debt plan); off the curve as before", async () => {
     const { sig, ledger } = await read(h);
     const m = sig.hookReserves!.filter((r) => r.hook === "monthly").map((r) => `${r.occurrenceDate} ${r.amount} left ${r.allowanceLeft}`);
-    expect(m).toEqual(["2026-09-01 0.00 left 0.00", "2026-10-01 0.00 left 0.00", "2026-11-01 400.00 left 400.00"]);
+    expect(m).toEqual(["2026-09-01 0.00 left 0.00", "2026-10-01 0.00 left 0.00", "2026-11-01 250.00 left 250.00"]);
     expect(fates(h, ledger, h.monthlySpendId)).toEqual([
       ["2026-09-01", "missed", false, null, null, "missed", null],
       ["2026-10-01", "missed", false, null, null, "missed", null],
@@ -343,7 +344,7 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
       "2026-10-17 Weekly Spend -300.00",
       "2026-10-24 Weekly Spend -300.00",
       "2026-10-31 Weekly Spend -300.00",
-      "2026-11-01 Monthly Spend -400.00",
+      "2026-11-01 Monthly Spend -250.00",
       "2026-11-04 Amex Blue Cash minimum -45.00",
       "2026-11-07 Weekly Spend -300.00",
     ]);
@@ -353,6 +354,9 @@ describe("F5 · every due Weekly Spend answered missed / skipped (the live shape
   });
 });
 
+// Same-date events can come back in either order (the server's order is not part of the contract); compare sorted.
+const sortedEv = (a: string[]): string[] => [...a].sort();
+
 describe("F5 · the same household with NO answers — a payment reaches one card", () => {
   it("⭐ Platinum's 10/8 payment pays Platinum, Blue's 9/22 payment pays Blue's minimums (before F5: the 10/8 row paid Blue's 10/4 minimum by the issuer's name, the 8/25 row its 9/4 one, and 10/15 read −420; round 1: −270)", async () => {
     const h = await household(false);
@@ -361,11 +365,11 @@ describe("F5 · the same household with NO answers — a payment reaches one car
       ["2026-09-04", "paid_on_evidence", false, "cBlue", "card_ledger", null, 0],
       ["2026-10-04", "paid_on_evidence", false, "cBlue", "card_ledger", null, 0],
     ]);
-    expect(events(sig).filter((e) => e.startsWith("2026-10-15"))).toEqual([
+    expect(sortedEv(events(sig).filter((e) => e.startsWith("2026-10-15")))).toEqual(sortedEv([
       "2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)",
-      "2026-10-15 Monthly Spend -400.00 (2026-10-01 overdue_assumed_unpaid)",
-    ]);
-    expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1460.00 @ 2026-10-17");
+      "2026-10-15 Monthly Spend -250.00 (2026-10-01 overdue_assumed_unpaid)",
+    ]));
+    expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1610.00 @ 2026-10-17");
     // The 10/8 row's money is on the 10/3 and 10/10 weeks.
     expect(sig.hookReserves!.filter((r) => r.hook === "weekly").reduce((s, r) => s + cents(r.paid), 0)).toBe(93000);
   });
@@ -625,16 +629,16 @@ describe("⭐ F5 round 3 · (4) a payment tagged to a debt not linked to the car
     });
     const a = await read(untagged);
     const b = await read(tagged);
-    expect(events(b.sig)).toEqual(events(a.sig));
-    expect(events(b.sig).filter((e) => e.startsWith("2026-10-15"))).toEqual([
+    expect(sortedEv(events(b.sig))).toEqual(sortedEv(events(a.sig)));
+    expect(sortedEv(events(b.sig).filter((e) => e.startsWith("2026-10-15")))).toEqual(sortedEv([
       "2026-10-15 Weekly Spend -210.00 (2026-10-10 overdue_remainder_assumed_unpaid)",
-      "2026-10-15 Monthly Spend -400.00 (2026-10-01 overdue_assumed_unpaid)",
+      "2026-10-15 Monthly Spend -250.00 (2026-10-01 overdue_assumed_unpaid)",
       "2026-10-15 Amex Blue Cash minimum -45.00 (2026-10-04 overdue_assumed_unpaid)",
-    ]);
+    ]));
     const blue = fates(tagged, b.ledger, `debt:${tagged.debts.blue}`).find((f) => f[0] === "2026-10-04")!;
     expect([blue[1], blue[2], blue[4]]).toEqual(["suggested", true, null]);
     expect(b.ledger.paymentAllocations.get(tagged.txn.c3!)!.map((x) => `${x.planKey.split("|")[1]} ${x.cents}`)).toEqual(["2026-10-03 13000", "2026-10-10 2000"]);
-    expect(`${b.sig.lowestProjected} @ ${b.sig.lowestDate}`).toBe("1415.00 @ 2026-10-17");
+    expect(`${b.sig.lowestProjected} @ ${b.sig.lowestDate}`).toBe("1565.00 @ 2026-10-17");
   });
 });
 
@@ -791,7 +795,7 @@ describe("⭐ F5 round 5 · never over after any read; one payment, one obligati
     }
   });
 
-  it("⭐ (LOW) Platinum's 10/8 −150 written 'ONLINE PMT CARD 7101' (no issuer name) and tagged to Blue's debt, Blue's own payment removed: Blue's ledger, read and without that credit, is the evidence — it pairs with Platinum's +150, pays Platinum's weeks and never Blue's 10/4 minimum; the same curve as untagged, low 1,415 (round 4: Blue's −45 left 10/15, low 1,460 — one payment counted twice)", async () => {
+  it("⭐ (LOW) Platinum's 10/8 −150 written 'ONLINE PMT CARD 7101' (no issuer name) and tagged to Blue's debt, Blue's own payment removed: Blue's ledger, read and without that credit, is the evidence — it pairs with Platinum's +150, pays Platinum's weeks and never Blue's 10/4 minimum; the same curve as untagged, low 1,565 (round 4: Blue's −45 left 10/15, low 1,460 — one payment counted twice)", async () => {
     const noBluePayment = (r: MissedRow) => r.key !== "kB" && r.key !== "cBlue";
     const c3 = MISSED_ROWS.find((r) => r.key === "c3")!;
     const untagged = await household(false, { rows: noBluePayment });
@@ -802,7 +806,7 @@ describe("⭐ F5 round 5 · never over after any read; one payment, one obligati
       expect([desc, events(b.sig)]).toEqual([desc, events(a.sig)]);
       expect(events(b.sig)).toContain("2026-10-15 Amex Blue Cash minimum -45.00 (2026-10-04 overdue_assumed_unpaid)");
       expect(b.ledger.paymentAllocations.get(tagged.txn.c3!)!.map((x) => `${x.planKey.split("|")[1]} ${x.cents}`)).toEqual(["2026-10-03 13000", "2026-10-10 2000"]);
-      expect(low(b.sig)).toBe("1415.00 @ 2026-10-17");
+      expect(low(b.sig)).toBe("1565.00 @ 2026-10-17");
     }
   });
 });
@@ -847,7 +851,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
       [false, "40.00", "2026-10-14", "11:30", 8000, "2026-10-15 -30.00", "2040.00 @ 2026-10-17"],
       [true, "20.00", "2026-10-14", "10:30", 10000, "2026-10-15 -30.00", "2040.00 @ 2026-10-17"],
     ] as const) {
-      const refund: MissedRow = { key: "rf2", on, desc: "GREEN GROCER REFUND", amt, acct: "platinum", createdAt: at(`2026-10-14T${stored}:00-05:00`) };
+      const refund: MissedRow = { key: "rf2", on, desc: "GREEN GROCER REFUND", amt, acct: "platinum", category: "everyday", createdAt: at(`2026-10-14T${stored}:00-05:00`) };
       const h = await household(true, { extra: [refund] });
       expect(await liabilityRead(h, 150, afterSync)).toEqual(["p8pending"]);
       const { sig } = await read(h);
@@ -857,7 +861,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
     }
   });
 
-  it("⭐ (LOW, P3 / C) a payment correctly tagged to Platinum's debt, still on its way, is never Blue's same-cents credit: −100 on 10/13 tagged to Platinum, Blue +100 on 10/12 from an account H2 does not see, Sync read 150 — it pays the 10/10 week and is in flight: 20 held, 10/17 −230, low 2,040 (round 5: Blue's credit took it — 120 held vs 20 owed, 10/15 −30, low 1,940); probe C, unanswered, 330 — 150 held, 10/15 −60, low 1,460 (round 5: 300 held, −210, low 1,310)", async () => {
+  it("⭐ (LOW, P3 / C) a payment correctly tagged to Platinum's debt, still on its way, is never Blue's same-cents credit: −100 on 10/13 tagged to Platinum, Blue +100 on 10/12 from an account H2 does not see, Sync read 150 — it pays the 10/10 week and is in flight: 20 held, 10/17 −230, low 2,040 (round 5: Blue's credit took it — 120 held vs 20 owed, 10/15 −30, low 1,940); probe C, unanswered, 330 — 150 held, 10/15 −60, low 1,610 (round 5: 300 held, −210, low 1,310)", async () => {
     for (const desc of ["ONLINE PMT CARD 7101", "AMERICAN EXPRESS ACH PMT"]) {
       const h = await household(true, {
         extra: [
@@ -883,7 +887,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
     const sc = (await read(c)).sig;
     expect(weekly(sc, c)).toEqual(["2026-10-15 -60.00", "2026-10-17 -300.00"]);
     expect(held(sc)).toBe(15000);
-    expect(low(sc)).toBe("1460.00 @ 2026-10-17");
+    expect(low(sc)).toBe("1610.00 @ 2026-10-17");
   });
 
   it("⭐ (LOW, P4) a payment the bank writes with an issuer abbreviation, still on its way to the card, pays its week and counts in flight: −100 'AMERICAN EXP CO PMT' / 'AMER EXP PMT' on 10/14, no card credit yet, Sync read 150 — 20 held, 10/17 −230, low 2,040, as 'AMERICAN EXPRESS ACH PMT' (round 5: it paid nothing and was not in flight — 120 held vs 20 owed, 10/15 −30, low 1,940)", async () => {
@@ -902,7 +906,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
 });
 
 describe("⭐ F5 round 4 · a loan payment never pairs as a card's payment (review defect 3)", () => {
-  it("Platinum +450 on 10/8 paid from an account H2 does not see, and 'AUTO FINANCE PMT' −450 on 10/9 tagged to the car loan: the row pays the loan's 10/10 minimum and no card week — one payment, one outflow, low 1,550 (round 3: paired with Platinum's credit, the loan's minimum dragged −450 on 10/15, low 1,100)", async () => {
+  it("Platinum +450 on 10/8 paid from an account H2 does not see, and 'AUTO FINANCE PMT' −450 on 10/9 tagged to the car loan: the row pays the loan's 10/10 minimum and no card week — one payment, one outflow, low 1,700 (round 3: paired with Platinum's credit, the loan's minimum dragged −450 on 10/15, low 1,100)", async () => {
     const h = await household(false, {
       extra: [
         { key: "kLoanLike", on: "2026-10-08", desc: "ONLINE PAYMENT - THANK YOU", amt: "450.00", acct: "platinum" },
@@ -922,7 +926,7 @@ describe("⭐ F5 round 4 · a loan payment never pairs as a card's payment (revi
     expect([loanFate[1], loanFate[2], loanFate[3], loanFate[4]]).toEqual(["paid_on_evidence", false, "cLoan", "debt_tag"]);
     // Only next month's minimum is ahead; the 10/10 one is paid (round 3 also dragged "2026-10-15 Car Loan minimum -450.00 (2026-10-10 overdue_assumed_unpaid)").
     expect(events(sig).filter((e) => e.includes("Car Loan"))).toEqual(["2026-11-10 Car Loan minimum -450.00"]);
-    expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1550.00 @ 2026-10-17");
+    expect(`${sig.lowestProjected} @ ${sig.lowestDate}`).toBe("1700.00 @ 2026-10-17");
     expect(ledger.paymentAllocations.get(h.txn.cLoan!)?.some((a) => a.planKey.startsWith(h.weeklySpendId)) ?? false).toBe(false);
   });
 });
