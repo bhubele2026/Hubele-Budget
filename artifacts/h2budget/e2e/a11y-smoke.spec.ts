@@ -30,7 +30,6 @@ test.afterAll(async () => {
 
 const PAGES = [
   "/home",
-  "/reports",
   "/transactions",
   "/mapping-rules",
   "/budget",

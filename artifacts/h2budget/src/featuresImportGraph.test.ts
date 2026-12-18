@@ -118,7 +118,7 @@ describe("the entry path and the generated client's sub-modules", () => {
     expect(files.has("lib/mutationInvalidation.ts")).toBe(true);
     // …and the lazy pages are not: `lazy(() => import(…))` is the boundary.
     expect(files.has("pages/transactions.tsx")).toBe(false);
-    expect(files.has("pages/wishlist.tsx")).toBe(false);
+    expect(files.has("pages/mapping-rules.tsx")).toBe(false);
     // (C11) The dashboard is the landing and statically imported, so its own
     // queries file IS on the entry path (the one allowance, below, is for two
     // MAIN-module names).
@@ -145,14 +145,13 @@ describe("the entry path and the generated client's sub-modules", () => {
   });
 
   it("the features module is in use by a lazy page (so the guard above is live)", () => {
-    const code = readFileSync(join(SRC, "pages/wishlist.tsx"), "utf8");
+    const code = readFileSync(join(SRC, "pages/mapping-rules.tsx"), "utf8");
     expect(staticEdges(code).some((e) => e.spec === FEATURES)).toBe(true);
   });
 
   it("no page imports a `features` operation from the MAIN module", () => {
     const featureNames = featureValueNames();
     // Sanity: the module carries the moved hooks.
-    expect(featureNames.has("usePreviewRecap")).toBe(true);
     expect(featureNames.has("useGetMoneyPosition")).toBe(true);
     // …and not the review queue, which the entry-resident badge will read.
     expect(featureNames.has("useListCategorizationReview")).toBe(false);
@@ -180,23 +179,10 @@ describe("the entry path and the generated client's sub-modules", () => {
     for (const n of ENTRY_MAIN_FEATURES.names) expect(imported.has(n), n).toBe(true);
   });
 
-  it("(C11b, refinement) the dashboard's lazy panels, their queries, the recap preview and the chart are not on the entry path", () => {
+  it("(C11b, refinement) the dashboard's lazy panels, their queries and the chart are not on the entry path", () => {
     const files = new Set(Array.from(graph.keys(), rel));
     for (const lazyFile of [
-      "pages/next/dashboard/BelowFold.tsx",
-      // (Home is four numbers, 2026-11-11) "Pay this week" reads the lazy features module from its own chunk; the
-      // six tiles and the header's old small print (sync lines, Afford, morning text) are the lazy "More" drawer.
-      "pages/next/dashboard/AvalancheWeekBox.tsx",
-      "pages/next/dashboard/MoreDrawer.tsx",
-      "pages/next/dashboard/Tiles.tsx",
-      "components/afford/AffordLauncher.tsx",
-      "pages/next/dashboard/ForecastPanel.tsx",
-      "pages/next/dashboard/UpcomingPanel.tsx",
       "pages/next/dashboard/SpendingPanel.tsx",
-      "pages/next/dashboard/DebtPanel.tsx",
-      "pages/next/dashboard/AttentionPanel.tsx",
-      "pages/next/dashboard/ActivityPanel.tsx",
-      "pages/next/dashboard/RecapPreview.tsx",
       "pages/next/dashboard/queriesLazy.ts",
       "pages/forecast/ProjectedBalanceChart.tsx",
       // (Stage 2, Overview) The Debt page's cards, the Over budget and Cards cards, the chart and the weekly warm-up

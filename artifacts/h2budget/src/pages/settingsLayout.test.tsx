@@ -93,7 +93,7 @@ vi.mock("@workspace/api-client-react", () => {
 });
 
 import SettingsPage from "./settings";
-import { SETTINGS_TABS } from "./settings/settingsTabs";
+import { SETTINGS_TABS } from "./settings/settingsTabList";
 import { partOf } from "./settings/settingsTabList";
 
 function open(path: string) {
@@ -117,8 +117,8 @@ afterEach(() => {
 });
 
 describe("(Stage 8) old tab links map to a part of the page", () => {
-  it("each old tab still has a name; the ones whose part stayed map to it, the sunset ones to the top", () => {
-    expect(SETTINGS_TABS).toHaveLength(8);
+  it("each remaining old tab has a name and maps to its part; the sunset ones open at the top", () => {
+    expect(SETTINGS_TABS).toHaveLength(5);
     expect(partOf("")).toBeNull();
     expect(partOf("?tab=banks")).toBeNull();
     expect(partOf("?tab=household")).toBe("household");

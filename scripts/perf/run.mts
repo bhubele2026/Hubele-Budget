@@ -254,7 +254,6 @@ const STEPS: Array<{ path: string; mark: string }> = [
   { path: "/forecast", mark: "h2:page-ready:/forecast" },
   { path: "/transactions", mark: "h2:page-ready:/transactions" },
   { path: "/amex", mark: "h2:page-ready:/amex" },
-  { path: "/reports", mark: "h2:page-ready:/reports" },
   { path: "/banking", mark: "h2:banking-needs-you-ready" },
   { path: "/home", mark: "h2:home-numbers-ready" },
 ];

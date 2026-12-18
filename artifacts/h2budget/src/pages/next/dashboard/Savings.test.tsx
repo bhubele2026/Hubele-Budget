@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-// "Use it": the Savings row in the drawer and its panel. Every figure and name is invented.
+// "Use it": the Savings panel (the Forecast page opens it from its own row). Every figure and name is invented.
 
 const h = vi.hoisted(() => ({
   spine: { data: undefined as unknown, state: "loaded", refetch: () => {} },
@@ -21,7 +21,8 @@ vi.mock("@workspace/api-client-react", async (orig) => ({
   },
 }));
 
-import { SavingsRow } from "./MoreDrawer";
+import { useState } from "react";
+import SavingsPanel from "./SavingsPanel";
 
 const sv = (o: Record<string, unknown> = {}) => ({ goalId: "g1", name: "Savings", held: "450.00", spendable: "784.00", short: "0.00", perPaycheck: "75.00", nextOn: "2026-12-19", ...o });
 const cand = (id: string, description: string, amount: string) => ({ txnId: id, date: "2026-12-14", description, amount, pending: false });
@@ -29,10 +30,21 @@ const move = (o: Record<string, unknown>) => ({ id: "m1", goalId: "g1", kind: "s
 const OK = (data: unknown) => () => data;
 const FAIL = () => { throw new Error("boom"); };
 
+/** What opens the panel on the Forecast page, reduced to its button. */
+function Harness() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" data-testid="dash-savings-use" onClick={() => setOpen(true)}>Use it</button>
+      <SavingsPanel goalId="g1" name="Savings" held="450.00" open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
 function setup(savings: unknown) {
   h.spine.data = { savings };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={qc}><SavingsRow /></QueryClientProvider>);
+  render(<QueryClientProvider client={qc}><Harness /></QueryClientProvider>);
 }
 const openPanel = async () => {
   fireEvent.click(screen.getByTestId("dash-savings-use"));
@@ -50,28 +62,6 @@ beforeEach(() => {
   };
 });
 afterEach(() => cleanup());
-
-describe("Savings row", () => {
-  it("null: nothing is drawn", () => {
-    setup(null);
-    expect(screen.queryByTestId("dash-savings")).toBeNull();
-  });
-  it("shows the balance, the next addition and the button; asks for nothing until pressed", () => {
-    setup(sv());
-    expect(screen.getByTestId("dash-savings-held").textContent).toBe("$450.00");
-    expect(screen.getByTestId("dash-savings-line").textContent).toBe("+$75 on Dec 19");
-    expect(h.calls).toEqual([]);
-  });
-  it("no bank reading (short null): still the balance", () => {
-    setup(sv({ spendable: null, short: null }));
-    expect(screen.getByTestId("dash-savings-held").textContent).toBe("$450.00");
-    expect(screen.getByTestId("dash-savings-line").textContent).not.toContain("Short");
-  });
-  it("short: said in the bad tone", () => {
-    setup(sv({ short: "100.00", spendable: "-100.00" }));
-    expect(screen.getByText("Short $100").className).toContain("text-bad-ink");
-  });
-});
 
 describe("Use it", () => {
   it("lists charges and history only once open", async () => {

@@ -57,13 +57,6 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import {
   importCommandCenter,
   importForecast,
-  importReports,
-  importReportsDebt,
-  importReportsCashFlow,
-  importReportsSpending,
-  importReportsBudget,
-  importReportsBehavior,
-  importDebts,
   importAvalanche,
   importAmex,
   importReviewCategories,
@@ -72,12 +65,8 @@ import {
   importBudget,
   importAllowances,
   importSpendingPeriod,
-  importWishlist,
   importMappingRules,
   importSettings,
-  importAsk,
-  importSuggestions,
-  importNextAccounts,
   prefetchRoute,
   whenRouteChunkLoaded,
 } from "./lib/routePrefetch";
@@ -89,13 +78,6 @@ import {
 // a brief <Suspense> fallback shows while a route's chunk streams in.
 const CommandCenterPage = lazyWithPreload(importCommandCenter);
 const ForecastPage = lazyWithPreload(importForecast);
-const ReportsPage = lazyWithPreload(importReports);
-const ReportsDebtPage = lazyWithPreload(importReportsDebt);
-const ReportsCashFlowPage = lazyWithPreload(importReportsCashFlow);
-const ReportsSpendingPage = lazyWithPreload(importReportsSpending);
-const ReportsBudgetPage = lazyWithPreload(importReportsBudget);
-const ReportsBehaviorPage = lazyWithPreload(importReportsBehavior);
-const DebtsPage = lazyWithPreload(importDebts);
 const AvalanchePage = lazyWithPreload(importAvalanche);
 const ReviewCategoriesPage = lazyWithPreload(importReviewCategories);
 const AmexPage = lazyWithPreload(importAmex);
@@ -104,12 +86,8 @@ const BillsPage = lazyWithPreload(importBills);
 const BudgetPage = lazyWithPreload(importBudget);
 const AllowancesPage = lazyWithPreload(importAllowances);
 const SpendingPeriodPage = lazyWithPreload(importSpendingPeriod);
-const WishlistPage = lazyWithPreload(importWishlist);
 const MappingRulesPage = lazyWithPreload(importMappingRules);
 const SettingsPage = lazyWithPreload(importSettings);
-const AskPage = lazyWithPreload(importAsk);
-const SuggestionsPage = lazyWithPreload(importSuggestions);
-const NextAccountsPage = lazyWithPreload(importNextAccounts);
 const PlaidOAuthPage = lazyWithPreload(() => import("./pages/plaid-oauth"));
 const NotFound = lazyWithPreload(() => import("./pages/not-found"));
 
@@ -623,20 +601,12 @@ function ProtectedShell() {
             <Route path="/next/forecast">
               <Redirect to="/forecast" />
             </Route>
-            <Route path="/review/suggestions" component={SuggestionsPage} />
             <Route path="/review">
               <ForecastPage mode="review" />
             </Route>
             <Route path="/review/categories" component={ReviewCategoriesPage} />
-            <Route path="/reports" component={ReportsPage} />
-            <Route path="/reports/debt" component={ReportsDebtPage} />
-            <Route path="/reports/cashflow" component={ReportsCashFlowPage} />
-            <Route path="/reports/spending" component={ReportsSpendingPage} />
-            <Route path="/reports/budget" component={ReportsBudgetPage} />
-            <Route path="/reports/behavior" component={ReportsBehaviorPage} />
             <Route path="/transactions" component={RegisterPage} />
             <Route path="/amex" component={AmexPage} />
-            <Route path="/debts" component={DebtsPage} />
             <Route path="/debt" component={AvalanchePage} />
             <Route path="/avalanche" component={AvalanchePage} />
             <Route path="/bills" component={BillsPage} />
@@ -659,15 +629,11 @@ function ProtectedShell() {
             </Route>
             <Route path="/budget" component={BudgetPage} />
             <Route path="/allowances" component={AllowancesPage} />
-            <Route path="/wishlist" component={WishlistPage} />
             <Route path="/mapping-rules" component={MappingRulesPage} />
             <Route path="/settings" component={SettingsPage} />
-            <Route path="/ask" component={AskPage} />
             <Route path="/next/dashboard">
               <Redirect to="/home" />
             </Route>
-            <Route path="/next/accounts" component={NextAccountsPage} />
-            <Route path="/next/accounts/:plaidAccountId" component={NextAccountsPage} />
             <Route path="/plaid-oauth" component={PlaidOAuthPage} />
             <Route component={NotFound} />
           </Switch>

@@ -34,9 +34,8 @@ describe("recharts comes through @/lib/charts", () => {
     expect(direct.filter((f) => !ALLOWED.has(f))).toEqual([]);
   });
 
-  it("the three former direct importers now use the kit", () => {
+  it("the former direct importers now use the kit", () => {
     for (const f of [
-      "pages/reports/reportsShared.tsx",
       "components/account-page/balance-trend-chart.tsx",
       "pages/forecast/ProjectedBalanceChart.tsx",
     ]) {
