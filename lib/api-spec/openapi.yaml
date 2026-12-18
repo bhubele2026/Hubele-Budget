@@ -8790,6 +8790,23 @@ components:
                   amount: { type: string }
                   frequency: { type: string }
                   eventCount: { type: integer }
+                  basis:
+                    type: string
+                    enum: [days]
+                    description: |
+                      Present only on the household's weekly everyday item.
+                      "days": `amount` is the weekly amount x days in the month
+                      / 7, in whole cents. `eventCount` stays the real number
+                      of occurrences.
+                  daysInMonth: { type: integer }
+                  days:
+                    type: integer
+                    description: |
+                      Days this entry covers: the whole month, or the days
+                      before / after a split's effective date inside it.
+                  weeklyAmount:
+                    type: string
+                    description: The weekly amount this entry's figure was made from.
     BudgetGroup:
       type: object
       required: [groupName, plannedTotal, actualTotal, lines]

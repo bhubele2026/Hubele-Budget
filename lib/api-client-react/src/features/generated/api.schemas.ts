@@ -5597,6 +5597,20 @@ export const BudgetLineWithActualPlannedSourceKind = {
   manual: "manual",
 } as const;
 
+/**
+ * Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+
+ */
+export type BudgetLineWithActualPlannedSourceBillsItemBasis =
+  (typeof BudgetLineWithActualPlannedSourceBillsItemBasis)[keyof typeof BudgetLineWithActualPlannedSourceBillsItemBasis];
+
+export const BudgetLineWithActualPlannedSourceBillsItemBasis = {
+  days: "days",
+} as const;
+
 export type BudgetLineWithActualSourceBreakdownItem = {
   source: BudgetLineWithActualSourceBreakdownItemSource;
   count: number;
@@ -5609,6 +5623,19 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
   amount: string;
   frequency: string;
   eventCount: number;
+  /** Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+ */
+  basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
+  daysInMonth?: number;
+  /** Days this entry covers: the whole month, or the days
+before / after a split's effective date inside it.
+ */
+  days?: number;
+  /** The weekly amount this entry's figure was made from. */
+  weeklyAmount?: string;
 };
 
 /**
