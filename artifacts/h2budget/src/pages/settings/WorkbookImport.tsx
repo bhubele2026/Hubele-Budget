@@ -232,9 +232,9 @@ export function WorkbookImport() {
         {(stage.kind === "preview" || stage.kind === "importing") && (
           <section className="mx-5 mb-4 md:mx-6 rounded-control px-3 py-3 ring-1 ring-brand-line" data-testid="import-preview" aria-labelledby="import-question">
             {stage.kind === "preview" && stage.notice && (
-              <p className="mb-2 text-micro font-semibold text-bad-ink" data-testid="import-preview-notice">{stage.notice}</p>
+              <p className="mb-2 text-micro font-medium text-bad-ink" data-testid="import-preview-notice">{stage.notice}</p>
             )}
-            <h3 id="import-question" ref={questionRef} tabIndex={-1} className="text-body font-semibold text-foreground focus:outline-none" data-testid="import-question">
+            <h3 id="import-question" ref={questionRef} tabIndex={-1} className="text-body font-medium text-foreground focus:outline-none" data-testid="import-question">
               {confirmQuestion(stage.preview)}
             </h3>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
@@ -277,7 +277,7 @@ export function WorkbookImport() {
 
         {stage.kind === "invalid" && (
           <section className="mx-5 mb-4 md:mx-6 rounded-control bg-bad-bg px-3 py-3 ring-1 ring-bad/15" data-testid="import-errors">
-            <p className="text-body font-semibold text-bad-ink">{INVALID_TITLE}</p>
+            <p className="text-body font-medium text-bad-ink">{INVALID_TITLE}</p>
             <ul className="mt-1 list-disc pl-5 text-label text-neutral-700">
               {stage.problems.map((p, i) => (
                 <li key={i}>{p}</li>
@@ -338,7 +338,7 @@ export function WorkbookImport() {
           <section className="mt-2 rounded-control px-3 py-3 ring-1 ring-brand-line" data-testid="restore-preview" aria-labelledby="restore-question">
             {restore.check.status === "ready" ? (
               <>
-                <h4 id="restore-question" ref={restoreRef} tabIndex={-1} className="text-body font-semibold text-foreground focus:outline-none">
+                <h4 id="restore-question" ref={restoreRef} tabIndex={-1} className="text-body font-medium text-foreground focus:outline-none">
                   {RESTORE_QUESTION}
                 </h4>
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-label">
@@ -353,7 +353,7 @@ export function WorkbookImport() {
                 </dl>
               </>
             ) : (
-              <h4 id="restore-question" ref={restoreRef} tabIndex={-1} className="text-body font-semibold text-bad-ink focus:outline-none" data-testid="restore-blocked">
+              <h4 id="restore-question" ref={restoreRef} tabIndex={-1} className="text-body font-medium text-bad-ink focus:outline-none" data-testid="restore-blocked">
                 {restore.check.reason}
               </h4>
             )}

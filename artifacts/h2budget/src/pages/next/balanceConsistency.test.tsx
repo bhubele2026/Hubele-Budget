@@ -277,8 +277,8 @@ describe("⭐ (C3) the Forecast screen and the detail tell one forecast: same lo
     const low = screen.getByTestId("forecast-lowest");
     expect(low.textContent).toContain("-$40");
     expect(low.textContent).toContain("Oct 22");
-    // Rust only below zero.
-    expect(low.querySelector(".text-bad")).not.toBeNull();
+    // Orange (on the navy hero tile) only below zero.
+    expect(low.querySelector(".text-brand-orange")).not.toBeNull();
   });
 
   it("under the buffer at or above $0: quiet, never rust", async () => {

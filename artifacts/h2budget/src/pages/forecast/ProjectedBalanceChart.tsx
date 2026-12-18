@@ -677,13 +677,13 @@ export function ProjectedBalanceChart({
         >
           <defs>
             <linearGradient id="projectedBalanceGrad" x1="0" y1="0" x2="0" y2="1">
-              {/* (2026-11-12) A flat, faint tint under the line — no gradient wash. */}
-              <stop offset="0%" stopColor={CHART.navy} stopOpacity={0.06} />
-              <stop offset="100%" stopColor={CHART.navy} stopOpacity={0.06} />
+              {/* (Look pass) A soft fade under the line: a little more at the line, nothing at the floor. */}
+              <stop offset="0%" stopColor={CHART.navy} stopOpacity={0.14} />
+              <stop offset="100%" stopColor={CHART.navy} stopOpacity={0.01} />
             </linearGradient>
             <linearGradient id="projectedBalanceGradFuture" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={CHART.mid} stopOpacity={0.05} />
-              <stop offset="100%" stopColor={CHART.mid} stopOpacity={0.05} />
+              <stop offset="0%" stopColor={CHART.mid} stopOpacity={0.1} />
+              <stop offset="100%" stopColor={CHART.mid} stopOpacity={0.01} />
             </linearGradient>
           </defs>
           {quiet ? (
@@ -775,6 +775,11 @@ export function ProjectedBalanceChart({
               fill="url(#projectedBalanceGrad)"
               name="Balance"
             />
+          )}
+          {quiet && todayISO && series.length > 0 && series[0]!.rawDate < todayISO && (
+            // (Look pass) Look-back days are what already happened: that stretch of the line is drawn in the quiet steel
+            // ink, so the navy line from "Today" on reads as the projection.
+            <Area {...areaAnim} type="monotone" dataKey="past" stroke={CHART.steel} strokeWidth={CALM_STROKE.balance} fill="none" name="Actual" connectNulls data-testid="actual-line" />
           )}
           {expanded && todayISO && (
               <ReferenceLine x={todayISO} stroke={CHART.mist} strokeWidth={1.25} data-testid="ref-today">

@@ -110,15 +110,20 @@ describe("ProjectedBalanceChart — calm (readable forecast)", () => {
     expect(screen.getByTestId("ref-cash-buffer")).toBeTruthy();
   });
 
-  it("(Clean forecast line) ONE solid navy line over the soft navy fill — no dashes, no past / future split", () => {
+  it("(Clean forecast line) ONE solid navy line over the soft navy fill — no dashes; look-back days are overlaid in the steel ink", () => {
     render(<ProjectedBalanceChart {...props} calm todayISO="2026-11-12" />);
-    // One series for the whole window, look-back days included (today is the third day here).
-    expect(areas.map((a) => a.dataKey)).toEqual(["balance"]);
-    expect(last().stroke).toBe(CHART.navy);
-    expect(last().strokeWidth).toBe(1.75); // (2026-11-12) restrained line weight
-    expect(last().strokeDasharray).toBeUndefined();
-    expect(last().fill).toBe("url(#projectedBalanceGrad)");
-    expect(last().name).toBe("Balance");
+    // One series for the whole window, look-back days included (today is the third day here); the days before today
+    // (what actually happened) are overlaid in steel so the navy line from today on reads as the projection.
+    expect(areas.map((a) => a.dataKey)).toEqual(["balance", "past"]);
+    const main = areas.find((a) => a.dataKey === "balance")!;
+    expect(main.stroke).toBe(CHART.navy);
+    expect(main.strokeWidth).toBe(1.75); // (2026-11-12) restrained line weight
+    expect(main.strokeDasharray).toBeUndefined();
+    expect(main.fill).toBe("url(#projectedBalanceGrad)");
+    expect(main.name).toBe("Balance");
+    const past = areas.find((a) => a.dataKey === "past")!;
+    expect(past.stroke).toBe(CHART.steel);
+    expect(past.name).toBe("Actual");
     // The "Today" rule marks the split.
     expect(lines.find((l) => l["data-testid"] === "ref-today")!.x).toBe("2026-11-12");
   });

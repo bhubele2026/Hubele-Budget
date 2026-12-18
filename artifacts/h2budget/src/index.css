@@ -1727,3 +1727,13 @@ html[data-motion="lite"] .bar-rise { transition: none; }
   border-radius: var(--radius-control);
 }
 .hero-tile [data-testid="button-link-bank"]:hover { background: color-mix(in srgb, var(--color-hero-ink) 90%, transparent); }
+
+/* ═══ Look pass, Stage 6 + 7 (look/s67): appended block. Only NEW classes; nothing above is changed. ═══ */
+/* A day bar (Bills month strip) grows from the day line out, once, in a soft wave on the stagger dial. */
+@keyframes barRise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+/* Named `.day-rise` (not `.bar-rise`): Cards owns `.bar-rise` above as a HEIGHT transition; one class with both would
+   animate a bar twice. */
+.day-rise { transform-origin: bottom; animation: barRise var(--dur-travel) var(--ease-out) calc(var(--bar-i, 0) * var(--stagger) * 0.25) backwards; }
+.day-rise-down { transform-origin: top; }
+/* No kill needed: duration and delay both ride dials (--dur-travel, --stagger) that are 0 under reduced motion, and the
+   global reduce rule adds a 0.01ms cap besides. */

@@ -178,7 +178,7 @@ export function MoneyCard() {
             ))}
           </select>
         ) : (
-          <Link href="/debt" className="text-body font-semibold text-foreground" data-testid="link-extra-to-debt">
+          <Link href="/debt" className="text-body font-medium text-foreground" data-testid="link-extra-to-debt">
             {resolved.data ? `${cents(resolved.data.amount)} a month` : "—"}
           </Link>
         )}
@@ -189,7 +189,6 @@ export function MoneyCard() {
           Auto-categorize
         </label>
         <span className="flex items-center gap-2">
-          <Chip tone={s?.autoCategorize ? "good" : "plain"}>{s ? (s.autoCategorize ? "On" : "Off") : "—"}</Chip>
           <Switch
             id="set-auto"
             checked={s?.autoCategorize === true}

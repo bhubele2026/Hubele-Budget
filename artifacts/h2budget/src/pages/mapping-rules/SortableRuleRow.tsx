@@ -170,7 +170,7 @@ export function SortableRuleRow({
       </span>
       <span className="hidden text-secondary-ink sm:block">{matchWord(rule.matchType)}</span>
       <span className="order-1 col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 sm:order-none sm:col-span-1">
-        <span className="min-w-0 truncate font-semibold text-foreground">
+        <span className="min-w-0 truncate font-medium text-foreground">
           <span className="font-normal text-secondary-ink sm:hidden">{matchWord(rule.matchType)} </span>
           {rule.pattern}
         </span>
@@ -192,7 +192,7 @@ export function SortableRuleRow({
       <span className="order-3 flex items-center gap-3 sm:order-none">
         <button
           type="button"
-          className="press text-label font-semibold text-foreground"
+          className="press text-label font-medium text-foreground"
           onClick={() => onStartEdit(rule)}
           data-testid={`rule-edit-btn-${rule.id}`}
           title="Edit"
@@ -202,7 +202,7 @@ export function SortableRuleRow({
         </button>
         <button
           type="button"
-          className="press text-label font-semibold text-foreground"
+          className="press text-label font-medium text-foreground"
           onClick={() => onDelete(rule.id)}
           data-testid={`rule-delete-${rule.id}`}
           title="Delete — undo appears for a few seconds"
