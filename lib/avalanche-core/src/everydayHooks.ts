@@ -73,19 +73,6 @@ export function hookPeriodOf(cadence: HookCadence, occurrenceISO: string): { sta
   return { start: m.start, end: m.end };
 }
 
-export interface PayoffInputs {
-  /** The period's card charges, in cents (≥ 0). */
-  chargesCents: number;
-  /** The period's allowance cap, in cents (0 when none). */
-  capCents: number;
-  /** What the period has already spent from the allowance, in cents (any account). */
-  spentCents: number;
-  /** The period's last day. */
-  periodEnd: string;
-  /** The household's today. */
-  todayISO: string;
-}
-
 export interface Payoff {
   /** charges + remaining, in cents (≥ 0). The forecast books it as an outflow. */
   amountCents: number;
@@ -94,14 +81,6 @@ export interface Payoff {
   remainingCents: number;
   /** The period ended before today: nothing is left to spend in it. */
   closed: boolean;
-}
-
-/** ⭐ THE PAYOFF FOR ONE PERIOD. */
-export function payoffFor(i: PayoffInputs): Payoff {
-  const closed = i.periodEnd < i.todayISO;
-  const charges = Math.max(0, Math.round(i.chargesCents));
-  const remaining = closed ? 0 : Math.max(0, Math.round(i.capCents) - Math.round(i.spentCents));
-  return { amountCents: charges + remaining, chargesCents: charges, remainingCents: remaining, closed };
 }
 
 /** A checking row that may be a card payment, as the payoff rule reads it. */
@@ -548,11 +527,16 @@ export interface HookOccurrenceFacts {
   itemId: string;
   occurrenceDate: string;
   periodEnd: string;
-  /** The period's cap in cents, or null: no plan. */
-  capCents: number | null;
   /** The hook item's stored amount, cents (≥ 0). */
   storedCents: number;
-  /** What the open period has spent from its allowance (any account), cents; ignored otherwise. */
+  /**
+   * ⭐ (Stage 9) What the open period has "spent" against the stored amount,
+   * cents; ignored once the period is closed. No cap, plan or tag: the open
+   * period holds back `max(0, storedCents − spentCents)`. The caller passes the
+   * MONTHLY item's category spend (`categorySpentCents`, its own category) and,
+   * for the WEEKLY item, the in-full cards' own charges (`ownCents`): the weekly
+   * hook reads no category spend and no weekly split.
+   */
   spentCents: number;
   /** Its own period's in_full obligations (purchases − refunds), cents (≥ 0). */
   ownCents: number;
@@ -624,11 +608,7 @@ export function hookOccurrenceAmounts(facts: readonly HookOccurrenceFacts[], tod
     const own = Math.max(0, Math.round(f.ownCents));
     const paid = Math.min(own, Math.max(0, Math.round(f.paidCents)));
     const capped = Math.min(own - paid, Math.max(0, Math.round(f.cappedCents ?? 0)));
-    const allowanceLeft = closed || f.reserveClosed
-      ? 0
-      : f.capCents != null
-        ? Math.max(0, Math.round(f.capCents) - Math.round(f.spentCents))
-        : Math.max(0, Math.round(f.storedCents) - own);
+    const allowanceLeft = closed || f.reserveClosed ? 0 : Math.max(0, Math.round(f.storedCents) - Math.max(0, Math.round(f.spentCents)));
     out.set(f.key, {
       incurredCents: own - paid - capped,
       paidCents: paid,

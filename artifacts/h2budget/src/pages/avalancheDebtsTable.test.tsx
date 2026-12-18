@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("@/components/plan/DebtRangePanel", () => ({ DebtRangePanel: () => null }));
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import type { Debt } from "@workspace/api-client-react";
@@ -93,6 +92,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
 // One shared stub, so a page picking up another recharts primitive does not
 // break four test files at once. See src/test-recharts-stub.tsx.
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -100,12 +106,14 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",
@@ -157,79 +165,44 @@ beforeEach(() => {
   cleanup();
 });
 
-describe("Avalanche page — decluttered Debts-tab table layout (#858)", () => {
-  it("renders the PLAID/MANUAL source chip exactly once per row, in the Creditor cell — never in APR/Balance/Min", () => {
+const CELL = { n: 0, debt: 1, apr: 2, bar: 3, balance: 4, min: 5, due: 6, day: 7, gone: 8 } as const;
+
+describe("Debt page — the payoff-order table (Stage 6)", () => {
+  it("has the mockup's columns and no Plaid/Manual source chip or Actions column", () => {
     renderPage();
-
-    for (const { id, label } of [
-      { id: "mattress", label: "Manual" },
-      { id: "amex", label: "Manual" },
-      { id: "chase", label: "Plaid" },
-    ]) {
-      const row = getRow(id);
-      // Exactly one source chip in the whole row.
-      const chips = within(row).getAllByText(/^(Plaid|Manual)$/);
-      expect(chips).toHaveLength(1);
-      expect(chips[0]!.textContent).toBe(label);
-
-      const cells = row.querySelectorAll(":scope > td");
-      // Cell 0 = Creditor (chip lives here); 1 = APR, 2 = Balance, 3 = Min.
-      expect(cells[0]!.textContent).toContain(label);
-      expect(cells[1]!.textContent).not.toMatch(/Plaid|Manual/);
-      expect(cells[2]!.textContent).not.toMatch(/Plaid|Manual/);
-      expect(cells[3]!.textContent).not.toMatch(/Plaid|Manual/);
-    }
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim());
+    expect(headers).toEqual(
+      expect.arrayContaining(["#", "Debt", "APR", "Balance", "Minimum", "Due", "A day", "Gone"]),
+    );
+    expect(headers).not.toContain("Actions");
+    expect(screen.queryByText(/^(Plaid|Manual)$/)).toBeNull();
   });
 
-  it("renders the compact Due pill ('today'/'{n}d'/'overdue'), not the old 'Due in …' label", () => {
+  it("shows the due day as '{n} d', blank when the debt has none", () => {
     renderPage();
-
-    // Amex has dueDay === today ⇒ the compact "today" pill.
-    const amexRow = getRow("amex");
-    const dueCell = amexRow.querySelectorAll(":scope > td")[4]!;
-    expect(dueCell.textContent?.trim()).toBe("today");
-    // The compact format must match exactly one of the three shapes and
-    // must never be the verbose "Due in N days" copy.
-    expect(dueCell.textContent ?? "").toMatch(/^(today|overdue|\d+d)$/);
+    // Amex has dueDay === today ⇒ 0 days; Chase has no due day ⇒ blank, never 0.
+    expect(getRow("amex").querySelectorAll(":scope > td")[CELL.due]!.textContent?.trim()).toBe("0 d");
+    expect(getRow("chase").querySelectorAll(":scope > td")[CELL.due]!.textContent?.trim()).toBe("—");
     expect(screen.queryByText(/Due in/i)).toBeNull();
   });
 
-  it("has no standalone 'Type' column header", () => {
+  it("lists every debt in payoff order: the month each is gone, soonest first, one 'Now' on the target", () => {
     renderPage();
-
-    const headers = screen
-      .getAllByRole("columnheader")
-      .map((h) => h.textContent?.trim());
-    expect(headers).not.toContain("Type");
-    // Sanity: the streamlined header set is still present.
-    expect(headers).toEqual(
-      expect.arrayContaining([
-        "Creditor",
-        "APR",
-        "Balance",
-        "Min",
-        "Due",
-        "Actions",
-      ]),
-    );
+    const rows = screen.getAllByTestId(/^row-debt-/);
+    expect(rows).toHaveLength(3);
+    const gone = rows.map((r) => {
+      const t = r.querySelectorAll(":scope > td")[CELL.gone]!.textContent!.trim();
+      return new Date(`1 ${t}`).getTime();
+    });
+    expect(gone).toEqual([...gone].sort((x, y) => x - y));
+    // The extra goes to the highest APR the plan can actually clear (Amex; Mattress is underwater), and only that row is marked.
+    const nows = screen.getAllByTestId("chip-now");
+    expect(nows).toHaveLength(1);
+    expect(getRow("amex").contains(nows[0]!)).toBe(true);
   });
 
-  it("keeps the avalanche sort order (highest APR first) unchanged", () => {
+  it("keeps per-row APR / Balance / Minimum values unchanged (balance and minimum to the cent)", () => {
     renderPage();
-
-    const order = screen
-      .getAllByTestId(/^row-debt-/)
-      .map((r) => r.getAttribute("data-testid"));
-    expect(order).toEqual([
-      "row-debt-mattress",
-      "row-debt-amex",
-      "row-debt-chase",
-    ]);
-  });
-
-  it("keeps per-row APR / Balance / Min values unchanged", () => {
-    renderPage();
-
     const expectations: Record<string, { apr: string; balance: string; min: string }> = {
       mattress: { apr: "34.99%", balance: "$5,000.00", min: "$33.00" },
       amex: { apr: "28.49%", balance: "$1,000.00", min: "$50.00" },
@@ -237,19 +210,56 @@ describe("Avalanche page — decluttered Debts-tab table layout (#858)", () => {
     };
     for (const [id, v] of Object.entries(expectations)) {
       const cells = getRow(id).querySelectorAll(":scope > td");
-      expect(cells[1]!.textContent).toContain(v.apr);
-      expect(cells[2]!.textContent).toContain(v.balance);
-      expect(cells[3]!.textContent).toContain(v.min);
+      expect(cells[CELL.apr]!.textContent).toContain(v.apr);
+      expect(cells[CELL.balance]!.textContent).toContain(v.balance);
+      expect(cells[CELL.min]!.textContent).toContain(v.min);
     }
   });
 
-  it("keeps the footer totals unchanged (sum of balances and minimums)", () => {
-    renderPage();
+  it("a missing minimum or APR is blank, never $0.00 or 0.00%", () => {
+    SEEDED_DEBTS.push({
+      id: "blank",
+      name: "No Figures Card",
+      apr: "",
+      balance: "800",
+      originalBalance: "800",
+      minPayment: "",
+      payment: "",
+      status: "active",
+      sortOrder: 4,
+      balanceSource: "manual",
+      aprSource: "manual",
+      minPaymentSource: "manual",
+    } as Debt);
+    try {
+      renderPage();
+      const cells = getRow("blank").querySelectorAll(":scope > td");
+      expect(cells[CELL.apr]!.textContent?.trim()).toBe("—");
+      expect(cells[CELL.min]!.textContent?.trim()).toBe("—");
+    } finally {
+      SEEDED_DEBTS.pop();
+    }
+  });
 
-    const totalsRow = screen.getByText("Totals").closest("tr")!;
-    const text = totalsRow.textContent ?? "";
+  it("keeps the footer totals (the debt count, the sum of balances and of minimums)", () => {
+    renderPage();
+    const foot = document.querySelector("tfoot tr")!;
+    expect(foot.textContent).toContain("3 debts");
+    const text = foot.textContent ?? "";
     // 5000 + 1000 + 500 = 6500; 33 + 50 + 30 = 113.
     expect(text).toContain("$6,500.00");
     expect(text).toContain("$113.00");
+  });
+
+  it("opens a debt in place: its schedule and its actions, no new route", () => {
+    renderPage();
+    fireEvent.click(getRow("amex"));
+    const detail = screen.getByTestId("detail-debt-amex");
+    expect(within(detail).getByText("Pay")).toBeTruthy();
+    expect(within(detail).getByText("Edit")).toBeTruthy();
+    expect(within(detail).getByText("Archive")).toBeTruthy();
+    expect(within(detail).getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual(
+      expect.arrayContaining(["Month", "Start", "Interest", "Min", "Extra", "End"]),
+    );
   });
 });

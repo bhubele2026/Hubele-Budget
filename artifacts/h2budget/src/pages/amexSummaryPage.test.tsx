@@ -391,37 +391,12 @@ describe("Amex page — one summary (W4 → P1)", () => {
     render(tree());
     await ready();
     expect(screen.queryByTestId("amex-plan-line")).toBeNull();
-    // The household line is there in every case.
-    expect(screen.getByTestId("amex-household-line")).toBeTruthy();
   });
 
   it("All cards quotes no single plan line (it would read as every card's plan)", async () => {
     render(tree());
     await ready();
     expect(screen.queryByTestId("amex-plan-line")).toBeNull();
-    expect(screen.getByTestId("amex-household-line")).toBeTruthy();
-  });
-
-  it("household contribution: 'Adds $X to this week's household plan', linking to the week", async () => {
-    render(tree());
-    await ready();
-    const line = screen.getByTestId("amex-household-line");
-    // (hh-split) The unconfirmed part is the server's own figure, said exactly.
-    expect(line.textContent).toContain("Adds $560.00 to this week's household plan (includes $40.00 unconfirmed)");
-    expect(line.textContent).not.toContain("may include");
-    expect(line.textContent).not.toMatch(/card'?s? (budget|allowance)/i);
-    expect(within(screen.getByTestId("amex-household-line")).getByRole("link").getAttribute("href")).toBe("/spending/week");
-  });
-
-  it("(hh-split) nothing unconfirmed: the household line says nothing about it", async () => {
-    state.summary = summaryFixture({
-      householdContribution: { weeklyPlan: "560.00", weeklyKnown: "560.00", weeklyUnresolved: "0.00", monthlyPlan: "45.00", monthlyKnown: "45.00", monthlyUnresolved: "0.00", unfiled: "0.00", link: "/spending/week" },
-    });
-    render(tree());
-    await ready();
-    const line = screen.getByTestId("amex-household-line");
-    expect(line.textContent).toContain("Adds $560.00 to this week's household plan · ");
-    expect(line.textContent).not.toMatch(/unconfirmed/i);
   });
 
   it("a figure opens its rows: Payments filters the activity to payments; again clears it", async () => {
@@ -473,120 +448,16 @@ describe("Amex page — a card tab selects the card (W7)", () => {
   });
 });
 
-describe("Amex page — the To-review line (P1)", () => {
-  it("lists each group's count and amount, and nothing when nothing is to review", async () => {
-    window.history.replaceState(null, "", "/amex?card=ext-plat");
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-review-count").textContent).toBe("To review:1 unplanned · $40.00");
-    expect(screen.queryByTestId("amex-attn-unfiled")).toBeNull();
-    cleanup();
-    state.summary = summaryFixture({
-      needsAttention: {
-        unplanned: { amount: "0.00", count: 0, truncated: false, rows: [] },
-        unfiled: { amount: "0.00", count: 0, truncated: false, rows: [] },
-        uncategorized: { amount: "0.00", count: 0, truncated: false, rows: [] },
-        truncated: false,
-      },
-    });
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-attn-none").textContent).toBe("Nothing to review in this period.");
-  });
-});
-
-describe("(P1) the household link says what is true", () => {
-  it("this week over (the spine's known figure): 'Why are we over? →' to the week", async () => {
-    state.spine = position("-20.00", "over");
-    render(tree());
-    await ready();
-    const link = screen.getByTestId("amex-household-link");
-    expect(link.textContent).toBe("Why are we over? →");
-    expect(link.getAttribute("href")).toBe("/spending/week");
-    expect(link.getAttribute("data-state")).toBe("over");
-  });
-
-  it("this week on plan (or tight): 'View this week's spending →'", async () => {
-    state.spine = position("35.00", "yes");
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("View this week's spending →");
-    cleanup();
-    state.spine = position("5.00", "over"); // the cautious total is over, the known figure is not: tight
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("View this week's spending →");
-  });
-
-  it("no weekly plan: the owner is asked to set one, anyone else to review; never 'over'", async () => {
-    state.spine = position(null);
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("Set a weekly plan →");
-    expect(screen.getByTestId("amex-household-link").getAttribute("href")).toBe("/spending/week");
-    cleanup();
-    state.owner = false;
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("Review this week →");
-  });
-
-  it("the spine still loading, or failed: a plain view link, never 'Why are we over?'", async () => {
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("View this week's spending →");
-    cleanup();
-    state.spine = { data: undefined, state: "failed" };
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").textContent).toBe("View this week's spending →");
-  });
-
-  it("a month reads its own breakdown (the Spending page's request): over, not set on a past month", async () => {
-    window.history.replaceState(null, "", "/amex?mode=month&month=2026-09-01");
-    state.breakdown = { isCurrent: false, plan: { status: "set" }, remaining: "-12.00" };
-    render(tree());
-    await waitFor(() => expect(screen.getByTestId("amex-household-link").textContent).toBe("Why are we over? →"));
-    expect(screen.getByTestId("amex-household-link").getAttribute("href")).toBe("/spending/month?start=2026-09-01");
-    expect(state.breakdownParams[0]).toEqual({ period: "month", start: "2026-09-01", rowsPerGroup: 50 });
-    cleanup();
-    state.breakdown = { isCurrent: false, plan: { status: "not_set" }, remaining: null };
-    render(tree());
-    await waitFor(() => expect(screen.getByTestId("amex-household-link").textContent).toBe("View September spending →"));
-  });
-
-  it("a year views spending by month; no plan is read", async () => {
-    window.history.replaceState(null, "", "/amex?mode=year");
-    render(tree());
-    await waitFor(() => expect(screen.getByTestId("amex-household-link").textContent).toBe("View spending by month →"));
-    expect(state.breakdownParams).toHaveLength(0);
-  });
-
-  it("Month sends the link to the month the Summary shows", async () => {
-    window.history.replaceState(null, "", "/amex?mode=month");
-    render(tree());
-    await ready();
-    expect(screen.getByTestId("amex-household-link").getAttribute("href")).toMatch(/^\/spending\/month\?start=\d{4}-\d{2}-01$/);
-  });
-});
-
 describe("Amex page — the activity and the chart (W4)", () => {
-  it("bucket marks keep accessible names: in the row (Categorize), in the details (Review)", async () => {
+  it("a plain purchase row says nothing about buckets; its details have none", async () => {
     render(tree());
     await ready();
     const row = screen.getByTestId("row-amex-p1");
-    // Review (the default): the row says its spending in words; the marks wait in its details.
     expect(within(row).queryByRole("button", { name: "Weekly bucket" })).toBeNull();
-    expect(within(row).getByTestId("spending-p1").textContent).toBe("Spending: No bucket");
+    expect(within(row).queryByTestId("spending-p1")).toBeNull();
     fireEvent.click(within(row).getByTestId("button-row-details-p1"));
-    const details = screen.getByTestId("amex-row-details-p1");
-    for (const name of ["Weekly bucket", "Monthly bucket", "Unplanned bucket", "Reimbursable"]) {
-      expect(within(details).getByRole("button", { name })).toBeTruthy();
-    }
-    fireEvent.click(screen.getByTestId("amex-rowmode-toggle"));
-    for (const name of ["Weekly bucket", "Monthly bucket", "Unplanned bucket", "Reimbursable"]) {
-      expect(within(screen.getByTestId("row-amex-p1")).getAllByRole("button", { name }).length).toBeGreaterThan(0);
-    }
+    expect(within(screen.getByTestId("amex-row-details-p1")).queryByRole("button", { name: "Weekly bucket" })).toBeNull();
+    expect(screen.queryByTestId("amex-rowmode-toggle")).toBeNull();
   });
 
   it("the chart is 'Balance history · last 12 months', never 'forward'", async () => {
@@ -639,8 +510,6 @@ describe("Amex page — the top summary and the journey fixes (Q6b → P1)", () 
     expect(sum.textContent).not.toContain("Platinum");
     expect(within(sum).getByRole("heading", { level: 2 }).textContent).toMatch(/^This week · /);
     expect(screen.getByTestId("amex-fig-owed").textContent).toContain("as of Oct 14");
-    // (T4) One card: the link carries it (the plaid_accounts row id), so Spending shows that card's part.
-    expect(screen.getByTestId("amex-household-link").getAttribute("href")).toBe("/spending/week?account=row-plat");
     // One card: its balance history is a link away (the chart sits below the activity).
     expect(screen.getByTestId("amex-owed-history-link").textContent).toBe("Balance history");
   });

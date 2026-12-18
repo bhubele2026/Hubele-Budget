@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { patchRow, patchRows, patchSupersede, suggestionsAfter, tier2PairedAfter, type CorrectionOverlay } from "./correctionOverlay";
 
 const overlay: CorrectionOverlay = {
-  rows: new Map([["t1", { categoryId: "cat-x", isTransfer: true, weeklyAllowance: false, categoryLockedByUser: true }]]),
+  rows: new Map([["t1", { categoryId: "cat-x", isTransfer: true, categoryLockedByUser: true }]]),
   addMatched: [{ txnId: "t2", occurredOn: "2026-10-12", recurringItemId: "bill-1", occurrenceDate: "2026-10-20" }],
   removedResolutionIds: new Set(["r-old"]),
   resolvedPlanKeys: new Set(["bill-1|2026-10-20"]),
@@ -13,7 +13,8 @@ const overlay: CorrectionOverlay = {
 describe("correctionOverlay", () => {
   it("patches only the columns the reader selected, and only the fix's rows", () => {
     const row = { id: "t1", categoryId: "cat-a", isTransfer: false, weeklyAllowance: true, amount: "-5.00" };
-    expect(patchRow(row, overlay)).toEqual({ id: "t1", categoryId: "cat-x", isTransfer: true, weeklyAllowance: false, amount: "-5.00" });
+    // Stage 9: the retired Weekly flag is not a patchable column; the row's own value passes through.
+    expect(patchRow(row, overlay)).toEqual({ id: "t1", categoryId: "cat-x", isTransfer: true, weeklyAllowance: true, amount: "-5.00" });
     // `categoryLockedByUser` was not selected: not added.
     expect("categoryLockedByUser" in patchRow(row, overlay)).toBe(false);
     const other = { id: "t9", categoryId: "cat-a" };
@@ -26,7 +27,7 @@ describe("correctionOverlay", () => {
     const supersede = { replacedIds: new Set(["t1"]), replacedBy: new Map([["p1", { id: "t1", occurredOn: "2026-10-10", description: "X", filing }]]) };
     const out = patchSupersede(supersede, overlay);
     expect(out.replacedIds).toBe(supersede.replacedIds);
-    expect(out.replacedBy.get("p1")!.filing).toEqual({ ...filing, categoryId: "cat-x", isTransfer: true, weeklyAllowance: false });
+    expect(out.replacedBy.get("p1")!.filing).toEqual({ ...filing, categoryId: "cat-x", isTransfer: true });
     expect(supersede.replacedBy.get("p1")!.filing).toBe(filing);
     expect(patchSupersede(supersede, null)).toBe(supersede);
   });

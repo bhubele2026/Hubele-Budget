@@ -2,7 +2,7 @@
 // PENDING PAIRS FOR THEIR OWN DATES ONLY — AND NOTHING MOVES.
 //
 // `computeWeeklyPayoff` (run once per hook period on every forecast build),
-// `buildAmexSummary` and `buildBehaviorFacts` used `loadSupersededPendingIds`:
+// `buildAmexSummary` used `loadSupersededPendingIds`:
 // the pairing over the household's WHOLE history. They now read
 // `findSupersededPendingForRange` over the dates their rows come from. Proven
 // on a rich synthetic household with a year of pending → posted chains on
@@ -39,7 +39,6 @@ vi.mock("../lib/supersededPending", async (orig) => {
 import { db, transactionsTable } from "@workspace/db";
 import { computeWeeklyPayoff } from "../lib/amexAnchor";
 import { buildAmexSummary } from "../lib/amexSummary";
-import { buildBehaviorFacts } from "../lib/behaviorFacts";
 import { findSupersededPending, findSupersededPendingForRange } from "../lib/supersededPending";
 import { TRACKING_START } from "../lib/spendingFacts";
 import { RICH_NOW, RICH_TODAY, cleanupRichHouseholds, seedRichHousehold, type RichHousehold } from "./_fixtures/richHousehold";
@@ -151,23 +150,10 @@ describe("the windowed pending pairs, for the readers that switched to them", ()
     ];
     for (const [from, to] of periods) {
       for (const accountId of ["all", rich.accounts.platinum, rich.accounts.gold, rich.accounts.blue]) {
-        const q = { accountId, from, to, rowsPerGroup: 50 };
+        const q = { accountId, from, to };
         const { windowed, whole } = await both(() => buildAmexSummary(rich.householdId, OWNER, q));
         expect(windowed, `${accountId} ${from}..${to}`).toEqual(whole);
       }
-    }
-  });
-
-  it("⭐ buildBehaviorFacts: the default range, months, a range before tracking began, identical with the whole-history pairs", async () => {
-    for (const [from, to] of [
-      [undefined, undefined],
-      ["2026-09-01", "2026-09-30"],
-      ["2026-10-01", "2026-10-31"],
-      ["2026-03-01", "2026-06-15"],
-      ["2026-05-01", RICH_TODAY],
-    ] as Array<[string | undefined, string | undefined]>) {
-      const { windowed, whole } = await both(() => buildBehaviorFacts(rich.householdId, from, to));
-      expect(windowed, `${from}..${to}`).toEqual(whole);
     }
   });
 });

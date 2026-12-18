@@ -1,20 +1,19 @@
-// (PR-H) Pure unit tests for `classifyMovement`/`everydayPlan`
-// (`@workspace/avalanche-core`), colocated here the same way `cashRows.test.ts`
-// exercises `classifyCashRows` — no DB, but run inside the api-server suite so
-// they gate every push alongside the rest of the household-money foundation.
+// Pure unit tests for `classifyMovement` (`@workspace/avalanche-core`),
+// colocated here the same way `cashRows.test.ts` exercises `classifyCashRows`.
+// No DB. A charge has a category and nothing else: the only places a purchase
+// can land are a confirmed bill ("bill_matched") or "spending".
 
-import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   classifyMovement,
   classifyOutflow,
   classifyRefund,
-  everydayPlan,
   isBankRow,
-  isHouseholdWeekStart,
   isRealIncome,
   MOVEMENT_COVERAGES,
   PFC_CARD_PAYMENT,
+  spendNetCents,
+  spendRowOf,
   type MovementClassification,
   type MovementContext,
   type MovementCoverage,
@@ -22,6 +21,7 @@ import {
   type MovementTiming,
   type OutflowKind,
 } from "@workspace/avalanche-core";
+
 
 const CHECKING = "chase-ext";
 /** (S6) Another issuer's credit card (a Plaid credit account, not an Amex source). */
@@ -49,27 +49,21 @@ function row(overrides: Partial<MovementRow> = {}): MovementRow {
     description: "CORNER BISTRO",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: null,
     plaidAccountId: CHECKING,
-    unplannedAllowance: false,
-    monthlyAllowance: false,
-    weeklyAllowance: false,
     ...overrides,
   };
 }
 
 describe("classifyMovement — precedence", () => {
   it("core rule: isTransfer wins over everything, including a confirmed match", () => {
-    const r = row({ isTransfer: true, unplannedAllowance: true });
+    const r = row({ isTransfer: true });
     const c = classifyMovement(r, ctx({ matchedTxnIds: new Set(["t1"]) }));
     expect(c.coverage).toBe("transfer");
-    expect(c.conflict).toBeUndefined();
   });
 
-  it("core rule: a tagged debt payment wins over allowance flags", () => {
-    const r = row({ debtId: "debt-1", weeklyAllowance: true });
-    expect(classifyMovement(r, ctx()).coverage).toBe("debt_payment");
+  it("core rule: a tagged debt payment is a debt payment", () => {
+    expect(classifyMovement(row({ debtId: "debt-1" }), ctx()).coverage).toBe("debt_payment");
   });
 
   it("core rule: isExternalCardPayment wins over a confirmed match", () => {
@@ -83,89 +77,27 @@ describe("classifyMovement — precedence", () => {
     expect(classifyMovement(r, ctx()).coverage).toBe("transfer");
   });
 
-  it("core rule: an excluded category wins over allowance flags", () => {
+  it("core rule: an excluded category is excluded", () => {
     const catCtx = ctx({
       categoriesById: new Map([["c1", { name: "Ignore", debtId: null, kind: "expense" }]]),
     });
-    const r = row({ categoryId: "c1", monthlyAllowance: true });
-    expect(classifyMovement(r, catCtx).coverage).toBe("excluded");
+    expect(classifyMovement(row({ categoryId: "c1" }), catCtx).coverage).toBe("excluded");
   });
 
   it("core rule: an outflow filed to an income category is 'income', not spend", () => {
     const catCtx = ctx({
       categoriesById: new Map([["c1", { name: "Paycheck", debtId: null, kind: "income" }]]),
     });
-    const r = row({ categoryId: "c1", unplannedAllowance: true });
-    expect(classifyMovement(r, catCtx).coverage).toBe("income");
+    expect(classifyMovement(row({ categoryId: "c1" }), catCtx).coverage).toBe("income");
   });
 
-  it("a confirmed bill match wins over every allowance flag", () => {
-    const r = row({ weeklyAllowance: true });
-    const c = classifyMovement(r, ctx({ matchedTxnIds: new Set(["t1"]) }));
+  it("a confirmed bill match reads bill_matched", () => {
+    const c = classifyMovement(row(), ctx({ matchedTxnIds: new Set(["t1"]) }));
     expect(c.coverage).toBe("bill_matched");
   });
 
-  it("conflict: a weekly flag on a confirmed match is reported, not silently dropped", () => {
-    const r = row({ weeklyAllowance: true });
-    const c = classifyMovement(r, ctx({ matchedTxnIds: new Set(["t1"]) }));
-    expect(c.coverage).toBe("bill_matched");
-    expect(c.conflict).toBe("flag_ignored_matched");
-  });
-
-  it("conflict: a monthly flag on a confirmed match is reported the same way", () => {
-    const r = row({ monthlyAllowance: true });
-    const c = classifyMovement(r, ctx({ matchedTxnIds: new Set(["t1"]) }));
-    expect(c.coverage).toBe("bill_matched");
-    expect(c.conflict).toBe("flag_ignored_matched");
-  });
-
-  it("conflict: an unplanned flag on a confirmed match gets its own conflict name", () => {
-    const r = row({ unplannedAllowance: true });
-    const c = classifyMovement(r, ctx({ matchedTxnIds: new Set(["t1"]) }));
-    expect(c.coverage).toBe("bill_matched");
-    expect(c.conflict).toBe("unplanned_on_matched");
-  });
-
-  it("unplanned beats monthly and weekly when there is no confirmed match", () => {
-    const r = row({ unplannedAllowance: true, monthlyAllowance: true, weeklyAllowance: true });
-    expect(classifyMovement(r, ctx()).coverage).toBe("unplanned");
-  });
-
-  it("monthly beats weekly", () => {
-    const r = row({ monthlyAllowance: true, weeklyAllowance: true });
-    expect(classifyMovement(r, ctx()).coverage).toBe("allowance_monthly");
-  });
-
-  it("weekly, alone, is allowance_weekly", () => {
-    expect(classifyMovement(row({ weeklyAllowance: true }), ctx()).coverage).toBe(
-      "allowance_weekly",
-    );
-  });
-
-  it("reimbursable, with no match and no flags, is its own coverage", () => {
-    expect(classifyMovement(row({ reimbursable: true }), ctx()).coverage).toBe("reimbursable");
-  });
-
-  // ⭐ (PR-B2, the owner's rule of 2026-09-15) A reimbursable charge is its own row:
-  // it outranks every allowance flag, so it never counts against the week or month.
-  it.each([
-    ["weekly", { weeklyAllowance: true }],
-    ["monthly", { monthlyAllowance: true }],
-    ["unplanned", { unplannedAllowance: true }],
-    ["weekly + unplanned", { weeklyAllowance: true, unplannedAllowance: true }],
-  ] as const)("(PR-B2) reimbursable and flagged %s reads reimbursable, never its flag", (_name, flags) => {
-    expect(classifyMovement(row({ reimbursable: true, ...flags }), ctx()).coverage).toBe("reimbursable");
-  });
-
-  it("(PR-B2) a confirmed match still outranks reimbursable (step 2 runs first)", () => {
-    expect(classifyMovement(row({ id: "m", reimbursable: true, weeklyAllowance: true }), ctx({ matchedTxnIds: new Set(["m"]) }))).toMatchObject({
-      coverage: "bill_matched",
-      conflict: "flag_ignored_matched",
-    });
-  });
-
-  it("nothing matched, no flags: needs_classification", () => {
-    expect(classifyMovement(row(), ctx()).coverage).toBe("needs_classification");
+  it("nothing matched: spending", () => {
+    expect(classifyMovement(row(), ctx()).coverage).toBe("spending");
   });
 
   it("a real deposit in an income category is income", () => {
@@ -187,50 +119,11 @@ describe("classifyMovement — precedence", () => {
   });
 });
 
-describe("classifyMovement — targeted pins (review round 1, L4)", () => {
-  // Mutation M4: dropping `reimbursableIsSpend` lets `classifyOutflow`'s rule 7
-  // answer "reimbursable" BEFORE its card-payment rules, so a reimbursable card
-  // payment would fall through to steps 2-7 instead of stopping at step 1.
-  it("a reimbursable row that is a card payment is still a card payment (rules 8 and 9 run)", () => {
-    const byPattern = row({ reimbursable: true, description: "CRCARDPMT REF 42", weeklyAllowance: true });
-    expect(classifyMovement(byPattern, ctx()).coverage).toBe("card_payment");
-    const byPfc = row({ reimbursable: true, pfcDetailed: PFC_CARD_PAYMENT });
-    expect(classifyMovement(byPfc, ctx({ matchedTxnIds: new Set(["t1"]) })).coverage).toBe(
-      "card_payment",
-    );
-  });
-
-  it("a reimbursable bank-noise row is still folded into transfer", () => {
-    const r = row({ reimbursable: true, description: "PLANET FITNESS AUTOPAY" });
-    expect(classifyMovement(r, ctx()).coverage).toBe("transfer");
-  });
-
-  // Mutation M8: the unplanned conflict is checked first, so a matched row
-  // flagged BOTH unplanned and weekly/monthly reports the unplanned conflict.
-  it("a confirmed match on a row flagged unplanned AND weekly/monthly reports unplanned_on_matched", () => {
-    const matched = ctx({ matchedTxnIds: new Set(["t1"]) });
-    for (const extra of [{ weeklyAllowance: true }, { monthlyAllowance: true }]) {
-      const c = classifyMovement(row({ unplannedAllowance: true, ...extra }), matched);
-      expect(c).toMatchObject({ coverage: "bill_matched", conflict: "unplanned_on_matched" });
-    }
-  });
-});
-
-describe("classifyMovement — tier-2 pairs (injected; honoured only on a row with no flag)", () => {
+describe("classifyMovement — tier-2 pairs (injected)", () => {
   const tier2 = (ids: string[]) => ctx({ tier2PairedTxnIds: new Set(ids) });
 
-  it("a tier-2 pair on an unflagged row reads bill_matched, with no conflict", () => {
-    const c = classifyMovement(row(), tier2(["t1"]));
-    expect(c.coverage).toBe("bill_matched");
-    expect(c.conflict).toBeUndefined();
-  });
-
-  it("a tier-2 pair never overrides an allowance flag: the row keeps its flag", () => {
-    expect(classifyMovement(row({ unplannedAllowance: true }), tier2(["t1"])).coverage).toBe("unplanned");
-    expect(classifyMovement(row({ monthlyAllowance: true }), tier2(["t1"])).coverage).toBe("allowance_monthly");
-    const weekly = classifyMovement(row({ weeklyAllowance: true }), tier2(["t1"]));
-    expect(weekly.coverage).toBe("allowance_weekly");
-    expect(weekly.conflict).toBeUndefined();
+  it("a tier-2 pair reads bill_matched", () => {
+    expect(classifyMovement(row(), tier2(["t1"])).coverage).toBe("bill_matched");
   });
 
   it("a tier-2 pair cannot pre-empt the core rule", () => {
@@ -238,22 +131,10 @@ describe("classifyMovement — tier-2 pairs (injected; honoured only on a row wi
     expect(classifyMovement(row({ debtId: "debt-1" }), tier2(["t1"])).coverage).toBe("debt_payment");
   });
 
-  it("an unflagged reimbursable row on a tier-2 pair reads bill_matched (reimbursable is not an allowance flag)", () => {
-    expect(classifyMovement(row({ reimbursable: true }), tier2(["t1"])).coverage).toBe("bill_matched");
-  });
-
   it("omitted, empty, or naming another row: no effect", () => {
-    expect(classifyMovement(row(), ctx()).coverage).toBe("needs_classification");
-    expect(classifyMovement(row(), tier2([])).coverage).toBe("needs_classification");
-    expect(classifyMovement(row(), tier2(["t2"])).coverage).toBe("needs_classification");
-  });
-
-  it("a confirmed match still wins on a flagged row, and still reports the flag it beat", () => {
-    const both = ctx({ matchedTxnIds: new Set(["t1"]), tier2PairedTxnIds: new Set(["t1"]) });
-    expect(classifyMovement(row({ weeklyAllowance: true }), both)).toMatchObject({
-      coverage: "bill_matched",
-      conflict: "flag_ignored_matched",
-    });
+    expect(classifyMovement(row(), ctx()).coverage).toBe("spending");
+    expect(classifyMovement(row(), tier2([])).coverage).toBe("spending");
+    expect(classifyMovement(row(), tier2(["t2"])).coverage).toBe("spending");
   });
 });
 
@@ -300,12 +181,9 @@ describe("classifyMovement — timing", () => {
   });
 });
 
-// ── Property test (review N3): every row gets exactly one coverage and one
-// timing, and the answer is the one plan section A specifies — checked against
-// an independent model of the spec over seeded rows built so that EVERY
-// precedence path, conflict and tier-2 branch is actually reached. The hit
-// counts are asserted, so a generator that stops reaching a path fails.
-// Deterministic (seeded mulberry32), no external dependency.
+// ── Property test: every row gets exactly one coverage and one timing, and the
+// answer is the one the spec states — checked against an independent model over
+// seeded rows built so that every path is reached. Deterministic (mulberry32).
 function mulberry32(seed: number): () => number {
   let a = seed;
   return () => {
@@ -317,7 +195,7 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Plan section A, written out as its own model — not a copy of the implementation's control flow. */
+/** The classification written out as its own model — not a copy of the implementation's control flow. */
 function specClassification(r: MovementRow, c: MovementContext): MovementClassification {
   const onCardLedger = ["amex", "plaid:amex"].includes(r.source.toLowerCase());
   const timing: MovementTiming = isBankRow(r.source, r.plaidAccountId, c.checkingAccountExternalId)
@@ -326,15 +204,12 @@ function specClassification(r: MovementRow, c: MovementContext): MovementClassif
       ? { kind: "card", accountId: r.plaidAccountId ?? r.source, date: r.occurredOn }
       : { kind: "none" };
 
-  // 1. The core rule decides transfer / debt / card payment / income / excluded.
-  const core = classifyOutflow(r, c, { reimbursableIsSpend: true });
+  const core = classifyOutflow(r, c);
   if (core.kind === "not_outflow") {
     if (isRealIncome(r, c)) return { coverage: "income", timing };
-    // (B6) A refund nets the coverage steps 2-7 give a purchase with its flags.
-    // (S6) "On a card": an Amex source, or one of the household's credit accounts.
     const onCreditAccount = r.plaidAccountId != null && c.cardAccountIds.has(r.plaidAccountId);
-    if (classifyRefund(r, c, { reimbursableIsSpend: true, isCardAccount: onCreditAccount })) {
-      return { coverage: "refund", timing, nets: specPlace(r, c).coverage as MovementClassification["nets"] };
+    if (classifyRefund(r, c, { isCardAccount: onCreditAccount })) {
+      return { coverage: "refund", timing, nets: specPlace(r, c) as MovementClassification["nets"] };
     }
     return { coverage: "excluded", timing };
   }
@@ -348,32 +223,14 @@ function specClassification(r: MovementRow, c: MovementContext): MovementClassif
   };
   const decided = step1[core.kind];
   if (decided) return { coverage: decided, timing };
-  return { ...specPlace(r, c), timing };
+  return { coverage: specPlace(r, c), timing };
 }
 
-/** Steps 2-7 of plan section A: where a purchase (B6: or the refund of one) lands. */
-function specPlace(r: MovementRow, c: MovementContext): Omit<MovementClassification, "timing"> {
-  const flags = { unplanned: r.unplannedAllowance, monthly: r.monthlyAllowance, weekly: r.weeklyAllowance };
-  const anyFlag = flags.unplanned || flags.monthly || flags.weekly;
-  // 2. A confirmed match (conflicts reported), or a tier-2 pair with no flag.
-  if (c.matchedTxnIds.has(r.id)) {
-    const conflict = flags.unplanned
-      ? "unplanned_on_matched"
-      : anyFlag
-        ? "flag_ignored_matched"
-        : undefined;
-    return conflict ? { coverage: "bill_matched", conflict } : { coverage: "bill_matched" };
-  }
-  if (!anyFlag && (c.tier2PairedTxnIds ?? new Set()).has(r.id)) return { coverage: "bill_matched" };
-  // 3-7. (PR-B2, owner's rule 2026-09-15) A reimbursable charge is its own row: ahead of every flag.
-  const ladder: [boolean, MovementCoverage][] = [
-    [r.reimbursable, "reimbursable"],
-    [flags.unplanned, "unplanned"],
-    [flags.monthly, "allowance_monthly"],
-    [flags.weekly, "allowance_weekly"],
-  ];
-  for (const [on, coverage] of ladder) if (on) return { coverage };
-  return { coverage: "needs_classification" };
+/** Where a purchase (or the refund of one) lands. */
+function specPlace(r: MovementRow, c: MovementContext): MovementCoverage {
+  if (c.matchedTxnIds.has(r.id)) return "bill_matched";
+  if ((c.tier2PairedTxnIds ?? new Set()).has(r.id)) return "bill_matched";
+  return "spending";
 }
 
 describe("classifyMovement — property: exactly one coverage, the spec's precedence, every path hit", () => {
@@ -430,7 +287,8 @@ describe("classifyMovement — property: exactly one coverage, the spec's preced
     },
   ];
 
-  it(`${N} seeded rows: each equals the spec model, and every precedence path is reached at least ${MIN_HITS} times`, () => {
+
+  it(`${N} seeded rows: each equals the spec model, and every path is reached at least ${MIN_HITS} times`, () => {
     const rnd = mulberry32(20260915);
     const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)]!;
     const bool = (p: number) => rnd() < p;
@@ -450,12 +308,8 @@ describe("classifyMovement — property: exactly one coverage, the spec's preced
         description: pick(MERCHANTS),
         debtId: null,
         isExternalCardPayment: false,
-        reimbursable: bool(0.3),
         pfcDetailed: null,
         plaidAccountId: account.plaidAccountId,
-        unplannedAllowance: bool(0.35),
-        monthlyAllowance: bool(0.35),
-        weeklyAllowance: bool(0.35),
       };
       if (bool(0.4)) pick(TRIGGERS)(r);
       const matched = bool(0.25);
@@ -473,31 +327,21 @@ describe("classifyMovement — property: exactly one coverage, the spec's preced
       expect(MOVEMENT_COVERAGES).toContain(got.coverage);
       expect(got, `row ${i}`).toEqual(specClassification(r, c));
 
-      // Tally which branch of the spec this row took.
-      const core = classifyOutflow(r, c, { reimbursableIsSpend: true });
-      const anyFlag = r.unplannedAllowance || r.monthlyAllowance || r.weeklyAllowance;
+      const core = classifyOutflow(r, c);
       hit(`timing:${got.timing.kind}`);
       if (got.timing.kind === "checking" && c.checkingAccountExternalId === null) hit("timing:checking-with-no-account");
       if (core.kind === "not_outflow") {
         hit(`step1:inflow->${got.coverage}`);
-        if (got.coverage === "refund") hit(`step1:refund-nets:${got.nets}`);
-        if (r.plaidAccountId === CHASE_CARD) hit(`step1:chase-card-credit->${got.coverage}${c.cardAccountIds.has(CHASE_CARD) ? "" : ":unlisted"}`);
-      }
-      else if (core.kind !== "spend") {
+        if (got.coverage === "refund") hit(`refund-nets:${got.nets}`);
+        if (r.plaidAccountId === CHASE_CARD) hit(`chase-card-credit->${got.coverage}${c.cardAccountIds.has(CHASE_CARD) ? "" : ":unlisted"}`);
+      } else if (core.kind !== "spend") {
         hit(`step1:${core.kind}`);
-        if (r.reimbursable && core.kind === "card_payment") hit("step1:card_payment-over-reimbursable");
       } else if (matched) {
-        hit(got.conflict ? `step2:confirmed+${got.conflict}` : "step2:confirmed");
-        if (r.unplannedAllowance && (r.weeklyAllowance || r.monthlyAllowance)) hit("step2:confirmed+unplanned+other-flag");
-        if (tier2) hit("step2:confirmed-and-tier2");
-      } else if (tier2 && !anyFlag) {
-        hit("step2:tier2");
+        hit("confirmed");
+      } else if (tier2) {
+        hit("tier2");
       } else {
-        if (tier2) hit("tier2-ignored:flagged");
-        hit(`step3-7:${got.coverage}`);
-        if (r.reimbursable && anyFlag) hit("step3:reimbursable-over-flag");
-        if (r.unplannedAllowance && (r.monthlyAllowance || r.weeklyAllowance)) hit("step3:unplanned-over-other-flag");
-        if (!r.unplannedAllowance && r.monthlyAllowance && r.weeklyAllowance) hit("step4:monthly-over-weekly");
+        hit("spending");
       }
     }
 
@@ -510,132 +354,42 @@ describe("classifyMovement — property: exactly one coverage, the spec's preced
       "step1:bank_noise",
       "step1:debt_payment",
       "step1:card_payment",
-      "step1:card_payment-over-reimbursable",
       "step1:excluded_category",
       "step1:income",
       "step1:inflow->income",
       "step1:inflow->excluded",
-      // (B6) A credit on the card is a refund.
       "step1:inflow->refund",
-      // (S6) …on any issuer's credit account the context lists; not on one it does not.
-      "step1:chase-card-credit->refund",
-      "step2:confirmed",
-      "step2:confirmed+flag_ignored_matched",
-      "step2:confirmed+unplanned_on_matched",
-      "step2:confirmed+unplanned+other-flag",
-      "step2:confirmed-and-tier2",
-      "step2:tier2",
-      "tier2-ignored:flagged",
-      "step3-7:unplanned",
-      "step3:unplanned-over-other-flag",
-      "step3-7:allowance_monthly",
-      "step4:monthly-over-weekly",
-      "step3-7:allowance_weekly",
-      "step3:reimbursable-over-flag",
-      "step3-7:reimbursable",
-      "step3-7:needs_classification",
+      "chase-card-credit->refund",
+      "confirmed",
+      "tier2",
+      "spending",
     ];
-    // For the review note: PRH_PRINT_HITS=<file> writes the tally there.
-    if (process.env.PRH_PRINT_HITS) {
-      writeFileSync(process.env.PRH_PRINT_HITS, JSON.stringify(Object.fromEntries([...hits].sort()), null, 2));
-    }
     for (const key of required) {
       expect(hits.get(key) ?? 0, key).toBeGreaterThanOrEqual(MIN_HITS);
     }
-    // (B6) …and a refund nets each coverage a purchase can have. Refunds are one
-    // trigger of fourteen, so each rung is reached fewer times (17–69 on this seed).
-    for (const nets of ["bill_matched", "unplanned", "allowance_monthly", "allowance_weekly", "reimbursable", "needs_classification"]) {
-      expect(hits.get(`step1:refund-nets:${nets}`) ?? 0, `refund nets ${nets}`).toBeGreaterThanOrEqual(10);
+    for (const nets of ["bill_matched", "spending"]) {
+      expect(hits.get(`refund-nets:${nets}`) ?? 0, `refund nets ${nets}`).toBeGreaterThanOrEqual(10);
     }
-    // (S6) The same credit on an account the context does not list as a card nets nothing.
-    expect(hits.get("step1:chase-card-credit->excluded:unlisted") ?? 0).toBeGreaterThanOrEqual(10);
-    expect(hits.get("step1:chase-card-credit->refund:unlisted") ?? 0).toBe(0);
+    expect(hits.get("chase-card-credit->excluded:unlisted") ?? 0).toBeGreaterThanOrEqual(10);
+    expect(hits.get("chase-card-credit->refund:unlisted") ?? 0).toBe(0);
   });
 });
 
-describe("everydayPlan", () => {
-  const settings = { weeklyAllowanceAmount: "150.00", monthlyAllowanceAmount: "400.00" };
-
-  it("uses the standing weekly amount when no override exists for the week", () => {
-    expect(everydayPlan("2026-09-06", settings, {})).toEqual({
-      weeklyCents: 15000,
-      monthlyCents: 40000,
-    });
+describe("spendNetCents", () => {
+  it("counts only spending, nets refunds per account, and floors each account at zero", () => {
+    const rows = [
+      { coverage: "spending", spend: 40, account: "a" },
+      { coverage: "spending", spend: -10, account: "a" },
+      { coverage: "spending", spend: -25, account: "b" },
+      { coverage: "bill_matched", spend: 99, account: "a" },
+    ];
+    expect(spendNetCents(rows)).toBe(3000);
   });
 
-  it("uses that week's override when one is set", () => {
-    const overrides = { "2026-09-06": "200.00" };
-    expect(everydayPlan("2026-09-06", settings, overrides).weeklyCents).toBe(20000);
-  });
-
-  it("a different week's override does not leak into this week", () => {
-    const overrides = { "2026-09-13": "999.00" };
-    expect(everydayPlan("2026-09-06", settings, overrides).weeklyCents).toBe(15000);
-  });
-
-  it("monthly has no per-period override: always the standing amount", () => {
-    const overrides = { "2026-09-06": "999.00" };
-    expect(everydayPlan("2026-09-06", settings, overrides).monthlyCents).toBe(40000);
-  });
-
-  it("treats a missing/undefined overrides map as no override", () => {
-    expect(everydayPlan("2026-09-06", settings).weeklyCents).toBe(15000);
-    expect(everydayPlan("2026-09-06", settings, null).weeklyCents).toBe(15000);
-  });
-
-  it("a numeric override works the same as a string one", () => {
-    expect(everydayPlan("2026-09-06", settings, { "2026-09-06": 175 }).weeklyCents).toBe(17500);
-  });
-
-  it("an unparsable standing amount is treated as zero, never NaN", () => {
-    const bad = { weeklyAllowanceAmount: "not-a-number", monthlyAllowanceAmount: null };
-    expect(everydayPlan("2026-09-06", bad)).toEqual({ weeklyCents: 0, monthlyCents: 0 });
-  });
-
-  // (review L3) The PUT schema accepts any string. `parseFloat("12abc")` is 12;
-  // the Allowances page reads `Number("12abc")` (NaN) as no override.
-  it("an override that is not a finite number falls back to the standing amount", () => {
-    for (const bad of ["12abc", "abc", "Infinity", "NaN", "1,200"]) {
-      expect(everydayPlan("2026-09-06", settings, { "2026-09-06": bad }).weeklyCents, bad).toBe(15000);
-    }
-  });
-
-  it("an override parses like Number(): padding and exponent forms read as the web reads them", () => {
-    expect(everydayPlan("2026-09-06", settings, { "2026-09-06": " 175.50 " }).weeklyCents).toBe(17550);
-    expect(everydayPlan("2026-09-06", settings, { "2026-09-06": "1e2" }).weeklyCents).toBe(10000);
-    expect(everydayPlan("2026-09-06", settings, { "2026-09-06": "0" }).weeklyCents).toBe(0);
-  });
-
-  it("a key that is not a week start on the household clock is ignored", () => {
-    // Monday 2026-09-07; an impossible date; a non-ISO spelling.
-    expect(everydayPlan("2026-09-07", settings, { "2026-09-07": "999.00" }).weeklyCents).toBe(15000);
-    expect(everydayPlan("2026-02-29", settings, { "2026-02-29": "999.00" }).weeklyCents).toBe(15000);
-    expect(everydayPlan("2026-9-6", settings, { "2026-9-6": "999.00" }).weeklyCents).toBe(15000);
-  });
-
-  it("isHouseholdWeekStart: a real Sunday only", () => {
-    expect(isHouseholdWeekStart("2026-09-06")).toBe(true);
-    expect(isHouseholdWeekStart("2026-01-04")).toBe(true);
-    expect(isHouseholdWeekStart("2026-11-01")).toBe(true); // the DST-change Sunday
-    expect(isHouseholdWeekStart("2026-09-07")).toBe(false);
-    expect(isHouseholdWeekStart("2026-09-12")).toBe(false);
-    expect(isHouseholdWeekStart("2026-02-30")).toBe(false);
-    expect(isHouseholdWeekStart("2026-9-6")).toBe(false);
-    expect(isHouseholdWeekStart("")).toBe(false);
-  });
-
-  it("agrees with the Allowances page's own formula, value by value", () => {
-    // allowances.tsx: the `weeklyOverrides` memo keeps an entry only when
-    // Number(v) is finite; the `planned` memo uses it, else
-    // Number(settings.weeklyAllowanceAmount) || 0.
-    const webWeeklyDollars = (raw: string | number, standing: string) => {
-      const n = Number(raw);
-      const override = Number.isFinite(n) ? n : undefined;
-      return override != null ? override : Number(standing) || 0;
-    };
-    for (const raw of ["200.00", "12abc", "", " 99.5", "1e3", "-5", "0", 175, "NaN", "Infinity", "7.005"]) {
-      const server = everydayPlan("2026-09-06", settings, { "2026-09-06": raw }).weeklyCents;
-      expect(server, String(raw)).toBe(Math.round(webWeeklyDollars(raw, settings.weeklyAllowanceAmount) * 100));
-    }
+  it("spendRowOf turns a refund into a negative on the coverage it nets", () => {
+    const r = row({ source: "plaid:amex", plaidAccountId: "amex-ext", amount: "15.00" });
+    const m = classifyMovement(r, ctx());
+    expect(m.coverage).toBe("refund");
+    expect(spendRowOf(r, m)).toMatchObject({ coverage: "spending", spend: -15 });
   });
 });

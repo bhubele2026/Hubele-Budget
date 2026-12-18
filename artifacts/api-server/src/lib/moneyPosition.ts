@@ -16,8 +16,8 @@
 //                  `loadMoneyContext` (PR-H's loader — this is its first
 //                  production caller) with the ledger's tier-2 off-curve pairs
 //                  as `tier2PairedTxnIds`, classified by `classifyMovement` and
-//                  sized by `allowanceRowOf` (B6: a refund nets its account).
-//                  (S3) Through `loadAllowanceWindow`, and the classified rows
+//                  sized by `spendRowOf` (B6: a refund nets its account).
+//                  (S3) Through `loadMovementWindow`, and the classified rows
 //                  are kept on the read (`weekMovement`) for the period
 //                  breakdown to group.
 //   the cap        `allowance_plans` through `everydayPlanFromRows`, with the
@@ -44,14 +44,12 @@
 // ⚠️ READ-ONLY. No write, no Plaid call: it sits on the spine's path.
 
 import { and, eq, inArray } from "drizzle-orm";
-import { db, planAdjustmentsTable, recurringItemsTable, type AllowancePlan } from "@workspace/db";
+import { db, recurringItemsTable } from "@workspace/db";
 import {
   addDaysISO,
-  allowanceRowOf,
+  spendRowOf,
   computePosition,
-  everydayPlanFromRows,
   weekBounds,
-  weeklyCapCents,
   type MoneyPosition,
   type PositionEvent,
   type PositionInputs,
@@ -59,12 +57,11 @@ import {
 import { computeCashSignalDetailed, type DetailedCashSignal } from "./cashSignal";
 import { computeBankFreshness, type BankFreshness } from "./bankFreshness";
 import {
-  loadAllowanceWindow,
+  loadMovementWindow,
   type ClassifiedMovement,
   type MoneyContext,
   type MoneyContextSupersede,
 } from "./moneyContext";
-import { loadAllowancePlans, planRowsOf } from "./allowancePlans";
 import { TRACKING_START } from "./spendingFacts";
 import { suggestionsAfter, tier2PairedAfter, type CorrectionOverlay } from "./correctionOverlay";
 import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEvidence";
@@ -139,7 +136,7 @@ export interface MoneyPositionRead {
   /**
    * ⭐ (S3) The week's rows exactly as `computePosition` counted them — each row
    * and how `classifyMovement` placed it (with its rule). `inputs.weekRows` is
-   * `allowanceRowOf` over these very entries, so the period breakdown that
+   * `spendRowOf` over these very entries, so the period breakdown that
    * groups them (`GET /money/period-breakdown`) adds up to `spentWeekDiscretionary`
    * by construction, never through a second read.
    */
@@ -147,38 +144,12 @@ export interface MoneyPositionRead {
   /** (S3) The money context the week was classified with (category names, the week's overrides). */
   money: MoneyContext;
   /** (S3) The household's allowance plan rows this read capped the week with. */
-  allowancePlans: AllowancePlan[];
   /**
    * (Q1) The bills this ledger only SUGGESTS for rows (`billSuggestionsOf`, a
    * dry run's overlay applied): the evidence rule read them for the week's
    * `knownWeek`, and the current week's breakdown reads the same map.
    */
   billSuggestions: ReadonlyMap<string, BillSuggestionRef>;
-}
-
-/**
- * (V5) The household's carry-over rows for the given weeks (read-only).
- * Only kind `carry_over` exists; the CHECKs keep every amount negative.
- */
-export async function readWeekAdjustments(
-  householdId: string,
-  weekStarts: readonly string[],
-): Promise<Map<string, WeekAdjustmentRead>> {
-  const rows = await db
-    .select({
-      weekStart: planAdjustmentsTable.weekStart,
-      amountCents: planAdjustmentsTable.amountCents,
-      reason: planAdjustmentsTable.reason,
-    })
-    .from(planAdjustmentsTable)
-    .where(
-      and(
-        eq(planAdjustmentsTable.householdId, householdId),
-        eq(planAdjustmentsTable.kind, "carry_over"),
-        inArray(planAdjustmentsTable.weekStart, [...weekStarts]),
-      ),
-    );
-  return new Map(rows.map((r) => [r.weekStart, r]));
 }
 
 /**
@@ -197,7 +168,7 @@ export async function loadPositionInputs(
     opts.cash ?? computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS }),
   );
   const freshnessRead = Promise.resolve(opts.freshness ?? computeBankFreshness(householdId, ownerUserId));
-  const [{ signal, ledger }, freshness, incomeRows, planRows, adjustments] = await Promise.all([
+  const [{ signal, ledger }, freshness, incomeRows] = await Promise.all([
     cashRead,
     freshnessRead,
     db
@@ -210,12 +181,6 @@ export async function loadPositionInputs(
       })
       .from(recurringItemsTable)
       .where(eq(recurringItemsTable.householdId, householdId)),
-    loadAllowancePlans(householdId),
-    // (V5) This week and next, on the ledger's today (read below with the curve).
-    cashRead.then(({ ledger: l }) => {
-      const start = weekBounds(l.todayISO).start;
-      return readWeekAdjustments(householdId, [start, addDaysISO(start, 7)]);
-    }),
   ]);
 
   // The household week on the ledger's own today, clamped to the tracking
@@ -223,10 +188,10 @@ export async function loadPositionInputs(
   const todayISO = ledger.todayISO;
   const week = weekBounds(todayISO);
   const from = week.start < TRACKING_START ? TRACKING_START : week.start;
-  // (S3) `loadAllowanceWindow` is `loadMoneyContext` + `loadMovementRows` +
+  // (S3) `loadMovementWindow` is `loadMoneyContext` + `loadMovementRows` +
   // `classifyMovement`, the same three calls as before, now shared with the
   // Monthly Spend hook and the period breakdown.
-  const { money, movement: weekMovement } = await loadAllowanceWindow(
+  const { money, movement: weekMovement } = await loadMovementWindow(
     householdId,
     { start: from, end: week.end },
     {
@@ -236,7 +201,7 @@ export async function loadPositionInputs(
       ...(opts.overlay ? { overlay: opts.overlay } : {}),
     },
   );
-  // (B6) `allowanceRowOf`: a refund carries the coverage it nets and a negative
+  // (B6) `spendRowOf`: a refund carries the coverage it nets and a negative
   // amount, and its account, so `computePosition` nets it there.
   // (Q1) Each row with the F2 evidence rule's class (the breakdown's own
   // inputs: this money context, this ledger's suggestions), so the position
@@ -244,22 +209,13 @@ export async function loadPositionInputs(
   const billSuggestions = suggestionsAfter(billSuggestionsOf(ledger, money.supersede), opts.overlay);
   const evidenceCtx = evidenceContextOf(money, billSuggestions);
   const weekRows = weekMovement.map(({ row, m }) => ({
-    ...allowanceRowOf(row, m),
+    ...spendRowOf(row, m),
     evidenceClass: rowEvidenceOf(row, m, evidenceCtx)?.class ?? null,
   }));
 
-  const plan = everydayPlanFromRows(week.start, planRowsOf(planRows), money.settings.weeklyAllowanceOverrides);
-  // (Lead's ruling on PR-B1 Q2) A $0 week — no plan, a $0 plan, or a $0
-  // override — means no cap was set: null, never a $0 cap (`weeklyCapCents`).
-  const capCents = weeklyCapCents(plan);
-  const weekCap = capCents == null ? null : capCents / 100;
-  // (V5) The household's own carry-over: this week's lowers the week; next
-  // week's is said, not counted.
+  // ⭐ (Stage 12) The weekly plan is retired: no cap is read and no carry-over is applied.
+  const weekCap = null;
   const nextStart = addDaysISO(week.start, 7);
-  const thisAdj = adjustments.get(week.start) ?? null;
-  const nextAdj = adjustments.get(nextStart) ?? null;
-  const nextPlan = everydayPlanFromRows(nextStart, planRowsOf(planRows), money.settings.weeklyAllowanceOverrides);
-  const nextCapCents = weeklyCapCents(nextPlan);
 
   const inputs: PositionInputs = {
     todayISO,
@@ -279,17 +235,16 @@ export async function loadPositionInputs(
       asOfBank: signal.snapshotAt,
     },
     status: signal.status,
-    weekAdjustmentCents: thisAdj ? thisAdj.amountCents : null,
-    weekAdjustmentReason: thisAdj ? thisAdj.reason : null,
-    nextWeekAdjustmentCents: nextAdj ? nextAdj.amountCents : null,
+    weekAdjustmentCents: null,
+    weekAdjustmentReason: null,
+    nextWeekAdjustmentCents: null,
   };
   return {
     inputs,
     cash: { signal, ledger },
-    nextWeek: { start: nextStart, capCents: nextCapCents, adjustment: nextAdj },
+    nextWeek: { start: nextStart, capCents: null, adjustment: null },
     weekMovement,
     money,
-    allowancePlans: planRows,
     billSuggestions,
   };
 }

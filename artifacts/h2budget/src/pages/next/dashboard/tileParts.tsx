@@ -5,7 +5,6 @@ import { warmHandlers, warmRoute } from "@/lib/warmRoutes";
 import { cn } from "@/lib/utils";
 import { figLabel } from "@/ui";
 import { glowAt, RollIf } from "@/lib/motion";
-import { money } from "./shared";
 
 /** The tile shell and its small parts, shared by Tiles.tsx and the lazy week tile. */
 
@@ -121,31 +120,6 @@ export const FOUR_BOX_BAR = "min-h-[7.75rem] lg:min-h-[7.5rem]";
 /** On a phone the four boxes are two by two and a title may take two lines: the number and its line sit at the bottom, level across the row. */
 export const FOUR_BODY = "max-lg:justify-end";
 
-/**
- * (Home says less, 2026-11-11) ONE quantity against ONE ceiling as a thin bar: the landing's own small copy of
- * `CssFillMeter` (`lib/cssBars.tsx`), same look and same two motion classes, written with colour tokens only so
- * the open path does not carry the chart tokens. Navy under the plan; past it, the one deep orange, the track
- * rescales to the actual and a hairline marks where the plan ran out. `aria-hidden`: the box says the state in
- * words beside it. No entrance sweep (2026-11-12); `.bar-sweep` tweens a later change of width (off under reduced
- * motion, `index.css`).
- */
-export function FillBar({ value, ceiling }: { value: number; ceiling: number }) {
-  const v = Math.max(0, Number(value) || 0);
-  const plan = Number(ceiling) || 0;
-  const ratio = plan > 0 ? v / plan : 0;
-  const over = ratio > 1;
-  const fillPct = plan <= 0 ? 0 : over ? 100 : Math.min(100, ratio * 100);
-  return (
-    <div aria-hidden="true" data-over={over ? "true" : undefined} className="relative h-1.5 w-full overflow-hidden rounded-full bg-brand-line">
-      <span
-        className={cn("bar-sweep absolute inset-y-0 left-0 rounded-full", over ? "bg-brand-orange-deep" : "bg-brand-fill")}
-        style={{ width: `${fillPct}%` }}
-      />
-      {over ? <span className="absolute inset-y-0 w-px bg-white/75" style={{ left: `${(1 / ratio) * 100}%` }} /> : null}
-    </div>
-  );
-}
-
 export const Skel = () => <span className="skeleton block h-7 w-28 rounded" aria-busy="true" />;
 
 export function Why({ children }: { children: ReactNode }) {
@@ -158,9 +132,3 @@ export function Why({ children }: { children: ReactNode }) {
     </details>
   );
 }
-
-/** left/over as one phrase: the server's remaining figure, said by sign. */
-export function leftOver(remaining: number): { text: string; over: boolean } {
-  return remaining < 0 ? { text: `Over ${money(-remaining)}`, over: true } : { text: `${money(remaining)} left`, over: false };
-}
-

@@ -293,7 +293,7 @@ describe("runCategorizationBatch", () => {
     expect((await row(tooLate)).refundOfTxnId).toBeNull();
   });
 
-  it("inherited: the stored filing equals the read-time effectiveFiling (write ≡ read)", async () => {
+  it("inherited: the stored filing equals the read-time effectiveFiling on category + debt + transfer (write ≡ read); Stage 9: no tag travels", async () => {
     await rule("CAFE LUMA", cats.Dining!);
     const t0 = new Date(Date.now() - 3_600_000);
     // Pair 1: pending filed BY HAND (Coffee, weekly); posted got the rule's Dining at insert.
@@ -313,7 +313,7 @@ describe("runCategorizationBatch", () => {
       return new Map(
         rows.map((r) => {
           const e = effectiveFiling(r as Filing & typeof r, sup.replacedBy.get(r.id), { uncategorizedIds: new Set() });
-          return [r.id, [e.categoryId, e.weeklyAllowance, e.monthlyAllowance, e.unplannedAllowance, e.weeklyBucket, e.reimbursable, e.debtId, e.isTransfer]] as const;
+          return [r.id, [e.categoryId, e.debtId, e.isTransfer]] as const;
         }),
       );
     };
@@ -322,11 +322,16 @@ describe("runCategorizationBatch", () => {
     const stored = new Map(
       (await db.select().from(transactionsTable).where(inArray(transactionsTable.id, posted))).map((r) => [
         r.id,
-        [r.categoryId, r.weeklyAllowance, r.monthlyAllowance, r.unplannedAllowance, r.weeklyBucket, r.reimbursable, r.debtId, before.get(r.id)![7]],
+        [r.categoryId, r.debtId, before.get(r.id)![2]],
       ] as const),
     );
     expect(stored).toEqual(before); // write ≡ read
     expect(await readTime()).toEqual(before); // and reading the written rows changes nothing
+    // ⭐ (Stage 9, category only) The pending row's Weekly / Monthly / Reimbursable tags and bucket
+    // are NOT carried onto the posted row: the category (and lock) travel, nothing else.
+    for (const id of [p1, p2]) {
+      expect(await row(id), id).toMatchObject({ weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false, weeklyBucket: null, reimbursable: false });
+    }
     expect((await row(p1)).categoryLockedByUser).toBe(true); // the lock travelled with the hand filing
     expect((await row(p1)).isTransfer).toBe(false);
     expect((await decisionsOf(p1)).map((d) => d.source)).toEqual(["inherited"]);
@@ -637,16 +642,18 @@ describe("(WP5c) the direction guard", () => {
     expect((await decisionsOf(onChecking)).some((d) => d.source === "memory")).toBe(false);
   });
 
-  it("must not change: a checking refund, a reimbursable credit, a transfer and a card payment are filed as before", async () => {
+  it("must not change: a checking refund, a transfer and a card payment are filed as before; (Stage 9) a credit marked reimbursable is guarded like any other", async () => {
     await rule("BIGCO", cats.Dining!);
     const refund = await txn({ description: "BIGCO REFUND", amount: "5.00" });
     const reimbursed = await txn({ description: "BIGCO PAYROLL PPD ID 1", amount: "40.00", reimbursable: true });
     const transfer = await txn({ description: "BIGCO PAYROLL PPD ID 2", amount: "60.00", isTransfer: true });
     const cardPayment = await txn({ description: "BIGCO PAYROLL PPD ID 3", amount: "70.00", isExternalCardPayment: true });
     await run();
-    for (const id of [refund, reimbursed, transfer, cardPayment]) {
+    for (const id of [refund, transfer, cardPayment]) {
       expect((await row(id)).categoryId, id).toBe(cats.Dining);
       expect((await decisionsOf(id))[0]!.explanation, id).toBe("Matched one of your rules.");
     }
+    // The retired Reimbursable mark excuses nothing: money IN under an expense category is held, not filed.
+    expect((await row(reimbursed)).categoryId).toBeNull();
   });
 });

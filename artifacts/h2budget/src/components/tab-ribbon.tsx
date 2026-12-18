@@ -45,7 +45,7 @@ export function TabUnderline({ line = "top" }: { line?: "top" | "section" }) {
     <span
       aria-hidden
       data-vt-line={line}
-      className="tab-underline pointer-events-none absolute inset-x-3 bottom-0 h-[2px] origin-left bg-chrome-ink"
+      className="tab-underline pointer-events-none absolute inset-x-3 bottom-0 h-[2px] origin-left bg-tab-line"
     />
   );
 }

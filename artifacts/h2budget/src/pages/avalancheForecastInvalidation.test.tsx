@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("@/components/plan/DebtRangePanel", () => ({ DebtRangePanel: () => null }));
 import { render, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -67,6 +66,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
   DebtReauthBanner: () => null,
 }));
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -74,12 +80,14 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",

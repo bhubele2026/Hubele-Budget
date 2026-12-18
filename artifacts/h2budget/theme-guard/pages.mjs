@@ -1,29 +1,26 @@
 // The pages the theme guard walks, each with a selector that appears only once
 // the page's real content has rendered (from the invented household in api/).
 export const PAGES = [
-  { id: "home", path: "/home", ready: ['[data-testid="four-checking-value"]', '[data-testid="dash-forecast-chart"] .recharts-surface', '[data-testid="dash-more-summary"]'] },
+  { id: "home", path: "/home", ready: ['[data-testid="overview-checking-value"]', '[data-testid="overview-forecast-line"]', '[data-testid="overview-cards-owed"]', '[data-testid="overview-over-list"]', '[data-testid="pay-friday-row"]'] },
   { id: "banking", path: "/banking#needs-you", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]', '[data-testid="ny-autodone"]'] },
   // Banking's Details opened (a link that names a pill opens it): the proposed fixes, the five pills and their rows.
   // "Unclear" is the bucket the invented household fills this month.
-  { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-rows"]'] },
-  { id: "amex", path: "/amex", ready: ['[data-testid="amex-fig-owed"]', '[data-testid^="row-amex-"]'] },
-  { id: "spending-week", path: "/spending/week", ready: ['[data-testid="spending-week"] [data-testid="sp-known-amount"]'] },
-  { id: "spending-month", path: "/spending/month", ready: ['[data-testid="spending-month"] [data-testid="sp-known-amount"]'] },
-  { id: "forecast", path: "/forecast", ready: ['[data-testid="answer-lowest-figure"]', '[data-testid="chart-surface"] .recharts-surface'] },
-  { id: "avalanche", path: "/avalanche", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="milestones-section"]'] },
-  { id: "debts", path: "/debts", ready: ['[data-testid="debt-card-payoff-date"]'] },
-  { id: "budget", path: "/budget", ready: ['[data-testid="budget-hero"]', '[data-testid^="row-budget-"]'] },
-  { id: "bills", path: "/bills", ready: ['[data-testid="bills-biggest-card"]', '[data-testid="text-overview-net"]'] },
-  { id: "bills-all", path: "/bills/all", ready: ['[data-testid^="row-bill-"]', '[data-testid="text-net-monthly"]'] },
-  { id: "reports", path: "/reports", ready: ['[data-testid="report-tile-spending"] [data-testid="stackbar-denominator"]'] },
-  { id: "reports-cashflow", path: "/reports/cashflow", ready: ['[data-testid="cashflow-forecast-card"] .recharts-surface'] },
-  { id: "reports-debt", path: "/reports/debt", ready: ['section.panel:has(h2:text-is("Payoff timeline")) .recharts-surface'] },
-  { id: "reports-spending", path: "/reports/spending", ready: ['[data-testid="spend-share-row"]', '[data-testid="spending-total"]'] },
-  { id: "review", path: "/review", ready: ['[data-testid="chart-surface"] .recharts-surface', '[data-testid="hero-forecast-balance"]'] },
-  { id: "review-categories", path: "/review/categories", ready: ['[data-testid="review-item"]'] },
-  { id: "transactions", path: "/transactions", ready: ['[data-testid^="row-tx-"]', '[data-testid="card-balance-trend"] .recharts-surface'] },
+  { id: "banking-details", path: "/banking?bucket=uncertain", ready: ['[data-testid="br-summary"]', '[data-testid="br-planned"]'] },
+  { id: "amex", path: "/amex", ready: ['[data-testid="cards-owed-total"]', '[data-testid^="row-amex-"]'] },
+  // Stage 5: /spending/week, /spending/month and /allowances redirect to /budget (nothing of their own to walk).
+  { id: "forecast", path: "/forecast", ready: ['[data-testid="forecast-lowest"]', '[data-testid="chart-surface"] .recharts-surface'] },
+  { id: "avalanche", path: "/avalanche", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="payoff-order"]', '[data-testid="avalanche-hero"] .recharts-surface'] },
+  { id: "debt", path: "/debt", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="payoff-order"]', '[data-testid="avalanche-hero"] .recharts-surface'] },
+  { id: "debts", path: "/debts", ready: ['[data-testid="avalanche-weekly-list"]', '[data-testid="payoff-order"]', '[data-testid="avalanche-hero"] .recharts-surface'] },
+  { id: "budget", path: "/budget", ready: ['[data-testid="budget-page"] [data-testid="headline"]', '[data-testid="by-group"]', '[data-testid="biggest-charges"]'] },
+  { id: "bills", path: "/bills", ready: ['[data-testid="bills-list"]', '[data-testid="month-strip"]'] },
+  { id: "bills-all", path: "/bills/all", ready: ['[data-testid="bills-list"]', '[data-testid="money-in"]'] },
+  { id: "review", path: "/review", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
+  { id: "review-categories", path: "/review/categories", ready: ['[data-testid="br-summary"]', '[data-testid="ny-items"]'] },
+  { id: "transactions", path: "/transactions", ready: ['[data-testid="register-tiles"]', '[data-testid^="row-tx-"]'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
-  { id: "ask", path: "/ask", ready: ['[data-testid="ask"] [data-testid="suggestions"]'] },
+  // Stage 8: Rules (the counts, the learned names and the ranked categories).
+  { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
 ];
 /** The fixture's "today", 10:00 in the household's zone. */
 export const NOW = "2026-11-10T16:00:00.000Z";

@@ -84,7 +84,7 @@ const mixedSignal = {
 };
 
 describe("(S2) the reserve when no plan is set", () => {
-  it("no plan: every occurrence reads 'Assumed $380 · no weekly plan set' — never 'plan $380'", () => {
+  it("no plan: every occurrence reads 'Assumed $380' — never 'plan $380'", () => {
     const m = hookPayoffsOf(noPlanSignal as never);
     expect([...m.keys()].sort()).toEqual(["ws|2026-10-10", "ws|2026-10-17"]);
     expect(m.get("ws|2026-10-17")).toEqual({
@@ -92,9 +92,9 @@ describe("(S2) the reserve when no plan is set", () => {
       // (C5) No plan for this week or a later one: the row may offer "Set a weekly plan →".
       planLink: "week",
     });
-    expect(hookPayoffWords(m.get("ws|2026-10-17")!)).toBe("Assumed $380 · no weekly plan set");
+    expect(hookPayoffWords(m.get("ws|2026-10-17")!)).toBe("Assumed $380");
     // (C4) Dragged to the next business day: it names its own week and the day the forecast takes it.
-    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: assumed $380 · no weekly plan set");
+    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: assumed $380");
     for (const k of ["ws|2026-10-10", "ws|2026-10-17"]) expect(hookPayoffWords(m.get(k)!)).not.toContain("plan $");
     expect(m.has("mort|2026-10-12")).toBe(false);
   });
@@ -102,21 +102,21 @@ describe("(S2) the reserve when no plan is set", () => {
   it("a plan from this week: this week keeps 'card payoff $X · plan $Y'; last week still says the reserve", () => {
     const m = hookPayoffsOf(mixedSignal as never);
     expect(hookPayoffWords(m.get("ws|2026-10-17")!)).toBe("card payoff $355.00 · plan $380");
-    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: assumed $380 · no weekly plan set");
+    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: assumed $380");
     // (C5) A plan is set from this week: last week's reserve offers no "Set a weekly plan".
     expect(m.get("ws|2026-10-10")!.planLink).toBeUndefined();
   });
 
-  it("a monthly hook says 'no monthly plan set'; one paid on evidence names the row and that no plan is set", () => {
+  it("a monthly hook says it is assumed; one paid on evidence names the row", () => {
     expect(
       hookPayoffWords({ planKey: "ms|2026-10-31", cadence: "monthly", plan: 900, payoff: 900, paidOnEvidence: null, basis: "stored_amount", label: "Monthly Spend", parts: null }),
-    ).toBe("Assumed $900 · no monthly plan set");
+    ).toBe("Assumed $900");
     expect(
       hookPayoffWords({
         planKey: "ws|2026-10-03", cadence: "weekly", plan: 380, payoff: null, basis: "stored_amount", label: "Weekly Spend", parts: null,
         paidOnEvidence: { txnId: "t", amount: 380, description: "AMEX EPAYMENT" },
       }),
-    ).toBe("paid on evidence by AMEX EPAYMENT · no weekly plan set");
+    ).toBe("paid on evidence by AMEX EPAYMENT");
   });
 
   it("(F1, C4) a closed no-plan week reserves its card purchases ($120), not the stored $380: the words say the $120 the forecast takes, never 'reserve $380'", () => {
@@ -130,8 +130,8 @@ describe("(S2) the reserve when no plan is set", () => {
     };
     const m = hookPayoffsOf(f1 as never);
     expect(m.get("ws|2026-10-10")).toMatchObject({ plan: 380, payoff: 120, basis: "stored_amount" });
-    // Before C4: "Weekly Spend reserve $380 · no weekly plan set" over a $120 curve event.
-    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: $120.00 on the forecast · no weekly plan set");
+    // Before C4: "Weekly Spend reserve $380" over a $120 curve event.
+    expect(hookPayoffWords(m.get("ws|2026-10-10")!)).toBe("Weekly Spend of Oct 10, due Oct 15: $120.00 on the forecast");
   });
 
   it("a signal without hookReserves (an older server) reads as before", () => {
@@ -176,7 +176,7 @@ describe("(F5) a carried or part-paid week says so", () => {
   it("a closed (or answered) week with nothing left to spend holds card purchases, never 'reserve $300'", () => {
     expect(hookPayoffWords({ ...base, planKey: "ws|2026-10-10", payoff: 180, paidOnEvidence: null, left: 0 })).toBe("card purchases $180.00 still owed");
     // The open week keeps the reserve words.
-    expect(hookPayoffWords({ ...base, planKey: "ws|2026-10-17", payoff: 300, paidOnEvidence: null, left: 210 })).toBe("Assumed $300 · no weekly plan set");
+    expect(hookPayoffWords({ ...base, planKey: "ws|2026-10-17", payoff: 300, paidOnEvidence: null, left: 210 })).toBe("Assumed $300");
     expect(hookOwedStatus(null)).toBe(null);
     expect(hookOwedStatus({ ...base, planKey: "k", payoff: null, paidOnEvidence: null })).toBe(null);
   });
@@ -272,14 +272,14 @@ describe("(C4) the Nov 1 Monthly Spend rows: words = amount", () => {
     const m = hookPayoffsOf(sig as never);
     // (Task 4, D) The row shows the curve's $260 / $335 — the parts and the named payments, no "= … on the forecast".
     expect(hookPayoffWords(m.get("ws|2026-10-17")!, { face: 260 })).toBe(
-      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid · no weekly plan set",
+      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid",
     );
     expect(hookPayoffWords(m.get("ws|2026-10-24")!, { face: 335 })).toBe(
-      "Weekly Spend reserve: card purchases $0.00 (+ carried $35.00) + left to spend $300.00 · $12.00 paid per the card's balance · no weekly plan set",
+      "Weekly Spend reserve: card purchases $0.00 (+ carried $35.00) + left to spend $300.00 · $12.00 paid per the card's balance",
     );
     // Shown at the stored $300, the words add what the forecast takes.
     expect(hookPayoffWords(m.get("ws|2026-10-17")!, { face: 300 })).toBe(
-      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 = $260.00 on the forecast · $40.00 already paid · no weekly plan set",
+      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 = $260.00 on the forecast · $40.00 already paid",
     );
   });
 
@@ -326,8 +326,8 @@ describe("(Task 4) the no-plan row says what the forecast assumes", () => {
       overdueAssumedPaid: [],
     };
     const m = hookPayoffsOf(sig as never);
-    expect(hookPayoffWords(m.get("ws|2026-10-17")!, { face: 450 })).toBe("Assumed $450 · no weekly plan set");
-    expect(hookPayoffWords(m.get("ms|2026-11-01")!, { face: 425.5 })).toBe("Assumed $425.50 · no monthly plan set");
+    expect(hookPayoffWords(m.get("ws|2026-10-17")!, { face: 450 })).toBe("Assumed $450");
+    expect(hookPayoffWords(m.get("ms|2026-11-01")!, { face: 425.5 })).toBe("Assumed $425.50");
   });
 });
 

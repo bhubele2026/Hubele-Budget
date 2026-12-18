@@ -38,7 +38,7 @@ const ITEM = randomUUID();
 const T1 = randomUUID();
 const T2 = randomUUID();
 
-/** Facts with four findings: shortfall (high), limit_near, bank_stale, duplicate_charge (+ a bill increase). */
+/** Facts with four findings: shortfall (high), bank_stale, duplicate_charge (+ a bill increase). */
 function noisyFacts(): MonitorFacts {
   const when = Date.parse("2026-10-06T15:00:00Z");
   return calmFacts({
@@ -95,10 +95,10 @@ beforeEach(async () => {
 describe("runMonitor", () => {
   it("writes a run, the findings and one action per new finding", async () => {
     const r = await runMonitor(A, { trigger: "schedule" });
-    expect(r).toMatchObject({ status: "succeeded", detected: 5, created: 5, autoResolved: 0, summary: "5 findings, 5 new" });
+    expect(r).toMatchObject({ status: "succeeded", detected: 4, created: 4, autoResolved: 0, summary: "4 findings, 4 new" });
 
     const [run] = await db.select().from(agentRunsTable).where(eq(agentRunsTable.householdId, A));
-    expect(run).toMatchObject({ kind: "monitor", trigger: "schedule", status: "succeeded", summary: "5 findings, 5 new" });
+    expect(run).toMatchObject({ kind: "monitor", trigger: "schedule", status: "succeeded", summary: "4 findings, 4 new" });
     expect(run!.finishedAt).not.toBeNull();
     expect(run!.inputTokens + run!.outputTokens).toBe(0);
 
@@ -107,12 +107,11 @@ describe("runMonitor", () => {
       "bank_stale",
       "bill_increase",
       "duplicate_charge",
-      "limit_near",
       "shortfall_before_income",
     ]);
 
     const actions = await db.select().from(agentActionsTable).where(eq(agentActionsTable.householdId, A));
-    expect(actions).toHaveLength(5);
+    expect(actions).toHaveLength(4);
     for (const a of actions) {
       expect(a).toMatchObject({ type: "finding", targetKind: "finding", reversible: false, undoneAt: null, runId: run!.id });
       const f = findings.find((x) => x.id === a.targetId)!;
@@ -126,7 +125,7 @@ describe("runMonitor", () => {
     const before = await counts(A);
     const firstSeen = (await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.householdId, A))).map((f) => f.firstSeen.getTime()).sort();
     const r2 = await runMonitor(A, { now: new Date(Date.now() + 60_000) });
-    expect(r2).toMatchObject({ detected: 5, created: 0, autoResolved: 0, summary: "5 findings, 0 new" });
+    expect(r2).toMatchObject({ detected: 4, created: 0, autoResolved: 0, summary: "4 findings, 0 new" });
     const after = await counts(A);
     expect(after).toEqual({ findings: before.findings, actions: before.actions, runs: before.runs + 1 });
     const rows = await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.householdId, A));
@@ -136,7 +135,7 @@ describe("runMonitor", () => {
 
   it("cooldown: a resolved finding stays quiet for 7 days, then re-fires once", async () => {
     await runMonitor(A);
-    const [limit] = await db.select().from(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, A), eq(agentFindingsTable.kind, "limit_near")));
+    const [limit] = await db.select().from(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, A), eq(agentFindingsTable.kind, "bank_stale")));
     const resolvedAt = new Date();
     await db.update(agentFindingsTable).set({ resolvedAt }).where(eq(agentFindingsTable.id, limit!.id));
 
@@ -177,20 +176,20 @@ describe("runMonitor", () => {
     await runMonitor(B);
     vi.mocked(loadMonitorFacts).mockImplementation(async () => calmFacts());
     const r = await runMonitor(A);
-    expect(r).toMatchObject({ detected: 0, created: 0, autoResolved: 5, summary: "0 findings, 0 new" });
+    expect(r).toMatchObject({ detected: 0, created: 0, autoResolved: 4, summary: "0 findings, 0 new" });
     const a = await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.householdId, A));
     expect(a.every((f) => f.resolvedAt !== null)).toBe(true);
     const b = await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.householdId, B));
-    expect(b).toHaveLength(5);
+    expect(b).toHaveLength(4);
     expect(b.every((f) => f.resolvedAt === null)).toBe(true);
   });
 
   it("the same facts in two households make two independent sets", async () => {
     await runMonitor(A);
     await runMonitor(B);
-    expect((await counts(A)).findings).toBe(5);
-    expect((await counts(B)).findings).toBe(5);
-    expect((await counts(A)).actions).toBe(5);
+    expect((await counts(A)).findings).toBe(4);
+    expect((await counts(B)).findings).toBe(4);
+    expect((await counts(A)).actions).toBe(4);
   });
 
   it("a failing read marks the run failed, keeps the error short and rethrows", async () => {
@@ -230,7 +229,7 @@ describe("monitor.household job", () => {
 
     // @ts-expect-error a minimal pg-boss job
     await handleMonitorJobs([job]);
-    expect(await counts(A)).toMatchObject({ runs: 1, findings: 5, actions: 5 });
+    expect(await counts(A)).toMatchObject({ runs: 1, findings: 4, actions: 4 });
     expect(vi.mocked(loadMonitorFacts)).toHaveBeenCalledTimes(1);
   });
 

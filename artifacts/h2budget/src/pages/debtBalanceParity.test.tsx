@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("@/components/plan/DebtRangePanel", () => ({ DebtRangePanel: () => null }));
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import type { Debt } from "@workspace/api-client-react";
@@ -97,6 +96,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
   DebtReauthBanner: () => null,
 }));
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -110,7 +116,6 @@ vi.mock("@workspace/api-client-react", () => {
     useDeleteDebt: () => mutation,
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",
@@ -153,11 +158,8 @@ vi.mock("@workspace/api-client-react", () => {
   };
 });
 
-import DebtsPage from "./debts";
 import AvalanchePage from "./avalanche";
-import SummaryRow from "./next/dashboard/SummaryRow";
 import { remainingDebtTotal, remainingDebtScope } from "@/lib/debtBalance";
-import { totalsForDebts } from "@/lib/reportsAnalytics";
 
 function renderPage(node: React.ReactElement) {
   const qc = new QueryClient({
@@ -186,118 +188,38 @@ function cellUnderHeader(row: Element, headerText: string): string {
   return (cells[idx]?.textContent ?? "").trim();
 }
 
-function debtsPageRowFor(name: string): HTMLElement {
-  return screen.getByText(name).closest("tr") as HTMLElement;
-}
-
 beforeEach(() => {
   cleanup();
   debtsHolder.list = null;
 });
 
-describe("Debt balance parity — Debts page vs Avalanche page (owner-authorized, 2026-08-23)", () => {
-  it("derives the SAME balance for the same debt on both pages", () => {
-    renderPage(<DebtsPage />);
-    const debtsBalance = cellUnderHeader(debtsPageRowFor("Amex Delta"), "Balance");
-    cleanup();
-
+describe("Debt balance on the Debt page (the Debts page it was compared with is gone, Stage 12)", () => {
+  it("shows the netted balance, never the raw posted figure, with the pending amount said inline", () => {
     renderPage(<AvalanchePage />);
-    const avalancheBalance = cellUnderHeader(
-      screen.getByTestId("row-debt-amex"),
-      "Balance",
-    );
-
-    // The assertion that matters: one debt, one number, both screens.
-    expect(debtsBalance).toContain(EFFECTIVE_STR);
-    expect(avalancheBalance).toContain(EFFECTIVE_STR);
-    expect(debtsBalance).toBe(avalancheBalance);
-  });
-
-  it("nets the pending payment out of the Debts page balance (was raw before)", () => {
-    renderPage(<DebtsPage />);
-    const cell = cellUnderHeader(debtsPageRowFor("Amex Delta"), "Balance");
-    expect(cell).toContain(EFFECTIVE_STR);
-    // The regression this PR fixes: the raw posted figure must not be the
-    // number on the face of the row.
-    expect(cell.startsWith(REPORTED_STR)).toBe(false);
-  });
-
-  it("discloses the netting inline on BOTH pages, with the amount pending", () => {
-    renderPage(<DebtsPage />);
-    const debtsHint = screen.getByTestId("debt-pending-amex");
-    expect(debtsHint.textContent).toContain(PENDING_STR);
-    expect(debtsHint.textContent).toContain("pending");
-    cleanup();
-
-    renderPage(<AvalanchePage />);
-    const avalancheHint = screen.getByTestId("debt-pending-amex");
-    expect(avalancheHint.textContent).toContain(PENDING_STR);
-    expect(avalancheHint.textContent).toBe(debtsHint.textContent);
+    const balance = cellUnderHeader(screen.getByTestId("row-debt-amex"), "Balance");
+    expect(balance).toContain(EFFECTIVE_STR);
+    expect(balance.startsWith(REPORTED_STR)).toBe(false);
+    const hint = screen.getByTestId("debt-pending-amex");
+    expect(hint.textContent).toContain(PENDING_STR);
+    expect(hint.textContent).toContain("pending");
   });
 
   it("leaves a debt with nothing pending exactly as reported, and shows no hint", () => {
-    renderPage(<DebtsPage />);
-    expect(cellUnderHeader(debtsPageRowFor("Chase Visa"), "Balance")).toContain(
-      "$500.00",
-    );
-    expect(screen.queryByTestId("debt-pending-chase")).toBeNull();
-    cleanup();
-
     renderPage(<AvalanchePage />);
-    expect(
-      cellUnderHeader(screen.getByTestId("row-debt-chase"), "Balance"),
-    ).toContain("$500.00");
+    expect(cellUnderHeader(screen.getByTestId("row-debt-chase"), "Balance")).toContain("$500.00");
     expect(screen.queryByTestId("debt-pending-chase")).toBeNull();
-  });
-
-  it("projects the SAME payoff month on both pages (the netted balance feeds both sims)", () => {
-    renderPage(<DebtsPage />);
-    const debtsPayoff = within(debtsPageRowFor("Amex Delta"))
-      .getByTestId("debt-card-payoff-date")
-      .textContent?.trim();
-    cleanup();
-
-    renderPage(<AvalanchePage />);
-    const avalanchePayoff = cellUnderHeader(
-      screen.getByTestId("row-debt-amex"),
-      "Payoff",
-    );
-
-    expect(debtsPayoff).toBeTruthy();
-    expect(debtsPayoff).not.toBe("—");
-    expect(avalanchePayoff).toBe(debtsPayoff);
   });
 });
 
-describe("⭐ The amount left — dashboard debt tile vs Avalanche vs Reports (owner's decision, 2026-10-09)", () => {
-  it("the dashboard's \"$X left on your payoff plan (…)\" equals the Avalanche page's Totals row, to the cent", () => {
+describe("⭐ The amount left (owner's decision, 2026-10-09)", () => {
+  it("the Avalanche Totals row is the shared sum, netted, to the cent", () => {
     renderPage(<AvalanchePage />);
-    const totals = screen.getByText("Totals").closest("tr")!;
-    const avalancheTotal = (totals.querySelectorAll("td")[1]?.textContent ?? "").trim();
-    cleanup();
-
-    spineHolder.data = {
-      bank: { balance: "100.00", asOfDate: "2026-10-08T12:00:00Z", source: "plaid", lastContactAt: null, lastFailureAt: null, stale: false, staleReason: null },
-      forecast: { lowPoint: "100.00", lowPointDate: "2026-10-20", runwayDays: null, cashBuffer: "500.00", status: "not_yet" },
-      position: { safeToSpendNow: null, remainingWeek: null, availableUntilPayday: null, paydayDate: null, horizonKind: "week_end", withinPlan: null, confidence: "firm", degraded: false, weekAdjustment: null },
-      debt: { payoffPct: 40, nextMilestone: null, paidDownMtd: 0, confirmedPaymentsMtd: 0, newChargesMtd: 0 },
-      reviewCount: 0, nextBill: null, spentWeek: 0, spentMonth: 0, billsDueCount: 0, asOf: "2026-10-08T12:00:00Z",
-    };
-    try {
-      renderPage(<SummaryRow />);
-      const left = screen.getByTestId("dash-debt-left").textContent ?? "";
-      // Netted: $8,120.55 + $500.00, never the raw $8,420.55 the creditor reports.
-      expect(avalancheTotal).toBe("$8,620.55");
-      expect(left).toContain(`${avalancheTotal} left on your payoff plan (`);
-      // …and the scope is named.
-      expect(left).toContain("Amex Delta");
-      expect(left).toContain("Chase Visa");
-    } finally {
-      spineHolder.data = undefined;
-    }
+    const totals = document.querySelector("tfoot tr")!;
+    const avalancheTotal = (totals.querySelectorAll("td")[4]?.textContent ?? "").trim();
+    expect(avalancheTotal).toBe("$8,620.55");
   });
 
-  it("one helper, three callers: Avalanche, Reports and the dashboard read the same sum", () => {
+  it("one helper: the total and its scope read the same sum", () => {
     const mixed = [
       ...SEEDED_DEBTS,
       { ...SEEDED_DEBTS[1]!, id: "gone", name: "Archived card", status: "archived", balance: "999.00" } as Debt,
@@ -305,7 +227,6 @@ describe("⭐ The amount left — dashboard debt tile vs Avalanche vs Reports (o
     ];
     const total = remainingDebtTotal(mixed);
     expect(total).toBeCloseTo(8620.55, 2);
-    expect(totalsForDebts(mixed).totalBalance).toBe(total);
     const scope = remainingDebtScope(mixed);
     expect(scope.total).toBe(total);
     // A cleared or archived debt adds nothing, so it is not named in the scope.
@@ -313,48 +234,26 @@ describe("⭐ The amount left — dashboard debt tile vs Avalanche vs Reports (o
   });
 
   // ⭐ (WP4b) A card put on the plan while it read $0.00 keeps the anchor "0.00"
-  // (written only while null) after Plaid raises its balance. WP4 dropped it
-  // from the amount left while the Avalanche rows, Accounts and Reports counted
-  // it; the population is every active debt now.
+  // (written only while null) after Plaid raises its balance; the population is every active debt.
   const ZERO_ANCHORED = {
     ...SEEDED_DEBTS[1]!, id: "zero-anchor", name: "Blue Cash", balance: "684.12", originalBalance: "0.00",
     minPayment: "40", payment: "40", apr: "0.2799", sortOrder: 3,
   } as Debt;
   const ARCHIVED = { ...SEEDED_DEBTS[1]!, id: "archived", name: "Archived card", status: "archived", balance: "999.00" } as Debt;
 
-  it("(WP4b) the Avalanche Totals row is the sum of its rows — an active debt anchored at $0.00 in both, an archived one in neither", () => {
+  it("(WP4b) the Avalanche Totals row is the sum of its rows: an active debt anchored at $0.00 in, an archived one out", () => {
     debtsHolder.list = [...SEEDED_DEBTS, ZERO_ANCHORED, ARCHIVED];
     renderPage(<AvalanchePage />);
     const rows = Array.from(document.querySelectorAll('tr[data-testid^="row-debt-"]'));
     expect(rows.map((r) => r.getAttribute("data-testid")).sort()).toEqual(["row-debt-amex", "row-debt-chase", "row-debt-zero-anchor"]);
     const money = (t: string) => Number(t.replace(/[$,]/g, ""));
-    const rowSum = rows.reduce((s, r) => s + money(r.querySelectorAll("td")[2]?.querySelector("div")?.textContent ?? "0"), 0);
-    const totals = screen.getByText("Totals").closest("tr")!;
-    const totalText = (totals.querySelectorAll("td")[1]?.textContent ?? "").trim();
+    const rowSum = rows.reduce((s, r) => s + money(r.querySelectorAll("td")[4]?.querySelector("div")?.textContent ?? "0"), 0);
+    const totals = document.querySelector("tfoot tr")!;
+    const totalText = (totals.querySelectorAll("td")[4]?.textContent ?? "").trim();
     expect(totalText).toBe("$9,304.67"); // 8,120.55 + 500.00 + 684.12
     expect(money(totalText)).toBeCloseTo(rowSum, 2);
-  });
-
-  it("(WP4b) the dashboard's amount left and its names include the debt anchored at $0.00, equal to the Avalanche Totals", () => {
     const debts = [...SEEDED_DEBTS, ZERO_ANCHORED, ARCHIVED];
-    debtsHolder.list = debts;
-    spineHolder.data = {
-      bank: { balance: "100.00", asOfDate: "2026-10-08T12:00:00Z", source: "plaid", lastContactAt: null, lastFailureAt: null, stale: false, staleReason: null },
-      forecast: { lowPoint: "100.00", lowPointDate: "2026-10-20", runwayDays: null, cashBuffer: "500.00", status: "not_yet" },
-      position: { safeToSpendNow: null, remainingWeek: null, availableUntilPayday: null, paydayDate: null, horizonKind: "week_end", withinPlan: null, confidence: "firm", degraded: false, weekAdjustment: null },
-      debt: { payoffPct: 40, nextMilestone: null, paidDownMtd: 0, confirmedPaymentsMtd: 0, newChargesMtd: 0 },
-      reviewCount: 0, nextBill: null, spentWeek: 0, spentMonth: 0, billsDueCount: 0, asOf: "2026-10-08T12:00:00Z",
-    };
-    try {
-      renderPage(<SummaryRow />);
-      expect(screen.getByTestId("dash-debt-left").textContent).toBe(
-        "$9,304.67 left on your payoff plan (Amex Delta, Chase Visa and Blue Cash)",
-      );
-    } finally {
-      spineHolder.data = undefined;
-    }
     expect(remainingDebtTotal(debts)).toBeCloseTo(9304.67, 2);
-    expect(totalsForDebts(debts).totalBalance).toBe(remainingDebtTotal(debts));
     expect(remainingDebtScope(debts).names).toEqual(["Amex Delta", "Chase Visa", "Blue Cash"]);
   });
 });

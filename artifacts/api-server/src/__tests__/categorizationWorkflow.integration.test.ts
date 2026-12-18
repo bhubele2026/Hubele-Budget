@@ -12,9 +12,6 @@
 //      (a mapping rule) and hand the rest to the model job;
 //   2. the job asks the scripted model; its suggestions wait in
 //      GET /categorization/review (and /review/count);
-//   3. the morning recap, through POST /recap/preview, /recap/generate-now and
-//      the scheduled send, quotes the spine's figures and the review counts,
-//      and goes out through the console transport only (nothing sent);
 //   4. Accept files the row (period breakdown, Amex summary, review count
 //      move); Skip leaves the row exactly as it was and records the answer;
 //      Undo puts the row back exactly;
@@ -71,9 +68,7 @@ import { invalidateTaskConfigCache } from "../ai/config";
 import { _emittedForTests } from "../jobs/emit";
 import { QUEUES } from "../jobs/queues";
 import { categorizeSendOptions, runCategorizeJob, type CategorizeJobData } from "../jobs/handlers/categorize";
-import { sendScheduledRecap } from "../jobs/handlers/recapJobs";
 import { listReviewQueue } from "../lib/categorizer/review";
-import { registerCategorizationReviewCount } from "../recap/facts";
 import { getSmsConfig, getSmsProvider } from "../lib/sms";
 import { sentSms } from "../lib/sms/fake";
 import { pinEnv } from "./_helpers/aiEnv";
@@ -143,7 +138,6 @@ async function addCardRow(householdId: string, owner: string, accountId: string,
       source: "plaid:amex",
       plaidAccountId: accountId,
       plaidTransactionId: `v-cat-${randomUUID()}`,
-      weeklyAllowance: true,
       ...extra,
     })
     .returning({ id: transactionsTable.id });
@@ -157,14 +151,13 @@ const askedAbout = () =>
   fakeCalls.flatMap((c) => (JSON.parse(c.messages[0]!.content as string).charges as Array<{ merchant: string }>).map((x) => x.merchant));
 
 async function views() {
-  const week = (await api("GET", `/money/period-breakdown?period=week&start=${WEEK.start}`)).json;
-  const amex = (await api("GET", `/amex/summary?accountId=${CARD}&from=${WEEK.start}&to=${TODAY}`)).json;
+  const facts = (await api("GET", `/reports/spending-facts?from=${WEEK.start}&to=${TODAY}`)).json;
   const spine = (await api("GET", "/spine")).json;
   const count = (await api("GET", "/categorization/review/count")).json;
-  const byCat = Object.fromEntries((week.categories as Array<{ name: string; amount: string; count: number }>).map((c) => [c.name, [c.amount, c.count]]));
-  const amexRow = (id: string) =>
-    [...amex.needsAttention.unplanned.rows, ...amex.needsAttention.unfiled.rows, ...amex.needsAttention.uncategorized.rows].find((r: { id: string }) => r.id === id) ?? null;
-  return { week, amex, spine, reviewTotal: count.total as number, byCat, amexRow, uncategorized: amex.needsAttention.uncategorized };
+  const byCat = Object.fromEntries(
+    (facts.byCategory as Array<{ name: string; total: number; txnCount: number }>).map((c) => [c.name, [c.total.toFixed(2), c.txnCount]]),
+  );
+  return { facts, spine, reviewTotal: count.total as number, byCat, uncategorized: facts.uncategorized as { total: number; transactionCount: number } };
 }
 
 let emitted: CategorizeJobData;
@@ -191,8 +184,6 @@ beforeAll(async () => {
   row.rule = await addCardRow(HH, OWNER, CARD, "SYNTH RULE 04", "-20.00");
   row.typed = await addCardRow(HH, OWNER, CARD, "SYNTH TYPED 05", "-11.00", { categoryId: cat.groceries! });
   row.provisional = await addCardRow(HH, OWNER, CARD, "SYNTH HOME 06", "-30.00");
-  // (index.ts) Production registers the categorizer's review count for the recap.
-  registerCategorizationReviewCount(async (householdId) => (await listReviewQueue(householdId, 1)).total);
   server = createServer(app);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const addr = server.address();
@@ -201,7 +192,6 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  registerCategorizationReviewCount(null);
   resetFake();
   await new Promise<void>((r) => server.close(() => r()));
   const { householdsTable } = await import("@workspace/db");
@@ -272,85 +262,11 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     expect(run).toMatchObject({ status: "succeeded", summary: "Filed 1 charge, 2 waiting for you." });
   });
 
-  describe("3. the morning recap through the real routes, console transport only", () => {
-    it("its figures are the spine's, and its review count is the queue's", async () => {
-      const prev = await api("POST", "/recap/preview", {});
-      expect(prev.status).toBe(200);
-      const facts = prev.json.facts;
-      const spine = (await api("GET", "/spine")).json;
-      const count = (await api("GET", "/categorization/review/count")).json.total;
-      expect(facts.position).toMatchObject({
-        safeToSpendNow: spine.position.safeToSpendNow === null ? null : Number(spine.position.safeToSpendNow),
-        availableUntilPayday: spine.position.availableUntilPayday === null ? null : Number(spine.position.availableUntilPayday),
-        paydayDate: spine.position.paydayDate,
-        horizonKind: spine.position.horizonKind,
-        confidence: spine.position.confidence,
-        degraded: spine.position.degraded,
-      });
-      expect(facts.weekToDate.withinPlan).toBe(spine.position.withinPlan);
-      // The week's spending it reads = the spine's "Counts toward plan" + "Unconfirmed", to the cent.
-      const cents = (v: string | number) => Math.round(Number(v) * 100);
-      expect(cents(facts.weekToDate.spent)).toBe(cents(spine.position.knownWeek) + cents(spine.position.unresolvedWeek));
-      expect(cents(facts.weekToDate.spent)).toBeGreaterThan(0);
-      expect(facts.weekToDate.remainingWeek).toBe(spine.position.remainingWeek === null ? null : Number(spine.position.remainingWeek));
-      expect(facts.reviewCount).toBe(spine.reviewCount);
-      expect(facts.categorizationReviewCount).toBe(count);
-      expect(count).toBe(3);
-      // (BANK-AUTO) The spine's count already holds the queue.
-      expect(facts.needsLookCount).toBe(spine.reviewCount);
-      // The template (what is sent when the model is off) says the same count.
-      const n = facts.needsLookCount;
-      expect(prev.json.template.text).toContain(`${n} ${n === 1 ? "charge needs" : "charges need"} a look.`);
-      // The demo model draft is labelled as such (no model was called).
-      expect(prev.json.model).toMatchObject({ demo: true });
-      // The recap does not quote Checking today, the week's counted/unconfirmed split or the low point.
-      for (const k of ["bank", "knownWeek", "unresolvedWeek", "lowPoint", "lowPointDate"]) {
-        expect(JSON.stringify(facts)).not.toContain(`"${k}"`);
-      }
-    });
-
-    it("generate + the scheduled send go out through the console provider: previewed, nothing sent", async () => {
-      expect(getSmsProvider().name).toBe("console");
-      expect(getSmsConfig()).toEqual({ provider: "console", configured: false, mode: "preview" });
-      // A verified synthetic number (555-01xx is reserved for fiction); the preview above created the row.
-      const on = { enabled: true, phoneE164: "+15555550123", verifiedAt: new Date(), consentedAt: new Date(), timezone: "America/Chicago" };
-      await db
-        .insert(recapSettingsTable)
-        .values({ householdId: HH, userId: OWNER, ...on })
-        .onConflictDoUpdate({ target: [recapSettingsTable.householdId, recapSettingsTable.userId], set: on });
-      // The template, as the morning text is sent when the model is off.
-      process.env.AI_ENABLED = "false";
-      let gen;
-      try {
-        gen = await api("POST", "/recap/generate-now", {});
-      } finally {
-        process.env.AI_ENABLED = "true";
-      }
-      expect(gen.status).toBe(200);
-      expect(gen.json.recap).toMatchObject({ source: "template", status: "drafted", delivery: null });
-      const preview = (await api("POST", "/recap/preview", {})).json;
-      expect(gen.json.recap.text).toBe(preview.template.text);
-      const forDate = gen.json.recap.forDate as string;
-      const outcome = await sendScheduledRecap({ householdId: HH, userId: OWNER, forDate });
-      expect(outcome).toBe("sent");
-      const deliveries = await db.select().from(recapDeliveriesTable).where(eq(recapDeliveriesTable.userId, OWNER));
-      expect(deliveries).toHaveLength(1);
-      expect(deliveries[0]).toMatchObject({ provider: "console", kind: "scheduled", forDate });
-      expect(sentSms).toHaveLength(0);
-      const hist = (await api("GET", "/recap/history")).json;
-      expect(hist[0]).toMatchObject({ forDate, status: "previewed", delivery: { provider: "console", status: "previewed" } });
-      const settings = (await api("GET", "/recap/settings")).json;
-      expect(settings.delivery).toMatchObject({ mode: "preview", providerConfigured: false, lastDelivery: { provider: "console", status: "previewed" } });
-      await db.delete(recapDeliveriesTable).where(eq(recapDeliveriesTable.userId, OWNER));
-      await db.delete(recapsTable).where(eq(recapsTable.userId, OWNER));
-    });
-  });
-
   let pre: Awaited<ReturnType<typeof views>>;
   let acceptRes: any;
   let acceptRowBefore: Awaited<ReturnType<typeof txn>>;
 
-  it("4a. Accept files the row: locked, not provisional; the week breakdown, the Amex summary and the count move", async () => {
+  it("4a. Accept files the row: locked, not provisional; the category spend, the uncategorized tally and the count move", async () => {
     pre = await views();
     acceptRowBefore = await txn(row.accept!);
     const [d] = (await decisionsOf(row.accept!)).filter((x) => x.source === "model");
@@ -363,14 +279,10 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     // Synth Groceries had the typed 11.00 row; now 11.00 + 42.00.
     expect(pre.byCat["Synth Groceries"]).toEqual(["11.00", 1]);
     expect(post.byCat["Synth Groceries"]).toEqual(["53.00", 2]);
-    expect(Number(post.week.actual)).toBeCloseTo(Number(pre.week.actual), 2); // the week's total is the same money
-    // Amex summary: the row was in "uncategorized" (no category); filed, it leaves that list and the tally drops by 42.00.
-    expect(pre.amexRow(row.accept!)).toMatchObject({ category: null, flags: ["weekly", "uncategorized"], amount: "42.00" });
-    expect(pre.uncategorized.rows.map((r: { id: string }) => r.id)).toContain(row.accept);
-    expect(post.amexRow(row.accept!)).toBeNull();
-    expect(post.uncategorized.rows.map((r: { id: string }) => r.id)).not.toContain(row.accept);
-    expect(Number(pre.uncategorized.amount) - Number(post.uncategorized.amount)).toBeCloseTo(42, 2);
-    expect(post.uncategorized.count).toBe(pre.uncategorized.count - 1);
+    expect(post.facts.householdSpend.total).toBe(pre.facts.householdSpend.total); // the same money
+    // Spending facts: the row was uncategorized; filed, it leaves that tally, which drops by 42.00.
+    expect(pre.uncategorized.total - post.uncategorized.total).toBeCloseTo(42, 2);
+    expect(post.uncategorized.transactionCount).toBe(pre.uncategorized.transactionCount - 1);
     expect(post.reviewTotal).toBe(pre.reviewTotal - 1);
     // ⭐ (BANK-AUTO) The spine's review count is the one count, the category queue included:
     // filing the queued card row takes it off the list.
@@ -405,12 +317,13 @@ describe("categorization with a scripted model (fixture / provider-mocked verifi
     const res = await api("POST", `/category-decisions/${acceptRes.json.userDecisionId}/undo`, {});
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ transactionId: row.accept, categoryId: null });
-    expect(await txn(row.accept!)).toEqual(acceptRowBefore);
+    // (Stage 9) Everything is put back except `worked`: a person worked the row when
+    // they accepted it, and that mark is never cleared (bank sync's guard keeps it).
+    expect(acceptRowBefore.worked).toBe(false);
+    expect(await txn(row.accept!)).toEqual({ ...acceptRowBefore, worked: true });
     const back = await views();
     expect(back.byCat["Synth Groceries"]).toEqual(pre.byCat["Synth Groceries"]);
-    expect(back.amexRow(row.accept!)).toEqual(pre.amexRow(row.accept!));
-    expect(back.uncategorized.amount).toBe(pre.uncategorized.amount);
-    expect(back.uncategorized.count).toBe(pre.uncategorized.count);
+    expect(back.uncategorized).toEqual(pre.uncategorized);
     // Observed: the undone row is unfiled again but is NOT put back in the review queue
     // (the model's suggestion stays answered); the count is what it was after 4c.
     expect(back.reviewTotal).toBe(mid.reviewTotal);

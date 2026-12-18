@@ -20,7 +20,6 @@ import { DIRECTION_EXPLANATION } from "./direction";
 import { rowsWithSignatures, type RetroactiveCandidates } from "./memory";
 import {
   DECISION_FLAG_COLUMNS,
-  DECISION_FLAG_KEYS,
   categoryBelongs,
   decisionFlagsOf,
   recordHandFiling,
@@ -270,7 +269,6 @@ export interface DirectionRowPatch {
   isTransfer?: boolean;
   debtId?: string | null;
   isExternalCardPayment?: boolean;
-  reimbursable?: boolean;
 }
 
 /** (Q2) The fields of a request body the direction rule reads (absent keys stay absent). */
@@ -283,7 +281,6 @@ export function directionPatchOf(body: Record<string, unknown>): DirectionRowPat
   if (has("isTransfer")) out.isTransfer = body.isTransfer === true;
   if (has("debtId")) out.debtId = (body.debtId as string | null) ?? null;
   if (has("isExternalCardPayment")) out.isExternalCardPayment = body.isExternalCardPayment === true;
-  if (has("reimbursable")) out.reimbursable = body.reimbursable === true;
   return out;
 }
 
@@ -323,7 +320,6 @@ export async function directionConflictsOf(
       description: transactionsTable.description,
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
-      reimbursable: transactionsTable.reimbursable,
       pfcDetailed: transactionsTable.pfcDetailed,
       plaidAccountId: transactionsTable.plaidAccountId,
     })
@@ -468,7 +464,8 @@ export function flagsToRestore(
 ): Partial<DecisionRowFlags> {
   const out: Partial<DecisionRowFlags> = {};
   if (!d.flagsBefore || !d.flagsAfter) return out;
-  for (const k of DECISION_FLAG_KEYS) {
+  // Stage 9: an undo never writes a retired tag column, even when an old decision snapshot recorded one.
+  for (const k of ["isTransfer", "isTransferUserOverridden"] as const) {
     if (d.flagsBefore[k] !== d.flagsAfter[k] && current[k] === d.flagsAfter[k]) out[k] = d.flagsBefore[k];
   }
   return out;

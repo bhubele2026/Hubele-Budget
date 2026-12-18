@@ -1,11 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { logger } from "../../lib/logger";
-import { recapV1 } from "./recap.v1";
-import { recapV2 } from "./recap.v2";
-import { recapV3 } from "./recap.v3";
 import type { AiTask } from "../config";
 import { categorizeV1 } from "./categorize.v1";
-import { chatV1 } from "./chat.v1";
 
 // (AI-0) Versioned prompts. Each task maps version keys ("v1", "v2", …) to a
 // prompt; the newest runs unless AI_PROMPT_<TASK> names another version (an
@@ -14,7 +10,8 @@ import { chatV1 } from "./chat.v1";
 // `build`'s messages, outside text wrapped with `untrusted()`.
 //
 // Each business prompt arrives with the package that owns its task (AI-1:
-// categorize.v1; AI-4a: recap.v1). `ping.v1` exists for the tests only.
+// categorize.v1). `ping.v1` exists for the tests only. (The Ask and morning-text
+// prompts left in Stage 12.)
 
 export interface PromptDef<I = any> {
   /** Recorded on every ai_usage row, e.g. "categorize.v2". */
@@ -28,11 +25,6 @@ export type PromptRegistry = Partial<Record<AiTask, Record<string, PromptDef>>>;
 export const PROMPTS: PromptRegistry = {
   // (AI-1) The categorization prompt.
   categorize: { v1: categorizeV1 },
-  // (AI-4a) The morning recap prompt.
-  // (Dashboard refinement) v3: the cash sentence says "Checking covers $X until <day>".
-  recap: { v1: recapV1, v2: recapV2, v3: recapV3 },
-  // (AI-2) The Ask prompt.
-  chat: { v1: chatV1 },
 };
 
 function versionNumber(key: string): number {

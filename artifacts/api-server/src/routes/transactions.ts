@@ -1,3 +1,4 @@
+import { withoutRetiredTags, withoutStoredTags, workedWith } from "../lib/retiredTags";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gte, lte, isNull, ilike, sql, inArray, notExists, or } from "drizzle-orm";
 import {
@@ -15,7 +16,6 @@ import {
   categorize,
   directionGuard,
   findMatchedRuleId,
-  isHeuristicTransfer,
   loadRuleContext,
   loadUserRules,
 } from "../lib/autoCategorize";
@@ -106,9 +106,6 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
   if (q.data.excludeTransfers === true) {
     conds.push(eq(transactionsTable.isTransfer, false));
   }
-  if (typeof q.data.reimbursable === "boolean") {
-    conds.push(eq(transactionsTable.reimbursable, q.data.reimbursable));
-  }
   if (q.data.categoryId) {
     conds.push(eq(transactionsTable.categoryId, q.data.categoryId));
   }
@@ -186,7 +183,7 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;
     return {
-      ...r,
+      ...withoutStoredTags(r),
       matchedRuleId: findMatchedRuleId(r.description, r.categoryId, userRules),
       // (#888) Stable signature exposed so the client can group rows and
       // tell the user how many transactions a rename will affect.
@@ -199,17 +196,6 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
   });
   res.json(annotated);
 });
-
-/**
- * (#642) Error code returned to the client when a write would tag a
- * transfer-looking row as Unplanned. Surfaced as a short toast/inline
- * message so the user understands why nothing happened. Kept as a
- * named export so client tests / future consumers can match on the
- * `code` rather than the human-readable message.
- */
-export const UNPLANNED_TRANSFER_REJECT_CODE = "unplanned_transfer_rejected";
-export const UNPLANNED_TRANSFER_REJECT_MESSAGE =
-  "This row looks like a transfer or card payment, so it can't be tagged as Unplanned spending.";
 
 /**
  * (WP8) Is this external Plaid `account_id` one of the household's accounts?
@@ -276,7 +262,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
   // takes the charge's `source` and Plaid account, whatever the body says: a
   // part of a card charge stays on the card even when the card's
   // `plaid_accounts` row is gone, and never lands on the checking ledger.
-  const { splitOf: rawSplitOf, ...body } = parsed.data;
+  const { splitOf: rawSplitOf, ...body } = withoutRetiredTags(parsed.data);
   const splitOf = rawSplitOf?.trim() || null;
   const parent = splitOf ? await splitParentOf(req.householdId!, splitOf) : null;
   if (splitOf && !parent) {
@@ -304,6 +290,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
   // come from Plaid) so categorize() here just runs the description path.
   const insertValues: Record<string, unknown> = {
     ...body,
+    ...workedWith(body),
     ...(source !== undefined ? { source } : {}),
     plaidAccountId,
     userId: req.userId!,
@@ -335,7 +322,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
     // ⭐ (WP5d) The rule fill never files money in under an expense category,
     // nor money out under an income one: the row is stored uncategorized and
     // queued below, naming the rule. The row's own flags (a transfer, a debt,
-    // reimbursable, the card-payment flag) are judged as the client sent them.
+    // the card-payment flag) are judged as the client sent them.
     const result = categorize(
       {
         description: parsed.data.description,
@@ -350,7 +337,6 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
         ...(bodyHasIsTransfer ? { isTransfer: parsed.data.isTransfer ?? false } : {}),
         debtId: parsed.data.debtId ?? null,
         isExternalCardPayment: parsed.data.isExternalCardPayment ?? false,
-        reimbursable: parsed.data.reimbursable ?? false,
       }),
     );
     directionConflict = !bodyHasCategoryId && result.directionConflict !== null;
@@ -378,32 +364,12 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
   ) {
     insertValues.isTransfer = true;
     insertValues.isTransferUserOverridden = true;
-    insertValues.weeklyAllowance = false;
-    insertValues.monthlyAllowance = false;
-    insertValues.unplannedAllowance = false;
   }
   // (PR-0) A category named in the body was chosen by a person, so the row
   // is born locked: the categorizer never moves it. A category the rules
   // auto-filled above is NOT locked.
   if (bodyHasCategoryId && parsed.data.categoryId) {
     insertValues.categoryLockedByUser = true;
-  }
-  // (#642) Defensive guard on the create path: a row whose description
-  // already looks like a transfer / card payment must never be born
-  // tagged Unplanned, no matter what the client sent. Runs *after* the
-  // Transfer-category override (#607) above so a user explicitly picking
-  // the Transfer category — which clears `unplannedAllowance` itself —
-  // is not falsely rejected. Mirrors the dashboard's bucket predicate so
-  // the two stay in lockstep.
-  if (
-    insertValues.unplannedAllowance === true &&
-    isHeuristicTransfer(parsed.data.description)
-  ) {
-    res.status(422).json({
-      code: UNPLANNED_TRANSFER_REJECT_CODE,
-      error: UNPLANNED_TRANSFER_REJECT_MESSAGE,
-    });
-    return;
   }
   const [row] = await db
     .insert(transactionsTable)
@@ -439,7 +405,7 @@ router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
       req.log?.warn?.({ err: e, txnId: row.id }, "[transactions] direction-conflict queue failed (non-fatal)");
     }
   }
-  res.status(201).json({ ...created, autoCategorizedRuleId });
+  res.status(201).json({ ...withoutStoredTags(created), autoCategorizedRuleId });
 });
 
 router.patch(
@@ -459,9 +425,11 @@ router.patch(
     // `rememberPattern` is a legacy UI affordance kept for backward compat
     // but no longer required: assigning a category always implies "remember"
     // and auto-creates a mapping rule below. Strip it from the drizzle patch.
-    const { rememberPattern, ...patch } = parsed.data as typeof parsed.data & {
+    const { rememberPattern, ...patchRaw } = parsed.data as typeof parsed.data & {
       rememberPattern?: string | null;
     };
+    // ⭐ (Stage 9) A retired tag in the body is dropped, never written.
+    const patch = withoutRetiredTags(patchRaw);
     if (patch.debtId && !(await userOwnsDebt(req.householdId!, patch.debtId))) {
       res.status(400).json({ error: "Invalid debtId" });
       return;
@@ -519,7 +487,7 @@ router.patch(
         return;
       }
     }
-    const patchToApply: Record<string, unknown> = { ...patch };
+    const patchToApply: Record<string, unknown> = { ...patch, ...workedWith(patch) };
     if (bodyHasIsTransfer || pickingCategory) {
       patchToApply.isTransferUserOverridden = true;
     }
@@ -545,43 +513,8 @@ router.patch(
     }
     if (pickingTransfer) {
       patchToApply.isTransfer = true;
-      patchToApply.weeklyAllowance = false;
-      patchToApply.monthlyAllowance = false;
-      patchToApply.unplannedAllowance = false;
     } else if (pickingCategory && !bodyHasIsTransfer) {
       patchToApply.isTransfer = false;
-    }
-    // (#642) Reject any attempt to flip `unplannedAllowance` to true on a
-    // row whose persisted description looks like a transfer / card
-    // payment. Same heuristic the dashboard's bucket predicate uses, so
-    // the user can't sneak a transfer into Unplanned via the per-row
-    // toggle on Amex / Transactions / Forecast surfaces. Picking the
-    // Transfer category (above) already cleared the flag, so this only
-    // fires when the patch explicitly sets `unplannedAllowance=true`.
-    if (patchToApply.unplannedAllowance === true) {
-      const [existing] = await db
-        .select({
-          description: transactionsTable.description,
-          pfcPrimary: transactionsTable.pfcPrimary,
-        })
-        .from(transactionsTable)
-        .where(
-          and(
-            eq(transactionsTable.id, params.data.id),
-            eq(transactionsTable.householdId, req.householdId!),
-          ),
-        );
-      if (!existing) {
-        res.status(404).json({ error: "Not found" });
-        return;
-      }
-      if (isHeuristicTransfer(existing.description, existing.pfcPrimary)) {
-        res.status(422).json({
-          code: UNPLANNED_TRANSFER_REJECT_CODE,
-          error: UNPLANNED_TRANSFER_REJECT_MESSAGE,
-        });
-        return;
-      }
     }
     // (PR-A) The category before this write, for the `user` decision.
     // (Q2) With the row's five flags, so the decision's undo restores them too.
@@ -596,16 +529,15 @@ router.patch(
             ),
           )
       : [];
-    const [row] = await db
-      .update(transactionsTable)
-      .set(patchToApply)
-      .where(
-        and(
-          eq(transactionsTable.id, params.data.id),
-          eq(transactionsTable.householdId, req.householdId!),
-        ),
-      )
-      .returning();
+    const rowWhere = and(
+      eq(transactionsTable.id, params.data.id),
+      eq(transactionsTable.householdId, req.householdId!),
+    );
+    // Stage 9: a body of only retired tag fields leaves nothing to write.
+    const [row] =
+      Object.keys(patchToApply).length === 0
+        ? await db.select().from(transactionsTable).where(rowWhere)
+        : await db.update(transactionsTable).set(patchToApply).where(rowWhere).returning();
     if (!row) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -653,7 +585,7 @@ router.patch(
         );
     }
     res.json({
-      ...row,
+      ...withoutStoredTags(row),
       repointedRules: [],
       ruleAction: {
         kind: "none",
@@ -969,7 +901,9 @@ router.post(
       res.status(400).json({ error: parsed.error.message });
       return;
     }
-    const { ids, patch } = parsed.data;
+    const { ids, patch: patchRaw } = parsed.data;
+    // ⭐ (Stage 9) A retired tag in the patch is dropped, never written.
+    const patch = withoutRetiredTags(patchRaw);
     if (ids.length === 0) {
       res.json({ updated: 0, results: [], affectedMonths: [] });
       return;
@@ -982,6 +916,8 @@ router.post(
       ...drizzlePatch
     } = patch as typeof patch & { rememberPattern?: string | null };
     void _rememberPattern;
+    // (Stage 9) Marking rows reviewed marks them worked, in the same write (bank sync's guard).
+    Object.assign(drizzlePatch, workedWith(drizzlePatch));
     // (round 5, review H1) Bulk recategorize is an explicit user action —
     // BulkUpdateTransactionsBody's own description calls it that — exactly
     // like a one-off PATCH. Mirror PATCH /transactions/:id's
@@ -1030,45 +966,7 @@ router.post(
         return;
       }
     }
-    // (#642) Bulk variant of the per-row Unplanned guard: when the patch
-    // would set `unplannedAllowance=true`, refuse to flip any rows whose
-    // description matches the transfer / card-payment heuristic. Rather
-    // than failing the whole request (which would punish the typical
-    // case of a 50-row bulk where a single transfer slipped in), we
-    // narrow the affected ids to the safe rows and report the rejected
-    // ids back per-id so the client can surface the same toast it would
-    // see for a per-row PATCH.
-    let bulkRejectedIds: string[] = [];
-    if (drizzlePatch.unplannedAllowance === true && ids.length > 0) {
-      const rows = await db
-        .select({
-          id: transactionsTable.id,
-          description: transactionsTable.description,
-          pfcPrimary: transactionsTable.pfcPrimary,
-        })
-        .from(transactionsTable)
-        .where(
-          and(
-            eq(transactionsTable.householdId, req.householdId!),
-            inArray(transactionsTable.id, ids),
-          ),
-        );
-      const rejected = new Set<string>();
-      for (const r of rows) {
-        if (isHeuristicTransfer(r.description, r.pfcPrimary)) rejected.add(r.id);
-      }
-      bulkRejectedIds = Array.from(rejected);
-      if (bulkRejectedIds.length === ids.length) {
-        res.status(422).json({
-          code: UNPLANNED_TRANSFER_REJECT_CODE,
-          error: UNPLANNED_TRANSFER_REJECT_MESSAGE,
-        });
-        return;
-      }
-    }
-    const safeIds = bulkRejectedIds.length
-      ? ids.filter((id) => !bulkRejectedIds.includes(id))
-      : ids;
+    const safeIds = ids;
     // Empty patch (e.g. caller sent only `ids`) — nothing to write,
     // but report a per-id "ok" for each owned row so the toast still
     // makes sense. Cheap to detect and avoids issuing a no-op UPDATE.
@@ -1099,7 +997,6 @@ router.post(
       });
       return;
     }
-    const rejectedSet = new Set(bulkRejectedIds);
     // (PR-A) Categories before the write, for the `user` decisions.
     // (Q2) With each row's five flags, so a decision's undo restores them too.
     const bulkBefore =
@@ -1179,14 +1076,6 @@ router.post(
     res.json({
       updated: updated.length,
       results: ids.map((id) => {
-        if (rejectedSet.has(id)) {
-          return {
-            id,
-            ok: false,
-            error: UNPLANNED_TRANSFER_REJECT_MESSAGE,
-            code: UNPLANNED_TRANSFER_REJECT_CODE,
-          };
-        }
         return {
           id,
           ok: okIds.has(id),
@@ -1444,7 +1333,7 @@ router.post(
       res.status(404).json({ error: "Not found" });
       return;
     }
-    res.json(row);
+    res.json(withoutStoredTags(row));
   },
 );
 

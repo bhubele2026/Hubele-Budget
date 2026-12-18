@@ -18,37 +18,31 @@ export interface UserChange {
   transactionId: string;
   previousCategoryId: string | null;
   categoryId: string | null;
-  /** (Q2) The row's five flags before and after the write, so an undo can put back what it moved. */
+  /** (Q2) The row's two flags before and after the write, so an undo can put back what it moved. */
   flagsBefore?: DecisionRowFlags | null;
   flagsAfter?: DecisionRowFlags | null;
 }
 
-/** (Q2) The five row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
+/** (Q2; Stage 12: two) The row flags a hand pick can move — the columns `DecisionRowFlags` keeps. */
 export const DECISION_FLAG_COLUMNS = {
   isTransfer: transactionsTable.isTransfer,
   isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-  weeklyAllowance: transactionsTable.weeklyAllowance,
-  monthlyAllowance: transactionsTable.monthlyAllowance,
-  unplannedAllowance: transactionsTable.unplannedAllowance,
 } as const;
 
 export const DECISION_FLAG_KEYS = Object.keys(DECISION_FLAG_COLUMNS) as Array<keyof DecisionRowFlags>;
 
-/** (Q2) A row's five flags, read off any object that carries them. */
+/** (Q2) A row's two flags, read off any object that carries them. */
 export function decisionFlagsOf(row: DecisionRowFlags): DecisionRowFlags {
   return {
     isTransfer: row.isTransfer === true,
     isTransferUserOverridden: row.isTransferUserOverridden === true,
-    weeklyAllowance: row.weeklyAllowance === true,
-    monthlyAllowance: row.monthlyAllowance === true,
-    unplannedAllowance: row.unplannedAllowance === true,
   };
 }
 
 /** (Q2) The flags `setCategoryByHand` (and PATCH with `{ categoryId }`) leaves on a row. */
 export function flagsAfterHandPick(before: DecisionRowFlags, pickingTransfer: boolean): DecisionRowFlags {
   return pickingTransfer
-    ? { isTransfer: true, isTransferUserOverridden: true, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false }
+    ? { ...before, isTransfer: true, isTransferUserOverridden: true }
     : { ...before, isTransfer: false, isTransferUserOverridden: true };
 }
 
@@ -173,17 +167,15 @@ export function handPickPatch(
   categoryProvisional: false;
   isTransferUserOverridden: true;
   isTransfer: boolean;
-  weeklyAllowance?: false;
-  monthlyAllowance?: false;
-  unplannedAllowance?: false;
+  worked: true;
 } {
   return {
     categoryId,
+    worked: true,
     categoryLockedByUser: true,
     categoryProvisional: false,
     isTransferUserOverridden: true,
     isTransfer: pickingTransfer,
-    ...(pickingTransfer ? { weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false } : {}),
   };
 }
 
@@ -208,7 +200,7 @@ export async function recordHandFiling(
     previousCategoryId: string | null;
     categoryId: string | null;
     answering?: { decisionId: string; resolution: "accepted" | "corrected" };
-    /** (Q2) The row's five flags before and after the write (undo restores what moved). */
+    /** (Q2) The row's two flags before and after the write (undo restores what moved). */
     flagsBefore?: DecisionRowFlags | null;
     flagsAfter?: DecisionRowFlags | null;
   },

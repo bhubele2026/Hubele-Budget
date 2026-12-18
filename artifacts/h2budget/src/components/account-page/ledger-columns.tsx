@@ -23,7 +23,10 @@ export function LedgerColumns({
   actionsLabel = "",
   gridClass = LEDGER_GRID,
   cardLabel = "Card",
-  bucketsLabel = "Buckets",
+  bucketsLabel = null,
+  dateLabel,
+  balanceLabel,
+  caps = false,
 }: {
   /** Chase and Amex both stack a running balance under the amount. */
   amountLabel?: string;
@@ -32,11 +35,16 @@ export function LedgerColumns({
   /** (P1) null: the rows have no Card column (one card's page). */
   cardLabel?: string | null;
   /** (P1) The Amex Review mode heads the column "Spending" (words, not marks). */
-  bucketsLabel?: string;
+  bucketsLabel?: string | null;
+  /** (Stage 3) The Register's date column, right after the checkbox. */
+  dateLabel?: string;
+  /** (Stage 3) The Register's running-balance column, right after the amount. */
+  balanceLabel?: string;
+  /** (Stage 3) The Register's heads: the shared `th` voice, small capitals. */
+  caps?: boolean;
 }) {
   // (2026-11-12) Restrained heads: 12 px medium grey, sentence case, no fill — the `th` voice in ui.tsx.
-  const th =
-    "text-micro font-medium text-neutral-500";
+  const th = caps ? "text-micro font-semibold uppercase tracking-label text-secondary-ink" : "text-micro font-medium text-neutral-500";
   return (
     <div
       className={cn(
@@ -48,11 +56,13 @@ export function LedgerColumns({
     >
       {/* Selection checkbox column — a heading over a checkbox is noise. */}
       <span />
+      {dateLabel !== undefined ? <span className={th}>{dateLabel}</span> : null}
       <span className={th}>Merchant</span>
       {cardLabel === null ? null : <span className={th}>{cardLabel}</span>}
       <span className={th}>Category</span>
-      <span className={th}>{bucketsLabel}</span>
+      {bucketsLabel === null ? null : <span className={th}>{bucketsLabel}</span>}
       <span className={cn(th, "text-right")}>{amountLabel}</span>
+      {balanceLabel !== undefined ? <span className={cn(th, "text-right")}>{balanceLabel}</span> : null}
       <span className={cn(th, "text-right")}>{actionsLabel}</span>
     </div>
   );

@@ -5,6 +5,7 @@ import {
   Router as WouterRouter,
   Redirect,
   useLocation,
+  useSearch,
 } from "wouter";
 import {
   MutationCache,
@@ -28,6 +29,7 @@ import { AppLayout } from "./components/layout";
 import { PageErrorBoundary } from "@/components/page-error-boundary";
 import { askForSpineAgainIfFailed, askForUnauthorizedAgain, clerkHasSettled, isUnauthorized, noteClerkSettled } from "@/lib/spineRecovery";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { oldRouteTarget } from "@/lib/legacyRoutes";
 import { sendFreshBankingOpenHome } from "@/lib/landingRedirect";
 import { onWriteSuccess } from "@/lib/mutationInvalidation";
 import { recordDataAsOf, resetDataAsOf } from "@/lib/dataAsOf";
@@ -55,30 +57,14 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import {
   importCommandCenter,
   importForecast,
-  importForecastOverview,
-  importReports,
-  importReportsDebt,
-  importReportsCashFlow,
-  importReportsSpending,
-  importReportsBudget,
-  importReportsBehavior,
-  importDebts,
   importAvalanche,
   importAmex,
   importReviewCategories,
-  importTransactions,
+  importRegister,
   importBills,
-  importBillsOverview,
   importBudget,
-  importAllowances,
-  importSpendingPeriod,
-  importWishlist,
   importMappingRules,
   importSettings,
-  importAsk,
-  importSuggestions,
-  importNextForecast,
-  importNextAccounts,
   prefetchRoute,
   whenRouteChunkLoaded,
 } from "./lib/routePrefetch";
@@ -90,30 +76,14 @@ import {
 // a brief <Suspense> fallback shows while a route's chunk streams in.
 const CommandCenterPage = lazyWithPreload(importCommandCenter);
 const ForecastPage = lazyWithPreload(importForecast);
-const ForecastOverviewPage = lazyWithPreload(importForecastOverview);
-const ReportsPage = lazyWithPreload(importReports);
-const ReportsDebtPage = lazyWithPreload(importReportsDebt);
-const ReportsCashFlowPage = lazyWithPreload(importReportsCashFlow);
-const ReportsSpendingPage = lazyWithPreload(importReportsSpending);
-const ReportsBudgetPage = lazyWithPreload(importReportsBudget);
-const ReportsBehaviorPage = lazyWithPreload(importReportsBehavior);
-const DebtsPage = lazyWithPreload(importDebts);
 const AvalanchePage = lazyWithPreload(importAvalanche);
 const ReviewCategoriesPage = lazyWithPreload(importReviewCategories);
 const AmexPage = lazyWithPreload(importAmex);
-const TransactionsPage = lazyWithPreload(importTransactions);
+const RegisterPage = lazyWithPreload(importRegister);
 const BillsPage = lazyWithPreload(importBills);
-const BillsOverviewPage = lazyWithPreload(importBillsOverview);
 const BudgetPage = lazyWithPreload(importBudget);
-const AllowancesPage = lazyWithPreload(importAllowances);
-const SpendingPeriodPage = lazyWithPreload(importSpendingPeriod);
-const WishlistPage = lazyWithPreload(importWishlist);
 const MappingRulesPage = lazyWithPreload(importMappingRules);
 const SettingsPage = lazyWithPreload(importSettings);
-const AskPage = lazyWithPreload(importAsk);
-const SuggestionsPage = lazyWithPreload(importSuggestions);
-const NextForecastPage = lazyWithPreload(importNextForecast);
-const NextAccountsPage = lazyWithPreload(importNextAccounts);
 const PlaidOAuthPage = lazyWithPreload(() => import("./pages/plaid-oauth"));
 const NotFound = lazyWithPreload(() => import("./pages/not-found"));
 
@@ -504,6 +474,7 @@ const HAD_AUTH_HINT = typeof window !== "undefined" && readAuthHint();
 
 function ProtectedShell() {
   const [location] = useLocation();
+  const search = useSearch();
   const { isLoaded, isSignedIn } = useAuth();
   // (PERF-0) Each route change is a new page view for the ready marks (lib/perfMarks.ts). A layout effect, so it
   // runs before the new page's own effects leave their marks.
@@ -586,6 +557,13 @@ function ProtectedShell() {
   // happens after the shell has painted rather than instead of it.
   if (isLoaded && !isSignedIn) return <Redirect to="/sign-in" />;
 
+  // (Rebuild, Stage 1) An old URL whose page has been folded into its new home
+  // lands there, query string kept. The table (`lib/legacyRoutes.ts`) holds a
+  // route's redirect switched OFF until the stage that folds it, so a page is
+  // never redirected away from content that exists nowhere else yet.
+  const movedTo = oldRouteTarget(location, search);
+  if (movedTo) return <Redirect to={movedTo} replace />;
+
   // (#perf) Mount the routes only once this page's chunk can render without
   // suspending. A `lazy()` that suspends costs a ~300 ms Suspense hold even
   // when the chunk lands in 20 ms; the layout + skeleton shown meanwhile is the
@@ -609,53 +587,37 @@ function ProtectedShell() {
             <Route path="/dashboard">
               <Redirect to="/home" />
             </Route>
-            <Route path="/forecast/overview" component={ForecastOverviewPage} />
             <Route path="/forecast">
-              <ForecastPage mode="overall" />
+              <ForecastPage mode="overall" screen />
             </Route>
-            <Route path="/review/suggestions" component={SuggestionsPage} />
+            {/* Stage 7: the old Forecast pages land on /forecast (lib/legacyRoutes.ts has them live; these keep the paths declared). */}
+            <Route path="/forecast/overview">
+              <Redirect to="/forecast" />
+            </Route>
+            <Route path="/next/forecast">
+              <Redirect to="/forecast" />
+            </Route>
             <Route path="/review">
               <ForecastPage mode="review" />
             </Route>
             <Route path="/review/categories" component={ReviewCategoriesPage} />
-            <Route path="/reports" component={ReportsPage} />
-            <Route path="/reports/debt" component={ReportsDebtPage} />
-            <Route path="/reports/cashflow" component={ReportsCashFlowPage} />
-            <Route path="/reports/spending" component={ReportsSpendingPage} />
-            <Route path="/reports/budget" component={ReportsBudgetPage} />
-            <Route path="/reports/behavior" component={ReportsBehaviorPage} />
-            <Route path="/transactions" component={TransactionsPage} />
+            <Route path="/transactions" component={RegisterPage} />
             <Route path="/amex" component={AmexPage} />
-            <Route path="/debts" component={DebtsPage} />
+            <Route path="/debt" component={AvalanchePage} />
             <Route path="/avalanche" component={AvalanchePage} />
-            <Route path="/bills" component={BillsOverviewPage} />
-            <Route path="/bills/all" component={BillsPage} />
+            <Route path="/bills" component={BillsPage} />
+            <Route path="/bills/all">
+              <Redirect to="/bills" />
+            </Route>
             <Route path="/recurring">
-              <Redirect to="/bills/all" />
-            </Route>
-            {/* (W1) This week / This month: the spending views the section tabs
-                point at. Allowances' page stands in until their own content. */}
-            <Route path="/spending/week">
-              <SpendingPeriodPage view="week" />
-            </Route>
-            <Route path="/spending/month">
-              <SpendingPeriodPage view="month" />
-            </Route>
-            <Route path="/spending">
-              <Redirect to="/spending/week" />
+              <Redirect to="/bills" />
             </Route>
             <Route path="/budget" component={BudgetPage} />
-            <Route path="/allowances" component={AllowancesPage} />
-            <Route path="/wishlist" component={WishlistPage} />
             <Route path="/mapping-rules" component={MappingRulesPage} />
             <Route path="/settings" component={SettingsPage} />
-            <Route path="/ask" component={AskPage} />
             <Route path="/next/dashboard">
               <Redirect to="/home" />
             </Route>
-            <Route path="/next/forecast" component={NextForecastPage} />
-            <Route path="/next/accounts" component={NextAccountsPage} />
-            <Route path="/next/accounts/:plaidAccountId" component={NextAccountsPage} />
             <Route path="/plaid-oauth" component={PlaidOAuthPage} />
             <Route component={NotFound} />
           </Switch>

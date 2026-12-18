@@ -293,7 +293,7 @@ describe("POST /transactions/bulk-update", () => {
   // manual control over which rows are tagged Unplanned regardless of
   // their description or Plaid PFC.
   describe("(#666) Unplanned-transfer guard no longer rejects bulk patches", () => {
-    it("tags every row in a mixed bulk-update — including transfer-looking descriptions", async () => {
+    it("(Stage 9) a retired Unplanned tag in a mixed bulk-update is dropped for every row: 200, nothing written, nothing rejected", async () => {
       const safe = await insertTxn(TEST_USER, {
         description: "STARBUCKS COFFEE #221",
         unplannedAllowance: false,
@@ -314,7 +314,9 @@ describe("POST /transactions/bulk-update", () => {
         affectedMonths: string[];
         results: { id: string; ok: boolean; error: string | null; code?: string }[];
       };
-      expect(body.updated).toBe(2);
+      // The retired tag is stripped, leaving an empty patch: nothing written, no 422.
+      expect(body.updated).toBe(0);
+      expect(body.results.every((x) => x.ok && x.error === null)).toBe(true);
 
       const rows = await db
         .select({
@@ -326,8 +328,8 @@ describe("POST /transactions/bulk-update", () => {
       const flagsById = Object.fromEntries(
         rows.map((r) => [r.id, r.unplannedAllowance]),
       );
-      expect(flagsById[safe]).toBe(true);
-      expect(flagsById[transferLooking]).toBe(true);
+      expect(flagsById[safe]).toBe(false);
+      expect(flagsById[transferLooking]).toBe(false);
     });
 
     it("succeeds (200) when every id in the batch was previously rejected as transfer-looking", async () => {

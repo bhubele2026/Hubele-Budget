@@ -14,7 +14,6 @@ import {
   namesCardIssuer,
   nextHookOccurrence,
   outsideCardBalanceRead,
-  payoffFor,
   payoffsPaidBy,
   readEverydayHooks,
   type CardBalanceRead,
@@ -61,42 +60,6 @@ describe("hookPeriodOf — the period an occurrence pays for", () => {
   });
 });
 
-describe("payoffFor — charges + what is left while the period is open", () => {
-  const base = { chargesCents: 0, capCents: 30_000, spentCents: 0, periodEnd: "2026-10-10", todayISO: "2026-10-04" };
-
-  it("(S1) nothing charged, nothing spent: the whole allowance — $300", () => {
-    expect(payoffFor(base)).toEqual({ amountCents: 30_000, chargesCents: 0, remainingCents: 30_000, closed: false });
-  });
-  it("(S2) a weekly card charge moves money from remaining to charges: still $300", () => {
-    expect(payoffFor({ ...base, chargesCents: 14_160, spentCents: 14_160 }).amountCents).toBe(30_000);
-  });
-  it("(S3) an unplanned card charge sits on top: $385", () => {
-    expect(payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 }).amountCents).toBe(38_500);
-  });
-  it("(S4) a checking debit tagged weekly shrinks the payoff by exactly its amount: $340", () => {
-    const before = payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 }).amountCents;
-    const after = payoffFor({ ...base, chargesCents: 22_660, spentCents: 14_160 + 4_500 }).amountCents;
-    expect(after).toBe(34_000);
-    expect(before - after).toBe(4_500);
-  });
-  it("the period's last day is still open (today = Saturday)", () => {
-    expect(payoffFor({ ...base, chargesCents: 100, todayISO: "2026-10-10" })).toMatchObject({ closed: false, amountCents: 30_100 });
-  });
-  it("a closed period owes its charges alone — nothing is left to spend in it", () => {
-    expect(payoffFor({ ...base, chargesCents: 18_000, todayISO: "2026-10-11" })).toEqual({
-      amountCents: 18_000,
-      chargesCents: 18_000,
-      remainingCents: 0,
-      closed: true,
-    });
-  });
-  it("overspent: remaining never goes below zero (the overspend is already in the charges)", () => {
-    expect(payoffFor({ ...base, chargesCents: 40_000, spentCents: 40_000 })).toMatchObject({ remainingCents: 0, amountCents: 40_000 });
-  });
-  it("no cap: charges alone", () => {
-    expect(payoffFor({ ...base, capCents: 0, chargesCents: 4_000 }).amountCents).toBe(4_000);
-  });
-});
 
 describe("payoffsPaidBy — a due payoff is paid on evidence only", () => {
   const due = (key: string, occurrenceDate: string, amountCents: number, next = "2026-10-10"): DuePayoff => ({
@@ -330,8 +293,8 @@ describe("⭐ (F5 round 2) capHookObligationsAtBalance — a card's carried + cu
   it("hookOccurrenceAmounts: the cut is off the curve and out of incurred / carried; own = incurred + paid + capped", () => {
     const a = hookOccurrenceAmounts(
       [
-        { key: "a", itemId: "w", occurrenceDate: "2026-10-03", periodEnd: "2026-10-03", capCents: null, storedCents: 30000, spentCents: 0, ownCents: 18000, paidCents: 0, cappedCents: 18000, due: true, settled: false, partial: false },
-        { key: "b", itemId: "w", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", capCents: null, storedCents: 30000, spentCents: 0, ownCents: 26000, paidCents: 2000, cappedCents: 5000, due: true, settled: false, partial: false },
+        { key: "a", itemId: "w", occurrenceDate: "2026-10-03", periodEnd: "2026-10-03", storedCents: 30000, spentCents: 0, ownCents: 18000, paidCents: 0, cappedCents: 18000, due: true, settled: false, partial: false },
+        { key: "b", itemId: "w", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", storedCents: 30000, spentCents: 0, ownCents: 26000, paidCents: 2000, cappedCents: 5000, due: true, settled: false, partial: false },
       ],
       "2026-10-14",
     );
@@ -590,7 +553,6 @@ describe("⭐ (F5 round 3/4) cardOwedNowCents / outsideCardBalanceRead — which
 describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", () => {
   const f = (o: Partial<HookOccurrenceFacts> & { key: string; occurrenceDate: string; periodEnd: string }): HookOccurrenceFacts => ({
     itemId: "ws",
-    capCents: null,
     storedCents: 45000,
     spentCents: 0,
     ownCents: 0,
@@ -602,13 +564,13 @@ describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", (
   });
   const TODAY = "2026-10-14";
 
-  it("with a plan: open → max(0, cap − spent); closed → 0; future → the cap", () => {
+  it("(Stage 9) open → max(0, stored − category spend); closed → 0; future → the stored amount (no cap any more)", () => {
     const a = hookOccurrenceAmounts(
       [
-        f({ key: "c", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", capCents: 30000, ownCents: 24000, due: true }),
-        f({ key: "o", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", capCents: 15000, spentCents: 18000, ownCents: 12000 }),
-        f({ key: "u", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", capCents: 30000, spentCents: 18000, ownCents: 12000, itemId: "x" }),
-        f({ key: "n", occurrenceDate: "2026-10-24", periodEnd: "2026-10-24", capCents: 30000 }),
+        f({ key: "c", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", storedCents: 30000, ownCents: 24000, due: true }),
+        f({ key: "o", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", storedCents: 15000, spentCents: 18000, ownCents: 12000 }),
+        f({ key: "u", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", storedCents: 30000, spentCents: 18000, ownCents: 12000, itemId: "x" }),
+        f({ key: "n", occurrenceDate: "2026-10-24", periodEnd: "2026-10-24", storedCents: 30000 }),
       ],
       TODAY,
     );
@@ -620,12 +582,12 @@ describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", (
     ]);
   });
 
-  it("with no plan: the stored amount less the period's own purchases (never below 0) while open; closed → its purchases only", () => {
+  it("(Stage 9) the stored amount less the period's category spend (never below 0) while open; closed → its purchases only", () => {
     const a = hookOccurrenceAmounts(
       [
         f({ key: "c", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", ownCents: 12000, due: true }),
-        f({ key: "o", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 12000 }),
-        f({ key: "big", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 50000, itemId: "y" }),
+        f({ key: "o", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 12000, spentCents: 12000 }),
+        f({ key: "big", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 50000, spentCents: 50000, itemId: "y" }),
       ],
       TODAY,
     );
@@ -641,7 +603,7 @@ describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", (
       f({ key: "9-26", occurrenceDate: "2026-09-26", periodEnd: "2026-09-26", ownCents: 12000, paidCents: 12000, due: true }),
       f({ key: "10-03", occurrenceDate: "2026-10-03", periodEnd: "2026-10-03", ownCents: 13000, paidCents: 8000, due: true }),
       f({ key: "10-10", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", ownCents: 24000, due: true }),
-      f({ key: "10-17", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 12000 }),
+      f({ key: "10-17", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 12000, spentCents: 12000 }),
     ];
     const a = hookOccurrenceAmounts(facts, TODAY);
     expect(a.get("10-03")).toMatchObject({ incurredCents: 5000, paidCents: 8000, carriedTo: "10-10", amountCents: 8000, curveCents: 0 });
@@ -661,7 +623,7 @@ describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", (
       f({ key: "a", occurrenceDate: "2026-09-26", periodEnd: "2026-09-26", ownCents: 10000, due: true, reserveClosed: true }),
       f({ key: "b", occurrenceDate: "2026-10-03", periodEnd: "2026-10-03", ownCents: 20000, paidCents: 5000, due: true, reserveClosed: true }),
       f({ key: "c", occurrenceDate: "2026-10-10", periodEnd: "2026-10-10", ownCents: 30000, due: true, reserveClosed: true }),
-      f({ key: "d", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 5000 }),
+      f({ key: "d", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 5000, spentCents: 5000 }),
     ];
     const a = hookOccurrenceAmounts(facts, TODAY);
     expect(a.get("a")).toMatchObject({ incurredCents: 10000, carriedTo: "c", curveCents: 0 });
@@ -680,7 +642,7 @@ describe("(F1) hookOccurrenceAmounts — incurred + carried + allowance left", (
     const a = hookOccurrenceAmounts(
       [
         f({ key: "open", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", ownCents: 9000, reserveClosed: true }),
-        f({ key: "plan", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", capCents: 30000, spentCents: 5000, ownCents: 9000, reserveClosed: true, itemId: "x" }),
+        f({ key: "plan", occurrenceDate: "2026-10-17", periodEnd: "2026-10-17", storedCents: 30000, spentCents: 5000, ownCents: 9000, reserveClosed: true, itemId: "x" }),
         f({ key: "future", occurrenceDate: "2026-10-24", periodEnd: "2026-10-24", reserveClosed: true }),
       ],
       TODAY,

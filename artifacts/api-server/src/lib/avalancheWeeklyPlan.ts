@@ -16,9 +16,8 @@
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { avalancheSettingsTable, db, debtsTable, forecastResolutionsTable, recurringItemsTable } from "@workspace/db";
-import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger, type Strategy } from "@workspace/avalanche-core";
+import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger } from "@workspace/avalanche-core";
 import { buildForecastLedger } from "./forecastLedger";
-import type { PlanOverride } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
 import { planWeeklyAvalanche, type WeeklyPlan, type WeeklyPlanDebt } from "./avalancheWeekly";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "./debtMinSchedule";
@@ -56,7 +55,6 @@ export type WeeklyAvalanchePlan = WeeklyPlan & {
   /** `avalanche_settings.manual_extra`: the target per month. */
   monthlyTarget: number;
   cashBuffer: number;
-  strategy: Strategy;
 };
 
 /**
@@ -73,15 +71,15 @@ export function minimumsStopAfterOf(plan: Pick<WeeklyPlan, "payoffs" | "curveThr
 
 /**
  * The weekly plan, or null when the household pays the avalanche monthly.
- * `planOverride` / `correctionOverlay`: a dry run's ledger prices the plan on
+ * `correctionOverlay`: a dry run's ledger prices the plan on
  * the dry run's own curve (never shared).
  */
 export async function loadWeeklyAvalanchePlan(
   householdId: string,
   ownerUserId: string,
-  opts: { planOverride?: PlanOverride | null; correctionOverlay?: CorrectionOverlay | null } = {},
+  opts: { correctionOverlay?: CorrectionOverlay | null } = {},
 ): Promise<WeeklyAvalanchePlan | null> {
-  const dryRun = !!opts.planOverride || !!opts.correctionOverlay;
+  const dryRun = !!opts.correctionOverlay;
   const build = async (): Promise<WeeklyAvalanchePlan | null> => {
     const built = await buildWeeklyAvalanchePlan(householdId, ownerUserId, opts);
     return ledgerFreezeEnabled() && built ? deepFreeze(built) : built;
@@ -98,7 +96,7 @@ export async function loadWeeklyAvalanchePlan(
 async function buildWeeklyAvalanchePlan(
   householdId: string,
   ownerUserId: string,
-  opts: { planOverride?: PlanOverride | null; correctionOverlay?: CorrectionOverlay | null },
+  opts: { correctionOverlay?: CorrectionOverlay | null },
 ): Promise<WeeklyAvalanchePlan | null> {
   const [[settings], debtRows, recurring, inFullDebtIds, readOutrun] = await Promise.all([
     db.select().from(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, ownerUserId)),
@@ -114,7 +112,6 @@ async function buildWeeklyAvalanchePlan(
   const ledger = await buildForecastLedger(householdId, ownerUserId, {
     horizonDays: WEEKLY_BASE_HORIZON_DAYS,
     avalancheBase: true,
-    planOverride: opts.planOverride ?? null,
     correctionOverlay: opts.correctionOverlay ?? null,
   });
   const todayISO = ledger.todayISO;
@@ -164,7 +161,6 @@ async function buildWeeklyAvalanchePlan(
   const answeredDates = new Set(answers.map((a) => a.occurrenceDate).filter((d): d is string => !!d));
 
   const monthlyTarget = round2(Math.max(0, Number(settings?.manualExtra ?? 0) || 0));
-  const strategy: Strategy = settings?.strategy === "snowball" ? "snowball" : "avalanche";
   const plan = planWeeklyAvalanche({
     debts,
     monthlyTarget,
@@ -172,11 +168,10 @@ async function buildWeeklyAvalanchePlan(
     cashBuffer: ledger.cashBuffer,
     todayISO,
     curve,
-    strategy,
     answeredDates,
     // ⭐ (11/18) A bank reading the day outran (`bankReadOutrun.ts`) never sets a payment above the target pace:
     // 11/13/2026 one priced a $2,543.66 Friday on $1,832.22 that was not there. Re-read → the most that is safe.
     capAtTarget: readOutrun,
   });
-  return { ...plan, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer), strategy };
+  return { ...plan, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer) };
 }

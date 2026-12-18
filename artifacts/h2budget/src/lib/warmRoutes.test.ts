@@ -28,7 +28,6 @@ import { bankingDefaultSummaryParams } from "@/pages/banking/reviewParams";
 import { amexFirstParams } from "@/pages/amexQueries";
 import { chaseFirstFilter } from "@/pages/transactions/warm";
 import { toLedgerParams } from "@/pages/transactions/chaseLedger";
-import { currentPeriodParams } from "@/pages/spending/periodParams";
 
 // Wed 14 Oct 2026, noon in Chicago.
 const NOW = new Date("2026-10-14T17:00:00Z");
@@ -79,26 +78,14 @@ describe("warmRoute — each section warms its real first queries", () => {
     expect(keys.some((k) => k.includes('"limit":1000'))).toBe(false);
   });
 
-  it("Amex: the all-cards summary and the month's rows", async () => {
+  it("Amex: the all-cards summary and the week's charges", async () => {
     warmRoute(qc, "/amex");
     await vi.waitFor(() => expect(keys.length).toBe(3));
     expect(has(getListCategoriesQueryKey())).toBe(true); // (Q4) warmed with the card page
     const first = amexFirstParams(NOW);
     expect(has(getGetAmexSummaryQueryKey(first.summary))).toBe(true);
-    expect(has(getListTransactionsQueryKey(first.month))).toBe(true);
+    expect(has(getListTransactionsQueryKey(first.list))).toBe(true);
     expect(first.summary.accountId).toBe("all");
-  });
-
-  it("Spending: the current week's and month's period breakdown", async () => {
-    warmRoute(qc, "/spending/week");
-    await vi.waitFor(() => expect(keys.length).toBe(2));
-    expect(has(getGetPeriodBreakdownQueryKey(currentPeriodParams("week", NOW)))).toBe(true);
-    keys.length = 0;
-    warmRoute(qc, "/spending/month");
-    await vi.waitFor(() => expect(keys.length).toBe(2));
-    expect(has(getGetPeriodBreakdownQueryKey(currentPeriodParams("month", NOW)))).toBe(true);
-    expect(currentPeriodParams("week", NOW).start).toBe("2026-10-11");
-    expect(currentPeriodParams("month", NOW).start).toBe("2026-10-01");
   });
 
   it("Forecast: forecast 90 and cash-signal 90", () => {

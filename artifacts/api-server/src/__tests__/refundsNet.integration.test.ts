@@ -169,10 +169,11 @@ type Facts = {
 };
 
 describe("household spending nets refunds per account; a filed refund nets its category", () => {
-  it("week 1: the card 80.00 − 15.00 = 65.00; checking 25.00 − 100.00 → 0.00; the reimbursable refund and the payment do not net", async () => {
+  it("week 1 (Stage 9): the card 80.00 − 15.00 − 5.00 = 60.00 (the 5.00 refund's reimbursable flag is inert: it nets like any refund); checking 25.00 − 100.00 → 0.00; the payment does not net", async () => {
     const f = await get<Facts>(`/reports/spending-facts?from=${W1.start}&to=${W1.end}`);
-    expect(f.householdSpend).toEqual({ total: 65, transactionCount: 3 });
-    expect(f.refunds).toEqual({ total: 40, transactionCount: 2, fromCategories: 15 });
+    expect(f.householdSpend).toEqual({ total: 60, transactionCount: 3 });
+    // refunds: card 15 (Groceries) + 5 (unfiled) + checking capped at its 25 spend = 45, 3 rows.
+    expect(f.refunds).toEqual({ total: 45, transactionCount: 3, fromCategories: 15 });
     expect(f.realSpend).toEqual({ total: 35, transactionCount: 1 });
     expect(f.byCategory.map((c) => [c.name, c.total, c.txnCount])).toEqual([["Groceries", 35, 1]]);
     expect(f.uncategorized.total).toBe(55);
@@ -188,9 +189,9 @@ describe("household spending nets refunds per account; a filed refund nets its c
     expect(f.realSpend.total).toBe(10); // the refund was not filed to Dining
   });
 
-  it("both weeks together: one window, so the card nets 90.00 − 55.00 = 35.00; checking still 0.00", async () => {
+  it("both weeks together: one window, so the card nets 90.00 − (15 + 5 + 40 = 60.00) = 30.00; checking still 0.00", async () => {
     const f = await get<Facts>(`/reports/spending-facts?from=${W1.start}&to=${W2.end}`);
-    expect(f.householdSpend.total).toBe(35);
+    expect(f.householdSpend.total).toBe(30);
   });
 
   it("mode 'today' of the household-money classifier IS householdSpend on each window, refunds included", async () => {

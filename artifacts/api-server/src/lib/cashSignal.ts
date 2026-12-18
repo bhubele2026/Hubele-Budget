@@ -2,7 +2,7 @@ import { recurringItemsTable } from "@workspace/db";
 import { curveStartBalance, walkLedger } from "@workspace/avalanche-core";
 import { savingsDepositsOf } from "./savingsLedger";
 import { buildForecastLedger, type ForecastLedger, type LedgerItem } from "./forecastLedger";
-import type { HookPayoff, PlanOverride } from "./everydayHooks";
+import type { HookPayoff } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
 import type { SnapshotAccountResolution } from "./resolveSnapshotAccount";
 import { householdTodayISO } from "./householdClock";
@@ -521,20 +521,6 @@ export async function computeCashSignalDetailed(
 }
 
 /**
- * ⭐ (F1) The cash signal as if `planOverride` were written — the plan dialog's
- * dry run. Built on its own (never shared: the share key does not carry the
- * override), from the same ledger rules; nothing is written.
- */
-export async function computeCashSignalWithPlan(
-  householdId: string,
-  ownerUserId: string,
-  opts: { horizonDays?: number; fromDate?: string },
-  planOverride: PlanOverride,
-): Promise<DetailedCashSignal> {
-  return buildCashSignalDetailed(householdId, ownerUserId, { ...opts, planOverride });
-}
-
-/**
  * ⭐ (Q1) The cash signal as if a proposed fix were written — the correction
  * dry run (`POST /review/proposals/:key/apply?dryRun=1`). Built on its own
  * (never shared: the share key does not carry the overlay), by the same ledger
@@ -555,7 +541,6 @@ async function buildCashSignalDetailed(
   opts: {
     horizonDays?: number;
     fromDate?: string;
-    planOverride?: PlanOverride | null;
     correctionOverlay?: CorrectionOverlay | null;
   },
 ): Promise<DetailedCashSignal> {

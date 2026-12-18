@@ -5,6 +5,12 @@ import React from "react";
 
 // Stub side-effects we don't care about for this render test.
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("./settings/MoneyCard", () => ({ MoneyCard: () => <div data-testid="stub-money" /> }));
+vi.mock("@/components/owner-bank-health-sweep", () => ({ OwnerBankHealthSweepSection: () => null }));
+vi.mock("./settings/DataCard", () => ({
+  DataCard: () => <div data-testid="stub-data" />,
+  AppearanceCard: () => <div data-testid="stub-appearance" />,
+}));
 vi.mock("@/components/owner-invitations", () => ({
   OwnerInvitationsSection: () => null,
 }));
@@ -29,9 +35,6 @@ vi.mock("@workspace/api-client-react", () => {
   // Stable references — SettingsPage runs a useEffect on `settings` changes
   // that calls form.reset/setTrackers. A fresh object per render would loop.
   const SETTINGS = {
-    weeklyAllowanceAmount: "0",
-    monthlyAllowanceAmount: "0",
-    unplannedAllowanceAmount: "0",
     primaryAccount: "",
     preferences: { daysSinceTrackers: [] as unknown[] },
   };

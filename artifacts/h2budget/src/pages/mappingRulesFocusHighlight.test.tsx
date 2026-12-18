@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // Task #239 — when the user lands on /mapping-rules?focus=<id1,id2,...>
 // (e.g. via the "View" toast action after a Plaid sync or workbook
@@ -112,6 +113,7 @@ vi.mock("@workspace/api-client-react", async () => {
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories(rulesState);
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },

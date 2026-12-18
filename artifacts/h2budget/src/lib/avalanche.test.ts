@@ -53,7 +53,6 @@ describe("simulate — APR sanity & solvable subset", () => {
     const r = simulate({
       debts: [SOLVABLE[0]!],
       extraPerMonth: 0,
-      strategy: "avalanche",
     });
     expect(r.ranOutOfTime).toBe(false);
     expect(Number.isFinite(r.monthsToFreedom)).toBe(true);
@@ -67,7 +66,6 @@ describe("simulate — APR sanity & solvable subset", () => {
     const r = simulate({
       debts: [...SOLVABLE, UNDERWATER],
       extraPerMonth: 2000,
-      strategy: "avalanche",
     });
     expect(r.ranOutOfTime).toBe(false);
     expect(r.underwater.map((u) => u.id)).toContain("mattress");
@@ -77,7 +75,6 @@ describe("simulate — APR sanity & solvable subset", () => {
     const r = simulate({
       debts: [...SOLVABLE, UNDERWATER],
       extraPerMonth: 0,
-      strategy: "avalanche",
     });
     expect(r.ranOutOfTime).toBe(true);
     expect(r.underwater).toHaveLength(1);
@@ -92,7 +89,6 @@ describe("simulate — APR sanity & solvable subset", () => {
     const full = simulate({
       debts: all,
       extraPerMonth: 0,
-      strategy: "avalanche",
     });
     expect(full.ranOutOfTime).toBe(true);
     const underwaterIds = new Set(full.underwater.map((u) => u.id));
@@ -100,7 +96,6 @@ describe("simulate — APR sanity & solvable subset", () => {
     const fallback = simulate({
       debts: solvableOnly,
       extraPerMonth: 0,
-      strategy: "avalanche",
     });
     expect(fallback.ranOutOfTime).toBe(false);
     expect(Number.isFinite(fallback.monthsToFreedom)).toBe(true);
@@ -117,7 +112,6 @@ describe("simulate — per-month targets list", () => {
     const r = simulate({
       debts: SOLVABLE,
       extraPerMonth: 0,
-      strategy: "avalanche",
     });
     expect(r.months.length).toBeGreaterThan(0);
     expect(r.months[0]!.targets).toEqual([]);
@@ -130,7 +124,6 @@ describe("simulate — per-month targets list", () => {
     const r = simulate({
       debts: SOLVABLE,
       extraPerMonth: 50,
-      strategy: "avalanche",
     });
     const m0 = r.months[0]!;
     expect(m0.targets).toHaveLength(1);
@@ -149,7 +142,6 @@ describe("simulate — per-month targets list", () => {
     const r = simulate({
       debts: SOLVABLE,
       extraPerMonth: 2000,
-      strategy: "avalanche",
     });
     const m0 = r.months[0]!;
     expect(m0.targets).toHaveLength(2);
@@ -175,7 +167,6 @@ describe("simulateMinimumsOnly", () => {
   it("finishes a solvable set with finite months and interest, and never reallocates a freed minimum", () => {
     const sim = simulateMinimumsOnly({
       debts: SOLVABLE,
-      strategy: "avalanche",
     });
     expect(sim.ranOutOfTime).toBe(false);
     expect(Number.isFinite(sim.monthsToFreedom)).toBe(true);
@@ -198,7 +189,6 @@ describe("simulateMinimumsOnly", () => {
   it("runs out of time on an underwater debt (true minimums never finish)", () => {
     const sim = simulateMinimumsOnly({
       debts: [...SOLVABLE, UNDERWATER],
-      strategy: "avalanche",
     });
     expect(sim.ranOutOfTime).toBe(true);
     expect(Number.isFinite(sim.monthsToFreedom)).toBe(false);
@@ -224,14 +214,14 @@ describe("avalanche-core shared primitives (via shim)", () => {
     expect(round2(100)).toBe(100);
   });
 
-  it("targetIndex applies the shared avalanche/snowball tie-break", () => {
+  it("targetIndex takes the highest APR, the smaller balance on a tie", () => {
     const rows = [
       { apr: 0.1, balance: 500 },
       { apr: 0.3, balance: 2000 },
     ];
-    expect(targetIndex(rows, "avalanche")).toBe(1); // highest APR
-    expect(targetIndex(rows, "snowball")).toBe(0); // smallest balance
-    expect(targetIndex([{ apr: 0.2, balance: 0 }], "avalanche")).toBe(-1); // dead
+    expect(targetIndex(rows)).toBe(1); // highest APR, though the smaller balance is the other row
+    expect(targetIndex([{ apr: 0.2, balance: 900 }, { apr: 0.2, balance: 400 }])).toBe(1); // tie: smaller balance
+    expect(targetIndex([{ apr: 0.2, balance: 0 }])).toBe(-1); // dead
   });
 });
 
@@ -239,7 +229,7 @@ describe("simulate — hand-derived golden cases (via shim)", () => {
   it("single 0% debt whose min equals its balance pays off in exactly month 1", () => {
     // apr 0 => no interest; min(100, 100) = 100 paid => balance 0 in month 1.
     const debt: SimDebt = { id: "a", name: "A", apr: 0, balance: 100, minPayment: 100 };
-    const r = simulate({ debts: [debt], extraPerMonth: 0, strategy: "avalanche" });
+    const r = simulate({ debts: [debt], extraPerMonth: 0 });
     expect(r.ranOutOfTime).toBe(false);
     expect(r.monthsToFreedom).toBe(1);
     expect(r.months).toHaveLength(1);
@@ -255,7 +245,7 @@ describe("simulate — hand-derived golden cases (via shim)", () => {
     const debt: SimDebt = {
       id: "uw", name: "Underwater", apr: 0.3499, balance: 5000, minPayment: 33,
     };
-    const r = simulate({ debts: [debt], extraPerMonth: 0, strategy: "avalanche" });
+    const r = simulate({ debts: [debt], extraPerMonth: 0 });
     expect(r.ranOutOfTime).toBe(true);
     expect(r.monthsToFreedom).toBe(Infinity);
     expect(r.debtFreeDate).toBeNull();
@@ -263,19 +253,17 @@ describe("simulate — hand-derived golden cases (via shim)", () => {
 
   it("a minPayment=0, 0% debt with no extra never converges (balance stuck)", () => {
     const debt: SimDebt = { id: "z", name: "Zero", apr: 0, balance: 1000, minPayment: 0 };
-    const r = simulate({ debts: [debt], extraPerMonth: 0, strategy: "avalanche" });
+    const r = simulate({ debts: [debt], extraPerMonth: 0 });
     expect(r.ranOutOfTime).toBe(true);
     expect(r.monthsToFreedom).toBe(Infinity);
   });
 
-  it("avalanche vs snowball pick different month-1 targets", () => {
+  it("the month-1 target is the highest APR, not the smallest balance", () => {
     // A = high APR/high balance, B = low APR/low balance, mins = 0. $50 extra
     // dents but never kills either, so the first target is unambiguous.
     const A: SimDebt = { id: "A", name: "A", apr: 0.3, balance: 2000, minPayment: 0 };
     const B: SimDebt = { id: "B", name: "B", apr: 0.1, balance: 500, minPayment: 0 };
-    const av = simulate({ debts: [A, B], extraPerMonth: 50, strategy: "avalanche" });
-    const sb = simulate({ debts: [A, B], extraPerMonth: 50, strategy: "snowball" });
-    expect(av.months[0]!.activeTargetId).toBe("A");
-    expect(sb.months[0]!.activeTargetId).toBe("B");
+    const r = simulate({ debts: [A, B], extraPerMonth: 50 });
+    expect(r.months[0]!.activeTargetId).toBe("A");
   });
 });

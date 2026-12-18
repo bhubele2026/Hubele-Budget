@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("@/components/plan/DebtRangePanel", () => ({ DebtRangePanel: () => null }));
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -56,6 +55,13 @@ vi.mock("@/components/debt-plaid-link", () => ({
 // One shared stub, so a page picking up another recharts primitive does not
 // break four test files at once. See src/test-recharts-stub.tsx.
 vi.mock("recharts", () => import("@/test-recharts-stub"));
+// Stage 6: the Debt page's weekly plan and pay mutations come from the lazy features module.
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetAvalancheWeekly: () => ({ data: undefined, isLoading: false, isError: false }),
+  usePayAvalancheWeek: () => ({ mutate: () => {}, isPending: false }),
+  useUndoAvalancheWeekPay: () => ({ mutate: () => {}, isPending: false }),
+  getGetAvalancheWeeklyQueryKey: () => ["avalanche-weekly"],
+}));
 vi.mock("@workspace/api-client-react", () => {
   const noop = () => {};
   const asyncNoop = async () => undefined;
@@ -63,12 +69,14 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation2 = () => mutation;
   return {
     useListDebts: () => ({ data: SEEDED_DEBTS, isLoading: false }),
+    useListDebtBalanceHistory: () => ({ data: [] }),
+    useListPlaidLiabilityAccounts: () => ({ data: undefined, isError: false }),
+    getListPlaidLiabilityAccountsQueryKey: () => ["liabs"],
     useCreateDebt: () => mutation,
     useUpdateDebt: () => mutation,
     useDeleteDebt: () => mutation,
     useGetAvalancheSettings: () => ({
       data: {
-        strategy: "avalanche",
         manualExtra: "0",
         extraSource: "manual",
         budgetMode: "budgeted",
@@ -124,6 +132,8 @@ beforeEach(() => {
 describe("Avalanche page — Avalanche budget slider commit behavior", () => {
   it("each keyboard step commits the latest value to the server (one commit per tick, with the running value)", () => {
     renderPage();
+    // The plan settings open from the Extra chip (Stage 6).
+    fireEvent.click(screen.getByTestId("chip-extra"));
 
     const slider = screen.getByRole("slider");
     slider.focus();
@@ -146,9 +156,10 @@ describe("Avalanche page — Avalanche budget slider commit behavior", () => {
     expect(roomLeft.textContent ?? "").toContain("$925.00");
   });
 
-  it("'Reset to $0' still persists immediately", () => {
+  it("'Reset' still persists immediately", () => {
     renderPage();
-    const reset = screen.getByText("Reset to $0");
+    fireEvent.click(screen.getByTestId("chip-extra"));
+    const reset = screen.getByText("Reset");
     fireEvent.click(reset);
     expect(updateSettingsMutate).toHaveBeenCalledWith({
       data: { manualExtra: "0" },

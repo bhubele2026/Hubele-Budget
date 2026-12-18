@@ -11,6 +11,12 @@ import React from "react";
 // Inert stubs for noisy side-effects pulled in by the Settings page —
 // matches the pattern used by `settingsBankReconnect.test.tsx`.
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("./settings/MoneyCard", () => ({ MoneyCard: () => <div data-testid="stub-money" /> }));
+vi.mock("@/components/owner-bank-health-sweep", () => ({ OwnerBankHealthSweepSection: () => null }));
+vi.mock("./settings/DataCard", () => ({
+  DataCard: () => <div data-testid="stub-data" />,
+  AppearanceCard: () => <div data-testid="stub-appearance" />,
+}));
 vi.mock("@/components/owner-invitations", () => ({
   OwnerInvitationsSection: () => null,
 }));
@@ -46,9 +52,6 @@ vi.mock("@workspace/api-client-react", () => {
   const mutation = { mutate: noop, mutateAsync: asyncNoop, isPending: false };
 
   const SETTINGS = {
-    weeklyAllowanceAmount: "0",
-    monthlyAllowanceAmount: "0",
-    unplannedAllowanceAmount: "0",
     primaryAccount: "",
     preferences: { daysSinceTrackers: [] as unknown[] },
   };

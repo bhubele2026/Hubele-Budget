@@ -84,12 +84,7 @@ const base = (id, date, description, amount, acct, x = {}) => ({
   account: acct.name,
   categoryId: x.categoryId ?? null,
   forecastFlag: acct === CHECKING,
-  weeklyAllowance: x.weekly ?? false,
-  weeklyBucket: x.bucket ?? null,
-  monthlyAllowance: x.monthly ?? false,
-  unplannedAllowance: x.unplanned ?? false,
-  reimbursable: x.reimbursable ?? false,
-  reimbursed: x.reimbursed ?? false,
+  _unplanned: x.unplanned ?? false,
   reviewed: x.reviewed ?? true,
   isTransfer: x.transfer ?? false,
   isTransferUserOverridden: false,
@@ -100,7 +95,6 @@ const base = (id, date, description, amount, acct, x = {}) => ({
   notes: x.notes ?? null,
   source: acct === CHECKING ? "plaid" : CARD_SOURCE,
   member: x.member ?? null,
-  owedBy: x.owedBy ?? null,
   plaidTransactionId: `ptx-${id}`,
   plaidAccountId: acct.externalId,
   debtId: x.debtId ?? null,
@@ -195,9 +189,6 @@ function buildHistory() {
         base(`txn-ca-${String(++n).padStart(4, "0")}`, d, s[0], -amt, CARD_A, {
           categoryId: s[2],
           displayName: s[1],
-          weekly: s[3] !== "monthly",
-          bucket: s[3] !== "monthly" ? s[3] : null,
-          monthly: s[3] === "monthly",
         }),
       );
     }
@@ -208,7 +199,6 @@ function buildHistory() {
         base(`txn-cb-${String(++n).padStart(4, "0")}`, d, s[0], -amt, CARD_B, {
           categoryId: s[2],
           displayName: s[1],
-          monthly: s[3] === "monthly",
         }),
       );
     }
@@ -220,33 +210,31 @@ function buildHistory() {
 function buildNovemberCards() {
   const A = (id, date, description, displayName, amount, x) => base(id, date, description, amount, CARD_A, { displayName, ...x });
   const B = (id, date, description, displayName, amount, x) => base(id, date, description, amount, CARD_B, { displayName, ...x });
-  const wk = (categoryId, bucket) => ({ categoryId, weekly: true, bucket });
-  const mo = (categoryId) => ({ categoryId, monthly: true });
   return [
     // week of Nov 1–7
-    A("txn-ca-1101", "2026-11-01", "CORNER GROCER #114", "Corner Grocer", -82.14, wk("cat-groceries", "groceries")),
-    A("txn-ca-1102", "2026-11-02", "HILLTOP FUEL 0221", "Hilltop Fuel", -46.3, wk("cat-fuel", "misc")),
-    A("txn-ca-1103", "2026-11-03", "LANTERN THAI KITCHEN", "Lantern Thai Kitchen", -57.6, wk("cat-dining", "dining")),
-    A("txn-ca-1104", "2026-11-04", "MOSSY OAK COFFEE", "Mossy Oak Coffee", -8.75, wk("cat-dining", "dining")),
-    A("txn-ca-1105", "2026-11-05", "CORNER GROCER #114", "Corner Grocer", -64.92, wk("cat-groceries", "groceries")),
-    A("txn-ca-1106", "2026-11-05", "GREENLEAF GARDEN CTR", "Greenleaf Garden Center", -73.4, mo("cat-home-repair")),
-    A("txn-ca-1107", "2026-11-06", "NORTHGATE CINEMA", "Northgate Cinema", -31.5, wk("cat-dining", "entertainment")),
-    A("txn-ca-1108", "2026-11-06", "CORNER GROCER #114", "Corner Grocer", 12.4, { categoryId: "cat-groceries", weekly: true, bucket: "groceries", notes: "Returned item" }),
-    A("txn-ca-1109", "2026-11-07", "RIVERBEND CONFERENCE HOTEL", "Riverbend Conference Hotel", -214.0, { categoryId: "cat-travel", reimbursable: true, owedBy: "Larkfield Logistics", notes: "Work trip: to be paid back" }),
-    A("txn-ca-1110", "2026-11-07", "TIDY PAWS GROOMING", "Tidy Paws Grooming", -58.0, mo("cat-pets")),
+    A("txn-ca-1101", "2026-11-01", "CORNER GROCER #114", "Corner Grocer", -82.14, { categoryId: "cat-groceries" }),
+    A("txn-ca-1102", "2026-11-02", "HILLTOP FUEL 0221", "Hilltop Fuel", -46.3, { categoryId: "cat-fuel" }),
+    A("txn-ca-1103", "2026-11-03", "LANTERN THAI KITCHEN", "Lantern Thai Kitchen", -57.6, { categoryId: "cat-dining" }),
+    A("txn-ca-1104", "2026-11-04", "MOSSY OAK COFFEE", "Mossy Oak Coffee", -8.75, { categoryId: "cat-dining" }),
+    A("txn-ca-1105", "2026-11-05", "CORNER GROCER #114", "Corner Grocer", -64.92, { categoryId: "cat-groceries" }),
+    A("txn-ca-1106", "2026-11-05", "GREENLEAF GARDEN CTR", "Greenleaf Garden Center", -73.4, { categoryId: "cat-home-repair" }),
+    A("txn-ca-1107", "2026-11-06", "NORTHGATE CINEMA", "Northgate Cinema", -31.5, { categoryId: "cat-dining" }),
+    A("txn-ca-1108", "2026-11-06", "CORNER GROCER #114", "Corner Grocer", 12.4, { categoryId: "cat-groceries", notes: "Returned item" }),
+    A("txn-ca-1109", "2026-11-07", "RIVERBEND CONFERENCE HOTEL", "Riverbend Conference Hotel", -214.0, { categoryId: "cat-travel", notes: "Work trip: to be paid back" }),
+    A("txn-ca-1110", "2026-11-07", "TIDY PAWS GROOMING", "Tidy Paws Grooming", -58.0, { categoryId: "cat-pets" }),
     // this week (Sun Nov 8 → today): the weekly plan's $113.00
-    A("txn-ca-1112", "2026-11-08", "CORNER GROCER #114", "Corner Grocer", -54.2, { ...wk("cat-groceries", "groceries"), reviewed: false }),
-    A("txn-ca-1113", "2026-11-09", "LANTERN THAI KITCHEN", "Lantern Thai Kitchen", -38.8, { ...wk("cat-dining", "dining"), reviewed: false }),
-    A("txn-ca-1114", "2026-11-10", "NORTHGATE CINEMA", "Northgate Cinema", -20.0, { ...wk("cat-dining", "entertainment"), reviewed: false, pending: true }),
-    A("txn-ca-1115", "2026-11-09", "SUNDIAL HARDWARE #7", "Sundial Hardware", -86.45, { ...mo("cat-home-repair"), reviewed: false }),
+    A("txn-ca-1112", "2026-11-08", "CORNER GROCER #114", "Corner Grocer", -54.2, { categoryId: "cat-groceries", reviewed: false }),
+    A("txn-ca-1113", "2026-11-09", "LANTERN THAI KITCHEN", "Lantern Thai Kitchen", -38.8, { categoryId: "cat-dining", reviewed: false }),
+    A("txn-ca-1114", "2026-11-10", "NORTHGATE CINEMA", "Northgate Cinema", -20.0, { categoryId: "cat-dining", reviewed: false, pending: true }),
+    A("txn-ca-1115", "2026-11-09", "SUNDIAL HARDWARE #7", "Sundial Hardware", -86.45, { categoryId: "cat-home-repair", reviewed: false }),
     A("txn-ca-1116", "2026-11-09", "SQ *MARKET STALL 44", "Market Stall 44", -27.0, { reviewed: false }), // not filed, no category
     A("txn-ca-1117", "2026-11-10", "ROADSIDE TOW AND TIRE", "Roadside Tow & Tire", -189.0, { categoryId: "cat-fuel", unplanned: true, reviewed: false, notes: "Flat tire" }),
     // Card B
     B("txn-cb-1101", "2026-11-01", "CLOUDNEST STORAGE", "Cloudnest Storage", -9.99, { categoryId: "cat-subs" }),
     B("txn-cb-1102", "2026-11-03", "PAPERTRAIL NEWS", "Papertrail News", -12.0, { categoryId: "cat-subs" }),
-    B("txn-cb-1103", "2026-11-04", "ORCHARD HOME GOODS", "Orchard Home Goods", -128.75, mo("cat-home-repair")),
-    B("txn-cb-1104", "2026-11-06", "THREADLINE CLOTHING", "Threadline Clothing", -64.0, mo("cat-dining")),
-    B("txn-cb-1105", "2026-11-08", "WILLOW CREEK DENTAL", "Willow Creek Dental", -95.0, { ...mo("cat-health"), reviewed: false }),
+    B("txn-cb-1103", "2026-11-04", "ORCHARD HOME GOODS", "Orchard Home Goods", -128.75, { categoryId: "cat-home-repair" }),
+    B("txn-cb-1104", "2026-11-06", "THREADLINE CLOTHING", "Threadline Clothing", -64.0, { categoryId: "cat-dining" }),
+    B("txn-cb-1105", "2026-11-08", "WILLOW CREEK DENTAL", "Willow Creek Dental", -95.0, { categoryId: "cat-health", reviewed: false }),
     B("txn-cb-1106", "2026-11-09", "UNKNOWN MERCHANT 5521", "Unknown merchant 5521", -41.17, { reviewed: false }), // not filed, no category
   ];
 }
@@ -308,7 +296,6 @@ function decorateCurrent(rows) {
     const item = fx.ITEMS.find((i) => i.bank === t.description || `${i.bank} PMT` === t.description);
     const matched = fx.MATCHED_TXN_IDS.has(t.id);
     return {
-      weeklyBucket: null,
       categoryLockedByUser: false,
       splits: [],
       matchedRuleId: null,
@@ -318,11 +305,8 @@ function decorateCurrent(rows) {
       confirmedByTxnId: null,
       ...t,
       reviewed: matched,
-      // The pharmacy row is waiting to be paid back; the hardware row was marked unplanned.
-      reimbursable: t.id === "txn-pharmacy-1108",
-      owedBy: t.id === "txn-pharmacy-1108" ? "Brightwater Clinic" : null,
-      unplannedAllowance: t.id === "txn-hardware-1107",
-      weeklyAllowance: t.id === "txn-coffee-1110" ? false : t.weeklyAllowance,
+      // The hardware row was marked unplanned.
+      _unplanned: t.id === "txn-hardware-1107",
       _itemId: item?.id ?? null,
     };
   });
@@ -346,7 +330,7 @@ const BY_ID = new Map(ALL.map((t) => [t.id, t]));
 export const byId = (id) => BY_ID.get(id) ?? null;
 /** The public Transaction (no private `_` fields). */
 export const pub = (t) => {
-  const { _itemId, ...rest } = t;
+  const { _itemId, _unplanned, ...rest } = t;
   return rest;
 };
 
@@ -357,8 +341,6 @@ export const isDebtPayment = (t) => !!t.debtId || t.categoryId === "cat-debt";
 export const isBill = (t) => !!t._itemId || (t.plaidAccountId === CHECKING.externalId && t.occurredOn < "2026-10-01" && !/^txn-x-/.test(t.id));
 /** A purchase: money out that is not a payment, a debt payment or a transfer. */
 export const isSpend = (t) => Number(t.amount) < 0 && !isPayment(t) && !isDebtPayment(t);
-export const isUnfiled = (t) =>
-  isCardRow(t) && Number(t.amount) < 0 && !isPayment(t) && !t.weeklyAllowance && !t.monthlyAllowance && !t.unplannedAllowance && !t.reimbursable && t.categoryId !== "cat-subs";
 
 // ── balances ────────────────────────────────────────────────────────────────
 /** What each card owes today (positive = owed). */
@@ -387,7 +369,6 @@ export function listTransactions(q) {
     if (sources && !sources.has(t.source)) return false;
     if (q.get("uncategorized") === "true" && t.categoryId) return false;
     if (q.get("excludeTransfers") === "true" && t.isTransfer) return false;
-    if (q.get("reimbursable") === "true" && !t.reimbursable) return false;
     if (q.get("categoryId") && t.categoryId !== q.get("categoryId")) return false;
     if (q.get("plaidAccountId") && t.plaidAccountId !== q.get("plaidAccountId")) return false;
     if (search && !`${t.description} ${t.displayName}`.toLowerCase().includes(search)) return false;

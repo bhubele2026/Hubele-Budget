@@ -30,6 +30,8 @@ export type ChaseListFilter = {
   reviewed?: boolean;
   categoryId?: string;
   uncategorized?: boolean;
+  /** (Stage 3) The Register's search box: the ledger's case-insensitive match on the description or the category name. */
+  search?: string;
 };
 
 const bool = (v: boolean | undefined) => (v === undefined ? undefined : v ? "true" : "false");
@@ -44,6 +46,7 @@ export function toLedgerParams(f: ChaseListFilter): GetTransactionsLedgerParams 
   if (f.reviewed !== undefined) p.reviewed = bool(f.reviewed);
   if (f.categoryId) p.categoryId = f.categoryId;
   if (f.uncategorized) p.uncategorized = "true";
+  if (f.search) p.search = f.search;
   return p;
 }
 
@@ -57,6 +60,7 @@ export function toBulkFilter(f: ChaseListFilter): LedgerFilter {
   if (f.reviewed !== undefined) out.reviewed = f.reviewed;
   if (f.categoryId) out.categoryId = f.categoryId;
   if (f.uncategorized) out.uncategorized = true;
+  if (f.search) out.search = f.search;
   return out;
 }
 

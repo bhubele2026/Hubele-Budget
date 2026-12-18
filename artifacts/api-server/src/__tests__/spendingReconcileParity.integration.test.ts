@@ -186,7 +186,7 @@ beforeAll(async () => {
     one({ description: "AMEX EPAYMENT ACH PMT", amount: "-1200.00", categoryId: misc }),
     one({ description: "TEST LOAN PAYMENT", amount: "-245.00", categoryId: loan, debtId: debt!.id }),
     one({ description: "CASH TO SELF", amount: "-30.00", categoryId: ignore }),
-    one({ description: "OFFICE SUPPLY CO", amount: "-60.00", categoryId: groceries, reimbursable: true }),
+    one({ description: "OFFICE SUPPLY CO", amount: "-60.00", categoryId: groceries }),
     one({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: misc }),
     one({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null }),
     one({ description: "STREET VENDOR", amount: "-15.00", categoryId: uncat }),
@@ -257,14 +257,14 @@ describe("(WP6) spendingReconciliation on a randomized ledger", () => {
     // The identity, to the cent, and nothing left unexplained.
     const t = recon.terms;
     const explained =
-      cents(t.futureDated!) + cents(t.cardPayments!) + cents(t.debtPayments!) + cents(t.excludedNames!) + cents(t.reimbursable!) +
+      cents(t.futureDated!) + cents(t.cardPayments!) + cents(t.debtPayments!) + cents(t.excludedNames!) +
       cents(t.bankNoise!) + cents(t.splitsOutsideLines!) - cents(t.uncategorized!) - cents(t.parkedUncategorized!) + cents(t.refundsNetted!);
     expect(cents(recon.difference)).toBe(cents(recon.budgetActual) - cents(recon.householdSpendToDate));
     expect(explained).toBe(cents(recon.difference));
     expect(recon.unexplained).toBe("0.00");
 
     // Not vacuous: the ledger exercised the terms (rows after today only when today is not the month's last day).
-    for (const k of ["cardPayments", "debtPayments", "excludedNames", "reimbursable", "bankNoise", "uncategorized", "parkedUncategorized", "refundsNetted"]) {
+    for (const k of ["cardPayments", "debtPayments", "excludedNames", "bankNoise", "uncategorized", "parkedUncategorized", "refundsNetted"]) {
       expect(cents(t[k]!), k).toBeGreaterThan(0);
     }
     expect(cents(t.splitsOutsideLines!)).not.toBe(0);

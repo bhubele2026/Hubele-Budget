@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { withoutStoredTags } from "./retiredTags";
 import { dataAsOfOf, type DataAsOf } from "./dataAsOf";
 import {
   db,
@@ -1088,7 +1089,7 @@ export async function loadAnnotatedRows(
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;
     out.set(r.id, {
-      ...r,
+      ...withoutStoredTags(r),
       matchedRuleId: findMatchedRuleId(r.description, r.categoryId, userRules),
       merchantSignature: sig,
       displayName: alias ?? cleanMerchant(r.description),
@@ -1191,7 +1192,7 @@ export async function bulkReviewMatching(
     if (ids.length === 0) return { matched: 0, updated: 0, updatedIds: [] };
     const updated = await tx
       .update(t)
-      .set({ reviewed })
+      .set(reviewed ? { reviewed, worked: true } : { reviewed })
       .where(and(eq(t.householdId, accounts.householdId), inArray(t.id, ids), ne(t.reviewed, reviewed)))
       .returning({ id: t.id });
     return { matched: ids.length, updated: updated.length, updatedIds: updated.map((r) => r.id) };

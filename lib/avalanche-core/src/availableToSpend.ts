@@ -34,10 +34,10 @@
 //   - only the curve's own events count, so an unconfirmed guess never raises
 //     the figure (a paycheck a bank row matched away is already off the curve);
 //   - available credit is never counted — a card's open-to-buy is not money;
-//   - money that has not been filed yet (`needs_classification`) counts AGAINST
-//     the weekly cap until someone files it. Deliberate: an unfiled purchase is
-//     still a purchase, and leaving it out would let the cap read high. Filing
-//     it unplanned (or matching it to a bill) gives that room back;
+//   - a purchase the evidence rule still calls unresolved (coverage `spending`)
+//     counts AGAINST the weekly cap until it is resolved. Deliberate: an
+//     unresolved purchase is still a purchase, and leaving it out would let the
+//     cap read high. Matching it to a bill gives that room back;
 //   - (B6) a refund (`classifyRefund`) takes its credit off the pool it nets,
 //     on its own account and inside this week, never below zero
 //     (`allowanceTotals`). It is bank-confirmed money back, so the room it
@@ -55,8 +55,7 @@
 // ceiling is a CAP the household set, named `weekCap`.
 
 import { addDaysISO, dayOfWeekISO, householdDateOf, weekBounds } from "./householdTime";
-import { allowanceRemainingCents, allowanceTotals, type MovementCoverage } from "./householdMoney";
-import { evidenceSplitCents, isProvisional } from "./periodBreakdown";
+import { allowanceRemainingCents, spendNetCents, type MovementCoverage } from "./householdMoney";
 import type { EvidenceClass } from "./evidenceRule";
 
 /** How far ahead a paycheck still counts as "payday" for this figure. */
@@ -382,18 +381,17 @@ export function computePosition(inputs: PositionInputs): MoneyPosition {
   // ── The week: what counts against the cap, and what sits beside it.
   // (B6) Refunds net on their own account, never below zero (`allowanceTotals`);
   // with none, these are the plain sums they always were.
-  const netted = allowanceTotals(inputs.weekRows);
-  const discretionary = netted.discretionaryCents;
-  const unfiled = netted.unfiledCents;
-  const unplanned = netted.unplannedCents;
-  const monthly = netted.monthlyCents;
+  const discretionary = spendNetCents(inputs.weekRows);
+  const unfiled = 0;
+  const unplanned = 0;
+  const monthly = 0;
   // (Q1) The same pool split by the evidence rule — the period breakdown's own
   // call, so `knownWeek` is its `known` to the cent. Its `actualCents` is
   // `discretionary` by construction (both are the cap's pool, netted alike).
-  const split = evidenceSplitCents(
-    inputs.weekRows.map((r) => ({ allowance: r, evidenceClass: r.evidenceClass ?? null })),
-    "week",
+  const knownRowsCents = spendNetCents(
+    inputs.weekRows.filter((r) => !(r.evidenceClass === "unresolved" && r.coverage === "spending" && Number(r.spend) > 0)),
   );
+  const split = { knownCents: knownRowsCents, unresolvedCents: discretionary - knownRowsCents };
 
   const capCents = toCents(inputs.weekCap);
   let remainingCents: number | null = null;
@@ -464,7 +462,7 @@ export function computePosition(inputs: PositionInputs): MoneyPosition {
     remainingWeek: remainingCents == null ? null : money(remainingCents),
     knownWeek: money(split.knownCents),
     unresolvedWeek: money(split.unresolvedCents),
-    provisional: isProvisional(split.unresolvedCents, capCents),
+    provisional: split.unresolvedCents > Math.max(2500, capCents == null ? 0 : Math.round(Math.abs(capCents) * 0.05)),
     remainingWeekKnown: remainingKnownCents == null ? null : money(remainingKnownCents),
     paceAllowedToday: paceCents == null ? null : money(paceCents),
     withinPlan,

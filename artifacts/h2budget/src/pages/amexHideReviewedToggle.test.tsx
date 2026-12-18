@@ -47,7 +47,6 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 // (P1) The household link reads the plan state (spine / period breakdown): not this test's subject.
-vi.mock("@/components/amex-over-link", () => ({ AmexOverLink: () => null }));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: () => null }));
 vi.mock("@/components/sync-button", () => ({ SyncButton: () => null }));
 vi.mock("@/components/category-picker", () => ({
@@ -123,7 +122,7 @@ vi.mock("@workspace/api-client-react", () => {
     }),
     // Bulk runner powering every bulk action on the page (#502). The
     // perf-tweaks test exercises `runBulkPatch` via the
-    // bulk-clear-owed-by button, so honor `pendingUpdate` here too —
+    // bulk Mark reviewed button, so honor `pendingUpdate` here too —
     // a hanging bulk request is what keeps the progress chip on
     // screen long enough to assert against.
     useBulkUpdateTransactions: () => ({

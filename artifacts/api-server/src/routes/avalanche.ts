@@ -26,7 +26,6 @@ import {
 const router: IRouter = Router();
 
 const DEFAULTS = {
-  strategy: "avalanche" as const,
   extraSource: "manual" as const,
   extraBudgetCategoryId: null as string | null,
   manualExtra: "0",
@@ -239,7 +238,6 @@ async function ensureSettings(householdId: string, ownerUserId: string) {
 
 function present(row: typeof avalancheSettingsTable.$inferSelect) {
   return {
-    strategy: row.strategy,
     extraSource: row.extraSource,
     extraBudgetCategoryId: row.extraBudgetCategoryId,
     manualExtra: row.manualExtra,
@@ -607,6 +605,7 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
       debtFreeDate: null,
       curveThrough: null,
       ranOutOfTime: false,
+      totalInterest: 0,
       lastPaid,
     };
   }
@@ -621,6 +620,7 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
     debtFreeDate: plan.debtFreeDate,
     curveThrough: plan.curveThrough,
     ranOutOfTime: plan.ranOutOfTime,
+    totalInterest: plan.totalInterest,
     lastPaid,
   };
 }

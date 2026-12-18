@@ -33,11 +33,6 @@ export function inheritedStage(
     confidence: 0.95,
     explanation: "Carried over from the pending charge this one replaced.",
     inheritedFiling: {
-      weeklyAllowance: eff.weeklyAllowance,
-      monthlyAllowance: eff.monthlyAllowance,
-      unplannedAllowance: eff.unplannedAllowance,
-      weeklyBucket: eff.weeklyBucket,
-      reimbursable: eff.reimbursable,
       debtId: eff.debtId,
       categoryLockedByUser: fromPending && !!replaced.filing.categoryLockedByUser,
     },

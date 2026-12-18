@@ -28,6 +28,8 @@ export interface AvalancheWeeklyPlan {
      */
     curveThrough: string | null;
     ranOutOfTime: boolean;
+    /** The interest the plan accrues on due days */
+    totalInterest: number;
     /** The household's latest "We paid it" not undone; null when there is none. */
     lastPaid: AvalancheWeeklyLastPaid | null;
 }

@@ -42,12 +42,11 @@ vi.mock("./lib/routePrefetch", async () => {
   };
   const page = () => Promise.resolve({ default: Page });
   const names = [
-    "importCommandCenter", "importForecast", "importForecastOverview", "importReports",
-    "importReportsDebt", "importReportsCashFlow", "importReportsSpending", "importReportsBudget",
-    "importReportsBehavior", "importDebts", "importAvalanche", "importReviewCategories",
-    "importTransactions", "importBills", "importBillsOverview", "importBudget",
-    "importAllowances", "importSpendingPeriod", "importWishlist", "importMappingRules",
-    "importSettings", "importAsk", "importSuggestions", "importNextForecast", "importNextAccounts",
+    "importCommandCenter", "importForecast", "importForecastOverview",
+    "importAvalanche", "importReviewCategories",
+    "importTransactions", "importRegister", "importBills", "importBillsOverview", "importBudget",
+    "importAllowances", "importSpendingPeriod", "importMappingRules",
+    "importSettings", "importNextForecast",
   ];
   const out: Record<string, unknown> = { prefetchRoute: () => {}, whenRouteChunkLoaded: () => chunk.wait, importAmex: page };
   for (const n of names) out[n] = page;

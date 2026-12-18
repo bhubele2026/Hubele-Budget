@@ -61,7 +61,7 @@ export function memoryCandidates(row: EngineRow, ctx: EngineContext): { primary:
     return { primary: plain.filter((m) => memoryRowDirection(m.signature, kindOf(m)) === "out"), fallback: [] };
   }
   const refund =
-    classifyRefund(spendTxnOf(row), ctx.spendCtx, { reimbursableIsSpend: true, isCardAccount: isCardRow(row, ctx.accounts) }) != null;
+    classifyRefund(spendTxnOf(row), ctx.spendCtx, { isCardAccount: isCardRow(row, ctx.accounts) }) != null;
   return {
     primary: ctx.memoryBySignature.get(key) ?? [],
     fallback: plain.filter((m) => refund || memoryRowDirection(m.signature, kindOf(m)) === "in"),

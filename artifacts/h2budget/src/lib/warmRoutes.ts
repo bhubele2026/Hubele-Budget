@@ -69,9 +69,6 @@ export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
   } else if (href === "/amex") {
     lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
     warmCategories(qc);
-  } else if (href === "/spending/week" || href === "/spending/month") {
-    const view = href === "/spending/week" ? "week" : "month";
-    lazyWarm(async () => (await import("@/pages/spending/periodParams")).warmPeriod(qc, view));
   } else if (href === "/forecast/overview" || href === "/forecast" || href === "/review") {
     // Review renders the same ForecastPage in a different mode, reading the identical bundle.
     void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }) });
@@ -79,12 +76,15 @@ export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
       queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
       queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
     });
-  } else if (href === "/avalanche" || href === "/debts") {
+  } else if (href === "/debt" || href === "/avalanche" || href === "/debts") {
     void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
     void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
     void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
   } else if (href === "/bills") {
-    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey(), queryFn: () => getBillsSummary() });
+    // The Bills page asks for its month by name (this month's first day), so that is the key warmed.
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }) });
   } else if (href === "/budget") {
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;

@@ -40,11 +40,6 @@ const row = (o: Partial<ReconcileRow>): ReconcileRow => ({
   pending: false,
   isExternalCardPayment: false,
   categoryId: CAT.groceries,
-  weeklyAllowance: false,
-  monthlyAllowance: false,
-  unplannedAllowance: false,
-  weeklyBucket: null,
-  reimbursable: false,
   debtId: null,
   isTransfer: false,
   isTransferUserOverridden: false,
@@ -60,7 +55,7 @@ const futureDated = row({ amount: "-40.00", occurredOn: "2026-10-20" });
 const cardPayment = row({ description: "AMEX EPAYMENT ACH PMT", amount: "-1200.00", categoryId: CAT.misc, pfcDetailed: PFC_CARD_PAYMENT });
 const debtPayment = row({ description: "UPSTART LOAN", amount: "-245.00", categoryId: CAT.debtLine, debtId: "debt-upstart" });
 const excludedName = row({ description: "CASH TO SELF", amount: "-30.00", categoryId: CAT.ignore });
-const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00", reimbursable: true });
+const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00" });
 const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.misc });
 const splitPurchase = row({ description: "BIG BOX STORE", amount: "-80.00" });
 const uncategorized = row({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null });
@@ -95,7 +90,8 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
     expect(classifyOutflow(cardPayment, spendCtx).kind).toBe("card_payment");
     expect(classifyOutflow(debtPayment, spendCtx).kind).toBe("debt_payment");
     expect(classifyOutflow(excludedName, spendCtx).kind).toBe("excluded_category");
-    expect(classifyOutflow(reimbursable, spendCtx).kind).toBe("reimbursable");
+    // Stage 9: rule 7 is retired, so the once-reimbursable row is ordinary spend.
+    expect(classifyOutflow(reimbursable, spendCtx).kind).toBe("spend");
     expect(classifyOutflow(bankNoise, spendCtx).kind).toBe("bank_noise");
   });
 
@@ -105,8 +101,8 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
   });
 
   it("B: purchases through today, any category, less the refund on the same account", () => {
-    // 100 + 80 (whole split row) + 25 + 15 + 12 = 232.00, less the 20.00 refund
-    expect(r.householdSpendToDate).toBe(21200);
+    // 100 + 80 (whole split row) + 25 + 15 + 12 + 60 (the once-reimbursable row, now ordinary spend) = 292.00, less the 20.00 refund
+    expect(r.householdSpendToDate).toBe(27200);
   });
 
   it("⭐ one row per term, and the identity closes to the cent (unexplained 0)", () => {
@@ -115,7 +111,6 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
       cardPayments: 120000,
       debtPayments: 24500,
       excludedNames: 3000,
-      reimbursable: 6000,
       bankNoise: 50000,
       splitsOutsideLines: -3000,
       uncategorized: 2500,
@@ -123,7 +118,7 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
       refundsNetted: 2000,
     });
     expect(r.difference).toBe(r.budgetActual - r.householdSpendToDate);
-    expect(r.difference).toBe(202500);
+    expect(r.difference).toBe(196500);
     expect(explainedByTerms(r.terms)).toBe(r.difference);
     expect(r.unexplained).toBe(0);
   });

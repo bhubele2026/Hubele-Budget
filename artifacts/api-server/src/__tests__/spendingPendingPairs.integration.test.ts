@@ -56,7 +56,6 @@ import budgetRouter from "../routes/budget";
 import reportsRouter from "../routes/reports";
 import spineRouter from "../routes/spine";
 import transactionsRouter from "../routes/transactions";
-import { buildBehaviorFacts } from "../lib/behaviorFacts";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -95,7 +94,6 @@ type Facts = {
     reimbursementTotal: number;
     ignoreTotal: number;
     cardPayments: number;
-    reimbursable: number;
     replacedPending: number;
     /** (F6 round 3) Outflows on expired holds and their reversals. */
     expiredHolds: number;
@@ -223,10 +221,6 @@ describe("PR7b — a pending charge and its posted row count once in spending", 
     expect(spine.spentMonth).toBe(month.householdSpend.total);
     expect(spine.spentWeek).toBe(47.4);
     expect(spine.spentMonth).toBe(47.4);
-
-    // Habits: one visit, not two.
-    const habits = await buildBehaviorFacts(TEST_HOUSEHOLD_ID, WEEK.from, WEEK.to);
-    expect(habits.funFacts.mostVisitedMerchant).toMatchObject({ count: 1, total: 47.4 });
 
     // Nothing was deleted or re-tagged: both rows are still in the ledger.
     const rows = await db
@@ -420,7 +414,7 @@ describe("PR7b review N3 — every dollar that left lands in exactly one bucket,
     // Week A, Sun 6/07 – Sat 6/13.
     await add({ occurredOn: "2026-06-08", description: "HY-VEE 1502", amount: "-30.00", plaidAccountId: card });
     await add({ occurredOn: "2026-06-09", description: "FARMERS MARKET", amount: "-12.00", plaidAccountId: card, categoryId: null });
-    await add({ occurredOn: "2026-06-10", description: "CLIENT DINNER", amount: "-40.00", plaidAccountId: card, extra: { reimbursable: true } });
+    await add({ occurredOn: "2026-06-10", description: "CLIENT DINNER", amount: "-40.00", plaidAccountId: card });
     await add({ occurredOn: "2026-06-11", description: "CAPITAL ONE CRCARDPMT 5KX9", amount: "-100.00", plaidAccountId: checking, categoryId: null });
     await add({ occurredOn: "2026-06-12", description: "ONLINE TRANSFER TO SAV 8801", amount: "-200.00", plaidAccountId: checking, categoryId: null, extra: { isTransfer: true } });
     // A card payment that sat pending and then posted, both in week A.
@@ -448,7 +442,6 @@ describe("PR7b review N3 — every dollar that left lands in exactly one bucket,
           f.excluded.reimbursementTotal +
           f.excluded.ignoreTotal +
           f.excluded.cardPayments +
-          f.excluded.reimbursable +
           f.excluded.replacedPending) *
           100,
       ) / 100;
@@ -464,8 +457,10 @@ describe("PR7b review N3 — every dollar that left lands in exactly one bucket,
     expect(buckets(fb)).toBe(62.4);
     expect(buckets(fab)).toBe(649.4);
 
-    expect(fa.householdSpend.total).toBe(42);
-    expect(fa.excluded).toMatchObject({ cardPayments: 180, transfersTotal: 200, reimbursable: 40, replacedPending: 125 });
+    // (Stage 9) 30 + 12 + 40 = 82: the CLIENT DINNER is ordinary spend.
+    // Buckets: 82 spend + 180 card payments + 200 transfer + 125 replaced pending (80 + 45) = 587.
+    expect(fa.householdSpend.total).toBe(82);
+    expect(fa.excluded).toMatchObject({ cardPayments: 180, transfersTotal: 200, replacedPending: 125 });
     expect(fb.householdSpend.total).toBe(47.4);
     expect(fb.excluded).toMatchObject({ ignoreTotal: 15, replacedPending: 0 });
 

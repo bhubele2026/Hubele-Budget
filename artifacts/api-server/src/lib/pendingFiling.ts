@@ -35,7 +35,8 @@
 // never lets an inherited transfer flag overrule a posted row the user
 // overrode either way.
 //
-// ⭐ THE RULE (for PR-I to reuse when it writes this at sync). With P the
+// ⭐ (Stage 12) The Weekly / Monthly / Unplanned / Reimbursable tags are retired:
+// only the category, the debt and the transfer flag travel. ⭐ THE RULE. With P the
 // posted row and Q the pending row it replaced; "real category" = not null and
 // not the system Uncategorized:
 //
@@ -45,11 +46,6 @@
 //                       `isTransferUserOverridden` while Q IS.
 //                   Otherwise P's own. (Both un-overridden, or both
 //                   overridden, or only P overridden → P's own.)
-//   weekly / monthly / unplanned flags
-//                   Q's three, only when P has none of them.
-//   weeklyBucket    Q's, when P has none and both rows are weekly (after the
-//                   flag step) — mergeStatePatch fills a blank slice the same way.
-//   reimbursable    true when either is.
 //   debtId          Q's, when P has none.
 //   isTransfer      true only when P is not already a transfer, Q is, Q's
 //                   transfer flag was USER-SET (`isTransferUserOverridden`),
@@ -64,11 +60,6 @@ import { UNCATEGORIZED_CATEGORY_NAME } from "./budgetSeed";
 /** The user-state fields a posted row can inherit. */
 export interface Filing {
   categoryId: string | null;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  weeklyBucket: string | null;
-  reimbursable: boolean;
   debtId: string | null;
   isTransfer: boolean;
   /**
@@ -145,16 +136,6 @@ export function effectiveFiling<T extends Filing & { description: string }>(
     }
   }
 
-  if (!posted.weeklyAllowance && !posted.monthlyAllowance && !posted.unplannedAllowance) {
-    out.weeklyAllowance = from.weeklyAllowance;
-    out.monthlyAllowance = from.monthlyAllowance;
-    out.unplannedAllowance = from.unplannedAllowance;
-  }
-  if (!posted.weeklyBucket && from.weeklyBucket && out.weeklyAllowance && from.weeklyAllowance) {
-    out.weeklyBucket = from.weeklyBucket;
-  }
-
-  if (!posted.reimbursable && from.reimbursable) out.reimbursable = true;
   if (!posted.debtId && from.debtId) out.debtId = from.debtId;
   // (round 4, review H2) Only a USER-SET transfer flag on the pending row can
   // turn a non-transfer posted row into one, and only when the posted row was

@@ -146,24 +146,9 @@ describe("(PR14 review M3) writes that invalidate what they move themselves", ()
   });
 });
 
-describe("invalidateAfterWrite — the money position and the ways back (F7)", () => {
-  it("marks both stale, so a filed charge or a carry-over never leaves them old", () => {
-    const qc = new QueryClient();
-    qc.setQueryData(["/api/money/position"], { seeded: true });
-    qc.setQueryData(["/api/money/ways-back"], { seeded: true });
-    qc.setQueryData(UNRELATED, { seeded: true });
-    invalidateAfterWrite(qc);
-    expect(invalidated(qc, ["/api/money/position"])).toBe(true);
-    expect(invalidated(qc, ["/api/money/ways-back"])).toBe(true);
-    expect(invalidated(qc, UNRELATED)).toBe(false);
-  });
+describe("invalidateAfterWrite — the literal keys", () => {
   it("the literal keys are the generated client's", async () => {
-    const f = await import("@workspace/api-client-react/features");
-    const { MONEY_POSITION_KEY, WAYS_BACK_KEY } = await import("./mutationInvalidation");
-    expect([...MONEY_POSITION_KEY]).toEqual(f.getGetMoneyPositionQueryKey());
-    expect([...WAYS_BACK_KEY]).toEqual(f.getGetWaysBackQueryKey());
-    const { PERIOD_BREAKDOWN_KEY, AMEX_SUMMARY_KEY } = await import("./mutationInvalidation");
-    expect([...PERIOD_BREAKDOWN_KEY]).toEqual(f.getGetPeriodBreakdownQueryKey());
+    const { AMEX_SUMMARY_KEY } = await import("./mutationInvalidation");
     expect([...AMEX_SUMMARY_KEY]).toEqual((await import("@workspace/api-client-react")).getGetAmexSummaryQueryKey());
     const { CASH_SIGNAL_KEY } = await import("./mutationInvalidation");
     expect([...CASH_SIGNAL_KEY]).toEqual((await import("@workspace/api-client-react")).getGetForecastCashSignalQueryKey());
@@ -172,15 +157,13 @@ describe("invalidateAfterWrite — the money position and the ways back (F7)", (
   });
 });
 
-describe("invalidateAfterWrite — Spending and the Amex summary (T4)", () => {
-  it("marks every period breakdown and every Amex summary stale, whatever their params", () => {
+describe("invalidateAfterWrite — the Amex summary (T4)", () => {
+  it("marks every Amex summary stale, whatever its params", () => {
     const qc = new QueryClient();
-    const wk = ["/api/money/period-breakdown", { period: "week", start: "2026-10-11", rowsPerGroup: 50 }];
-    const acct = ["/api/money/period-breakdown", { period: "month", start: "2026-10-01", account: "a1" }];
     const amex = ["/api/amex/summary", { mode: "week" }];
-    for (const k of [wk, acct, amex, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    for (const k of [amex, UNRELATED]) qc.setQueryData(k, { seeded: true });
     invalidateAfterWrite(qc);
-    for (const k of [wk, acct, amex]) expect(invalidated(qc, k)).toBe(true);
+    expect(invalidated(qc, amex)).toBe(true);
     expect(invalidated(qc, UNRELATED)).toBe(false);
   });
 });

@@ -6,16 +6,16 @@
 //
 // The household: Wed 2026-10-07 12:00 CT. Chase checking, snapshot $2,000.00
 // read Sun 10/4 08:00 CT — BEFORE the card payment. Amex Platinum. "Weekly
-// Spend", stored at $450 every Saturday, is the weekly everyday hook; the
-// weekly allowance plan is $250.
+// Spend", stored at $450 every Saturday and filed under Groceries, is the weekly
+// everyday hook (Stage 9: the $250 allowance plan is not read by it).
 //   last week (9/27–10/3): TARGET −120.00 on the card (filed, weekly);
 //   this week (10/4–10/10): KROGER −40.00 (filed, weekly) and WALGREENS −25.00
 //     (UNFILED) on the card;
 //   10/6 on checking: AMERICAN EXPRESS ACH PMT −120.00 (after the snapshot) —
 //     last week's payoff, paid.
 // Hand-worked: bank today 2,000 − 120 = 1,880.00. This week's charges (every
-// coverage) 40 + 25 = 65; spent from the allowance 65; left 185; Saturday
-// 10/10 payoff 65 + 185 = 250.00; each later Saturday 250.00. Last week's 120
+// coverage) 40 + 25 = 65 = own; held back max(0, 450 − 65) = 385 (no category is read);
+// Saturday 10/10 payoff 65 + 385 = 450.00; each later Saturday 450.00. Last week's 120
 // is paid on evidence and off the curve.
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
@@ -45,7 +45,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   forecastResolutionsTable,
   forecastSettingsTable,
@@ -112,7 +111,6 @@ async function cleanup(user: string): Promise<void> {
   await db.delete(settingsTable).where(eq(settingsTable.userId, user));
   await db.delete(budgetCategoriesTable).where(eq(budgetCategoriesTable.userId, user));
   const hh = householdOf.get(user);
-  if (hh) await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, hh));
 }
 
 async function txn(t: {
@@ -121,7 +119,6 @@ async function txn(t: {
   desc: string;
   account: string | null;
   source: string;
-  weekly?: boolean;
   categoryId?: string | null;
   plaidTxnId?: string | null;
 }): Promise<string> {
@@ -136,7 +133,6 @@ async function txn(t: {
       plaidAccountId: t.account,
       plaidTransactionId: t.plaidTxnId === undefined ? `ptx-${RUN}-${randomUUID().slice(0, 8)}` : t.plaidTxnId,
       source: t.source,
-      weeklyAllowance: t.weekly ?? false,
       categoryId: t.categoryId ?? null,
       forecastFlag: t.account === CHASE,
       createdAt: createdAtStartOfHouseholdDay(t.on),
@@ -182,10 +178,9 @@ async function seed(payment: string | null = "-120.00"): Promise<void> {
   groceriesId = cat!.id;
   const [ws] = await db
     .insert(recurringItemsTable)
-    .values({ userId: TEST_USER, householdId: hh, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-10", active: "true" })
+    .values({ userId: TEST_USER, householdId: hh, name: "Weekly Spend", kind: "bill", amount: "450", frequency: "weekly", anchorDate: "2026-10-10", active: "true", categoryId: groceriesId })
     .returning();
   weeklySpendId = ws!.id;
-  await db.insert(allowancePlansTable).values({ householdId: hh, memberUserId: null, period: "weekly", amount: "250.00", effectiveFrom: "2026-05-01", source: "owner" });
   await db
     .insert(settingsTable)
     .values({ userId: TEST_USER, householdId: hh, preferences: { everydayHooks: { weekly: { recurringItemId: weeklySpendId }, monthly: null } } })
@@ -193,8 +188,8 @@ async function seed(payment: string | null = "-120.00"): Promise<void> {
       target: settingsTable.userId,
       set: { preferences: { everydayHooks: { weekly: { recurringItemId: weeklySpendId }, monthly: null } } },
     });
-  await txn({ on: "2026-09-29", amount: "-120.00", desc: "TARGET T-0812", account: PLAT, source: "plaid:amex", weekly: true, categoryId: groceriesId });
-  await txn({ on: "2026-10-05", amount: "-40.00", desc: "KROGER #442", account: PLAT, source: "plaid:amex", weekly: true, categoryId: groceriesId });
+  await txn({ on: "2026-09-29", amount: "-120.00", desc: "TARGET T-0812", account: PLAT, source: "plaid:amex", categoryId: groceriesId });
+  await txn({ on: "2026-10-05", amount: "-40.00", desc: "KROGER #442", account: PLAT, source: "plaid:amex", categoryId: groceriesId });
   await txn({ on: "2026-10-06", amount: "-25.00", desc: "WALGREENS #2231", account: PLAT, source: "plaid:amex" });
   paymentId = payment ? await txn({ on: "2026-10-06", amount: payment, desc: "AMERICAN EXPRESS ACH PMT", account: CHASE, source: "plaid:chase" }) : "";
 }
@@ -234,7 +229,7 @@ describe("(WP8) case 1 — the card payment counts once, the card purchase never
 });
 
 describe("(WP8) case 2 — the curve names plans, one hook per Saturday, and this Saturday is the week's charges plus what is left", () => {
-  it("no event names a purchase or a payment; exactly one hook event per Saturday; this week's = combinedWeekCharges + max(0, cap − spent)", async () => {
+  it("no event names a purchase or a payment; exactly one hook event per Saturday; this week's = combinedWeekCharges + max(0, stored − own) = the stored amount", async () => {
     const sig = await signal();
     for (const e of sig.events) {
       expect(e.label, JSON.stringify(e)).not.toMatch(/KROGER|WALGREENS|TARGET|AMERICAN EXPRESS ACH/i);
@@ -246,24 +241,26 @@ describe("(WP8) case 2 — the curve names plans, one hook per Saturday, and thi
     }
     expect(Object.fromEntries(perSaturday)).toEqual(Object.fromEntries(SATURDAYS.map((d) => [d, 1])));
 
-    const [payoff, position] = await Promise.all([
+    const payoff = await (
       get<{ combinedWeekCharges: number; cards: Array<{ accountId: string; weekCharges: number; chargeCount: number }> }>(
         `/amex/weekly-payoff?weekStart=${THIS_WEEK}`,
-      ),
-      get<{ weekCap: string | null; remainingWeek: string | null; spentWeekDiscretionary: string }>("/money/position"),
-    ]);
+      )
+    );
     // (Owner's decision) the card page's "this week's charges" bills every charge on the card, the unfiled WALGREENS included.
     expect(payoff.combinedWeekCharges).toBe(65);
     expect(payoff.cards.find((c) => c.accountId === PLAT)).toMatchObject({ weekCharges: 65, chargeCount: 2 });
-    expect(position.remainingWeek).toBe("185.00");
     const thisSaturday = hookEvents(sig).find((e) => e.date === "2026-10-10")!;
-    const expected = cents(payoff.combinedWeekCharges) + Math.max(0, cents(position.remainingWeek!));
+    // (Stage 9) No plan, no cap, no category read (stored 450.00). own = the in-full card's 65.00
+    // (KROGER 40 + WALGREENS 25, filed or not), so held back = max(0, 450 − 65) = 385.00 and this
+    // Saturday = 65.00 + 385.00 = 450.00. 
+    const expected = cents(payoff.combinedWeekCharges) + Math.max(0, 45000 - cents(payoff.combinedWeekCharges));
+    expect(expected).toBe(45000);
     expect(cents(thisSaturday.amount)).toBe(-expected);
-    expect(thisSaturday.amount).toBe("-250.00");
-    // Every later Saturday: nothing charged yet, the whole allowance left.
-    expect(hookEvents(sig).filter((e) => e.date > "2026-10-10").map((e) => e.amount)).toEqual(["-250.00", "-250.00", "-250.00"]);
-    // The plan the curve ignores, said so.
-    expect(sig.hookAmountIgnored).toEqual([{ itemId: weeklySpendId, cadence: "weekly", storedAmount: "450.00" }]);
+    expect(thisSaturday.amount).toBe("-450.00");
+    // Every later Saturday: no purchases yet, the whole stored 450.00 held back.
+    expect(hookEvents(sig).filter((e) => e.date > "2026-10-10").map((e) => e.amount)).toEqual(["-450.00", "-450.00", "-450.00"]);
+    // The stored amount is no longer ignored, so nothing is said to be.
+    expect(sig.hookAmountIgnored).toBeUndefined();
   });
 });
 
@@ -299,7 +296,7 @@ describe("(WP8) case 3 — last week's payoff leaves the curve on evidence of it
 
 describe("(WP8) case 4 — a split part of a card charge stays on the card", () => {
   it("POST /transactions with the charge's plaidAccountId keeps the part on the card: cash, the card's charges and the payoff do not move; both dedupe passes keep equal parts", async () => {
-    const parent = await txn({ on: "2026-10-05", amount: "-70.00", desc: "TRADER JOE S #712", account: PLAT, source: "plaid:amex", weekly: true, categoryId: groceriesId });
+    const parent = await txn({ on: "2026-10-05", amount: "-70.00", desc: "TRADER JOE S #712", account: PLAT, source: "plaid:amex", categoryId: groceriesId });
     const before = {
       bank: (await get<{ bank: { balance: string } }>("/spine")).bank.balance,
       charges: (await get<{ combinedWeekCharges: number }>(`/amex/weekly-payoff?weekStart=${THIS_WEEK}`)).combinedWeekCharges,
@@ -313,8 +310,6 @@ describe("(WP8) case 4 — a split part of a card charge stays on the card", () 
       description: "TRADER JOE S #712",
       amount: "-35.00",
       categoryId: groceriesId,
-      weeklyAllowance: true,
-      weeklyBucket: "alcohol",
       source: "plaid:amex",
       plaidAccountId: PLAT,
       notes: "Split from TRADER JOE S #712",
@@ -322,7 +317,7 @@ describe("(WP8) case 4 — a split part of a card charge stays on the card", () 
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const part = created.json as { id: string; plaidAccountId: string | null; source: string; plaidTransactionId: string | null };
     expect(part).toMatchObject({ plaidAccountId: PLAT, source: "plaid:amex", plaidTransactionId: null });
-    const patched = await request("PATCH", `/transactions/${parent}`, { amount: "-35.00", weeklyAllowance: true, weeklyBucket: "groceries" });
+    const patched = await request("PATCH", `/transactions/${parent}`, { amount: "-35.00" });
     expect(patched.status, JSON.stringify(patched.json)).toBe(200);
 
     // On the card: its own list has both halves.
@@ -395,8 +390,6 @@ describe("(WP8b) a split part names its charge, and the server puts it where the
       description: "TRADER JOE S #712",
       amount: "-35.00",
       categoryId: groceriesId,
-      weeklyAllowance: true,
-      weeklyBucket: "alcohol",
       notes: "Split from TRADER JOE S #712",
       splitOf: parent,
       ...extra,
@@ -404,7 +397,7 @@ describe("(WP8b) a split part names its charge, and the server puts it where the
 
   it("a charge whose card connection was removed (its account id is only on its rows) still splits, and the part stays on that card", async () => {
     // DELETE /plaid/items deletes the plaid_accounts row and keeps the rows with their account id: ORPHAN is that id.
-    const parent = await txn({ on: "2026-10-05", amount: "-70.00", desc: "TRADER JOE S #712", account: ORPHAN, source: "plaid:amex", weekly: true, categoryId: groceriesId });
+    const parent = await txn({ on: "2026-10-05", amount: "-70.00", desc: "TRADER JOE S #712", account: ORPHAN, source: "plaid:amex", categoryId: groceriesId });
     const before = await bank();
     // What the body says about the part's place is ignored: the charge decides.
     const created = await partOf(parent, { source: "manual", plaidAccountId: null });

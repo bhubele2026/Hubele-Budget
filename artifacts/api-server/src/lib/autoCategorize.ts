@@ -206,7 +206,6 @@ export interface CategorizeGuard {
   isTransfer?: boolean;
   debtId?: string | null;
   isExternalCardPayment?: boolean;
-  reimbursable?: boolean;
 }
 
 /**
@@ -246,7 +245,6 @@ export function categorize(
             description: desc,
             debtId: guard.debtId ?? null,
             isExternalCardPayment: guard.isExternalCardPayment ?? false,
-            reimbursable: guard.reimbursable ?? false,
             pfcDetailed: input.pfcDetailed ?? null,
           },
           matched.categoryId,
@@ -324,7 +322,6 @@ export function directionGuard(
     isTransfer?: boolean;
     debtId?: string | null;
     isExternalCardPayment?: boolean;
-    reimbursable?: boolean;
   },
 ): CategorizeGuard {
   return {
@@ -336,6 +333,5 @@ export function directionGuard(
     ...(row.isTransfer !== undefined ? { isTransfer: row.isTransfer } : {}),
     debtId: row.debtId ?? null,
     isExternalCardPayment: row.isExternalCardPayment ?? false,
-    reimbursable: row.reimbursable ?? false,
   };
 }

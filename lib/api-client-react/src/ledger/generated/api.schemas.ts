@@ -85,269 +85,6 @@ export interface HealthStatus {
   plaid: HealthPlaid;
 }
 
-export interface RecapError {
-  error: string;
-  code?: string;
-}
-
-/**
- * preview = texts are written to the server log and never sent
- */
-export type RecapDeliveryStateMode =
-  (typeof RecapDeliveryStateMode)[keyof typeof RecapDeliveryStateMode];
-
-export const RecapDeliveryStateMode = {
-  live: "live",
-  preview: "preview",
-} as const;
-
-export type RecapDeliveryStateLastDelivery = {
-  /** previewed = a console row */
-  status:
-    | "queued"
-    | "sent"
-    | "delivered"
-    | "undelivered"
-    | "failed"
-    | "previewed";
-  provider: "twilio" | "console" | "fake";
-  at: string;
-} | null;
-
-export interface RecapDeliveryState {
-  /** preview = texts are written to the server log and never sent */
-  mode: RecapDeliveryStateMode;
-  providerConfigured: boolean;
-  phoneVerified: boolean;
-  /** enabled */
-  scheduled: boolean;
-  sendTimeLocal: string;
-  timezone: string;
-  lastDelivery: RecapDeliveryStateLastDelivery;
-}
-
-export interface RecapSettings {
-  enabled: boolean;
-  delivery: RecapDeliveryState;
-  /** HH:MM, 24-hour, in `timezone` */
-  sendTimeLocal: string;
-  /** IANA zone */
-  timezone: string;
-  /** @nullable */
-  phoneLast4: string | null;
-  verified: boolean;
-  /**
-   * ISO-8601 instant
-   * @nullable
-   */
-  pausedUntil: string | null;
-  skipWeekends: boolean;
-  extraAlerts: boolean;
-  /**
-   * ISO-8601 instant
-   * @nullable
-   */
-  consentedAt: string | null;
-  /**
-   * ISO-8601 instant
-   * @nullable
-   */
-  optedOutAt: string | null;
-  /** The exact sentence the member agrees to */
-  consentText: string;
-  consentTextVersion: string;
-}
-
-export interface RecapSettingsInput {
-  enabled?: boolean;
-  sendTimeLocal?: string;
-  timezone?: string;
-  skipWeekends?: boolean;
-  extraAlerts?: boolean;
-}
-
-export interface RecapVerifyStartInput {
-  /** A US mobile number; any common format is normalised to E.164 */
-  phoneE164: string;
-  /** Must be true */
-  consent: boolean;
-}
-
-export interface RecapVerifyStartResult {
-  sent: boolean;
-  expiresAt: string;
-  /** Present only outside production when no real provider is configured. */
-  devCode?: string;
-}
-
-export interface RecapVerifyConfirmInput {
-  code: string;
-}
-
-/**
- * previewed = no text was sent
- */
-export type RecapTestSendResultStatus =
-  (typeof RecapTestSendResultStatus)[keyof typeof RecapTestSendResultStatus];
-
-export const RecapTestSendResultStatus = {
-  sent: "sent",
-  previewed: "previewed",
-} as const;
-
-export type RecapTestSendResultMode =
-  (typeof RecapTestSendResultMode)[keyof typeof RecapTestSendResultMode];
-
-export const RecapTestSendResultMode = {
-  live: "live",
-  preview: "preview",
-} as const;
-
-export interface RecapTestSendResult {
-  /** previewed = no text was sent */
-  status: RecapTestSendResultStatus;
-  mode: RecapTestSendResultMode;
-  /** @nullable */
-  deliveryId: string | null;
-  /**
-   * The text that would have been sent; present in preview.
-   * @nullable
-   */
-  text?: string | null;
-}
-
-export interface RecapPauseInput {
-  /**
-   * ISO-8601 instant
-   * @nullable
-   */
-  until: string | null;
-}
-
-export type RecapDeliveryItemKind =
-  (typeof RecapDeliveryItemKind)[keyof typeof RecapDeliveryItemKind];
-
-export const RecapDeliveryItemKind = {
-  scheduled: "scheduled",
-  test: "test",
-  verification: "verification",
-  alert: "alert",
-  reply: "reply",
-} as const;
-
-export type RecapDeliveryItemStatus =
-  (typeof RecapDeliveryItemStatus)[keyof typeof RecapDeliveryItemStatus];
-
-export const RecapDeliveryItemStatus = {
-  queued: "queued",
-  sent: "sent",
-  delivered: "delivered",
-  undelivered: "undelivered",
-  failed: "failed",
-  previewed: "previewed",
-} as const;
-
-export type RecapDeliveryItemProvider =
-  (typeof RecapDeliveryItemProvider)[keyof typeof RecapDeliveryItemProvider];
-
-export const RecapDeliveryItemProvider = {
-  twilio: "twilio",
-  console: "console",
-  fake: "fake",
-} as const;
-
-export interface RecapDeliveryItem {
-  id: string;
-  kind: RecapDeliveryItemKind;
-  /** @nullable */
-  forDate: string | null;
-  status: RecapDeliveryItemStatus;
-  provider: RecapDeliveryItemProvider;
-  createdAt: string;
-}
-
-export interface RecapPreviewInput {
-  /** YYYY-MM-DD; defaults to today in the member's time zone */
-  forDate?: string;
-}
-
-export type RecapPreviewModel = {
-  text: string;
-  source: "model";
-  /** True when the demo provider wrote it (no model ran) */
-  demo: boolean;
-} | null;
-
-export type RecapPreviewTemplate = {
-  text: string;
-};
-
-/**
- * The deterministic facts both drafts were written from (money in dollars)
- */
-export type RecapPreviewFacts = { [key: string]: unknown };
-
-export interface RecapPreview {
-  model: RecapPreviewModel;
-  template: RecapPreviewTemplate;
-  /** The deterministic facts both drafts were written from (money in dollars) */
-  facts: RecapPreviewFacts;
-}
-
-export type RecapHistoryItemSource =
-  (typeof RecapHistoryItemSource)[keyof typeof RecapHistoryItemSource];
-
-export const RecapHistoryItemSource = {
-  model: "model",
-  template: "template",
-} as const;
-
-export type RecapHistoryItemStatus =
-  (typeof RecapHistoryItemStatus)[keyof typeof RecapHistoryItemStatus];
-
-export const RecapHistoryItemStatus = {
-  drafted: "drafted",
-  sent: "sent",
-  failed: "failed",
-  skipped: "skipped",
-  previewed: "previewed",
-} as const;
-
-export type RecapHistoryItemDelivery = {
-  status:
-    | "queued"
-    | "sent"
-    | "delivered"
-    | "undelivered"
-    | "failed"
-    | "previewed";
-  provider: "twilio" | "console" | "fake";
-  createdAt: string;
-} | null;
-
-export interface RecapHistoryItem {
-  id: string;
-  forDate: string;
-  text: string;
-  source: RecapHistoryItemSource;
-  status: RecapHistoryItemStatus;
-  generatedAt: string;
-  delivery: RecapHistoryItemDelivery;
-}
-
-export interface RecapGenerateNowInput {
-  forDate?: string;
-  /** A member of the owner's household; defaults to the caller */
-  userId?: string;
-  /** Replace a recap that has not been sent */
-  replace?: boolean;
-}
-
-export interface RecapGenerateNowResult {
-  created: boolean;
-  recap: RecapHistoryItem;
-}
-
 export interface OpsJobQueueCount {
   queue: string;
   state: string;
@@ -402,24 +139,6 @@ export interface SpineNextMilestone {
   estimatedMonth: string;
 }
 
-export type DebtPlanStrategySummaryFirstKill = {
-  debtId: string;
-  month: string;
-} | null;
-
-export interface DebtPlanStrategySummary {
-  /** @nullable */
-  monthsToFreedom: number | null;
-  /**
-   * YYYY-MM
-   * @nullable
-   */
-  debtFreeMonth: string | null;
-  /** @nullable */
-  totalInterest: number | null;
-  firstKill: DebtPlanStrategySummaryFirstKill;
-}
-
 export interface DebtPlanAssumption {
   key: string;
   text: string;
@@ -443,57 +162,6 @@ export interface DebtPlanMilestone {
   monthIndex: number;
   estimatedMonth: string;
 }
-
-export type DebtPlanStrategy =
-  (typeof DebtPlanStrategy)[keyof typeof DebtPlanStrategy];
-
-export const DebtPlanStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
-
-export type DebtPlanComparisonDelta = {
-  /**
-   * Snowball minus avalanche
-   * @nullable
-   */
-  months: number | null;
-  /**
-   * Snowball minus avalanche
-   * @nullable
-   */
-  interest: number | null;
-};
-
-export type DebtPlanComparisonKillMonthsItem = {
-  debtId: string;
-  /** @nullable */
-  avalanche: string | null;
-  /** @nullable */
-  snowball: string | null;
-};
-
-export type DebtPlanComparisonDetailDebtsItem = {
-  debtId: string;
-  name: string;
-  apr: number;
-  balance: number;
-  minPayment: number;
-  /** @nullable */
-  minPaymentSource: string | null;
-};
-
-export type DebtPlanComparisonDetail = {
-  debts: DebtPlanComparisonDetailDebtsItem[];
-};
-
-export type DebtPlanComparison = {
-  avalanche: DebtPlanStrategySummary;
-  snowball: DebtPlanStrategySummary;
-  delta: DebtPlanComparisonDelta;
-  killMonths: DebtPlanComparisonKillMonthsItem[];
-  detail: DebtPlanComparisonDetail;
-};
 
 export type DebtPlanRangeRunsItemKey =
   (typeof DebtPlanRangeRunsItemKey)[keyof typeof DebtPlanRangeRunsItemKey];
@@ -560,14 +228,12 @@ export type DebtPlanPlanned60dItem = {
 };
 
 /**
- * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.
+ * (PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.
  */
 export interface DebtPlan {
   asOf: string;
-  strategy: DebtPlanStrategy;
   /** avalanche_settings.manual_extra — the extra the forecast plans */
   extraMonthly: number;
-  comparison: DebtPlanComparison;
   range: DebtPlanRange;
   milestones: DebtPlanMilestones;
   /** Debt minimums and the Avalanche extra still on the cash curve in the next 60 days */
@@ -1106,142 +772,6 @@ export type SpineDebt = {
   newChargesMtd: number;
 };
 
-/**
- * MoneyPosition.horizon.kind
- */
-export type SpinePositionHorizonKind =
-  (typeof SpinePositionHorizonKind)[keyof typeof SpinePositionHorizonKind];
-
-export const SpinePositionHorizonKind = {
-  payday: "payday",
-  week_end: "week_end",
-} as const;
-
-/**
- * MoneyPosition.withinPlan
- * @nullable
- */
-export type SpinePositionWithinPlan =
-  | (typeof SpinePositionWithinPlan)[keyof typeof SpinePositionWithinPlan]
-  | null;
-
-export const SpinePositionWithinPlan = {
-  over: "over",
-  tight: "tight",
-  yes: "yes",
-} as const;
-
-export type SpinePositionConfidence =
-  (typeof SpinePositionConfidence)[keyof typeof SpinePositionConfidence];
-
-export const SpinePositionConfidence = {
-  firm: "firm",
-  estimated: "estimated",
-} as const;
-
-/**
- * (V5) The carry-over the household chose for this week. It lowers remainingWeek (and so safeToSpendNow); weekCap stays the cap.
- */
-export interface PositionWeekAdjustment {
-  /** Signed two-decimal dollars, never positive (e.g. "-40.00") */
-  amount: string;
-  /** @nullable */
-  reason: string | null;
-  /** The Sunday of the week it lowers */
-  weekStart: string;
-}
-
-/**
- * (PR-B1) The headline of the money position — the same buildMoneyPosition call GET /money/position makes, field for field. Never credit, a limit, a debt balance or an amount owed.
- */
-export interface SpinePosition {
-  /**
-   * (PERF) MoneyPosition.weekCap — this week's cap; null when none is set
-   * @nullable
-   */
-  weekCap: string | null;
-  /**
-   * (PERF) The forecast's own amount for this week with no plan: the earliest weekly hook reserve of GET /forecast/cash-signal?horizonDays=90 when it is sized from the stored amount (basis stored_amount), its storedAmount; null otherwise. What Home's "Spent this week" measures against when weekCap is null.
-   * @nullable
-   */
-  weekForecastAmount: string | null;
-  /**
-   * MoneyPosition.safeToSpendNow
-   * @nullable
-   */
-  safeToSpendNow: string | null;
-  /**
-   * MoneyPosition.remainingWeek
-   * @nullable
-   */
-  remainingWeek: string | null;
-  /** (Q1) MoneyPosition.knownWeek — Counts toward plan */
-  knownWeek: string;
-  /** (Q1) MoneyPosition.unresolvedWeek — Unconfirmed */
-  unresolvedWeek: string;
-  /** (Q1) MoneyPosition.provisional */
-  provisional: boolean;
-  /**
-   * (Q1) MoneyPosition.remainingWeekKnown; null when the plan is not set
-   * @nullable
-   */
-  remainingWeekKnown: string | null;
-  /**
-   * MoneyPosition.availableUntilPayday
-   * @nullable
-   */
-  availableUntilPayday: string | null;
-  /**
-   * MoneyPosition.paydayDate
-   * @nullable
-   */
-  paydayDate: string | null;
-  /** MoneyPosition.horizon.kind */
-  horizonKind: SpinePositionHorizonKind;
-  /**
-   * MoneyPosition.withinPlan
-   * @nullable
-   */
-  withinPlan: SpinePositionWithinPlan;
-  confidence: SpinePositionConfidence;
-  /** The bank data is stale; every figure is from the last good snapshot */
-  degraded: boolean;
-  /** MoneyPosition.weekAdjustment */
-  weekAdjustment: PositionWeekAdjustment | null;
-}
-
-export type SpineMonthAllowanceStatus =
-  (typeof SpineMonthAllowanceStatus)[keyof typeof SpineMonthAllowanceStatus];
-
-export const SpineMonthAllowanceStatus = {
-  not_set: "not_set",
-  within: "within",
-  over: "over",
-} as const;
-
-/**
- * (S3) This month's monthly allowance — the same function GET /money/period-breakdown?period=month answers with (plan.amount, actual, and S6: remaining, over — allowancePeriodFigures, the breakdown's own call). A screen quotes remaining / over; it never subtracts plan − actual itself. Never a debt balance, credit or a limit.
- */
-export interface SpineMonthAllowance {
-  /**
-   * The monthly plan; null when not set (never "0.00")
-   * @nullable
-   */
-  plan: string | null;
-  actual: string;
-  status: SpineMonthAllowanceStatus;
-  /**
-   * (S6) plan − actual (negative when over), two decimals — the breakdown's `remaining`. Null when no plan is set (never "0.00").
-   * @nullable
-   */
-  remaining: string | null;
-  /**
-   * (S6) max(0, −remaining), two decimals — the breakdown's `over`. Null when no plan is set.
-   * @nullable
-   */
-  over: string | null;
-}
-
 export type SpineBankCheckStatus =
   (typeof SpineBankCheckStatus)[keyof typeof SpineBankCheckStatus];
 
@@ -1387,501 +917,9 @@ export interface Spine {
   debt: SpineDebt;
   /** computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET /banking/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once) */
   reviewCount: number;
-  position: SpinePosition;
-  monthAllowance: SpineMonthAllowance;
   bankConfidence: SpineBankConfidence;
   /** (SAVINGS) The money an active goal holds in checking; null when none */
   savings: SpineSavings | null;
-}
-
-export interface MoneyPositionEstimate {
-  itemId: string;
-  label: string;
-  /** Signed like the plan (negative is money out) */
-  amount: string;
-  date: string;
-}
-
-export interface EvaluateAffordBody {
-  /**
-   * Dollars.
-   * @maximum 100000
-   * @exclusiveMinimum 0
-   */
-  amount: number;
-  /**
-   * Today when omitted; a past date is counted today.
-   * @pattern ^\d{4}-\d{2}-\d{2}$
-   */
-  date?: string;
-  categoryId?: string;
-  /**
-   * The member making the purchase (the shared weekly cap is used).
-   * @maxLength 200
-   */
-  member?: string;
-}
-
-export interface AffordFigures {
-  /** @nullable */
-  safeToSpendNow: string | null;
-  /**
-   * The cautious total's remaining (includes unconfirmed)
-   * @nullable
-   */
-  remainingWeek: string | null;
-  /**
-   * (Q5 fix) The plan against what counts toward it (= the position's remainingWeekKnown); null with no cap
-   * @nullable
-   */
-  remainingWeekKnown: string | null;
-  /** @nullable */
-  availableUntilPayday: string | null;
-  /** The curve's lowest end-of-day balance over its window. */
-  lowest: string;
-  /** @nullable */
-  lowestDate: string | null;
-  /**
-   * YYYY-MM.
-   * @nullable
-   */
-  debtFreeEarliest: string | null;
-  /**
-   * YYYY-MM; null when open-ended.
-   * @nullable
-   */
-  debtFreeLatest: string | null;
-  /** @nullable */
-  totalInterestLow: string | null;
-}
-
-export interface AffordDelta {
-  /** @nullable */
-  safeToSpendNow: string | null;
-  /** @nullable */
-  remainingWeek: string | null;
-  /** @nullable */
-  remainingWeekKnown: string | null;
-  /** @nullable */
-  availableUntilPayday: string | null;
-  lowest: string;
-  /**
-   * The proposed lowest day when the purchase moved it.
-   * @nullable
-   */
-  lowestDate: string | null;
-  /**
-   * Months later.
-   * @nullable
-   */
-  debtFreeEarliest: number | null;
-  /**
-   * Months later.
-   * @nullable
-   */
-  debtFreeLatest: number | null;
-  /** @nullable */
-  totalInterestLow: string | null;
-}
-
-export interface AffordCategoryEffect {
-  categoryId: string;
-  /** @nullable */
-  remainingBefore: string | null;
-  /** @nullable */
-  remainingAfter: string | null;
-}
-
-export interface AffordDebtEffect {
-  affected: boolean;
-  cut: string;
-  /** @nullable */
-  cutMonth: string | null;
-  /** @nullable */
-  debtFreeMonthShift: number | null;
-  /** @nullable */
-  interestDelta: string | null;
-}
-
-export type AffordResultVerdict =
-  (typeof AffordResultVerdict)[keyof typeof AffordResultVerdict];
-
-export const AffordResultVerdict = {
-  fits: "fits",
-  tight: "tight",
-  breaks_buffer: "breaks_buffer",
-  breaks_zero: "breaks_zero",
-} as const;
-
-export interface AffordResult {
-  amount: string;
-  dateISO: string;
-  baseline: AffordFigures;
-  proposed: AffordFigures;
-  delta: AffordDelta;
-  category: AffordCategoryEffect | null;
-  debt: AffordDebtEffect;
-  verdict: AffordResultVerdict;
-  assumptions: string[];
-}
-
-export type WishlistEvaluationVerdict =
-  (typeof WishlistEvaluationVerdict)[keyof typeof WishlistEvaluationVerdict];
-
-export const WishlistEvaluationVerdict = {
-  fits: "fits",
-  tight: "tight",
-  breaks_buffer: "breaks_buffer",
-  breaks_zero: "breaks_zero",
-} as const;
-
-export interface WishlistEvaluation {
-  evaluatedAt: string;
-  verdict: WishlistEvaluationVerdict;
-  /** @nullable */
-  safeToSpendNowAfter: string | null;
-  /** @nullable */
-  availableUntilPaydayAfter: string | null;
-}
-
-export interface WishlistEvaluationResult {
-  itemId: string;
-  lastEvaluation: WishlistEvaluation;
-}
-
-/**
- * computeCashSignal().status
- */
-export type MoneyPositionStatus =
-  (typeof MoneyPositionStatus)[keyof typeof MoneyPositionStatus];
-
-export const MoneyPositionStatus = {
-  ready: "ready",
-  tight: "tight",
-  not_yet: "not_yet",
-  no_data: "no_data",
-} as const;
-
-export type MoneyPositionPayday = {
-  itemId: string;
-  label: string;
-  amount: string;
-} | null;
-
-export type MoneyPositionHorizonKind =
-  (typeof MoneyPositionHorizonKind)[keyof typeof MoneyPositionHorizonKind];
-
-export const MoneyPositionHorizonKind = {
-  payday: "payday",
-  week_end: "week_end",
-} as const;
-
-export type MoneyPositionHorizon = {
-  kind: MoneyPositionHorizonKind;
-  /** The payday, or this week's Saturday */
-  endDate: string;
-  /** The last day the cash figures count (payday itself, before its paycheck; or the Saturday) */
-  lastDay: string;
-};
-
-/**
- * @nullable
- */
-export type MoneyPositionWithinPlan =
-  | (typeof MoneyPositionWithinPlan)[keyof typeof MoneyPositionWithinPlan]
-  | null;
-
-export const MoneyPositionWithinPlan = {
-  over: "over",
-  tight: "tight",
-  yes: "yes",
-} as const;
-
-export type MoneyPositionConfidence =
-  (typeof MoneyPositionConfidence)[keyof typeof MoneyPositionConfidence];
-
-export const MoneyPositionConfidence = {
-  firm: "firm",
-  estimated: "estimated",
-} as const;
-
-/**
- * @nullable
- */
-export type MoneyPositionDegradedReason =
-  | (typeof MoneyPositionDegradedReason)[keyof typeof MoneyPositionDegradedReason]
-  | null;
-
-export const MoneyPositionDegradedReason = {
-  refresh_failed: "refresh_failed",
-  old: "old",
-  manual_old: "manual_old",
-} as const;
-
-/**
- * (PR-B1) computePosition's answer. Money is a two-decimal string. Payday is the first income plan on the forecast curve after today, within 45 days, of at least 25% of the largest active income plan; the window runs from today through payday, and on payday the bills count before the paycheck (that day reads its balance less every income plan dated payday). Without a payday the window runs through this week's Saturday. availableUntilPayday = max(0, lowest end-of-day balance in the window − cash buffer − reserves held), null — never a false zero — with no bank data or no curve. remainingWeek = weekCap + weekAdjustment − spentWeekDiscretionary (weekly-allowance spend plus spend not yet filed; weekAdjustment is the household's own carry-over for this week, never positive, 0 when none). safeToSpendNow = max(0, min(remainingWeek, availableUntilPayday)). (Q1) The week contract (names in avalanche-core glossary.ts): knownWeek ("Counts toward plan") = spentWeekDiscretionary without the F2 evidence rule's unresolved rows, netted the same way; unresolvedWeek ("Unconfirmed") = spentWeekDiscretionary − knownWeek; provisional = unresolvedWeek > max($25, 5% of the cap); remainingWeekKnown = weekCap + weekAdjustment − knownWeek, null with no cap. Each equals GET /money/period-breakdown's current week (known, unresolved.amount, provisional, remaining) to the cent. remainingWeek, withinPlan and safeToSpendNow stay cautious.
- */
-export interface MoneyPosition {
-  todayISO: string;
-  /** computeCashSignal().status */
-  status: MoneyPositionStatus;
-  /** @nullable */
-  paydayDate: string | null;
-  payday: MoneyPositionPayday;
-  horizon: MoneyPositionHorizon;
-  /** @nullable */
-  lowestUntilPayday: string | null;
-  /** @nullable */
-  lowestUntilPaydayDate: string | null;
-  /** Sum of the planned outflows landing in the window, payday's own bills included */
-  committedUntilPayday: string;
-  cashBuffer: string;
-  /** Money the active goals hold back in checking (reserved in checking, not backed by an account) */
-  reservesHeld: string;
-  /** @nullable */
-  availableUntilPayday: string | null;
-  weekStart: string;
-  weekEnd: string;
-  /**
-   * This week's cap from allowance_plans (or the week's override); null when none is set, and a $0 week is none
-   * @nullable
-   */
-  weekCap: string | null;
-  /** (V5) The household's own carry-over for this week, or null */
-  weekAdjustment: PositionWeekAdjustment | null;
-  spentWeekDiscretionary: string;
-  /** The part of spentWeekDiscretionary not yet filed — it counts against the cap until it is */
-  needsClassificationWeek: string;
-  unplannedWeek: string;
-  monthlyWeek: string;
-  /**
-   * Cautious: weekCap + weekAdjustment − spentWeekDiscretionary; null when the plan is not set
-   * @nullable
-   */
-  remainingWeek: string | null;
-  /** (Q1) Counts toward plan: spentWeekDiscretionary without its unresolved rows (the F2 evidence rule), refunds netted per account and never below zero, exactly as spentWeekDiscretionary is */
-  knownWeek: string;
-  /** (Q1) Unconfirmed: spentWeekDiscretionary − knownWeek (≥ 0) */
-  unresolvedWeek: string;
-  /** (Q1) unresolvedWeek > max($25, 5% of the cap; $25 with no cap) */
-  provisional: boolean;
-  /**
-   * (Q1) weekCap + weekAdjustment − knownWeek (negative when over); null when the plan is not set — never "0.00"
-   * @nullable
-   */
-  remainingWeekKnown: string | null;
-  /**
-   * weekCap × days elapsed (today included) ÷ 7
-   * @nullable
-   */
-  paceAllowedToday: string | null;
-  /** @nullable */
-  withinPlan: MoneyPositionWithinPlan;
-  /** @nullable */
-  safeToSpendNow: string | null;
-  confidence: MoneyPositionConfidence;
-  estimates: MoneyPositionEstimate[];
-  assumptions: string[];
-  degraded: boolean;
-  /** @nullable */
-  degradedReason: MoneyPositionDegradedReason;
-}
-
-export type PeriodBreakdownPeriod =
-  (typeof PeriodBreakdownPeriod)[keyof typeof PeriodBreakdownPeriod];
-
-export const PeriodBreakdownPeriod = {
-  week: "week",
-  month: "month",
-} as const;
-
-export type PeriodBreakdownBasis =
-  (typeof PeriodBreakdownBasis)[keyof typeof PeriodBreakdownBasis];
-
-export const PeriodBreakdownBasis = {
-  weekly_allowance: "weekly_allowance",
-  monthly_allowance: "monthly_allowance",
-} as const;
-
-export type PeriodBreakdownTimezone =
-  (typeof PeriodBreakdownTimezone)[keyof typeof PeriodBreakdownTimezone];
-
-export const PeriodBreakdownTimezone = {
-  "America/Chicago": "America/Chicago",
-} as const;
-
-/**
- * The plan is always the household's
- */
-export type PeriodBreakdownPlanScope =
-  (typeof PeriodBreakdownPlanScope)[keyof typeof PeriodBreakdownPlanScope];
-
-export const PeriodBreakdownPlanScope = {
-  household: "household",
-} as const;
-
-/**
- * (F3) How each category's usual was read. same_days (the current period): each prior period cut at the same point — a week on the same weekday, a month on the same day of the month capped at that month's last day (Oct 31 → Sep 30, Mar 31 → Feb 28/29) — so a period still running is compared with the same days of the others. full_period (a past period): whole periods.
- */
-export type PeriodBreakdownUsualBasis =
-  (typeof PeriodBreakdownUsualBasis)[keyof typeof PeriodBreakdownUsualBasis];
-
-export const PeriodBreakdownUsualBasis = {
-  same_days: "same_days",
-  full_period: "full_period",
-} as const;
-
-export type PeriodBreakdownScopeKind =
-  (typeof PeriodBreakdownScopeKind)[keyof typeof PeriodBreakdownScopeKind];
-
-export const PeriodBreakdownScopeKind = {
-  household: "household",
-  account: "account",
-} as const;
-
-/**
- * Household, or one account (its identity). The plan is the household's either way.
- */
-export interface PeriodBreakdownScope {
-  kind: PeriodBreakdownScopeKind;
-  /**
-   * plaid_accounts.id; null for the household
-   * @nullable
-   */
-  id: string | null;
-  /** @nullable */
-  institution: string | null;
-  /** @nullable */
-  name: string | null;
-  /** @nullable */
-  mask: string | null;
-}
-
-/**
- * not_set: no plan in effect, or a $0 one — never a $0 cap
- */
-export type PeriodBreakdownPlanStatus =
-  (typeof PeriodBreakdownPlanStatus)[keyof typeof PeriodBreakdownPlanStatus];
-
-export const PeriodBreakdownPlanStatus = {
-  set: "set",
-  not_set: "not_set",
-} as const;
-
-/**
- * The week's own override, an allowance_plans row, or nothing
- */
-export type PeriodBreakdownPlanSource =
-  (typeof PeriodBreakdownPlanSource)[keyof typeof PeriodBreakdownPlanSource];
-
-export const PeriodBreakdownPlanSource = {
-  override: "override",
-  plan: "plan",
-  none: "none",
-} as const;
-
-export interface PeriodBreakdownPlan {
-  /** not_set: no plan in effect, or a $0 one — never a $0 cap */
-  status: PeriodBreakdownPlanStatus;
-  /**
-   * The cap; null when not set
-   * @nullable
-   */
-  amount: string | null;
-  /** The week's own override, an allowance_plans row, or nothing */
-  source: PeriodBreakdownPlanSource;
-  /**
-   * The allowance_plans row in effect when source is plan
-   * @nullable
-   */
-  planId: string | null;
-  /**
-   * That row's start when source is plan
-   * @nullable
-   */
-  effectiveFrom: string | null;
-}
-
-/**
- * The account the row is on (a split part keeps its parent's); all null for a row with no linked account
- */
-export interface PeriodBreakdownAccount {
-  /**
-   * plaid_accounts.id
-   * @nullable
-   */
-  id: string | null;
-  /** @nullable */
-  institution: string | null;
-  /** @nullable */
-  name: string | null;
-  /** @nullable */
-  mask: string | null;
-}
-
-export interface PeriodBreakdownRowCategory {
-  id: string;
-  name: string;
-}
-
-export type PeriodBreakdownReasonCoverage =
-  (typeof PeriodBreakdownReasonCoverage)[keyof typeof PeriodBreakdownReasonCoverage];
-
-export const PeriodBreakdownReasonCoverage = {
-  transfer: "transfer",
-  debt_payment: "debt_payment",
-  card_payment: "card_payment",
-  bill_matched: "bill_matched",
-  unplanned: "unplanned",
-  allowance_monthly: "allowance_monthly",
-  allowance_weekly: "allowance_weekly",
-  reimbursable: "reimbursable",
-  needs_classification: "needs_classification",
-  income: "income",
-  excluded: "excluded",
-  refund: "refund",
-} as const;
-
-export type PeriodBreakdownReasonRule =
-  (typeof PeriodBreakdownReasonRule)[keyof typeof PeriodBreakdownReasonRule];
-
-export const PeriodBreakdownReasonRule = {
-  transfer: "transfer",
-  bank_noise: "bank_noise",
-  debt_payment: "debt_payment",
-  card_payment: "card_payment",
-  excluded_category: "excluded_category",
-  income_category: "income_category",
-  income: "income",
-  inflow_other: "inflow_other",
-  bill_match_confirmed: "bill_match_confirmed",
-  bill_match_tier2: "bill_match_tier2",
-  reimbursable: "reimbursable",
-  unplanned_flag: "unplanned_flag",
-  monthly_flag: "monthly_flag",
-  weekly_flag: "weekly_flag",
-  unfiled: "unfiled",
-} as const;
-
-/**
- * Why the row counts where it does — classifyMovement's own answer
- */
-export interface PeriodBreakdownReason {
-  coverage: PeriodBreakdownReasonCoverage;
-  /**
-   * For a refund, the coverage it takes money off; null otherwise
-   * @nullable
-   */
-  nets: string | null;
-  rule: PeriodBreakdownReasonRule;
-}
-
-export interface PeriodBreakdownSplitPart {
-  /** 0-based */
-  index: number;
-  count: number;
-  /** What the whole row adds; the parts add up to it */
-  parentAmount: string;
 }
 
 export type RowEvidenceClass =
@@ -1989,185 +1027,9 @@ export interface RowEvidence {
   suggestion: RowEvidenceSuggestion | null;
 }
 
-export interface PeriodBreakdownRow {
-  /** The transaction id (a split part keeps its parent's) */
+export interface PeriodBreakdownRowCategory {
   id: string;
-  date: string;
-  /** The household's merchant alias */
-  displayName: string;
-  /** What the row adds to its group: + a purchase, − a refund */
-  amount: string;
-  account: PeriodBreakdownAccount;
-  pending: boolean;
-  category: PeriodBreakdownRowCategory | null;
-  reason: PeriodBreakdownReason;
-  splitPart: PeriodBreakdownSplitPart | null;
-  /** (F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit) */
-  evidence: RowEvidence | null;
-}
-
-export interface PeriodBreakdownCategory {
-  /**
-   * Null for rows with no category (or one that is no longer the household's)
-   * @nullable
-   */
-  categoryId: string | null;
-  /** @nullable */
-  name: string | null;
-  /** Signed: purchases less refunds filed here (can be negative) */
-  amount: string;
-  /**
-   * amount ÷ actual in basis points (rounded); null when actual is 0
-   * @nullable
-   */
-  shareBp: number | null;
-  /** Rows (split parts count one each) */
-  count: number;
-  /**
-   * Median of the category's amount over the prior 8 weeks (3 months); a period with none counts as 0, periods before tracking began are left out; null when none is left. (F3) For the current period each prior period is read only to the same point (usualBasis same_days, through usualThrough): the usual by today, not a whole period. (Q1) Null when fewer than 2 of those prior periods hold rows of the category (historyPeriods < 2): "Not enough history", never "0.00". (Final #10) Also null when fewer than half of them do (4 of 8 weeks, 2 of 3 months). With enough history a real "0.00" stays.
-   * @nullable
-   */
-  usual: string | null;
-  /**
-   * (F3) The same median over the whole prior periods ("a full month usually"); equals usual for a past period. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the prior periods)
-   * @nullable
-   */
-  usualFullPeriod: string | null;
-  /**
-   * max(0, amount − usual); null when usual is null (including too little history). (F3) Against the to-date usual for the current period
-   * @nullable
-   */
-  aboveUsual: string | null;
-  /**
-   * (Q1) How many of the prior periods usual reads (8 weeks, 3 months, after tracking began) hold rows of this category. Below 2, or (Final #10) below half of those periods, usual, usualFullPeriod and aboveUsual are null: the screen says "Not enough history".
-   * @minimum 0
-   */
-  historyPeriods: number;
-  /** Largest first, at most rowsPerGroup */
-  rows: PeriodBreakdownRow[];
-  /** More rows than listed */
-  truncated: boolean;
-}
-
-/**
- * Spending not filed to any allowance yet. It counts against the WEEKLY cap until it is filed (countsAgainstPlan true for a week); it never counts against the monthly plan, so for a month the group is empty.
- */
-export interface PeriodBreakdownGroup {
-  amount: string;
-  count: number;
-  rows: PeriodBreakdownRow[];
-  truncated: boolean;
-  countsAgainstPlan: boolean;
-}
-
-/**
- * (F2) Rows of the plan's pool (unfiled) with contrary evidence and no household confirmation: Plaid says loan payment, transfer or income, or the forecast suggests a bill (see RowEvidence). They still count in actual (and in the money position and safe-to-spend); the plan comparison leaves them out. amount = actual − known: what they add ("may add up to"). Σ rows = amount + nettedByRefunds.
- */
-export interface PeriodBreakdownUnresolved {
-  amount: string;
-  /** What a refund on the same account already took off these rows (usually 0.00) */
-  nettedByRefunds: string;
-  count: number;
-  /** Largest first, at most rowsPerGroup; each row's `evidence` says why */
-  rows: PeriodBreakdownRow[];
-  truncated: boolean;
-}
-
-/**
- * (F2) Money out in scope that is NOT spending, by a household fact the spending rule already reads (a transfer, a debt or card payment, an excluded category, a confirmed or tier-2 bill match). Informational: never in actual, known or the plan comparison.
- */
-export interface PeriodBreakdownPayments {
-  amount: string;
-  count: number;
-  rows: PeriodBreakdownRow[];
-  truncated: boolean;
-}
-
-/**
- * The period's other spending, netted the same way, in the same scope — it does not count against this plan.
- */
-export interface PeriodBreakdownBeside {
-  unplanned: string;
-  /**
-   * The weekly pool (weekly-flagged + unfiled); null for a week (it is `actual`)
-   * @nullable
-   */
-  weekly: string | null;
-  /**
-   * Monthly-flagged; null for a month (it is `actual`)
-   * @nullable
-   */
-  monthly: string | null;
-  /** Rows paired to a bill already in the plan */
-  billMatched: string;
-  reimbursable: string;
-  /**
-   * Every purchase on any account over the period (buildSpendingFacts — for the current week, the spine's spentWeek); null for one account
-   * @nullable
-   */
-  householdSpend: string | null;
-}
-
-/**
- * (S3) One period's allowance, broken down. Money is a two-decimal string. actual: week → weekly-flagged + unfiled spending (the weekly cap's pool), month → monthly-flagged spending; refunds netted per account, never below zero — the money position's own figure (cautious: it counts unresolved rows). (F2) known = actual without the unresolved rows, netted the same way; known + unresolved.amount = actual, exactly. The plan comparison reads KNOWN: remaining = plan + carryOver − known (negative when over); over = max(0, −remaining); both null with no plan. provisional = unresolved.amount > max($25, 5% of the plan). Σ categories.amount + needsClassification.amount + refundFloorAdjustment = actual, exactly (the unresolved rows are also in needsClassification).
- */
-export interface PeriodBreakdown {
-  period: PeriodBreakdownPeriod;
-  basis: PeriodBreakdownBasis;
-  /** First day (YYYY-MM-DD) */
-  start: string;
-  /** Last day (YYYY-MM-DD), inclusive */
-  end: string;
-  /** The household's current week / month */
-  isCurrent: boolean;
-  timezone: PeriodBreakdownTimezone;
-  scope: PeriodBreakdownScope;
-  /** The plan is always the household's */
-  planScope: PeriodBreakdownPlanScope;
-  plan: PeriodBreakdownPlan;
-  /**
-   * (week) The household's carry-over for the week, signed (never positive); null when none (and always for a month)
-   * @nullable
-   */
-  carryOver: string | null;
-  /** What counts against the plan (see the schema description); "0.00" for a quiet period */
-  actual: string;
-  /** (F2) Confirmed purchases only: actual without the unresolved rows, netted per account and never below zero exactly as actual is. For a month it equals actual (a monthly flag is the household's own confirmation). */
-  known: string;
-  /**
-   * (F2) plan + carryOver − known; negative when over; null when the plan is not set
-   * @nullable
-   */
-  remaining: string | null;
-  /**
-   * max(0, −remaining); null when the plan is not set
-   * @nullable
-   */
-  over: string | null;
-  /**
-   * remaining ≥ 0; null when the plan is not set
-   * @nullable
-   */
-  withinPlan: boolean | null;
-  /** (F2) unresolved.amount > max($25, 5% of the plan; $25 with no plan): the comparison may change */
-  provisional: boolean;
-  /** The rows filed to this plan (weekly / monthly flag), by category, largest first */
-  categories: PeriodBreakdownCategory[];
-  needsClassification: PeriodBreakdownGroup;
-  unresolved: PeriodBreakdownUnresolved;
-  excludedPayments: PeriodBreakdownPayments;
-  /** actual − Σ groups (≥ 0): non-zero only where an account's refunds outran its purchases and its pool floored at 0 */
-  refundFloorAdjustment: string;
-  /** (F3) How each category's usual was read. same_days (the current period): each prior period cut at the same point — a week on the same weekday, a month on the same day of the month capped at that month's last day (Oct 31 → Sep 30, Mar 31 → Feb 28/29) — so a period still running is compared with the same days of the others. full_period (a past period): whole periods. */
-  usualBasis: PeriodBreakdownUsualBasis;
-  /**
-   * (F3) With same_days: today (YYYY-MM-DD), the point each prior period is cut at; null for full_period
-   * @nullable
-   */
-  usualThrough: string | null;
-  beside: PeriodBreakdownBeside;
-  /** What the answer cannot see, as codes: "tier2_pairs_only_since:<date>" (a past period: bill pairs the forecast suggests are known only from that day, so an unfiled bill payment before it reads as unfiled); "tracking_start:<date>" (the period began before tracking did; rows before that day are not read); "usual_periods:<n>" (usual reads n prior periods, fewer than the full 8 weeks / 3 months). */
-  limitations: string[];
+  name: string;
 }
 
 export interface BankingReviewAccount {
@@ -2517,6 +1379,35 @@ export interface BankingReviewPlanned {
   outcome: BankingReviewPlanOutcome;
 }
 
+export type BankingReviewPlannedMonthLateItemsItem = {
+  /** <itemId>|<occurrenceDate> */
+  key: string;
+  itemId: string;
+  occurrenceDate: string;
+  label: string;
+  dueDate: string;
+  /**
+   * Signed
+   * @nullable
+   */
+  planned: string | null;
+};
+
+/**
+ * (Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done = matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open; upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).
+ */
+export interface BankingReviewPlannedMonth {
+  /** YYYY-MM */
+  month: string;
+  total: number;
+  done: number;
+  skipped: number;
+  notIn: number;
+  late: number;
+  upcoming: number;
+  lateItems: BankingReviewPlannedMonthLateItemsItem[];
+}
+
 export interface BankingReviewRowCategory {
   id: string;
   /**
@@ -2530,10 +1421,6 @@ export interface BankingReviewRowCategory {
  * The row's own marks — shown, never a rule
  */
 export interface BankingReviewRowFlags {
-  unplannedAllowance: boolean;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  reimbursable: boolean;
   transfer: boolean;
   cardPayment: boolean;
 }
@@ -2941,42 +1828,6 @@ export interface BankingReviewBalanceCheck {
   lastDrift: BankingReviewBalanceCheckDrift | null;
 }
 
-export type BankingReviewHouseholdScope =
-  (typeof BankingReviewHouseholdScope)[keyof typeof BankingReviewHouseholdScope];
-
-export const BankingReviewHouseholdScope = {
-  "all_accounts_·_this_week": "all accounts · this week",
-} as const;
-
-export interface BankingReviewHousehold {
-  scope: BankingReviewHouseholdScope;
-  weekStart: string;
-  weekEnd: string;
-  /** GET /money/position spentWeekDiscretionary — the cautious total (includes unconfirmed) */
-  spentWeek: string;
-  /**
-   * GET /money/position weekCap; null when the plan is not set
-   * @nullable
-   */
-  weekPlan: string | null;
-  /**
-   * GET /money/position remainingWeek (cautious); null when the plan is not set
-   * @nullable
-   */
-  remainingWeek: string | null;
-  /** (Q1) GET /money/position knownWeek — Counts toward plan (confirmed purchases) */
-  knownWeek: string;
-  /** (Q1) GET /money/position unresolvedWeek — Unconfirmed; knownWeek + unresolvedWeek = spentWeek */
-  unresolvedWeek: string;
-  /** (Q1) GET /money/position provisional */
-  provisional: boolean;
-  /**
-   * (Q1) GET /money/position remainingWeekKnown; null when the plan is not set
-   * @nullable
-   */
-  remainingWeekKnown: string | null;
-}
-
 export type BankingReviewBucketName =
   (typeof BankingReviewBucketName)[keyof typeof BankingReviewBucketName];
 
@@ -3011,14 +1862,14 @@ export interface BankingReview {
   planComparison: BankingReviewPlanComparison;
   /** Plan occurrences due in the period (forecast account only), by due date */
   planned: BankingReviewPlanned[];
+  /** (Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of `period.to`; null when plans are not compared for this account */
+  plannedMonth?: BankingReviewPlannedMonth | null;
   notInPlan: BankingReviewNotInPlan;
   asPlanned: BankingReviewAsPlanned;
   reconciliation: BankingReviewReconciliation;
   reviewInbox: BankingReviewInbox;
   balanceTie: BankingReviewBalanceTie;
   balanceCheck: BankingReviewBalanceCheck;
-  /** Secondary and labelled — all accounts, this week (the money position's figures); null when not read */
-  household: BankingReviewHousehold | null;
   /** With `bucket`, one page of that bucket's rows; null otherwise */
   page: BankingReviewPage | null;
 }
@@ -3212,164 +2063,6 @@ export interface BankingCheckExplain {
   verdict: BankingCheckExplainVerdict;
 }
 
-export interface WaysBackAdjustment {
-  /** The Sunday of the week it lowers */
-  weekStart: string;
-  /** Whole cents, negative */
-  amountCents: number;
-  /** @nullable */
-  reason: string | null;
-}
-
-export interface WaysBackTrim {
-  categoryId: string;
-  name: string;
-  /** This week's spend in the category, whole cents: (S6) purchases less refunds, as the week's spent figure and the period breakdown's category amount net them. Always > 0 (a fully refunded category is not a trim). */
-  spentWeek: number;
-  /**
-   * Median weekly spend in the category over the 8 weeks before this one (a week with none counts as 0; weeks before tracking began are left out), whole cents, refunds netted the same way; null when no week counts. (F3) Each week read only to today's weekday (Sunday through usualThrough's weekday): the usual by today. (Q1) Null when fewer than 2 of the weeks hold rows of the category (historyPeriods); (Final #10) also when fewer than half of them do (4 of 8).
-   * @nullable
-   */
-  usualWeek: number | null;
-  /**
-   * (F3) The same median over the whole 8 weeks, whole cents; null when no week counts. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the weeks)
-   * @nullable
-   */
-  usualFullWeek: number | null;
-  /**
-   * (Q1) How many of the 8 weeks hold rows of the category. Below 2, or (Final #10) below half of the weeks, usualWeek and usualFullWeek are null ("Not enough history").
-   * @minimum 0
-   */
-  historyPeriods: number;
-}
-
-export type WaysBackHold = {
-  /** @nullable */
-  perDay: number | null;
-  /** @nullable */
-  leavesUntilPayday: number | null;
-};
-
-/**
- * (F3) Each trim's usualWeek reads the prior weeks to the same weekday
- */
-export type WaysBackUsualBasis =
-  (typeof WaysBackUsualBasis)[keyof typeof WaysBackUsualBasis];
-
-export const WaysBackUsualBasis = {
-  same_days: "same_days",
-} as const;
-
-export type WaysBackCarryOver = {
-  nextWeekStart: string;
-  /** @nullable */
-  nextWeekCap: number | null;
-  /** The household already chose a carry-over for next week */
-  applied: boolean;
-  adjustment: WaysBackAdjustment | null;
-};
-
-/**
- * (V5) A way back when the week is over. Every amount is WHOLE CENTS. overBy = max(0, −remainingWeek). hold.perDay = floor(max(0, remainingWeek) ÷ daysLeft), null with no cap; hold.leavesUntilPayday = availableUntilPayday (null with no bank data). trims = the three categories that spent most this week among the rows counting against the cap. carryOver.nextWeekCap = max(0, next week's cap + the applied adjustment, or − overBy when none is applied); null with no cap.
- */
-export interface WaysBack {
-  weekStart: string;
-  weekEnd: string;
-  /**
-   * How far past the cap this week is, whole cents; 0 when not over
-   * @minimum 0
-   */
-  overBy: number;
-  /**
-   * Days left in the week, today included
-   * @minimum 1
-   * @maximum 7
-   */
-  daysLeft: number;
-  hold: WaysBackHold;
-  trims: WaysBackTrim[];
-  /** (F3) Each trim's usualWeek reads the prior weeks to the same weekday */
-  usualBasis: WaysBackUsualBasis;
-  /** (F3) Today (YYYY-MM-DD): each prior week is cut at its weekday */
-  usualThrough: string;
-  carryOver: WaysBackCarryOver;
-}
-
-export interface CreateWeekAdjustmentBody {
-  /**
-   * The Sunday of the week to lower: this week or later.
-   * @pattern ^\d{4}-\d{2}-\d{2}$
-   */
-  weekStart: string;
-  /**
-   * Whole cents, negative: an adjustment only lowers a week.
-   * @minimum -10000000
-   * @maximum -1
-   */
-  amountCents: number;
-  /** @maxLength 200 */
-  reason?: string;
-}
-
-export type WeekAdjustmentKind =
-  (typeof WeekAdjustmentKind)[keyof typeof WeekAdjustmentKind];
-
-export const WeekAdjustmentKind = {
-  carry_over: "carry_over",
-} as const;
-
-export interface WeekAdjustment {
-  weekStart: string;
-  kind: WeekAdjustmentKind;
-  /** Whole cents, negative */
-  amountCents: number;
-  /** @nullable */
-  reason: string | null;
-  createdAt: string;
-}
-
-export type AllowancePlanPeriod =
-  (typeof AllowancePlanPeriod)[keyof typeof AllowancePlanPeriod];
-
-export const AllowancePlanPeriod = {
-  weekly: "weekly",
-  monthly: "monthly",
-} as const;
-
-export type AllowancePlanSource =
-  (typeof AllowancePlanSource)[keyof typeof AllowancePlanSource];
-
-export const AllowancePlanSource = {
-  owner: "owner",
-  derived: "derived",
-} as const;
-
-export interface AllowancePlan {
-  id: string;
-  /**
-   * Null for the household's shared pool
-   * @nullable
-   */
-  memberUserId: string | null;
-  period: AllowancePlanPeriod;
-  amount: string;
-  effectiveFrom: string;
-  source: AllowancePlanSource;
-  /** The suggestion's working when the owner accepted it; null for a typed amount */
-  derivation: unknown;
-  createdAt: string;
-}
-
-export interface AllowancePlanUpdate {
-  /**
-   * Dollars, at most two decimals
-   * @pattern ^\d{1,8}(\.\d{1,2})?$
-   */
-  amount: string;
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  effectiveFrom?: string;
-}
-
 export interface WeeklyLimitDerivation {
   takeHomeMonthly: string;
   /** Active bills and subscriptions, less the Weekly/Monthly Spend funding items and debt-linked bills */
@@ -3379,73 +2072,6 @@ export interface WeeklyLimitDerivation {
   extraMonthly: string;
   goalsMonthly: string;
   discretionaryMonthly: string;
-}
-
-/**
- * A suggestion only — nothing writes it; the owner sets the cap.
- */
-export type AllowancePlansSuggested = {
-  /** Discretionary per week, rounded down to whole $5 */
-  weekly: string;
-  derivation: WeeklyLimitDerivation;
-};
-
-/**
- * (S2) The household-pool plan row in effect for this week and for this month, by the money position's own rule: a $0 row is no plan (null), never a $0 cap. A week's per-week override is not a plan row (the money position and the period breakdown report it as `source: override`).
- */
-export interface AllowancePlansInEffect {
-  weekly: AllowancePlan | null;
-  monthly: AllowancePlan | null;
-}
-
-export type AllowancePlanPrefillPeriod =
-  (typeof AllowancePlanPrefillPeriod)[keyof typeof AllowancePlanPrefillPeriod];
-
-export const AllowancePlanPrefillPeriod = {
-  weekly: "weekly",
-  monthly: "monthly",
-} as const;
-
-export type AllowancePlanPrefillSource =
-  (typeof AllowancePlanPrefillSource)[keyof typeof AllowancePlanPrefillSource];
-
-export const AllowancePlanPrefillSource = {
-  hook_stored: "hook_stored",
-  suggested: "suggested",
-  settings: "settings",
-} as const;
-
-export interface AllowancePlanPrefill {
-  period: AllowancePlanPrefillPeriod;
-  /** Dollars, two decimals, more than 0 */
-  amount: string;
-  source: AllowancePlanPrefillSource;
-  label: string;
-}
-
-export interface AllowancePlans {
-  plans: AllowancePlan[];
-  /** A suggestion only — nothing writes it; the owner sets the cap. */
-  suggested: AllowancePlansSuggested;
-  inEffect: AllowancePlansInEffect;
-  /** (S2) Amounts a plan may start from — options only, nothing writes them: the everyday hook's stored amount (`hook_stored`, e.g. "Weekly Spend reserve"), the suggested weekly cap, and the allowance saved on the classic Allowances page. Only amounts above $0. */
-  prefills: AllowancePlanPrefill[];
-}
-
-export type PlanUnsafeCode =
-  (typeof PlanUnsafeCode)[keyof typeof PlanUnsafeCode];
-
-export const PlanUnsafeCode = {
-  plan_unsafe: "plan_unsafe",
-} as const;
-
-/**
- * (F1) A plan write refused by the plan gate (`planSafety.ts`). `reason` is the plain sentence to show; `error` repeats it for callers that read `error`.
- */
-export interface PlanUnsafe {
-  error: string;
-  code: PlanUnsafeCode;
-  reason: string;
 }
 
 export interface WeeklySplitLine {
@@ -3501,142 +2127,6 @@ export interface WeeklySplitRefusal {
   reason?: string;
 }
 
-export type CreateAllowancePlanBodyPeriod =
-  (typeof CreateAllowancePlanBodyPeriod)[keyof typeof CreateAllowancePlanBodyPeriod];
-
-export const CreateAllowancePlanBodyPeriod = {
-  weekly: "weekly",
-  monthly: "monthly",
-} as const;
-
-export interface CreateAllowancePlanBody {
-  period: CreateAllowancePlanBodyPeriod;
-  /**
-   * Dollars, at most two decimals, more than 0
-   * @pattern ^\d{1,8}(\.\d{1,2})?$
-   */
-  amount: string;
-  /**
-   * A Sunday (weekly) or the 1st (monthly), this period or later
-   * @pattern ^\d{4}-\d{2}-\d{2}$
-   */
-  effectiveFrom: string;
-}
-
-export type AllowancePlanDryRunReserveBasis =
-  (typeof AllowancePlanDryRunReserveBasis)[keyof typeof AllowancePlanDryRunReserveBasis];
-
-export const AllowancePlanDryRunReserveBasis = {
-  plan: "plan",
-  stored_amount: "stored_amount",
-} as const;
-
-export interface AllowancePlanDryRunReserve {
-  /** Before payment evidence and answers (hookReserves[].amount) */
-  amount: string;
-  /** What lands on the curve (amount − paid) */
-  onCurve: string;
-  basis: AllowancePlanDryRunReserveBasis;
-  incurred: string;
-  paid: string;
-  carried: string;
-  allowanceLeft: string;
-}
-
-export type AllowancePlanDryRunPlanPeriod =
-  (typeof AllowancePlanDryRunPlanPeriod)[keyof typeof AllowancePlanDryRunPlanPeriod];
-
-export const AllowancePlanDryRunPlanPeriod = {
-  weekly: "weekly",
-  monthly: "monthly",
-} as const;
-
-export type AllowancePlanDryRunPlan = {
-  period: AllowancePlanDryRunPlanPeriod;
-  amount: string;
-  effectiveFrom: string;
-};
-
-export type AllowancePlanDryRunOccurrencesItemHook =
-  (typeof AllowancePlanDryRunOccurrencesItemHook)[keyof typeof AllowancePlanDryRunOccurrencesItemHook];
-
-export const AllowancePlanDryRunOccurrencesItemHook = {
-  weekly: "weekly",
-  monthly: "monthly",
-} as const;
-
-/**
- * @nullable
- */
-export type HookReserveCardMode =
-  | (typeof HookReserveCardMode)[keyof typeof HookReserveCardMode]
-  | null;
-
-export const HookReserveCardMode = {
-  in_full: "in_full",
-  debt_plan: "debt_plan",
-} as const;
-
-export interface HookReserveCard {
-  accountId: string;
-  /** @nullable */
-  name: string | null;
-  /** @nullable */
-  mask: string | null;
-  /** @nullable */
-  mode: HookReserveCardMode;
-  /** Its own period's purchases − refunds, before payments */
-  amount: string;
-}
-
-export type AllowancePlanDryRunOccurrencesItem = {
-  planKey: string;
-  hook: AllowancePlanDryRunOccurrencesItemHook;
-  occurrenceDate: string;
-  label: string;
-  before: AllowancePlanDryRunReserve | null;
-  after: AllowancePlanDryRunReserve;
-  cards: HookReserveCard[];
-};
-
-export type AllowancePlanDryRunLowPointBefore = {
-  /** @nullable */
-  amount: string | null;
-  /** @nullable */
-  date: string | null;
-};
-
-export type AllowancePlanDryRunLowPointAfter = {
-  /** @nullable */
-  amount: string | null;
-  /** @nullable */
-  date: string | null;
-};
-
-export type AllowancePlanDryRunLowPoint = {
-  before: AllowancePlanDryRunLowPointBefore;
-  after: AllowancePlanDryRunLowPointAfter;
-};
-
-/**
- * (F1) `POST /allowance-plans?dryRun=1`: nothing written. Each hook occurrence the plan governs (its cadence, its period on) — and any other whose figures move — before → after with its split, and the forecast's low point (90 days) before → after. `allowed`/`reason`: the plan gate's answer (a refused plan still shows its effect).
- */
-export interface AllowancePlanDryRun {
-  dryRun: boolean;
-  allowed: boolean;
-  /** @nullable */
-  reason: string | null;
-  plan: AllowancePlanDryRunPlan;
-  occurrences: AllowancePlanDryRunOccurrencesItem[];
-  lowPoint: AllowancePlanDryRunLowPoint;
-}
-
-export type AllowancePlanSaved = AllowancePlan & {
-  /** True when a new row was written; false when a row of this period or later was updated in place */
-  created: boolean;
-  inEffect: AllowancePlansInEffect;
-};
-
 export interface VersionInfo {
   /** Per-deploy build identifier (APP_BUILD_ID env, falling back
 to the git short hash, then a shared "dev" sentinel when
@@ -3645,21 +2135,6 @@ into the loaded web bundle to detect a new deploy.
  */
   version: string;
 }
-
-/**
- * @nullable
- */
-export type TransactionWeeklyBucket =
-  | (typeof TransactionWeeklyBucket)[keyof typeof TransactionWeeklyBucket]
-  | null;
-
-export const TransactionWeeklyBucket = {
-  groceries: "groceries",
-  dining: "dining",
-  alcohol: "alcohol",
-  entertainment: "entertainment",
-  misc: "misc",
-} as const;
 
 export type TransactionSplitsPropertyItem = {
   categoryId: string;
@@ -3694,13 +2169,6 @@ export interface Transaction {
   /** @nullable */
   categoryId?: string | null;
   forecastFlag: boolean;
-  weeklyAllowance: boolean;
-  /** @nullable */
-  weeklyBucket?: TransactionWeeklyBucket;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  reimbursable: boolean;
-  reimbursed: boolean;
   /** Whether the user has marked this transaction as done on the
 Amex page. Reviewed rows render greyed out so the eye skips
 over them and focuses on what's left to handle. Defaults to
@@ -3762,8 +2230,6 @@ in review" badge and per-row affordance on the Chase page.
   source: string;
   /** @nullable */
   member?: string | null;
-  /** @nullable */
-  owedBy?: string | null;
   /** @nullable */
   plaidTransactionId?: string | null;
   /** @nullable */
@@ -4065,21 +2531,6 @@ export interface BulkReviewMatchingResult {
   updatedIds: string[];
 }
 
-/**
- * @nullable
- */
-export type CreateTransactionInputWeeklyBucket =
-  | (typeof CreateTransactionInputWeeklyBucket)[keyof typeof CreateTransactionInputWeeklyBucket]
-  | null;
-
-export const CreateTransactionInputWeeklyBucket = {
-  groceries: "groceries",
-  dining: "dining",
-  alcohol: "alcohol",
-  entertainment: "entertainment",
-  misc: "misc",
-} as const;
-
 export interface CreateTransactionInput {
   occurredOn: string;
   /** @nullable */
@@ -4092,13 +2543,6 @@ export interface CreateTransactionInput {
   /** @nullable */
   categoryId?: string | null;
   forecastFlag?: boolean;
-  weeklyAllowance?: boolean;
-  /** @nullable */
-  weeklyBucket?: CreateTransactionInputWeeklyBucket;
-  monthlyAllowance?: boolean;
-  unplannedAllowance?: boolean;
-  reimbursable?: boolean;
-  reimbursed?: boolean;
   reviewed?: boolean;
   isTransfer?: boolean;
   isExternalCardPayment?: boolean;
@@ -4107,8 +2551,6 @@ export interface CreateTransactionInput {
   source?: string;
   /** @nullable */
   member?: string | null;
-  /** @nullable */
-  owedBy?: string | null;
   /** @nullable */
   debtId?: string | null;
   /**
@@ -4139,21 +2581,6 @@ part.
   splitOf?: string | null;
 }
 
-/**
- * @nullable
- */
-export type TransactionInputWeeklyBucket =
-  | (typeof TransactionInputWeeklyBucket)[keyof typeof TransactionInputWeeklyBucket]
-  | null;
-
-export const TransactionInputWeeklyBucket = {
-  groceries: "groceries",
-  dining: "dining",
-  alcohol: "alcohol",
-  entertainment: "entertainment",
-  misc: "misc",
-} as const;
-
 export interface TransactionInput {
   occurredOn?: string;
   /** @nullable */
@@ -4166,13 +2593,6 @@ export interface TransactionInput {
   /** @nullable */
   categoryId?: string | null;
   forecastFlag?: boolean;
-  weeklyAllowance?: boolean;
-  /** @nullable */
-  weeklyBucket?: TransactionInputWeeklyBucket;
-  monthlyAllowance?: boolean;
-  unplannedAllowance?: boolean;
-  reimbursable?: boolean;
-  reimbursed?: boolean;
   reviewed?: boolean;
   isTransfer?: boolean;
   isExternalCardPayment?: boolean;
@@ -4181,8 +2601,6 @@ export interface TransactionInput {
   source?: string;
   /** @nullable */
   member?: string | null;
-  /** @nullable */
-  owedBy?: string | null;
   /** @nullable */
   debtId?: string | null;
   /**
@@ -5055,14 +3473,6 @@ export interface BulkCreateDebtsFromPlaidResponse {
   results: BulkCreateDebtFromPlaidResult[];
 }
 
-export type AvalancheSettingsStrategy =
-  (typeof AvalancheSettingsStrategy)[keyof typeof AvalancheSettingsStrategy];
-
-export const AvalancheSettingsStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
-
 export type AvalancheSettingsExtraSource =
   (typeof AvalancheSettingsExtraSource)[keyof typeof AvalancheSettingsExtraSource];
 
@@ -5095,7 +3505,6 @@ export const AvalancheSettingsExtraCadence = {
 } as const;
 
 export interface AvalancheSettings {
-  strategy: AvalancheSettingsStrategy;
   extraSource: AvalancheSettingsExtraSource;
   /** @nullable */
   extraBudgetCategoryId?: string | null;
@@ -5113,14 +3522,6 @@ safe above the cash buffer; manualExtra stays the monthly target.
    */
   extraWeekday: number;
 }
-
-export type AvalancheSettingsInputStrategy =
-  (typeof AvalancheSettingsInputStrategy)[keyof typeof AvalancheSettingsInputStrategy];
-
-export const AvalancheSettingsInputStrategy = {
-  avalanche: "avalanche",
-  snowball: "snowball",
-} as const;
 
 export type AvalancheSettingsInputExtraSource =
   (typeof AvalancheSettingsInputExtraSource)[keyof typeof AvalancheSettingsInputExtraSource];
@@ -5151,7 +3552,6 @@ export const AvalancheSettingsInputExtraCadence = {
 } as const;
 
 export interface AvalancheSettingsInput {
-  strategy?: AvalancheSettingsInputStrategy;
   extraSource?: AvalancheSettingsInputExtraSource;
   /** @nullable */
   extraBudgetCategoryId?: string | null;
@@ -5218,6 +3618,8 @@ export interface AvalancheWeeklyWeek {
   nextTarget: AvalancheWeeklyDebt | null;
   targets: AvalancheWeeklyTarget[];
   paidOff: AvalancheWeeklyPayoff[];
+  /** Everything still owed across all debts after that day's payment. */
+  owedAfter: number;
 }
 
 export type AvalancheWeeklyPlanCadence =
@@ -5267,6 +3669,8 @@ export interface AvalancheWeeklyPlan {
    */
   curveThrough: string | null;
   ranOutOfTime: boolean;
+  /** The interest the plan accrues on due days */
+  totalInterest: number;
   /** The household's latest "We paid it" not undone; null when there is none. */
   lastPaid: AvalancheWeeklyLastPaid | null;
 }
@@ -5651,6 +4055,20 @@ export const BudgetLineWithActualPlannedSourceKind = {
   manual: "manual",
 } as const;
 
+/**
+ * Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+
+ */
+export type BudgetLineWithActualPlannedSourceBillsItemBasis =
+  (typeof BudgetLineWithActualPlannedSourceBillsItemBasis)[keyof typeof BudgetLineWithActualPlannedSourceBillsItemBasis];
+
+export const BudgetLineWithActualPlannedSourceBillsItemBasis = {
+  days: "days",
+} as const;
+
 export type BudgetLineWithActualSourceBreakdownItem = {
   source: BudgetLineWithActualSourceBreakdownItemSource;
   count: number;
@@ -5663,6 +4081,19 @@ export type BudgetLineWithActualPlannedSourceBillsItem = {
   amount: string;
   frequency: string;
   eventCount: number;
+  /** Present only on the household's weekly everyday item.
+"days": `amount` is the weekly amount x days in the month
+/ 7, in whole cents. `eventCount` stays the real number
+of occurrences.
+ */
+  basis?: BudgetLineWithActualPlannedSourceBillsItemBasis;
+  daysInMonth?: number;
+  /** Days this entry covers: the whole month, or the days
+before / after a split's effective date inside it.
+ */
+  days?: number;
+  /** The weekly amount this entry's figure was made from. */
+  weeklyAmount?: string;
 };
 
 /**
@@ -5808,79 +4239,6 @@ export interface BudgetPlanBySource {
   net: string;
 }
 
-export type BudgetAllowanceLineBucket =
-  (typeof BudgetAllowanceLineBucket)[keyof typeof BudgetAllowanceLineBucket];
-
-export const BudgetAllowanceLineBucket = {
-  weekly: "weekly",
-  monthly: "monthly",
-  unplanned: "unplanned",
-} as const;
-
-export type BudgetAllowanceSubBucketBucket =
-  (typeof BudgetAllowanceSubBucketBucket)[keyof typeof BudgetAllowanceSubBucketBucket];
-
-export const BudgetAllowanceSubBucketBucket = {
-  groceries: "groceries",
-  dining: "dining",
-  alcohol: "alcohol",
-  entertainment: "entertainment",
-  misc: "misc",
-} as const;
-
-export interface BudgetAllowanceSubBucket {
-  bucket: BudgetAllowanceSubBucketBucket;
-  actual: string;
-  count: number;
-}
-
-export interface BudgetAllowanceLine {
-  bucket: BudgetAllowanceLineBucket;
-  /** The cap for the whole month. The weekly cap is stored per week and
-scaled by daysInMonth / 7. Per-week overrides in
-settings.preferences.weeklyAllowanceOverrides are NOT applied.
- */
-  planned: string;
-  /** Filed spend so far = posted + pending. A pending row a posted row
-replaced counts nowhere (see BudgetMonthDetail.replacedPendingIds).
- */
-  actual: string;
-  /** (PR-D) The part of actual from posted rows. */
-  posted: string;
-  /** (PR-D) The part of actual from pending rows no posted row has replaced. */
-  pending: string;
-  /** (PR-D) posted + pending. Always equal to actual. */
-  combined: string;
-  count: number;
-  /** Weekly only - the five slices of the weekly envelope, which
-partition it rather than adding to it. Weekly spend with no slice
-chosen is folded into misc so the five always sum to the weekly
-total. Empty for monthly and unplanned.
- */
-  subBuckets: BudgetAllowanceSubBucket[];
-}
-
-/**
- * Allowance spend for the month, aggregated server-side.
-TRACKED, NOT PLANNED. This money is already in planBySource.bills as the
-recurring items that fund it, so these figures are never added to the
-plan.
-
- */
-export interface BudgetAllowanceRollup {
-  lines: BudgetAllowanceLine[];
-  planned: string;
-  /** posted + pending, across the three buckets. */
-  actual: string;
-  /** (PR-D) The part of actual from posted rows. */
-  posted: string;
-  /** (PR-D) The part of actual from pending rows no posted row has replaced. */
-  pending: string;
-  /** (PR-D) posted + pending. Always equal to actual. */
-  combined: string;
-  weeksInMonth: string;
-}
-
 export interface SpendingReconciliationTerms {
   /** Budget rows dated after today */
   futureDated: string;
@@ -5890,8 +4248,6 @@ export interface SpendingReconciliationTerms {
   debtPayments: string;
   /** Budget rows in a category excluded by name (Transfer, Ignore, Reimbursement…) */
   excludedNames: string;
-  /** Budget rows flagged reimbursable */
-  reimbursable: string;
   /** Budget rows with a bank-noise description (ACH PMT, WEB ID…) */
   bankNoise: string;
   /** Signed: split parts the Budget counts less what spending counts of the same rows; normally ≤ 0 */
@@ -5906,7 +4262,7 @@ export interface SpendingReconciliationTerms {
 
 /**
  * (WP6) budgetActual − householdSpendToDate = futureDated + cardPayments
-+ debtPayments + excludedNames + reimbursable + bankNoise
++ debtPayments + excludedNames + bankNoise
 + splitsOutsideLines − uncategorized − parkedUncategorized
 + refundsNetted + unexplained, to the cent. Each row is in exactly one
 term. Dollars as two-decimal strings.
@@ -5942,7 +4298,6 @@ stored value instead of the live Bills/Debts derivation.
   groups: BudgetGroup[];
   summary: BudgetSummary;
   planBySource: BudgetPlanBySource;
-  allowance: BudgetAllowanceRollup;
   /** (PR-D) Pending rows dated in this month that a posted row replaced
 (loadSupersededPendingIds, PR4c pairing over the whole ledger). They
 count in no figure on this response - not a category actual, not
@@ -6301,13 +4656,6 @@ export interface DaysSinceTracker {
 }
 
 /**
- * Per-week weekly-allowance overrides, keyed by the week's Sunday (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both partners see the same per-week edit.
- */
-export type SettingsPreferencesWeeklyAllowanceOverrides = {
-  [key: string]: string;
-};
-
-/**
  * Per-card Amex tier override, keyed by the external Plaid account_id -> "blue" | "silver" | "gold". User-assigned so the Kill Stack / per-card UI label each physical card correctly even when Plaid's card name doesn't contain the tier word. Display metadata only — does not change any financial math.
  */
 export type SettingsPreferencesAmexCardBrands = {
@@ -6334,10 +4682,7 @@ export type SettingsPreferencesRecurringChargeReview = {
 };
 
 export interface SettingsPreferences {
-  weeklyBucketLabels?: WeeklyBucketLabels;
   daysSinceTrackers?: DaysSinceTracker[];
-  /** Per-week weekly-allowance overrides, keyed by the week's Sunday (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both partners see the same per-week edit. */
-  weeklyAllowanceOverrides?: SettingsPreferencesWeeklyAllowanceOverrides;
   /** Per-card Amex tier override, keyed by the external Plaid account_id -> "blue" | "silver" | "gold". User-assigned so the Kill Stack / per-card UI label each physical card correctly even when Plaid's card name doesn't contain the tier word. Display metadata only — does not change any financial math. */
   amexCardBrands?: SettingsPreferencesAmexCardBrands;
   /** Per-card billing cadence, keyed by external Plaid account_id -> "weekly" | "monthly" (default weekly). A monthly card's charges accumulate over the calendar month and are paid at month-end; weekly cards reset each Sun–Sat week. Grouping metadata only — amounts are still the same server-computed real-charge sums, just over a different window. */
@@ -6448,18 +4793,12 @@ depends on it.
 }
 
 export interface Settings {
-  weeklyAllowanceAmount: string;
-  monthlyAllowanceAmount: string;
-  unplannedAllowanceAmount: string;
   /** @nullable */
   primaryAccount?: string | null;
   preferences?: SettingsPreferences | null;
 }
 
 export interface SettingsInput {
-  weeklyAllowanceAmount?: string;
-  monthlyAllowanceAmount?: string;
-  unplannedAllowanceAmount?: string;
   /** @nullable */
   primaryAccount?: string | null;
   preferences?: SettingsPreferences | null;
@@ -6916,6 +5255,30 @@ export type CashSignalHookReservesItemCarriedFromItem = {
   amount: string;
 };
 
+/**
+ * @nullable
+ */
+export type HookReserveCardMode =
+  | (typeof HookReserveCardMode)[keyof typeof HookReserveCardMode]
+  | null;
+
+export const HookReserveCardMode = {
+  in_full: "in_full",
+  debt_plan: "debt_plan",
+} as const;
+
+export interface HookReserveCard {
+  accountId: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  mask: string | null;
+  /** @nullable */
+  mode: HookReserveCardMode;
+  /** Its own period's purchases − refunds, before payments */
+  amount: string;
+}
+
 export type CashSignalHookReservesItem = {
   hook: CashSignalHookReservesItemHook;
   recurringItemId: string;
@@ -7211,27 +5574,11 @@ export type SpendingFactsRange = {
 };
 
 /**
- * Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, reimbursable charges, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases.
+ * Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases.
  */
 export type SpendingFactsHouseholdSpend = {
   total: number;
   transactionCount: number;
-};
-
-export type SpendingFactsUnplannedTransactionsItem = {
-  id: string;
-  date: string;
-  description: string;
-  amount: number;
-};
-
-/**
- * Purchases explicitly marked UN, categorized or not, through the same rule as householdSpend (so never a transfer, debt payment, card payment or reimbursable charge). Details are the largest 20 purchases; total covers the whole window.
- */
-export type SpendingFactsUnplanned = {
-  total: number;
-  transactionCount: number;
-  transactions: SpendingFactsUnplannedTransactionsItem[];
 };
 
 /**
@@ -7243,7 +5590,7 @@ export type SpendingFactsRealSpend = {
 };
 
 /**
- * (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment, income or a reimbursable credit. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.
+ * (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment or income. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.
  */
 export type SpendingFactsRefunds = {
   total: number;
@@ -7278,8 +5625,6 @@ export type SpendingFactsExcluded = {
   ignoreTotal: number;
   /** Payments to a credit card from another account — flagged */
   cardPayments: number;
-  /** Charges flagged reimbursable. */
-  reimbursable: number;
   /** Pending outflows a posted row replaced when the sync never linked them (pairPendingWithPosted, PR4c). The charge counts once, on its posted row; this is the pending half left out. No row is deleted or re-tagged. */
   replacedPending: number;
   /** (F6 round 3) Outflows on expired holds - rows still pending more than 7 days after their date that no posted row replaced - and their reversals. They count nowhere (owner's decision 2026-10-15). Worked out on read; no row is deleted or re-tagged. */
@@ -7339,20 +5684,13 @@ export type SpendingFactsMonthlyTrendsItem = {
   byTopCategory: SpendingFactsMonthlyTrendsItemByTopCategoryItem[];
 };
 
-export type SpendingFactsReimbursable = {
-  personalTotal: number;
-  outstandingReimbursableTotal: number;
-};
-
 export interface SpendingFacts {
   range: SpendingFactsRange;
-  /** Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, reimbursable charges, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases. */
+  /** Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases. */
   householdSpend: SpendingFactsHouseholdSpend;
-  /** Purchases explicitly marked UN, categorized or not, through the same rule as householdSpend (so never a transfer, debt payment, card payment or reimbursable charge). Details are the largest 20 purchases; total covers the whole window. */
-  unplanned: SpendingFactsUnplanned;
   /** The categorized part of householdSpend, less the refunds filed to the same category on the same account (B6, never below zero there); the basis of byCategory. byMerchant, dailyBuckets, dailyNet, dayOfWeek and monthlyTrends stay purchases. transactionCount counts purchases. */
   realSpend: SpendingFactsRealSpend;
-  /** (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment, income or a reimbursable credit. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows. */
+  /** (B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment or income. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows. */
   refunds: SpendingFactsRefunds;
   /** The mirror of realSpend — money arriving from outside the household, through the same filter that decides real spending. Transfers between the household's own accounts, reimbursements, debt-payment counterparts and card refunds are all excluded, so this is what was EARNED in the range rather than everything that landed in an account. */
   realIncome: SpendingFactsRealIncome;
@@ -7365,280 +5703,6 @@ export interface SpendingFacts {
   dailyNet: SpendingFactsDailyNetItem[];
   dayOfWeek: SpendingFactsDayOfWeekItem[];
   monthlyTrends: SpendingFactsMonthlyTrendsItem[];
-  reimbursable: SpendingFactsReimbursable;
-}
-
-export type BudgetLineFactClass =
-  (typeof BudgetLineFactClass)[keyof typeof BudgetLineFactClass];
-
-export const BudgetLineFactClass = {
-  income: "income",
-  debt: "debt",
-  bill: "bill",
-  flex: "flex",
-} as const;
-
-export type BudgetLineFactStatus =
-  (typeof BudgetLineFactStatus)[keyof typeof BudgetLineFactStatus];
-
-export const BudgetLineFactStatus = {
-  good: "good",
-  watch: "watch",
-  miss: "miss",
-} as const;
-
-export interface BudgetLineFact {
-  categoryId: string;
-  name: string;
-  class: BudgetLineFactClass;
-  planned: number;
-  actual: number;
-  pct: number;
-  status: BudgetLineFactStatus;
-}
-
-export type FlexLineFactClass =
-  (typeof FlexLineFactClass)[keyof typeof FlexLineFactClass];
-
-export const FlexLineFactClass = {
-  income: "income",
-  debt: "debt",
-  bill: "bill",
-  flex: "flex",
-} as const;
-
-export type FlexLineFactStatus =
-  (typeof FlexLineFactStatus)[keyof typeof FlexLineFactStatus];
-
-export const FlexLineFactStatus = {
-  good: "good",
-  watch: "watch",
-  miss: "miss",
-} as const;
-
-export interface FlexLineFact {
-  categoryId: string;
-  name: string;
-  class: FlexLineFactClass;
-  planned: number;
-  actual: number;
-  pct: number;
-  status: FlexLineFactStatus;
-  unbudgeted: boolean;
-}
-
-export interface BudgetClassSection {
-  paidCount: number;
-  totalCount: number;
-  lines: BudgetLineFact[];
-}
-
-export type BudgetFlexSectionPaceStatus =
-  (typeof BudgetFlexSectionPaceStatus)[keyof typeof BudgetFlexSectionPaceStatus];
-
-export const BudgetFlexSectionPaceStatus = {
-  under: "under",
-  on_track: "on_track",
-  over: "over",
-} as const;
-
-export type BudgetFlexSectionBurndownItem = {
-  day: number;
-  date: string;
-  plannedCumulative: number;
-  /** @nullable */
-  actualCumulative: number | null;
-};
-
-export interface BudgetFlexSection {
-  paidCount: number;
-  totalCount: number;
-  lines: FlexLineFact[];
-  plannedTotal: number;
-  actualTotal: number;
-  pacePlanToDate: number;
-  paceStatus: BudgetFlexSectionPaceStatus;
-  projectedMonthEnd: number;
-  projectedVsPlan: number;
-  burndown: BudgetFlexSectionBurndownItem[];
-}
-
-export type BudgetStreakCellStatus =
-  (typeof BudgetStreakCellStatus)[keyof typeof BudgetStreakCellStatus];
-
-export const BudgetStreakCellStatus = {
-  good: "good",
-  watch: "watch",
-  miss: "miss",
-} as const;
-
-export interface BudgetStreakCell {
-  status: BudgetStreakCellStatus;
-  pct: number;
-}
-
-export type BudgetStreakRowClass =
-  (typeof BudgetStreakRowClass)[keyof typeof BudgetStreakRowClass];
-
-export const BudgetStreakRowClass = {
-  income: "income",
-  debt: "debt",
-  bill: "bill",
-  flex: "flex",
-} as const;
-
-export interface BudgetStreakRow {
-  categoryId: string;
-  name: string;
-  class: BudgetStreakRowClass;
-  currentStreakGood: number;
-  longestStreakGood: number;
-  cells: (BudgetStreakCell | null)[];
-}
-
-export type BudgetFactsRange = {
-  monthStart: string;
-  monthEnd: string;
-  daysInMonth: number;
-  daysElapsed: number;
-  monthHasPassed: boolean;
-  monthLabel: string;
-  monthsBack: number;
-};
-
-export type BudgetFactsStreak = {
-  monthKeys: string[];
-  rows: BudgetStreakRow[];
-};
-
-export interface BudgetFacts {
-  range: BudgetFactsRange;
-  income: BudgetClassSection;
-  bills: BudgetClassSection;
-  debts: BudgetClassSection;
-  flex: BudgetFlexSection;
-  streak: BudgetFactsStreak;
-}
-
-export type BehaviorFactsRange = {
-  start: string;
-  end: string;
-  daysCovered: number;
-  trackingStart: string;
-  floorApplied: boolean;
-};
-
-export type DaysSinceEntry = {
-  days: number;
-  lastDate: string;
-  lastMerchant: string;
-  lastAmount: number;
-} | null;
-
-export type BehaviorFactsDaysSinceLast = {
-  dining: DaysSinceEntry;
-  amazon: DaysSinceEntry;
-  coffee: DaysSinceEntry;
-  gasStation: DaysSinceEntry;
-  groceries: DaysSinceEntry;
-  onlineShopping: DaysSinceEntry;
-};
-
-export interface StreakEntry {
-  currentDays: number;
-  longestDays: number;
-  longestEndDate: string;
-}
-
-export type BehaviorFactsStreaks = {
-  noDining: StreakEntry;
-  coffeeFree: StreakEntry;
-};
-
-export type BehaviorFactsFunFactsMostVisitedMerchant = {
-  name: string;
-  count: number;
-  total: number;
-  /** @nullable */
-  sampleCategoryName: string | null;
-} | null;
-
-export type BehaviorFactsFunFactsImpulseBuyCount = {
-  count: number;
-  total: number;
-  exampleMerchants: string[];
-};
-
-export type BehaviorFactsFunFactsSubscriptionsCountTopThreeItem = {
-  name: string;
-  amount: number;
-  frequency: string;
-};
-
-export type BehaviorFactsFunFactsSubscriptionsCount = {
-  count: number;
-  monthlyTotal: number;
-  topThree: BehaviorFactsFunFactsSubscriptionsCountTopThreeItem[];
-};
-
-export type BehaviorFactsFunFactsNextPaycheckCountdown = {
-  days: number;
-  paycheckLabel: string;
-  expectedAmount: number;
-  expectedDate: string;
-} | null;
-
-export interface TxnRef {
-  amount: number;
-  date: string;
-  merchant: string;
-  /** @nullable */
-  categoryName: string | null;
-}
-
-export interface DaySpend {
-  date: string;
-  total: number;
-  dayOfWeek: string;
-}
-
-export type BehaviorFactsFunFacts = {
-  biggestSplurge: TxnRef | null;
-  mostVisitedMerchant: BehaviorFactsFunFactsMostVisitedMerchant;
-  quietestDay: DaySpend | null;
-  mostExpensiveDay: DaySpend | null;
-  impulseBuyCount: BehaviorFactsFunFactsImpulseBuyCount;
-  subscriptionsCount: BehaviorFactsFunFactsSubscriptionsCount;
-  nextPaycheckCountdown: BehaviorFactsFunFactsNextPaycheckCountdown;
-};
-
-export type BehaviorFactsHourlySpendingClockItem = {
-  hour: number;
-  total: number;
-  count: number;
-};
-
-export type BehaviorFactsDayOfWeekSpendItem = {
-  dow: number;
-  label: string;
-  total: number;
-  count: number;
-  avgPerDay: number;
-};
-
-export type BehaviorFactsHallOfFame = {
-  biggestExpense: TxnRef | null;
-  biggestIncome: TxnRef | null;
-};
-
-export interface BehaviorFacts {
-  range: BehaviorFactsRange;
-  daysSinceLast: BehaviorFactsDaysSinceLast;
-  streaks: BehaviorFactsStreaks;
-  funFacts: BehaviorFactsFunFacts;
-  hourlySpendingClock: BehaviorFactsHourlySpendingClockItem[];
-  dayOfWeekSpend: BehaviorFactsDayOfWeekSpendItem[];
-  hallOfFame: BehaviorFactsHallOfFame;
 }
 
 export type AvalancheScheduleProposedPaymentsItemConfidence =
@@ -8201,29 +6265,14 @@ export interface AmexSummaryOwed {
 export interface AmexSummaryPurchases {
   amount: string;
   count: number;
-  reimbursable: AmexSummaryTotal;
 }
 
-/**
- * What the card(s) added to the HOUSEHOLD's allowances over the period — the household's plan, never this card's budget. Refunds net per account, never below zero. (hh-split) Each plan figure is the cautious total, split by the F2 evidence rule exactly as GET /money/period-breakdown splits `actual` (`evidenceSplitCents`, the same money context and the same forecast suggestions): known + unresolved = the plan figure, to the cent. For one card and a week, weeklyPlan / weeklyKnown / weeklyUnresolved = that breakdown's actual / known / unresolved.amount with `account=` the card.
- */
-export interface AmexSummaryHouseholdContribution {
-  /** Weekly-flagged + unfiled spending (the weekly cap's pool): the cautious total */
-  weeklyPlan: string;
-  /** (hh-split) weeklyPlan without its unresolved rows — Counts toward plan */
-  weeklyKnown: string;
-  /** (hh-split) weeklyPlan − weeklyKnown — Unconfirmed; "0.00" when none */
-  weeklyUnresolved: string;
-  /** Monthly-flagged spending */
-  monthlyPlan: string;
-  /** (hh-split) monthlyPlan without its unresolved rows — Counts toward plan */
-  monthlyKnown: string;
-  /** (hh-split) monthlyPlan − monthlyKnown — Unconfirmed; "0.00" when none */
-  monthlyUnresolved: string;
-  /** The part of weeklyPlan not filed to an allowance yet */
-  unfiled: string;
-  /** Where the household week is reviewed: always /spending/week */
-  link: string;
+export interface AmexSummaryDay {
+  /** YYYY-MM-DD, household day */
+  date: string;
+  /** Positive dollars */
+  amount: string;
+  count: number;
 }
 
 export type AmexSummaryPlanLinkKind =
@@ -8258,152 +6307,21 @@ export interface AmexSummaryPlanLink {
   status: string | null;
 }
 
-export type AmexSummaryRowFlagsItem =
-  (typeof AmexSummaryRowFlagsItem)[keyof typeof AmexSummaryRowFlagsItem];
-
-export const AmexSummaryRowFlagsItem = {
-  reimbursable: "reimbursable",
-  unplanned: "unplanned",
-  unfiled: "unfiled",
-  uncategorized: "uncategorized",
-  weekly: "weekly",
-  monthly: "monthly",
-  bill_matched: "bill_matched",
-} as const;
-
-export interface AmexSummaryRowCard {
-  accountId: string;
-  name: string;
-  /** @nullable */
-  mask: string | null;
-}
-
-export interface AmexSummaryRow {
-  id: string;
-  date: string;
-  /** The household's merchant alias */
-  displayName: string;
-  /** The purchase */
-  amount: string;
-  pending: boolean;
-  category: PeriodBreakdownRowCategory | null;
-  flags: AmexSummaryRowFlagsItem[];
-  card: AmexSummaryRowCard;
-}
-
-export interface AmexSummaryAttentionGroup {
-  /** Σ the group's purchases (every row, not only those listed) */
-  amount: string;
-  count: number;
-  rows: AmexSummaryRow[];
-  truncated: boolean;
-}
-
-export interface AmexSummaryNeedsAttention {
-  unplanned: AmexSummaryAttentionGroup;
-  unfiled: AmexSummaryAttentionGroup;
-  uncategorized: AmexSummaryAttentionGroup;
-  /** Some group lists fewer rows than it counts */
-  truncated: boolean;
-}
-
-export type AmexSummaryReconciliationGroupKey =
-  (typeof AmexSummaryReconciliationGroupKey)[keyof typeof AmexSummaryReconciliationGroupKey];
-
-export const AmexSummaryReconciliationGroupKey = {
-  weekly_known: "weekly_known",
-  weekly_unresolved: "weekly_unresolved",
-  monthly_known: "monthly_known",
-  monthly_unresolved: "monthly_unresolved",
-  bills: "bills",
-  unplanned: "unplanned",
-  reimbursable: "reimbursable",
-  not_counted: "not_counted",
-  no_bucket: "no_bucket",
-} as const;
-
-export type AmexSummaryReconciliationRowNotesItem =
-  (typeof AmexSummaryReconciliationRowNotesItem)[keyof typeof AmexSummaryReconciliationRowNotesItem];
-
-export const AmexSummaryReconciliationRowNotesItem = {
-  not_filed: "not_filed",
-  no_category: "no_category",
-  pending: "pending",
-} as const;
-
-export interface AmexSummaryReconciliationRow {
-  id: string;
-  date: string;
-  /** The household's merchant alias */
-  displayName: string;
-  /** The purchase */
-  amount: string;
-  pending: boolean;
-  card: AmexSummaryRowCard;
-  /** What is true of the row beside its group: not filed to an allowance yet, no category, pending */
-  notes: AmexSummaryReconciliationRowNotesItem[];
-}
-
-export interface AmexSummaryReconciliationGroup {
-  key: AmexSummaryReconciliationGroupKey;
-  /** The group's words ("This week's plan", "Monthly allowance", …) */
-  label: string;
-  /** Σ the group's purchases (every row, not only those listed); "0.00" when none */
-  amount: string;
-  count: number;
-  /** At most rowsPerGroup, largest first */
-  rows: AmexSummaryReconciliationRow[];
-  truncated: boolean;
-}
-
-/**
- * (Task 5) The period's purchases — exactly the rows `purchases` counts — each in ONE group, by the placement the household window already gave it (`classifyMovement`, the read householdContribution sums) and, inside the weekly plan and the monthly allowance, the F2 evidence class (the known / unresolved test `evidenceSplitCents` uses). No rule of its own. Σ groups = purchases (`ties`). Refunds are beside the groups, never in them (`net` = purchases − refunds). A plan group equals its householdContribution figure while that plan holds only these purchases: householdContribution also nets the card's refunds into the plan they belong to and reads rows the payoff leaves out ("not mine").
- */
-export interface AmexSummaryReconciliation {
-  /** The top-level purchases (the same rows) */
-  purchases: AmexSummaryTotal;
-  /** The top-level refunds — credits, in no group */
-  refunds: AmexSummaryTotal;
-  /** purchases − refunds; negative when the refunds are larger */
-  net: string;
-  /** weekly_unresolved + monthly_unresolved — awaiting a decision */
-  unresolved: AmexSummaryTotal;
-  /** Σ the groups' amounts and counts = purchases, to the cent */
-  ties: boolean;
-  /** Always all nine, in this order: weekly_known, weekly_unresolved, monthly_known, monthly_unresolved, bills, unplanned, reimbursable, not_counted (a transfer, an excluded category, any placement outside the plans), no_bucket (a purchase the window did not place). */
-  groups: AmexSummaryReconciliationGroup[];
-}
-
 export interface AmexSummary {
   scope: AmexSummaryScope;
   period: AmexSummaryPeriod;
   owed: AmexSummaryOwed;
   purchases: AmexSummaryPurchases;
+  /** The period's purchases (the same rows and rule as `purchases`) day by day, one entry per household day from `from` to `to`, oldest first, days with no purchase included. The amounts add up to `purchases.amount`, the counts to `purchases.count`. */
+  purchasesByDay: AmexSummaryDay[];
   refunds: AmexSummaryTotal;
   payments: AmexSummaryTotal;
   otherCredits: AmexSummaryTotal;
   otherCharges: AmexSummaryTotal;
   notMine: AmexSummaryTotal;
-  householdContribution: AmexSummaryHouseholdContribution;
   planLink: AmexSummaryPlanLink;
-  needsAttention: AmexSummaryNeedsAttention;
-  reconciliation: AmexSummaryReconciliation;
   /** What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped. */
   limitations: string[];
-}
-
-export interface DashboardBudget {
-  id: string;
-  bucket: string;
-  periodKey: string;
-  amount: string;
-  isDefault: boolean;
-}
-
-export interface DashboardBudgetInput {
-  bucket: string;
-  periodKey: string;
-  amount: string;
 }
 
 export interface WeeklySettlement {
@@ -9553,9 +7471,6 @@ export interface CorrectionRowState {
   categoryProvisional: boolean;
   isTransfer: boolean;
   isTransferUserOverridden: boolean;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
 }
 
 /**
@@ -9648,33 +7563,6 @@ export interface CorrectionProposalRef {
   label: string;
 }
 
-/**
- * The period breakdown's own figures (GET /money/period-breakdown, household scope)
- */
-export interface CorrectionPeriodFigures {
-  start: string;
-  end: string;
-  /**
-   * Null when no plan is set
-   * @nullable
-   */
-  plan: string | null;
-  actual: string;
-  /** Counts toward plan */
-  known: string;
-  /** Unconfirmed */
-  unresolved: string;
-  /** @nullable */
-  remaining: string | null;
-  /** @nullable */
-  over: string | null;
-}
-
-export interface CorrectionPeriodChange {
-  before: CorrectionPeriodFigures;
-  after: CorrectionPeriodFigures;
-}
-
 export type CorrectionBudgetFiguresLinesItem = {
   categoryId: string;
   name: string;
@@ -9751,10 +7639,8 @@ export interface CorrectionBankingChange {
 }
 
 export type CorrectionPreviewFigures = {
-  week: CorrectionPeriodChange;
-  month: CorrectionPeriodChange;
   budgetMonths: CorrectionBudgetMonthChange[];
-  /** One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the week, month and Budget figures carry it). */
+  /** One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the Budget figures carry it). */
   banking: CorrectionBankingChange[];
 };
 
@@ -10327,335 +8213,6 @@ export interface TransactionSplits {
   /** The charge's amount moved by $1 or more; it counts whole until rebalanced. */
   invalid: boolean;
   splits: TransactionSplit[];
-}
-
-export interface AiConversation {
-  id: string;
-  title: string;
-  createdAt: string;
-  lastMessageAt: string;
-}
-
-export interface AiConversationList {
-  conversations: AiConversation[];
-}
-
-export type AiMessageRole = (typeof AiMessageRole)[keyof typeof AiMessageRole];
-
-export const AiMessageRole = {
-  user: "user",
-  assistant: "assistant",
-  tool: "tool",
-} as const;
-
-/**
- * user / assistant: `{ text }` (assistant also `grounded`, `demo`, `tools`); tool: `{ name }` only.
- */
-export type AiMessageContent = { [key: string]: unknown };
-
-export interface AiMessage {
-  id: string;
-  role: AiMessageRole;
-  /** user / assistant: `{ text }` (assistant also `grounded`, `demo`, `tools`); tool: `{ name }` only. */
-  content: AiMessageContent;
-  /** @nullable */
-  runId: string | null;
-  createdAt: string;
-}
-
-export interface AiConversationDetail {
-  conversation: AiConversation;
-  messages: AiMessage[];
-}
-
-export interface AiChatRequest {
-  conversationId: string;
-  /**
-   * @minLength 1
-   * @maxLength 2000
-   */
-  text: string;
-  /** True only when the person's own action asked Ask to file the charge (a button), never inferred from text. */
-  userAskedToChange?: boolean;
-}
-
-export type AiChatEventType =
-  (typeof AiChatEventType)[keyof typeof AiChatEventType];
-
-export const AiChatEventType = {
-  token: "token",
-  tool: "tool",
-  done: "done",
-  error: "error",
-} as const;
-
-export type AiChatEventStatus =
-  (typeof AiChatEventStatus)[keyof typeof AiChatEventStatus];
-
-export const AiChatEventStatus = {
-  running: "running",
-  done: "done",
-  error: "error",
-} as const;
-
-/**
- * One server-sent event. `token` carries `text`; `tool` carries `name` and `status`; `done` carries `runId`, `messageId`, the final `text` (it replaces the streamed tokens), `grounded` and `demo`; `error` carries `code`, `message`, `retryable` (and `runId` once a run exists).
- */
-export interface AiChatEvent {
-  type: AiChatEventType;
-  text?: string;
-  name?: string;
-  status?: AiChatEventStatus;
-  runId?: string;
-  messageId?: string;
-  grounded?: boolean;
-  demo?: boolean;
-  code?: string;
-  message?: string;
-  retryable?: boolean;
-}
-
-export type AgentProposalKind =
-  (typeof AgentProposalKind)[keyof typeof AgentProposalKind];
-
-export const AgentProposalKind = {
-  set_category: "set_category",
-  weekly_limit: "weekly_limit",
-  budget_line: "budget_line",
-  extra_debt_payment: "extra_debt_payment",
-  bill_amount: "bill_amount",
-} as const;
-
-export type AgentProposalStatus =
-  (typeof AgentProposalStatus)[keyof typeof AgentProposalStatus];
-
-export const AgentProposalStatus = {
-  proposed: "proposed",
-  approved: "approved",
-  rejected: "rejected",
-  applied: "applied",
-  expired: "expired",
-} as const;
-
-/**
- * `target`, `before`, `after`, `label` (figures read by code), plus `txnId` / `categoryId` for a category proposal.
- */
-export type AgentProposalPayload = { [key: string]: unknown };
-
-export interface AgentProposal {
-  id: string;
-  kind: AgentProposalKind;
-  status: AgentProposalStatus;
-  /** `target`, `before`, `after`, `label` (figures read by code), plus `txnId` / `categoryId` for a category proposal. */
-  payload: AgentProposalPayload;
-  rationale: string;
-  runId: string;
-  /** @nullable */
-  decidedBy: string | null;
-  /** @nullable */
-  decidedAt: string | null;
-  /** @nullable */
-  appliedActionId: string | null;
-  expiresAt: string;
-  createdAt: string;
-}
-
-export interface AgentProposalList {
-  proposals: AgentProposal[];
-}
-
-export type MemoryItemScope =
-  (typeof MemoryItemScope)[keyof typeof MemoryItemScope];
-
-export const MemoryItemScope = {
-  categorization: "categorization",
-  spending: "spending",
-  debt: "debt",
-  general: "general",
-} as const;
-
-/**
- * `{ text }`; an agent note also carries `kind` (preference | decision).
- */
-export type MemoryItemValue = { [key: string]: unknown };
-
-export type MemoryItemSource =
-  (typeof MemoryItemSource)[keyof typeof MemoryItemSource];
-
-export const MemoryItemSource = {
-  user_stated: "user_stated",
-  inferred: "inferred",
-  agent_proposed: "agent_proposed",
-} as const;
-
-export type MemoryItemCreatedByKind =
-  (typeof MemoryItemCreatedByKind)[keyof typeof MemoryItemCreatedByKind];
-
-export const MemoryItemCreatedByKind = {
-  user: "user",
-  agent: "agent",
-} as const;
-
-export interface MemoryItem {
-  id: string;
-  scope: MemoryItemScope;
-  key: string;
-  /** `{ text }`; an agent note also carries `kind` (preference | decision). */
-  value: MemoryItemValue;
-  source: MemoryItemSource;
-  createdByKind: MemoryItemCreatedByKind;
-  /** @nullable */
-  memberUserId: string | null;
-  updatedAt: string;
-}
-
-export interface MemoryList {
-  memories: MemoryItem[];
-}
-
-export interface PutMemoryBody {
-  /**
-   * @minLength 1
-   * @maxLength 300
-   */
-  value: string;
-  /** Keep it for the signed-in member only. */
-  mine?: boolean;
-}
-
-export type WishlistItemDecision =
-  (typeof WishlistItemDecision)[keyof typeof WishlistItemDecision];
-
-export const WishlistItemDecision = {
-  pending: "pending",
-  approved: "approved",
-  declined: "declined",
-  bought: "bought",
-} as const;
-
-export interface WishlistItem {
-  id: string;
-  title: string;
-  /** @nullable */
-  amount: number | null;
-  /** @nullable */
-  url: string | null;
-  /** @nullable */
-  categoryId: string | null;
-  /** @nullable */
-  targetDate: string | null;
-  requestedBy: string;
-  requestedAt: string;
-  waitingUntil: string;
-  /** 0 once the waiting period is over. */
-  waitingDaysLeft: number;
-  decision: WishlistItemDecision;
-  /** @nullable */
-  decidedAt: string | null;
-}
-
-export interface WishlistList {
-  waitDays: number;
-  items: WishlistItem[];
-}
-
-export interface CreateWishlistItemBody {
-  /**
-   * @minLength 1
-   * @maxLength 120
-   */
-  title: string;
-  /**
-   * @minimum 0
-   * @maximum 1000000
-   */
-  amount?: number;
-  /** @maxLength 500 */
-  url?: string;
-  categoryId?: string;
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  targetDate?: string;
-}
-
-export type UpdateWishlistItemBodyDecision =
-  (typeof UpdateWishlistItemBodyDecision)[keyof typeof UpdateWishlistItemBodyDecision];
-
-export const UpdateWishlistItemBodyDecision = {
-  pending: "pending",
-  approved: "approved",
-  declined: "declined",
-  bought: "bought",
-} as const;
-
-export interface UpdateWishlistItemBody {
-  /**
-   * @minLength 1
-   * @maxLength 120
-   */
-  title?: string;
-  /**
-   * @minimum 0
-   * @maximum 1000000
-   * @nullable
-   */
-  amount?: number | null;
-  /**
-   * @maxLength 500
-   * @nullable
-   */
-  url?: string | null;
-  /**
-   * @nullable
-   * @pattern ^\d{4}-\d{2}-\d{2}$
-   */
-  targetDate?: string | null;
-  decision?: UpdateWishlistItemBodyDecision;
-}
-
-export type AiBudgetDailyCaps = { [key: string]: number };
-
-export interface AiBudget {
-  monthlyCapUsd: number;
-  hardCapUsd: number;
-  dailyCaps: AiBudgetDailyCaps;
-  /** @nullable */
-  pausedUntil: string | null;
-}
-
-export interface UpdateAiBudgetBody {
-  /**
-   * @minimum 0
-   * @maximum 1000
-   */
-  monthlyCapUsd?: number;
-  /**
-   * @minimum 0
-   * @maximum 1000
-   */
-  hardCapUsd?: number;
-  /** @nullable */
-  pausedUntil?: string | null;
-}
-
-export type AiUsageSummaryByTaskItem = {
-  task: string;
-  costUsd: number;
-  calls: number;
-  failures: number;
-};
-
-export interface AiUsageSummary {
-  /** UTC month, YYYY-MM */
-  month: string;
-  monthToDateUsd: number;
-  calls?: number;
-  failures?: number;
-  blocked?: number;
-  /** @nullable */
-  cacheHitRatio?: number | null;
-  byTask: AiUsageSummaryByTaskItem[];
-  budget: AiBudget;
-  recentRuns: AgentRun[];
 }
 
 export type GoalKind = (typeof GoalKind)[keyof typeof GoalKind];

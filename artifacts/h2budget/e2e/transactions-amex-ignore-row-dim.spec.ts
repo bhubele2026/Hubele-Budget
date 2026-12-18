@@ -11,10 +11,8 @@ import {
  * Rows whose category is the system-managed "Ignore" get a purely
  * visual dim treatment (`opacity-50`) on the Transactions page and on
  * the Amex page (both layouts). The dim is gated on
- * `data-ignored="true"` and is independent of the WK/MO/UN/RE bubble
- * state, so toggling a bubble afterwards must not cancel it. Switching
- * the row back to a non-Ignore category restores full opacity and
- * `data-ignored="false"`.
+ * `data-ignored="true"`. Switching the row back to a non-Ignore category
+ * restores full opacity and `data-ignored="false"`.
  *
  * (C9 repair) The Chase rows are the shared account-page row now: the
  * category is the row's `CategoryPicker` (`button-category-picker`, its
@@ -114,7 +112,7 @@ async function fetchCategories(page: Page): Promise<Category[]> {
 }
 
 test.describe("Ignore'd row dimming (#629)", () => {
-  test("Transactions page: picking Ignore dims the row, WK bubble doesn't undo the dim, restoring the category clears it", async ({
+  test("Transactions page: picking Ignore dims the row, restoring the category clears it", async ({
     page,
   }) => {
     const { email, password } = await createTestUser(
@@ -210,21 +208,6 @@ test.describe("Ignore'd row dimming (#629)", () => {
     });
     await expect(row).toHaveClass(/opacity-50/);
 
-    // --- Toggling a WK bubble must not undo the dim. Bubble is a
-    // button labeled "Weekly bucket" (BucketBubbles' `title` prop).
-    {
-      const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-      await row.getByRole("button", { name: /weekly bucket/i }).click();
-      const req = await reqP;
-      const sent = JSON.parse(req.postData() ?? "{}") as Record<
-        string,
-        unknown
-      >;
-      expect(sent.weeklyAllowance).toBe(true);
-    }
-    await expect(row).toHaveAttribute("data-ignored", "true");
-    await expect(row).toHaveClass(/opacity-50/);
-
     // --- Restoring to a non-Ignore category clears the dim.
     {
       const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
@@ -243,7 +226,7 @@ test.describe("Ignore'd row dimming (#629)", () => {
     await expect(row).not.toHaveClass(/opacity-50/);
   });
 
-  test("Amex page (desktop + mobile): picking Ignore dims both row layouts, WK bubble doesn't undo the dim, restoring the category clears it", async ({
+  test("Amex page (desktop + mobile): picking Ignore dims both row layouts, restoring the category clears it", async ({
     page,
   }) => {
     const { email, password } = await createTestUser(
@@ -251,8 +234,6 @@ test.describe("Ignore'd row dimming (#629)", () => {
       provisionedUserIds,
     );
 
-    // (P1) The bucket marks sit in the rows in Categorize mode (Review, the default, says it in words).
-    await page.addInitScript(() => window.localStorage.setItem("amex.rowMode", "categorize"));
     await signInAndOpen(page, email, password, "/amex");
     await expect(
       page.getByRole("heading", { name: /american express/i }),
@@ -327,8 +308,8 @@ test.describe("Ignore'd row dimming (#629)", () => {
       // Baseline: not Ignore-dimmed. We deliberately don't assert
       // `not.toHaveClass(/opacity-50/)` here — the Amex dim selector
       // is `(t.reviewed || isIgnored) && "opacity-50"`, so a row
-      // that was already reviewed in a previous step (e.g. the
-      // desktop pass's WK click) is dim independent of Ignore. The
+      // that was already reviewed in a previous step is dim independent
+      // of Ignore. The
       // `data-ignored` attribute is the unambiguous probe of the
       // Ignore branch this spec exercises.
       await expect(row).toHaveAttribute("data-ignored", "false");
@@ -351,15 +332,6 @@ test.describe("Ignore'd row dimming (#629)", () => {
       // (Q6a → P1) An Amex row is never faded: it says "Ignored" in words.
       await expect(row.getByTestId(`chip-ignored-${txn.id}`)).toBeVisible();
 
-      // --- WK bubble doesn't cancel the dim.
-      {
-        const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
-        await row.getByRole("button", { name: /weekly bucket/i }).click();
-        await reqP;
-      }
-      await expect(row).toHaveAttribute("data-ignored", "true");
-      await expect(row.getByTestId(`chip-ignored-${txn.id}`)).toBeVisible();
-
       // --- Restore to the non-Ignore category clears the dim.
       {
         const reqP = page.waitForRequest(isPatch, { timeout: 10_000 });
@@ -378,13 +350,11 @@ test.describe("Ignore'd row dimming (#629)", () => {
       await expect(row).toHaveAttribute("data-ignored", "false", {
         timeout: 10_000,
       });
-      // NB: we don't assert `not.toHaveClass(/opacity-50/)` here —
-      // the WK click above also flipped `reviewed:true` via Amex's
-      // auto-review (`setRowBucket`), and the row's dim selector
-      // (`(t.reviewed || isIgnored) && "opacity-50"`) keeps the
-      // class on while reviewed stays on. The point of this assertion
-      // is that the Ignore-driven half of that selector cleared,
-      // which is what `data-ignored="false"` proves.
+      // NB: we don't assert `not.toHaveClass(/opacity-50/)` here: the
+      // row's dim selector (`(t.reviewed || isIgnored) && "opacity-50"`)
+      // keeps the class on while reviewed stays on. The point of this
+      // assertion is that the Ignore-driven half of that selector
+      // cleared, which is what `data-ignored="false"` proves.
     };
 
     // Reload once so the freshly-seeded row lands in the page's

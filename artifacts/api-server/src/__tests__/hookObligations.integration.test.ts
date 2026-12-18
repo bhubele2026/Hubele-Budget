@@ -35,13 +35,11 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, allowancePlansTable, settingsTable, transactionsTable } from "@workspace/db";
-import { CreateAllowancePlanResponse, GetForecastCashSignalResponse } from "@workspace/api-zod";
-import moneyRouter from "../routes/money";
+import { db, settingsTable, transactionsTable } from "@workspace/db";
+import { GetForecastCashSignalResponse } from "@workspace/api-zod";
 import forecastRouter from "../routes/forecast";
 import amexRouter from "../routes/amex";
 import { computeCashSignalDetailed, type CashSignal } from "../lib/cashSignal";
-import { planWriteGate } from "../lib/planSafety";
 import { buildAmexSummary } from "../lib/amexSummary";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import {
@@ -58,7 +56,6 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(forecastRouter);
 app.use(amexRouter);
 let server: Server;
@@ -125,6 +122,7 @@ afterAll(async () => {
 // ── The dated cash-flow table, scenario A: NO PLAN (the household's live state).
 const A_EVENTS_AFTER = [
   "2026-10-15 Weekly Spend -290.00 (2026-10-10 overdue_assumed_unpaid)",
+  // Stage 9: own 120 (Platinum 100 + Gold 20) + max(0, 450 stored − 120) = 120 + 330 = 450 (no category read).
   "2026-10-17 Weekly Spend -450.00",
   "2026-10-20 Amex Blue Cash minimum -143.05",
   "2026-10-24 Weekly Spend -450.00",
@@ -141,7 +139,7 @@ const A_EVENTS_BEFORE = [
   "2026-11-07 Weekly Spend -450.00",
 ];
 
-describe("A · no plan — every in_full purchase is owed once, every payment counted once, Blue's purchases by its debt plan only", () => {
+describe("A · every in_full purchase is owed once, every payment counted once, Blue's purchases by its debt plan only", () => {
   let h: ObligationsHousehold;
   beforeAll(async () => {
     h = await household();
@@ -154,13 +152,15 @@ describe("A · no plan — every in_full purchase is owed once, every payment co
     expect(events(after)).toEqual(A_EVENTS_AFTER);
     expect(events(before)).toEqual(A_EVENTS_BEFORE);
     expect(curve(after)).toEqual({
+      // 2,825 − 290 = 2,535 (10/15); − 450 = 2,085 (10/17); − 143.05 = 1,941.95 (10/20); + 2,000 = 3,941.95 (10/23);
+      // − 450 = 3,491.95 (10/24); 3,041.95 (10/31); + 2,000 = 5,041.95 (11/6); − 450 = 4,591.95 (11/7).
       moves: ["2026-10-14 2825.00", "2026-10-15 2535.00", "2026-10-17 2085.00", "2026-10-20 1941.95", "2026-10-23 3941.95", "2026-10-24 3491.95", "2026-10-31 3041.95", "2026-11-06 5041.95", "2026-11-07 4591.95"],
       low: "1941.95 @ 2026-10-20",
     });
     expect(curve(before).low).toBe("1331.95 @ 2026-10-20");
   });
 
-  it("each occurrence's split: paid weeks off the curve, 10/3's unpaid 50 carried into 10/10, this week 120 charged + 330 of the reserve", async () => {
+  it("each occurrence's split: paid weeks off the curve, 10/3's unpaid 50 carried into 10/10, this week 120 charged + 330 of the reserve (450 stored − 120 own; category spend not read)", async () => {
     const sig = await signalOf(h);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
     expect(reserves(sig)).toEqual([
@@ -216,72 +216,13 @@ describe("A · no plan — every in_full purchase is owed once, every payment co
   });
 
   it("the Amex summary: Platinum (archived debt) answers to the weekly hook now; Blue to its debt", async () => {
-    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const plat = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.platinum, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(plat.scope.cards[0]!.payoffMode).toEqual({ mode: "in_full", source: "default", reason: "debt_not_active" });
     expect(plat.planLink).toMatchObject({ kind: "weekly_hook", payoff: "450.00", payoffDate: "2026-10-17", basis: "stored_amount" });
-    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14", rowsPerGroup: 5 });
+    const blue = await buildAmexSummary(h.householdId, h.ownerUserId, { accountId: h.accounts.blue, from: OBL_THIS_SUNDAY, to: "2026-10-14" });
     expect(blue.scope.cards[0]!.payoffMode).toEqual({ mode: "debt_plan", source: "default", reason: "debt_active" });
     expect(blue.planLink).toMatchObject({ kind: "debt", minimum: "143.05", status: "active" });
   });
-});
-
-describe("B/C · a plan set — under and over — before and after activation (dry run, then the real POST)", () => {
-  it("the gate is open on the code defaults (Platinum in_full, Gold in_full; Blue is monthly)", async () => {
-    const h = await household();
-    expect(await planWriteGate(h.householdId, h.ownerUserId)).toEqual({ ok: true });
-  });
-
-  for (const [label, amount, sat, later, low, legacySat, legacyLow] of [
-    // spent this week 180: under $300 → 120 + 120 = 240; over $150 → 120 + 0 = 120.
-    ["under ($300)", "300", "-240.00", "-300.00", "2151.95 @ 2026-10-20", "-140.00", "1641.95 @ 2026-10-20"],
-    ["over ($150)", "150", "-120.00", "-150.00", "2271.95 @ 2026-10-20", "-20.00", "1761.95 @ 2026-10-20"],
-  ] as const) {
-    it(`${label}: the dry run shows 10/17 450 → ${sat.slice(1)} and the low point, writes nothing; the real POST gives exactly that; before F1 the Saturday would have been ${legacySat.slice(1)} (Platinum's purchases lost)`, async () => {
-      const h = await household();
-      const owner = h.ownerUserId;
-      const body = { period: "weekly", amount, effectiveFrom: OBL_THIS_SUNDAY };
-      const dry = await call("POST", "/allowance-plans?dryRun=1", owner, body);
-      expect(dry.status).toBe(200);
-      expect(() => CreateAllowancePlanResponse.parse(dry.body)).not.toThrow();
-      expect(await db.select().from(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId))).toEqual([]);
-      expect(dry.body).toMatchObject({ dryRun: true, allowed: true, reason: null });
-      expect(dry.body.lowPoint).toEqual({ before: { amount: "1941.95", date: "2026-10-20" }, after: { amount: low.slice(0, 7), date: "2026-10-20" } });
-      const sat17 = dry.body.occurrences.find((o: { occurrenceDate: string }) => o.occurrenceDate === "2026-10-17");
-      expect(sat17.before).toMatchObject({ amount: "450.00", onCurve: "450.00", basis: "stored_amount", incurred: "120.00", allowanceLeft: "330.00" });
-      expect(sat17.after).toMatchObject({ amount: sat.slice(1), onCurve: sat.slice(1), basis: "plan", incurred: "120.00", paid: "0.00", carried: "0.00" });
-      expect(sat17.cards.map((c: { mask: string; amount: string }) => `${c.mask} ${c.amount}`).sort()).toEqual(["2207 100.00", "3307 20.00"]);
-      // The plan governs this week on (every Saturday of the 90-day low-point horizon, 10/17 – 1/9);
-      // the closed weeks (no plan then) do not move, so they are not listed.
-      const dates = dry.body.occurrences.map((o: { occurrenceDate: string }) => o.occurrenceDate);
-      expect([dates[0], dates[1], dates.length, dates[dates.length - 1]]).toEqual(["2026-10-17", "2026-10-24", 13, "2027-01-09"]);
-      expect(dry.body.occurrences.slice(1).every((o: { before: { amount: string }; after: { amount: string } }) => o.before.amount === "450.00" && o.after.amount === later.slice(1))).toBe(true);
-
-      const post = await call("POST", "/allowance-plans", owner, body);
-      expect(post.status).toBe(200);
-      const sig = await signalOf(h);
-      expect(events(sig)).toEqual([
-        "2026-10-15 Weekly Spend -290.00 (2026-10-10 overdue_assumed_unpaid)",
-        `2026-10-17 Weekly Spend ${sat}`,
-        "2026-10-20 Amex Blue Cash minimum -143.05",
-        `2026-10-24 Weekly Spend ${later}`,
-        `2026-10-31 Weekly Spend ${later}`,
-        `2026-11-07 Weekly Spend ${later}`,
-      ]);
-      expect(curve(sig).low).toBe(low);
-      // The dry run said exactly this (its own 90-day horizon: every occurrence and the low point).
-      const sig90 = (await computeCashSignalDetailed(h.householdId, owner, { horizonDays: 90 })).signal;
-      for (const o of dry.body.occurrences) {
-        const r = sig90.hookReserves!.find((x) => x.planKey === o.planKey)!;
-        expect([r.amount, r.basis, r.incurred, r.paid, r.carried, r.allowanceLeft], o.occurrenceDate).toEqual([o.after.amount, o.after.basis, o.after.incurred, o.after.paid, o.after.carried, o.after.allowanceLeft]);
-      }
-      expect({ amount: sig90.lowestProjected, date: sig90.lowestDate }).toEqual(dry.body.lowPoint.after);
-
-      // Before F1: the same plan row, read by the card-band model (`HOOK_OBLIGATIONS=off`).
-      const old = await legacy(() => signalOf(h));
-      expect(events(old).filter((e) => e.startsWith("2026-10-17"))).toEqual([`2026-10-17 Weekly Spend ${legacySat}`]);
-      expect(curve(old).low).toBe(legacyLow);
-    });
-  }
 });
 
 describe("payment evidence — the card's own ledger, debt tags and pending → posted", () => {
@@ -405,7 +346,9 @@ describe("Blue set to IN FULL by the owner (and billed weekly): its minimum leav
     const r = (d: string) => sig.hookReserves!.find((x) => x.occurrenceDate === d)!;
     expect(r("2026-10-03").cards.find((c) => c.mask === "1106")).toMatchObject({ mode: "in_full", amount: "60.00" });
     expect(r("2026-10-17").cards.find((c) => c.mask === "1106")).toMatchObject({ mode: "in_full", amount: "35.00" });
-    // Owed: 10/3 130 + 60 = 190, paid 80 → 110 carried; 10/10 240 → 350 on 10/15. This week 155 + max(0, 450 − 155) = 450.
+    // Owed: 10/3 130 + 60 = 190, paid 80 → 110 carried; 10/10 240 → 350 on 10/15.
+    // This week own 155 (Gold 20 + Platinum 100 + Blue 35) + max(0, 450 − 155) = 155 + 295 = 450
+    // (Stage 9: the reserve is the stored amount less own; no category is read).
     expect(events(sig).slice(0, 2)).toEqual(["2026-10-15 Weekly Spend -350.00 (2026-10-10 overdue_assumed_unpaid)", "2026-10-17 Weekly Spend -450.00"]);
     // The kill switch puts the pre-F1 model back whole: Blue is not billed by the hook, so its minimum stays.
     const old = await legacy(() => signalOf(h));

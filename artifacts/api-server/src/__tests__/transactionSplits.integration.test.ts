@@ -183,6 +183,5 @@ describe("readers", () => {
     expect(plain.byCategory.get(cats.Groceries!)!.spend.posted).toBe(12500);
     expect(withSplits.byCategory.get(cats.Groceries!)!.spend.posted).toBe(9500);
     expect(withSplits.byCategory.get(cats.Gifts!)!.spend.posted).toBe(3000);
-    expect(withSplits.allowanceRows).toEqual(plain.allowanceRows);
   });
 });

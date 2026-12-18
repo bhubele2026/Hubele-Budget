@@ -13,7 +13,6 @@ import {
   addDaysISO,
   CENTS,
   classifyLiabilityRow,
-  compareStrategies,
   debtFreeRange,
   effectiveDebtBalance,
   milestonesFor,
@@ -26,8 +25,6 @@ import {
   type Milestone,
   type PlanAssumption,
   type PlanDebt,
-  type Strategy,
-  type StrategyComparison,
   type TransferCandidate,
 } from "@workspace/avalanche-core";
 import type { CashSignal } from "./cashSignal";
@@ -47,8 +44,7 @@ import { householdTodayISO } from "./householdClock";
  * Inputs, all read-only:
  *   - debts, NETTED (`withPendingPayments` → `effectiveDebtBalance`): Brad's
  *     "net the pending payments everywhere";
- *   - the plan the forecast already runs: `avalanche_settings.strategy` and
- *     `manual_extra` (the same extra `expandAvalancheExtra` puts on the curve);
+ *   - the plan the forecast already runs: `avalanche_settings.manual_extra` (the same extra `expandAvalancheExtra` puts on the curve);
  *   - the cash signal both callers already hold (90-day horizon), for the
  *     planned payments on the curve and the overdue ones a bank row paid.
  * No Plaid call, no write.
@@ -85,13 +81,12 @@ export async function loadPlanDebts(householdId: string): Promise<{ all: PlanDeb
   return { all, sim };
 }
 
-export async function loadPlanSettings(ownerUserId: string): Promise<{ strategy: Strategy; extraMonthly: number }> {
+export async function loadPlanSettings(ownerUserId: string): Promise<{ extraMonthly: number }> {
   const [row] = await db
-    .select({ strategy: avalancheSettingsTable.strategy, manualExtra: avalancheSettingsTable.manualExtra })
+    .select({ manualExtra: avalancheSettingsTable.manualExtra })
     .from(avalancheSettingsTable)
     .where(eq(avalancheSettingsTable.userId, ownerUserId));
   return {
-    strategy: row?.strategy === "snowball" ? "snowball" : "avalanche",
     extraMonthly: round2(Math.max(0, Number(row?.manualExtra ?? 0) || 0)),
   };
 }
@@ -414,7 +409,7 @@ type HeadlineInternals = DebtHeadline & {
   upcoming: Milestone[];
   achieved: Array<{ key: string; label: string; debtId: string | null; achievedOn: string }>;
   confirmedMtd: number;
-  plan: { strategy: Strategy; extraMonthly: number };
+  plan: { extraMonthly: number };
   debts: { all: PlanDebt[]; sim: PlanDebt[] };
   monthKey: string;
 };
@@ -447,7 +442,6 @@ async function computeHeadlineInternals(
   const sim = simulate({
     debts: debts.sim,
     extraPerMonth: plan.extraMonthly,
-    strategy: plan.strategy,
     startDate: new Date(Number(monthKey.slice(0, 4)), Number(monthKey.slice(5, 7)) - 1, 1),
   });
   const upcoming = milestonesFor(sim, debts.all).filter((m) => !achievedKeys.has(m.key));
@@ -500,25 +494,7 @@ export type PlannedPayment = {
 
 export type DebtPlan = {
   asOf: string;
-  strategy: Strategy;
   extraMonthly: number;
-  /**
-   * ⚠️ `comparison.detail` IS THE ONE PLACE IN THIS PAYLOAD THAT CARRIES A
-   * BALANCE — per debt, for the Plan › Debt page, which is not a landing
-   * surface. The no-balance law test walks every other key of this payload.
-   */
-  comparison: StrategyComparison & {
-    detail: {
-      debts: Array<{
-        debtId: string;
-        name: string;
-        apr: number;
-        balance: number;
-        minPayment: number;
-        minPaymentSource: string | null;
-      }>;
-    };
-  };
   range: Omit<DebtFreeRange, "runs"> & {
     runs: DebtFreeRange["runs"];
     newChargesPerMonth: number;
@@ -597,15 +573,14 @@ export async function computeDebtPlan(
 ): Promise<DebtPlan> {
   const h = await computeHeadlineInternals(householdId, ownerUserId, signal);
   const todayISO = householdTodayISO();
-  const { strategy, extraMonthly } = h.plan;
+  const { extraMonthly } = h.plan;
   const startISO = h.monthKey;
-  const comparison = compareStrategies(h.debts.sim, extraMonthly, startISO);
   const newChargesPerMonth = await measuredNewChargesPerMonth(
     householdId,
     h.debts.sim.map((d) => d.id),
     todayISO,
   );
-  const range = debtFreeRange(h.debts.sim, extraMonthly, newChargesPerMonth, { strategy, startISO });
+  const range = debtFreeRange(h.debts.sim, extraMonthly, newChargesPerMonth, { startISO });
 
   const horizon = addDaysISO(todayISO, 60);
   const planned60d: PlannedPayment[] = (signal.events ?? [])
@@ -627,21 +602,7 @@ export async function computeDebtPlan(
 
   return {
     asOf: new Date().toISOString(),
-    strategy,
     extraMonthly,
-    comparison: {
-      ...comparison,
-      detail: {
-        debts: h.debts.sim.map((d) => ({
-          debtId: d.id,
-          name: d.name,
-          apr: d.apr,
-          balance: round2(d.balance),
-          minPayment: round2(d.minPayment),
-          minPaymentSource: d.minPaymentSource ?? null,
-        })),
-      },
-    },
     range: { ...range, newChargesPerMonth },
     milestones: { achieved: h.achieved, next: h.next, upcoming: h.upcoming },
     planned60d,

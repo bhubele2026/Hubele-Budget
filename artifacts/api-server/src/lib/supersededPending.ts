@@ -1090,11 +1090,6 @@ export function supersedeCandidatesQuery(
       pCreatedAt: pendingRow.createdAt,
       // (PR-D review H1) The pending row's filing, for its posted row to inherit.
       pCategoryId: pendingRow.categoryId,
-      pWeeklyAllowance: pendingRow.weeklyAllowance,
-      pMonthlyAllowance: pendingRow.monthlyAllowance,
-      pUnplannedAllowance: pendingRow.unplannedAllowance,
-      pWeeklyBucket: pendingRow.weeklyBucket,
-      pReimbursable: pendingRow.reimbursable,
       pDebtId: pendingRow.debtId,
       // (round 3 L2) dedupe's mergeStatePatch carries the transfer flag too.
       pIsTransfer: pendingRow.isTransfer,
@@ -1190,11 +1185,6 @@ function pairCandidates(
     if (!filingById.has(c.pId)) {
       filingById.set(c.pId, {
         categoryId: c.pCategoryId,
-        weeklyAllowance: c.pWeeklyAllowance,
-        monthlyAllowance: c.pMonthlyAllowance,
-        unplannedAllowance: c.pUnplannedAllowance,
-        weeklyBucket: c.pWeeklyBucket,
-        reimbursable: c.pReimbursable,
         debtId: c.pDebtId,
         isTransfer: c.pIsTransfer,
         isTransferUserOverridden: c.pIsTransferUserOverridden,

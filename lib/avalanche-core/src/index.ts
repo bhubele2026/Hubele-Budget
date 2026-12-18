@@ -1,5 +1,5 @@
-// Avalanche / Snowball payoff simulator. Pure functions ported from the
-// original H2 codebase. Input: list of active debts + extra/mo + strategy.
+// Avalanche payoff simulator. Pure functions ported from the
+// original H2 codebase. Input: list of active debts + extra/mo; highest interest first.
 // Output: full month-by-month payoff schedule.
 //
 // This is the single isomorphic math engine shared by the client
@@ -171,7 +171,6 @@ export {
   onCardAccount,
   spendAmount,
   type CardRowKind,
-  type ClassifyOptions,
   type CreditKindSignals,
   type DirectionConflict,
   type DirectionOptions,
@@ -196,7 +195,6 @@ export {
   zonedTimeToUtc,
 } from "./householdTime";
 export {
-  compareStrategies,
   debtFreeRange,
   isCardDebt,
   milestonesFor,
@@ -207,8 +205,7 @@ export {
   type MilestoneKind,
   type PlanAssumption,
   type PlanDebt,
-  type StrategyComparison,
-  type StrategySummary,
+  type RunSummary,
   type DebtFreeRange,
 } from "./debtPlan";
 export {
@@ -228,26 +225,13 @@ export {
   MOVEMENT_COVERAGES,
   MOVEMENT_RULES,
   allowanceRemainingCents,
-  allowanceRowOf,
-  allowanceSpentCents,
-  allowanceTotals,
+  spendRowOf,
+  spendNetCents,
   classifyMovement,
   netAccountOf,
-  everydayPlan,
-  everydayPlanFromRows,
-  allowancePlanInEffect,
-  isHouseholdWeekStart,
-  monthlyCapCents,
-  weeklyCapCents,
-  type AllowanceAmountSettings,
-  type AllowancePlanRow,
-  type AllowanceRow,
-  type AllowanceTotals,
-  type EverydayPlan,
-  type EverydayPlanFromRows,
+  type SpendRow,
   type ClassifyMovementOptions,
   type MovementClassification,
-  type MovementConflict,
   type MovementContext,
   type MovementCoverage,
   type MovementRow,
@@ -255,45 +239,7 @@ export {
   type MovementTiming,
   type RefundNets,
 } from "./householdMoney";
-export {
-  BREAKDOWN_ROWS_DEFAULT,
-  BREAKDOWN_ROWS_MAX,
-  BREAKDOWN_USUAL_PERIODS,
-  allowancePeriodFigures,
-  breakdownBasisOf,
-  breakdownCountedCoverages,
-  breakdownEntriesOf,
-  isPeriodStart,
-  periodBoundsOf,
-  periodBreakdown,
-  priorPeriodStarts,
-  type BreakdownBasis,
-  type BreakdownCategory,
-  type BreakdownEntry,
-  type BreakdownGroup,
-  type BreakdownPeriod,
-  type BreakdownRowInput,
-  type BreakdownSplitPart,
-  type AllowancePeriodFigures,
-  type PeriodBreakdownCore,
-  type PeriodBreakdownInputs,
-  BREAKDOWN_PROVISIONAL_MIN_CENTS,
-  BREAKDOWN_PROVISIONAL_SHARE,
-  isProvisional,
-  type BreakdownUnresolvedGroup,
-  type UsualBasis,
-  // (Q1) The one known / unresolved split (the breakdown and the money position).
-  evidenceSplitCents,
-  isUnresolvedInPool,
-  type EvidenceSplitRow,
-  // (Q1) "Not enough history" below this many prior periods with rows.
-  USUAL_MIN_HISTORY_PERIODS,
-  // (Final #10) …and below half of the window's periods.
-  hasUsualHistory,
-  usualHistoryNeeded,
-} from "./periodBreakdown";
 // (Q1) The words for the week's figures (also the `./glossary` subpath).
-export { WEEK_FIGURE_WORDS, type WeekFigure } from "./glossary";
 // (F2) The evidence rule: is an unfiled outflow a purchase, a payment, or unresolved?
 export {
   PFC_PRIMARIES,
@@ -342,52 +288,6 @@ export {
   type PositionWeekRow,
   type WithinPlan,
 } from "./availableToSpend";
-export {
-  WAYS_BACK_TRIMS,
-  WAYS_BACK_USUAL_WEEKS,
-  WAYS_BACK_TRIM_COVERAGES,
-  computeWaysBack,
-  medianCents,
-  type WaysBack,
-  type WaysBackAdjustment,
-  type WaysBackInputs,
-  type WaysBackRow,
-  type WaysBackTrim,
-} from "./waysBack";
-export {
-  AFFORD_ASSUMPTIONS,
-  AFFORD_PURCHASE_ITEM_ID,
-  AFFORD_TIGHT_PERCENT,
-  AffordInputError,
-  composeCutRun,
-  debtFreeRangeWithCut,
-  evaluateAfford,
-  simulateWithCut,
-  type AffordBaseline,
-  type AffordCategoryPlan,
-  type AffordDebtEffect,
-  type AffordDelta,
-  type AffordFigures,
-  type AffordInputErrorCode,
-  type AffordPurchase,
-  type AffordResult,
-  type AffordVerdict,
-  type CutRange,
-  type CutRun,
-  type CutRunOptions,
-} from "./affordScenario";
-export {
-  EVERYDAY_FUNDING_ITEM_NAMES,
-  MONTHLY_FACTORS,
-  deriveWeeklyLimit,
-  isEverydayFundingItem,
-  monthlyCentsOf,
-  type WeeklyLimitDerivation,
-  type WeeklyLimitInputs,
-  type WeeklyLimitSuggestion,
-} from "./weeklyLimit";
-
-export type Strategy = "avalanche" | "snowball";
 
 export type SimDebt = {
   id: string;
@@ -473,18 +373,15 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export function targetIndex(rows: { balance: number; apr: number }[], strat: Strategy): number {
+// The payoff order is highest interest first, always: the highest APR takes the extra, the smaller balance wins a tie.
+export function targetIndex(rows: { balance: number; apr: number }[]): number {
   let bestIdx = -1;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r.balance <= CENTS) continue;
     if (bestIdx === -1) { bestIdx = i; continue; }
     const best = rows[bestIdx];
-    if (strat === "avalanche") {
-      if (r.apr > best.apr || (r.apr === best.apr && r.balance < best.balance)) bestIdx = i;
-    } else {
-      if (r.balance < best.balance || (r.balance === best.balance && r.apr > best.apr)) bestIdx = i;
-    }
+    if (r.apr > best.apr || (r.apr === best.apr && r.balance < best.balance)) bestIdx = i;
   }
   return bestIdx;
 }
@@ -519,7 +416,6 @@ export function identifyUnderwater(debts: SimDebt[]): UnderwaterDebt[] {
 export function simulate(opts: {
   debts: SimDebt[];
   extraPerMonth: number;
-  strategy: Strategy;
   startDate?: Date;
   /**
    * (PR-D) New card charges added each month, after interest and before any
@@ -581,7 +477,7 @@ export function simulate(opts: {
     }
 
     if (newCharges > CENTS) {
-      const ci = targetIndex(work, opts.strategy);
+      const ci = targetIndex(work);
       if (ci !== -1) {
         work[ci].balance = round2(work[ci].balance + newCharges);
         perDebt[ci].endBalance = work[ci].balance;
@@ -609,7 +505,7 @@ export function simulate(opts: {
     const targetOrder: { id: string; name: string }[] = [];
     const extraByTarget = new Map<string, number>();
     while (pool > CENTS) {
-      const idx = targetIndex(work, opts.strategy);
+      const idx = targetIndex(work);
       if (idx === -1) break;
       const d = work[idx];
       if (!extraByTarget.has(d.id)) {
@@ -701,7 +597,6 @@ export function simulate(opts: {
 export function simulateWithSolvableFallback(opts: {
   debts: SimDebt[];
   extraPerMonth: number;
-  strategy: Strategy;
   startDate?: Date;
 }): {
   sim: SimResult;
@@ -741,7 +636,6 @@ export function simulateWithSolvableFallback(opts: {
 // as `simulate`.
 export function simulateMinimumsOnly(opts: {
   debts: SimDebt[];
-  strategy: Strategy;
   startDate?: Date;
 }): SimResult {
   const startDate =
@@ -850,10 +744,9 @@ export function simulateMinimumsOnly(opts: {
 }
 
 // Smallest monthly extra (dollars) that pays off all active debts within
-// `maxMonths` using `strategy`. Returns null when no amount works.
+// `maxMonths`, highest interest first. Returns null when no amount works.
 export function findExtraForPayoff(
   debts: SimDebt[],
-  strategy: Strategy,
   maxMonths = 60,
 ): number | null {
   const active = debts.filter((d) => (d.status ?? "active") === "active" && d.balance > CENTS);
@@ -863,14 +756,14 @@ export function findExtraForPayoff(
   let lo = 0;
   let hi = Math.max(totalBalance, 1000);
   // Sanity: try the upper bound first.
-  const top = simulate({ debts, extraPerMonth: hi, strategy });
+  const top = simulate({ debts, extraPerMonth: hi });
   if (top.ranOutOfTime || top.monthsToFreedom > maxMonths) {
     // Even paying off the entire balance in a month isn't enough? unlikely.
     return Math.ceil(hi);
   }
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
-    const r = simulate({ debts, extraPerMonth: mid, strategy });
+    const r = simulate({ debts, extraPerMonth: mid });
     if (r.ranOutOfTime || r.monthsToFreedom > maxMonths) lo = mid;
     else hi = mid;
     if (hi - lo < 25) break;
@@ -900,14 +793,10 @@ export function dailyInterest(debt: SimDebt): number {
   return round2((debt.balance * debt.apr) / 365);
 }
 
-export function sortDebts<T extends SimDebt>(debts: T[], strat: Strategy): T[] {
+export function sortDebts<T extends SimDebt>(debts: T[]): T[] {
   return [...debts].sort((a, b) => {
-    if (strat === "avalanche") {
-      if (b.apr !== a.apr) return b.apr - a.apr;
-      return a.balance - b.balance;
-    }
-    if (a.balance !== b.balance) return a.balance - b.balance;
-    return b.apr - a.apr;
+    if (b.apr !== a.apr) return b.apr - a.apr;
+    return a.balance - b.balance;
   });
 }
 
@@ -1022,7 +911,6 @@ export {
   hookPeriodOf,
   namesCardIssuer,
   nextHookOccurrence,
-  payoffFor,
   payoffsPaidBy,
   outsideCardBalanceRead,
   readEverydayHooks,
@@ -1038,14 +926,20 @@ export {
   type EverydayHooks,
   type HookCadence,
   type Payoff,
-  type PayoffInputs,
   type PayoffPaymentRow,
 } from "./everydayHooks";
+// (Stage 9) Category membership of an everyday hook's spending (no tags, no plans).
+export { categorySpentCents, hookCategoryIds, isSpendCoverage, type CategorySpendRow } from "./categorySpend";
 // (WSPLIT) The weekly everyday amount, split across categories: the rule, in whole cents.
 export {
   dollarsToCents,
   isValidWeeklySplit,
   splitOccurrenceCents,
+  apportionCents,
+  WEEKLY_BY_DAYS_FROM,
+  weeklyMonthPlan,
+  weeklyMonthTotalCents,
+  type WeeklyMonthPlan,
   weeklySplitProblem,
   weeklySplitTotalCents,
   type WeeklySplitCentsLine,

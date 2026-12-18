@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // Task #281 — lock in the Mapping Rules page's search-input filter.
 // The page filters by pattern, category name, and match type, and
@@ -150,6 +151,7 @@ vi.mock("@workspace/api-client-react", async () => {
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories(rules);
   const qc = new QueryClient({
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 },

@@ -11,7 +11,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { RefreshCw, AlertTriangle, Link2 } from "lucide-react";
-import { formatDistanceToNowStrict } from "date-fns";
+import { format, formatDistanceToNowStrict, isToday } from "date-fns";
 import { usePlaidSync, formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { PlaidReconnectButton } from "@/components/plaid-reconnect-button";
 import { findPlaidItemsNeedingReauth } from "@/components/plaid-reauth-banner";
@@ -22,6 +22,7 @@ export function SyncButton({
   relevantItemIds,
   compact = false,
   asKit = false,
+  row = false,
 }: {
   size?: "default" | "sm" | "lg" | "icon";
   variant?: "default" | "outline" | "ghost" | "secondary" | "destructive" | "link";
@@ -33,6 +34,12 @@ export function SyncButton({
   compact?: boolean;
   /** Render as the kit's `btnSecondarySm` instead of the shadcn Button. */
   asKit?: boolean;
+  /**
+   * (Rebuild, Stage 1) THE ONE SYNC. The thin tab row under the top bar carries
+   * `Synced 9:06 AM` and `Sync` on its right, on every page, and nowhere else:
+   * this is that pair (used by `shell-sync.tsx`, never by a page).
+   */
+  row?: boolean;
   /**
    * (#357) Optional allow-list of Plaid item ids this Sync chip should
    * surface inline error / Reconnect state for. When provided, only items
@@ -147,6 +154,43 @@ export function SyncButton({
     hasFilteredItems && latestError
       ? formatPlaidErrorForDisplay(latestError)
       : null;
+
+  if (row) {
+    // "Synced 9:06 AM" today, "Synced Dec 15" on an older day; the exact words stay in the tooltip.
+    const stamp = hasFilteredItems
+      ? mostRecent
+        ? `Synced ${isToday(mostRecent) ? format(mostRecent, "h:mm a") : format(mostRecent, "MMM d")}`
+        : "Not synced"
+      : null;
+    return (
+      <div className="flex items-center gap-3 text-micro" data-testid="shell-sync">
+        {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
+        {displayError ? (
+          <span className="flex max-w-[40vw] items-center gap-1 truncate text-bad-ink" title={displayError} data-testid="text-sync-error">
+            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{displayError}</span>
+          </span>
+        ) : null}
+        {stamp ? (
+          <span className="fig whitespace-nowrap text-secondary-ink" title={relative} data-testid="shell-synced">
+            {isPending ? `Syncing… ${Math.round(elapsed)}s` : stamp}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="press -mx-1 rounded-control px-1 py-0.5 text-micro font-semibold text-brand-navy hover:bg-chrome-press disabled:pointer-events-none disabled:opacity-55"
+          onClick={() => {
+            void runSync();
+          }}
+          disabled={isPending}
+          title={displayError ?? relative}
+          data-testid="button-sync-plaid"
+        >
+          Sync
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-end leading-tight">

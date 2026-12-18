@@ -47,7 +47,6 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 // (P1) The household link reads the plan state (spine / period breakdown): not this test's subject.
-vi.mock("@/components/amex-over-link", () => ({ AmexOverLink: () => null }));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: () => null }));
 vi.mock("@/components/sync-button", () => ({ SyncButton: () => null }));
 vi.mock("@/components/category-picker", () => ({
@@ -123,7 +122,7 @@ vi.mock("@workspace/api-client-react", () => {
     }),
     // Bulk runner powering every bulk action on the page (#502). The
     // perf-tweaks test exercises `runBulkPatch` via the
-    // bulk-clear-owed-by button, so honor `pendingUpdate` here too —
+    // bulk Mark reviewed button, so honor `pendingUpdate` here too —
     // a hanging bulk request is what keeps the progress chip on
     // screen long enough to assert against.
     useBulkUpdateTransactions: () => ({
@@ -221,12 +220,12 @@ describe("Amex page perf tweaks", () => {
     fireEvent.click(checkboxes[0]);
 
     // The bulk action bar appears once a row is selected; trigger a
-    // bulk owed-by clear (it routes through `runBulkPatch`, which is
+    // bulk Mark reviewed (it routes through `runBulkPatch`, which is
     // what drives the progress chip).
     await waitFor(() => {
-      expect(screen.getByTestId("button-bulk-clear-owed-by")).toBeTruthy();
+      expect(screen.getByTestId("button-bulk-mark-reviewed")).toBeTruthy();
     });
-    fireEvent.click(screen.getByTestId("button-bulk-clear-owed-by"));
+    fireEvent.click(screen.getByTestId("button-bulk-mark-reviewed"));
 
     // The chip text uses an ellipsis character — match loosely so a
     // future copy tweak doesn't break the assertion.

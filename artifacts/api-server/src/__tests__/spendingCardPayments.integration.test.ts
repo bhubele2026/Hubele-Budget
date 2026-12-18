@@ -84,7 +84,6 @@ type Facts = {
     reimbursementTotal: number;
     ignoreTotal: number;
     cardPayments: number;
-    reimbursable: number;
   };
 };
 type Spine = { spentWeek: number; spentMonth: number };
@@ -235,36 +234,34 @@ describe("PR7 — a card payment is never spending twice", () => {
   it("the rest of the rule on one ledger: every outflow lands in exactly one bucket", async () => {
     const d = "2026-10-12";
     await addTxn({ occurredOn: d, description: "HY-VEE 1502", amount: "-60.00", categoryId: cat.groceries });
-    await addTxn({ occurredOn: d, description: "FARMERS MARKET", amount: "-25.00", unplannedAllowance: true });
+    await addTxn({ occurredOn: d, description: "FARMERS MARKET", amount: "-25.00" });
     await addTxn({ occurredOn: d, description: "HARDWARE", amount: "-10.00", categoryId: randomUUID() }); // category since deleted
-    await addTxn({ occurredOn: d, description: "CLIENT DINNER", amount: "-40.00", categoryId: cat.groceries, source: "plaid:amex", reimbursable: true });
+    await addTxn({ occurredOn: d, description: "CLIENT DINNER", amount: "-40.00", categoryId: cat.groceries, source: "plaid:amex" });
     await addTxn({ occurredOn: d, description: "PAYMENT 88231", amount: "-300.00", categoryId: cat.misc, pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" });
-    await addTxn({ occurredOn: d, description: "APPLECARD GSBANK PAYMENT", amount: "-75.00", categoryId: cat.misc, unplannedAllowance: true });
+    await addTxn({ occurredOn: d, description: "APPLECARD GSBANK PAYMENT", amount: "-75.00", categoryId: cat.misc });
     await addTxn({ occurredOn: d, description: "ONLINE TRANSFER TO SAV ...8801", amount: "-200.00", categoryId: cat.misc });
 
     const f = await facts(NEXT_WEEK);
-    // 60 categorized + 25 uncategorized + 10 whose category is gone.
-    expect(f.householdSpend).toEqual({ total: 95, transactionCount: 3 });
-    expect(f.realSpend).toEqual({ total: 60, transactionCount: 1 });
+    // (Stage 9) 60 + 40 categorized (the Amex dinner is ordinary spend)
+    // + 25 uncategorized + 10 whose category is gone = 135, four rows.
+    expect(f.householdSpend).toEqual({ total: 135, transactionCount: 4 });
+    expect(f.realSpend).toEqual({ total: 100, transactionCount: 2 });
     expect(f.uncategorized).toMatchObject({ total: 35, transactionCount: 2 });
-    // A card payment tagged UN is still not a purchase.
-    expect(f.unplanned).toMatchObject({ total: 25, transactionCount: 1 });
     expect(f.excluded).toEqual({
       transfersTotal: 200,
       debtPaymentsTotal: 0,
       reimbursementTotal: 0,
       ignoreTotal: 0,
       cardPayments: 375,
-      reimbursable: 40,
       replacedPending: 0,
       // (F6 round 3) Nothing here is an expired hold.
       expiredHolds: 0,
     });
-    // Reconciles: 95 + 200 + 375 + 40 = 710, every dollar that left.
+    // Reconciles: 135 + 200 + 375 + 0 = 710, every dollar that left.
     const e = f.excluded;
     expect(
       f.householdSpend.total + e.transfersTotal + e.debtPaymentsTotal + e.reimbursementTotal +
-        e.ignoreTotal + e.cardPayments + e.reimbursable,
+        e.ignoreTotal + e.cardPayments,
     ).toBe(710);
   });
 });

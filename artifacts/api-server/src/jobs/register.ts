@@ -7,12 +7,10 @@ import {
 import { handleCategorizeJobs } from "./handlers/categorize";
 import { METRICS_CRON, METRICS_TZ, handleMetricsSnapshot } from "./handlers/metricsSnapshot";
 import { MONITOR_CRON, MONITOR_TZ, handleMonitorJobs } from "./handlers/monitor";
-import { handleRecapGenerate, handleRecapSend } from "./handlers/recapJobs";
-import { RECAP_TICK_CRON, RECAP_TICK_KEY, RECAP_TICK_TZ, handleRecapTick } from "./handlers/recapTick";
 import { handleSmsInbound } from "./handlers/smsInbound";
 import { handleTxnArrived } from "./handlers/txnArrived";
-import { WISHLIST_EVALUATE_CRON, WISHLIST_EVALUATE_TZ, handleWishlistEvaluateJobs } from "./handlers/wishlistEvaluate";
-import { ALL_QUEUES, QUEUES, dlqName, queueOptions } from "./queues";
+import { ALL_QUEUES, QUEUES, RETIRED_SCHEDULES, dlqName, queueOptions } from "./queues";
+import { logger } from "../lib/logger";
 
 // (AI-0) Create every queue (dead-letter queue first — a queue's deadLetter
 // must already exist), converge options on queues an older deploy created,
@@ -45,12 +43,10 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   await boss.work(QUEUES.categorizeBatch, handleCategorizeJobs);
   // (AI-4b) Inbound texts that are not STOP / START / HELP.
   await boss.work(QUEUES.smsInbound, handleSmsInbound);
-  // (AI-4a) The morning recap: a 5-minute tick decides, two workers act.
-  await boss.work(QUEUES.recapTick, handleRecapTick);
-  await boss.schedule(QUEUES.recapTick, RECAP_TICK_CRON, null, { tz: RECAP_TICK_TZ, singletonKey: RECAP_TICK_KEY });
-  await boss.work(QUEUES.recapGenerate, handleRecapGenerate);
-  await boss.work(QUEUES.recapSend, handleRecapSend);
-  // (PR-F1) The wish list, re-read every night against the money position.
-  await boss.work(QUEUES.wishlistEvaluate, handleWishlistEvaluateJobs);
-  await boss.schedule(QUEUES.wishlistEvaluate, WISHLIST_EVALUATE_CRON, { fanout: true }, { tz: WISHLIST_EVALUATE_TZ });
+
+  // (Stage 12) The morning text and the wish list are gone: stop their cron schedules so nothing queues for a
+  // worker that no longer exists. A failure here is logged and never stops the rest of the jobs.
+  for (const name of RETIRED_SCHEDULES) {
+    await boss.unschedule(name).catch((err: unknown) => logger.warn({ err, name }, "could not remove a retired schedule"));
+  }
 }

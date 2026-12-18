@@ -52,6 +52,36 @@ export const READ_CLICK_FROM = "2026-10-16";
 /** Newest first. */
 export const WHATS_NEW: readonly WhatsNewUpdate[] = [
   {
+    id: "2026-12-18",
+    headline: "A simpler H2: six buttons, one inbox",
+    items: [
+      {
+        title: "Six buttons across the top",
+        body: "Overview, Banking, Cards, Budget, Debt and Forecast. Rules and Settings sit under the three dots. Old links still open the right page.",
+      },
+      {
+        title: "One inbox",
+        body: "Needs you shows one count, the same on every page. Press it to work the list in Banking.",
+      },
+      {
+        title: "Budget is monthly",
+        body: "Each area has a plan for the month and shows what is over, biggest first. The weekly amount is sized to the month by its days, so a longer month plans more.",
+      },
+      {
+        title: "A charge has a category, nothing else",
+        body: "The Weekly, Monthly, Unplanned and Reimbursable tags are gone. A charge is done once its category is right.",
+      },
+      {
+        title: "Highest interest first",
+        body: "Extra money always goes to the debt with the highest interest. The other payoff order is gone.",
+      },
+      {
+        title: "Retired",
+        body: "Ask, Suggestions, Morning text, Wish list, Can we afford it, Reports, Habits, the weekly plan and allowances. Your history is kept.",
+      },
+    ],
+  },
+  {
     id: "2026-12-17",
     headline: "Savings, set aside from your raise",
     items: [

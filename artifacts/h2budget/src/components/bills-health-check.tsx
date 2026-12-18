@@ -1,8 +1,4 @@
-import { useMemo } from "react";
 import type { BillsSummary } from "@workspace/api-client-react";
-import { Help, td } from "@/ui";
-import { StatusBadge } from "@/components/next/StatusBadge";
-import { SUMMARY_LABEL, SUMMARY_SUPPORT } from "@/components/next/SummaryGroup";
 
 // Sentinel debtId for the synthetic "Avalanche extra payment" row — it's not a
 // real obligation to dedup against, so we exclude it from the checks.
@@ -19,28 +15,18 @@ function norm(s: string | null | undefined): string {
     .trim();
 }
 
-type Issue = {
+export type BillsIssue = {
   kind: "duplicate" | "no-date";
   title: string;
   detail: string;
+  /** The bill to open (a double-count) or the debt to open (a missing due day). */
+  itemId?: string;
+  debtId?: string;
 };
+type Issue = BillsIssue;
 
-/**
- * Read-only audit of everything that feeds the cash forecast from Bills:
- * recurring bills + debt minimums. Flags the two real failure modes —
- * a bill and a debt minimum that look like the same obligation but aren't
- * linked (so both hit the forecast), and a debt minimum with no due date
- * (which gets forecast on the 1st). Pure client-side over the Bills summary;
- * no new endpoint.
- *
- * ⭐ WHERE THE PARAGRAPHS WENT. This used to open with two sentences of prose
- * and repeat a third under every flagged row. The state is now a two-number
- * `Stat` row, each finding is a `.chip` whose LABEL says what is wrong, and the
- * sentence explaining the fix hangs off a `Help` chip one hover away. Nothing
- * was deleted — a check that hides what it is checking is worse than no check.
- */
-export function BillsHealthCheck({ summary }: { summary: BillsSummary }) {
-  const { issues, obligationCount } = useMemo(() => {
+/** The audit itself, pure over the Bills summary (the Bills screen's Fix card reads it too). */
+export function findBillsIssues(summary: BillsSummary): { issues: BillsIssue[]; obligationCount: number } {
     const out: Issue[] = [];
     const bills = summary.bills ?? [];
     const debtMins = (summary.debtMins ?? []).filter(
@@ -69,6 +55,8 @@ export function BillsHealthCheck({ summary }: { summary: BillsSummary }) {
           out.push({
             kind: "duplicate",
             title: `${item.name} + ${dm.debtName}`,
+            itemId: item.id,
+            debtId: dm.debtId,
             detail:
               "A recurring bill and a debt minimum look like the same obligation but aren't linked — both hit your forecast. Link the bill to the debt (on the Debts page) or delete one so it only counts once.",
           });
@@ -85,6 +73,7 @@ export function BillsHealthCheck({ summary }: { summary: BillsSummary }) {
         out.push({
           kind: "no-date",
           title: `${dm.debtName} minimum`,
+          debtId: dm.debtId,
           detail:
             "Without a due day this minimum is forecast on the 1st of each month. Set its due day on the Debts page so it lands on the right date.",
         });
@@ -92,85 +81,4 @@ export function BillsHealthCheck({ summary }: { summary: BillsSummary }) {
     }
 
     return { issues: out, obligationCount: bills.length + debtMins.length };
-  }, [summary]);
-
-  const clean = issues.length === 0;
-
-  return (
-    // (2026-11-12) ONE panel: the two figures split by a hairline, the findings a section under them — no
-    // floating heading over two small cards.
-    <section className="panel" data-testid="bills-health-check">
-      <div className="panel-head">
-        <h2 className="text-title font-semibold text-foreground">Forecast health</h2>
-        <Help>
-          Audits what Bills sends to the cash forecast. It flags a recurring bill
-          and a debt minimum that look like one obligation but aren't linked (so
-          both hit the forecast), and a debt minimum with no due day (which gets
-          forecast on the 1st).
-        </Help>
-      </div>
-
-      <div className="grid grid-cols-2 divide-x divide-brand-line">
-        <HealthFigure
-          data-testid="stat-obligations"
-          label="Obligations"
-          value={obligationCount}
-          hint="bills + minimums"
-        />
-        <HealthFigure
-          data-testid="stat-to-review"
-          label="To review"
-          value={issues.length}
-          bad={!clean}
-          hint={clean ? "none flagged" : "fix on Debts"}
-        />
-      </div>
-
-      {/* Findings are never collapsed. A flagged double-count behind a chevron
-          is the same as no check at all — the section only exists when there
-          is something to read. */}
-      {!clean && (
-        <div className="border-t border-brand-line">
-          <div className="flex items-center gap-2 px-4 pt-3">
-            <h3 className="text-label font-semibold text-foreground">Findings</h3>
-            <span className="ml-auto text-micro text-neutral-500">
-              {issues.length} flagged
-            </span>
-          </div>
-          <table className="w-full">
-            <tbody>
-              {issues.map((iss, i) => (
-                <tr key={i} data-testid={`health-issue-${iss.kind}`}>
-                  <td className={`${td} w-px whitespace-nowrap align-top`}>
-                    <StatusBadge state="warning">
-                      {iss.kind === "duplicate" ? "Double-count" : "No due date"}
-                    </StatusBadge>
-                  </td>
-                  <td className={td}>
-                    <span className="flex items-center gap-1.5">
-                      <span className="min-w-0 truncate">{iss.title}</span>
-                      <Help>{iss.detail}</Help>
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/** One figure of the health check: label · count · one support line (the summary-group voice, smaller). */
-function HealthFigure(props: { label: string; value: number; hint: string; bad?: boolean; "data-testid"?: string }) {
-  return (
-    <div className="min-w-0 px-4 py-3" data-testid={props["data-testid"]}>
-      <div className={SUMMARY_LABEL}>{props.label}</div>
-      <div className={`fig mt-1 text-title font-semibold ${props.bad ? "text-bad-ink" : "text-foreground"}`}>
-        {Math.round(props.value)}
-      </div>
-      <div className={SUMMARY_SUPPORT}>{props.hint}</div>
-    </div>
-  );
 }

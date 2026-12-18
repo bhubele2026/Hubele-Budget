@@ -9,7 +9,7 @@ import { TransactionEditDialog } from "./TransactionEditDialog";
 /** (F4) The Chase edit dialog offers "Split by category…" for an existing charge only. */
 const TX = { id: "t1", description: "CORNER MARKET", amount: "-18.40", occurredOn: "2026-10-07", categoryId: "c1" } as unknown as Transaction;
 function Harness({ editing, onSplit }: { editing: Transaction | null; onSplit?: (t: Transaction) => void }) {
-  const form = useForm({ defaultValues: { occurredOn: "2026-10-07", description: "", categoryId: null, kind: "expense", amount: "", reimbursable: false, reimbursed: false, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false, isTransfer: false } as never });
+  const form = useForm({ defaultValues: { occurredOn: "2026-10-07", description: "", categoryId: null, kind: "expense", amount: "", isTransfer: false } as never });
   const [open, setOpen] = React.useState(true);
   return (
     <QueryClientProvider client={new QueryClient()}>

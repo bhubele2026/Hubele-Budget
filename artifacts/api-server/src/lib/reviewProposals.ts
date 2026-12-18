@@ -70,7 +70,7 @@ import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { expandDebtMin } from "./debtMinSchedule";
 import { loadMoneyContext, loadMovementRows, type MovementRowRead } from "./moneyContext";
 import { billSuggestionsOf, evidenceContextOf, rowEvidenceOf } from "./rowEvidence";
-import { displayNameOf, loadMerchantAliases } from "./periodBreakdown";
+import { displayNameOf, loadMerchantAliases } from "./merchantDisplay";
 import { merchantSignature } from "./merchantNameExtract";
 import { householdTodayISO } from "./householdClock";
 
@@ -415,7 +415,7 @@ export async function buildReviewProposals(householdId: string, ownerUserId: str
   }
 
   // ── transfer: savings / account transfers counted as spending, filed under an expense category.
-  const SPEND_COVERAGES = new Set(["needs_classification", "allowance_weekly", "allowance_monthly", "unplanned"]);
+  const SPEND_COVERAGES = new Set(["spending"]);
   const transferGroups = new Map<string, MovementRowRead[]>();
   for (const { row } of classified) {
     if (used.has(row.id) || spendAmount(row) <= 0 || row.isTransfer) continue;

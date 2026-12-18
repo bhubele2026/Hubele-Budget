@@ -245,18 +245,11 @@ router.put("/amex/cards/:accountId/payoff-mode", requireAuth, async (req, res): 
 /**
  * ⭐ (S5) One Amex card's period — or every Amex card's — and what was not in
  * the plan: what is owed, purchases, refunds, payments and other credits apart,
- * what the card added to the household's allowances, the plan it answers to,
- * and the purchases still to resolve. All of the logic is in lib/amexSummary;
+ * the plan it answers to. All of the logic is in lib/amexSummary;
  * this handler only validates and delegates. Read-only.
  */
 router.get("/amex/summary", requireAuth, async (req, res): Promise<void> => {
   const query = (req.query ?? {}) as Record<string, unknown>;
-  // `zod.coerce.number()` would also take "1e1" or "0x10": rowsPerGroup is plain digits.
-  const rawRows = query.rowsPerGroup;
-  if (rawRows !== undefined && !(typeof rawRows === "string" && /^[0-9]{1,3}$/.test(rawRows))) {
-    res.status(400).json({ error: "invalid_rows_per_group" });
-    return;
-  }
   // `zod.coerce.string()` reads a missing value as "undefined": the required ones must be there.
   if (["accountId", "from", "to"].some((k) => typeof query[k] !== "string")) {
     res.status(400).json({ error: "invalid_query" });

@@ -2,16 +2,15 @@
 //
 //   classifyRefund        which credits are refunds (and which never are)
 //   classifyMovement      a refund's coverage and the coverage it nets
-//   allowanceTotals       the netting: per account, inside a window, never below zero
+//   spendNetCents         the netting: per account, inside a window, never below zero
 //   computePosition       the week's figures with a refund in them
-//   payoff (hooks)        a refund of an open week's card charge leaves the payoff where it was
 //
 // See docs/reviews/2026-10-08-b6-refunds.md.
 
 import { describe, expect, it } from "vitest";
 import {
-  allowanceRowOf,
-  allowanceTotals,
+  spendRowOf,
+  spendNetCents,
   classifyMovement,
   classifyRefund,
   computePosition,
@@ -20,9 +19,8 @@ import {
   hasRefundMarker,
   netAccountOf,
   onCardAccount,
-  payoffFor,
   PFC_CARD_PAYMENT,
-  type AllowanceRow,
+  type SpendRow,
   type MovementContext,
   type MovementRow,
   type PositionInputs,
@@ -59,12 +57,8 @@ function row(over: Partial<MovementRow> = {}): MovementRow {
     description: "KROGER #442 REFUND",
     debtId: null,
     isExternalCardPayment: false,
-    reimbursable: false,
     pfcDetailed: "FOOD_AND_DRINK_GROCERIES",
     plaidAccountId: AMEX,
-    unplannedAllowance: false,
-    monthlyAllowance: false,
-    weeklyAllowance: false,
     ...over,
   };
 }
@@ -103,14 +97,8 @@ describe("classifyRefund — which credits are refunds", () => {
       ["autopay", { description: "AUTOPAY PYMT RECEIVED", pfcDetailed: null }],
       ["card-payment phrase", { description: "AMEX EPAYMENT ACH PMT", pfcDetailed: null }],
       ["bank noise", { description: "ONLINE TRANSFER FROM CHK 1234", pfcDetailed: null }],
-      ["reimbursable (spending)", { reimbursable: true }],
     ];
     for (const [why, over] of out) expect(classifyRefund(tx(over), spendCtx), why).toBeNull();
-  });
-
-  it("a reimbursable refund nets what the card owes, never household spending (rule 7's mirror)", () => {
-    expect(classifyRefund(tx({ reimbursable: true }), spendCtx)).toBeNull();
-    expect(classifyRefund(tx({ reimbursable: true }), spendCtx, { reimbursableIsSpend: true })?.rule).toBe("card-credit");
   });
 
   it("off the card, only a refund word makes a credit a refund — never a paycheck, an ACH return or a tax refund", () => {
@@ -162,7 +150,6 @@ describe("(S6) classifyRefund — a credit on ANY issuer's credit card", () => {
       ["a debt tag", { debtId: "debt-9" }],
       ["a transfer", { isTransfer: true }],
       ["income", { categoryId: "paycheck" }],
-      ["reimbursable (spending)", { reimbursable: true }],
     ];
     for (const [why, over] of payments) expect(classifyRefund(onChaseCard(over), spendCtx, { isCardAccount: true }), why).toBeNull();
   });
@@ -182,31 +169,27 @@ describe("(S6) classifyRefund — a credit on ANY issuer's credit card", () => {
   });
 
   it("classifyMovement: the context's card accounts decide — the return nets the coverage a purchase would have; unlisted, it is excluded", () => {
-    const ret = row({ source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234", weeklyAllowance: true });
-    expect(classifyMovement(ret, ctx({ cardAccountIds: new Set([CARD]) }))).toMatchObject({ coverage: "refund", nets: "allowance_weekly" });
+    const ret = row({ source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234" });
+    expect(classifyMovement(ret, ctx({ cardAccountIds: new Set([CARD]) }))).toMatchObject({ coverage: "refund", nets: "spending" });
     expect(classifyMovement(ret, ctx()).coverage).toBe("excluded");
     const pay = row({ source: "plaid:chase", plaidAccountId: CARD, description: "Payment Thank You-Mobile", pfcDetailed: null, amount: "200.00" });
     expect(classifyMovement(pay, ctx({ cardAccountIds: new Set([CARD]) })).coverage).toBe("excluded");
-    // The cap's pool on that card: 80.00 − 30.00, netted on the card's own account.
-    const buy = row({ id: "b", source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234", amount: "-80.00", weeklyAllowance: true });
-    const back = row({ id: "f", source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234", amount: "30.00", weeklyAllowance: true });
+    // The week's spending on that card: 80.00 − 30.00, netted on the card's own account.
+    const buy = row({ id: "b", source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234", amount: "-80.00" });
+    const back = row({ id: "f", source: "plaid:chase", plaidAccountId: CARD, description: "TARGET T-1234", amount: "30.00" });
     const c = ctx({ cardAccountIds: new Set([CARD]) });
-    expect(allowanceTotals([buy, back].map((x) => allowanceRowOf(x, classifyMovement(x, c)))).discretionaryCents).toBe(5000);
-    expect(allowanceTotals([buy, back].map((x) => allowanceRowOf(x, classifyMovement(x, ctx())))).discretionaryCents).toBe(8000);
+    expect(spendNetCents([buy, back].map((x) => spendRowOf(x, classifyMovement(x, c))))).toBe(5000);
+    expect(spendNetCents([buy, back].map((x) => spendRowOf(x, classifyMovement(x, ctx()))))).toBe(8000);
   });
 });
 
 describe("classifyMovement — a refund's coverage and what it nets", () => {
-  it("a refund is 'refund', netting the coverage a purchase with its flags would have", () => {
+  it("a refund is 'refund', netting the coverage a purchase would have", () => {
     expect(classifyMovement(row(), ctx())).toEqual({
       coverage: "refund",
-      nets: "needs_classification",
+      nets: "spending",
       timing: { kind: "card", accountId: AMEX, date: "2026-10-08" },
     });
-    expect(classifyMovement(row({ weeklyAllowance: true }), ctx()).nets).toBe("allowance_weekly");
-    expect(classifyMovement(row({ monthlyAllowance: true }), ctx()).nets).toBe("allowance_monthly");
-    expect(classifyMovement(row({ unplannedAllowance: true, weeklyAllowance: true }), ctx()).nets).toBe("unplanned");
-    expect(classifyMovement(row({ reimbursable: true, weeklyAllowance: true }), ctx()).nets).toBe("reimbursable");
     expect(classifyMovement(row(), ctx({ matchedTxnIds: new Set(["r1"]) })).nets).toBe("bill_matched");
     expect(classifyMovement(row(), ctx({ tier2PairedTxnIds: new Set(["r1"]) })).nets).toBe("bill_matched");
   });
@@ -224,68 +207,42 @@ describe("classifyMovement — a refund's coverage and what it nets", () => {
     expect(classifyMovement(row({ source: "plaid:chase", plaidAccountId: CHECKING, amount: "2000.00", categoryId: "paycheck" }), ctx()).coverage).toBe("income");
   });
 
-  it("allowanceRowOf: a refund moves into the coverage it nets, negative, on its own account", () => {
-    expect(allowanceRowOf(row(), classifyMovement(row(), ctx()))).toEqual({ coverage: "needs_classification", spend: -20, account: AMEX });
+  it("spendRowOf: a refund moves into the coverage it nets, negative, on its own account", () => {
+    expect(spendRowOf(row(), classifyMovement(row(), ctx()))).toEqual({ coverage: "spending", spend: -20, account: AMEX });
     const buy = row({ amount: "-86.33", description: "KROGER #442" });
-    expect(allowanceRowOf(buy, classifyMovement(buy, ctx()))).toEqual({ coverage: "needs_classification", spend: 86.33, account: AMEX });
+    expect(spendRowOf(buy, classifyMovement(buy, ctx()))).toEqual({ coverage: "spending", spend: 86.33, account: AMEX });
     const workbook = row({ source: "amex", amount: "-20.00", plaidAccountId: null });
-    expect(allowanceRowOf(workbook, classifyMovement(workbook, ctx()))).toEqual({ coverage: "needs_classification", spend: -20, account: "source:amex" });
+    expect(spendRowOf(workbook, classifyMovement(workbook, ctx()))).toEqual({ coverage: "spending", spend: -20, account: "source:amex" });
     expect(netAccountOf({ plaidAccountId: null, source: "manual" })).toBe("source:manual");
   });
 });
 
-const r = (coverage: string, spend: number, account = AMEX): AllowanceRow => ({ coverage, spend, account });
+const r = (coverage: string, spend: number, account = AMEX): SpendRow => ({ coverage, spend, account });
 
-describe("allowanceTotals — per account, inside the window, never below zero", () => {
+describe("spendNetCents — per account, inside the window, never below zero", () => {
   it("B4 S4: the $20 refund nets the card's $86.33; the checking $42.10 is untouched", () => {
-    expect(allowanceTotals([r("needs_classification", 86.33), r("needs_classification", 42.1, CHECKING), r("needs_classification", -20)])).toEqual({
-      discretionaryCents: 10843,
-      unfiledCents: 10843,
-      unplannedCents: 0,
-      monthlyCents: 0,
-    });
+    expect(spendNetCents([r("spending", 86.33), r("spending", 42.1, CHECKING), r("spending", -20)])).toBe(10843);
   });
 
   it("a refund larger than the window's spend floors at 0 — it never reaches another account's spend", () => {
-    expect(allowanceTotals([r("needs_classification", 30), r("needs_classification", -50), r("allowance_weekly", 40, CHECKING)])).toEqual({
-      discretionaryCents: 4000,
-      unfiledCents: 0,
-      unplannedCents: 0,
-      monthlyCents: 0,
-    });
+    expect(spendNetCents([r("spending", 30), r("spending", -50), r("spending", 40, CHECKING)])).toBe(4000);
     // A refund alone in the window: zero, never negative.
-    expect(allowanceTotals([r("allowance_weekly", -25)]).discretionaryCents).toBe(0);
+    expect(spendNetCents([r("spending", -25)])).toBe(0);
   });
 
-  it("weekly and unfiled are ONE pool (both count against the cap); unfiled never exceeds it", () => {
-    // A weekly charge refunded by an unfiled credit: the pool nets.
-    expect(allowanceTotals([r("allowance_weekly", 50), r("needs_classification", -30)])).toMatchObject({ discretionaryCents: 2000, unfiledCents: 0 });
-    // An unfiled charge refunded by a weekly-filed credit.
-    expect(allowanceTotals([r("needs_classification", 50), r("allowance_weekly", -30)])).toMatchObject({ discretionaryCents: 2000, unfiledCents: 2000 });
+  it("a refund in a coverage outside the figure (bill_matched) nets nothing", () => {
+    expect(spendNetCents([r("spending", 50), r("bill_matched", -30)])).toBe(5000);
   });
 
-  it("unplanned and monthly net only themselves, each floored", () => {
-    expect(allowanceTotals([r("unplanned", 10), r("unplanned", -15), r("allowance_monthly", 70), r("allowance_monthly", -20), r("allowance_weekly", 5)])).toEqual({
-      discretionaryCents: 500,
-      unfiledCents: 0,
-      unplannedCents: 0,
-      monthlyCents: 5000,
-    });
-  });
-
-  it("a refund in a coverage outside every figure (bill_matched, reimbursable) nets nothing", () => {
-    expect(allowanceTotals([r("allowance_weekly", 50), r("bill_matched", -30), r("reimbursable", -10)]).discretionaryCents).toBe(5000);
-  });
-
-  it("with no refund, every figure is the plain sum it was before B6 (accounts or not)", () => {
-    const rows = [r("allowance_weekly", 12.34), r("needs_classification", 5.66, CHECKING), r("unplanned", 7), { coverage: "allowance_monthly", spend: "3.30" }];
-    expect(allowanceTotals(rows)).toEqual({ discretionaryCents: 1800, unfiledCents: 566, unplannedCents: 700, monthlyCents: 330 });
-    expect(allowanceTotals(rows.map(({ coverage, spend }) => ({ coverage, spend })))).toEqual(allowanceTotals(rows));
+  it("with no refund, the figure is the plain sum (accounts or not)", () => {
+    const rows = [r("spending", 12.34), r("spending", 5.66, CHECKING), { coverage: "spending", spend: "3.30" }];
+    expect(spendNetCents(rows)).toBe(2130);
+    expect(spendNetCents(rows.map(({ coverage, spend }) => ({ coverage, spend })))).toBe(2130);
   });
 
   it("the daily metrics read the position's own rule: discretionaryWtd nets a refund the same way", () => {
-    const rows = [r("needs_classification", 86.33), r("needs_classification", 42.1, CHECKING), r("needs_classification", -20)];
-    expect(discretionaryCents(rows)).toBe(allowanceTotals(rows).discretionaryCents);
+    const rows = [r("spending", 86.33), r("spending", 42.1, CHECKING), r("spending", -20)];
+    expect(discretionaryCents(rows)).toBe(spendNetCents(rows));
     expect(discretionaryCents(rows)).toBe(10843);
   });
 
@@ -294,8 +251,8 @@ describe("allowanceTotals — per account, inside the window, never below zero",
     const charge = row({ id: "c", amount: "-86.33", description: "KROGER #442", occurredOn: "2026-10-06" });
     const refund = row({ id: "f", occurredOn: "2026-10-12" });
     const nextCharge = row({ id: "n", amount: "-12.00", description: "CORNER CAFE", occurredOn: "2026-10-13" });
-    const rows = [charge, refund, nextCharge].map((x) => ({ date: x.occurredOn, a: allowanceRowOf(x, classifyMovement(x, ctx())) }));
-    const week = (start: string, end: string) => allowanceTotals(rows.filter((x) => x.date >= start && x.date <= end).map((x) => x.a)).discretionaryCents;
+    const rows = [charge, refund, nextCharge].map((x) => ({ date: x.occurredOn, a: spendRowOf(x, classifyMovement(x, ctx())) }));
+    const week = (start: string, end: string) => spendNetCents(rows.filter((x) => x.date >= start && x.date <= end).map((x) => x.a));
     expect(week("2026-10-04", "2026-10-10")).toBe(8633); // the closed week keeps its charge
     expect(week("2026-10-11", "2026-10-17")).toBe(0); // the next week: 12.00 − 20.00, floored
   });
@@ -314,40 +271,22 @@ describe("computePosition — a refund gives the week's room back", () => {
     status: "ready",
   };
   const pos = (weekRows: PositionInputs["weekRows"]) => computePosition({ ...base, weekRows });
-  const amex = (coverage: "needs_classification" | "allowance_weekly", spend: number) => ({ coverage, spend, account: AMEX });
+  const amex = (coverage: "spending", spend: number) => ({ coverage, spend, account: AMEX });
 
   it("B4 S4: spent 108.43, remaining 191.57, safe 191.57 (was 128.43 / 171.57)", () => {
-    const p = pos([amex("needs_classification", 86.33), { coverage: "needs_classification", spend: 42.1, account: CHECKING }, amex("needs_classification", -20)]);
+    const p = pos([amex("spending", 86.33), { coverage: "spending", spend: 42.1, account: CHECKING }, amex("spending", -20)]);
     expect(p).toMatchObject({
       spentWeekDiscretionary: "108.43",
-      needsClassificationWeek: "108.43",
       remainingWeek: "191.57",
       safeToSpendNow: "191.57",
     });
   });
 
   it("a refund bigger than the week's spend returns no more than the week spent", () => {
-    expect(pos([amex("allowance_weekly", 40), amex("needs_classification", -100)])).toMatchObject({
+    expect(pos([amex("spending", 40), amex("spending", -100)])).toMatchObject({
       spentWeekDiscretionary: "0.00",
       remainingWeek: "300.00",
     });
-  });
-});
-
-describe("the open week's payoff holds when a card charge is refunded (charges and room net alike)", () => {
-  // payoff = card charges net of refunds + (cap − spent, refunds netted per account).
-  const payoff = (rows: AllowanceRow[], chargesCents: number) =>
-    payoffFor({ chargesCents, capCents: 30000, spentCents: allowanceTotals(rows).discretionaryCents, periodEnd: "2026-10-10", todayISO: "2026-10-08" }).amountCents;
-
-  it("B4: 86.33 + 171.57 before the refund, 66.33 + 191.57 after — 257.90 either way", () => {
-    const before = [r("needs_classification", 86.33), r("needs_classification", 42.1, CHECKING)];
-    expect(payoff(before, 8633)).toBe(25790);
-    expect(payoff([...before, r("needs_classification", -20)], 6633)).toBe(25790);
-  });
-
-  it("a weekly-filed charge refunded by an unfiled credit still holds (one pool)", () => {
-    expect(payoff([r("allowance_weekly", 50)], 5000)).toBe(30000);
-    expect(payoff([r("allowance_weekly", 50), r("needs_classification", -30)], 2000)).toBe(30000);
   });
 });
 

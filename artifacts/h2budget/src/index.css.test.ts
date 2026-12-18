@@ -347,7 +347,7 @@ describe("index.css — the small-alarm-TEXT rust stays readable and stays rust,
 
   it("clears AA (4.5:1) on the panel, the ground and the raised neutral step (2026-11-12 neutrals)", () => {
     const ink = hexOf("--color-bad-ink");
-    for (const ground of ["#ffffff", "#fbfbfc", "#f6f7f9", "#f1f2f5"]) {
+    for (const ground of ["#ffffff", "#fbfbfc", "#f6f7f9", "#f1f2f5", "#eef0f3"]) {
       expect(contrast(ink, ground), `${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
   });

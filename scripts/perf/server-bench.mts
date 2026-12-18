@@ -12,11 +12,10 @@
  *      queries, pool wait, ledger and base400 builds and ms), and the server's CPU ms for that request
  *      (`ps` cputime before/after; nothing else runs, so it is the request's own).
  *   2. THE SPINE'S BRANCHES — the `sp.*` spans of the sequential spine runs (each branch's time to settle, measured
- *      from the start of the spine's fan-out; position/allowance/confidence await the cash signal inside).
+ *      from the start of the spine's fan-out).
  *   3. HOME'S REAL SET — what /home fires at open, together: spine, plaid/items, cash-signal 90, review count, me,
- *      avalanche/weekly, whats-new; then money/position after the spine (the page asks it only once the spine is
- *      in, as it does today). Wall time to the spine and to the position; builds summed over every response.
- *      Also the same set with money/position fired at once with the rest.
+ *      avalanche/weekly, whats-new, all fired at once. Wall time to the spine and to the last response; builds summed
+ *      over every response.
  * The laptop CPU is not production's: Render runs this service on 0.5 CPU.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -125,7 +124,6 @@ const monthFrom = `${today.slice(0, 7)}-01`;
 
 const ENDPOINTS: Array<[string, string]> = [
   ["spine", "/spine"],
-  ["money/position", "/money/position"],
   ["forecast/cash-signal 90", "/forecast/cash-signal?horizonDays=90"],
   ["avalanche/weekly", "/avalanche/weekly"],
   ["forecast?days=90", "/forecast?days=90"],
@@ -177,32 +175,27 @@ for (const scale of SCALES) {
     "", `spine total ${f(med(spineRuns.map((s) => s.total?.dur ?? NaN)))} ms · ledger build ${f(med(spineRuns.map((s) => s.ledger?.dur ?? NaN)))} ms (of which the 400-day base ${f(med(spineRuns.map((s) => s.base400?.dur ?? NaN)))} ms) · db summed ${f(med(spineRuns.map((s) => s.db?.dur ?? NaN)))} ms over ${f(med(spineRuns.map((s) => s.db?.n ?? NaN)))} queries · pool wait summed ${f(med(spineRuns.map((s) => s.poolwait?.dur ?? NaN)), 1)} ms · auth ${f(med(spineRuns.map((s) => s.auth?.dur ?? NaN)), 1)} ms`);
 
   // 3. Home's real set.
-  async function homeOnce(positionSerial: boolean) {
+  async function homeOnce() {
     const t0 = performance.now();
     const c0 = cpuMs();
-    const fired = HOME_SET.map(([label, path]) => get(path, user).then((r) => ({ label, ...r })));
-    let position: Promise<{ label: string; ms: number; st: ST; t0: number; t1: number }>;
-    if (positionSerial) position = fired[0]!.then(() => get("/money/position", user).then((r) => ({ label: "money/position", ...r })));
-    else position = get("/money/position", user).then((r) => ({ label: "money/position", ...r }));
-    const all = await Promise.all([...fired, position]);
+    const all = await Promise.all(HOME_SET.map(([label, path]) => get(path, user).then((r) => ({ label, ...r }))));
     const spine = all.find((x) => x.label === "spine")!;
-    const pos = all.find((x) => x.label === "money/position")!;
     const sum = (k: string) => all.reduce((s, x) => s + (x.st[k]?.n || 0), 0);
     return {
-      wall: performance.now() - t0, spineDone: spine.t1 - t0, positionDone: pos.t1 - t0,
+      wall: performance.now() - t0, spineDone: spine.t1 - t0,
       ledger: sum("ledger"), base: sum("base400"), joined: sum("share"), queries: sum("db"),
       wait: all.reduce((s, x) => s + (x.st.poolwait?.dur || 0), 0), cpu: cpuMs() - c0,
       per: all.map((x) => ({ label: x.label, ms: x.t1 - x.t0, server: x.st.total?.dur ?? NaN, ledger: x.st.ledger?.n ?? 0, base: x.st.base400?.n ?? 0, joined: x.st.share?.n ?? 0, wait: x.st.poolwait?.dur ?? 0 })),
     };
   }
-  for (const serial of [true, false]) {
-    await homeOnce(serial);
+  {
+    await homeOnce();
     const rs = [];
-    for (let i = 0; i < RUNS; i++) rs.push(await homeOnce(serial));
+    for (let i = 0; i < RUNS; i++) rs.push(await homeOnce());
     const m = (k: keyof (typeof rs)[number]) => f(med(rs.map((r) => r[k] as number)));
     const mp = (k: keyof (typeof rs)[number]) => f(q(rs.map((r) => r[k] as number), 0.9));
-    md.push("", `### 3${serial ? "a" : "b"}. Home's real set together${serial ? " — money/position after the spine (as today)" : " — money/position fired with the rest"}`, "",
-      `spine done ${m("spineDone")} (${mp("spineDone")}) ms · money/position done ${m("positionDone")} (${mp("positionDone")}) ms · all done ${m("wall")} (${mp("wall")}) ms · **90-day ledger builds ${m("ledger")}, 400-day base builds ${m("base")}**, joined ${m("joined")} · queries ${m("queries")} · pool wait summed ${m("wait")} ms · server CPU ${m("cpu")} ms`,
+    md.push("", "### 3. Home's real set together", "",
+      `spine done ${m("spineDone")} (${mp("spineDone")}) ms · all done ${m("wall")} (${mp("wall")}) ms · **90-day ledger builds ${m("ledger")}, 400-day base builds ${m("base")}**, joined ${m("joined")} · queries ${m("queries")} · pool wait summed ${m("wait")} ms · server CPU ${m("cpu")} ms`,
       "", "| call | client ms | server total | ledger · base400 · joined | pool wait |", "|---|---:|---:|---|---:|",
       ...rs[0]!.per.map((_, j) => {
         const xs = rs.map((r) => r.per[j]!);

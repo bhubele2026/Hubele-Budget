@@ -57,11 +57,9 @@ import { expandItem, parseISO, addDays, isPastOneTime, fmtISO } from "../lib/cas
 import { addDaysISO, householdTodayISO } from "../lib/householdClock";
 import { logger } from "../lib/logger";
 import { planSourceOf, rollUpPlanBySource } from "../lib/budgetPlanSource";
-import { buildAllowanceRollup } from "../lib/budgetAllowance";
-import { loadAllowancePlans, planRowsOf } from "../lib/allowancePlans";
 import {
-  allowancePlanInEffect,
   dollarsToCents,
+  weeklyMonthTotalCents,
   weeklySplitProblem,
   weekBounds,
 } from "@workspace/avalanche-core";
@@ -69,6 +67,8 @@ import {
   loadWeeklySplit,
   ownCategoryUsable,
   readWeeklyHookItem,
+  countsByDays,
+  weeklyHookMonthShares,
   splittableCategory,
   usableWeeklySplit,
   weeklySplitShares,
@@ -1883,7 +1883,6 @@ export async function buildBudgetMonthView(
         // Below the floor there is nothing to roll up, but the shape must
         // still be the shape — the page reads these unconditionally.
         planBySource: rollUpPlanBySource([]),
-        allowance: buildAllowanceRollup([], { weekly: "0", monthly: "0", unplanned: "0" }, 30),
         replacedPendingIds: [],
         inheritedCategories: [],
         spendingReconciliation: null,
@@ -1959,6 +1958,11 @@ export async function buildBudgetMonthView(
       amount: string;
       frequency: string;
       eventCount: number;
+      // (STAGE 10) How a weekly everyday figure was made, so a screen never recomputes it.
+      basis?: "days";
+      daysInMonth?: number;
+      weeklyAmount?: string;
+      days?: number;
     };
     const linkedBillsByCat = new Map<string, LinkedBill[]>();
 
@@ -1980,6 +1984,7 @@ export async function buildBudgetMonthView(
       // household's weekly split, when it is a valid split of the item's current
       // amount over categories this month shows (expense, hand-planned). No split,
       // an invalid one, or one naming a category not shown here: as ever.
+      const weeklyHook = await readWeeklyHookItem(householdId, ctx.householdOwnerId);
       let weeklySplit = usableWeeklySplit(
         await loadWeeklySplit(householdId, ctx.householdOwnerId),
         cats,
@@ -2003,9 +2008,39 @@ export async function buildBudgetMonthView(
         if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
         if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
         const events = expandItem(r, monthFromDate, monthToDate);
+        if (countsByDays(weeklyHook, r, monthStart)) {
+          // ⭐ (STAGE 10) The weekly everyday item counts BY DAYS in the month plan
+          // (amount x days / 7, whole cents); every other item counts on its dates.
+          // With a usable split the lines share that total by largest remainder.
+          const plan = weeklyHookMonthShares({
+            weeklyCents: dollarsToCents(Math.abs(Number(r.amount) || 0)),
+            monthStart,
+            split: weeklySplit && r.id === weeklySplit.itemId ? weeklySplit : null,
+            ownCategoryId: r.categoryId,
+            occurrenceDates: events.map((e) => e.date),
+          });
+          for (const row of plan.rows) {
+            sums.set(row.categoryId, (sums.get(row.categoryId) ?? 0) + row.cents / 100);
+            billBackedCatIds.add(row.categoryId);
+            const arr = linkedBillsByCat.get(row.categoryId) ?? [];
+            arr.push({
+              id: r.id,
+              name: r.name,
+              amount: (row.cents / 100).toFixed(2),
+              frequency: r.frequency ?? "monthly",
+              eventCount: row.count,
+              basis: "days",
+              daysInMonth: plan.daysInMonth,
+              weeklyAmount: (row.weeklyCents / 100).toFixed(2),
+              days: row.days,
+            });
+            linkedBillsByCat.set(row.categoryId, arr);
+          }
+          continue;
+        }
         if (weeklySplit && r.id === weeklySplit.itemId) {
-          // Whole cents per category; an occurrence the split does not describe
-          // stays with the item's own category.
+          // A hook item that is not weekly (or is income): the split divides its
+          // occurrences as it always did.
           const shares = weeklySplitShares(weeklySplit, r.categoryId, events);
           for (const [catId, v] of shares) {
             sums.set(catId, (sums.get(catId) ?? 0) + v.cents / 100);
@@ -2106,11 +2141,6 @@ export async function buildBudgetMonthView(
             isTransfer: transactionsTable.isTransfer,
             isExternalCardPayment: transactionsTable.isExternalCardPayment,
             categoryId: transactionsTable.categoryId,
-            weeklyAllowance: transactionsTable.weeklyAllowance,
-            monthlyAllowance: transactionsTable.monthlyAllowance,
-            unplannedAllowance: transactionsTable.unplannedAllowance,
-            weeklyBucket: transactionsTable.weeklyBucket,
-            reimbursable: transactionsTable.reimbursable,
             debtId: transactionsTable.debtId,
             // (round 4, review H1/H2) THE signal `effectiveFiling` decides
             // hand-vs-automatic and transfer inheritance from.
@@ -2407,63 +2437,6 @@ export async function buildBudgetMonthView(
       },
     };
 
-    // ── The allowance, tracked ───────────────────────────────────────────
-    // ⚠️ TRACKED, NOT PLANNED, AND NEVER ADDED TO `plannedTotal`. The money is
-    // already in the plan as the recurring items that fund it (`Weekly Spend`,
-    // `Monthly Spend`). Adding the caps on top is what made the same
-    // discretionary dollar appear three times on the old page.
-    //
-    // The filters mirror `isCountableSpend` + `effectiveBucket` on the client
-    // (h2budget/src/lib/bucketSpend.ts, weeklyBuckets.ts), INCLUDING the bucket
-    // precedence unplanned > monthly > weekly.
-    //
-    // ⚠️ (PR-D) EXCEPT A REPLACED PENDING ROW, AND WITH INHERITED FILING. Owner
-    // decisions 6 and 14: this card leaves out a pending row a posted row
-    // replaced, and a bare posted row counts in the bucket its pending row was
-    // filed in (`aggregateBudgetMonth`, same snapshot as the category actuals).
-    // The Allowances page and the Banking strip still sum raw `/transactions`
-    // rows in the browser, so where a replaced pair is in a bucket they can
-    // differ from this card until they adopt the same rule (listed in
-    // docs/reviews/2026-09-11-budget-pending-once.md).
-    const allowanceRows = monthSpend.allowanceRows;
-
-    const [[allowanceSettings], allowancePlanRows] = await Promise.all([
-      db
-        .select({
-          weekly: settingsTable.weeklyAllowanceAmount,
-          monthly: settingsTable.monthlyAllowanceAmount,
-          unplanned: settingsTable.unplannedAllowanceAmount,
-        })
-        .from(settingsTable)
-        .where(eq(settingsTable.userId, householdOwnerId)),
-      loadAllowancePlans(householdId),
-    ]);
-
-    // ⭐ (Task 6, A1) THE CAPS ARE THE PLANS. The weekly and monthly caps are the
-    // household's plans (`loadAllowancePlans`, read only) in force for this month — the week
-    // that holds today for this month, the month's last week for a past one,
-    // its first week for a later one — so a plan set with "Set a weekly plan →"
-    // (which never writes `settings`) reaches this card as it reaches the tile,
-    // Spending and Allowances. A plan row of $0 is that plan ($0 → "—"). Only
-    // where no plan row has started yet does the card keep the classic setting
-    // (the history before plans existed; the 0040 backfill and the Settings
-    // mirror keep the two equal otherwise). Unplanned has no plan: its setting.
-    const monthLastDay = addDaysISO(monthEndStr, -1);
-    const capToday = fmtISO(todayDate());
-    const capWeek = weekBounds(capToday < monthStart ? monthStart : capToday < monthLastDay ? capToday : monthLastDay).start;
-    const planRows = planRowsOf(allowancePlanRows);
-    const weeklyPlan = allowancePlanInEffect(capWeek, planRows, "weekly");
-    const monthlyPlan = allowancePlanInEffect(capWeek, planRows, "monthly");
-    const allowance = buildAllowanceRollup(
-      allowanceRows,
-      {
-        weekly: weeklyPlan ? weeklyPlan.amount : (allowanceSettings?.weekly ?? "0"),
-        monthly: monthlyPlan ? monthlyPlan.amount : (allowanceSettings?.monthly ?? "0"),
-        unplanned: allowanceSettings?.unplanned ?? "0",
-      },
-      daysInMonth(monthStart),
-    );
-
     const planBySource = rollUpPlanBySource(responseLines);
 
     return {
@@ -2474,7 +2447,6 @@ export async function buildBudgetMonthView(
       groups,
       summary,
       planBySource,
-      allowance,
       replacedPendingIds: replacedInMonth,
       inheritedCategories: monthSpend.inheritedCategories,
       spendingReconciliation,
@@ -2496,7 +2468,6 @@ function presentReconciliation(r: MonthSpendReconciliation, through: string | nu
       cardPayments: d(r.terms.cardPayments),
       debtPayments: d(r.terms.debtPayments),
       excludedNames: d(r.terms.excludedNames),
-      reimbursable: d(r.terms.reimbursable),
       bankNoise: d(r.terms.bankNoise),
       splitsOutsideLines: d(r.terms.splitsOutsideLines),
       uncategorized: d(r.terms.uncategorized),
@@ -2603,12 +2574,23 @@ async function snapshotAutoLinesForMonth(
       .from(recurringItemsTable)
       .where(eq(recurringItemsTable.householdId, householdId));
     const sums = new Map<string, number>();
+    const weeklyHook = await readWeeklyHookItem(householdId, householdOwnerId);
     for (const r of recurring) {
       if (r.active === "false" || isPastOneTime(r, householdTodayISO())) continue;
       if (!r.categoryId || !catIdSet.has(r.categoryId)) continue;
       const events = expandItem(r, monthFromDate, monthToDate);
       let total = 0;
-      for (const ev of events) total += Math.abs(ev.amount);
+      if (countsByDays(weeklyHook, r, monthStart)) {
+        // ⭐ (STAGE 10) What the page shows without a split: the weekly everyday
+        // item by days. The split never reaches a stored line.
+        total =
+          weeklyMonthTotalCents(
+            dollarsToCents(Math.abs(Number(r.amount) || 0)),
+            daysInMonth(monthStart),
+          ) / 100;
+      } else {
+        for (const ev of events) total += Math.abs(ev.amount);
+      }
       sums.set(r.categoryId, (sums.get(r.categoryId) ?? 0) + total);
     }
     for (const [catId, total] of sums) {

@@ -35,11 +35,6 @@ function row(description: string, amount: string, o: Partial<EngineRow> = {}): E
     isTransferUserOverridden: false,
     isExternalCardPayment: false,
     debtId: null,
-    reimbursable: false,
-    weeklyAllowance: false,
-    monthlyAllowance: false,
-    unplannedAllowance: false,
-    weeklyBucket: null,
     refundOfTxnId: null,
     ...o,
   };
@@ -182,8 +177,7 @@ export const EVAL_RECURRING: RecurringRow[] = [
 ];
 
 const filing = (o: Partial<ReplacedPending["filing"]>): ReplacedPending["filing"] => ({
-  categoryId: null, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false,
-  weeklyBucket: null, reimbursable: false, debtId: null, isTransfer: false, isTransferUserOverridden: false, ...o,
+  categoryId: null, debtId: null, isTransfer: false, isTransferUserOverridden: false, ...o,
 });
 export const EVAL_REPLACED = new Map<string, ReplacedPending>([
   ["p-luma", { id: "q-luma", occurredOn: "2026-09-09", description: "CAFE LUMA", filing: filing({ categoryId: catId("Coffee"), isTransferUserOverridden: true, categoryLockedByUser: true }) }],

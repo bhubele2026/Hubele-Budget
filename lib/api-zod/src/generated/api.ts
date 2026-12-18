@@ -121,437 +121,6 @@ export const RetryOpsJobResponse = zod.object({
 });
 
 /**
- * @summary (AI-4b) The caller's own daily-recap text settings (created with defaults
-on first read). Never carries the full phone number: only its last four digits.
-
- */
-export const GetRecapSettingsResponse = zod.object({
-  enabled: zod.boolean(),
-  delivery: zod.object({
-    mode: zod
-      .enum(["live", "preview"])
-      .describe("preview = texts are written to the server log and never sent"),
-    providerConfigured: zod.boolean(),
-    phoneVerified: zod.boolean(),
-    scheduled: zod.boolean().describe("enabled"),
-    sendTimeLocal: zod.string(),
-    timezone: zod.string(),
-    lastDelivery: zod.union([
-      zod.object({
-        status: zod
-          .enum([
-            "queued",
-            "sent",
-            "delivered",
-            "undelivered",
-            "failed",
-            "previewed",
-          ])
-          .describe("previewed = a console row"),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        at: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  sendTimeLocal: zod.string().describe("HH:MM, 24-hour, in `timezone`"),
-  timezone: zod.string().describe("IANA zone"),
-  phoneLast4: zod.string().nullable(),
-  verified: zod.boolean(),
-  pausedUntil: zod.string().nullable().describe("ISO-8601 instant"),
-  skipWeekends: zod.boolean(),
-  extraAlerts: zod.boolean(),
-  consentedAt: zod.string().nullable().describe("ISO-8601 instant"),
-  optedOutAt: zod.string().nullable().describe("ISO-8601 instant"),
-  consentText: zod.string().describe("The exact sentence the member agrees to"),
-  consentTextVersion: zod.string(),
-});
-
-/**
- * @summary (AI-4b) Change the caller's recap settings. Turning the recap on needs a
-verified phone number and recorded consent, and not an opt-out.
-
- */
-export const UpdateRecapSettingsBody = zod.object({
-  enabled: zod.boolean().optional(),
-  sendTimeLocal: zod.string().optional(),
-  timezone: zod.string().optional(),
-  skipWeekends: zod.boolean().optional(),
-  extraAlerts: zod.boolean().optional(),
-});
-
-export const UpdateRecapSettingsResponse = zod.object({
-  enabled: zod.boolean(),
-  delivery: zod.object({
-    mode: zod
-      .enum(["live", "preview"])
-      .describe("preview = texts are written to the server log and never sent"),
-    providerConfigured: zod.boolean(),
-    phoneVerified: zod.boolean(),
-    scheduled: zod.boolean().describe("enabled"),
-    sendTimeLocal: zod.string(),
-    timezone: zod.string(),
-    lastDelivery: zod.union([
-      zod.object({
-        status: zod
-          .enum([
-            "queued",
-            "sent",
-            "delivered",
-            "undelivered",
-            "failed",
-            "previewed",
-          ])
-          .describe("previewed = a console row"),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        at: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  sendTimeLocal: zod.string().describe("HH:MM, 24-hour, in `timezone`"),
-  timezone: zod.string().describe("IANA zone"),
-  phoneLast4: zod.string().nullable(),
-  verified: zod.boolean(),
-  pausedUntil: zod.string().nullable().describe("ISO-8601 instant"),
-  skipWeekends: zod.boolean(),
-  extraAlerts: zod.boolean(),
-  consentedAt: zod.string().nullable().describe("ISO-8601 instant"),
-  optedOutAt: zod.string().nullable().describe("ISO-8601 instant"),
-  consentText: zod.string().describe("The exact sentence the member agrees to"),
-  consentTextVersion: zod.string(),
-});
-
-/**
- * @summary (AI-4b) Record consent and text a 6-digit code (valid 10 minutes, at most
-3 starts per day) to the given US mobile number.
-
- */
-export const StartRecapVerificationBody = zod.object({
-  phoneE164: zod
-    .string()
-    .describe("A US mobile number; any common format is normalised to E.164"),
-  consent: zod.boolean().describe("Must be true"),
-});
-
-export const StartRecapVerificationResponse = zod.object({
-  sent: zod.boolean(),
-  expiresAt: zod.string(),
-  devCode: zod
-    .string()
-    .optional()
-    .describe(
-      "Present only outside production when no real provider is configured.",
-    ),
-});
-
-/**
- * @summary (AI-4b) Confirm the 6-digit code (5 tries per code). Marks the number verified.
- */
-export const ConfirmRecapVerificationBody = zod.object({
-  code: zod.string(),
-});
-
-export const ConfirmRecapVerificationResponse = zod.object({
-  enabled: zod.boolean(),
-  delivery: zod.object({
-    mode: zod
-      .enum(["live", "preview"])
-      .describe("preview = texts are written to the server log and never sent"),
-    providerConfigured: zod.boolean(),
-    phoneVerified: zod.boolean(),
-    scheduled: zod.boolean().describe("enabled"),
-    sendTimeLocal: zod.string(),
-    timezone: zod.string(),
-    lastDelivery: zod.union([
-      zod.object({
-        status: zod
-          .enum([
-            "queued",
-            "sent",
-            "delivered",
-            "undelivered",
-            "failed",
-            "previewed",
-          ])
-          .describe("previewed = a console row"),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        at: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  sendTimeLocal: zod.string().describe("HH:MM, 24-hour, in `timezone`"),
-  timezone: zod.string().describe("IANA zone"),
-  phoneLast4: zod.string().nullable(),
-  verified: zod.boolean(),
-  pausedUntil: zod.string().nullable().describe("ISO-8601 instant"),
-  skipWeekends: zod.boolean(),
-  extraAlerts: zod.boolean(),
-  consentedAt: zod.string().nullable().describe("ISO-8601 instant"),
-  optedOutAt: zod.string().nullable().describe("ISO-8601 instant"),
-  consentText: zod.string().describe("The exact sentence the member agrees to"),
-  consentTextVersion: zod.string(),
-});
-
-/**
- * @summary (AI-4b) Text the fixed test line to the caller's verified number (3 per day).
- */
-export const SendRecapTestResponse = zod.object({
-  status: zod
-    .enum(["sent", "previewed"])
-    .describe("previewed = no text was sent"),
-  mode: zod.enum(["live", "preview"]),
-  deliveryId: zod.string().nullable(),
-  text: zod
-    .string()
-    .nullish()
-    .describe("The text that would have been sent; present in preview."),
-});
-
-/**
- * @summary (AI-4b) Pause recap texts until the given time (null or a past time resumes).
- */
-export const PauseRecapBody = zod.object({
-  until: zod.string().nullable().describe("ISO-8601 instant"),
-});
-
-export const PauseRecapResponse = zod.object({
-  enabled: zod.boolean(),
-  delivery: zod.object({
-    mode: zod
-      .enum(["live", "preview"])
-      .describe("preview = texts are written to the server log and never sent"),
-    providerConfigured: zod.boolean(),
-    phoneVerified: zod.boolean(),
-    scheduled: zod.boolean().describe("enabled"),
-    sendTimeLocal: zod.string(),
-    timezone: zod.string(),
-    lastDelivery: zod.union([
-      zod.object({
-        status: zod
-          .enum([
-            "queued",
-            "sent",
-            "delivered",
-            "undelivered",
-            "failed",
-            "previewed",
-          ])
-          .describe("previewed = a console row"),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        at: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  sendTimeLocal: zod.string().describe("HH:MM, 24-hour, in `timezone`"),
-  timezone: zod.string().describe("IANA zone"),
-  phoneLast4: zod.string().nullable(),
-  verified: zod.boolean(),
-  pausedUntil: zod.string().nullable().describe("ISO-8601 instant"),
-  skipWeekends: zod.boolean(),
-  extraAlerts: zod.boolean(),
-  consentedAt: zod.string().nullable().describe("ISO-8601 instant"),
-  optedOutAt: zod.string().nullable().describe("ISO-8601 instant"),
-  consentText: zod.string().describe("The exact sentence the member agrees to"),
-  consentTextVersion: zod.string(),
-});
-
-/**
- * @summary (AI-4b) Opt out of recap texts and turn the recap off.
- */
-export const UnsubscribeRecapResponse = zod.object({
-  enabled: zod.boolean(),
-  delivery: zod.object({
-    mode: zod
-      .enum(["live", "preview"])
-      .describe("preview = texts are written to the server log and never sent"),
-    providerConfigured: zod.boolean(),
-    phoneVerified: zod.boolean(),
-    scheduled: zod.boolean().describe("enabled"),
-    sendTimeLocal: zod.string(),
-    timezone: zod.string(),
-    lastDelivery: zod.union([
-      zod.object({
-        status: zod
-          .enum([
-            "queued",
-            "sent",
-            "delivered",
-            "undelivered",
-            "failed",
-            "previewed",
-          ])
-          .describe("previewed = a console row"),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        at: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  sendTimeLocal: zod.string().describe("HH:MM, 24-hour, in `timezone`"),
-  timezone: zod.string().describe("IANA zone"),
-  phoneLast4: zod.string().nullable(),
-  verified: zod.boolean(),
-  pausedUntil: zod.string().nullable().describe("ISO-8601 instant"),
-  skipWeekends: zod.boolean(),
-  extraAlerts: zod.boolean(),
-  consentedAt: zod.string().nullable().describe("ISO-8601 instant"),
-  optedOutAt: zod.string().nullable().describe("ISO-8601 instant"),
-  consentText: zod.string().describe("The exact sentence the member agrees to"),
-  consentTextVersion: zod.string(),
-});
-
-/**
- * @summary (AI-4b) The caller's most recent text deliveries (newest first, at most 30).
- */
-export const listRecapDeliveriesQueryLimitMax = 30;
-
-export const ListRecapDeliveriesQueryParams = zod.object({
-  limit: zod.coerce
-    .number()
-    .min(1)
-    .max(listRecapDeliveriesQueryLimitMax)
-    .optional(),
-});
-
-export const ListRecapDeliveriesResponseItem = zod.object({
-  id: zod.string(),
-  kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
-  forDate: zod.string().nullable(),
-  status: zod.enum([
-    "queued",
-    "sent",
-    "delivered",
-    "undelivered",
-    "failed",
-    "previewed",
-  ]),
-  provider: zod.enum(["twilio", "console", "fake"]),
-  createdAt: zod.string(),
-});
-export const ListRecapDeliveriesResponse = zod.array(
-  ListRecapDeliveriesResponseItem,
-);
-
-/**
- * Builds the facts for the caller and returns both drafts. The model draft counts against the
-household's daily `recap` call cap; it is null when AI is off, over budget, refused, or when
-its text failed validation twice. With the demo provider the model text is a labelled fixture.
-Nothing is stored and nothing is sent.
-
- * @summary (AI-4a) Draft the morning recap for a day without storing or sending it (model draft and template).
- */
-export const PreviewRecapBody = zod.object({
-  forDate: zod
-    .string()
-    .optional()
-    .describe("YYYY-MM-DD; defaults to today in the member's time zone"),
-});
-
-export const PreviewRecapResponse = zod.object({
-  model: zod.union([
-    zod.object({
-      text: zod.string(),
-      source: zod.enum(["model"]),
-      demo: zod
-        .boolean()
-        .describe("True when the demo provider wrote it (no model ran)"),
-    }),
-    zod.null(),
-  ]),
-  template: zod.object({
-    text: zod.string(),
-  }),
-  facts: zod
-    .record(zod.string(), zod.unknown())
-    .describe(
-      "The deterministic facts both drafts were written from (money in dollars)",
-    ),
-});
-
-/**
- * @summary (AI-4a) The caller's most recent recaps, newest first (at most 30), with their delivery status.
- */
-export const listRecapHistoryQueryLimitMax = 30;
-
-export const ListRecapHistoryQueryParams = zod.object({
-  limit: zod.coerce
-    .number()
-    .min(1)
-    .max(listRecapHistoryQueryLimitMax)
-    .optional(),
-});
-
-export const ListRecapHistoryResponseItem = zod.object({
-  id: zod.string(),
-  forDate: zod.string(),
-  text: zod.string(),
-  source: zod.enum(["model", "template"]),
-  status: zod.enum(["drafted", "sent", "failed", "skipped", "previewed"]),
-  generatedAt: zod.string(),
-  delivery: zod.union([
-    zod.object({
-      status: zod.enum([
-        "queued",
-        "sent",
-        "delivered",
-        "undelivered",
-        "failed",
-        "previewed",
-      ]),
-      provider: zod.enum(["twilio", "console", "fake"]),
-      createdAt: zod.string(),
-    }),
-    zod.null(),
-  ]),
-});
-export const ListRecapHistoryResponse = zod.array(ListRecapHistoryResponseItem);
-
-/**
- * @summary (AI-4a) Owner only. Generate and store a member's recap for a day now (ops); does not send it.
- */
-export const GenerateRecapNowBody = zod.object({
-  forDate: zod.string().optional(),
-  userId: zod
-    .string()
-    .optional()
-    .describe("A member of the owner's household; defaults to the caller"),
-  replace: zod
-    .boolean()
-    .optional()
-    .describe("Replace a recap that has not been sent"),
-});
-
-export const GenerateRecapNowResponse = zod.object({
-  created: zod.boolean(),
-  recap: zod.object({
-    id: zod.string(),
-    forDate: zod.string(),
-    text: zod.string(),
-    source: zod.enum(["model", "template"]),
-    status: zod.enum(["drafted", "sent", "failed", "skipped", "previewed"]),
-    generatedAt: zod.string(),
-    delivery: zod.union([
-      zod.object({
-        status: zod.enum([
-          "queued",
-          "sent",
-          "delivered",
-          "undelivered",
-          "failed",
-          "previewed",
-        ]),
-        provider: zod.enum(["twilio", "console", "fake"]),
-        createdAt: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-});
-
-/**
  * @summary Dashboard summary
  */
 export const GetDashboardResponse = zod.object({
@@ -574,21 +143,6 @@ export const GetDashboardResponse = zod.object({
       account: zod.string().nullish(),
       categoryId: zod.string().nullish(),
       forecastFlag: zod.boolean(),
-      weeklyAllowance: zod.boolean(),
-      weeklyBucket: zod
-        .union([
-          zod.literal("groceries"),
-          zod.literal("dining"),
-          zod.literal("alcohol"),
-          zod.literal("entertainment"),
-          zod.literal("misc"),
-          zod.literal(null),
-        ])
-        .nullish(),
-      monthlyAllowance: zod.boolean(),
-      unplannedAllowance: zod.boolean(),
-      reimbursable: zod.boolean(),
-      reimbursed: zod.boolean(),
       reviewed: zod
         .boolean()
         .describe(
@@ -631,7 +185,6 @@ export const GetDashboardResponse = zod.object({
       notes: zod.string().nullish(),
       source: zod.string(),
       member: zod.string().nullish(),
-      owedBy: zod.string().nullish(),
       plaidTransactionId: zod.string().nullish(),
       plaidAccountId: zod.string().nullish(),
       debtId: zod.string().nullish(),
@@ -728,7 +281,6 @@ export const ListTransactionsQueryParams = zod.object({
   source: zod.coerce.string().optional(),
   uncategorized: zod.coerce.boolean().optional(),
   excludeTransfers: zod.coerce.boolean().optional(),
-  reimbursable: zod.coerce.boolean().optional(),
   search: zod.coerce.string().optional(),
   minAmount: zod.coerce.string().optional(),
   maxAmount: zod.coerce.string().optional(),
@@ -751,21 +303,6 @@ export const ListTransactionsResponseItem = zod.object({
   account: zod.string().nullish(),
   categoryId: zod.string().nullish(),
   forecastFlag: zod.boolean(),
-  weeklyAllowance: zod.boolean(),
-  weeklyBucket: zod
-    .union([
-      zod.literal("groceries"),
-      zod.literal("dining"),
-      zod.literal("alcohol"),
-      zod.literal("entertainment"),
-      zod.literal("misc"),
-      zod.literal(null),
-    ])
-    .nullish(),
-  monthlyAllowance: zod.boolean(),
-  unplannedAllowance: zod.boolean(),
-  reimbursable: zod.boolean(),
-  reimbursed: zod.boolean(),
   reviewed: zod
     .boolean()
     .describe(
@@ -808,7 +345,6 @@ export const ListTransactionsResponseItem = zod.object({
   notes: zod.string().nullish(),
   source: zod.string(),
   member: zod.string().nullish(),
-  owedBy: zod.string().nullish(),
   plaidTransactionId: zod.string().nullish(),
   plaidAccountId: zod.string().nullish(),
   debtId: zod.string().nullish(),
@@ -882,28 +418,12 @@ export const CreateTransactionBody = zod.object({
   account: zod.string().nullish(),
   categoryId: zod.string().nullish(),
   forecastFlag: zod.boolean().optional(),
-  weeklyAllowance: zod.boolean().optional(),
-  weeklyBucket: zod
-    .union([
-      zod.literal("groceries"),
-      zod.literal("dining"),
-      zod.literal("alcohol"),
-      zod.literal("entertainment"),
-      zod.literal("misc"),
-      zod.literal(null),
-    ])
-    .nullish(),
-  monthlyAllowance: zod.boolean().optional(),
-  unplannedAllowance: zod.boolean().optional(),
-  reimbursable: zod.boolean().optional(),
-  reimbursed: zod.boolean().optional(),
   reviewed: zod.boolean().optional(),
   isTransfer: zod.boolean().optional(),
   isExternalCardPayment: zod.boolean().optional(),
   notes: zod.string().nullish(),
   source: zod.string().optional(),
   member: zod.string().nullish(),
-  owedBy: zod.string().nullish(),
   debtId: zod.string().nullish(),
   plaidAccountId: zod
     .string()
@@ -933,28 +453,12 @@ export const UpdateTransactionBody = zod.object({
   account: zod.string().nullish(),
   categoryId: zod.string().nullish(),
   forecastFlag: zod.boolean().optional(),
-  weeklyAllowance: zod.boolean().optional(),
-  weeklyBucket: zod
-    .union([
-      zod.literal("groceries"),
-      zod.literal("dining"),
-      zod.literal("alcohol"),
-      zod.literal("entertainment"),
-      zod.literal("misc"),
-      zod.literal(null),
-    ])
-    .nullish(),
-  monthlyAllowance: zod.boolean().optional(),
-  unplannedAllowance: zod.boolean().optional(),
-  reimbursable: zod.boolean().optional(),
-  reimbursed: zod.boolean().optional(),
   reviewed: zod.boolean().optional(),
   isTransfer: zod.boolean().optional(),
   isExternalCardPayment: zod.boolean().optional(),
   notes: zod.string().nullish(),
   source: zod.string().optional(),
   member: zod.string().nullish(),
-  owedBy: zod.string().nullish(),
   debtId: zod.string().nullish(),
   rememberPattern: zod
     .string()
@@ -976,21 +480,6 @@ export const UpdateTransactionResponse = zod
     account: zod.string().nullish(),
     categoryId: zod.string().nullish(),
     forecastFlag: zod.boolean(),
-    weeklyAllowance: zod.boolean(),
-    weeklyBucket: zod
-      .union([
-        zod.literal("groceries"),
-        zod.literal("dining"),
-        zod.literal("alcohol"),
-        zod.literal("entertainment"),
-        zod.literal("misc"),
-        zod.literal(null),
-      ])
-      .nullish(),
-    monthlyAllowance: zod.boolean(),
-    unplannedAllowance: zod.boolean(),
-    reimbursable: zod.boolean(),
-    reimbursed: zod.boolean(),
     reviewed: zod
       .boolean()
       .describe(
@@ -1033,7 +522,6 @@ export const UpdateTransactionResponse = zod
     notes: zod.string().nullish(),
     source: zod.string(),
     member: zod.string().nullish(),
-    owedBy: zod.string().nullish(),
     plaidTransactionId: zod.string().nullish(),
     plaidAccountId: zod.string().nullish(),
     debtId: zod.string().nullish(),
@@ -1263,21 +751,6 @@ export const ClearTransferOverrideResponse = zod.object({
   account: zod.string().nullish(),
   categoryId: zod.string().nullish(),
   forecastFlag: zod.boolean(),
-  weeklyAllowance: zod.boolean(),
-  weeklyBucket: zod
-    .union([
-      zod.literal("groceries"),
-      zod.literal("dining"),
-      zod.literal("alcohol"),
-      zod.literal("entertainment"),
-      zod.literal("misc"),
-      zod.literal(null),
-    ])
-    .nullish(),
-  monthlyAllowance: zod.boolean(),
-  unplannedAllowance: zod.boolean(),
-  reimbursable: zod.boolean(),
-  reimbursed: zod.boolean(),
   reviewed: zod
     .boolean()
     .describe(
@@ -1320,7 +793,6 @@ export const ClearTransferOverrideResponse = zod.object({
   notes: zod.string().nullish(),
   source: zod.string(),
   member: zod.string().nullish(),
-  owedBy: zod.string().nullish(),
   plaidTransactionId: zod.string().nullish(),
   plaidAccountId: zod.string().nullish(),
   debtId: zod.string().nullish(),
@@ -1550,8 +1022,7 @@ export const UncategorizeTransactionsByIdsResponse = zod.object({
  * @summary Apply the same patch to a list of transactions in a single
 request. Replaces the per-row PATCH /transactions/{id} fan-out
 used by the Amex / All-transactions bulk action bar (bulk
-recategorize, bulk bucket, bulk owed-by, bulk reimbursable,
-bulk reviewed) so a 500-row selection costs one round-trip
+recategorize, bulk reviewed) so a 500-row selection costs one round-trip
 instead of 500. The patch is the same shape as TransactionInput
 but only the fields the caller wants changed should be set —
 omitted fields are left alone. Unlike the per-row PATCH this
@@ -1577,28 +1048,12 @@ export const BulkUpdateTransactionsBody = zod.object({
     account: zod.string().nullish(),
     categoryId: zod.string().nullish(),
     forecastFlag: zod.boolean().optional(),
-    weeklyAllowance: zod.boolean().optional(),
-    weeklyBucket: zod
-      .union([
-        zod.literal("groceries"),
-        zod.literal("dining"),
-        zod.literal("alcohol"),
-        zod.literal("entertainment"),
-        zod.literal("misc"),
-        zod.literal(null),
-      ])
-      .nullish(),
-    monthlyAllowance: zod.boolean().optional(),
-    unplannedAllowance: zod.boolean().optional(),
-    reimbursable: zod.boolean().optional(),
-    reimbursed: zod.boolean().optional(),
     reviewed: zod.boolean().optional(),
     isTransfer: zod.boolean().optional(),
     isExternalCardPayment: zod.boolean().optional(),
     notes: zod.string().nullish(),
     source: zod.string().optional(),
     member: zod.string().nullish(),
-    owedBy: zod.string().nullish(),
     debtId: zod.string().nullish(),
     rememberPattern: zod
       .string()
@@ -1849,21 +1304,6 @@ export const GetTransactionsLedgerResponse = zod.object({
         account: zod.string().nullish(),
         categoryId: zod.string().nullish(),
         forecastFlag: zod.boolean(),
-        weeklyAllowance: zod.boolean(),
-        weeklyBucket: zod
-          .union([
-            zod.literal("groceries"),
-            zod.literal("dining"),
-            zod.literal("alcohol"),
-            zod.literal("entertainment"),
-            zod.literal("misc"),
-            zod.literal(null),
-          ])
-          .nullish(),
-        monthlyAllowance: zod.boolean(),
-        unplannedAllowance: zod.boolean(),
-        reimbursable: zod.boolean(),
-        reimbursed: zod.boolean(),
         reviewed: zod
           .boolean()
           .describe(
@@ -1906,7 +1346,6 @@ export const GetTransactionsLedgerResponse = zod.object({
         notes: zod.string().nullish(),
         source: zod.string(),
         member: zod.string().nullish(),
-        owedBy: zod.string().nullish(),
         plaidTransactionId: zod.string().nullish(),
         plaidAccountId: zod.string().nullish(),
         debtId: zod.string().nullish(),
@@ -3001,7 +2440,6 @@ export const getAvalancheSettingsResponseExtraWeekdayMin = 0;
 export const getAvalancheSettingsResponseExtraWeekdayMax = 6;
 
 export const GetAvalancheSettingsResponse = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string(),
@@ -3022,7 +2460,6 @@ export const updateAvalancheSettingsBodyExtraWeekdayMin = 0;
 export const updateAvalancheSettingsBodyExtraWeekdayMax = 6;
 
 export const UpdateAvalancheSettingsBody = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]).optional(),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]).optional(),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string().optional(),
@@ -3047,7 +2484,6 @@ export const updateAvalancheSettingsResponseExtraWeekdayMin = 0;
 export const updateAvalancheSettingsResponseExtraWeekdayMax = 6;
 
 export const UpdateAvalancheSettingsResponse = zod.object({
-  strategy: zod.enum(["avalanche", "snowball"]),
   extraSource: zod.enum(["budget_net", "budget_line", "manual"]),
   extraBudgetCategoryId: zod.string().nullish(),
   manualExtra: zod.string(),
@@ -3132,6 +2568,11 @@ export const GetAvalancheWeeklyResponse = zod.object({
               ),
           }),
         ),
+        owedAfter: zod
+          .number()
+          .describe(
+            "Everything still owed across all debts after that day's payment.",
+          ),
       }),
     )
     .describe("Every payment day from today (empty with the monthly cadence)."),
@@ -3153,6 +2594,9 @@ export const GetAvalancheWeeklyResponse = zod.object({
     .nullable()
     .describe("The last payment day priced from the forecast."),
   ranOutOfTime: zod.boolean(),
+  totalInterest: zod
+    .number()
+    .describe("The interest the plan accrues on due days"),
   lastPaid: zod
     .union([
       zod.object({
@@ -3300,6 +2744,11 @@ export const UndoAvalancheWeekPayResponse = zod.object({
                 ),
             }),
           ),
+          owedAfter: zod
+            .number()
+            .describe(
+              "Everything still owed across all debts after that day's payment.",
+            ),
         }),
       )
       .describe(
@@ -3323,6 +2772,9 @@ export const UndoAvalancheWeekPayResponse = zod.object({
       .nullable()
       .describe("The last payment day priced from the forecast."),
     ranOutOfTime: zod.boolean(),
+    totalInterest: zod
+      .number()
+      .describe("The interest the plan accrues on due days"),
     lastPaid: zod
       .union([
         zod.object({
@@ -3823,6 +3275,25 @@ export const GetBudgetMonthResponse = zod.object({
                 amount: zod.string(),
                 frequency: zod.string(),
                 eventCount: zod.number(),
+                basis: zod
+                  .enum(["days"])
+                  .optional()
+                  .describe(
+                    'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
+                  ),
+                daysInMonth: zod.number().optional(),
+                days: zod
+                  .number()
+                  .optional()
+                  .describe(
+                    "Days this entry covers: the whole month, or the days\nbefore \/ after a split's effective date inside it.\n",
+                  ),
+                weeklyAmount: zod
+                  .string()
+                  .optional()
+                  .describe(
+                    "The weekly amount this entry's figure was made from.",
+                  ),
               }),
             )
             .describe(
@@ -3902,6 +3373,25 @@ export const GetBudgetMonthResponse = zod.object({
                     amount: zod.string(),
                     frequency: zod.string(),
                     eventCount: zod.number(),
+                    basis: zod
+                      .enum(["days"])
+                      .optional()
+                      .describe(
+                        'Present only on the household\'s weekly everyday item.\n\"days\": `amount` is the weekly amount x days in the month\n\/ 7, in whole cents. `eventCount` stays the real number\nof occurrences.\n',
+                      ),
+                    daysInMonth: zod.number().optional(),
+                    days: zod
+                      .number()
+                      .optional()
+                      .describe(
+                        "Days this entry covers: the whole month, or the days\nbefore \/ after a split's effective date inside it.\n",
+                      ),
+                    weeklyAmount: zod
+                      .string()
+                      .optional()
+                      .describe(
+                        "The weekly amount this entry's figure was made from.",
+                      ),
                   }),
                 )
                 .describe(
@@ -3965,72 +3455,6 @@ export const GetBudgetMonthResponse = zod.object({
     .describe(
       "The month rolled up by where each dollar comes from.\nplannedTotal is bills + debts ONLY. unbacked is reported so the page can\nshow it and offer to give it a source, and income is the other side of\nthe ledger - neither is added to the plan.\n",
     ),
-  allowance: zod
-    .object({
-      lines: zod.array(
-        zod.object({
-          bucket: zod.enum(["weekly", "monthly", "unplanned"]),
-          planned: zod
-            .string()
-            .describe(
-              "The cap for the whole month. The weekly cap is stored per week and\nscaled by daysInMonth \/ 7. Per-week overrides in\nsettings.preferences.weeklyAllowanceOverrides are NOT applied.\n",
-            ),
-          actual: zod
-            .string()
-            .describe(
-              "Filed spend so far = posted + pending. A pending row a posted row\nreplaced counts nowhere (see BudgetMonthDetail.replacedPendingIds).\n",
-            ),
-          posted: zod
-            .string()
-            .describe("(PR-D) The part of actual from posted rows."),
-          pending: zod
-            .string()
-            .describe(
-              "(PR-D) The part of actual from pending rows no posted row has replaced.",
-            ),
-          combined: zod
-            .string()
-            .describe("(PR-D) posted + pending. Always equal to actual."),
-          count: zod.number(),
-          subBuckets: zod
-            .array(
-              zod.object({
-                bucket: zod.enum([
-                  "groceries",
-                  "dining",
-                  "alcohol",
-                  "entertainment",
-                  "misc",
-                ]),
-                actual: zod.string(),
-                count: zod.number(),
-              }),
-            )
-            .describe(
-              "Weekly only - the five slices of the weekly envelope, which\npartition it rather than adding to it. Weekly spend with no slice\nchosen is folded into misc so the five always sum to the weekly\ntotal. Empty for monthly and unplanned.\n",
-            ),
-        }),
-      ),
-      planned: zod.string(),
-      actual: zod
-        .string()
-        .describe("posted + pending, across the three buckets."),
-      posted: zod
-        .string()
-        .describe("(PR-D) The part of actual from posted rows."),
-      pending: zod
-        .string()
-        .describe(
-          "(PR-D) The part of actual from pending rows no posted row has replaced.",
-        ),
-      combined: zod
-        .string()
-        .describe("(PR-D) posted + pending. Always equal to actual."),
-      weeksInMonth: zod.string(),
-    })
-    .describe(
-      "Allowance spend for the month, aggregated server-side.\nTRACKED, NOT PLANNED. This money is already in planBySource.bills as the\nrecurring items that fund it, so these figures are never added to the\nplan.\n",
-    ),
   replacedPendingIds: zod
     .array(zod.string())
     .describe(
@@ -4086,9 +3510,6 @@ export const GetBudgetMonthResponse = zod.object({
               .describe(
                 "Budget rows in a category excluded by name (Transfer, Ignore, Reimbursement…)",
               ),
-            reimbursable: zod
-              .string()
-              .describe("Budget rows flagged reimbursable"),
             bankNoise: zod
               .string()
               .describe(
@@ -4122,7 +3543,7 @@ export const GetBudgetMonthResponse = zod.object({
             ),
         })
         .describe(
-          "(WP6) budgetActual − householdSpendToDate = futureDated + cardPayments\n+ debtPayments + excludedNames + reimbursable + bankNoise\n+ splitsOutsideLines − uncategorized − parkedUncategorized\n+ refundsNetted + unexplained, to the cent. Each row is in exactly one\nterm. Dollars as two-decimal strings.\n",
+          "(WP6) budgetActual − householdSpendToDate = futureDated + cardPayments\n+ debtPayments + excludedNames + bankNoise\n+ splitsOutsideLines − uncategorized − parkedUncategorized\n+ refundsNetted + unexplained, to the cent. Each row is in exactly one\nterm. Dollars as two-decimal strings.\n",
         ),
       zod.null(),
     ])
@@ -4564,22 +3985,10 @@ export const PreviewMappingRuleRecategorizeByPatternResponse = zod
   );
 
 export const GetSettingsResponse = zod.object({
-  weeklyAllowanceAmount: zod.string(),
-  monthlyAllowanceAmount: zod.string(),
-  unplannedAllowanceAmount: zod.string(),
   primaryAccount: zod.string().nullish(),
   preferences: zod
     .union([
       zod.object({
-        weeklyBucketLabels: zod
-          .object({
-            groceries: zod.string().optional(),
-            dining: zod.string().optional(),
-            alcohol: zod.string().optional(),
-            entertainment: zod.string().optional(),
-            misc: zod.string().optional(),
-          })
-          .optional(),
         daysSinceTrackers: zod
           .array(
             zod.object({
@@ -4590,12 +3999,6 @@ export const GetSettingsResponse = zod.object({
             }),
           )
           .optional(),
-        weeklyAllowanceOverrides: zod
-          .record(zod.string(), zod.string())
-          .optional()
-          .describe(
-            "Per-week weekly-allowance overrides, keyed by the week's Sunday (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both partners see the same per-week edit.",
-          ),
         amexCardBrands: zod
           .record(zod.string(), zod.enum(["blue", "silver", "gold"]))
           .optional()
@@ -4645,22 +4048,10 @@ export const GetSettingsResponse = zod.object({
 });
 
 export const UpdateSettingsBody = zod.object({
-  weeklyAllowanceAmount: zod.string().optional(),
-  monthlyAllowanceAmount: zod.string().optional(),
-  unplannedAllowanceAmount: zod.string().optional(),
   primaryAccount: zod.string().nullish(),
   preferences: zod
     .union([
       zod.object({
-        weeklyBucketLabels: zod
-          .object({
-            groceries: zod.string().optional(),
-            dining: zod.string().optional(),
-            alcohol: zod.string().optional(),
-            entertainment: zod.string().optional(),
-            misc: zod.string().optional(),
-          })
-          .optional(),
         daysSinceTrackers: zod
           .array(
             zod.object({
@@ -4671,12 +4062,6 @@ export const UpdateSettingsBody = zod.object({
             }),
           )
           .optional(),
-        weeklyAllowanceOverrides: zod
-          .record(zod.string(), zod.string())
-          .optional()
-          .describe(
-            "Per-week weekly-allowance overrides, keyed by the week's Sunday (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both partners see the same per-week edit.",
-          ),
         amexCardBrands: zod
           .record(zod.string(), zod.enum(["blue", "silver", "gold"]))
           .optional()
@@ -4726,22 +4111,10 @@ export const UpdateSettingsBody = zod.object({
 });
 
 export const UpdateSettingsResponse = zod.object({
-  weeklyAllowanceAmount: zod.string(),
-  monthlyAllowanceAmount: zod.string(),
-  unplannedAllowanceAmount: zod.string(),
   primaryAccount: zod.string().nullish(),
   preferences: zod
     .union([
       zod.object({
-        weeklyBucketLabels: zod
-          .object({
-            groceries: zod.string().optional(),
-            dining: zod.string().optional(),
-            alcohol: zod.string().optional(),
-            entertainment: zod.string().optional(),
-            misc: zod.string().optional(),
-          })
-          .optional(),
         daysSinceTrackers: zod
           .array(
             zod.object({
@@ -4752,12 +4125,6 @@ export const UpdateSettingsResponse = zod.object({
             }),
           )
           .optional(),
-        weeklyAllowanceOverrides: zod
-          .record(zod.string(), zod.string())
-          .optional()
-          .describe(
-            "Per-week weekly-allowance overrides, keyed by the week's Sunday (ISO yyyy-mm-dd) -> planned amount string. Household-scoped so both partners see the same per-week edit.",
-          ),
         amexCardBrands: zod
           .record(zod.string(), zod.enum(["blue", "silver", "gold"]))
           .optional()
@@ -4852,21 +4219,6 @@ export const GetForecastResponse = zod.object({
       account: zod.string().nullish(),
       categoryId: zod.string().nullish(),
       forecastFlag: zod.boolean(),
-      weeklyAllowance: zod.boolean(),
-      weeklyBucket: zod
-        .union([
-          zod.literal("groceries"),
-          zod.literal("dining"),
-          zod.literal("alcohol"),
-          zod.literal("entertainment"),
-          zod.literal("misc"),
-          zod.literal(null),
-        ])
-        .nullish(),
-      monthlyAllowance: zod.boolean(),
-      unplannedAllowance: zod.boolean(),
-      reimbursable: zod.boolean(),
-      reimbursed: zod.boolean(),
       reviewed: zod
         .boolean()
         .describe(
@@ -4909,7 +4261,6 @@ export const GetForecastResponse = zod.object({
       notes: zod.string().nullish(),
       source: zod.string(),
       member: zod.string().nullish(),
-      owedBy: zod.string().nullish(),
       plaidTransactionId: zod.string().nullish(),
       plaidAccountId: zod.string().nullish(),
       debtId: zod.string().nullish(),
@@ -6405,23 +5756,7 @@ export const GetReportsSpendingFactsResponse = zod.object({
       transactionCount: zod.number(),
     })
     .describe(
-      "Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, reimbursable charges, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases.",
-    ),
-  unplanned: zod
-    .object({
-      total: zod.number(),
-      transactionCount: zod.number(),
-      transactions: zod.array(
-        zod.object({
-          id: zod.string(),
-          date: zod.string(),
-          description: zod.string(),
-          amount: zod.number(),
-        }),
-      ),
-    })
-    .describe(
-      "Purchases explicitly marked UN, categorized or not, through the same rule as householdSpend (so never a transfer, debt payment, card payment or reimbursable charge). Details are the largest 20 purchases; total covers the whole window.",
+      "Every purchase on any account, categorized or not, through the one spending rule (spendingFilter.ts classifyOutflow), less the refunds on the same account (B6, classifyRefund), never below zero per account: realSpend + uncategorized − (refunds.total − refunds.fromCategories). Transfers, debt payments, card payments, excluded categories and income are out. The spine's spentWeek and spentMonth. transactionCount counts purchases.",
     ),
   realSpend: zod
     .object({
@@ -6438,7 +5773,7 @@ export const GetReportsSpendingFactsResponse = zod.object({
       fromCategories: zod.number(),
     })
     .describe(
-      "(B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment, income or a reimbursable credit. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.",
+      "(B6) Refunds in the range (classifyRefund): money back on a card, or a credit whose description says REFUND on another account — never a transfer, a card payment or income. Each nets its own account's spending, never below zero. total is what they took off householdSpend; fromCategories the part of it also taken off realSpend and byCategory; transactionCount the refund rows.",
     ),
   realIncome: zod
     .object({
@@ -6467,7 +5802,6 @@ export const GetReportsSpendingFactsResponse = zod.object({
     cardPayments: zod
       .number()
       .describe("Payments to a credit card from another account — flagged"),
-    reimbursable: zod.number().describe("Charges flagged reimbursable."),
     replacedPending: zod
       .number()
       .describe(
@@ -6540,338 +5874,6 @@ export const GetReportsSpendingFactsResponse = zod.object({
       ),
     }),
   ),
-  reimbursable: zod.object({
-    personalTotal: zod.number(),
-    outstandingReimbursableTotal: zod.number(),
-  }),
-});
-
-/**
- * Returns deterministic Behavior facts (days-since-last buckets, no-dining
-and coffee-free streaks, fun facts, hourly spending clock, day-of-week
-spend, hall of fame) for the Reports Behavior & Fun tab, on top of the
-same real-spend definition as Spending. `from`/`to` are optional
-(default last 30 days); ranges before the tracking start are clamped
-server-side (range.floorApplied = true).
-
- * @summary Clean personality-driven Behavior facts for the Reports Behavior & Fun tab
- */
-export const GetReportsBehaviorFactsQueryParams = zod.object({
-  from: zod.coerce
-    .string()
-    .optional()
-    .describe("Range start (YYYY-MM-DD). Defaults to 30 days ago."),
-  to: zod.coerce
-    .string()
-    .optional()
-    .describe("Range end (YYYY-MM-DD). Defaults to today."),
-});
-
-export const GetReportsBehaviorFactsResponse = zod.object({
-  range: zod.object({
-    start: zod.string(),
-    end: zod.string(),
-    daysCovered: zod.number(),
-    trackingStart: zod.string(),
-    floorApplied: zod.boolean(),
-  }),
-  daysSinceLast: zod.object({
-    dining: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-    amazon: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-    coffee: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-    gasStation: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-    groceries: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-    onlineShopping: zod.union([
-      zod.object({
-        days: zod.number(),
-        lastDate: zod.string(),
-        lastMerchant: zod.string(),
-        lastAmount: zod.number(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  streaks: zod.object({
-    noDining: zod.object({
-      currentDays: zod.number(),
-      longestDays: zod.number(),
-      longestEndDate: zod.string(),
-    }),
-    coffeeFree: zod.object({
-      currentDays: zod.number(),
-      longestDays: zod.number(),
-      longestEndDate: zod.string(),
-    }),
-  }),
-  funFacts: zod.object({
-    biggestSplurge: zod.union([
-      zod.object({
-        amount: zod.number(),
-        date: zod.string(),
-        merchant: zod.string(),
-        categoryName: zod.string().nullable(),
-      }),
-      zod.null(),
-    ]),
-    mostVisitedMerchant: zod.union([
-      zod.object({
-        name: zod.string(),
-        count: zod.number(),
-        total: zod.number(),
-        sampleCategoryName: zod.string().nullable(),
-      }),
-      zod.null(),
-    ]),
-    quietestDay: zod.union([
-      zod.object({
-        date: zod.string(),
-        total: zod.number(),
-        dayOfWeek: zod.string(),
-      }),
-      zod.null(),
-    ]),
-    mostExpensiveDay: zod.union([
-      zod.object({
-        date: zod.string(),
-        total: zod.number(),
-        dayOfWeek: zod.string(),
-      }),
-      zod.null(),
-    ]),
-    impulseBuyCount: zod.object({
-      count: zod.number(),
-      total: zod.number(),
-      exampleMerchants: zod.array(zod.string()),
-    }),
-    subscriptionsCount: zod.object({
-      count: zod.number(),
-      monthlyTotal: zod.number(),
-      topThree: zod.array(
-        zod.object({
-          name: zod.string(),
-          amount: zod.number(),
-          frequency: zod.string(),
-        }),
-      ),
-    }),
-    nextPaycheckCountdown: zod.union([
-      zod.object({
-        days: zod.number(),
-        paycheckLabel: zod.string(),
-        expectedAmount: zod.number(),
-        expectedDate: zod.string(),
-      }),
-      zod.null(),
-    ]),
-  }),
-  hourlySpendingClock: zod.array(
-    zod.object({
-      hour: zod.number(),
-      total: zod.number(),
-      count: zod.number(),
-    }),
-  ),
-  dayOfWeekSpend: zod.array(
-    zod.object({
-      dow: zod.number(),
-      label: zod.string(),
-      total: zod.number(),
-      count: zod.number(),
-      avgPerDay: zod.number(),
-    }),
-  ),
-  hallOfFame: zod.object({
-    biggestExpense: zod.union([
-      zod.object({
-        amount: zod.number(),
-        date: zod.string(),
-        merchant: zod.string(),
-        categoryName: zod.string().nullable(),
-      }),
-      zod.null(),
-    ]),
-    biggestIncome: zod.union([
-      zod.object({
-        amount: zod.number(),
-        date: zod.string(),
-        merchant: zod.string(),
-        categoryName: zod.string().nullable(),
-      }),
-      zod.null(),
-    ]),
-  }),
-});
-
-/**
- * Returns deterministic, class-aware Budget facts (range, income, bills,
-debts, flex with pace/projection/burndown, and a trailing streak board)
-for the Reports Budget tab. Every line is classified into
-income/debt/bill/flex and judged on its own axis. `monthStart` is
-optional (defaults to the current month's first day; normalized to the
-first of its month and clamped to the 2026-04-01 floor). `monthsBack`
-controls the streak-board window (default 6, clamped 1..12).
-
- * @summary Clean class-aware Budget facts for the Reports Budget tab
- */
-export const GetReportsBudgetFactsQueryParams = zod.object({
-  monthStart: zod.coerce
-    .string()
-    .optional()
-    .describe(
-      "First day of the budget month (YYYY-MM-DD). Defaults to the current month.",
-    ),
-  monthsBack: zod.coerce
-    .number()
-    .optional()
-    .describe("Streak-board window in months (default 6, clamped 1..12)."),
-});
-
-export const GetReportsBudgetFactsResponse = zod.object({
-  range: zod.object({
-    monthStart: zod.string(),
-    monthEnd: zod.string(),
-    daysInMonth: zod.number(),
-    daysElapsed: zod.number(),
-    monthHasPassed: zod.boolean(),
-    monthLabel: zod.string(),
-    monthsBack: zod.number(),
-  }),
-  income: zod.object({
-    paidCount: zod.number(),
-    totalCount: zod.number(),
-    lines: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        class: zod.enum(["income", "debt", "bill", "flex"]),
-        planned: zod.number(),
-        actual: zod.number(),
-        pct: zod.number(),
-        status: zod.enum(["good", "watch", "miss"]),
-      }),
-    ),
-  }),
-  bills: zod.object({
-    paidCount: zod.number(),
-    totalCount: zod.number(),
-    lines: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        class: zod.enum(["income", "debt", "bill", "flex"]),
-        planned: zod.number(),
-        actual: zod.number(),
-        pct: zod.number(),
-        status: zod.enum(["good", "watch", "miss"]),
-      }),
-    ),
-  }),
-  debts: zod.object({
-    paidCount: zod.number(),
-    totalCount: zod.number(),
-    lines: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        class: zod.enum(["income", "debt", "bill", "flex"]),
-        planned: zod.number(),
-        actual: zod.number(),
-        pct: zod.number(),
-        status: zod.enum(["good", "watch", "miss"]),
-      }),
-    ),
-  }),
-  flex: zod.object({
-    paidCount: zod.number(),
-    totalCount: zod.number(),
-    lines: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        class: zod.enum(["income", "debt", "bill", "flex"]),
-        planned: zod.number(),
-        actual: zod.number(),
-        pct: zod.number(),
-        status: zod.enum(["good", "watch", "miss"]),
-        unbudgeted: zod.boolean(),
-      }),
-    ),
-    plannedTotal: zod.number(),
-    actualTotal: zod.number(),
-    pacePlanToDate: zod.number(),
-    paceStatus: zod.enum(["under", "on_track", "over"]),
-    projectedMonthEnd: zod.number(),
-    projectedVsPlan: zod.number(),
-    burndown: zod.array(
-      zod.object({
-        day: zod.number(),
-        date: zod.string(),
-        plannedCumulative: zod.number(),
-        actualCumulative: zod.number().nullable(),
-      }),
-    ),
-  }),
-  streak: zod.object({
-    monthKeys: zod.array(zod.string()),
-    rows: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        class: zod.enum(["income", "debt", "bill", "flex"]),
-        currentStreakGood: zod.number(),
-        longestStreakGood: zod.number(),
-        cells: zod.array(
-          zod.union([
-            zod.object({
-              status: zod.enum(["good", "watch", "miss"]),
-              pct: zod.number(),
-            }),
-            zod.null(),
-          ]),
-        ),
-      }),
-    ),
-  }),
 });
 
 export const CloseForecastMonthBody = zod.object({
@@ -7261,7 +6263,7 @@ export const SetAmexCardPayoffModeResponse = zod.object({
 });
 
 /**
- * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not; reimbursable ones still count and are flagged), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. householdContribution is what the card(s) added to the household's allowances — the read GET /money/period-breakdown uses with `account=` (for a week, weeklyPlan = that breakdown's `actual`); it is the household's plan, not the card's. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. needsAttention lists the purchases still to resolve, each in one group, first wins: marked unplanned · not filed to an allowance · filed with no category. reconciliation puts every purchase in one group (the weekly plan, the monthly allowance, bills, unplanned, reimbursable, not counted, not placed): the groups add up to purchases. Read-only.
+ * (S5) One Amex card (`accountId` = its Plaid account_id) or every Amex card ("all", debt-linked cards included) over [from, to] (household America/Chicago days). `owed` is GET /amex/anchor's own answer (with ?accountId= for one card; the combined anchor for "all") — null when unknown, never 0. Every row on the card(s) dated in the period is in exactly one bucket (`classifyCardCredit`, the rule the weekly payoff bills with): purchases (filed or not), otherCharges, refunds, payments, otherCredits, or notMine (rows the owner marked "not mine", which the payoff leaves out). A pending row its posted row replaced is counted once, on the posted row. For a card's billing window, purchases − refunds = that card's `weekCharges` on GET /amex/weekly-payoff. planLink: the card's debt on the payoff plan, or the everyday hook that pays it (its payoff for the period holding `to`), or none. Read-only.
  * @summary One Amex card's period (or every Amex card's) — owed, purchases, payments and credits apart, and what was not in the plan
  */
 export const getAmexSummaryQueryAccountIdMax = 128;
@@ -7269,9 +6271,6 @@ export const getAmexSummaryQueryAccountIdMax = 128;
 export const getAmexSummaryQueryFromMax = 10;
 
 export const getAmexSummaryQueryToMax = 10;
-
-export const getAmexSummaryQueryRowsPerGroupDefault = 10;
-export const getAmexSummaryQueryRowsPerGroupMax = 50;
 
 export const GetAmexSummaryQueryParams = zod.object({
   accountId: zod.coerce
@@ -7292,14 +6291,6 @@ export const GetAmexSummaryQueryParams = zod.object({
     .max(getAmexSummaryQueryToMax)
     .describe(
       "Last day, YYYY-MM-DD, inclusive. At most 366 days after `from`.",
-    ),
-  rowsPerGroup: zod.coerce
-    .number()
-    .min(1)
-    .max(getAmexSummaryQueryRowsPerGroupMax)
-    .default(getAmexSummaryQueryRowsPerGroupDefault)
-    .describe(
-      "Rows listed in each needsAttention and reconciliation group, largest first (each group's amount and count still cover every row).",
     ),
 });
 
@@ -7500,13 +6491,18 @@ export const GetAmexSummaryResponse = zod.object({
   purchases: zod.object({
     amount: zod.string(),
     count: zod.number(),
-    reimbursable: zod.object({
-      amount: zod
-        .string()
-        .describe("Positive dollars (notMine is charges less credits)"),
-      count: zod.number(),
-    }),
   }),
+  purchasesByDay: zod
+    .array(
+      zod.object({
+        date: zod.string().describe("YYYY-MM-DD, household day"),
+        amount: zod.string().describe("Positive dollars"),
+        count: zod.number(),
+      }),
+    )
+    .describe(
+      "The period's purchases (the same rows and rule as `purchases`) day by day, one entry per household day from `from` to `to`, oldest first, days with no purchase included. The amounts add up to `purchases.amount`, the counts to `purchases.count`.",
+    ),
   refunds: zod.object({
     amount: zod
       .string()
@@ -7537,46 +6533,6 @@ export const GetAmexSummaryResponse = zod.object({
       .describe("Positive dollars (notMine is charges less credits)"),
     count: zod.number(),
   }),
-  householdContribution: zod
-    .object({
-      weeklyPlan: zod
-        .string()
-        .describe(
-          "Weekly-flagged + unfiled spending (the weekly cap's pool): the cautious total",
-        ),
-      weeklyKnown: zod
-        .string()
-        .describe(
-          "(hh-split) weeklyPlan without its unresolved rows — Counts toward plan",
-        ),
-      weeklyUnresolved: zod
-        .string()
-        .describe(
-          '(hh-split) weeklyPlan − weeklyKnown — Unconfirmed; \"0.00\" when none',
-        ),
-      monthlyPlan: zod.string().describe("Monthly-flagged spending"),
-      monthlyKnown: zod
-        .string()
-        .describe(
-          "(hh-split) monthlyPlan without its unresolved rows — Counts toward plan",
-        ),
-      monthlyUnresolved: zod
-        .string()
-        .describe(
-          '(hh-split) monthlyPlan − monthlyKnown — Unconfirmed; \"0.00\" when none',
-        ),
-      unfiled: zod
-        .string()
-        .describe("The part of weeklyPlan not filed to an allowance yet"),
-      link: zod
-        .string()
-        .describe(
-          "Where the household week is reviewed: always \/spending\/week",
-        ),
-    })
-    .describe(
-      "What the card(s) added to the HOUSEHOLD's allowances over the period — the household's plan, never this card's budget. Refunds net per account, never below zero. (hh-split) Each plan figure is the cautious total, split by the F2 evidence rule exactly as GET \/money\/period-breakdown splits `actual` (`evidenceSplitCents`, the same money context and the same forecast suggestions): known + unresolved = the plan figure, to the cent. For one card and a week, weeklyPlan \/ weeklyKnown \/ weeklyUnresolved = that breakdown's actual \/ known \/ unresolved.amount with `account=` the card.",
-    ),
   planLink: zod
     .object({
       kind: zod.enum(["weekly_hook", "monthly_hook", "debt", "none"]),
@@ -7592,260 +6548,11 @@ export const GetAmexSummaryResponse = zod.object({
     .describe(
       "Flat: `kind` says which fields mean something. weekly_hook \/ monthly_hook: the everyday hook pays this card — `payoff` is that hook's payoff for the period holding `to` (all the cards it bills plus what is left of the household allowance; null when the forecast has not sized it), on `payoffDate`, sized from the plan or, with no plan set, the item's stored amount (`basis`). debt: the card's debt — `minimum` (null when not reported), `avalancheRank` (1 = the debt the plan attacks now; null when not active or no balance), `status`. none: no card-specific plan.",
     ),
-  needsAttention: zod.object({
-    unplanned: zod.object({
-      amount: zod
-        .string()
-        .describe("Σ the group's purchases (every row, not only those listed)"),
-      count: zod.number(),
-      rows: zod.array(
-        zod.object({
-          id: zod.string(),
-          date: zod.string(),
-          displayName: zod.string().describe("The household's merchant alias"),
-          amount: zod.string().describe("The purchase"),
-          pending: zod.boolean(),
-          category: zod.union([
-            zod.object({
-              id: zod.string(),
-              name: zod.string(),
-            }),
-            zod.null(),
-          ]),
-          flags: zod.array(
-            zod.enum([
-              "reimbursable",
-              "unplanned",
-              "unfiled",
-              "uncategorized",
-              "weekly",
-              "monthly",
-              "bill_matched",
-            ]),
-          ),
-          card: zod.object({
-            accountId: zod.string(),
-            name: zod.string(),
-            mask: zod.string().nullable(),
-          }),
-        }),
-      ),
-      truncated: zod.boolean(),
-    }),
-    unfiled: zod.object({
-      amount: zod
-        .string()
-        .describe("Σ the group's purchases (every row, not only those listed)"),
-      count: zod.number(),
-      rows: zod.array(
-        zod.object({
-          id: zod.string(),
-          date: zod.string(),
-          displayName: zod.string().describe("The household's merchant alias"),
-          amount: zod.string().describe("The purchase"),
-          pending: zod.boolean(),
-          category: zod.union([
-            zod.object({
-              id: zod.string(),
-              name: zod.string(),
-            }),
-            zod.null(),
-          ]),
-          flags: zod.array(
-            zod.enum([
-              "reimbursable",
-              "unplanned",
-              "unfiled",
-              "uncategorized",
-              "weekly",
-              "monthly",
-              "bill_matched",
-            ]),
-          ),
-          card: zod.object({
-            accountId: zod.string(),
-            name: zod.string(),
-            mask: zod.string().nullable(),
-          }),
-        }),
-      ),
-      truncated: zod.boolean(),
-    }),
-    uncategorized: zod.object({
-      amount: zod
-        .string()
-        .describe("Σ the group's purchases (every row, not only those listed)"),
-      count: zod.number(),
-      rows: zod.array(
-        zod.object({
-          id: zod.string(),
-          date: zod.string(),
-          displayName: zod.string().describe("The household's merchant alias"),
-          amount: zod.string().describe("The purchase"),
-          pending: zod.boolean(),
-          category: zod.union([
-            zod.object({
-              id: zod.string(),
-              name: zod.string(),
-            }),
-            zod.null(),
-          ]),
-          flags: zod.array(
-            zod.enum([
-              "reimbursable",
-              "unplanned",
-              "unfiled",
-              "uncategorized",
-              "weekly",
-              "monthly",
-              "bill_matched",
-            ]),
-          ),
-          card: zod.object({
-            accountId: zod.string(),
-            name: zod.string(),
-            mask: zod.string().nullable(),
-          }),
-        }),
-      ),
-      truncated: zod.boolean(),
-    }),
-    truncated: zod
-      .boolean()
-      .describe("Some group lists fewer rows than it counts"),
-  }),
-  reconciliation: zod
-    .object({
-      purchases: zod
-        .object({
-          amount: zod
-            .string()
-            .describe("Positive dollars (notMine is charges less credits)"),
-          count: zod.number(),
-        })
-        .describe("The top-level purchases (the same rows)"),
-      refunds: zod
-        .object({
-          amount: zod
-            .string()
-            .describe("Positive dollars (notMine is charges less credits)"),
-          count: zod.number(),
-        })
-        .describe("The top-level refunds — credits, in no group"),
-      net: zod
-        .string()
-        .describe("purchases − refunds; negative when the refunds are larger"),
-      unresolved: zod
-        .object({
-          amount: zod
-            .string()
-            .describe("Positive dollars (notMine is charges less credits)"),
-          count: zod.number(),
-        })
-        .describe(
-          "weekly_unresolved + monthly_unresolved — awaiting a decision",
-        ),
-      ties: zod
-        .boolean()
-        .describe("Σ the groups' amounts and counts = purchases, to the cent"),
-      groups: zod
-        .array(
-          zod.object({
-            key: zod.enum([
-              "weekly_known",
-              "weekly_unresolved",
-              "monthly_known",
-              "monthly_unresolved",
-              "bills",
-              "unplanned",
-              "reimbursable",
-              "not_counted",
-              "no_bucket",
-            ]),
-            label: zod
-              .string()
-              .describe(
-                'The group\'s words (\"This week\'s plan\", \"Monthly allowance\", …)',
-              ),
-            amount: zod
-              .string()
-              .describe(
-                'Σ the group\'s purchases (every row, not only those listed); \"0.00\" when none',
-              ),
-            count: zod.number(),
-            rows: zod
-              .array(
-                zod.object({
-                  id: zod.string(),
-                  date: zod.string(),
-                  displayName: zod
-                    .string()
-                    .describe("The household's merchant alias"),
-                  amount: zod.string().describe("The purchase"),
-                  pending: zod.boolean(),
-                  card: zod.object({
-                    accountId: zod.string(),
-                    name: zod.string(),
-                    mask: zod.string().nullable(),
-                  }),
-                  notes: zod
-                    .array(zod.enum(["not_filed", "no_category", "pending"]))
-                    .describe(
-                      "What is true of the row beside its group: not filed to an allowance yet, no category, pending",
-                    ),
-                }),
-              )
-              .describe("At most rowsPerGroup, largest first"),
-            truncated: zod.boolean(),
-          }),
-        )
-        .describe(
-          "Always all nine, in this order: weekly_known, weekly_unresolved, monthly_known, monthly_unresolved, bills, unplanned, reimbursable, not_counted (a transfer, an excluded category, any placement outside the plans), no_bucket (a purchase the window did not place).",
-        ),
-    })
-    .describe(
-      "(Task 5) The period's purchases — exactly the rows `purchases` counts — each in ONE group, by the placement the household window already gave it (`classifyMovement`, the read householdContribution sums) and, inside the weekly plan and the monthly allowance, the F2 evidence class (the known \/ unresolved test `evidenceSplitCents` uses). No rule of its own. Σ groups = purchases (`ties`). Refunds are beside the groups, never in them (`net` = purchases − refunds). A plan group equals its householdContribution figure while that plan holds only these purchases: householdContribution also nets the card's refunds into the plan they belong to and reads rows the payoff leaves out (\"not mine\").",
-    ),
   limitations: zod
     .array(zod.string())
     .describe(
       'What the answer cannot see, e.g. \"tracking_start:2026-05-01\" when `from` was clamped.',
     ),
-});
-
-export const ListDashboardBudgetsQueryParams = zod.object({
-  bucket: zod.coerce.string().optional(),
-  periodKey: zod.coerce.string().optional(),
-});
-
-export const ListDashboardBudgetsResponseItem = zod.object({
-  id: zod.string(),
-  bucket: zod.string(),
-  periodKey: zod.string(),
-  amount: zod.string(),
-  isDefault: zod.boolean(),
-});
-export const ListDashboardBudgetsResponse = zod.array(
-  ListDashboardBudgetsResponseItem,
-);
-
-export const UpsertDashboardBudgetBody = zod.object({
-  bucket: zod.string(),
-  periodKey: zod.string(),
-  amount: zod.string(),
-});
-
-export const UpsertDashboardBudgetResponse = zod.object({
-  id: zod.string(),
-  bucket: zod.string(),
-  periodKey: zod.string(),
-  amount: zod.string(),
-  isDefault: zod.boolean(),
-});
-
-export const DeleteDashboardBudgetQueryParams = zod.object({
-  bucket: zod.coerce.string(),
-  periodKey: zod.coerce.string(),
 });
 
 export const ListWeeklySettlementsQueryParams = zod.object({
@@ -9224,61 +7931,11 @@ export const RemoveMemberParams = zod.object({
 export const GetDebtPlanResponse = zod
   .object({
     asOf: zod.string(),
-    strategy: zod.enum(["avalanche", "snowball"]),
     extraMonthly: zod
       .number()
       .describe(
         "avalanche_settings.manual_extra — the extra the forecast plans",
       ),
-    comparison: zod.object({
-      avalanche: zod.object({
-        monthsToFreedom: zod.number().nullable(),
-        debtFreeMonth: zod.string().nullable().describe("YYYY-MM"),
-        totalInterest: zod.number().nullable(),
-        firstKill: zod.union([
-          zod.object({
-            debtId: zod.string(),
-            month: zod.string(),
-          }),
-          zod.null(),
-        ]),
-      }),
-      snowball: zod.object({
-        monthsToFreedom: zod.number().nullable(),
-        debtFreeMonth: zod.string().nullable().describe("YYYY-MM"),
-        totalInterest: zod.number().nullable(),
-        firstKill: zod.union([
-          zod.object({
-            debtId: zod.string(),
-            month: zod.string(),
-          }),
-          zod.null(),
-        ]),
-      }),
-      delta: zod.object({
-        months: zod.number().nullable().describe("Snowball minus avalanche"),
-        interest: zod.number().nullable().describe("Snowball minus avalanche"),
-      }),
-      killMonths: zod.array(
-        zod.object({
-          debtId: zod.string(),
-          avalanche: zod.string().nullable(),
-          snowball: zod.string().nullable(),
-        }),
-      ),
-      detail: zod.object({
-        debts: zod.array(
-          zod.object({
-            debtId: zod.string(),
-            name: zod.string(),
-            apr: zod.number(),
-            balance: zod.number(),
-            minPayment: zod.number(),
-            minPaymentSource: zod.string().nullable(),
-          }),
-        ),
-      }),
-    }),
     range: zod.object({
       earliestMonth: zod.string().nullable(),
       latestMonth: zod
@@ -9364,7 +8021,7 @@ export const GetDebtPlanResponse = zod
     ),
   })
   .describe(
-    "(PR-D) The debt plan. Months and ranges only — never one exact payoff date. ⚠️ `comparison.detail` is the only part that carries a balance (per debt, for the Plan › Debt page); every other key is held to the no-balance law by spineParity.integration.test.ts.",
+    "(PR-D) The debt plan. Months and ranges only — never one exact payoff date. Held to the no-balance law by spineParity.integration.test.ts.",
   );
 
 /**
@@ -9495,7 +8152,7 @@ export const RecomputeMetricsResponse = zod.object({
 });
 
 /**
- * Every figure the app's headline surfaces show, read once at one instant so no two tiles can quote different moments. Each field is produced by the same function the owning page's endpoint calls — bank/forecast from computeCashSignal, spend from buildSpendingFacts, bills from buildBillsSummary, payoff from @workspace/avalanche-core, review count from computeReviewCount, position from buildMoneyPosition (as GET /money/position), monthAllowance from readMonthAllowance (as GET /money/period-breakdown?period=month: plan, actual, remaining, over) — and an integration test asserts each one equals the owning endpoint's value to the cent. The debt field carries a PERCENTAGE ONLY; this response never contains a balance or an amount owed, because it is what the landing page paints.
+ * Every figure the app's headline surfaces show, read once at one instant so no two tiles can quote different moments. Each field is produced by the same function the owning page's endpoint calls — bank/forecast from computeCashSignal, spend from buildSpendingFacts, bills from buildBillsSummary, payoff from @workspace/avalanche-core, review count from computeReviewCount — and an integration test asserts each one equals the owning endpoint's value to the cent. The debt field carries a PERCENTAGE ONLY; this response never contains a balance or an amount owed, because it is what the landing page paints.
  * @summary One shared snapshot of the household's core numbers (the spine)
  */
 export const getSpineResponseBankConfidencePendingCountMin = 0;
@@ -9712,112 +8369,6 @@ export const GetSpineResponse = zod.object({
     .describe(
       "computeReviewCount() — (BANK-AUTO) the one count every badge shows: GET \/banking\/needs-you .count (bank rows this household month still waiting for a match, plus charges only the categorization queue holds; a charge on both counts once)",
     ),
-  position: zod
-    .object({
-      weekCap: zod
-        .string()
-        .nullable()
-        .describe(
-          "(PERF) MoneyPosition.weekCap — this week's cap; null when none is set",
-        ),
-      weekForecastAmount: zod
-        .string()
-        .nullable()
-        .describe(
-          "(PERF) The forecast's own amount for this week with no plan: the earliest weekly hook reserve of GET \/forecast\/cash-signal?horizonDays=90 when it is sized from the stored amount (basis stored_amount), its storedAmount; null otherwise. What Home's \"Spent this week\" measures against when weekCap is null.",
-        ),
-      safeToSpendNow: zod
-        .string()
-        .nullable()
-        .describe("MoneyPosition.safeToSpendNow"),
-      remainingWeek: zod
-        .string()
-        .nullable()
-        .describe("MoneyPosition.remainingWeek"),
-      knownWeek: zod
-        .string()
-        .describe("(Q1) MoneyPosition.knownWeek — Counts toward plan"),
-      unresolvedWeek: zod
-        .string()
-        .describe("(Q1) MoneyPosition.unresolvedWeek — Unconfirmed"),
-      provisional: zod.boolean().describe("(Q1) MoneyPosition.provisional"),
-      remainingWeekKnown: zod
-        .string()
-        .nullable()
-        .describe(
-          "(Q1) MoneyPosition.remainingWeekKnown; null when the plan is not set",
-        ),
-      availableUntilPayday: zod
-        .string()
-        .nullable()
-        .describe("MoneyPosition.availableUntilPayday"),
-      paydayDate: zod.string().nullable().describe("MoneyPosition.paydayDate"),
-      horizonKind: zod
-        .enum(["payday", "week_end"])
-        .describe("MoneyPosition.horizon.kind"),
-      withinPlan: zod
-        .union([
-          zod.literal("over"),
-          zod.literal("tight"),
-          zod.literal("yes"),
-          zod.literal(null),
-        ])
-        .nullable()
-        .describe("MoneyPosition.withinPlan"),
-      confidence: zod.enum(["firm", "estimated"]),
-      degraded: zod
-        .boolean()
-        .describe(
-          "The bank data is stale; every figure is from the last good snapshot",
-        ),
-      weekAdjustment: zod
-        .union([
-          zod
-            .object({
-              amount: zod
-                .string()
-                .describe(
-                  'Signed two-decimal dollars, never positive (e.g. \"-40.00\")',
-                ),
-              reason: zod.string().nullable(),
-              weekStart: zod
-                .string()
-                .describe("The Sunday of the week it lowers"),
-            })
-            .describe(
-              "(V5) The carry-over the household chose for this week. It lowers remainingWeek (and so safeToSpendNow); weekCap stays the cap.",
-            ),
-          zod.null(),
-        ])
-        .describe("MoneyPosition.weekAdjustment"),
-    })
-    .describe(
-      "(PR-B1) The headline of the money position — the same buildMoneyPosition call GET \/money\/position makes, field for field. Never credit, a limit, a debt balance or an amount owed.",
-    ),
-  monthAllowance: zod
-    .object({
-      plan: zod
-        .string()
-        .nullable()
-        .describe('The monthly plan; null when not set (never \"0.00\")'),
-      actual: zod.string(),
-      status: zod.enum(["not_set", "within", "over"]),
-      remaining: zod
-        .string()
-        .nullable()
-        .describe(
-          '(S6) plan − actual (negative when over), two decimals — the breakdown\'s `remaining`. Null when no plan is set (never \"0.00\").',
-        ),
-      over: zod
-        .string()
-        .nullable()
-        .describe(
-          "(S6) max(0, −remaining), two decimals — the breakdown's `over`. Null when no plan is set.",
-        ),
-    })
-    .describe(
-      "(S3) This month's monthly allowance — the same function GET \/money\/period-breakdown?period=month answers with (plan.amount, actual, and S6: remaining, over — allowancePeriodFigures, the breakdown's own call). A screen quotes remaining \/ over; it never subtracts plan − actual itself. Never a debt balance, credit or a limit.",
-    ),
   bankConfidence: zod
     .object({
       fetchedAt: zod
@@ -9932,1745 +8483,6 @@ export const GetSpineResponse = zod.object({
       "(SAVINGS) The money an active goal holds in checking; null when none",
     ),
 });
-
-/**
- * computePosition (avalanche-core) over one read of the household: the forecast curve computeCashSignal builds (the spine's own horizon of 90 days), the current Sunday–Saturday week classified by classifyMovement, the weekly cap from allowance_plans and the bank's freshness. The spine's `position` is the same call; an integration test asserts they agree to the cent. Never carries credit, a limit, a debt balance or an amount owed.
- * @summary How much is safe to spend now, until payday and this week (the money position)
- */
-export const GetMoneyPositionResponse = zod
-  .object({
-    todayISO: zod.string(),
-    status: zod
-      .enum(["ready", "tight", "not_yet", "no_data"])
-      .describe("computeCashSignal().status"),
-    paydayDate: zod.string().nullable(),
-    payday: zod.union([
-      zod.object({
-        itemId: zod.string(),
-        label: zod.string(),
-        amount: zod.string(),
-      }),
-      zod.null(),
-    ]),
-    horizon: zod.object({
-      kind: zod.enum(["payday", "week_end"]),
-      endDate: zod.string().describe("The payday, or this week's Saturday"),
-      lastDay: zod
-        .string()
-        .describe(
-          "The last day the cash figures count (payday itself, before its paycheck; or the Saturday)",
-        ),
-    }),
-    lowestUntilPayday: zod.string().nullable(),
-    lowestUntilPaydayDate: zod.string().nullable(),
-    committedUntilPayday: zod
-      .string()
-      .describe(
-        "Sum of the planned outflows landing in the window, payday's own bills included",
-      ),
-    cashBuffer: zod.string(),
-    reservesHeld: zod
-      .string()
-      .describe(
-        "Money the active goals hold back in checking (reserved in checking, not backed by an account)",
-      ),
-    availableUntilPayday: zod.string().nullable(),
-    weekStart: zod.string(),
-    weekEnd: zod.string(),
-    weekCap: zod
-      .string()
-      .nullable()
-      .describe(
-        "This week's cap from allowance_plans (or the week's override); null when none is set, and a $0 week is none",
-      ),
-    weekAdjustment: zod
-      .union([
-        zod
-          .object({
-            amount: zod
-              .string()
-              .describe(
-                'Signed two-decimal dollars, never positive (e.g. \"-40.00\")',
-              ),
-            reason: zod.string().nullable(),
-            weekStart: zod
-              .string()
-              .describe("The Sunday of the week it lowers"),
-          })
-          .describe(
-            "(V5) The carry-over the household chose for this week. It lowers remainingWeek (and so safeToSpendNow); weekCap stays the cap.",
-          ),
-        zod.null(),
-      ])
-      .describe("(V5) The household's own carry-over for this week, or null"),
-    spentWeekDiscretionary: zod.string(),
-    needsClassificationWeek: zod
-      .string()
-      .describe(
-        "The part of spentWeekDiscretionary not yet filed — it counts against the cap until it is",
-      ),
-    unplannedWeek: zod.string(),
-    monthlyWeek: zod.string(),
-    remainingWeek: zod
-      .string()
-      .nullable()
-      .describe(
-        "Cautious: weekCap + weekAdjustment − spentWeekDiscretionary; null when the plan is not set",
-      ),
-    knownWeek: zod
-      .string()
-      .describe(
-        "(Q1) Counts toward plan: spentWeekDiscretionary without its unresolved rows (the F2 evidence rule), refunds netted per account and never below zero, exactly as spentWeekDiscretionary is",
-      ),
-    unresolvedWeek: zod
-      .string()
-      .describe("(Q1) Unconfirmed: spentWeekDiscretionary − knownWeek (≥ 0)"),
-    provisional: zod
-      .boolean()
-      .describe(
-        "(Q1) unresolvedWeek > max($25, 5% of the cap; $25 with no cap)",
-      ),
-    remainingWeekKnown: zod
-      .string()
-      .nullable()
-      .describe(
-        '(Q1) weekCap + weekAdjustment − knownWeek (negative when over); null when the plan is not set — never \"0.00\"',
-      ),
-    paceAllowedToday: zod
-      .string()
-      .nullable()
-      .describe("weekCap × days elapsed (today included) ÷ 7"),
-    withinPlan: zod
-      .union([
-        zod.literal("over"),
-        zod.literal("tight"),
-        zod.literal("yes"),
-        zod.literal(null),
-      ])
-      .nullable(),
-    safeToSpendNow: zod.string().nullable(),
-    confidence: zod.enum(["firm", "estimated"]),
-    estimates: zod.array(
-      zod.object({
-        itemId: zod.string(),
-        label: zod.string(),
-        amount: zod
-          .string()
-          .describe("Signed like the plan (negative is money out)"),
-        date: zod.string(),
-      }),
-    ),
-    assumptions: zod.array(zod.string()),
-    degraded: zod.boolean(),
-    degradedReason: zod
-      .union([
-        zod.literal("refresh_failed"),
-        zod.literal("old"),
-        zod.literal("manual_old"),
-        zod.literal(null),
-      ])
-      .nullable(),
-  })
-  .describe(
-    "(PR-B1) computePosition's answer. Money is a two-decimal string. Payday is the first income plan on the forecast curve after today, within 45 days, of at least 25% of the largest active income plan; the window runs from today through payday, and on payday the bills count before the paycheck (that day reads its balance less every income plan dated payday). Without a payday the window runs through this week's Saturday. availableUntilPayday = max(0, lowest end-of-day balance in the window − cash buffer − reserves held), null — never a false zero — with no bank data or no curve. remainingWeek = weekCap + weekAdjustment − spentWeekDiscretionary (weekly-allowance spend plus spend not yet filed; weekAdjustment is the household's own carry-over for this week, never positive, 0 when none). safeToSpendNow = max(0, min(remainingWeek, availableUntilPayday)). (Q1) The week contract (names in avalanche-core glossary.ts): knownWeek (\"Counts toward plan\") = spentWeekDiscretionary without the F2 evidence rule's unresolved rows, netted the same way; unresolvedWeek (\"Unconfirmed\") = spentWeekDiscretionary − knownWeek; provisional = unresolvedWeek > max($25, 5% of the cap); remainingWeekKnown = weekCap + weekAdjustment − knownWeek, null with no cap. Each equals GET \/money\/period-breakdown's current week (known, unresolved.amount, provisional, remaining) to the cent. remainingWeek, withinPlan and safeToSpendNow stay cautious.",
-  );
-
-/**
- * evaluateAfford (avalanche-core) over one read of the household — the same read GET /money/position makes, plus the debt plan's debts and settings and this month's category plans. The purchase is one more outflow on the same curve: the curve is re-walked, the position re-computed (a purchase this week counts against this week's cap) and the debt-free range re-run with that month's extra cut when what is left until payday falls under it. A $0 purchase reproduces the baseline to the cent, and a purchase never shows a higher figure than the baseline. Stateless; nothing is written.
- * @summary Can we afford this? One purchase against the money position, before and after
- */
-export const evaluateAffordBodyAmountExclusiveMin = 0;
-export const evaluateAffordBodyAmountMax = 100000;
-
-export const evaluateAffordBodyDateRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-export const evaluateAffordBodyMemberMax = 200;
-
-export const EvaluateAffordBody = zod.object({
-  amount: zod
-    .number()
-    .gt(evaluateAffordBodyAmountExclusiveMin)
-    .max(evaluateAffordBodyAmountMax)
-    .describe("Dollars."),
-  date: zod
-    .string()
-    .regex(evaluateAffordBodyDateRegExp)
-    .optional()
-    .describe("Today when omitted; a past date is counted today."),
-  categoryId: zod.string().optional(),
-  member: zod
-    .string()
-    .max(evaluateAffordBodyMemberMax)
-    .optional()
-    .describe(
-      "The member making the purchase (the shared weekly cap is used).",
-    ),
-});
-
-export const EvaluateAffordResponse = zod.object({
-  amount: zod.string(),
-  dateISO: zod.string(),
-  baseline: zod.object({
-    safeToSpendNow: zod.string().nullable(),
-    remainingWeek: zod
-      .string()
-      .nullable()
-      .describe("The cautious total's remaining (includes unconfirmed)"),
-    remainingWeekKnown: zod
-      .string()
-      .nullable()
-      .describe(
-        "(Q5 fix) The plan against what counts toward it (= the position's remainingWeekKnown); null with no cap",
-      ),
-    availableUntilPayday: zod.string().nullable(),
-    lowest: zod
-      .string()
-      .describe("The curve's lowest end-of-day balance over its window."),
-    lowestDate: zod.string().nullable(),
-    debtFreeEarliest: zod.string().nullable().describe("YYYY-MM."),
-    debtFreeLatest: zod
-      .string()
-      .nullable()
-      .describe("YYYY-MM; null when open-ended."),
-    totalInterestLow: zod.string().nullable(),
-  }),
-  proposed: zod.object({
-    safeToSpendNow: zod.string().nullable(),
-    remainingWeek: zod
-      .string()
-      .nullable()
-      .describe("The cautious total's remaining (includes unconfirmed)"),
-    remainingWeekKnown: zod
-      .string()
-      .nullable()
-      .describe(
-        "(Q5 fix) The plan against what counts toward it (= the position's remainingWeekKnown); null with no cap",
-      ),
-    availableUntilPayday: zod.string().nullable(),
-    lowest: zod
-      .string()
-      .describe("The curve's lowest end-of-day balance over its window."),
-    lowestDate: zod.string().nullable(),
-    debtFreeEarliest: zod.string().nullable().describe("YYYY-MM."),
-    debtFreeLatest: zod
-      .string()
-      .nullable()
-      .describe("YYYY-MM; null when open-ended."),
-    totalInterestLow: zod.string().nullable(),
-  }),
-  delta: zod.object({
-    safeToSpendNow: zod.string().nullable(),
-    remainingWeek: zod.string().nullable(),
-    remainingWeekKnown: zod.string().nullable(),
-    availableUntilPayday: zod.string().nullable(),
-    lowest: zod.string(),
-    lowestDate: zod
-      .string()
-      .nullable()
-      .describe("The proposed lowest day when the purchase moved it."),
-    debtFreeEarliest: zod.number().nullable().describe("Months later."),
-    debtFreeLatest: zod.number().nullable().describe("Months later."),
-    totalInterestLow: zod.string().nullable(),
-  }),
-  category: zod.union([
-    zod.object({
-      categoryId: zod.string(),
-      remainingBefore: zod.string().nullable(),
-      remainingAfter: zod.string().nullable(),
-    }),
-    zod.null(),
-  ]),
-  debt: zod.object({
-    affected: zod.boolean(),
-    cut: zod.string(),
-    cutMonth: zod.string().nullable(),
-    debtFreeMonthShift: zod.number().nullable(),
-    interestDelta: zod.string().nullable(),
-  }),
-  verdict: zod.enum(["fits", "tight", "breaks_buffer", "breaks_zero"]),
-  assumptions: zod.array(zod.string()),
-});
-
-/**
- * @summary The household's allowance plans, the plan in effect now, the suggested weekly cap with its working, and amounts a plan may start from
- */
-export const ListAllowancePlansResponse = zod.object({
-  plans: zod.array(
-    zod.object({
-      id: zod.string(),
-      memberUserId: zod
-        .string()
-        .nullable()
-        .describe("Null for the household's shared pool"),
-      period: zod.enum(["weekly", "monthly"]),
-      amount: zod.string(),
-      effectiveFrom: zod.string(),
-      source: zod.enum(["owner", "derived"]),
-      derivation: zod
-        .unknown()
-        .describe(
-          "The suggestion's working when the owner accepted it; null for a typed amount",
-        ),
-      createdAt: zod.string(),
-    }),
-  ),
-  suggested: zod
-    .object({
-      weekly: zod
-        .string()
-        .describe("Discretionary per week, rounded down to whole $5"),
-      derivation: zod.object({
-        takeHomeMonthly: zod.string(),
-        committedMonthly: zod
-          .string()
-          .describe(
-            "Active bills and subscriptions, less the Weekly\/Monthly Spend funding items and debt-linked bills",
-          ),
-        debtMinimumsMonthly: zod.string(),
-        extraMonthly: zod.string().describe("The Avalanche extra payment"),
-        goalsMonthly: zod.string(),
-        discretionaryMonthly: zod.string(),
-      }),
-    })
-    .describe("A suggestion only — nothing writes it; the owner sets the cap."),
-  inEffect: zod
-    .object({
-      weekly: zod.union([
-        zod.object({
-          id: zod.string(),
-          memberUserId: zod
-            .string()
-            .nullable()
-            .describe("Null for the household's shared pool"),
-          period: zod.enum(["weekly", "monthly"]),
-          amount: zod.string(),
-          effectiveFrom: zod.string(),
-          source: zod.enum(["owner", "derived"]),
-          derivation: zod
-            .unknown()
-            .describe(
-              "The suggestion's working when the owner accepted it; null for a typed amount",
-            ),
-          createdAt: zod.string(),
-        }),
-        zod.null(),
-      ]),
-      monthly: zod.union([
-        zod.object({
-          id: zod.string(),
-          memberUserId: zod
-            .string()
-            .nullable()
-            .describe("Null for the household's shared pool"),
-          period: zod.enum(["weekly", "monthly"]),
-          amount: zod.string(),
-          effectiveFrom: zod.string(),
-          source: zod.enum(["owner", "derived"]),
-          derivation: zod
-            .unknown()
-            .describe(
-              "The suggestion's working when the owner accepted it; null for a typed amount",
-            ),
-          createdAt: zod.string(),
-        }),
-        zod.null(),
-      ]),
-    })
-    .describe(
-      "(S2) The household-pool plan row in effect for this week and for this month, by the money position's own rule: a $0 row is no plan (null), never a $0 cap. A week's per-week override is not a plan row (the money position and the period breakdown report it as `source: override`).",
-    ),
-  prefills: zod
-    .array(
-      zod.object({
-        period: zod.enum(["weekly", "monthly"]),
-        amount: zod.string().describe("Dollars, two decimals, more than 0"),
-        source: zod.enum(["hook_stored", "suggested", "settings"]),
-        label: zod.string(),
-      }),
-    )
-    .describe(
-      '(S2) Amounts a plan may start from — options only, nothing writes them: the everyday hook\'s stored amount (`hook_stored`, e.g. \"Weekly Spend reserve\"), the suggested weekly cap, and the allowance saved on the classic Allowances page. Only amounts above $0.',
-    ),
-});
-
-/**
- * (S2) The owner's confirmed "Use $X as the weekly plan from this week". A weekly plan starts on a household week start (Sunday, America/Chicago), a monthly one on the 1st, this period or later; the amount is more than $0, dollars and cents. A household-pool row already starting that day is updated (`created: false`); otherwise one is inserted. Rows of past periods are never touched. Written only through allowancePlanWriter.ts, which no job or agent may import. (F1) With `dryRun=1` nothing is written: the answer is an AllowancePlanDryRun.
- * @summary Set the household's weekly or monthly plan from this period on (household owner only)
- */
-export const CreateAllowancePlanQueryParams = zod.object({
-  dryRun: zod
-    .enum(["1", "true"])
-    .optional()
-    .describe(
-      '(F1) \"1\" (or \"true\") — show the plan\'s effect on the forecast; write nothing',
-    ),
-});
-
-export const createAllowancePlanBodyAmountRegExp = new RegExp(
-  "^\\d{1,8}(\\.\\d{1,2})?$",
-);
-export const createAllowancePlanBodyEffectiveFromRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-
-export const CreateAllowancePlanBody = zod.object({
-  period: zod.enum(["weekly", "monthly"]),
-  amount: zod
-    .string()
-    .regex(createAllowancePlanBodyAmountRegExp)
-    .describe("Dollars, at most two decimals, more than 0"),
-  effectiveFrom: zod
-    .string()
-    .regex(createAllowancePlanBodyEffectiveFromRegExp)
-    .describe("A Sunday (weekly) or the 1st (monthly), this period or later"),
-});
-
-export const CreateAllowancePlanResponse = zod.union([
-  zod
-    .object({
-      id: zod.string(),
-      memberUserId: zod
-        .string()
-        .nullable()
-        .describe("Null for the household's shared pool"),
-      period: zod.enum(["weekly", "monthly"]),
-      amount: zod.string(),
-      effectiveFrom: zod.string(),
-      source: zod.enum(["owner", "derived"]),
-      derivation: zod
-        .unknown()
-        .describe(
-          "The suggestion's working when the owner accepted it; null for a typed amount",
-        ),
-      createdAt: zod.string(),
-    })
-    .and(
-      zod.object({
-        created: zod
-          .boolean()
-          .describe(
-            "True when a new row was written; false when a row of this period or later was updated in place",
-          ),
-        inEffect: zod
-          .object({
-            weekly: zod.union([
-              zod.object({
-                id: zod.string(),
-                memberUserId: zod
-                  .string()
-                  .nullable()
-                  .describe("Null for the household's shared pool"),
-                period: zod.enum(["weekly", "monthly"]),
-                amount: zod.string(),
-                effectiveFrom: zod.string(),
-                source: zod.enum(["owner", "derived"]),
-                derivation: zod
-                  .unknown()
-                  .describe(
-                    "The suggestion's working when the owner accepted it; null for a typed amount",
-                  ),
-                createdAt: zod.string(),
-              }),
-              zod.null(),
-            ]),
-            monthly: zod.union([
-              zod.object({
-                id: zod.string(),
-                memberUserId: zod
-                  .string()
-                  .nullable()
-                  .describe("Null for the household's shared pool"),
-                period: zod.enum(["weekly", "monthly"]),
-                amount: zod.string(),
-                effectiveFrom: zod.string(),
-                source: zod.enum(["owner", "derived"]),
-                derivation: zod
-                  .unknown()
-                  .describe(
-                    "The suggestion's working when the owner accepted it; null for a typed amount",
-                  ),
-                createdAt: zod.string(),
-              }),
-              zod.null(),
-            ]),
-          })
-          .describe(
-            "(S2) The household-pool plan row in effect for this week and for this month, by the money position's own rule: a $0 row is no plan (null), never a $0 cap. A week's per-week override is not a plan row (the money position and the period breakdown report it as `source: override`).",
-          ),
-      }),
-    ),
-  zod
-    .object({
-      dryRun: zod.literal(true),
-      allowed: zod.boolean(),
-      reason: zod.string().nullable(),
-      plan: zod.object({
-        period: zod.enum(["weekly", "monthly"]),
-        amount: zod.string(),
-        effectiveFrom: zod.string(),
-      }),
-      occurrences: zod.array(
-        zod.object({
-          planKey: zod.string(),
-          hook: zod.enum(["weekly", "monthly"]),
-          occurrenceDate: zod.string(),
-          label: zod.string(),
-          before: zod.union([
-            zod.object({
-              amount: zod
-                .string()
-                .describe(
-                  "Before payment evidence and answers (hookReserves[].amount)",
-                ),
-              onCurve: zod
-                .string()
-                .describe("What lands on the curve (amount − paid)"),
-              basis: zod.enum(["plan", "stored_amount"]),
-              incurred: zod.string(),
-              paid: zod.string(),
-              carried: zod.string(),
-              allowanceLeft: zod.string(),
-            }),
-            zod.null(),
-          ]),
-          after: zod.object({
-            amount: zod
-              .string()
-              .describe(
-                "Before payment evidence and answers (hookReserves[].amount)",
-              ),
-            onCurve: zod
-              .string()
-              .describe("What lands on the curve (amount − paid)"),
-            basis: zod.enum(["plan", "stored_amount"]),
-            incurred: zod.string(),
-            paid: zod.string(),
-            carried: zod.string(),
-            allowanceLeft: zod.string(),
-          }),
-          cards: zod.array(
-            zod.object({
-              accountId: zod.string(),
-              name: zod.string().nullable(),
-              mask: zod.string().nullable(),
-              mode: zod
-                .union([
-                  zod.literal("in_full"),
-                  zod.literal("debt_plan"),
-                  zod.literal(null),
-                ])
-                .nullable(),
-              amount: zod
-                .string()
-                .describe(
-                  "Its own period's purchases − refunds, before payments",
-                ),
-            }),
-          ),
-        }),
-      ),
-      lowPoint: zod.object({
-        before: zod.object({
-          amount: zod.string().nullable(),
-          date: zod.string().nullable(),
-        }),
-        after: zod.object({
-          amount: zod.string().nullable(),
-          date: zod.string().nullable(),
-        }),
-      }),
-    })
-    .describe(
-      "(F1) `POST \/allowance-plans?dryRun=1`: nothing written. Each hook occurrence the plan governs (its cadence, its period on) — and any other whose figures move — before → after with its split, and the forecast's low point (90 days) before → after. `allowed`\/`reason`: the plan gate's answer (a refused plan still shows its effect).",
-    ),
-]);
-
-/**
- * (S2) Never rewrites history. A row that started before the current period (this week's Sunday, or this month's 1st) is left as it is — past weeks keep the cap they were judged against — and the edit is written as the plan from the current period (or `effectiveFrom`) on: that day's row is updated or a new one inserted (`created: true`). A row starting in the current period or later is edited in place. A new `effectiveFrom` must be a period start (Sunday / the 1st), this period or later.
- * @summary Set a plan's amount (household owner only; writes source "owner"); a plan a past week used is kept and a new one starts now
- */
-export const UpdateAllowancePlanParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const updateAllowancePlanBodyAmountRegExp = new RegExp(
-  "^\\d{1,8}(\\.\\d{1,2})?$",
-);
-export const updateAllowancePlanBodyEffectiveFromRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-
-export const UpdateAllowancePlanBody = zod.object({
-  amount: zod
-    .string()
-    .regex(updateAllowancePlanBodyAmountRegExp)
-    .describe("Dollars, at most two decimals"),
-  effectiveFrom: zod
-    .string()
-    .regex(updateAllowancePlanBodyEffectiveFromRegExp)
-    .optional(),
-});
-
-export const UpdateAllowancePlanResponse = zod
-  .object({
-    id: zod.string(),
-    memberUserId: zod
-      .string()
-      .nullable()
-      .describe("Null for the household's shared pool"),
-    period: zod.enum(["weekly", "monthly"]),
-    amount: zod.string(),
-    effectiveFrom: zod.string(),
-    source: zod.enum(["owner", "derived"]),
-    derivation: zod
-      .unknown()
-      .describe(
-        "The suggestion's working when the owner accepted it; null for a typed amount",
-      ),
-    createdAt: zod.string(),
-  })
-  .and(
-    zod.object({
-      created: zod
-        .boolean()
-        .describe(
-          "True when a new row was written; false when a row of this period or later was updated in place",
-        ),
-      inEffect: zod
-        .object({
-          weekly: zod.union([
-            zod.object({
-              id: zod.string(),
-              memberUserId: zod
-                .string()
-                .nullable()
-                .describe("Null for the household's shared pool"),
-              period: zod.enum(["weekly", "monthly"]),
-              amount: zod.string(),
-              effectiveFrom: zod.string(),
-              source: zod.enum(["owner", "derived"]),
-              derivation: zod
-                .unknown()
-                .describe(
-                  "The suggestion's working when the owner accepted it; null for a typed amount",
-                ),
-              createdAt: zod.string(),
-            }),
-            zod.null(),
-          ]),
-          monthly: zod.union([
-            zod.object({
-              id: zod.string(),
-              memberUserId: zod
-                .string()
-                .nullable()
-                .describe("Null for the household's shared pool"),
-              period: zod.enum(["weekly", "monthly"]),
-              amount: zod.string(),
-              effectiveFrom: zod.string(),
-              source: zod.enum(["owner", "derived"]),
-              derivation: zod
-                .unknown()
-                .describe(
-                  "The suggestion's working when the owner accepted it; null for a typed amount",
-                ),
-              createdAt: zod.string(),
-            }),
-            zod.null(),
-          ]),
-        })
-        .describe(
-          "(S2) The household-pool plan row in effect for this week and for this month, by the money position's own rule: a $0 row is no plan (null), never a $0 cap. A week's per-week override is not a plan row (the money position and the period breakdown report it as `source: override`).",
-        ),
-    }),
-  );
-
-/**
- * computeWaysBack (avalanche-core) over the money position (the same read GET /money/position makes) and the rows of this week and the 8 before it, classified by classifyMovement and read through allowanceRowOf (S6: a refund nets its category, as every allowance figure nets it). Code only; every amount is WHOLE CENTS (integers). Read-only: nothing is written.
- * @summary A way back when the week is over — how far over, what is left per day, what to trim, next week carried
- */
-export const getWaysBackResponseOverByMin = 0;
-
-export const getWaysBackResponseDaysLeftMax = 7;
-
-export const getWaysBackResponseTrimsItemHistoryPeriodsMin = 0;
-
-export const GetWaysBackResponse = zod
-  .object({
-    weekStart: zod.string(),
-    weekEnd: zod.string(),
-    overBy: zod
-      .number()
-      .min(getWaysBackResponseOverByMin)
-      .describe(
-        "How far past the cap this week is, whole cents; 0 when not over",
-      ),
-    daysLeft: zod
-      .number()
-      .min(1)
-      .max(getWaysBackResponseDaysLeftMax)
-      .describe("Days left in the week, today included"),
-    hold: zod.object({
-      perDay: zod.number().nullable(),
-      leavesUntilPayday: zod.number().nullable(),
-    }),
-    trims: zod.array(
-      zod.object({
-        categoryId: zod.string(),
-        name: zod.string(),
-        spentWeek: zod
-          .number()
-          .describe(
-            "This week's spend in the category, whole cents: (S6) purchases less refunds, as the week's spent figure and the period breakdown's category amount net them. Always > 0 (a fully refunded category is not a trim).",
-          ),
-        usualWeek: zod
-          .number()
-          .nullable()
-          .describe(
-            "Median weekly spend in the category over the 8 weeks before this one (a week with none counts as 0; weeks before tracking began are left out), whole cents, refunds netted the same way; null when no week counts. (F3) Each week read only to today's weekday (Sunday through usualThrough's weekday): the usual by today. (Q1) Null when fewer than 2 of the weeks hold rows of the category (historyPeriods); (Final #10) also when fewer than half of them do (4 of 8).",
-          ),
-        usualFullWeek: zod
-          .number()
-          .nullable()
-          .describe(
-            "(F3) The same median over the whole 8 weeks, whole cents; null when no week counts. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the weeks)",
-          ),
-        historyPeriods: zod
-          .number()
-          .min(getWaysBackResponseTrimsItemHistoryPeriodsMin)
-          .describe(
-            '(Q1) How many of the 8 weeks hold rows of the category. Below 2, or (Final #10) below half of the weeks, usualWeek and usualFullWeek are null (\"Not enough history\").',
-          ),
-      }),
-    ),
-    usualBasis: zod
-      .enum(["same_days"])
-      .describe(
-        "(F3) Each trim's usualWeek reads the prior weeks to the same weekday",
-      ),
-    usualThrough: zod
-      .string()
-      .describe(
-        "(F3) Today (YYYY-MM-DD): each prior week is cut at its weekday",
-      ),
-    carryOver: zod.object({
-      nextWeekStart: zod.string(),
-      nextWeekCap: zod.number().nullable(),
-      applied: zod
-        .boolean()
-        .describe("The household already chose a carry-over for next week"),
-      adjustment: zod.union([
-        zod.object({
-          weekStart: zod.string().describe("The Sunday of the week it lowers"),
-          amountCents: zod.number().describe("Whole cents, negative"),
-          reason: zod.string().nullable(),
-        }),
-        zod.null(),
-      ]),
-    }),
-  })
-  .describe(
-    "(V5) A way back when the week is over. Every amount is WHOLE CENTS. overBy = max(0, −remainingWeek). hold.perDay = floor(max(0, remainingWeek) ÷ daysLeft), null with no cap; hold.leavesUntilPayday = availableUntilPayday (null with no bank data). trims = the three categories that spent most this week among the rows counting against the cap. carryOver.nextWeekCap = max(0, next week's cap + the applied adjustment, or − overBy when none is applied); null with no cap.",
-  );
-
-/**
- * week = the weekly allowance (the cap's pool: weekly-flagged + unfiled spending — exactly GET /money/position's spentWeekDiscretionary, and for the current week built from the very rows the position counted). month = the monthly allowance (monthly-flagged spending over the calendar month — exactly what the Monthly Spend hook counts). Refunds net per account and never below zero; `refundFloorAdjustment` is what that floor added, so Σ categories.amount + needsClassification.amount + refundFloorAdjustment = actual, to the cent. (F2) The plan comparison (remaining, over, withinPlan) reads `known` — confirmed purchases only; the unfiled rows with contrary evidence are `unresolved` (known + unresolved.amount = actual) and `provisional` says when they could change the answer. `actual` stays the money position's cautious figure. With no plan in effect (or a $0 one) the plan is "not_set" and remaining, over and withinPlan are null — never $0. Household America/Chicago dates. Read-only.
- * @summary Why over? One week's or month's allowance — plan, spent, left or over, and the rows behind it by category
- */
-export const getPeriodBreakdownQueryStartRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-export const getPeriodBreakdownQueryAccountMax = 64;
-
-export const getPeriodBreakdownQueryRowsPerGroupDefault = 10;
-export const getPeriodBreakdownQueryRowsPerGroupMax = 50;
-
-export const GetPeriodBreakdownQueryParams = zod.object({
-  period: zod.enum(["week", "month"]),
-  start: zod.coerce
-    .string()
-    .regex(getPeriodBreakdownQueryStartRegExp)
-    .describe(
-      "The period's first day (YYYY-MM-DD) — a Sunday for a week, the 1st for a month. Not a future period.",
-    ),
-  account: zod.coerce
-    .string()
-    .max(getPeriodBreakdownQueryAccountMax)
-    .optional()
-    .describe(
-      "`plaid_accounts.id` — that account's contribution only (exact: the figures net per account). The plan stays the household's (`planScope`).",
-    ),
-  rowsPerGroup: zod.coerce
-    .number()
-    .min(1)
-    .max(getPeriodBreakdownQueryRowsPerGroupMax)
-    .default(getPeriodBreakdownQueryRowsPerGroupDefault)
-    .describe(
-      "Rows listed per group, largest first (each group's amount and count still cover every row).",
-    ),
-});
-
-export const getPeriodBreakdownResponseCategoriesItemHistoryPeriodsMin = 0;
-
-export const GetPeriodBreakdownResponse = zod
-  .object({
-    period: zod.enum(["week", "month"]),
-    basis: zod.enum(["weekly_allowance", "monthly_allowance"]),
-    start: zod.string().describe("First day (YYYY-MM-DD)"),
-    end: zod.string().describe("Last day (YYYY-MM-DD), inclusive"),
-    isCurrent: zod.boolean().describe("The household's current week \/ month"),
-    timezone: zod.enum(["America/Chicago"]),
-    scope: zod
-      .object({
-        kind: zod.enum(["household", "account"]),
-        id: zod
-          .string()
-          .nullable()
-          .describe("plaid_accounts.id; null for the household"),
-        institution: zod.string().nullable(),
-        name: zod.string().nullable(),
-        mask: zod.string().nullable(),
-      })
-      .describe(
-        "Household, or one account (its identity). The plan is the household's either way.",
-      ),
-    planScope: zod
-      .enum(["household"])
-      .describe("The plan is always the household's"),
-    plan: zod.object({
-      status: zod
-        .enum(["set", "not_set"])
-        .describe("not_set: no plan in effect, or a $0 one — never a $0 cap"),
-      amount: zod.string().nullable().describe("The cap; null when not set"),
-      source: zod
-        .enum(["override", "plan", "none"])
-        .describe(
-          "The week's own override, an allowance_plans row, or nothing",
-        ),
-      planId: zod
-        .string()
-        .nullable()
-        .describe("The allowance_plans row in effect when source is plan"),
-      effectiveFrom: zod
-        .string()
-        .nullable()
-        .describe("That row's start when source is plan"),
-    }),
-    carryOver: zod
-      .string()
-      .nullable()
-      .describe(
-        "(week) The household's carry-over for the week, signed (never positive); null when none (and always for a month)",
-      ),
-    actual: zod
-      .string()
-      .describe(
-        'What counts against the plan (see the schema description); \"0.00\" for a quiet period',
-      ),
-    known: zod
-      .string()
-      .describe(
-        "(F2) Confirmed purchases only: actual without the unresolved rows, netted per account and never below zero exactly as actual is. For a month it equals actual (a monthly flag is the household's own confirmation).",
-      ),
-    remaining: zod
-      .string()
-      .nullable()
-      .describe(
-        "(F2) plan + carryOver − known; negative when over; null when the plan is not set",
-      ),
-    over: zod
-      .string()
-      .nullable()
-      .describe("max(0, −remaining); null when the plan is not set"),
-    withinPlan: zod
-      .boolean()
-      .nullable()
-      .describe("remaining ≥ 0; null when the plan is not set"),
-    provisional: zod
-      .boolean()
-      .describe(
-        "(F2) unresolved.amount > max($25, 5% of the plan; $25 with no plan): the comparison may change",
-      ),
-    categories: zod
-      .array(
-        zod.object({
-          categoryId: zod
-            .string()
-            .nullable()
-            .describe(
-              "Null for rows with no category (or one that is no longer the household's)",
-            ),
-          name: zod.string().nullable(),
-          amount: zod
-            .string()
-            .describe(
-              "Signed: purchases less refunds filed here (can be negative)",
-            ),
-          shareBp: zod
-            .number()
-            .nullable()
-            .describe(
-              "amount ÷ actual in basis points (rounded); null when actual is 0",
-            ),
-          count: zod.number().describe("Rows (split parts count one each)"),
-          usual: zod
-            .string()
-            .nullable()
-            .describe(
-              'Median of the category\'s amount over the prior 8 weeks (3 months); a period with none counts as 0, periods before tracking began are left out; null when none is left. (F3) For the current period each prior period is read only to the same point (usualBasis same_days, through usualThrough): the usual by today, not a whole period. (Q1) Null when fewer than 2 of those prior periods hold rows of the category (historyPeriods < 2): \"Not enough history\", never \"0.00\". (Final #10) Also null when fewer than half of them do (4 of 8 weeks, 2 of 3 months). With enough history a real \"0.00\" stays.',
-            ),
-          usualFullPeriod: zod
-            .string()
-            .nullable()
-            .describe(
-              '(F3) The same median over the whole prior periods (\"a full month usually\"); equals usual for a past period. (Q1) Null with historyPeriods < 2 (Final #10: or below half of the prior periods)',
-            ),
-          aboveUsual: zod
-            .string()
-            .nullable()
-            .describe(
-              "max(0, amount − usual); null when usual is null (including too little history). (F3) Against the to-date usual for the current period",
-            ),
-          historyPeriods: zod
-            .number()
-            .min(getPeriodBreakdownResponseCategoriesItemHistoryPeriodsMin)
-            .describe(
-              '(Q1) How many of the prior periods usual reads (8 weeks, 3 months, after tracking began) hold rows of this category. Below 2, or (Final #10) below half of those periods, usual, usualFullPeriod and aboveUsual are null: the screen says \"Not enough history\".',
-            ),
-          rows: zod
-            .array(
-              zod.object({
-                id: zod
-                  .string()
-                  .describe(
-                    "The transaction id (a split part keeps its parent's)",
-                  ),
-                date: zod.string(),
-                displayName: zod
-                  .string()
-                  .describe("The household's merchant alias"),
-                amount: zod
-                  .string()
-                  .describe(
-                    "What the row adds to its group: + a purchase, − a refund",
-                  ),
-                account: zod
-                  .object({
-                    id: zod.string().nullable().describe("plaid_accounts.id"),
-                    institution: zod.string().nullable(),
-                    name: zod.string().nullable(),
-                    mask: zod.string().nullable(),
-                  })
-                  .describe(
-                    "The account the row is on (a split part keeps its parent's); all null for a row with no linked account",
-                  ),
-                pending: zod.boolean(),
-                category: zod.union([
-                  zod.object({
-                    id: zod.string(),
-                    name: zod.string(),
-                  }),
-                  zod.null(),
-                ]),
-                reason: zod
-                  .object({
-                    coverage: zod.enum([
-                      "transfer",
-                      "debt_payment",
-                      "card_payment",
-                      "bill_matched",
-                      "unplanned",
-                      "allowance_monthly",
-                      "allowance_weekly",
-                      "reimbursable",
-                      "needs_classification",
-                      "income",
-                      "excluded",
-                      "refund",
-                    ]),
-                    nets: zod
-                      .string()
-                      .nullable()
-                      .describe(
-                        "For a refund, the coverage it takes money off; null otherwise",
-                      ),
-                    rule: zod.enum([
-                      "transfer",
-                      "bank_noise",
-                      "debt_payment",
-                      "card_payment",
-                      "excluded_category",
-                      "income_category",
-                      "income",
-                      "inflow_other",
-                      "bill_match_confirmed",
-                      "bill_match_tier2",
-                      "reimbursable",
-                      "unplanned_flag",
-                      "monthly_flag",
-                      "weekly_flag",
-                      "unfiled",
-                    ]),
-                  })
-                  .describe(
-                    "Why the row counts where it does — classifyMovement's own answer",
-                  ),
-                splitPart: zod.union([
-                  zod.object({
-                    index: zod.number().describe("0-based"),
-                    count: zod.number(),
-                    parentAmount: zod
-                      .string()
-                      .describe(
-                        "What the whole row adds; the parts add up to it",
-                      ),
-                  }),
-                  zod.null(),
-                ]),
-                evidence: zod
-                  .union([
-                    zod
-                      .object({
-                        class: zod.enum([
-                          "known_purchase",
-                          "confirmed_payment",
-                          "unresolved",
-                        ]),
-                        reason: zod.enum([
-                          "household_flag",
-                          "purchase_category",
-                          "atm_withdrawal",
-                          "person_to_person",
-                          "no_contrary_evidence",
-                          "transfer",
-                          "bank_noise",
-                          "debt_payment",
-                          "card_payment",
-                          "excluded_category",
-                          "bill_match",
-                          "bill_suggestion",
-                          "loan_payment",
-                          "transfer_evidence",
-                          "income_evidence",
-                          "debit_in_income_category",
-                          "credit_in_expense_category",
-                        ]),
-                        items: zod.array(
-                          zod.object({
-                            field: zod.enum([
-                              "pfc_primary",
-                              "pfc_detailed",
-                              "bill_suggestion",
-                              "category",
-                              "household",
-                            ]),
-                            value: zod.string(),
-                          }),
-                        ),
-                        suggestion: zod.union([
-                          zod.object({
-                            kind: zod.enum([
-                              "loan_payment",
-                              "transfer",
-                              "income",
-                              "bill",
-                            ]),
-                            detail: zod
-                              .string()
-                              .nullable()
-                              .describe(
-                                "A transfer's kind: savings, investment, account, other, in; null otherwise",
-                              ),
-                            target: zod.union([
-                              zod
-                                .object({
-                                  kind: zod.enum(["bill"]),
-                                  id: zod
-                                    .string()
-                                    .describe("The recurring item id"),
-                                  label: zod.string(),
-                                  planKey: zod
-                                    .string()
-                                    .describe("<itemId>|<occurrenceDate>"),
-                                  occurrenceDate: zod.string(),
-                                  planned: zod
-                                    .string()
-                                    .nullable()
-                                    .describe(
-                                      "(Task 6) The occurrence's planned amount, signed (negative: money out); null when not known",
-                                    ),
-                                  skipped: zod
-                                    .boolean()
-                                    .describe(
-                                      "(Task 6) The household skipped this occurrence",
-                                    ),
-                                })
-                                .describe(
-                                  "The bill the forecast suggests (a recurring item's occurrence). (Task 6) It may be an occurrence the household SKIPPED (`skipped`): the matcher pairs it as a suggestion only, the row keeps its own reason, and a Match un-skips and matches in one write.",
-                                ),
-                              zod.null(),
-                            ]),
-                          }),
-                          zod.null(),
-                        ]),
-                      })
-                      .describe(
-                        "(F2) The evidence rule (classifyEvidence): every outflow is a known_purchase, a confirmed_payment or unresolved; a credit is unresolved only when filed under an expense category (otherwise the rule says nothing: null). `items` are the fields read and their values (Plaid categories as Plaid spells them, a bill's label, a category's name, a household flag). `suggestion` (unresolved only) is what the row probably is.",
-                      ),
-                    zod.null(),
-                  ])
-                  .describe(
-                    "(F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit)",
-                  ),
-              }),
-            )
-            .describe("Largest first, at most rowsPerGroup"),
-          truncated: zod.boolean().describe("More rows than listed"),
-        }),
-      )
-      .describe(
-        "The rows filed to this plan (weekly \/ monthly flag), by category, largest first",
-      ),
-    needsClassification: zod
-      .object({
-        amount: zod.string(),
-        count: zod.number(),
-        rows: zod.array(
-          zod.object({
-            id: zod
-              .string()
-              .describe("The transaction id (a split part keeps its parent's)"),
-            date: zod.string(),
-            displayName: zod
-              .string()
-              .describe("The household's merchant alias"),
-            amount: zod
-              .string()
-              .describe(
-                "What the row adds to its group: + a purchase, − a refund",
-              ),
-            account: zod
-              .object({
-                id: zod.string().nullable().describe("plaid_accounts.id"),
-                institution: zod.string().nullable(),
-                name: zod.string().nullable(),
-                mask: zod.string().nullable(),
-              })
-              .describe(
-                "The account the row is on (a split part keeps its parent's); all null for a row with no linked account",
-              ),
-            pending: zod.boolean(),
-            category: zod.union([
-              zod.object({
-                id: zod.string(),
-                name: zod.string(),
-              }),
-              zod.null(),
-            ]),
-            reason: zod
-              .object({
-                coverage: zod.enum([
-                  "transfer",
-                  "debt_payment",
-                  "card_payment",
-                  "bill_matched",
-                  "unplanned",
-                  "allowance_monthly",
-                  "allowance_weekly",
-                  "reimbursable",
-                  "needs_classification",
-                  "income",
-                  "excluded",
-                  "refund",
-                ]),
-                nets: zod
-                  .string()
-                  .nullable()
-                  .describe(
-                    "For a refund, the coverage it takes money off; null otherwise",
-                  ),
-                rule: zod.enum([
-                  "transfer",
-                  "bank_noise",
-                  "debt_payment",
-                  "card_payment",
-                  "excluded_category",
-                  "income_category",
-                  "income",
-                  "inflow_other",
-                  "bill_match_confirmed",
-                  "bill_match_tier2",
-                  "reimbursable",
-                  "unplanned_flag",
-                  "monthly_flag",
-                  "weekly_flag",
-                  "unfiled",
-                ]),
-              })
-              .describe(
-                "Why the row counts where it does — classifyMovement's own answer",
-              ),
-            splitPart: zod.union([
-              zod.object({
-                index: zod.number().describe("0-based"),
-                count: zod.number(),
-                parentAmount: zod
-                  .string()
-                  .describe("What the whole row adds; the parts add up to it"),
-              }),
-              zod.null(),
-            ]),
-            evidence: zod
-              .union([
-                zod
-                  .object({
-                    class: zod.enum([
-                      "known_purchase",
-                      "confirmed_payment",
-                      "unresolved",
-                    ]),
-                    reason: zod.enum([
-                      "household_flag",
-                      "purchase_category",
-                      "atm_withdrawal",
-                      "person_to_person",
-                      "no_contrary_evidence",
-                      "transfer",
-                      "bank_noise",
-                      "debt_payment",
-                      "card_payment",
-                      "excluded_category",
-                      "bill_match",
-                      "bill_suggestion",
-                      "loan_payment",
-                      "transfer_evidence",
-                      "income_evidence",
-                      "debit_in_income_category",
-                      "credit_in_expense_category",
-                    ]),
-                    items: zod.array(
-                      zod.object({
-                        field: zod.enum([
-                          "pfc_primary",
-                          "pfc_detailed",
-                          "bill_suggestion",
-                          "category",
-                          "household",
-                        ]),
-                        value: zod.string(),
-                      }),
-                    ),
-                    suggestion: zod.union([
-                      zod.object({
-                        kind: zod.enum([
-                          "loan_payment",
-                          "transfer",
-                          "income",
-                          "bill",
-                        ]),
-                        detail: zod
-                          .string()
-                          .nullable()
-                          .describe(
-                            "A transfer's kind: savings, investment, account, other, in; null otherwise",
-                          ),
-                        target: zod.union([
-                          zod
-                            .object({
-                              kind: zod.enum(["bill"]),
-                              id: zod
-                                .string()
-                                .describe("The recurring item id"),
-                              label: zod.string(),
-                              planKey: zod
-                                .string()
-                                .describe("<itemId>|<occurrenceDate>"),
-                              occurrenceDate: zod.string(),
-                              planned: zod
-                                .string()
-                                .nullable()
-                                .describe(
-                                  "(Task 6) The occurrence's planned amount, signed (negative: money out); null when not known",
-                                ),
-                              skipped: zod
-                                .boolean()
-                                .describe(
-                                  "(Task 6) The household skipped this occurrence",
-                                ),
-                            })
-                            .describe(
-                              "The bill the forecast suggests (a recurring item's occurrence). (Task 6) It may be an occurrence the household SKIPPED (`skipped`): the matcher pairs it as a suggestion only, the row keeps its own reason, and a Match un-skips and matches in one write.",
-                            ),
-                          zod.null(),
-                        ]),
-                      }),
-                      zod.null(),
-                    ]),
-                  })
-                  .describe(
-                    "(F2) The evidence rule (classifyEvidence): every outflow is a known_purchase, a confirmed_payment or unresolved; a credit is unresolved only when filed under an expense category (otherwise the rule says nothing: null). `items` are the fields read and their values (Plaid categories as Plaid spells them, a bill's label, a category's name, a household flag). `suggestion` (unresolved only) is what the row probably is.",
-                  ),
-                zod.null(),
-              ])
-              .describe(
-                "(F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit)",
-              ),
-          }),
-        ),
-        truncated: zod.boolean(),
-        countsAgainstPlan: zod.boolean(),
-      })
-      .describe(
-        "Spending not filed to any allowance yet. It counts against the WEEKLY cap until it is filed (countsAgainstPlan true for a week); it never counts against the monthly plan, so for a month the group is empty.",
-      ),
-    unresolved: zod
-      .object({
-        amount: zod.string(),
-        nettedByRefunds: zod
-          .string()
-          .describe(
-            "What a refund on the same account already took off these rows (usually 0.00)",
-          ),
-        count: zod.number(),
-        rows: zod
-          .array(
-            zod.object({
-              id: zod
-                .string()
-                .describe(
-                  "The transaction id (a split part keeps its parent's)",
-                ),
-              date: zod.string(),
-              displayName: zod
-                .string()
-                .describe("The household's merchant alias"),
-              amount: zod
-                .string()
-                .describe(
-                  "What the row adds to its group: + a purchase, − a refund",
-                ),
-              account: zod
-                .object({
-                  id: zod.string().nullable().describe("plaid_accounts.id"),
-                  institution: zod.string().nullable(),
-                  name: zod.string().nullable(),
-                  mask: zod.string().nullable(),
-                })
-                .describe(
-                  "The account the row is on (a split part keeps its parent's); all null for a row with no linked account",
-                ),
-              pending: zod.boolean(),
-              category: zod.union([
-                zod.object({
-                  id: zod.string(),
-                  name: zod.string(),
-                }),
-                zod.null(),
-              ]),
-              reason: zod
-                .object({
-                  coverage: zod.enum([
-                    "transfer",
-                    "debt_payment",
-                    "card_payment",
-                    "bill_matched",
-                    "unplanned",
-                    "allowance_monthly",
-                    "allowance_weekly",
-                    "reimbursable",
-                    "needs_classification",
-                    "income",
-                    "excluded",
-                    "refund",
-                  ]),
-                  nets: zod
-                    .string()
-                    .nullable()
-                    .describe(
-                      "For a refund, the coverage it takes money off; null otherwise",
-                    ),
-                  rule: zod.enum([
-                    "transfer",
-                    "bank_noise",
-                    "debt_payment",
-                    "card_payment",
-                    "excluded_category",
-                    "income_category",
-                    "income",
-                    "inflow_other",
-                    "bill_match_confirmed",
-                    "bill_match_tier2",
-                    "reimbursable",
-                    "unplanned_flag",
-                    "monthly_flag",
-                    "weekly_flag",
-                    "unfiled",
-                  ]),
-                })
-                .describe(
-                  "Why the row counts where it does — classifyMovement's own answer",
-                ),
-              splitPart: zod.union([
-                zod.object({
-                  index: zod.number().describe("0-based"),
-                  count: zod.number(),
-                  parentAmount: zod
-                    .string()
-                    .describe(
-                      "What the whole row adds; the parts add up to it",
-                    ),
-                }),
-                zod.null(),
-              ]),
-              evidence: zod
-                .union([
-                  zod
-                    .object({
-                      class: zod.enum([
-                        "known_purchase",
-                        "confirmed_payment",
-                        "unresolved",
-                      ]),
-                      reason: zod.enum([
-                        "household_flag",
-                        "purchase_category",
-                        "atm_withdrawal",
-                        "person_to_person",
-                        "no_contrary_evidence",
-                        "transfer",
-                        "bank_noise",
-                        "debt_payment",
-                        "card_payment",
-                        "excluded_category",
-                        "bill_match",
-                        "bill_suggestion",
-                        "loan_payment",
-                        "transfer_evidence",
-                        "income_evidence",
-                        "debit_in_income_category",
-                        "credit_in_expense_category",
-                      ]),
-                      items: zod.array(
-                        zod.object({
-                          field: zod.enum([
-                            "pfc_primary",
-                            "pfc_detailed",
-                            "bill_suggestion",
-                            "category",
-                            "household",
-                          ]),
-                          value: zod.string(),
-                        }),
-                      ),
-                      suggestion: zod.union([
-                        zod.object({
-                          kind: zod.enum([
-                            "loan_payment",
-                            "transfer",
-                            "income",
-                            "bill",
-                          ]),
-                          detail: zod
-                            .string()
-                            .nullable()
-                            .describe(
-                              "A transfer's kind: savings, investment, account, other, in; null otherwise",
-                            ),
-                          target: zod.union([
-                            zod
-                              .object({
-                                kind: zod.enum(["bill"]),
-                                id: zod
-                                  .string()
-                                  .describe("The recurring item id"),
-                                label: zod.string(),
-                                planKey: zod
-                                  .string()
-                                  .describe("<itemId>|<occurrenceDate>"),
-                                occurrenceDate: zod.string(),
-                                planned: zod
-                                  .string()
-                                  .nullable()
-                                  .describe(
-                                    "(Task 6) The occurrence's planned amount, signed (negative: money out); null when not known",
-                                  ),
-                                skipped: zod
-                                  .boolean()
-                                  .describe(
-                                    "(Task 6) The household skipped this occurrence",
-                                  ),
-                              })
-                              .describe(
-                                "The bill the forecast suggests (a recurring item's occurrence). (Task 6) It may be an occurrence the household SKIPPED (`skipped`): the matcher pairs it as a suggestion only, the row keeps its own reason, and a Match un-skips and matches in one write.",
-                              ),
-                            zod.null(),
-                          ]),
-                        }),
-                        zod.null(),
-                      ]),
-                    })
-                    .describe(
-                      "(F2) The evidence rule (classifyEvidence): every outflow is a known_purchase, a confirmed_payment or unresolved; a credit is unresolved only when filed under an expense category (otherwise the rule says nothing: null). `items` are the fields read and their values (Plaid categories as Plaid spells them, a bill's label, a category's name, a household flag). `suggestion` (unresolved only) is what the row probably is.",
-                    ),
-                  zod.null(),
-                ])
-                .describe(
-                  "(F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit)",
-                ),
-            }),
-          )
-          .describe(
-            "Largest first, at most rowsPerGroup; each row's `evidence` says why",
-          ),
-        truncated: zod.boolean(),
-      })
-      .describe(
-        '(F2) Rows of the plan\'s pool (unfiled) with contrary evidence and no household confirmation: Plaid says loan payment, transfer or income, or the forecast suggests a bill (see RowEvidence). They still count in actual (and in the money position and safe-to-spend); the plan comparison leaves them out. amount = actual − known: what they add (\"may add up to\"). Σ rows = amount + nettedByRefunds.',
-      ),
-    excludedPayments: zod
-      .object({
-        amount: zod.string(),
-        count: zod.number(),
-        rows: zod.array(
-          zod.object({
-            id: zod
-              .string()
-              .describe("The transaction id (a split part keeps its parent's)"),
-            date: zod.string(),
-            displayName: zod
-              .string()
-              .describe("The household's merchant alias"),
-            amount: zod
-              .string()
-              .describe(
-                "What the row adds to its group: + a purchase, − a refund",
-              ),
-            account: zod
-              .object({
-                id: zod.string().nullable().describe("plaid_accounts.id"),
-                institution: zod.string().nullable(),
-                name: zod.string().nullable(),
-                mask: zod.string().nullable(),
-              })
-              .describe(
-                "The account the row is on (a split part keeps its parent's); all null for a row with no linked account",
-              ),
-            pending: zod.boolean(),
-            category: zod.union([
-              zod.object({
-                id: zod.string(),
-                name: zod.string(),
-              }),
-              zod.null(),
-            ]),
-            reason: zod
-              .object({
-                coverage: zod.enum([
-                  "transfer",
-                  "debt_payment",
-                  "card_payment",
-                  "bill_matched",
-                  "unplanned",
-                  "allowance_monthly",
-                  "allowance_weekly",
-                  "reimbursable",
-                  "needs_classification",
-                  "income",
-                  "excluded",
-                  "refund",
-                ]),
-                nets: zod
-                  .string()
-                  .nullable()
-                  .describe(
-                    "For a refund, the coverage it takes money off; null otherwise",
-                  ),
-                rule: zod.enum([
-                  "transfer",
-                  "bank_noise",
-                  "debt_payment",
-                  "card_payment",
-                  "excluded_category",
-                  "income_category",
-                  "income",
-                  "inflow_other",
-                  "bill_match_confirmed",
-                  "bill_match_tier2",
-                  "reimbursable",
-                  "unplanned_flag",
-                  "monthly_flag",
-                  "weekly_flag",
-                  "unfiled",
-                ]),
-              })
-              .describe(
-                "Why the row counts where it does — classifyMovement's own answer",
-              ),
-            splitPart: zod.union([
-              zod.object({
-                index: zod.number().describe("0-based"),
-                count: zod.number(),
-                parentAmount: zod
-                  .string()
-                  .describe("What the whole row adds; the parts add up to it"),
-              }),
-              zod.null(),
-            ]),
-            evidence: zod
-              .union([
-                zod
-                  .object({
-                    class: zod.enum([
-                      "known_purchase",
-                      "confirmed_payment",
-                      "unresolved",
-                    ]),
-                    reason: zod.enum([
-                      "household_flag",
-                      "purchase_category",
-                      "atm_withdrawal",
-                      "person_to_person",
-                      "no_contrary_evidence",
-                      "transfer",
-                      "bank_noise",
-                      "debt_payment",
-                      "card_payment",
-                      "excluded_category",
-                      "bill_match",
-                      "bill_suggestion",
-                      "loan_payment",
-                      "transfer_evidence",
-                      "income_evidence",
-                      "debit_in_income_category",
-                      "credit_in_expense_category",
-                    ]),
-                    items: zod.array(
-                      zod.object({
-                        field: zod.enum([
-                          "pfc_primary",
-                          "pfc_detailed",
-                          "bill_suggestion",
-                          "category",
-                          "household",
-                        ]),
-                        value: zod.string(),
-                      }),
-                    ),
-                    suggestion: zod.union([
-                      zod.object({
-                        kind: zod.enum([
-                          "loan_payment",
-                          "transfer",
-                          "income",
-                          "bill",
-                        ]),
-                        detail: zod
-                          .string()
-                          .nullable()
-                          .describe(
-                            "A transfer's kind: savings, investment, account, other, in; null otherwise",
-                          ),
-                        target: zod.union([
-                          zod
-                            .object({
-                              kind: zod.enum(["bill"]),
-                              id: zod
-                                .string()
-                                .describe("The recurring item id"),
-                              label: zod.string(),
-                              planKey: zod
-                                .string()
-                                .describe("<itemId>|<occurrenceDate>"),
-                              occurrenceDate: zod.string(),
-                              planned: zod
-                                .string()
-                                .nullable()
-                                .describe(
-                                  "(Task 6) The occurrence's planned amount, signed (negative: money out); null when not known",
-                                ),
-                              skipped: zod
-                                .boolean()
-                                .describe(
-                                  "(Task 6) The household skipped this occurrence",
-                                ),
-                            })
-                            .describe(
-                              "The bill the forecast suggests (a recurring item's occurrence). (Task 6) It may be an occurrence the household SKIPPED (`skipped`): the matcher pairs it as a suggestion only, the row keeps its own reason, and a Match un-skips and matches in one write.",
-                            ),
-                          zod.null(),
-                        ]),
-                      }),
-                      zod.null(),
-                    ]),
-                  })
-                  .describe(
-                    "(F2) The evidence rule (classifyEvidence): every outflow is a known_purchase, a confirmed_payment or unresolved; a credit is unresolved only when filed under an expense category (otherwise the rule says nothing: null). `items` are the fields read and their values (Plaid categories as Plaid spells them, a bill's label, a category's name, a household flag). `suggestion` (unresolved only) is what the row probably is.",
-                  ),
-                zod.null(),
-              ])
-              .describe(
-                "(F2) The evidence rule's answer for the row; null where it says nothing (a refund, an ordinary deposit)",
-              ),
-          }),
-        ),
-        truncated: zod.boolean(),
-      })
-      .describe(
-        "(F2) Money out in scope that is NOT spending, by a household fact the spending rule already reads (a transfer, a debt or card payment, an excluded category, a confirmed or tier-2 bill match). Informational: never in actual, known or the plan comparison.",
-      ),
-    refundFloorAdjustment: zod
-      .string()
-      .describe(
-        "actual − Σ groups (≥ 0): non-zero only where an account's refunds outran its purchases and its pool floored at 0",
-      ),
-    usualBasis: zod
-      .enum(["same_days", "full_period"])
-      .describe(
-        "(F3) How each category's usual was read. same_days (the current period): each prior period cut at the same point — a week on the same weekday, a month on the same day of the month capped at that month's last day (Oct 31 → Sep 30, Mar 31 → Feb 28\/29) — so a period still running is compared with the same days of the others. full_period (a past period): whole periods.",
-      ),
-    usualThrough: zod
-      .string()
-      .nullable()
-      .describe(
-        "(F3) With same_days: today (YYYY-MM-DD), the point each prior period is cut at; null for full_period",
-      ),
-    beside: zod
-      .object({
-        unplanned: zod.string(),
-        weekly: zod
-          .string()
-          .nullable()
-          .describe(
-            "The weekly pool (weekly-flagged + unfiled); null for a week (it is `actual`)",
-          ),
-        monthly: zod
-          .string()
-          .nullable()
-          .describe("Monthly-flagged; null for a month (it is `actual`)"),
-        billMatched: zod
-          .string()
-          .describe("Rows paired to a bill already in the plan"),
-        reimbursable: zod.string(),
-        householdSpend: zod
-          .string()
-          .nullable()
-          .describe(
-            "Every purchase on any account over the period (buildSpendingFacts — for the current week, the spine's spentWeek); null for one account",
-          ),
-      })
-      .describe(
-        "The period's other spending, netted the same way, in the same scope — it does not count against this plan.",
-      ),
-    limitations: zod
-      .array(zod.string())
-      .describe(
-        'What the answer cannot see, as codes: \"tier2_pairs_only_since:<date>\" (a past period: bill pairs the forecast suggests are known only from that day, so an unfiled bill payment before it reads as unfiled); \"tracking_start:<date>\" (the period began before tracking did; rows before that day are not read); \"usual_periods:<n>\" (usual reads n prior periods, fewer than the full 8 weeks \/ 3 months).',
-      ),
-  })
-  .describe(
-    "(S3) One period's allowance, broken down. Money is a two-decimal string. actual: week → weekly-flagged + unfiled spending (the weekly cap's pool), month → monthly-flagged spending; refunds netted per account, never below zero — the money position's own figure (cautious: it counts unresolved rows). (F2) known = actual without the unresolved rows, netted the same way; known + unresolved.amount = actual, exactly. The plan comparison reads KNOWN: remaining = plan + carryOver − known (negative when over); over = max(0, −remaining); both null with no plan. provisional = unresolved.amount > max($25, 5% of the plan). Σ categories.amount + needsClassification.amount + refundFloorAdjustment = actual, exactly (the unresolved rows are also in needsClassification).",
-  );
 
 /**
  * (S4) One bank account over [from, to] (household America/Chicago days). balance and cashFlow are the bank register's (GET /transactions/ledger for the same account and range: cashFlow = its totals, balance.end = its balanceEnd, to the cent). Every row the register counts in the range is placed in exactly one place, first rule wins: confirmed by the household (matched / partial) → amountDifference (partial, or off by more than max($1, 1%)), else timingDifference (more than 3 days), else asPlanned; marked not in the plan → confirmedUnplanned; a pair waiting for review → uncertain (needs_review); the forecast counted it as paying a plan → the same split as confirmed; a suggestion only → uncertain (suggested_match); before the comparison window, after today, or an account the forecast does not read → uncertain (not_compared); else unmatched, by kind. "Not this" never decides a row, and the unplanned flag or a missing category is only shown, never a rule. reconciliation.unexplained = (Σ buckets' net + asPlanned.net) − cashFlow.net, always "0.00". A pending row its posted row replaced is not placed (cashFlow.supersededExcluded) and its answer carries to the posted row. With `bucket`, `page` lists that bucket's rows (largest first) from `cursor`. Read-only.
@@ -12029,6 +8841,37 @@ export const GetBankingReviewResponse = zod
       .describe(
         "Plan occurrences due in the period (forecast account only), by due date",
       ),
+    plannedMonth: zod
+      .union([
+        zod
+          .object({
+            month: zod.string().describe("YYYY-MM"),
+            total: zod.number(),
+            done: zod.number(),
+            skipped: zod.number(),
+            notIn: zod.number(),
+            late: zod.number(),
+            upcoming: zod.number(),
+            lateItems: zod.array(
+              zod.object({
+                key: zod.string().describe("<itemId>|<occurrenceDate>"),
+                itemId: zod.string(),
+                occurrenceDate: zod.string(),
+                label: zod.string(),
+                dueDate: zod.string(),
+                planned: zod.string().nullable().describe("Signed"),
+              }),
+            ),
+          })
+          .describe(
+            "(Stage 3) The month's plan occurrences by what became of them, from the forecast ledger's fates. done = matched or paid on evidence; skipped; notIn = marked missed; late = due before today and still open; upcoming = the rest. total = done + late + upcoming (a skipped or not-in item is off the plan).",
+          ),
+        zod.null(),
+      ])
+      .optional()
+      .describe(
+        "(Stage 3) Planned this month, counted from the same ledger as `planned`, over the whole calendar month of `period.to`; null when plans are not compared for this account",
+      ),
     notInPlan: zod.object({
       amountDifference: zod.object({
         count: zod.number(),
@@ -12074,10 +8917,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -12429,10 +9268,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -12784,10 +9619,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -13139,10 +9970,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -13494,10 +10321,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -13969,54 +10792,6 @@ export const GetBankingReviewResponse = zod
       .describe(
         "(F3) The last manual Sync's check of the bank's own balance against H2's (the previous anchor rolled forward through the ledger), for this account. status: matches · off_by · resolved_since (it was off, and recomputed now from the same anchor over the same days the late rows explain it — one query, no Plaid call) · not_checked with reason (never · not_forecast_account · anchor_too_old: the anchor was over 45 days old · balance_unavailable: the bank gave no balance). stale (first reason wins): anchor_changed (a newer anchor or a typed balance replaced the one the check read) · rows_since (rows dated on or before the check's day arrived after it; not on resolved_since, where those rows are the explanation — T2) · age (over 7 days old); a not-checked outcome is stale by age only. Kept apart from reviewInbox and the freshness (synced) fields. Money is a two-decimal string.",
       ),
-    household: zod
-      .union([
-        zod.object({
-          scope: zod.enum(["all accounts · this week"]),
-          weekStart: zod.string(),
-          weekEnd: zod.string(),
-          spentWeek: zod
-            .string()
-            .describe(
-              "GET \/money\/position spentWeekDiscretionary — the cautious total (includes unconfirmed)",
-            ),
-          weekPlan: zod
-            .string()
-            .nullable()
-            .describe(
-              "GET \/money\/position weekCap; null when the plan is not set",
-            ),
-          remainingWeek: zod
-            .string()
-            .nullable()
-            .describe(
-              "GET \/money\/position remainingWeek (cautious); null when the plan is not set",
-            ),
-          knownWeek: zod
-            .string()
-            .describe(
-              "(Q1) GET \/money\/position knownWeek — Counts toward plan (confirmed purchases)",
-            ),
-          unresolvedWeek: zod
-            .string()
-            .describe(
-              "(Q1) GET \/money\/position unresolvedWeek — Unconfirmed; knownWeek + unresolvedWeek = spentWeek",
-            ),
-          provisional: zod
-            .boolean()
-            .describe("(Q1) GET \/money\/position provisional"),
-          remainingWeekKnown: zod
-            .string()
-            .nullable()
-            .describe(
-              "(Q1) GET \/money\/position remainingWeekKnown; null when the plan is not set",
-            ),
-        }),
-        zod.null(),
-      ])
-      .describe(
-        "Secondary and labelled — all accounts, this week (the money position's figures); null when not read",
-      ),
     page: zod
       .union([
         zod.object({
@@ -14064,10 +10839,6 @@ export const GetBankingReviewResponse = zod
               ]),
               flags: zod
                 .object({
-                  unplannedAllowance: zod.boolean(),
-                  weeklyAllowance: zod.boolean(),
-                  monthlyAllowance: zod.boolean(),
-                  reimbursable: zod.boolean(),
                   transfer: zod.boolean(),
                   cardPayment: zod.boolean(),
                 })
@@ -14991,9 +11762,6 @@ export const ApplyReviewProposalResponse = zod.union([
               categoryProvisional: zod.boolean(),
               isTransfer: zod.boolean(),
               isTransferUserOverridden: zod.boolean(),
-              weeklyAllowance: zod.boolean(),
-              monthlyAllowance: zod.boolean(),
-              unplannedAllowance: zod.boolean(),
             })
             .describe("(Q2) The columns a fix writes on a row"),
           after: zod
@@ -15003,9 +11771,6 @@ export const ApplyReviewProposalResponse = zod.union([
               categoryProvisional: zod.boolean(),
               isTransfer: zod.boolean(),
               isTransferUserOverridden: zod.boolean(),
-              weeklyAllowance: zod.boolean(),
-              monthlyAllowance: zod.boolean(),
-              unplannedAllowance: zod.boolean(),
             })
             .describe("(Q2) The columns a fix writes on a row"),
           resolution: zod
@@ -15057,78 +11822,6 @@ export const ApplyReviewProposalResponse = zod.union([
           "Whether the fix teaches merchant memory (once, from its first row, sign-aware)",
         ),
       figures: zod.object({
-        week: zod.object({
-          before: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-          after: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-        }),
-        month: zod.object({
-          before: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-          after: zod
-            .object({
-              start: zod.string(),
-              end: zod.string(),
-              plan: zod
-                .string()
-                .nullable()
-                .describe("Null when no plan is set"),
-              actual: zod.string(),
-              known: zod.string().describe("Counts toward plan"),
-              unresolved: zod.string().describe("Unconfirmed"),
-              remaining: zod.string().nullable(),
-              over: zod.string().nullable(),
-            })
-            .describe(
-              "The period breakdown's own figures (GET \/money\/period-breakdown, household scope)",
-            ),
-        }),
         budgetMonths: zod.array(
           zod.object({
             monthStart: zod.string(),
@@ -15275,7 +11968,7 @@ export const ApplyReviewProposalResponse = zod.union([
             }),
           )
           .describe(
-            "One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the week, month and Budget figures carry it).",
+            "One per checking or savings account the rows are on. (Final #7) A row on a card has no Banking review: it gets no entry here (its own before and after are in rows; the Budget figures carry it).",
           ),
       }),
       limitations: zod
@@ -15345,9 +12038,6 @@ export const ApplyReviewProposalResponse = zod.union([
               categoryProvisional: zod.boolean(),
               isTransfer: zod.boolean(),
               isTransferUserOverridden: zod.boolean(),
-              weeklyAllowance: zod.boolean(),
-              monthlyAllowance: zod.boolean(),
-              unplannedAllowance: zod.boolean(),
             })
             .describe("(Q2) The columns a fix writes on a row"),
           after: zod
@@ -15357,9 +12047,6 @@ export const ApplyReviewProposalResponse = zod.union([
               categoryProvisional: zod.boolean(),
               isTransfer: zod.boolean(),
               isTransferUserOverridden: zod.boolean(),
-              weeklyAllowance: zod.boolean(),
-              monthlyAllowance: zod.boolean(),
-              unplannedAllowance: zod.boolean(),
             })
             .describe("(Q2) The columns a fix writes on a row"),
           resolution: zod
@@ -15421,50 +12108,6 @@ export const UndoAppliedReviewProposalResponse = zod.object({
   answersRemoved: zod.number(),
   answersRestored: zod.number(),
   memory: zod.enum(["none", "restored", "disabled", "kept"]),
-});
-
-/**
- * Upserts the household's carry-over for one week (unique on household, week and kind). amountCents is whole cents and must be negative: an adjustment can only LOWER a week. weekStart must be a Sunday, this week or later. The money position subtracts it from that week's remainingWeek.
- * @summary Start a week lower — carry an overage into it (household owner only)
- */
-export const createWeekAdjustmentBodyWeekStartRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-export const createWeekAdjustmentBodyAmountCentsMin = -10000000;
-export const createWeekAdjustmentBodyAmountCentsMax = -1;
-
-export const createWeekAdjustmentBodyReasonMax = 200;
-
-export const CreateWeekAdjustmentBody = zod.object({
-  weekStart: zod
-    .string()
-    .regex(createWeekAdjustmentBodyWeekStartRegExp)
-    .describe("The Sunday of the week to lower: this week or later."),
-  amountCents: zod
-    .number()
-    .min(createWeekAdjustmentBodyAmountCentsMin)
-    .max(createWeekAdjustmentBodyAmountCentsMax)
-    .describe("Whole cents, negative: an adjustment only lowers a week."),
-  reason: zod.string().max(createWeekAdjustmentBodyReasonMax).optional(),
-});
-
-export const CreateWeekAdjustmentResponse = zod.object({
-  weekStart: zod.string(),
-  kind: zod.enum(["carry_over"]),
-  amountCents: zod.number().describe("Whole cents, negative"),
-  reason: zod.string().nullable(),
-  createdAt: zod.string(),
-});
-
-/**
- * @summary Remove a week's carry-over (household owner only)
- */
-export const deleteWeekAdjustmentPathWeekStartRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-
-export const DeleteWeekAdjustmentParams = zod.object({
-  weekStart: zod.coerce.string().regex(deleteWeekAdjustmentPathWeekStartRegExp),
 });
 
 /**
@@ -16542,480 +13185,6 @@ export const ReplaceTransactionSplitsResponse = zod.object({
 
 export const DeleteTransactionSplitsParams = zod.object({
   id: zod.coerce.string().uuid(),
-});
-
-/**
- * @summary The signed-in person's conversations, newest first
- */
-export const listAiConversationsQueryLimitDefault = 20;
-export const listAiConversationsQueryLimitMax = 20;
-
-export const ListAiConversationsQueryParams = zod.object({
-  limit: zod.coerce
-    .number()
-    .min(1)
-    .max(listAiConversationsQueryLimitMax)
-    .default(listAiConversationsQueryLimitDefault),
-});
-
-export const ListAiConversationsResponse = zod.object({
-  conversations: zod.array(
-    zod.object({
-      id: zod.string(),
-      title: zod.string(),
-      createdAt: zod.coerce.date(),
-      lastMessageAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
- * @summary One conversation with its messages (the polling fallback after a dropped stream)
- */
-export const GetAiConversationParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const GetAiConversationResponse = zod.object({
-  conversation: zod.object({
-    id: zod.string(),
-    title: zod.string(),
-    createdAt: zod.coerce.date(),
-    lastMessageAt: zod.coerce.date(),
-  }),
-  messages: zod.array(
-    zod.object({
-      id: zod.string(),
-      role: zod.enum(["user", "assistant", "tool"]),
-      content: zod
-        .record(zod.string(), zod.unknown())
-        .describe(
-          "user \/ assistant: `{ text }` (assistant also `grounded`, `demo`, `tools`); tool: `{ name }` only.",
-        ),
-      runId: zod.string().nullable(),
-      createdAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
- * (AI-2) `text/event-stream`. Each frame is `event: <type>` and `data: <AiChatEvent as JSON>`; a `: ping` comment arrives every 15 seconds. The model reads through tools and may propose changes; it never applies one. After `done` (or a dropped stream) read the stored answer from `GET /ai/conversations/{id}`. Tagged `ai-stream`: generated for the zod package only — the web client reads the stream itself.
- * @summary Ask a question; the answer streams back as server-sent events
- */
-export const aiChatBodyTextMax = 2000;
-
-export const aiChatBodyUserAskedToChangeDefault = false;
-
-export const AiChatBody = zod.object({
-  conversationId: zod.string(),
-  text: zod.string().min(1).max(aiChatBodyTextMax),
-  userAskedToChange: zod
-    .boolean()
-    .default(aiChatBodyUserAskedToChangeDefault)
-    .describe(
-      "True only when the person's own action asked Ask to file the charge (a button), never inferred from text.",
-    ),
-});
-
-export const AiChatResponse = zod
-  .object({
-    type: zod.enum(["token", "tool", "done", "error"]),
-    text: zod.string().optional(),
-    name: zod.string().optional(),
-    status: zod.enum(["running", "done", "error"]).optional(),
-    runId: zod.string().optional(),
-    messageId: zod.string().optional(),
-    grounded: zod.boolean().optional(),
-    demo: zod.boolean().optional(),
-    code: zod.string().optional(),
-    message: zod.string().optional(),
-    retryable: zod.boolean().optional(),
-  })
-  .describe(
-    "One server-sent event. `token` carries `text`; `tool` carries `name` and `status`; `done` carries `runId`, `messageId`, the final `text` (it replaces the streamed tokens), `grounded` and `demo`; `error` carries `code`, `message`, `retryable` (and `runId` once a run exists).",
-  );
-
-/**
- * @summary Changes Ask proposed, newest first (open by default)
- */
-export const listAgentProposalsQueryStatusDefault = `proposed`;
-export const listAgentProposalsQueryLimitDefault = 20;
-export const listAgentProposalsQueryLimitMax = 50;
-
-export const ListAgentProposalsQueryParams = zod.object({
-  status: zod
-    .enum(["proposed", "approved", "rejected", "applied", "expired", "all"])
-    .default(listAgentProposalsQueryStatusDefault),
-  limit: zod.coerce
-    .number()
-    .min(1)
-    .max(listAgentProposalsQueryLimitMax)
-    .default(listAgentProposalsQueryLimitDefault),
-});
-
-export const ListAgentProposalsResponse = zod.object({
-  proposals: zod.array(
-    zod.object({
-      id: zod.string(),
-      kind: zod.enum([
-        "set_category",
-        "weekly_limit",
-        "budget_line",
-        "extra_debt_payment",
-        "bill_amount",
-      ]),
-      status: zod.enum([
-        "proposed",
-        "approved",
-        "rejected",
-        "applied",
-        "expired",
-      ]),
-      payload: zod
-        .record(zod.string(), zod.unknown())
-        .describe(
-          "`target`, `before`, `after`, `label` (figures read by code), plus `txnId` \/ `categoryId` for a category proposal.",
-        ),
-      rationale: zod.string(),
-      runId: zod.string(),
-      decidedBy: zod.string().nullable(),
-      decidedAt: zod.coerce.date().nullable(),
-      appliedActionId: zod.string().nullable(),
-      expiresAt: zod.coerce.date(),
-      createdAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
- * @summary Approve a proposal and apply it through the app's own writer
- */
-export const ApproveAgentProposalParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const ApproveAgentProposalResponse = zod.object({
-  id: zod.string(),
-  kind: zod.enum([
-    "set_category",
-    "weekly_limit",
-    "budget_line",
-    "extra_debt_payment",
-    "bill_amount",
-  ]),
-  status: zod.enum(["proposed", "approved", "rejected", "applied", "expired"]),
-  payload: zod
-    .record(zod.string(), zod.unknown())
-    .describe(
-      "`target`, `before`, `after`, `label` (figures read by code), plus `txnId` \/ `categoryId` for a category proposal.",
-    ),
-  rationale: zod.string(),
-  runId: zod.string(),
-  decidedBy: zod.string().nullable(),
-  decidedAt: zod.coerce.date().nullable(),
-  appliedActionId: zod.string().nullable(),
-  expiresAt: zod.coerce.date(),
-  createdAt: zod.coerce.date(),
-});
-
-/**
- * @summary Reject a proposal
- */
-export const RejectAgentProposalParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const RejectAgentProposalResponse = zod.object({
-  id: zod.string(),
-  kind: zod.enum([
-    "set_category",
-    "weekly_limit",
-    "budget_line",
-    "extra_debt_payment",
-    "bill_amount",
-  ]),
-  status: zod.enum(["proposed", "approved", "rejected", "applied", "expired"]),
-  payload: zod
-    .record(zod.string(), zod.unknown())
-    .describe(
-      "`target`, `before`, `after`, `label` (figures read by code), plus `txnId` \/ `categoryId` for a category proposal.",
-    ),
-  rationale: zod.string(),
-  runId: zod.string(),
-  decidedBy: zod.string().nullable(),
-  decidedAt: zod.coerce.date().nullable(),
-  appliedActionId: zod.string().nullable(),
-  expiresAt: zod.coerce.date(),
-  createdAt: zod.coerce.date(),
-});
-
-/**
- * @summary What the household (or Ask, visibly) keeps in memory
- */
-export const ListMemoryResponse = zod.object({
-  memories: zod.array(
-    zod.object({
-      id: zod.string(),
-      scope: zod.enum(["categorization", "spending", "debt", "general"]),
-      key: zod.string(),
-      value: zod
-        .record(zod.string(), zod.unknown())
-        .describe(
-          "`{ text }`; an agent note also carries `kind` (preference | decision).",
-        ),
-      source: zod.enum(["user_stated", "inferred", "agent_proposed"]),
-      createdByKind: zod.enum(["user", "agent"]),
-      memberUserId: zod.string().nullable(),
-      updatedAt: zod.coerce.date(),
-    }),
-  ),
-});
-
-/**
- * @summary State a preference or decision (replaces what the key held)
- */
-export const putMemoryPathKeyMax = 60;
-
-export const PutMemoryParams = zod.object({
-  scope: zod.enum(["categorization", "spending", "debt", "general"]),
-  key: zod.coerce.string().min(1).max(putMemoryPathKeyMax),
-});
-
-export const putMemoryBodyValueMax = 300;
-
-export const putMemoryBodyMineDefault = false;
-
-export const PutMemoryBody = zod.object({
-  value: zod.string().min(1).max(putMemoryBodyValueMax),
-  mine: zod
-    .boolean()
-    .default(putMemoryBodyMineDefault)
-    .describe("Keep it for the signed-in member only."),
-});
-
-export const PutMemoryResponse = zod.object({
-  id: zod.string(),
-  scope: zod.enum(["categorization", "spending", "debt", "general"]),
-  key: zod.string(),
-  value: zod
-    .record(zod.string(), zod.unknown())
-    .describe(
-      "`{ text }`; an agent note also carries `kind` (preference | decision).",
-    ),
-  source: zod.enum(["user_stated", "inferred", "agent_proposed"]),
-  createdByKind: zod.enum(["user", "agent"]),
-  memberUserId: zod.string().nullable(),
-  updatedAt: zod.coerce.date(),
-});
-
-/**
- * @summary Forget one memory (it leaves every list and every prompt)
- */
-export const DeleteMemoryParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-/**
- * @summary The wish list, with each item's waiting period
- */
-export const ListWishlistResponse = zod.object({
-  waitDays: zod.number(),
-  items: zod.array(
-    zod.object({
-      id: zod.string(),
-      title: zod.string(),
-      amount: zod.number().nullable(),
-      url: zod.string().nullable(),
-      categoryId: zod.string().nullable(),
-      targetDate: zod.string().nullable(),
-      requestedBy: zod.string(),
-      requestedAt: zod.coerce.date(),
-      waitingUntil: zod.string(),
-      waitingDaysLeft: zod
-        .number()
-        .describe("0 once the waiting period is over."),
-      decision: zod.enum(["pending", "approved", "declined", "bought"]),
-      decidedAt: zod.coerce.date().nullable(),
-    }),
-  ),
-});
-
-/**
- * @summary Add something to the wish list (starts a waiting period)
- */
-export const createWishlistItemBodyTitleMax = 120;
-
-export const createWishlistItemBodyAmountMin = 0;
-export const createWishlistItemBodyAmountMax = 1000000;
-
-export const createWishlistItemBodyUrlMax = 500;
-
-export const createWishlistItemBodyTargetDateRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-
-export const CreateWishlistItemBody = zod.object({
-  title: zod.string().min(1).max(createWishlistItemBodyTitleMax),
-  amount: zod
-    .number()
-    .min(createWishlistItemBodyAmountMin)
-    .max(createWishlistItemBodyAmountMax)
-    .optional(),
-  url: zod.string().max(createWishlistItemBodyUrlMax).optional(),
-  categoryId: zod.string().optional(),
-  targetDate: zod
-    .string()
-    .regex(createWishlistItemBodyTargetDateRegExp)
-    .optional(),
-});
-
-/**
- * @summary Edit an item or decide it (a yes waits out the waiting period)
- */
-export const UpdateWishlistItemParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const updateWishlistItemBodyTitleMax = 120;
-
-export const updateWishlistItemBodyAmountMin = 0;
-export const updateWishlistItemBodyAmountMax = 1000000;
-
-export const updateWishlistItemBodyUrlMax = 500;
-
-export const updateWishlistItemBodyTargetDateRegExp = new RegExp(
-  "^\\d{4}-\\d{2}-\\d{2}$",
-);
-
-export const UpdateWishlistItemBody = zod.object({
-  title: zod.string().min(1).max(updateWishlistItemBodyTitleMax).optional(),
-  amount: zod
-    .number()
-    .min(updateWishlistItemBodyAmountMin)
-    .max(updateWishlistItemBodyAmountMax)
-    .nullish(),
-  url: zod.string().max(updateWishlistItemBodyUrlMax).nullish(),
-  targetDate: zod
-    .string()
-    .regex(updateWishlistItemBodyTargetDateRegExp)
-    .nullish(),
-  decision: zod.enum(["pending", "approved", "declined", "bought"]).optional(),
-});
-
-export const UpdateWishlistItemResponse = zod.object({
-  id: zod.string(),
-  title: zod.string(),
-  amount: zod.number().nullable(),
-  url: zod.string().nullable(),
-  categoryId: zod.string().nullable(),
-  targetDate: zod.string().nullable(),
-  requestedBy: zod.string(),
-  requestedAt: zod.coerce.date(),
-  waitingUntil: zod.string(),
-  waitingDaysLeft: zod.number().describe("0 once the waiting period is over."),
-  decision: zod.enum(["pending", "approved", "declined", "bought"]),
-  decidedAt: zod.coerce.date().nullable(),
-});
-
-/**
- * The nightly wishlist.evaluate job's work for one item: evaluateAfford with the item's amount (and category) today, stored in the item's last_evaluation.
- * @summary Evaluate one wish-list item now, as if bought today, and store the answer
- */
-export const EvaluateWishlistItemParams = zod.object({
-  id: zod.coerce.string(),
-});
-
-export const EvaluateWishlistItemResponse = zod.object({
-  itemId: zod.string(),
-  lastEvaluation: zod.object({
-    evaluatedAt: zod.coerce.date(),
-    verdict: zod.enum(["fits", "tight", "breaks_buffer", "breaks_zero"]),
-    safeToSpendNowAfter: zod.string().nullable(),
-    availableUntilPaydayAfter: zod.string().nullable(),
-  }),
-});
-
-/**
- * @summary This month's AI cost, calls, caps and the latest runs
- */
-export const GetAiUsageSummaryResponse = zod.object({
-  month: zod.string().describe("UTC month, YYYY-MM"),
-  monthToDateUsd: zod.number(),
-  calls: zod.number().optional(),
-  failures: zod.number().optional(),
-  blocked: zod.number().optional(),
-  cacheHitRatio: zod.number().nullish(),
-  byTask: zod.array(
-    zod.object({
-      task: zod.string(),
-      costUsd: zod.number(),
-      calls: zod.number(),
-      failures: zod.number(),
-    }),
-  ),
-  budget: zod.object({
-    monthlyCapUsd: zod.number(),
-    hardCapUsd: zod.number(),
-    dailyCaps: zod.record(zod.string(), zod.number()),
-    pausedUntil: zod.coerce.date().nullable(),
-  }),
-  recentRuns: zod.array(
-    zod.object({
-      id: zod.string(),
-      kind: zod.enum([
-        "chat",
-        "categorize",
-        "monitor",
-        "recap",
-        "receipt",
-        "sms_question",
-      ]),
-      trigger: zod.enum(["user", "txn_arrived", "schedule", "sms", "retry"]),
-      status: zod.enum([
-        "running",
-        "succeeded",
-        "failed",
-        "refused",
-        "budget_exceeded",
-      ]),
-      startedAt: zod.coerce.date(),
-      finishedAt: zod.coerce.date().nullable(),
-      summary: zod.string().nullable().describe("Counts and refs only"),
-      inputTokens: zod.number(),
-      outputTokens: zod.number(),
-      costUsd: zod.number().nullable(),
-    }),
-  ),
-});
-
-/**
- * @summary Owner sets the monthly caps and the pause
- */
-export const updateAiBudgetBodyMonthlyCapUsdMin = 0;
-export const updateAiBudgetBodyMonthlyCapUsdMax = 1000;
-
-export const updateAiBudgetBodyHardCapUsdMin = 0;
-export const updateAiBudgetBodyHardCapUsdMax = 1000;
-
-export const UpdateAiBudgetBody = zod.object({
-  monthlyCapUsd: zod
-    .number()
-    .min(updateAiBudgetBodyMonthlyCapUsdMin)
-    .max(updateAiBudgetBodyMonthlyCapUsdMax)
-    .optional(),
-  hardCapUsd: zod
-    .number()
-    .min(updateAiBudgetBodyHardCapUsdMin)
-    .max(updateAiBudgetBodyHardCapUsdMax)
-    .optional(),
-  pausedUntil: zod.coerce.date().nullish(),
-});
-
-export const UpdateAiBudgetResponse = zod.object({
-  monthlyCapUsd: zod.number(),
-  hardCapUsd: zod.number(),
-  dailyCaps: zod.record(zod.string(), zod.number()),
-  pausedUntil: zod.coerce.date().nullable(),
 });
 
 /**

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
+import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 
 // (WP5b) The rule audit trail on the Mapping Rules page.
 //
@@ -117,6 +118,7 @@ vi.mock("@/components/page-skeleton", () => ({
 import MappingRulesPage from "./mapping-rules";
 
 function renderPage() {
+  openAllRuleCategories(RULES);
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 } },
   });

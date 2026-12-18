@@ -115,9 +115,6 @@ const flagsOf = async (id: string) => {
       categoryId: transactionsTable.categoryId,
       isTransfer: transactionsTable.isTransfer,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-      weeklyAllowance: transactionsTable.weeklyAllowance,
-      monthlyAllowance: transactionsTable.monthlyAllowance,
-      unplannedAllowance: transactionsTable.unplannedAllowance,
       locked: transactionsTable.categoryLockedByUser,
     })
     .from(transactionsTable)
@@ -149,16 +146,16 @@ afterAll(async () => {
 });
 
 describe("a category decision's undo restores the flags it moved", () => {
-  it("⭐ Transfer picked by hand, then undone: spending again, with its weekly flag and no person's override", async () => {
-    const id = await txn({ categoryId: cat.groceries, weeklyAllowance: true });
+  it("⭐ Transfer picked by hand, then undone: spending again, with no person's override", async () => {
+    const id = await txn({ categoryId: cat.groceries });
     const before = await flagsOf(id);
     const r = await call("PATCH", `/transactions/${id}`, { categoryId: cat.transfer });
     expect(r.status).toBe(200);
-    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.transfer, isTransfer: true, isTransferUserOverridden: true, weeklyAllowance: false });
+    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.transfer, isTransfer: true, isTransferUserOverridden: true });
     const [d] = await db.select().from(categoryDecisionsTable).where(eq(categoryDecisionsTable.id, r.body.decisionId));
     expect(d).toMatchObject({
-      flagsBefore: { isTransfer: false, isTransferUserOverridden: false, weeklyAllowance: true, monthlyAllowance: false, unplannedAllowance: false },
-      flagsAfter: { isTransfer: true, isTransferUserOverridden: true, weeklyAllowance: false, monthlyAllowance: false, unplannedAllowance: false },
+      flagsBefore: { isTransfer: false, isTransferUserOverridden: false },
+      flagsAfter: { isTransfer: true, isTransferUserOverridden: true },
     });
     const u = await call("POST", `/category-decisions/${r.body.decisionId}/undo`);
     expect(u.status).toBe(200);
@@ -166,22 +163,22 @@ describe("a category decision's undo restores the flags it moved", () => {
   });
 
   it("a flag the decision did not change, set since, stays as the person left it", async () => {
-    const id = await txn({ categoryId: cat.groceries, weeklyAllowance: true });
+    const id = await txn({ categoryId: cat.groceries });
     const r = await call("PATCH", `/transactions/${id}`, { categoryId: cat.dining });
     expect(r.status).toBe(200);
-    // Later the household takes the weekly flag off.
-    expect((await call("PATCH", `/transactions/${id}`, { weeklyAllowance: false })).status).toBe(200);
+    // Later the household marks the row a transfer.
+    expect((await call("PATCH", `/transactions/${id}`, { isTransfer: true })).status).toBe(200);
     expect((await call("POST", `/category-decisions/${r.body.decisionId}/undo`)).status).toBe(200);
-    // The category and the override come back; the weekly flag stays off.
-    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: false, isTransferUserOverridden: false, weeklyAllowance: false });
+    // The category and the override the decision set come back; the transfer flag it never changed stays on.
+    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: true, isTransferUserOverridden: false });
   });
 
   it("a bulk Transfer flag with a category, undone, clears both; a pattern move's undo restores the override", async () => {
-    const id = await txn({ categoryId: cat.groceries, monthlyAllowance: true });
-    const b = await call("POST", "/transactions/bulk-update", { ids: [id], patch: { categoryId: cat.transfer, isTransfer: true, monthlyAllowance: false } });
+    const id = await txn({ categoryId: cat.groceries });
+    const b = await call("POST", "/transactions/bulk-update", { ids: [id], patch: { categoryId: cat.transfer, isTransfer: true } });
     expect(b.status).toBe(200);
     expect((await call("POST", `/category-decisions/${b.body.decisionIds[0]}/undo`)).status).toBe(200);
-    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: false, isTransferUserOverridden: false, monthlyAllowance: true });
+    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: false, isTransferUserOverridden: false });
 
     const desc = `UG PATTERN ${randomUUID().slice(0, 6)}`;
     const p = await txn({ description: desc });
@@ -194,26 +191,24 @@ describe("a category decision's undo restores the flags it moved", () => {
   });
 
   it("a decision written before 0210 (no snapshot) undoes the category only, as before", async () => {
-    const id = await txn({ categoryId: cat.groceries, weeklyAllowance: true });
+    const id = await txn({ categoryId: cat.groceries });
     const r = await call("PATCH", `/transactions/${id}`, { categoryId: cat.transfer });
     await db.update(categoryDecisionsTable).set({ flagsBefore: null, flagsAfter: null }).where(eq(categoryDecisionsTable.id, r.body.decisionId));
     expect((await call("POST", `/category-decisions/${r.body.decisionId}/undo`)).status).toBe(200);
-    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: true, weeklyAllowance: false });
+    expect(await flagsOf(id)).toMatchObject({ categoryId: cat.groceries, isTransfer: true });
   });
 
   it("flagsToRestore: only changed flags, back to their before value", () => {
     const f = (o: Partial<Record<string, boolean>> = {}) => ({
       isTransfer: false,
       isTransferUserOverridden: false,
-      weeklyAllowance: false,
-      monthlyAllowance: false,
-      unplannedAllowance: false,
       ...o,
     });
-    expect(flagsToRestore({ flagsBefore: f({ weeklyAllowance: true }), flagsAfter: f({ isTransfer: true }) }, f({ isTransfer: true }))).toEqual({
+    expect(flagsToRestore({ flagsBefore: f(), flagsAfter: f({ isTransfer: true }) }, f({ isTransfer: true }))).toEqual({
       isTransfer: false,
-      weeklyAllowance: true,
     });
+    // A flag someone set since is theirs: current no longer matches what the decision left.
+    expect(flagsToRestore({ flagsBefore: f(), flagsAfter: f({ isTransfer: true }) }, f())).toEqual({});
     expect(flagsToRestore({ flagsBefore: null, flagsAfter: null }, f())).toEqual({});
   });
 });

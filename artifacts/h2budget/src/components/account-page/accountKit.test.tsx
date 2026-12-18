@@ -119,8 +119,8 @@ describe("ledger geometry is container-driven", () => {
   it("rows and column heads switch to the grid on the ledger's width (@6xl), never the viewport's xl", () => {
     for (const g of [LEDGER_GRID, LEDGER_GRID_WIDE_ACTIONS]) {
       expect(g).toMatch(/^@6xl:grid-cols-\[/);
-      // Seven tracks: select, merchant, card, category, buckets, amount, actions.
-      expect(g.split("[")[1]!.split("_")).toHaveLength(7);
+      // Six tracks: select, merchant, card, category, amount, actions.
+      expect(g.split("[")[1]!.split("_")).toHaveLength(6);
     }
     render(<LedgerColumns gridClass={LEDGER_GRID_WIDE_ACTIONS} />);
     const cols = screen.getByTestId("ledger-columns");
@@ -148,24 +148,16 @@ describe("ledger geometry is container-driven", () => {
 });
 
 describe("LedgerPanel (P1)", () => {
-  it("can leave out the bucket legend and hand its heading to the page", () => {
+  it("hands its heading to the page", () => {
     const ref = createRef<HTMLDivElement>();
     const title = createRef<HTMLHeadingElement>();
     render(
-      <LedgerPanel title="Activity" paneRef={ref} pane={<span />} legend={false} titleRef={title}>
+      <LedgerPanel title="Activity" paneRef={ref} pane={<span />} titleRef={title}>
         <div />
       </LedgerPanel>,
     );
-    expect(screen.queryByTestId("bucket-legend")).toBeNull();
     expect(title.current?.textContent).toBe("Activity");
     expect(title.current?.getAttribute("tabindex")).toBe("-1");
-    cleanup();
-    render(
-      <LedgerPanel title="Activity" paneRef={ref} pane={<span />}>
-        <div />
-      </LedgerPanel>,
-    );
-    expect(screen.getByTestId("bucket-legend")).toBeTruthy();
   });
 });
 
@@ -176,10 +168,6 @@ describe("AccountTransactionRow", () => {
     description: "HY-VEE #1234",
     amount: "-12.00",
     categoryId: null,
-    weeklyAllowance: false,
-    monthlyAllowance: false,
-    unplannedAllowance: false,
-    reimbursable: false,
     isTransfer: false,
   } as unknown as Transaction;
   const row = (extra: object = {}) =>
@@ -190,7 +178,6 @@ describe("AccountTransactionRow", () => {
         onToggleSelect={() => {}}
         categories={[]}
         onCategoryChange={() => {}}
-        onBucketToggle={() => {}}
         onQuickDate={() => {}}
         amountNode={<span>-$12.00</span>}
         testId="row-tx-t1"
@@ -239,7 +226,6 @@ describe("AccountTransactionRow", () => {
         onToggleSelect={() => {}}
         categories={[]}
         onCategoryChange={() => {}}
-        onBucketToggle={() => {}}
         onQuickDate={() => {}}
         amountNode={<span>-$12.00</span>}
         testId="row-tx-t2"
@@ -252,11 +238,10 @@ describe("AccountTransactionRow", () => {
     expect(screen.queryByTestId("label-expired-hold-t1")).toBeNull();
   });
 
-  it("(P1) with no slots (Chase) the row is unchanged: picker, marks, card cell, state chip, row menu", () => {
+  it("(P1) with no slots (Chase) the row is unchanged: picker, card cell, state chip, row menu", () => {
     row({ stateLabel: "Reviewed", cardLabel: "Chase ••5526", hideDate: false });
     const el = screen.getByTestId("row-tx-t1");
     expect(screen.getByTestId("button-category-picker")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Weekly bucket" })).toBeTruthy();
     expect(screen.getByTestId("text-card-t1").className).toContain("truncate");
     expect(screen.getByTestId("chip-state-t1").textContent).toBe("Reviewed");
     expect(screen.getByRole("button", { name: "More actions for HY-VEE #1234" })).toBeTruthy();
@@ -278,7 +263,6 @@ describe("AccountTransactionRow", () => {
     expect(screen.getByTestId("cat-slot")).toBeTruthy();
     expect(screen.queryByTestId("button-category-picker")).toBeNull();
     expect(screen.getByTestId("spend-slot")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Weekly bucket" })).toBeNull();
     expect(screen.queryByTestId("text-card-t1")).toBeNull();
     // The page's statuses replace the state chip.
     expect(screen.getByTestId("status-slot")).toBeTruthy();

@@ -1,15 +1,11 @@
 // ⭐ (PR-H, owner decisions 7 and 12) THE SERVER LOADER for the household
-// money model (`@workspace/avalanche-core`'s `classifyMovement`/
-// `everydayPlan`). Reads, ONCE per request and bounded to the caller's range,
-// everything a `classifyMovement`-based figure needs — and the context it
-// returns IS a `MovementContext`, so `classifyMovement(row, ctx)` takes it as is:
+// money model (`@workspace/avalanche-core`'s `classifyMovement`). Reads, ONCE
+// per request and bounded to the caller's range, everything a
+// `classifyMovement`-based figure needs — and the context it returns IS a
+// `MovementContext`, so `classifyMovement(row, ctx)` takes it as is:
 //
-//   - the owner's settings row, once: the allowance amounts and
-//     `weeklyAllowanceOverrides` — read server-side here for the FIRST time
-//     (today only the web's `allowances.tsx` and `command-center.tsx` read
-//     overrides, straight off `useSettings()`) — and the Amex per-card
-//     preferences, handed to `discoverAmexCards` so it does not read the same
-//     row a second time;
+//   - the owner's settings row, once: its Amex per-card preferences, handed to
+//     `discoverAmexCards` so it does not read the same row a second time;
 //   - the household's categories, once: `classifyOutflow`'s `categoriesById`/
 //     `debtCategoryIds` and `effectiveFiling`'s uncategorized ids;
 //   - confirmed bill matches for the range (a `forecast_resolutions` row with
@@ -27,23 +23,12 @@
 //   - (S6) the household's credit-card accounts (`loadCardAccountIds`), so a
 //     return on any issuer's card nets its purchase (`classifyRefund`).
 //
-// ⭐ (PR-B1) ITS FIRST PRODUCTION CALLER is the money position
-// (`moneyPosition.ts`: `GET /money/position` and the spine's `position`), which
-// classifies the current household week with it. Only those NEW figures read
-// it: `spentWeek`/`spentMonth`, Spending and the Budget allowance card still
-// compute exactly as before (PR-H's "no figure changes" holds for every one of
-// them). See docs/reviews/2026-09-14-household-money-core.md and
-// docs/reviews/2026-10-07-prb1-money-position.md.
-//
-// NOT READ HERE YET (plan section A, scope amended 2026-09-15):
-//   - `preferences.everydayHooks` (the weekly/monthly payoff hooks) — PR8r,
-//     with its OpenAPI schema and server validation;
-//   - `preferences.paycheckItemIds` — PR9, likewise;
-//   - the tier-2 match pairs are the CALLER's to supply
-//     (`opts.tier2PairedTxnIds`; the money position hands in the forecast
-//     ledger's tier-2 off-curve pairs). Omitted, the set is empty.
+// ⭐ (Stage 12) No tag and no plan is read: the rows' tag columns are never
+// selected and the context carries no allowance amount. A charge has a
+// category and nothing else. The tier-2 match pairs are the CALLER's to supply
+// (`opts.tier2PairedTxnIds`); omitted, the set is empty.
 
-import { and, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import {
   SUPERSEDE_MAX_DAYS,
   classifyMovement,
@@ -74,14 +59,6 @@ export interface MoneyContextRange {
   end: string;
 }
 
-export interface MoneyContextSettings {
-  weeklyAllowanceAmount: string;
-  monthlyAllowanceAmount: string;
-  unplannedAllowanceAmount: string;
-  /** `preferences.weeklyAllowanceOverrides`, as stored: Sunday ISO -> dollar amount. `everydayPlan` validates it. */
-  weeklyAllowanceOverrides: Record<string, string | number>;
-}
-
 /**
  * The superseded-pending answer the context carries: which rows were replaced,
  * and by what; (F6 round 3) and which are expired holds (they count nowhere).
@@ -90,7 +67,6 @@ export type MoneyContextSupersede = Pick<SupersededPending, "replacedIds" | "rep
 
 export interface MoneyContext extends MovementContext {
   range: MoneyContextRange;
-  settings: MoneyContextSettings;
   /**
    * Transaction ids with a CONFIRMED bill match: a `forecast_resolutions` row
    * with status `matched` or `partial` whose `matched_txn_id` is a transaction
@@ -259,9 +235,6 @@ export async function loadMoneyContext(
   const settingsRead = ownerUserId
     ? db
         .select({
-          weekly: settingsTable.weeklyAllowanceAmount,
-          monthly: settingsTable.monthlyAllowanceAmount,
-          unplanned: settingsTable.unplannedAllowanceAmount,
           preferences: settingsTable.preferences,
         })
         .from(settingsTable)
@@ -298,10 +271,6 @@ export async function loadMoneyContext(
 
   // (Q2) A dry run reads the pending rows' filing as the fix would leave it.
   const supersede = patchSupersede(supersedeRead, opts.overlay);
-  const s = settingsRow[0];
-  const prefs = (s?.preferences as Record<string, unknown> | null | undefined) ?? {};
-  const weeklyAllowanceOverrides =
-    (prefs.weeklyAllowanceOverrides as Record<string, string | number>) ?? {};
 
   // The same shape `buildSpendingFacts` builds for `classifyOutflow`.
   const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string }>();
@@ -313,12 +282,6 @@ export async function loadMoneyContext(
 
   return {
     range,
-    settings: {
-      weeklyAllowanceAmount: s?.weekly ?? "0",
-      monthlyAllowanceAmount: s?.monthly ?? "0",
-      unplannedAllowanceAmount: s?.unplanned ?? "0",
-      weeklyAllowanceOverrides,
-    },
     categoriesById,
     debtCategoryIds,
     matchedTxnIds: confirmedMatchIds(matchRows, range, supersede),
@@ -376,15 +339,10 @@ export async function loadMovementRows(
       categoryId: transactionsTable.categoryId,
       isTransfer: transactionsTable.isTransfer,
       source: transactionsTable.source,
-      reimbursable: transactionsTable.reimbursable,
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcPrimary: transactionsTable.pfcPrimary,
       pfcDetailed: transactionsTable.pfcDetailed,
-      weeklyAllowance: transactionsTable.weeklyAllowance,
-      monthlyAllowance: transactionsTable.monthlyAllowance,
-      unplannedAllowance: transactionsTable.unplannedAllowance,
-      weeklyBucket: transactionsTable.weeklyBucket,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
       plaidAccountId: transactionsTable.plaidAccountId,
       pending: transactionsTable.pending,
@@ -424,7 +382,7 @@ export interface ClassifiedMovement {
  * period breakdown all read through this one function, so a figure and the
  * rows behind it can never come from two different reads.
  */
-export async function loadAllowanceWindow(
+export async function loadMovementWindow(
   householdId: string,
   range: MoneyContextRange,
   opts: LoadMoneyContextOptions = {},

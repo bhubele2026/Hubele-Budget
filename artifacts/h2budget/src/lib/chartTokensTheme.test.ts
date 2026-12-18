@@ -153,12 +153,12 @@ describe("no chart file keeps a colour literal or a frozen copy", () => {
   const SRC = resolve(import.meta.dirname, "..");
   const read = (f: string) => readFileSync(resolve(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
   it("the chart files hold no hex literal (colours come from chartTokens)", () => {
-    for (const f of ["lib/charts.tsx", "lib/cssBars.tsx", "pages/reports/reportsShared.tsx", "pages/forecast/ProjectedBalanceChart.tsx", "pages/reports/SpendingPage.tsx", "pages/reports/CashFlowPage.tsx", "pages/reports/DebtPage.tsx", "pages/reports/BehaviorPage.tsx", "pages/reports/BudgetPage.tsx", "pages/amex.tsx"]) {
+    for (const f of ["lib/charts.tsx", "lib/cssBars.tsx", "pages/forecast/ProjectedBalanceChart.tsx", "pages/amex.tsx"]) {
       expect(read(f).match(/["'`]#[0-9a-fA-F]{3,8}["'`]/g), f).toBeNull();
     }
   });
   it("no module-level `const X = CHART.…` (it would stay light for ever)", () => {
-    for (const f of ["lib/charts.tsx", "pages/reports/reportsShared.tsx", "pages/reports/SpendingPage.tsx", "pages/reports/CashFlowPage.tsx", "pages/reports/DebtPage.tsx", "pages/reports/BehaviorPage.tsx", "pages/reports/BudgetPage.tsx", "pages/reports.tsx"]) {
+    for (const f of ["lib/charts.tsx"]) {
       expect(read(f).match(/^(export )?const \w+\s*(:[^=]+)?=\s*(CHART|CHART_INK|MARKER|ACCOUNT_ACCENT)\.\w+/gm), f).toBeNull();
     }
   });

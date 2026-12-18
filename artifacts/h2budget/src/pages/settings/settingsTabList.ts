@@ -10,9 +10,6 @@ export type SettingsTab =
   | "household"
   | "data"
   | "automation"
-  | "morning-text"
-  | "ai"
-  | "memory"
   | "privacy";
 
 export const SETTINGS_TABS: ReadonlyArray<{ key: SettingsTab; label: string }> = [
@@ -20,9 +17,6 @@ export const SETTINGS_TABS: ReadonlyArray<{ key: SettingsTab; label: string }> =
   { key: "household", label: "Household" },
   { key: "data", label: "Data" },
   { key: "automation", label: "Automation" },
-  { key: "morning-text", label: "Morning text" },
-  { key: "ai", label: "AI cost" },
-  { key: "memory", label: "Memory" },
   { key: "privacy", label: "Privacy" },
 ];
 
@@ -37,4 +31,23 @@ export function tabOf(search: string): SettingsTab {
 /** The link to a tab. Banks is plain `/settings`, as every old link already says. */
 export function tabHref(tab: SettingsTab): string {
   return tab === "banks" ? "/settings" : `/settings?tab=${tab}`;
+}
+
+/**
+ * Stage 8: Settings is one page with no tabs, so an old `?tab=` link lands on `/settings` scrolled to the part that
+ * took the tab's place. A link to a tab that left the page (Morning text, AI cost, Memory: sunset, Stage 12) is not a known tab and
+ * opens at the top. Banks, with no `tab`, also opens at the top.
+ */
+export type SettingsPart = "banks" | "household" | "money" | "appearance" | "data" | "whats-new" | "privacy";
+const PART_OF_TAB: Partial<Record<SettingsTab, SettingsPart>> = {
+  household: "household",
+  data: "data",
+  automation: "money",
+  privacy: "privacy",
+};
+export function partOf(search: string): SettingsPart | null {
+  const raw = new URLSearchParams(search).get("tab");
+  if (!raw || !KEYS.has(raw)) return null;
+  if (raw === "banks") return null;
+  return PART_OF_TAB[raw as SettingsTab] ?? null;
 }

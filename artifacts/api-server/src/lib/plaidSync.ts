@@ -543,10 +543,9 @@ async function reconcileVanishedPendings(opts: {
     // guard. A vanished pre-auth the user cared about stays put rather than
     // taking their manual work with it.
     sql`${transactionsTable.categoryId} is null`,
-    eq(transactionsTable.weeklyAllowance, false),
-    eq(transactionsTable.monthlyAllowance, false),
-    eq(transactionsTable.unplannedAllowance, false),
+    // ⭐ (Stage 9) "A person worked it" is `reviewed OR worked` (0254), never a tag.
     eq(transactionsTable.reviewed, false),
+    eq(transactionsTable.worked, false),
     eq(transactionsTable.isTransferUserOverridden, false),
     eq(transactionsTable.occurredOnUserOverridden, false),
   ];
@@ -1709,7 +1708,7 @@ export async function syncPlaidItem(
                 pfcPrimary: pfc?.primary ?? null,
                 pfcDetailed: pfc?.detailed ?? null,
                 // Deliberately NOT written → preserved: categoryId,
-                // weekly/monthly/unplannedAllowance, isTransfer + all
+                // isTransfer + all
                 // *UserOverridden flags, debtId, forecastFlag, reviewed.
               })
               .where(eq(transactionsTable.id, pendingMatch.id));
@@ -1876,20 +1875,7 @@ export async function syncPlaidItem(
             // come straight from Plaid and are not user-editable.
             pfcPrimary: values.pfcPrimary,
             pfcDetailed: values.pfcDetailed,
-            // (#632) When the classifier flips a row to a transfer
-            // (e.g. a card-payment row caught by the new LOAN_PAYMENTS
-            // PFC / "online payment" patterns), also clear the
-            // Weekly/Monthly/Unplanned allowance flags so the row
-            // disappears from every dashboard bucket — same shape the
-            // category picker already does for the manual Transfer pick.
-            // User overrides are respected via the same CASE guard.
-            ...(cat.isTransfer
-              ? {
-                  weeklyAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.weeklyAllowance} ELSE FALSE END`,
-                  monthlyAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.monthlyAllowance} ELSE FALSE END`,
-                  unplannedAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.unplannedAllowance} ELSE FALSE END`,
-                }
-              : {}),
+            // (Stage 9) A transfer flip no longer touches the retired Weekly / Monthly / Unplanned tags.
             ...(debtId ? { debtId } : {}),
             // (#479 follow-up) Re-set forecastFlag for checking rows on
             // every sync — EXCEPT when the user has manually flagged this
@@ -2112,10 +2098,8 @@ export async function syncPlaidItem(
             eq(transactionsTable.householdId, householdId),
             eq(transactionsTable.plaidTransactionId, r.transaction_id),
             sql`${transactionsTable.categoryId} is null`,
-            eq(transactionsTable.weeklyAllowance, false),
-            eq(transactionsTable.monthlyAllowance, false),
-            eq(transactionsTable.unplannedAllowance, false),
             eq(transactionsTable.reviewed, false),
+            eq(transactionsTable.worked, false),
             eq(transactionsTable.isTransferUserOverridden, false),
             eq(transactionsTable.occurredOnUserOverridden, false),
             // (PR-A) …nor a row a person locked or split.
@@ -3061,15 +3045,12 @@ export async function pruneOrphanPlaidTransactionsForHousehold(
         // reconnect) — pruning a categorized / allowance-flagged row in that
         // window destroys the user's work, which is exactly the data loss we
         // hit. Only prune pristine, untouched rows; anything carrying a
-        // category, an allowance bucket, a reimbursable/reviewed mark, or a
+        // category, a reviewed / worked mark, or a
         // manual override survives and gets re-linked on the next account
         // refresh instead.
         sql`${transactionsTable.categoryId} is null`,
-        eq(transactionsTable.weeklyAllowance, false),
-        eq(transactionsTable.monthlyAllowance, false),
-        eq(transactionsTable.unplannedAllowance, false),
-        eq(transactionsTable.reimbursable, false),
         eq(transactionsTable.reviewed, false),
+        eq(transactionsTable.worked, false),
         eq(transactionsTable.isTransferUserOverridden, false),
         eq(transactionsTable.occurredOnUserOverridden, false),
       ),
@@ -4053,18 +4034,7 @@ export async function runGapBackfillForItem(
               // upsert too — twin of the cursor-sync block above.
               pfcPrimary: values.pfcPrimary,
               pfcDetailed: values.pfcDetailed,
-              // (#632) Twin of the cursor-sync allowance-clearing block:
-              // when the classifier flips this row to a transfer (e.g.
-              // newly-covered card-payment patterns), drop the dashboard
-              // bucket flags so it stops counting toward Monthly/Weekly/
-              // Unplanned. User overrides preserved via the same guard.
-              ...(cat.isTransfer
-                ? {
-                    weeklyAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.weeklyAllowance} ELSE FALSE END`,
-                    monthlyAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.monthlyAllowance} ELSE FALSE END`,
-                    unplannedAllowance: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.unplannedAllowance} ELSE FALSE END`,
-                  }
-                : {}),
+              // (Stage 9) A transfer flip no longer touches the retired Weekly / Monthly / Unplanned tags.
               ...(debtId ? { debtId } : {}),
             },
           })

@@ -18,17 +18,17 @@
  *      makes it the way the code defines it, neither query matching, with a matchMedia shim; what real Chromium does is an INFO line.
  *   2. NO FLASH. Every value `data-theme` takes is recorded from before the first script. A remembered Dark is on <html> before the
  *      first paint and never leaves while /api/me is still on its way; a remembered Light on a dark device never shows dark.
- *   3. THE SWITCH. The top bar's Appearance button: four radio items and the hint; a pick flips the page at once with no reload,
+ *   3. THE SWITCH. The `···` menu's Appearance: four radio items; a pick flips the page at once with no reload,
  *      sends exactly {"appearance": …}, the menu stays open; a refused save goes back. The page under it re-mounts and is put back
- *      where it was scrolled. The same four in the phone drawer and in Settings.
+ *      where it was scrolled. The same four in the phone's `···` menu (there is no drawer) and in Settings.
  *   4. EVERY PAGE, DARK, at 1440 and 390: (a) no near-white ground larger than 40×40; (b) no chart line left in the light navy;
  *      (c) every visible text node ≥ 4.5:1 against its real ground (3:1 for large text), found by walking up the ancestors and
  *      compositing translucent layers; (d) nothing brown (a dark, half-saturated orange ground or edge); (e) no sideways scroll.
  *      The top bar and the phone drawer (white in light, the card colour in dark since 2026-11-12) are held to the same checks.
- *   5. THE OPEN STATES, dark: a dialog, a select list, the Ask thread, the home drawer, a chart tooltip, a toast, the phone
+ *   5. THE OPEN STATES, dark: a dialog, a select list, the Ask thread, a chart tooltip, a toast, the phone
  *      drawer, the More menu, the Appearance menu: same scan.
  *   6. LIGHT is still light: no data-theme and the light token values on every page (the owner-approved 2026-11-12 neutrals:
- *      ground #f6f7f9, card white, navy ink #19315b).
+ *      ground #eef0f3 (Stage 1 look), card white, navy ink #19315b).
  *   7. Stills of every page (dark and light, 1440 and 390), every open state, and a short clip of Light → Dark → Auto → OUT.
  *
  * Prints PASS / FAIL / INFO lines, then "N/M passed", and exits 1 on any FAIL.
@@ -531,14 +531,13 @@ try {
       let navs = 0;
       o.page.on("framenavigated", (f) => { if (f === o.page.mainFrame()) navs++; });
       const y = await o.page.evaluate(() => { const m = document.querySelector<HTMLElement>("[data-shell-scroller]")!; m.scrollTop = Math.min(700, m.scrollHeight - m.clientHeight); return Math.round(m.scrollTop); });
-      const btn = o.page.getByRole("button", { name: "Appearance", exact: true });
+      // (Rebuild, Stage 1) The Appearance choices live in the `···` menu (the bar's own Appearance button is gone).
+      const btn = o.page.locator('[data-testid="topnav-more"]');
       await btn.click();
       const menu = o.page.getByRole("menu");
       await menu.waitFor({ timeout: 5_000 }).catch(() => {});
       const items = await menu.getByRole("menuitemradio").allTextContents();
-      const hint = await menu.locator('[data-testid="appearance-hint"]').textContent().catch(() => null);
-      check(JSON.stringify(items) === JSON.stringify(["Auto", "Light", "Dark", "Time of day"]), "3 · the Appearance button (beside Ask) opens four radio items: Auto · Light · Dark · Time of day", items.join(" · "));
-      check(hint === "Auto follows this device. Time of day: dark 7 PM–7 AM.", "3 · the menu carries the hint line", String(hint));
+      check(JSON.stringify(items) === JSON.stringify(["Auto", "Light", "Dark", "Time of day"]), "3 · the `···` menu holds four Appearance radio items: Auto · Light · Dark · Time of day", items.join(" · "));
       const checked0 = await menu.getByRole("menuitemradio", { checked: true }).allTextContents();
       await menu.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
       const at = await dataTheme(o.page); // read at once, before the save can have answered
@@ -581,7 +580,7 @@ try {
       // A refused save goes back.
       const o = await open({ scheme: "light", failPut: true });
       await home(o, null);
-      await o.page.getByRole("button", { name: "Appearance", exact: true }).click();
+      await o.page.locator('[data-testid="topnav-more"]').click();
       await o.page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
       await o.page.waitForFunction(() => (window as unknown as { __themeLog: unknown[] }).__themeLog.length >= 2, undefined, { timeout: 4_000 }).catch(() => {});
       const log = await themeLog(o.page); // the refusal can land within a frame, so the log is the witness
@@ -608,21 +607,20 @@ try {
       await o.page.screenshot({ path: join(OUT, "overlays", "1440-dark-settings-appearance.png") });
       await measure(o.page, "[1440 dark] Settings → Household (Appearance row)");
       await o.ctx.close();
+      // (Rebuild, Stage 1) No drawer on a phone: the same four are in the `···` menu, and a pick works with the menu open.
       const ph = await open({ scheme: "light", w: 390, h: 844 });
       await home(ph, null);
-      const header = await ph.page.getByRole("button", { name: "Appearance", exact: true }).isVisible().catch(() => false);
-      await ph.page.click('[data-testid="button-mobile-menu"]');
-      const drawer = ph.page.locator('[data-testid="drawer-appearance"]').getByRole("radiogroup", { name: "Appearance" });
-      await drawer.waitFor({ timeout: 10_000 }).catch(() => {});
-      const dn = await drawer.getByRole("radio").allTextContents();
-      await drawer.getByRole("radio", { name: "Dark", exact: true }).click();
+      await ph.page.click('[data-testid="topnav-more"]');
+      const phMenu = ph.page.getByRole("menu");
+      await phMenu.waitFor({ timeout: 10_000 }).catch(() => {});
+      const dn = await phMenu.getByRole("menuitemradio").allTextContents();
+      await phMenu.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
       await ph.page.waitForTimeout(700);
       const pt = await dataTheme(ph.page);
-      const open2 = await drawer.isVisible();
-      check(JSON.stringify(dn) === JSON.stringify(["Auto", "Light", "Dark", "Time of day"]) && pt === "dark" && open2, "3 · on a phone the four choices are at the foot of the navigation drawer; a pick works and the drawer stays open", `${dn.join(" · ")} → data-theme ${fmt(pt)}, drawer open=${open2}`);
-      info("3 · the top bar's button on a 390 px phone", header ? "shown" : "not shown (no room beside the title; the drawer carries it)");
-      await ph.page.screenshot({ path: join(OUT, "overlays", "390-dark-phone-drawer.png") });
-      await measure(ph.page, "[390 dark] the phone drawer, open", '[role="dialog"]');
+      const open2 = await phMenu.isVisible();
+      check(JSON.stringify(dn) === JSON.stringify(["Auto", "Light", "Dark", "Time of day"]) && pt === "dark" && open2, "3 · on a phone the four choices are in the `···` menu (no drawer); a pick works and the menu stays open", `${dn.join(" · ")} → data-theme ${fmt(pt)}, menu open=${open2}`);
+      await ph.page.screenshot({ path: join(OUT, "overlays", "390-dark-phone-more-menu.png") });
+      await measure(ph.page, "[390 dark] the `···` menu on a phone, open", '[role="menu"]');
       await ph.ctx.close();
     }
   }
@@ -644,7 +642,7 @@ try {
           await measure(o.page, tag);
         } else {
           const v = await o.page.evaluate(() => { const s = getComputedStyle(document.documentElement); return { white: s.getPropertyValue("--background-color-white").trim(), bg: s.getPropertyValue("--background").trim(), ink: s.getPropertyValue("--text-color-brand-navy").trim(), scheme: s.colorScheme, body: getComputedStyle(document.body).backgroundColor }; });
-          check(t === null && /^#fff(fff)?$/i.test(v.white) && v.bg === "220 20% 97.1%" && v.ink === "#19315b" && v.scheme === "light" && v.body === "rgb(246, 247, 249)", `6 · ${tag}: no data-theme, the light token values`, `data-theme=${fmt(t)} · ${JSON.stringify(v)}`);
+          check(t === null && /^#fff(fff)?$/i.test(v.white) && v.bg === "216 17.2% 94.3%" && v.ink === "#19315b" && v.scheme === "light" && v.body === "rgb(238, 240, 243)", `6 · ${tag}: no data-theme, the light token values`, `data-theme=${fmt(t)} · ${JSON.stringify(v)}`);
         }
         await growToFit(o.page, vp.w, vp.h);
         await o.page.screenshot({ path: join(OUT, scheme, `${vp.w}-${p.id}.png`) });
@@ -662,14 +660,6 @@ try {
       steps: [(p) => p.click('[data-testid="button-add-bill"]'), (p) => p.click('[data-testid="select-frequency"]')] },
     { id: "dialog-new-transaction", label: "a dialog with native date field (New Transaction)", path: "/transactions", root: '[role="dialog"]', proof: '[role="dialog"]',
       steps: [(p) => p.click('[data-testid="button-add-transaction"]')] },
-    { id: "alert-dialog", label: "a confirm dialog (approve a proposal)", path: "/review/suggestions", root: '[role="alertdialog"]', proof: '[role="alertdialog"]',
-      steps: [(p) => p.locator('[data-testid="proposal-approve"]').first().click()] },
-    { id: "ask-thread", label: "the Ask page with a conversation open", path: "/ask", proof: '[data-testid="thread"] [data-testid="msg-assistant"]',
-      steps: [(p) => p.locator('[data-testid="conversation-index"] [data-testid="conversation-item"]').first().click()] },
-    { id: "home-more", label: "the home drawer (Accounts, allowances and tools), open", path: "/home", proof: '[data-testid="dash-more"][open] [data-testid="tile-banking"]',
-      steps: [(p) => p.click('[data-testid="dash-more-summary"]')] },
-    { id: "chart-tooltip", label: "a chart tooltip (Reports → Debt, Payoff timeline)", path: "/reports/debt", proof: 'section.panel:has(h2:text-is("Payoff timeline")) .recharts-tooltip-wrapper',
-      steps: [async (p) => { const b = await p.locator('section.panel:has(h2:text-is("Payoff timeline")) .recharts-wrapper').boundingBox(); if (b) { await p.mouse.move(b.x + b.width / 2 - 20, b.y + b.height / 2); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); } }] },
     { id: "forecast-tooltip", label: "the Forecast chart's hover card", path: "/forecast", proof: '[data-testid="tooltip-calm"]',
       steps: [async (p) => { const b = await p.locator(".recharts-wrapper").first().boundingBox(); if (b) { await p.mouse.move(b.x + b.width / 2 - 20, b.y + b.height / 2); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); } }] },
     { id: "toast", label: "a toast (Already in sync)", path: "/avalanche", root: '[role=region][aria-label^="Notifications"]', proof: '[role=region][aria-label^="Notifications"] li[data-state="open"]',
@@ -725,7 +715,7 @@ try {
       const o = await open({ scheme: "light", server: "light", stored: "light", video: dir, fixedTime: true });
       await home(o, null);
       await o.page.waitForTimeout(900);
-      await o.page.getByRole("button", { name: "Appearance", exact: true }).click();
+      await o.page.locator('[data-testid="topnav-more"]').click();
       await o.page.waitForTimeout(700);
       await o.page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
       await o.page.waitForTimeout(1_800);

@@ -40,16 +40,15 @@ const base: DailyMetricsInputs = {
   milestonesReached: 3,
   position: { weekCap: "250.00", withinPlan: "tight" },
   weekRows: [
-    { coverage: "allowance_weekly", spend: "60.10" },
-    { coverage: "needs_classification", spend: "19.90" },
-    { coverage: "unplanned", spend: "500.00" }, // beside the cap, not inside it
-    { coverage: "allowance_monthly", spend: "7.00" },
+    { coverage: "spending", spend: "60.10" },
+    { coverage: "spending", spend: "19.90" },
+    { coverage: "excluded", spend: "500.00" }, // not spending
     { coverage: "bill_matched", spend: "900.00" },
   ],
   monthRows: [
-    { coverage: "allowance_weekly", spend: "300.00" },
-    { coverage: "needs_classification", spend: "45.55" },
-    { coverage: "unplanned", spend: "80.00" },
+    { coverage: "spending", spend: "300.00" },
+    { coverage: "spending", spend: "45.55" },
+    { coverage: "excluded", spend: "80.00" },
   ],
   uncategorizedCount: 4,
   reviewQueueSize: 7,
@@ -141,12 +140,12 @@ describe("computeDailyMetrics", () => {
     expect(m.interestChargedMtd).toBe(99);
   });
 
-  it("discretionary follows the position's rule: weekly allowance + not-yet-filed", () => {
+  it("discretionary follows the position's rule: spending rows only", () => {
     expect(
       discretionaryCents([
-        { coverage: "allowance_weekly", spend: 1.1 },
-        { coverage: "needs_classification", spend: 2.2 },
-        { coverage: "unplanned", spend: 9 },
+        { coverage: "spending", spend: 1.1 },
+        { coverage: "spending", spend: 2.2 },
+        { coverage: "bill_matched", spend: 9 },
         { coverage: "excluded", spend: 9 },
       ]),
     ).toBe(330);

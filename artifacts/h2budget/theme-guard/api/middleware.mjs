@@ -7,7 +7,7 @@
 //
 // Test hooks (all per request, by header, so a browser context can choose them
 // with `extraHTTPHeaders`):
-//   x-scenario: under|over|…           the home page's scenario (home.mjs)
+//   x-scenario: under|topay2|paid1|paid2|paidmulti   the home page's scenario (home.mjs)
 //   x-guard-appearance: auto|light|dark|time|none
 //                                      sets `guardState.appearance` first (`none` → null)
 //   x-guard-fail-put: 1                PUT /api/me/ui-preferences answers 500
@@ -67,10 +67,8 @@ const GET = {
   "/api/forecast/settings": () => fx.forecastSettings,
   "/api/forecast/review-count": () => ({ count: fx.spine().reviewCount }),
   "/api/spine": () => home.spine(),
-  "/api/money/position": () => home.moneyPosition(),
   "/api/settings": () => home.settings,
   "/api/avalanche/weekly": () => home.avalancheWeekly(),
-  "/api/recap/preview": () => home.recapPreview,
   "/api/me": () => meBody(),
   "/api/me/ui-preferences": () => uiPrefs,
   "/api/budget/categories": () => fx.categories,

@@ -1,7 +1,5 @@
-import { RollIf } from "@/lib/motion";
-import { useSwapDim } from "@/lib/motion-page";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetBillsSummary,
@@ -9,30 +7,25 @@ import {
   useUpdateRecurringItem,
   useDeleteRecurringItem,
   useListDebts,
-  useListTransactions,
   useListCategories,
   useGetAvalancheSettings,
   useGetAvalancheExtra,
   getListRecurringItemsQueryKey,
   getGetBillsSummaryQueryKey,
-  getGetForecastQueryKey,
   getGetDashboardQueryKey,
   type RecurringItem,
   type RecurringItemInput,
   type BillsSummaryRow,
   type BillsDebtMinRow,
-  type Category,
-  type Debt,
 } from "@workspace/api-client-react";
-import { simulate, type SimDebt, type Strategy } from "@/lib/avalanche";
-import { debtToSim, effectiveDebtBalance } from "@/lib/debtBalance";
-import { BillsHealthCheck } from "@/components/bills-health-check";
-import { formatBillRowAmount } from "@/lib/billsRowAmount";
+import { useSwapDim } from "@/lib/motion-page";
+import { simulate, type SimDebt } from "@/lib/avalanche";
+import { debtToSim } from "@/lib/debtBalance";
+import { findBillsIssues } from "@/components/bills-health-check";
 import { computePayoffsByDebt, filterDebtMinRowsByPayoff } from "@/lib/forecastDebts";
-import { Lock } from "lucide-react";
+import { householdToday } from "@/lib/householdDay";
+import { shortDate } from "@/lib/dates";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TimeRangeToggle } from "@/components/time-range-toggle";
-import { rangeForMode, type RangeMode } from "@/lib/timeRange";
 import {
   Dialog,
   DialogContent,
@@ -49,39 +42,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  ArrowRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import {
-  btn,
-  btnDanger,
-  btnLink,
-  btnLinkDanger,
-  btnSecondary,
-  emptyNote,
-  Field,
-  fieldLabel,
-  Foot,
-  Help,
-  input,
-  Stat,
-  td,
-  tdNum,
-  th,
-} from "@/ui";
-import { PageGrid, PageHeader, SummaryGroup, SUMMARY_FIGURE, SUMMARY_LABEL, SUMMARY_SUPPORT } from "@/components/next";
+import { btn, btnDanger, btnSecondary, btnSm, Card, cents, Chip, ChoiceChips, Field, fieldLabel, Help, input, Label, table, td, tdNum, th, whole } from "@/ui";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency } from "@/lib/utils";
 import { invalidateForecastFamily } from "@/lib/invalidateForecast";
-import { actualMonthFlow } from "@/lib/billsActual";
+import { MonthStrip } from "./bills/MonthStrip";
+import { billStatus, everyLabel, monthDayBars } from "./bills/billsView";
 
 type Frequency =
   | "weekly"
@@ -126,43 +91,6 @@ function parseISODate(s: string): Date | null {
   return new Date(y, m - 1, d);
 }
 
-function formatDatePill(iso: string | null): { month: string; day: string } | null {
-  if (!iso) return null;
-  const d = parseISODate(iso);
-  if (!d) return null;
-  return {
-    month: d.toLocaleDateString("en-US", { month: "short" }),
-    day: String(d.getDate()),
-  };
-}
-
-function frequencyLabel(item: RecurringItem): string {
-  const f = item.frequency;
-  switch (f) {
-    case "weekly":
-      return "weekly";
-    case "biweekly":
-      return "biweekly";
-    case "semimonthly":
-      return "semi-monthly";
-    case "monthly":
-      return item.dayOfMonth ? `monthly · day ${item.dayOfMonth}` : "monthly";
-    case "onetime": {
-      const d = item.anchorDate ? parseISODate(item.anchorDate) : null;
-      if (d) {
-        return `one-time · ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-      }
-      return "one-time";
-    }
-    case "quarterly":
-      return "quarterly";
-    case "annual":
-      return "annual";
-    default:
-      return f;
-  }
-}
-
 const isActive = (item: RecurringItem): boolean => item.active === "true";
 
 // Task #690 — name of the dedicated manual bucket on /budget. Bills must
@@ -172,40 +100,6 @@ const isActive = (item: RecurringItem): boolean => item.active === "true";
 // with `MY_BUDGET_GROUP` on the server (api-server/src/routes/budget.ts)
 // and the frontend Budget page.
 const MY_BUDGET_GROUP = "My budget";
-
-/**
- * ⚠️ ROW TABLES SCROLL THEMSELVES, THEY DO NOT COMPRESS.
- *
- * Squeezed into a 390px phone these tables re-wrap every cell — the amount
- * breaks across three lines, the date column detaches from its row and the
- * action buttons clip off the card. A min-width inside an `overflow-x-auto`
- * keeps each row at its designed proportions and lets the narrow screen pan,
- * which is the one thing that stays readable. The PAGE never scrolls sideways;
- * only the box does.
- */
-const scrollX = "overflow-x-auto";
-
-/** One cell of the headline summary group: label · figure · one support line. */
-function SummaryFigure({ label, value, hint, tone = "neutral" }: { label: string; value: string; hint?: string; tone?: "neutral" | "bad" }) {
-  return (
-    <div className="min-w-0">
-      <div className={SUMMARY_LABEL}>{label}</div>
-      <div className={tone === "bad" ? SUMMARY_FIGURE.replace("text-foreground", "text-bad") : SUMMARY_FIGURE}><RollIf value={value} /></div>
-      {hint ? <div className={SUMMARY_SUPPORT}>{hint}</div> : null}
-    </div>
-  );
-}
-
-/** The due-date cell shared by every row table on this page. */
-function DueCell({ iso }: { iso: string | null }) {
-  const pill = formatDatePill(iso);
-  if (!pill) return <span className="text-neutral-300">—</span>;
-  return (
-    <span className="whitespace-nowrap fig text-label text-foreground">
-      {pill.month} {pill.day}
-    </span>
-  );
-}
 
 const DEFAULT_FORM: FormState = {
   name: "",
@@ -290,9 +184,6 @@ export default function BillsPage() {
     return tm < MIN_BILLS_MONTH ? MIN_BILLS_MONTH : tm;
   });
 
-  // Weekly-first: the "Due ___" lead window. Opens on this week; Mo/Yr opt-in.
-  const [dueMode, setDueMode] = useState<RangeMode>("wk");
-
   useEffect(() => {
     const params = new URLSearchParams(search);
     const m = params.get("month");
@@ -314,10 +205,7 @@ export default function BillsPage() {
     setCurrentMonth(next);
     const params = new URLSearchParams(search);
     params.set("month", next);
-    // This page (the Bills list) is mounted at /bills/all — plain /bills is the
-    // separate Overview page. Route to /bills/all so stepping the month stays on
-    // the list instead of bouncing back to Overview.
-    setLocation(`/bills/all?${params.toString()}`, { replace: true });
+    setLocation(`/bills?${params.toString()}`, { replace: true });
   };
 
   const atFloor = currentMonth <= MIN_BILLS_MONTH;
@@ -578,7 +466,6 @@ export default function BillsPage() {
   // Run the same avalanche simulation the Forecast uses so Bills hides debt
   // minimum rows whose next due date is past the avalanche-predicted payoff
   // month. Keeps Bills and Forecast in agreement on which debts are still alive.
-  const strategy: Strategy = (avaSettings?.strategy as Strategy) ?? "avalanche";
   const extraPerMonth = useMemo(() => {
     const r = Number(resolvedExtra?.amount);
     if (Number.isFinite(r)) return r;
@@ -592,53 +479,33 @@ export default function BillsPage() {
     // already called it paid off — the opposite of the "Bills and Forecast
     // agree on which debts are still alive" promise above.
     const simDebts: SimDebt[] = (debts ?? []).map(debtToSim);
-    const sim = simulate({ debts: simDebts, extraPerMonth, strategy });
+    const sim = simulate({ debts: simDebts, extraPerMonth });
     return computePayoffsByDebt(sim);
-  }, [debts, extraPerMonth, strategy]);
-
-  const archivedDebtsList = useMemo(
-    () => (debts ?? []).filter((d) => d.status === "archived"),
-    [debts],
-  );
-
-  // #70 — pull all transactions to compute actual income/spend this month.
-  // (Final wrapper · perf) Scope the actuals pull to the SELECTED month instead
-  // of the banned unbounded limit:5000 all-history fetch — actualThisMonth only
-  // sums this month. Bounded window + small limit; same computed result.
-  const _actualsFrom = currentMonth;
-  const _actualsTo = (() => {
-    const [y, mo] = currentMonth.split("-").map(Number);
-    const last = new Date(y, mo, 0); // day 0 of next month = last day of this one
-    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
-  })();
-  const { data: allTxns } = useListTransactions({
-    from: _actualsFrom,
-    to: _actualsTo,
-    limit: 500,
-  });
-
-  // #70 — real spend amounts. Compare planned ("Per month") against what
-  // actually happened so far this calendar month: sum positive amounts as
-  // income and the absolute value of negatives as spend, skipping
-  // transfers (already excluded from budget actuals server-side). Computed
-  // here so the hook always runs before the loading-state early return
-  // below — moving it after that return broke the rules of hooks.
-  const actualThisMonth = useMemo(() => {
-    const [yStr, mStr] = currentMonth.split("-");
-    const y = Number(yStr);
-    const m = Number(mStr) - 1;
-    const monthStart = currentMonth;
-    const next = new Date(y, m + 1, 1);
-    const monthEnd = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
-    // (F6 round 4, finding 6) The loop lives in `actualMonthFlow`; an expired hold adds nothing.
-    return actualMonthFlow(allTxns ?? [], monthStart, monthEnd);
-  }, [allTxns, currentMonth]);
+  }, [debts, extraPerMonth]);
 
   const allDebtMinRows = summary?.debtMins ?? [];
   const debtMinRows = useMemo(
     () => filterDebtMinRowsByPayoff(allDebtMinRows, payoffsByDebt),
     [allDebtMinRows, payoffsByDebt],
   );
+  const categoryById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c])), [categories]);
+  const [sortBy, setSortBy] = useState<"date" | "size">("date");
+  const [showAll, setShowAll] = useState(false);
+  const today = householdToday();
+
+  // The month by day: the planned items' own dates, and each debt minimum on its due day.
+  const stripItems = useMemo(() => (summary ? [...summary.income, ...summary.bills].map((r) => r.item) : []), [summary]);
+  const debtDays = useMemo(
+    () =>
+      debtMinRows.flatMap((r) => {
+        const day = r.dueDay ?? (r.nextOccurrence ? Number(r.nextOccurrence.slice(8, 10)) : null);
+        const amount = Math.abs(Number(r.amount) || 0);
+        return day && amount > 0 ? [{ day, amount }] : [];
+      }),
+    [debtMinRows],
+  );
+  const bars = useMemo(() => monthDayBars(currentMonth, stripItems, debtDays, today), [currentMonth, stripItems, debtDays, today]);
+  const issues = useMemo(() => (summary ? findBillsIssues(summary).issues : []), [summary]);
 
   // Gate on data only — global keepPreviousData keeps the previous
   // month's summary visible during refetches so we never flash a
@@ -653,12 +520,57 @@ export default function BillsPage() {
     );
   }
 
-  const incomeRows = summary.income;
-  // Sort Bills & Expenses by next-occurrence date so the list reads
-  // chronologically (earliest upcoming first) instead of alphabetically.
-  // Rows without a nextOccurrence (e.g. paused items) sort to the end,
-  // tiebreaking by name to keep the order stable.
-  const billRows = [...summary.bills].sort((a, b) => {
+  // ── The month's three figures: the summary's own, as before (income and bills at their monthly rate, debt minimums) ──
+  const incomeMonthly = Number(summary.monthly.income) || 0;
+  const billsMonthly = Number(summary.monthly.bills) || 0;
+  const debtMin = debtMinRows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
+  const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", year: Number(currentMonth.slice(0, 4)) === Number(today.slice(0, 4)) ? undefined : "numeric" }).format(new Date(currentMonth + "T00:00:00"));
+  const monthLong = new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(currentMonth + "T00:00:00"));
+  const statusHead = new Intl.DateTimeFormat("en-US", { month: "short" }).format(new Date(currentMonth + "T00:00:00")).toUpperCase();
+
+  // ── The bills table: planned bills and debt minimums together ──
+  const billRowsAll: BillRow[] = [
+    ...summary.bills.map((r): BillRow => {
+      const item = r.item;
+      const linkedDebt = item.debtId ? (debts ?? []).find((d) => d.id === item.debtId) : null;
+      const cat = item.categoryId ? categoryById.get(item.categoryId) : null;
+      return {
+        key: item.id,
+        date: r.nextOccurrence,
+        name: item.name,
+        envelope: linkedDebt ? "Debt" : (cat?.name ?? ""),
+        every: everyLabel(item),
+        amount: Math.abs(Number(item.amount) || 0),
+        active: isActive(item),
+        status: billStatus({ active: isActive(item), planned: Number(r.monthlyAmount) || 0, actual: Number(r.actualAmount) || 0, nextOccurrence: r.nextOccurrence, today }),
+        actual: Number(r.actualAmount) || 0,
+        item,
+      };
+    }),
+    ...debtMinRows.map((r: BillsDebtMinRow): BillRow => ({
+      key: `debt-${r.debtId}`,
+      date: r.nextOccurrence ?? null,
+      name: `${r.debtName}`,
+      envelope: "Debt",
+      every: r.dueDay ? ordinalOf(r.dueDay) : "Month",
+      amount: Math.abs(Number(r.amount) || 0),
+      active: true,
+      status: null,
+      actual: 0,
+      debtId: r.debtId,
+    })),
+  ];
+  const sorted = [...billRowsAll].sort((a, b) => {
+    if (sortBy === "size") return b.amount - a.amount || a.name.localeCompare(b.name);
+    if (a.date && b.date) return a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name);
+    if (a.date) return -1;
+    if (b.date) return 1;
+    return a.name.localeCompare(b.name);
+  });
+  const PAGE = 10;
+  const shown = showAll ? sorted : sorted.slice(0, PAGE);
+
+  const incomeRows = [...summary.income].sort((a, b) => {
     const ad = a.nextOccurrence ?? "";
     const bd = b.nextOccurrence ?? "";
     if (ad && bd) return ad < bd ? -1 : ad > bd ? 1 : a.item.name.localeCompare(b.item.name);
@@ -666,380 +578,184 @@ export default function BillsPage() {
     if (bd) return 1;
     return a.item.name.localeCompare(b.item.name);
   });
-  const incomeMonthly = Number(summary.monthly.income) || 0;
-  const billsMonthly = Number(summary.monthly.bills) || 0;
-  const activeCount = summary.monthly.active;
 
-  const debtMin = debtMinRows.reduce(
-    (s, r) => s + Math.abs(Number(r.amount) || 0),
-    0,
-  );
-  const totalOutflow = billsMonthly + debtMin;
-  const net = incomeMonthly - totalOutflow;
-  const committedPct =
-    incomeMonthly > 0 ? Math.round((totalOutflow / incomeMonthly) * 100) : 0;
-
-  // #303 — actual-so-far totals per group, mirroring the per-row
-  // "$X paid / $X so far" labels. Sum BillsSummaryRow.actualAmount across
-  // active items only, matching how monthly planned totals exclude paused
-  // items (see api-server bills route).
-  const sumActiveActual = (rows: BillsSummaryRow[]) =>
-    rows.reduce(
-      (s, r) =>
-        isActive(r.item) ? s + (Number(r.actualAmount) || 0) : s,
-      0,
-    );
-  const incomeActual = sumActiveActual(incomeRows);
-  const billsActual = sumActiveActual(billRows);
-
-  // Weekly-first lead: exactly what's due in the selected window (this week by
-  // default). Same expressions as before, hoisted out of the JSX so the
-  // headline Stat can quote the total the list below sums to.
-  const dueRange = rangeForMode(dueMode);
-  const dueRows = billRows.filter(
-    (r) =>
-      r.nextOccurrence &&
-      r.nextOccurrence >= dueRange.from &&
-      r.nextOccurrence <= dueRange.to,
-  );
-  const dueTotal = dueRows.reduce(
-    (s, r) => s + Math.abs(Number(r.item.amount) || 0),
-    0,
-  );
-  const windowWord =
-    dueMode === "wk" ? "this week" : dueMode === "mo" ? "this month" : "this year";
+  const openRow = (r: BillRow) => {
+    if (r.item) openEdit(r.item);
+    else if (r.debtId) setLocation(r.debtId === "avalanche-extra" ? "/debt" : `/debt?focus=${r.debtId}`);
+  };
+  const addNew = (kind: ItemKind) => {
+    setEditing(null);
+    setForm({ ...DEFAULT_FORM, kind });
+    setDialogOpen(true);
+  };
 
   return (
-    <PageGrid>
-      {/* ── Header ───────────────────────────────────────────────────────── */}
-      {/* ⚠️ EXACTLY "Bills". Five e2e specs gate on
-          getByRole("heading", { name: /^bills$/i }), and four more on the
-          loose /bills/i — which is also why no other heading on this page may
-          contain the word. (2026-11-12) The shared PageHeader: the month
-          stepper and Add are its actions. */}
-      <PageHeader
-        className="span-12"
-        title="Bills"
-        actions={
+    <div className="space-y-4" data-testid="bills-screen">
+      {/* ⚠️ The one heading that reads "Bills" is the list's own (e2e looks for it by role and name). */}
+      <Card data-testid="bills-month-strip">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Label>{monthLong} · day by day</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-control bg-white px-1 py-0.5 ring-1 ring-brand-line">
+            <Chip tone="good" data-testid="chip-in">In {whole(incomeMonthly)}</Chip>
+            <Chip data-testid="chip-bills">Bills {whole(billsMonthly)}</Chip>
+            <Chip data-testid="chip-debt">Debt {whole(debtMin)}</Chip>
+            <span className="ml-1 inline-flex items-center rounded-full bg-chip-bg text-micro font-semibold text-foreground">
               <button
                 type="button"
-                className={btnLink}
+                className="press rounded-full px-2.5 py-1 disabled:opacity-40"
                 onClick={() => changeMonth(-1)}
                 disabled={atFloor}
-                aria-disabled={atFloor}
                 aria-label="Previous month"
-                title={atFloor ? "April 2026 is the earliest month" : undefined}
                 data-testid="button-prev-month"
               >
-                <ChevronLeft className="h-4 w-4" />
+                ‹
               </button>
-              <span
-                className="w-32 text-center text-label font-medium text-foreground"
-                data-testid="text-current-month"
-              >
-                {monthName}
+              <span className="min-w-[2.5rem] text-center" data-testid="text-current-month" aria-live="polite">
+                {monthShort}
               </span>
-              {billsSwitching ? (
-                <span role="status" className="text-micro text-neutral-600" data-testid="bills-switching">
-                  Showing {new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(shownMonth + "T00:00:00"))} while {monthName} loads
-                </span>
-              ) : null}
-              <button
-                type="button"
-                className={btnLink}
-                onClick={() => changeMonth(1)}
-                aria-label="Next month"
-                data-testid="button-next-month"
-              >
-                <ChevronRight className="h-4 w-4" />
+              <button type="button" className="press rounded-full px-2.5 py-1" onClick={() => changeMonth(1)} aria-label="Next month" data-testid="button-next-month">
+                ›
               </button>
-            </div>
-            <button
-              type="button"
-              className={btn}
-              onClick={openNew}
-              data-testid="button-add-bill"
-            >
-              <Plus className="mr-1 inline h-4 w-4 align-[-2px]" />
+            </span>
+          </div>
+        </div>
+        {billsSwitching ? (
+          <span role="status" className="sr-only" data-testid="bills-switching">
+            {monthName}
+          </span>
+        ) : null}
+        <div className="mt-4">
+          <MonthStrip bars={bars} />
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <Card data-testid="bills-list">
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 className="text-title font-semibold text-foreground">Bills</h2>
+            <Chip data-testid="bills-count">{sorted.length}</Chip>
+            <ChoiceChips<"date" | "size">
+              ariaLabel="Order"
+              value={sortBy}
+              onChange={setSortBy}
+              options={[
+                { value: "date", label: "By date" },
+                { value: "size", label: "By size" },
+              ]}
+            />
+            <button type="button" className={`${btnSm} ml-auto`} onClick={() => addNew("bill")} data-testid="button-add-bill">
               Add
             </button>
           </div>
-        }
-      />
-
-      {/* ── Headline ─────────────────────────────────────────────────────── */}
-        {/* (2026-11-12) The three headline figures are ONE summary group, split by hairlines. */}
-        <SummaryGroup
-          className="span-12 lg:grid-cols-3 [&>:last-child]:col-span-2 [&>:last-child]:border-r-0 lg:[&>:last-child]:col-span-1"
-          data-testid="bills-summary"
-        >
-          <SummaryFigure
-            label={`Due ${windowWord}`}
-            value={formatCurrency(dueTotal)}
-            hint={`${dueRows.length} item${dueRows.length === 1 ? "" : "s"} · ${dueRange.label}`}
-          />
-          <SummaryFigure
-            label={net >= 0 ? "Net this month" : "Net · short"}
-            value={formatCurrency(net)}
-            tone={net >= 0 ? "neutral" : "bad"}
-            hint={`${committedPct}% of income committed`}
-          />
-          <SummaryFigure
-            label="Active items"
-            value={String(activeCount)}
-            hint="income + bills"
-          />
-        </SummaryGroup>
-
-        <div className="span-8 space-y-4">
-          {/* ── Due window ───────────────────────────────────────────────── */}
-          <div className="panel" data-testid="bills-due-lead">
-            <div className="panel-head">
-              <div className="text-title font-semibold text-foreground">
-                Due {windowWord}
-              </div>
-              <Help>
-                {`Recurring bills whose next occurrence lands inside ${dueRange.label}. Debt minimums are listed separately below.`}
-              </Help>
-              {/* ⚠️ `-my-1` is an optical correction, not a nudge: the
-                  segmented control is taller than a line of head text, and
-                  without it this card's head grows ~6px and its title stops
-                  sharing a baseline with the sibling card beside it. */}
-              <TimeRangeToggle
-                value={dueMode}
-                onChange={setDueMode}
-                className="-my-1 ml-auto"
-              />
-            </div>
-            {dueRows.length ? (
-              <div className={scrollX}>
-              <table className="w-full min-w-[22rem]">
-                <thead>
-                  <tr>
-                    <th className={th}>Due</th>
-                    <th className={th}>Item</th>
-                    <th className={`${th} text-right`}>Amount</th>
+          <div className="overflow-x-auto">
+            <table className={`${table} sm:min-w-[40rem] [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4`}>
+              <thead>
+                <tr>
+                  <th className={th}>Next</th>
+                  <th className={th}>Bill</th>
+                  <th className={`${th} hidden sm:table-cell`}>Envelope</th>
+                  <th className={`${th} hidden sm:table-cell`}>Every</th>
+                  <th className={`${th} text-right`}>Amount</th>
+                  <th className={`${th} text-right`}>{statusHead}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr
+                    key={r.key}
+                    onClick={() => openRow(r)}
+                    data-testid={r.item ? `row-bill-${r.item.id}` : `row-debt-min-${r.debtId}`}
+                    className="cursor-pointer hover:bg-chrome-hover"
+                  >
+                    <td className={`${td} whitespace-nowrap`}>{r.date ? shortDate(r.date) : "—"}</td>
+                    <td className={`${td} font-semibold ${r.active ? "text-foreground" : "text-secondary-ink line-through"}`}>
+                      <span className="block max-w-[5.5rem] truncate sm:max-w-[18rem]">{r.name}</span>
+                    </td>
+                    <td className={`${td} hidden text-secondary-ink sm:table-cell`}>
+                      {r.item ? (
+                        <span data-testid={`chip-category-${r.item.id}`}>{r.envelope}</span>
+                      ) : (
+                        r.envelope
+                      )}
+                    </td>
+                    <td className={`${td} hidden whitespace-nowrap text-secondary-ink sm:table-cell`}>{r.every}</td>
+                    <td className={`${tdNum} whitespace-nowrap font-semibold`}>{cents(r.amount)}</td>
+                    <td className={`${td} whitespace-nowrap text-right`} data-testid={r.item ? `status-${r.item.id}` : undefined}>
+                      <StatusChip row={r} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {dueRows.map((r) => (
-                    <tr key={r.item.id}>
-                      <td className={`${td} w-px`}>
-                        <DueCell iso={r.nextOccurrence} />
-                      </td>
-                      <td className={td}>
-                        <span className="block max-w-[26rem] truncate">
-                          {r.item.name}
-                        </span>
-                      </td>
-                      <td className={`${tdNum} whitespace-nowrap`}>
-                        −{formatCurrency(Math.abs(Number(r.item.amount) || 0))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            ) : (
-              <p className={emptyNote}>Nothing due {windowWord}</p>
-            )}
+                ))}
+              </tbody>
+            </table>
           </div>
+          <div className="mt-3 flex items-center justify-between text-micro text-secondary-ink">
+            <span className="fig">{showAll || sorted.length <= PAGE ? `${sorted.length} of ${sorted.length}` : `${PAGE} of ${sorted.length}`}</span>
+            {sorted.length > PAGE ? (
+              <button type="button" className="press rounded-control text-label font-semibold text-foreground hover:underline" onClick={() => setShowAll((v) => !v)} data-testid="bills-show-all">
+                {showAll ? "Show fewer" : "Show all"}
+              </button>
+            ) : null}
+          </div>
+        </Card>
 
-          <BillsHealthCheck summary={summary} />
+        <div className="space-y-4">
+          <Card data-testid="money-in">
+            <div className="mb-3 flex items-center gap-3">
+              <h2 className="text-title font-semibold text-foreground">Money in</h2>
+              <Chip data-testid="money-in-count">{incomeRows.length}</Chip>
+              <button type="button" className={`${btnSecondary} ml-auto`} onClick={() => addNew("income")} data-testid="button-add-income">
+                Add
+              </button>
+            </div>
+            <table className={table}>
+              <thead>
+                <tr>
+                  <th className={th}>
+                    <span className="sr-only">Item</span>
+                  </th>
+                  <th className={th}>Next</th>
+                  <th className={`${th} text-right`}>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {incomeRows.map((r) => (
+                  <MoneyInRow key={r.item.id} row={r} today={today} onOpen={() => openEdit(r.item)} />
+                ))}
+              </tbody>
+            </table>
+          </Card>
 
-          <BillGroupCard
-            title="Income"
-            total={incomeMonthly}
-            tone="income"
-            rows={incomeRows}
-            onEdit={openEdit}
-            onToggleActive={onToggleActive}
-            onDeleteRow={onDeleteRow}
-            togglingId={updateItem.isPending ? togglingId : null}
-            categories={categories ?? []}
-            debts={debts ?? []}
-          />
-          <BillGroupCard
-            title="Bills & Expenses"
-            total={billsMonthly}
-            tone="bill"
-            rows={billRows}
-            onEdit={openEdit}
-            onToggleActive={onToggleActive}
-            onDeleteRow={onDeleteRow}
-            togglingId={updateItem.isPending ? togglingId : null}
-            categories={categories ?? []}
-            debts={debts ?? []}
-          />
-          {debtMinRows.length > 0 ? (
-            <DebtMinimumsCard
-              rows={debtMinRows}
-              total={debtMin}
-              onOpen={(debtId) =>
-                // The synthetic "Avalanche extra payment" row uses a
-                // sentinel id (not a real debt) — deep-link to the
-                // Avalanche page with no focus param.
-                setLocation(
-                  debtId === "avalanche-extra"
-                    ? "/avalanche"
-                    : `/avalanche?focus=${debtId}`,
-                )
-              }
-            />
-          ) : null}
-          {archivedDebtsList.length > 0 && (
-            <div className="panel" data-testid="card-archived-debts">
-              <div className="panel-head">
-                <Lock className="h-3.5 w-3.5 text-neutral-400" aria-hidden />
-                <div className="text-title font-semibold text-neutral-600">
-                  Archived debts
-                </div>
-                <span className="chip gray">Paid off</span>
-                <span className="ml-auto text-micro text-neutral-500">
-                  manage on the Debt page
-                </span>
-              </div>
-              <div className={scrollX}>
-              <table className="w-full min-w-[18rem]">
-                <tbody>
-                  {archivedDebtsList.map((d) => (
-                    <tr
-                      key={d.id}
-                      className="cursor-pointer hover:bg-brand-tint"
-                      onClick={() => setLocation(`/avalanche?focus=${d.id}`)}
-                      data-testid={`row-archived-debt-${d.id}`}
+          {issues.length > 0 ? (
+            <Card data-testid="bills-fix">
+              <Label>Fix</Label>
+              <ul className="mt-2 space-y-2">
+                {issues.map((iss, i) => (
+                  <li key={`${iss.kind}-${i}`} className="flex flex-wrap items-center gap-2" data-testid={`health-issue-${iss.kind}`}>
+                    <span className="min-w-0 flex-1 text-body text-foreground">
+                      {iss.title}{" "}
+                      <Chip tone="bad" className="align-middle">
+                        {iss.kind === "duplicate" ? "counted twice" : "no due day"}
+                      </Chip>
+                    </span>
+                    <button
+                      type="button"
+                      className={btnSecondary}
+                      data-testid={`button-fix-${iss.kind}`}
+                      onClick={() => {
+                        const it = iss.itemId ? summary.bills.find((b) => b.item.id === iss.itemId)?.item : undefined;
+                        if (it) openEdit(it);
+                        else if (iss.debtId) setLocation(`/debt?focus=${iss.debtId}`);
+                      }}
                     >
-                      <td className={`${td} text-neutral-500`}>
-                        {d.name}
-                      </td>
-                      {/* (C10) Netted — this row deep-links to /avalanche, and
-                          the two screens must not quote different numbers for
-                          the debt the reader just clicked. */}
-                      <td className={`${tdNum} text-neutral-500`}>
-                        {formatCurrency(effectiveDebtBalance(d))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
-          )}
+                      Fix
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
         </div>
-
-        {/* ── Side column ────────────────────────────────────────────────── */}
-        <div className="span-4 space-y-4">
-          <div className="panel">
-            <div className="panel-head">
-              <div className="text-title font-semibold text-foreground">Per month</div>
-              <Help>
-                Recurring items at their monthly rate. The smaller figure beside
-                income and bills is what has actually been matched to those items
-                so far this month.
-              </Help>
-            </div>
-            <div className={scrollX}><table className="w-full min-w-[20rem]">
-              <tbody>
-                <SummaryRow
-                  label="Income"
-                  amount={incomeMonthly}
-                  tone="income"
-                  actual={incomeActual}
-                  actualTestId="text-income-actual"
-                  valueTestId="text-summary-income"
-                />
-                <SummaryRow
-                  label="Bills"
-                  amount={-billsMonthly}
-                  tone="bill"
-                  actual={billsActual}
-                  actualTestId="text-bills-actual"
-                  valueTestId="text-summary-bills"
-                />
-                <SummaryRow label="Debt minimums" amount={-debtMin} tone="bill" />
-                <SummaryRow label="Total outflow" amount={-totalOutflow} tone="bill" />
-                <tr>
-                  <td className={`${td} border-b-0 font-semibold text-foreground`}>
-                    Net
-                  </td>
-                  <td
-                    className={`${tdNum} border-b-0 text-title font-semibold ${
-                      net >= 0 ? "text-foreground" : "text-bad-ink"
-                    }`}
-                    data-testid="text-net-monthly"
-                  >
-                    {net >= 0 ? "+" : ""}
-                    {formatCurrency(net)}
-                  </td>
-                </tr>
-              </tbody>
-            </table></div>
-          </div>
-
-          <div className="panel" data-testid="card-actual-this-month">
-            <div className="panel-head">
-              <div className="text-title font-semibold text-foreground">Actual</div>
-              <Help>
-                Every real transaction in the month, not just the ones matched to
-                a bill. Transfers are excluded.
-              </Help>
-              <span
-                className="ml-auto text-micro text-neutral-500"
-                data-testid="text-actual-month-label"
-              >
-                {new Date(currentMonth + "T00:00:00").toLocaleDateString("en-US", {
-                  month: "long",
-                })}{" "}
-                so far
-              </span>
-            </div>
-            <div className={scrollX}><table className="w-full min-w-[20rem]">
-              <tbody>
-                <SummaryRow
-                  label="Income"
-                  amount={actualThisMonth.income}
-                  tone="income"
-                  valueTestId="text-actual-income"
-                />
-                <SummaryRow
-                  label="Spend"
-                  amount={-actualThisMonth.spend}
-                  tone="bill"
-                  valueTestId="text-actual-spend"
-                />
-                <tr>
-                  <td className={`${td} border-b-0 font-semibold text-foreground`}>
-                    Net
-                  </td>
-                  <td
-                    className={`${tdNum} border-b-0 text-title font-semibold ${
-                      actualThisMonth.net >= 0 ? "text-foreground" : "text-bad-ink"
-                    }`}
-                    data-testid="text-actual-net"
-                  >
-                    {actualThisMonth.net >= 0 ? "+" : ""}
-                    {formatCurrency(actualThisMonth.net)}
-                  </td>
-                </tr>
-              </tbody>
-            </table></div>
-            <Foot>Real transactions, transfers excluded.</Foot>
-          </div>
-
-          <Link href="/forecast" className="panel panel-link block">
-            <div className="flex items-center justify-between px-4 py-3">
-              <div>
-                <div className={fieldLabel}>Next</div>
-                <div className="text-body font-medium text-brand-navy">
-                  Cash forecast
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-neutral-400" />
-            </div>
-          </Link>
-        </div>
+      </div>
 
       <Dialog
         open={dialogOpen}
@@ -1339,431 +1055,56 @@ export default function BillsPage() {
           </form>
         </DialogContent>
       </Dialog>
-    </PageGrid>
+    </div>
   );
 }
 
-/**
- * One line of the Per month / Actual tables.
- *
- * ⚠️ THE SIGN LOGIC IS PINNED BY E2E. `text-summary-bills` reads "-$300.00"
- * (ASCII hyphen, from Intl) while the group-card totals read "−$300.00"
- * (U+2212, an explicit sign character). Both are asserted with exact-text
- * matchers, so neither may be "tidied" into the other.
- */
-function SummaryRow({
-  label,
-  amount,
-  tone,
-  actual,
-  actualTestId,
-  valueTestId,
-}: {
-  label: string;
+type BillRow = {
+  key: string;
+  date: string | null;
+  name: string;
+  envelope: string;
+  every: string;
   amount: number;
-  tone: "income" | "bill";
-  actual?: number;
-  actualTestId?: string;
-  valueTestId?: string;
-}) {
-  const positive = amount >= 0;
-  const sign = positive && tone === "income" ? "+" : "";
+  active: boolean;
+  /** Null for a debt minimum: the summary serves no matched amount for it. */
+  status: ReturnType<typeof billStatus> | null;
+  actual: number;
+  item?: RecurringItem;
+  debtId?: string;
+};
+
+function ordinalOf(n: number): string {
+  return everyLabel({ frequency: "monthly", dayOfMonth: n, anchorDate: null });
+}
+
+/** This month's status of a bill: Due, Late, Paid, Paid $X when it is not the plan, Paused. A debt minimum shows none. */
+function StatusChip({ row }: { row: BillRow }) {
+  const s = row.status;
+  if (!s) return null;
+  if (s.kind === "paused") return <Chip className="font-normal text-secondary-ink">Paused</Chip>;
+  if (s.kind === "paid") return <Chip tone="good">Paid</Chip>;
+  if (s.kind === "off") return <Chip tone="bad">Paid {cents(row.actual)}</Chip>;
+  if (s.kind === "late") return <Chip tone="bad">Late</Chip>;
+  return <Chip>Due</Chip>;
+}
+
+/** One money-in row. "not in": its day passed and nothing has matched it this month. */
+function MoneyInRow({ row, today, onOpen }: { row: BillsSummaryRow; today: string; onOpen: () => void }) {
+  const item = row.item;
+  const active = isActive(item);
+  const notIn = active && !(Number(row.actualAmount) > 0) && row.nextOccurrence != null && row.nextOccurrence < today;
   return (
-    <tr>
-      <td className={`${td} whitespace-nowrap text-neutral-500`}>{label}</td>
-      <td className={`${tdNum} whitespace-nowrap`}>
-        <span data-testid={valueTestId}>
-          {sign}
-          {formatCurrency(amount)}
+    <tr onClick={onOpen} data-testid={`row-bill-${item.id}`} className="cursor-pointer hover:bg-chrome-hover">
+      <td className={`${td} font-semibold ${active ? "text-foreground" : "text-secondary-ink line-through"}`}>
+        <span className="inline-flex flex-wrap items-center gap-2">
+          {item.name}
+          {notIn ? <Chip tone="bad" className="font-normal" data-testid={`not-in-${item.id}`}>not in</Chip> : null}
+          {!active ? <Chip className="font-normal text-secondary-ink">Paused</Chip> : null}
         </span>
-        {actual !== undefined ? (
-          <span
-            className="ml-1.5 text-micro text-neutral-500"
-            data-testid={actualTestId}
-            title={`${formatCurrency(actual)} actual so far this month`}
-          >
-            / {formatCurrency(actual)} so far
-          </span>
-        ) : null}
       </td>
+      <td className={`${td} whitespace-nowrap text-secondary-ink`}>{row.nextOccurrence ? shortDate(row.nextOccurrence) : "—"}</td>
+      <td className={`${tdNum} whitespace-nowrap font-semibold text-chip-good-ink`}>{cents(Math.abs(Number(item.amount) || 0))}</td>
     </tr>
-  );
-}
-
-function BillGroupCard({
-  title,
-  total,
-  tone,
-  rows,
-  onEdit,
-  onToggleActive,
-  onDeleteRow,
-  togglingId,
-  categories,
-  debts,
-}: {
-  title: string;
-  total: number;
-  tone: "income" | "bill";
-  rows: BillsSummaryRow[];
-  onEdit: (item: RecurringItem, opts?: { focus?: "category" }) => void;
-  onToggleActive: (item: RecurringItem) => void;
-  onDeleteRow: (item: RecurringItem) => void;
-  togglingId: string | null;
-  categories: Category[];
-  debts: Debt[];
-}) {
-  // (#691) Index categories/debts by id so each row can resolve its
-  // chip in O(1) instead of scanning the list per render. Rows whose
-  // categoryId points at a deleted category (stale link after the
-  // category was removed) simply skip the chip — never crash.
-  const categoryById = useMemo(() => {
-    const m = new Map<string, Category>();
-    for (const c of categories) m.set(c.id, c);
-    return m;
-  }, [categories]);
-  const debtById = useMemo(() => {
-    const m = new Map<string, Debt>();
-    for (const d of debts) m.set(d.id, d);
-    return m;
-  }, [debts]);
-  const sign = tone === "income" ? "+" : "−";
-
-  return (
-    <div className="panel">
-      {/* ⚠️ The title is a <div>, not a heading: four e2e specs match
-          getByRole("heading", { name: /bills/i }) and a second heading
-          containing "Bills" would be a strict-mode violation. */}
-      <div className="panel-head">
-        <div className="text-title font-semibold text-foreground">{title}</div>
-        <span className="text-micro text-neutral-500">
-          {rows.length} item{rows.length === 1 ? "" : "s"}
-        </span>
-        <span
-          className="ml-auto fig text-label font-semibold text-foreground"
-          data-testid={`text-group-total-${tone}`}
-        >
-          {sign}
-          {formatCurrency(total)}
-        </span>
-      </div>
-
-      {rows.length === 0 ? (
-        <p className={emptyNote}>No {title.toLowerCase()} yet</p>
-      ) : (
-        <div className={scrollX}>
-          <table className="w-full min-w-[26rem]">
-            <thead>
-              <tr>
-                <th className={th}>Due</th>
-                <th className={th}>Item</th>
-                <th className={`${th} text-right`}>Amount</th>
-                <th className={`${th} text-right`}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ item, nextOccurrence, monthlyAmount, actualAmount }) => {
-                const active = isActive(item);
-                // (#691) Resolve the chip shown under the row name so users
-                // can see at a glance which Budget envelope this item feeds.
-                // Debt-linked bills are driven by the Debt Tracker (their
-                // category comes from the matching Debt — Minimum Payments
-                // row), so we mark them with a lock + the debt's name.
-                // Plain categorized bills show the envelope name.
-                // Uncategorized bills surface a muted "No category" hint that
-                // opens the edit modal so the wiring is one click away.
-                const linkedDebt = item.debtId ? debtById.get(item.debtId) : null;
-                const linkedCategory = item.categoryId
-                  ? categoryById.get(item.categoryId)
-                  : null;
-                const amt = Number(monthlyAmount) || 0;
-                const actual = Number(actualAmount) || 0;
-                // (#413) Display the per-event amount the user entered (e.g.
-                // "+$4,050.00 biweekly") instead of the smoothed monthly
-                // projection. The badge below still compares actual vs.
-                // monthlyAmount so paid/partial status is unchanged.
-                const perEvent = Number(item.amount) || 0;
-                // (#492) Use the API's calendar-expanded monthlyAmount for the
-                // hint so it always equals the Budget page's "Budgeted" column
-                // for the same line and same viewed month (e.g. a 3-paycheck
-                // biweekly month shows the 3× total, not the smoothed 26/12).
-                const display = formatBillRowAmount(perEvent, item.frequency, sign, amt);
-                // (#70) Status of the actual vs. planned amount this month.
-                // - "paid": actual covers ≥99% of planned (a small float fudge)
-                // - "partial": some money has moved but not the full plan
-                // - "none": nothing matched yet — keep the row neutral
-                const planned = amt;
-                const ratio = planned > 0 ? actual / planned : actual > 0 ? 1 : 0;
-                const status: "paid" | "partial" | "none" =
-                  actual <= 0
-                    ? "none"
-                    : ratio >= 0.99
-                      ? "paid"
-                      : "partial";
-                return (
-                  <tr
-                    key={item.id}
-                    className="cursor-pointer hover:bg-brand-tint"
-                    onClick={() => onEdit(item)}
-                    data-testid={`row-bill-${item.id}`}
-                  >
-                    <td className={`${td} w-px align-top`}>
-                      <DueCell iso={nextOccurrence} />
-                    </td>
-                    {/* ⚠️ NOT `max-w-0`. The usual table truncation trick
-                        collapses this cell's flex rows and chews the frequency
-                        label down to "monthly · …"; the name gets a bounded
-                        width of its own instead, and the meta line never
-                        truncates. */}
-                    <td className={td}>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`max-w-[26rem] truncate font-medium ${
-                            active ? "text-brand-ink" : "text-neutral-400 line-through"
-                          }`}
-                        >
-                          {item.name}
-                        </span>
-                        {!active && <span className="chip gray">Paused</span>}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-neutral-500">
-                        <span className="whitespace-nowrap">{frequencyLabel(item)}</span>
-                        {linkedDebt ? (
-                          <span
-                            className="inline-flex shrink-0 items-center gap-1 rounded-[4px] bg-neutral-100 px-2 py-0.5 text-neutral-600"
-                            title="Managed by the Debt Tracker — category comes from the matching Debt — Minimum Payments row."
-                            data-testid={`chip-category-${item.id}`}
-                          >
-                            <Lock className="h-3 w-3" aria-hidden />
-                            Debt · {linkedDebt.name}
-                          </span>
-                        ) : linkedCategory ? (
-                          // ⚠️ EXACTLY ONE TEXT NODE. A unit test asserts
-                          // textContent === the category name, so no icon, no
-                          // group prefix, no separator may live in here.
-                          <span
-                            className="inline-flex shrink-0 items-center rounded-[4px] bg-neutral-100 px-2 py-0.5 text-neutral-600"
-                            title={`${linkedCategory.groupName} · ${linkedCategory.name}`}
-                            data-testid={`chip-category-${item.id}`}
-                          >
-                            {linkedCategory.name}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="press shrink-0 rounded-[4px] border border-dashed border-brand-line px-2 py-0.5 text-neutral-600 hover:border-brand-navy/40 hover:text-brand-navy"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEdit(item, { focus: "category" });
-                            }}
-                            title="Link this bill to a Budget category"
-                            data-testid={`chip-category-none-${item.id}`}
-                          >
-                            No category
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className={`${tdNum} whitespace-nowrap align-top`}>
-                      <div className="font-medium text-foreground">
-                        {display.amountText}
-                      </div>
-                      {display.monthlyHint ? (
-                        <div className="text-micro text-neutral-500">
-                          {display.monthlyHint}
-                        </div>
-                      ) : null}
-                      {/* ⚠️ E2E pins the trailing words ("paid" / "so far"), the
-                          title sentences, AND the icon count: paid has exactly
-                          one <svg>, partial has none. */}
-                      {active && status !== "none" ? (
-                        <div
-                          className={`flex items-center justify-end gap-1 text-micro ${
-                            status === "paid" ? "text-brand-navy" : "text-neutral-500"
-                          }`}
-                          data-testid={`text-actual-${item.id}`}
-                          title={
-                            status === "paid"
-                              ? `Paid ${formatCurrency(actual)} of ${formatCurrency(planned)} planned`
-                              : `Partial — ${formatCurrency(actual)} of ${formatCurrency(planned)} planned`
-                          }
-                        >
-                          {status === "paid" ? (
-                            <Check className="h-3 w-3" aria-hidden />
-                          ) : null}
-                          {status === "paid"
-                            ? `${formatCurrency(actual)} paid`
-                            : `${formatCurrency(actual)} so far`}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className={`${td} w-px whitespace-nowrap align-top text-right`}>
-                      <span className="inline-flex gap-1">
-                        <button
-                          type="button"
-                          className={btnLink}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleActive(item);
-                          }}
-                          disabled={togglingId === item.id}
-                          aria-label={active ? `Pause ${item.name}` : `Resume ${item.name}`}
-                          title={active ? "Pause" : "Resume"}
-                          data-testid={`button-toggle-active-${item.id}`}
-                        >
-                          {active ? (
-                            <Pause className="h-3.5 w-3.5" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className={btnLink}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEdit(item);
-                          }}
-                          aria-label={`Edit ${item.name}`}
-                          title="Edit"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          className={btnLinkDanger}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteRow(item);
-                          }}
-                          aria-label={`Delete ${item.name}`}
-                          title="Delete"
-                          data-testid={`button-delete-row-${item.id}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DebtMinimumsCard({
-  rows,
-  total,
-  onOpen,
-}: {
-  rows: BillsDebtMinRow[];
-  total: number;
-  onOpen: (debtId: string) => void;
-}) {
-  return (
-    <div className="panel" data-testid="card-debt-minimums">
-      <div className="panel-head">
-        <Lock className="h-3.5 w-3.5 text-neutral-400" aria-hidden />
-        <div className="text-title font-semibold text-foreground">Debt minimums</div>
-        <Help>
-          Synced from Debts and edited on the Debt page, never here. Each minimum
-          stops on the month the avalanche pays that debt off.
-        </Help>
-        <span className="ml-auto fig text-label font-semibold text-foreground">
-          −{formatCurrency(total)}
-        </span>
-      </div>
-      <div className={scrollX}>
-      <table className="w-full min-w-[24rem]">
-        <thead>
-          <tr>
-            <th className={th}>Due</th>
-            <th className={th}>Debt</th>
-            <th className={`${th} text-right`}>Amount</th>
-            <th className={`${th} text-right`}>
-              <span className="sr-only">Locked</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const min = Number(r.minPayment) || 0;
-            const amt = Math.abs(Number(r.amount) || 0);
-            const endsThisCycle = r.endsThisCycle === true;
-            if (endsThisCycle) {
-              return (
-                <tr
-                  key={r.debtId}
-                  className="cursor-pointer hover:bg-brand-tint"
-                  onClick={() => onOpen(r.debtId)}
-                  data-testid={`row-debt-min-paid-${r.debtId}`}
-                >
-                  {/* ⚠️ The date column stays a date column. Putting the chip
-                      here instead widened it for every row in the table and
-                      knocked the Debt column out of line with the bill tables
-                      above. */}
-                  <td className={`${td} w-px`}>
-                    <DueCell iso={r.nextOccurrence ?? null} />
-                  </td>
-                  <td className={td}>
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-neutral-500 line-through">
-                        {r.debtName} minimum
-                      </span>
-                      <span className="chip ok">Paid off</span>
-                    </div>
-                    <div className="mt-0.5 truncate text-micro text-neutral-500">
-                      Stops at payoff · was {formatCurrency(min)}/mo
-                    </div>
-                  </td>
-                  <td className={`${tdNum} text-neutral-400 line-through`}>
-                    −{formatCurrency(min)}
-                  </td>
-                  <td className={`${td} w-px text-right`}>
-                    <Lock
-                      className="inline h-3.5 w-3.5 text-neutral-400"
-                      aria-label="Locked — managed by Debts"
-                    />
-                  </td>
-                </tr>
-              );
-            }
-            return (
-              <tr
-                key={r.debtId}
-                className="cursor-pointer hover:bg-brand-tint"
-                onClick={() => onOpen(r.debtId)}
-                data-testid={`row-debt-min-${r.debtId}`}
-              >
-                <td className={`${td} w-px`}>
-                  <DueCell iso={r.nextOccurrence ?? null} />
-                </td>
-                <td className={td}>
-                  <div className="truncate text-brand-ink">{r.debtName} minimum</div>
-                  <div className="mt-0.5 truncate text-micro text-neutral-500">
-                    min {formatCurrency(min)}/mo · stops at payoff
-                    {r.source === "plaid" ? " · synced from Plaid" : ""}
-                  </div>
-                </td>
-                <td className={tdNum}>−{formatCurrency(amt)}</td>
-                <td className={`${td} w-px text-right`}>
-                  <Lock
-                    className="inline h-3.5 w-3.5 text-neutral-400"
-                    aria-label="Locked — managed by Debts"
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      </div>
-    </div>
   );
 }

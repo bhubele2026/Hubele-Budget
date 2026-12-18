@@ -1,15 +1,20 @@
 /**
- * ⭐ THE NAV MODEL — one table, three surfaces (the global bar, the section tabs
- * under it, the breadcrumb). Pure: `layout.tsx` draws it, the tests walk it.
+ * ⭐ THE NAV MODEL (rebuild, Stage 1) — one table, three surfaces (the top bar's
+ * six buttons, the thin tab row under it, the `···` menu). Pure: `layout.tsx`
+ * draws it, the tests walk it.
  *
- * - The GLOBAL BAR is the same on every route: Dashboard · Banking · Amex ·
- *   Spending · Forecast · Debt · More. Exactly one is lit: the section the
- *   route belongs to.
- * - The SECTION TABS sit underneath and never replace the bar. Each route has
- *   ONE owner (`owns`), the longest matching path wins, so /reports/debt is
- *   Debt's and /reports/spending is Spending's.
- * - The word "Home" is not a label anywhere. The logo and Dashboard both go to
- *   /home.
+ * - SIX BUTTONS in the bar, the same on every route: Overview · Banking · Cards ·
+ *   Budget · Debt · Forecast. Exactly one is lit (a filled navy pill): the
+ *   section the route belongs to. Eight tabs in all: Banking (Reconcile ·
+ *   Register) and Forecast (Forecast · Bills) have two; the other four have
+ *   one, named like their button.
+ * - `···` on the right opens Rules and Settings (`MORE_ITEMS`) and the account menu.
+ * - Each route has ONE owner (`owns`), the longest matching path wins, so
+ *   an OLD route
+ *   (one that redirects at a later stage, see `lib/legacyRoutes.ts`) is owned by
+ *   the section it will land in, so the bar lights the right button while its
+ *   old content is still on screen.
+ * - The word "Home" is not a label anywhere. The mark and Overview both go to /home.
  */
 export interface NavItem {
   name: string;
@@ -28,7 +33,7 @@ export interface SectionTab extends NavItem {
   owns?: OwnedRoute[];
 }
 
-export type SectionId = "dashboard" | "banking" | "amex" | "spending" | "forecast" | "debt" | "more";
+export type SectionId = "overview" | "banking" | "cards" | "budget" | "debt" | "forecast" | "more";
 
 export interface Section extends NavItem {
   id: SectionId;
@@ -37,80 +42,85 @@ export interface Section extends NavItem {
   owns?: OwnedRoute[];
 }
 
-/** What the More menu lists, in order. */
+/** What `···` lists, in order (the account menu follows it). */
 export const MORE_ITEMS: NavItem[] = [
-  { name: "Categories", href: "/review/categories" },
-  { name: "Suggestions", href: "/review/suggestions" },
-  { name: "Ask", href: "/ask" },
-  { name: "Mapping rules", href: "/mapping-rules" },
+  { name: "Rules", href: "/mapping-rules" },
   { name: "Settings", href: "/settings" },
 ];
 
 export const SECTIONS: Section[] = [
-  { id: "dashboard", name: "Dashboard", href: "/home", tabs: [], owns: [{ path: "/home" }] },
+  {
+    id: "overview",
+    name: "Overview",
+    href: "/home",
+    tabs: [{ name: "Overview", href: "/home" }],
+  },
   {
     id: "banking",
     name: "Banking",
     href: "/banking",
     tabs: [
-      { name: "Review", href: "/banking" },
-      { name: "Chase register", href: "/transactions" },
-      { name: "Accounts", href: "/next/accounts" },
+      // /review and /review/categories fold into Reconcile at Stage 3.
+      { name: "Reconcile", href: "/banking", owns: [{ path: "/banking" }, { path: "/review" }] },
+      // /next/accounts folds into Register at Stage 3.
+      { name: "Register", href: "/transactions", owns: [{ path: "/transactions" }, { path: "/next/accounts" }] },
     ],
   },
   {
-    id: "amex",
-    name: "Amex",
+    id: "cards",
+    name: "Cards",
     href: "/amex",
-    // One tab per card is added at run time (`amexCardTabs`).
-    tabs: [{ name: "All cards", href: "/amex" }],
+    tabs: [{ name: "Cards", href: "/amex" }],
   },
   {
-    id: "spending",
-    name: "Spending",
-    href: "/spending/week",
+    id: "budget",
+    name: "Budget",
+    href: "/budget",
     tabs: [
-      { name: "This week", href: "/spending/week" },
-      { name: "Monthly allowance", href: "/spending/month" },
-      { name: "Budget", href: "/budget" },
-      { name: "Allowances", href: "/allowances" },
-      { name: "Wish list", href: "/wishlist" },
-      // Owns every /reports/* page; /reports/debt is Debt's, by the longer path.
-      { name: "Reports", href: "/reports" },
-    ],
-  },
-  {
-    id: "forecast",
-    name: "Forecast",
-    href: "/forecast/overview",
-    tabs: [
-      { name: "Overview", href: "/forecast/overview" },
-      { name: "Forecast", href: "/forecast", owns: [{ path: "/forecast" }, { path: "/next/forecast" }] },
-      // /review/categories and /review/suggestions are More's, by the longer path.
-      { name: "To review", href: "/review" },
-      { name: "Bills", href: "/bills" },
+      {
+        name: "Budget",
+        href: "/budget",
+        // The week, monthly-allowance and allowances pages fold into Budget at Stage 5 (Part B of Stage 12 retires them).
+        owns: [
+          { path: "/budget" },
+          { path: "/spending" },
+          { path: "/allowances" },
+        ],
+      },
     ],
   },
   {
     id: "debt",
     name: "Debt",
-    href: "/avalanche",
+    href: "/debt",
     tabs: [
-      { name: "Payoff plan", href: "/avalanche" },
-      { name: "Debts", href: "/debts" },
-      { name: "Debt report", href: "/reports/debt" },
+      {
+        name: "Debt",
+        href: "/debt",
+        // The payoff plan (/avalanche) and the debts list fold into Debt at Stage 6.
+        owns: [{ path: "/debt" }, { path: "/avalanche" }, { path: "/debts" }],
+      },
+    ],
+  },
+  {
+    id: "forecast",
+    name: "Forecast",
+    href: "/forecast",
+    tabs: [
+      { name: "Forecast", href: "/forecast", owns: [{ path: "/forecast" }, { path: "/next/forecast" }] },
+      { name: "Bills", href: "/bills", owns: [{ path: "/bills" }, { path: "/recurring" }] },
     ],
   },
   {
     id: "more",
     name: "More",
-    href: "/settings",
-    tabs: [],
+    href: "/mapping-rules",
+    tabs: MORE_ITEMS.map((m) => ({ name: m.name, href: m.href })),
     owns: MORE_ITEMS.map((m) => ({ path: m.href })),
   },
 ];
 
-/** The six sections that sit in the bar itself (More is a menu, drawn apart). */
+/** The six sections that sit in the bar itself (More is the `···` menu, drawn apart). */
 export const BAR_SECTIONS: Section[] = SECTIONS.filter((s) => s.id !== "more");
 
 export const pathOf = (href: string): string => href.split("?")[0]!;
@@ -160,28 +170,14 @@ export function amexCardHref(accountId: string): string {
 }
 
 /**
- * The tab lit for this URL: the section tab whose owned path matches longest;
- * on /amex the card named in the address, else "All cards". `tabs` is the
- * section's full list (Amex's with its card tabs). Null when nothing matches.
+ * The tab lit for this URL: the section tab whose owned path matches longest.
+ * Null when nothing matches (a sunset page under `···`, or not found).
  */
-export function litTabOf(
-  section: Section | null,
-  tabs: readonly SectionTab[],
-  location: string,
-  search: string,
-): SectionTab | null {
+export function litTabOf(section: Section | null, location: string): SectionTab | null {
   if (!section) return null;
-  if (section.id === "amex") {
-    const card = amexCardOf(search);
-    if (card) {
-      const hit = tabs.find((t) => t.href === amexCardHref(card));
-      if (hit) return hit;
-    }
-    return tabs.find((t) => t.href === "/amex") ?? null;
-  }
   let best: SectionTab | null = null;
   let bestLen = -1;
-  for (const t of tabs) {
+  for (const t of section.tabs) {
     const len = matchLength(location, t.owns ?? [{ path: pathOf(t.href) }]);
     if (len > bestLen) {
       best = t;
@@ -191,62 +187,11 @@ export function litTabOf(
   return best;
 }
 
-/** The More menu entry open at this route (Settings sub-pages are the caller's). */
+/** The `···` menu entry open at this route (Settings sub-pages are the caller's). */
 export function moreItemOf(location: string): NavItem | null {
   let best: NavItem | null = null;
   for (const m of MORE_ITEMS) {
     if (isAtOrUnder(location, m.href) && (!best || m.href.length > best.href.length)) best = m;
   }
   return best;
-}
-
-export interface Crumb {
-  label: string;
-  href?: string;
-}
-
-/**
- * `Dashboard › Section › Tab` for every route but the dashboard. The last crumb
- * is the page you are on (no link).
- */
-export function crumbsFor(
-  location: string,
-  section: Section | null,
-  tab: { name: string; href: string } | null,
-): Crumb[] {
-  if (!section || section.id === "dashboard") return [];
-  const trail: Crumb[] = [{ label: "Dashboard", href: "/home" }];
-  if (section.id === "more") {
-    trail.push({ label: "More" });
-    const here = moreItemOf(location);
-    if (here) trail.push({ label: here.name });
-    return trail;
-  }
-  if (!tab) {
-    trail.push({ label: section.name });
-    return trail;
-  }
-  trail.push({ label: section.name, href: section.href });
-  trail.push({ label: tab.name });
-  return trail;
-}
-
-/**
- * The phone's single back link: `‹ Dashboard` on a section's landing page (and
- * on More's pages), else `‹ <Section>`.
- */
-export function backLinkFor(
-  section: Section | null,
-  tab: { href: string } | null,
-): Crumb | null {
-  if (!section || section.id === "dashboard") return null;
-  if (section.id === "more" || !tab || tab.href === section.href) {
-    return { label: "Dashboard", href: "/home" };
-  }
-  return { label: section.name, href: section.href };
-}
-
-/** A section's tabs, Amex's with its card tabs after "All cards". */
-export function tabsOf(section: Section, amexCards: readonly SectionTab[]): SectionTab[] {
-  return section.id === "amex" ? [...section.tabs, ...amexCards] : section.tabs;
 }

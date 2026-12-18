@@ -25,11 +25,12 @@
 //   the cap's pool    before 120.00             after 90.00  (cap 300 → 210.00 left)
 //   Groceries         before 80.00              after 50.00
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import express from "express";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 const OWNER = `s6-card-credit-${process.pid}-${randomUUID().slice(0, 8)}`;
 let HH = "";
@@ -60,18 +61,16 @@ vi.mock("../lib/plaid", async () => {
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   forecastSettingsTable,
   plaidAccountsTable,
   plaidItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { allowanceRowOf, allowanceSpentCents } from "@workspace/avalanche-core";
-import moneyRouter from "../routes/money";
+import { spendRowOf, spendNetCents } from "@workspace/avalanche-core";
 import reportsRouter from "../routes/reports";
 import spineRouter from "../routes/spine";
-import { loadAllowanceWindow } from "../lib/moneyContext";
+import { loadMovementWindow } from "../lib/moneyContext";
 import { classifierSpendForRange } from "./_helpers/classifierSpend";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
@@ -88,9 +87,9 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(reportsRouter);
 app.use(spineRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;
@@ -107,7 +106,6 @@ async function cleanup(): Promise<void> {
   await db.delete(forecastSettingsTable).where(eq(forecastSettingsTable.userId, OWNER));
   await db.delete(plaidAccountsTable).where(eq(plaidAccountsTable.userId, OWNER));
   await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, OWNER));
-  if (HH) await db.delete(allowancePlansTable).where(inArray(allowancePlansTable.householdId, [HH]));
 }
 
 beforeAll(async () => {
@@ -152,7 +150,7 @@ beforeAll(async () => {
     source: "plaid:chase",
     ...extra,
   });
-  const target = { categoryId: GROCERIES, weeklyAllowance: true, pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" };
+  const target = { categoryId: GROCERIES, pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" };
   await db.insert(transactionsTable).values([
     row(CARD, "2026-10-05", "TARGET T-1234", "-80.00", target),
     row(CARD, "2026-10-06", "TARGET T-1234", "30.00", target),
@@ -162,14 +160,6 @@ beforeAll(async () => {
     row(CHECKING, "2026-10-06", "KROGER #442", "12.00"),
     row(CHECKING, "2026-10-06", "Payment to Chase card ending in 1234 10/06", "-300.00"),
   ]);
-  await db.insert(allowancePlansTable).values({
-    householdId: HH,
-    memberUserId: null,
-    period: "weekly",
-    amount: "300.00",
-    effectiveFrom: "2026-05-01",
-    source: "owner",
-  });
 
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
@@ -201,26 +191,17 @@ describe("(S6 fix 1) a return on a non-Amex credit card nets its purchase", () =
   });
 
   it("the cap's pool nets the return on the card's own account: 90.00 (was 120.00)", async () => {
-    const w = await loadAllowanceWindow(HH, WEEK);
-    expect(allowanceSpentCents(w.movement.map(({ row, m }) => allowanceRowOf(row, m)), "weekly")).toBe(9000);
-    const refunds = w.movement.filter(({ m }) => m.coverage === "refund").map(({ row }) => row.description);
+    const w = await loadMovementWindow(HH, WEEK);
+    expect(spendNetCents(w.movement.map(({ row, m }) => spendRowOf(row, m)))).toBe(9000);
+    const refunds = w.movement.filter(({ m }: { m: { coverage: string } }) => m.coverage === "refund").map(({ row }) => row.description);
     expect(refunds).toEqual(["TARGET T-1234"]);
   });
 
-  it("the money position and the spine move together: spent 90.00, 210.00 left of 300.00", async () => {
+  it("the money position and the spine move together: spent 90.00", async () => {
     const pos = await get("/money/position");
-    expect([pos.weekCap, pos.spentWeekDiscretionary, pos.remainingWeek]).toEqual(["300.00", "90.00", "210.00"]);
+    expect(pos.spentWeekDiscretionary).toBe("90.00");
     const spine = await get("/spine");
     expect(spine.spentWeek).toBe(90);
     expect(spine.spentMonth).toBe(90);
-    expect(spine.position.remainingWeek).toBe("210.00");
-  });
-
-  it("the week's breakdown: Groceries 50.00, unfiled 40.00, actual 90.00", async () => {
-    const b = await get(`/money/period-breakdown?period=week&start=${WEEK.start}`);
-    expect(b.actual).toBe("90.00");
-    expect(b.categories.map((c: { categoryId: string; amount: string }) => [c.categoryId, c.amount])).toEqual([[GROCERIES, "50.00"]]);
-    expect(b.needsClassification.amount).toBe("40.00");
-    expect(b.refundFloorAdjustment).toBe("0.00");
   });
 });

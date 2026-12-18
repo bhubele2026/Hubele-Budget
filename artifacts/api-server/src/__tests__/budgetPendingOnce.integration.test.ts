@@ -111,13 +111,6 @@ type Line = {
   sourceBreakdown: { source: string; count: number; amount: string }[];
 };
 type Split = { posted: string; pending: string; combined: string };
-type AllowanceLine = Split & {
-  bucket: string;
-  planned: string;
-  actual: string;
-  count: number;
-  subBuckets: { bucket: string; actual: string; count: number }[];
-};
 type PlanBucket = { planned: string; actual: string; lineCount: number };
 type Month = {
   lines: Line[];
@@ -131,7 +124,6 @@ type Month = {
     actualTotal: string;
     net: string;
   };
-  allowance: Split & { lines: AllowanceLine[]; planned: string; actual: string };
   replacedPendingIds: string[];
   inheritedCategories: { transactionId: string; categoryId: string }[];
 };
@@ -139,7 +131,7 @@ type Facts = {
   householdSpend: { total: number; transactionCount: number };
   uncategorized: { total: number; transactionCount: number };
   byCategory: { categoryId: string; total: number; txnCount: number }[];
-  excluded: { reimbursable: number; replacedPending: number; transfersTotal: number };
+  excluded: { replacedPending: number; transfersTotal: number };
 };
 
 async function get<T>(path: string): Promise<T> {
@@ -181,11 +173,6 @@ const split = (l: Line) => ({
   combined: l.combinedAmount,
   actual: l.actualAmount,
 });
-const bucket = (d: Month, b: string): AllowanceLine => {
-  const l = d.allowance.lines.find((x) => x.bucket === b);
-  if (!l) throw new Error(`no allowance bucket ${b}`);
-  return l;
-};
 const spendingTotal = async (from: string, to: string, categoryId: string) => {
   const f = await facts(from, to);
   return f.byCategory.find((c) => c.categoryId === categoryId)?.total ?? 0;
@@ -391,7 +378,7 @@ describe("(PR-D) a category's actual counts a pending purchase once", () => {
 });
 
 describe("(PR-D review H1) the posted row arrives bare — it carries the pending row's filing", () => {
-  it("⭐ $40 pending in Eating out, filed weekly/dining; sync inserts the $48 posted row with no category and no flags → Eating out 48, weekly 48, Spending's category 48, Uncategorized 0", async () => {
+  it("⭐ $40 pending in Eating out, sync inserts the $48 posted row with no category → Eating out 48, Spending's category 48, Uncategorized 0", async () => {
     const cat = await addCategory("Eating out PR-D H1");
     const card = acct("h1");
     await addTxn({
@@ -401,7 +388,6 @@ describe("(PR-D review H1) the posted row arrives bare — it carries the pendin
       plaidAccountId: card,
       categoryId: cat,
       pending: true,
-      extra: { weeklyAllowance: true, weeklyBucket: "dining" },
     });
     const postedId = await addTxn({
       occurredOn: "2026-12-11",
@@ -413,9 +399,6 @@ describe("(PR-D review H1) the posted row arrives bare — it carries the pendin
 
     const d = await month("2026-12-01");
     expect(split(lineFor(d, cat))).toEqual({ posted: "48.00", pending: "0.00", combined: "48.00", actual: "48.00" });
-    expect(bucket(d, "weekly")).toMatchObject({ posted: "48.00", pending: "0.00", actual: "48.00", count: 1 });
-    expect(bucket(d, "weekly").subBuckets.find((s) => s.bucket === "dining")).toEqual({ bucket: "dining", actual: "48.00", count: 1 });
-    expect(d.allowance).toMatchObject({ posted: "48.00", pending: "0.00", actual: "48.00" });
     expect(d.summary.expenses.actual).toBe("48.00");
     // The drill needs to know the bare row counts under Eating out.
     expect(d.inheritedCategories).toEqual([{ transactionId: postedId, categoryId: cat }]);
@@ -427,10 +410,10 @@ describe("(PR-D review H1) the posted row arrives bare — it carries the pendin
 
     // Read-time only: the stored row is untouched.
     const [stored] = await db
-      .select({ categoryId: transactionsTable.categoryId, weekly: transactionsTable.weeklyAllowance })
+      .select({ categoryId: transactionsTable.categoryId })
       .from(transactionsTable)
       .where(eq(transactionsTable.id, postedId));
-    expect(stored).toEqual({ categoryId: null, weekly: false });
+    expect(stored).toEqual({ categoryId: null });
   });
 
   it("(review M2) a posted row with its OWN category keeps it: the whole charge leaves the pending row's category", async () => {
@@ -448,39 +431,6 @@ describe("(PR-D review H1) the posted row arrives bare — it carries the pendin
     expect(d.inheritedCategories.map((x) => x.categoryId)).not.toContain(catA);
   });
 
-  it("(review M2) a posted row with its OWN allowance flag keeps it: pending unplanned, posted weekly → unplanned 0, weekly 48", async () => {
-    const card = acct("m2-flags");
-    await addTxn({ occurredOn: "2027-01-12", description: "TARGET 00012345", amount: "-40.00", plaidAccountId: card, categoryId: null, pending: true, extra: { unplannedAllowance: true } });
-    await addTxn({ occurredOn: "2027-01-13", description: "TARGET 00012345", amount: "-48.00", plaidAccountId: card, categoryId: null, extra: { weeklyAllowance: true } });
-
-    const d = await month("2027-01-01");
-    expect(bucket(d, "unplanned")).toMatchObject({ actual: "0.00", count: 0 });
-    expect(bucket(d, "weekly")).toMatchObject({ actual: "48.00", count: 1 });
-    expect(d.allowance.actual).toBe("48.00");
-  });
-
-  it("allowance flags are inherited only when the posted row has none: pending monthly, posted bare → monthly 22", async () => {
-    const card = acct("inherit-flags");
-    await addTxn({ occurredOn: "2027-02-03", description: "CASEYS 3301", amount: "-20.00", plaidAccountId: card, categoryId: null, pending: true, extra: { monthlyAllowance: true } });
-    await addTxn({ occurredOn: "2027-02-04", description: "CASEYS 3301", amount: "-22.00", plaidAccountId: card, categoryId: null });
-
-    const d = await month("2027-02-01");
-    expect(bucket(d, "monthly")).toMatchObject({ posted: "22.00", pending: "0.00", actual: "22.00", count: 1 });
-    expect(bucket(d, "weekly")).toMatchObject({ actual: "0.00" });
-  });
-
-  it("a reimbursable pending charge stays reimbursable once it posts bare: out of the allowance and out of Spending", async () => {
-    const card = acct("inherit-reimb");
-    await addTxn({ occurredOn: "2027-02-16", description: "CLIENT DINNER", amount: "-40.00", plaidAccountId: card, categoryId: null, pending: true, extra: { reimbursable: true, weeklyAllowance: true } });
-    await addTxn({ occurredOn: "2027-02-17", description: "CLIENT DINNER", amount: "-48.00", plaidAccountId: card, categoryId: null });
-
-    const d = await month("2027-02-01");
-    // Only the monthly $22 from the test above: the reimbursable $48 is not allowance spend.
-    expect(bucket(d, "weekly")).toMatchObject({ actual: "0.00", count: 0 });
-    const f = await facts("2027-02-15", "2027-02-21");
-    expect(f.householdSpend.total).toBe(0);
-    expect(f.excluded).toMatchObject({ reimbursable: 48, replacedPending: 40 });
-  });
 });
 
 describe("(PR-D round 4) a hand filing beats an automatic one — decided from isTransferUserOverridden, never by re-reading mapping rules", () => {
@@ -609,13 +559,13 @@ describe("(PR-D round 4) a hand filing beats an automatic one — decided from i
   });
 });
 
-describe("(PR-D round 3 L2, NIT4) the transfer flag and the weekly slice carry over", () => {
-  it("L2 (round 4: pending marked transfer BY HAND): a pending $40 Zelle marked transfer, posted bare at $48 → still a transfer on Spending, not Uncategorized spend; out of the allowance", async () => {
+describe("(PR-D round 3 L2) the transfer flag carries over", () => {
+  it("L2 (round 4: pending marked transfer BY HAND): a pending $40 Zelle marked transfer, posted bare at $48 → still a transfer on Spending, not Uncategorized spend", async () => {
     const checking = acct("l2-transfer");
     // (round 4, review H2) Only a USER-SET transfer flag inherits — mark the
     // pending row `isTransferUserOverridden: true` the way a person clearing
     // it in the UI, or PATCH isTransfer=true, would.
-    await addTxn({ occurredOn: "2027-05-10", description: "ZELLE TO JOHN SMITH", amount: "-40.00", plaidAccountId: checking, categoryId: null, pending: true, extra: { isTransfer: true, isTransferUserOverridden: true, weeklyAllowance: true } });
+    await addTxn({ occurredOn: "2027-05-10", description: "ZELLE TO JOHN SMITH", amount: "-40.00", plaidAccountId: checking, categoryId: null, pending: true, extra: { isTransfer: true, isTransferUserOverridden: true } });
     await addTxn({ occurredOn: "2027-05-11", description: "ZELLE TO JOHN SMITH", amount: "-48.00", plaidAccountId: checking, categoryId: null });
 
     const f = await facts("2027-05-09", "2027-05-15");
@@ -623,22 +573,12 @@ describe("(PR-D round 3 L2, NIT4) the transfer flag and the weekly slice carry o
     expect(f.householdSpend.total).toBe(0);
     expect(f.excluded).toMatchObject({ transfersTotal: 48, replacedPending: 40 });
     const d = await month("2027-05-01");
-    expect(bucket(d, "weekly")).toMatchObject({ actual: "0.00", count: 0 });
   });
 
-  it("NIT4: a posted row with its own weekly flag but no slice takes the weekly pending row's slice", async () => {
-    const card = acct("nit4");
-    await addTxn({ occurredOn: "2027-06-08", description: "PANERA BREAD 601", amount: "-40.00", plaidAccountId: card, categoryId: null, pending: true, extra: { weeklyAllowance: true, weeklyBucket: "dining" } });
-    await addTxn({ occurredOn: "2027-06-09", description: "PANERA BREAD 601", amount: "-48.00", plaidAccountId: card, categoryId: null, extra: { weeklyAllowance: true } });
-
-    const weekly = bucket(await month("2027-06-01"), "weekly");
-    expect(weekly.subBuckets.find((s) => s.bucket === "dining")).toEqual({ bucket: "dining", actual: "48.00", count: 1 });
-    expect(weekly.subBuckets.find((s) => s.bucket === "misc")).toEqual({ bucket: "misc", actual: "0.00", count: 0 });
-  });
 });
 
 describe("(PR-D round 4, review H2) an auto-flagged pending transfer never overrules a posted row the household filed as real spending", () => {
-  it("⭐ d1: pending 'VENMO *JOES PIZZA' auto-flagged transfer (no override); posted filed Dining by rule, weekly/dining (no override) → Dining 34, weekly 34, no transfer", async () => {
+  it("⭐ d1: pending 'VENMO *JOES PIZZA' auto-flagged transfer (no override); posted filed Dining by rule (no override) → Dining 34, no transfer", async () => {
     const dining = await addCategory("Dining PR-D d1");
     const checking = acct("h2-d1-venmo");
     await addTxn({
@@ -656,13 +596,10 @@ describe("(PR-D round 4, review H2) an auto-flagged pending transfer never overr
       amount: "-34.00",
       plaidAccountId: checking,
       categoryId: dining,
-      extra: { weeklyAllowance: true, weeklyBucket: "dining" },
     });
 
     const d = await month("2027-09-01");
     expect(split(lineFor(d, dining))).toMatchObject({ actual: "34.00" });
-    expect(bucket(d, "weekly")).toMatchObject({ actual: "34.00", count: 1 });
-    expect(bucket(d, "weekly").subBuckets.find((s) => s.bucket === "dining")).toMatchObject({ actual: "34.00" });
 
     const f = await facts("2027-09-01", "2027-09-30");
     expect(f.excluded.transfersTotal).toBe(0);
@@ -753,54 +690,6 @@ describe("(PR-D review M3) pairing runs at most once per month read, and not at 
   });
 });
 
-describe("(PR-D) the allowance card counts a pending purchase once", () => {
-  it("posted / pending / combined per bucket and in total; the $40 → $48 pair counts $48 (both halves filed by hand)", async () => {
-    onDay("2026-08-12");
-    const card = acct("allowance-card");
-    const other = acct("allowance-other");
-    await addTxn({
-      occurredOn: "2026-08-10",
-      description: "PANERA BREAD 601",
-      amount: "-40.00",
-      plaidAccountId: card,
-      categoryId: null,
-      pending: true,
-      extra: { weeklyAllowance: true, weeklyBucket: "dining" },
-    });
-    // A monthly-filed charge still pending, with nothing to replace it.
-    await addTxn({
-      occurredOn: "2026-08-12",
-      description: "TARGET 00012345",
-      amount: "-15.00",
-      plaidAccountId: other,
-      categoryId: null,
-      pending: true,
-      extra: { monthlyAllowance: true },
-    });
-
-    const before = await month("2026-08-01");
-    expect(bucket(before, "weekly")).toMatchObject({ posted: "0.00", pending: "40.00", combined: "40.00", actual: "40.00", count: 1 });
-    expect(bucket(before, "monthly")).toMatchObject({ posted: "0.00", pending: "15.00", combined: "15.00", actual: "15.00" });
-    expect(before.allowance).toMatchObject({ posted: "0.00", pending: "55.00", combined: "55.00", actual: "55.00" });
-
-    await addTxn({
-      occurredOn: "2026-08-11",
-      description: "PANERA BREAD 601",
-      amount: "-48.00",
-      plaidAccountId: card,
-      categoryId: null,
-      extra: { weeklyAllowance: true, weeklyBucket: "dining" },
-    });
-
-    const after = await month("2026-08-01");
-    const weekly = bucket(after, "weekly");
-    expect(weekly).toMatchObject({ posted: "48.00", pending: "0.00", combined: "48.00", actual: "48.00", count: 1 });
-    expect(weekly.subBuckets.find((s) => s.bucket === "dining")).toEqual({ bucket: "dining", actual: "48.00", count: 1 });
-    expect(bucket(after, "monthly")).toMatchObject({ posted: "0.00", pending: "15.00", combined: "15.00", actual: "15.00" });
-    expect(after.allowance).toMatchObject({ posted: "48.00", pending: "15.00", combined: "63.00", actual: "63.00" });
-  });
-});
-
 describe("(PR-D) MUST NOT CHANGE — the plan", () => {
   it("⭐ plannedTotal and every planned figure in planBySource are the same before and after pending and posted rows land", async () => {
     // The rows are dated 11/10–11/12: run on a day the pending ones are still fresh (a hold counts for 7 days).
@@ -825,7 +714,6 @@ describe("(PR-D) MUST NOT CHANGE — the plan", () => {
       debts: [d.planBySource.debts.planned, d.planBySource.debts.lineCount],
       unbacked: [d.planBySource.unbacked.planned, d.planBySource.unbacked.lineCount],
       lines: d.lines.map((l) => [l.categoryId, l.plannedAmount, l.planSource]),
-      allowancePlanned: [d.allowance.planned, ...d.allowance.lines.map((l) => l.planned)],
     });
 
     const before = await month("2026-11-01");
@@ -911,23 +799,5 @@ describe("(PR-D round 5, review H1) POST /transactions/bulk-update marks a categ
     expect(split(lineFor(d, auto))).toMatchObject({ actual: "0.00" });
     expect(await spendingTotal("2027-10-01", "2027-10-31", household)).toBe(55);
     expect(await spendingTotal("2027-10-01", "2027-10-31", auto)).toBe(0);
-  });
-
-  it("a bulk-update with only allowance flags does not set isTransferUserOverridden — same as a per-row PATCH", async () => {
-    const card = acct("r5c-allowance-only");
-    const id = await addTxn({ occurredOn: "2027-10-20", description: "CASEYS 5510", amount: "-12.00", plaidAccountId: card, categoryId: null });
-
-    const bulk = await api("POST", "/transactions/bulk-update", {
-      ids: [id],
-      patch: { weeklyAllowance: true },
-    });
-    expect(bulk.status).toBe(200);
-    expect((bulk.json as { updated: number }).updated).toBe(1);
-
-    const [row] = await db
-      .select({ v: transactionsTable.isTransferUserOverridden })
-      .from(transactionsTable)
-      .where(eq(transactionsTable.id, id));
-    expect(row!.v).toBe(false);
   });
 });

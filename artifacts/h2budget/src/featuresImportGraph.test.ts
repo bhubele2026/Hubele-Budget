@@ -91,21 +91,6 @@ function featureValueNames(): Set<string> {
   return new Set(Array.from(code.matchAll(/^export (?:const|function|async function) ([A-Za-z_$][\w$]*)/gm), (m) => m[1]!));
 }
 
-/**
- * (F3b) The ONLY `features` operations an entry-path file may take from the
- * MAIN module. The dashboard is the landing and its first screen reads the
- * money position (the summary row's "Room to spend" sublines). The main module
- * is in the entry chunk whole anyway and carries it, so this costs about 1 KB;
- * importing it from `/features` would drag that whole sub-module into the entry
- * chunk (~20 KB). Everything else a page needs from `features` stays a lazy
- * `/features` import — (dashboard refinement) including the recap preview,
- * which now loads only when "Preview tomorrow's morning text" is opened.
- */
-const ENTRY_MAIN_FEATURES = {
-  file: "pages/next/dashboard/queries.ts",
-  names: new Set(["useGetMoneyPosition", "getGetMoneyPositionQueryKey"]),
-};
-
 const graph = entryGraph();
 const rel = (f: string) => relative(SRC, f);
 
@@ -118,7 +103,7 @@ describe("the entry path and the generated client's sub-modules", () => {
     expect(files.has("lib/mutationInvalidation.ts")).toBe(true);
     // …and the lazy pages are not: `lazy(() => import(…))` is the boundary.
     expect(files.has("pages/transactions.tsx")).toBe(false);
-    expect(files.has("pages/wishlist.tsx")).toBe(false);
+    expect(files.has("pages/mapping-rules.tsx")).toBe(false);
     // (C11) The dashboard is the landing and statically imported, so its own
     // queries file IS on the entry path (the one allowance, below, is for two
     // MAIN-module names).
@@ -145,15 +130,14 @@ describe("the entry path and the generated client's sub-modules", () => {
   });
 
   it("the features module is in use by a lazy page (so the guard above is live)", () => {
-    const code = readFileSync(join(SRC, "pages/wishlist.tsx"), "utf8");
+    const code = readFileSync(join(SRC, "pages/mapping-rules.tsx"), "utf8");
     expect(staticEdges(code).some((e) => e.spec === FEATURES)).toBe(true);
   });
 
   it("no page imports a `features` operation from the MAIN module", () => {
     const featureNames = featureValueNames();
     // Sanity: the module carries the moved hooks.
-    expect(featureNames.has("usePreviewRecap")).toBe(true);
-    expect(featureNames.has("useGetMoneyPosition")).toBe(true);
+    expect(featureNames.size).toBeGreaterThan(0);
     // …and not the review queue, which the entry-resident badge will read.
     expect(featureNames.has("useListCategorizationReview")).toBe(false);
     const offenders: string[] = [];
@@ -162,8 +146,6 @@ describe("the entry path and the generated client's sub-modules", () => {
         if (e.spec !== MAIN) continue;
         for (const n of e.names) {
           if (!featureNames.has(n)) continue;
-          // The narrow, named exception: the first screen's own reads.
-          if (rel(file) === ENTRY_MAIN_FEATURES.file && ENTRY_MAIN_FEATURES.names.has(n)) continue;
           offenders.push(`${rel(file)}: ${n}`);
         }
       }
@@ -171,39 +153,25 @@ describe("the entry path and the generated client's sub-modules", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("(F3b) the allowlist is exactly the dashboard's money position, on the entry path", () => {
-    expect(graph.has(join(SRC, ENTRY_MAIN_FEATURES.file))).toBe(true);
-    expect([...ENTRY_MAIN_FEATURES.names].sort()).toEqual(["getGetMoneyPositionQueryKey", "useGetMoneyPosition"]);
-    // It is used: the file really imports each name from the main module.
-    const edges = staticEdges(readFileSync(join(SRC, ENTRY_MAIN_FEATURES.file), "utf8")).filter((e) => e.spec === MAIN);
-    const imported = new Set(edges.flatMap((e) => e.names));
-    for (const n of ENTRY_MAIN_FEATURES.names) expect(imported.has(n), n).toBe(true);
-  });
-
-  it("(C11b, refinement) the dashboard's lazy panels, their queries, the recap preview and the chart are not on the entry path", () => {
+  it("(C11b, refinement) the dashboard's lazy panels, their queries and the chart are not on the entry path", () => {
     const files = new Set(Array.from(graph.keys(), rel));
     for (const lazyFile of [
-      "pages/next/dashboard/BelowFold.tsx",
-      // (Home is four numbers, 2026-11-11) "Pay this week" reads the lazy features module from its own chunk; the
-      // six tiles and the header's old small print (sync lines, Afford, morning text) are the lazy "More" drawer.
-      "pages/next/dashboard/AvalancheWeekBox.tsx",
-      "pages/next/dashboard/MoreDrawer.tsx",
-      "pages/next/dashboard/Tiles.tsx",
-      "components/afford/AffordLauncher.tsx",
-      "pages/next/dashboard/ForecastPanel.tsx",
-      "pages/next/dashboard/UpcomingPanel.tsx",
-      "pages/next/dashboard/SpendingPanel.tsx",
-      "pages/next/dashboard/DebtPanel.tsx",
-      "pages/next/dashboard/AttentionPanel.tsx",
-      "pages/next/dashboard/ActivityPanel.tsx",
-      "pages/next/dashboard/RecapPreview.tsx",
       "pages/next/dashboard/queriesLazy.ts",
       "pages/forecast/ProjectedBalanceChart.tsx",
+      // (Stage 2, Overview) The Debt page's cards, the Over budget and Cards cards, the chart and the weekly warm-up
+      // all read the lazy features module (or draw a chart) and load behind same-size placeholders.
+      "pages/next/dashboard/OverBudgetCard.tsx",
+      "pages/next/dashboard/CardsCard.tsx",
+      "pages/next/dashboard/ForecastLine.tsx",
+      "pages/next/dashboard/PayFridayMount.tsx",
+      "pages/next/dashboard/warmWeekly.ts",
+      "pages/debt/DebtPaidOffCard.tsx",
+      "pages/debt/PayThisFriday.tsx",
     ]) {
       expect(files.has(lazyFile), `${lazyFile} must stay off the open path`).toBe(false);
     }
-    // …while the first screen (header, the four numbers) is on it.
-    for (const eager of ["DashboardHeader", "FourNumbers"]) {
+    // …while the first screen (the Overview's Checking card) is on it.
+    for (const eager of ["OverviewChecking"]) {
       expect(files.has(`pages/next/dashboard/${eager}.tsx`), `${eager} is the first screen`).toBe(true);
     }
     // No chart library is imported by anything on the open path.

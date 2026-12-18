@@ -52,7 +52,6 @@ import bankingRouter from "../routes/banking";
 import transactionsLedgerRouter from "../routes/transactionsLedger";
 import forecastRouter from "../routes/forecast";
 import spineRouter from "../routes/spine";
-import moneyRouter from "../routes/money";
 import { computeReviewCount } from "../lib/reviewCount";
 import { buildForecastLedger } from "../lib/forecastLedger";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -81,7 +80,7 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-for (const r of [bankingRouter, transactionsLedgerRouter, forecastRouter, spineRouter, moneyRouter]) app.use(r);
+for (const r of [bankingRouter, transactionsLedgerRouter, forecastRouter, spineRouter]) app.use(r);
 
 let server: Server;
 let baseUrl = "";
@@ -400,7 +399,7 @@ describe("S4 · GET /banking/review — the forecast account", () => {
     expect(r.freshness.fetchedAt).not.toBeNull();
   });
 
-  it("rows carry their plan, amounts and flags — the UN flag and a missing category are shown, never a rule", async () => {
+  it("rows carry their plan, amounts and flags — a missing category is shown, never a rule", async () => {
     const r = await review("from=2026-10-01&to=2026-10-14&rowsPerBucket=50");
     const all: Json[] = BUCKETS.flatMap((b) => r.notInPlan[b].rows);
     const byKey = new Map(all.map((x) => [keyOfRow.get(x.id)!, x] as const));
@@ -412,7 +411,7 @@ describe("S4 · GET /banking/review — the forecast account", () => {
       evidence: null,
       plan: null,
       category: null,
-      flags: { unplannedAllowance: true, weeklyAllowance: false, monthlyAllowance: false, reimbursable: false, transfer: false, cardPayment: false },
+      flags: { transfer: false, cardPayment: false },
     });
     expect(byKey.get("amexPayment")).toMatchObject({ kind: "card_payment", reason: "no_plan" });
     expect(byKey.get("kroger")).toMatchObject({ category: { id: cat.groceries, name: "Groceries" }, reason: "no_plan" });
@@ -642,25 +641,9 @@ describe("S4 · GET /banking/review — the forecast account", () => {
     }
   });
 
-  it("household: secondary, labelled, the money position's own week", async () => {
-    const [r, pos] = await Promise.all([review("from=2026-10-01&to=2026-10-14"), get("/money/position")]);
-    expect(r.household).toEqual({
-      scope: "all accounts · this week",
-      weekStart: pos.weekStart,
-      weekEnd: pos.weekEnd,
-      spentWeek: pos.spentWeekDiscretionary,
-      weekPlan: pos.weekCap,
-      remainingWeek: pos.remainingWeek,
-      // (Q1) The week contract, from the same position.
-      knownWeek: pos.knownWeek,
-      unresolvedWeek: pos.unresolvedWeek,
-      provisional: pos.provisional,
-      remainingWeekKnown: pos.remainingWeekKnown,
-    });
-    // No weekly plan in this household: "not set" is null, never "0.00".
-    expect(r.household.weekPlan).toBeNull();
-    expect(r.household.remainingWeek).toBeNull();
-    expect(r.household.remainingWeekKnown).toBeNull();
+  it("the review carries no household week block (Stage 12)", async () => {
+    const r = await review("from=2026-10-01&to=2026-10-14");
+    expect(r).not.toHaveProperty("household");
   });
 
   it("paging one bucket: largest first, never a row skipped or repeated; kind narrows unmatched", async () => {

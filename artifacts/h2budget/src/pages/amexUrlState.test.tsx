@@ -37,7 +37,6 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 // (P1) The household link reads the plan state (spine / period breakdown): not this test's subject.
-vi.mock("@/components/amex-over-link", () => ({ AmexOverLink: () => null }));
 // The All cards summary lists each card (the By card list): synthetic figures.
 vi.mock("@workspace/api-client-react/features", () => ({
   getGetAmexSummaryQueryKey: (p: unknown) => ["/api/amex/summary", p],

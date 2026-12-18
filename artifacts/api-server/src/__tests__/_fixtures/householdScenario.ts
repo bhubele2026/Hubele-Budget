@@ -11,6 +11,23 @@
 // is the same in Chicago and in UTC — the scenario means the same thing on a
 // Chicago laptop and on a UTC CI runner.
 
+// ⭐ (Stage 9) THE HOOKS READ NO PLAN AND NO CAP. A Saturday's Weekly Spend hook is
+// the in-full card's purchases for the week (own) + max(0, the item's stored $300 −
+// own): the open week reads NO category spend and no weekly split. Every Saturday
+// not yet started holds the whole $300. Here own on the Platinum is 0 (S1),
+// 96.60 + 45.00 = 141.60 (S2), + 85.00 hardware = 226.60 (S3 on), so the hook is
+// S1 0 + 300 · S2 141.60 + 158.40 · S3–S10 226.60 + 73.40 — $300.00 at every step.
+// The Fri 10/16 balance and the lows are re-derived by hand from that
+// (cash today + the events through 10/16; the bills, paychecks and last week's $180
+// payoff are as before):
+//   Fri 10/16 = cash today + the events through 10/16, where
+//     S1/S2 2500 −180 −95 +2000 −300 −1800 −140 +1500 = 3485.00
+//     S3 2120 −95 +2000 −300 −1800 −140 +1500 = 3285.00 · S4 2075 … = 3240.00
+//     S5/S6 2072.60 … = 3237.60 · S7/S8 −25 (Electric 165) = 3212.60
+//     S9 4072.60 −300 −1800 −165 −95 +1500 = 3212.60 · S10 3922.60 … = 3062.60
+//   Lows before payday are unchanged to S8 (the hook lands after the 10/9 payday);
+//   S9 4072.60 − 300 − 1800 − 165 − 95 = 1712.60 on 10/14; S10 3922.60 − 300 − 1800 − 165 − 95 = 1562.60.
+
 export const SCENARIO_START = "2026-10-04"; // Sunday
 export const SCENARIO_END = "2026-10-10"; // Saturday
 
@@ -22,19 +39,6 @@ export const SNAPSHOT = {
   at: at("2026-10-04T08:00:00"),
   cashBuffer: "500.00",
 };
-
-/**
- * (PR-B1) The household's weekly cap: an `allowance_plans` row for the shared
- * pool, $300 from 2026-05-01 — the allowance the Weekly Spend bill funds.
- */
-export const WEEKLY_CAP = { amount: "300.00", effectiveFrom: "2026-05-01" };
-
-/**
- * (PR-B2, decision 7) The monthly allowance the Monthly Spend hook pays out on
- * the Blue: $400 from 2026-05-01. With the hooks, the allowance — not the bill's
- * stored amount — is the reserve, so the household's $400 lives here now.
- */
-export const MONTHLY_CAP = { amount: "400.00", effectiveFrom: "2026-05-01" };
 
 export const ACCOUNTS = {
   chase: { accountId: "hs-chase-5526", mask: "5526", name: "Chase Checking" },
@@ -71,13 +75,7 @@ export type StepExpectation = {
    * asserting a known-wrong number.
    */
   notYet?: { column: "spentWeek"; turnsOnIn: string; appReportsToday: number };
-  // ── (PR-B1) Asserted through GET /money/position at every step ─────────
-  /** The weekly cap ($300) minus weekly-tagged and unfiled everyday spend. */
-  remainingWeek: string;
-  /** Purchases flagged unplanned this week. */
-  unplannedWeek: string;
-  /** Real spend that is neither planned nor unplanned (it counts against the cap). */
-  needsClassificationWeek: string;
+  // ── Asserted through GET /money/position at every step (below) ──────────
   // ── (PR-B2) Asserted at every step, now that the funding bills are hooks ──
   /** Expected end-of-day checking balance on Fri 10/16 (`GET /forecast/cash-signal`). */
   expectedFri1016: string;
@@ -88,7 +86,7 @@ export type StepExpectation = {
   chaseToReview: number;
   /** (PR-B1) Lowest before payday less the $500 buffer: what is free until payday. Asserted (PR-B2). */
   availableUntilPayday: string;
-  /** (PR-B1) The smaller of remaining this week and available until payday. Asserted at every step. */
+  /** (PR-B1) With no weekly cap: the same as available until payday. Asserted at every step. */
   safeToSpendNow: string;
   /** Bank freshness flag. PR3. */
   bankStale: false | "refresh_failed";
@@ -101,14 +99,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2500.00",
     spentWeek: 0,
     reviewCount: 0,
-    remainingWeek: "300.00",
-    unplannedWeek: "0.00",
-    needsClassificationWeek: "0.00",
     expectedFri1016: "3485.00",
     lowBeforePayday: { balance: "2225.00", date: "2026-10-08" },
     chaseToReview: 0,
     availableUntilPayday: "1725.00",
-    safeToSpendNow: "300.00",
+    safeToSpendNow: "1725.00",
     bankStale: false,
   },
   S2: {
@@ -117,14 +112,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2500.00",
     spentWeek: 141.6,
     reviewCount: 0,
-    remainingWeek: "158.40",
-    unplannedWeek: "0.00",
-    needsClassificationWeek: "0.00",
     expectedFri1016: "3485.00",
     lowBeforePayday: { balance: "2225.00", date: "2026-10-08" },
     chaseToReview: 0,
     availableUntilPayday: "1725.00",
-    safeToSpendNow: "158.40",
+    safeToSpendNow: "1725.00",
     bankStale: false,
   },
   S3: {
@@ -134,14 +126,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2120.00",
     spentWeek: 226.6,
     reviewCount: 2,
-    remainingWeek: "158.40",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3285.00",
     lowBeforePayday: { balance: "2025.00", date: "2026-10-08" },
     chaseToReview: 2,
     availableUntilPayday: "1525.00",
-    safeToSpendNow: "158.40",
+    safeToSpendNow: "1525.00",
     bankStale: false,
   },
   S4: {
@@ -150,14 +139,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2075.00",
     spentWeek: 271.6,
     reviewCount: 3,
-    remainingWeek: "113.40",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3240.00",
     lowBeforePayday: { balance: "1980.00", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1480.00",
-    safeToSpendNow: "113.40",
+    safeToSpendNow: "1480.00",
     bankStale: false,
   },
   S5: {
@@ -166,16 +152,13 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2072.60",
     spentWeek: 274,
     reviewCount: 3,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3237.60",
     // (PR-B2) Fri 10/9: the $95 phone is due today, so it lands on the next
     // business day — payday — and counts before the paycheck (PR-B1 round 2).
     lowBeforePayday: { balance: "1977.60", date: "2026-10-09" },
     chaseToReview: 3,
     availableUntilPayday: "1477.60",
-    safeToSpendNow: "111.00",
+    safeToSpendNow: "1477.60",
     bankStale: false,
   },
   S6: {
@@ -184,14 +167,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2072.60",
     spentWeek: 274,
     reviewCount: 3,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3200.00",
+    expectedFri1016: "3237.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
-    safeToSpendNow: "111.00",
+    safeToSpendNow: "1572.60",
     bankStale: false,
   },
   S7: {
@@ -200,14 +180,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2072.60",
     spentWeek: 274,
     reviewCount: 3,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
+    expectedFri1016: "3212.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
-    safeToSpendNow: "111.00",
+    safeToSpendNow: "1572.60",
     bankStale: false,
   },
   S8: {
@@ -216,14 +193,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "2072.60",
     spentWeek: 274,
     reviewCount: 3,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
+    expectedFri1016: "3212.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
     availableUntilPayday: "1572.60",
-    safeToSpendNow: "111.00",
+    safeToSpendNow: "1572.60",
     bankStale: "refresh_failed",
   },
   S9: {
@@ -232,14 +206,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "4072.60",
     spentWeek: 274,
     reviewCount: 4,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3175.00",
-    lowBeforePayday: { balance: "1675.00", date: "2026-10-14" },
+    expectedFri1016: "3212.60",
+    lowBeforePayday: { balance: "1712.60", date: "2026-10-14" },
     chaseToReview: 4,
-    availableUntilPayday: "1175.00",
-    safeToSpendNow: "111.00",
+    availableUntilPayday: "1212.60",
+    safeToSpendNow: "1212.60",
     bankStale: false,
   },
   S10: {
@@ -249,14 +220,11 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     cash: "3922.60",
     spentWeek: 274,
     reviewCount: 4,
-    remainingWeek: "111.00",
-    unplannedWeek: "85.00",
-    needsClassificationWeek: "0.00",
-    expectedFri1016: "3025.00",
-    lowBeforePayday: { balance: "1525.00", date: "2026-10-14" },
+    expectedFri1016: "3062.60",
+    lowBeforePayday: { balance: "1562.60", date: "2026-10-14" },
     chaseToReview: 0,
-    availableUntilPayday: "1025.00",
-    safeToSpendNow: "111.00",
+    availableUntilPayday: "1062.60",
+    safeToSpendNow: "1062.60",
     bankStale: false,
   },
 };
@@ -280,9 +248,6 @@ export const CONTRACT_COLUMNS: Array<{
  * values (`POSITION_LEDGER_NOT_YET`) are gone.
  */
 export const POSITION_COLUMNS = [
-  "remainingWeek",
-  "unplannedWeek",
-  "needsClassificationWeek",
   "availableUntilPayday",
   "safeToSpendNow",
 ] as const;

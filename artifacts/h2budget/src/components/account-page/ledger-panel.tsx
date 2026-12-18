@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { Panel } from "@/components/next";
 import type { AccountAccentName } from "@/lib/accountIdentity";
-import { BucketLegend } from "@/components/bucket-legend";
 
 /**
  * ⭐ THE ACCOUNT LEDGER AS A PANEL (C9) — one frame for the Chase and Amex
@@ -32,7 +31,6 @@ export function LedgerPanel({
   pane,
   paneRef,
   children,
-  legend = true,
   titleRef,
   "data-testid": testId = "ledger-panel",
 }: {
@@ -45,8 +43,6 @@ export function LedgerPanel({
   /** Measured by the page (`usePaneHeight`) for `--page-sticky-top`. */
   paneRef: RefObject<HTMLDivElement | null>;
   children: ReactNode;
-  /** (P1) The bucket legend over the rows; off where the rows show no marks (Amex Review mode). */
-  legend?: boolean;
   /** (P1) Lets the page move keyboard focus to the ledger's heading (a filter that opens rows here). */
   titleRef?: Ref<HTMLHeadingElement>;
   "data-testid"?: string;
@@ -57,7 +53,7 @@ export function LedgerPanel({
       titleRef={titleRef}
       sub={sub}
       accent={accent}
-      actions={legend ? <>{/* (Fewer words) The bucket key is one hover away. */}<BucketLegend />{actions}</> : actions}
+      actions={actions}
       span={12}
       variant={["sticky-safe", "flush", "static"]}
       data-testid={testId}

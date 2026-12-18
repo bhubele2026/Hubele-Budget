@@ -18,6 +18,9 @@ export default defineConfig({
     // because the first thing it does is send you looking for a bug you did not
     // write.
     fileParallelism: false,
+    // The SQL migrations on top of the pushed schema, once, before any file
+    // runs: the revision triggers exist only there.
+    globalSetup: ["src/__tests__/_setup/applyMigrations.ts"],
     setupFiles: ["src/__tests__/_setup/forceSandboxPlaidEnv.ts"],
     // (P2) Every forecast ledger result is deep-frozen in the API suite: a
     // consumer that mutates a result other requests may share throws here

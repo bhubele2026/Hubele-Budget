@@ -11,28 +11,27 @@
 //                 City Water bill by its full name: a tier-2 pair)
 //                 → cash today 2,814.50
 //   Amex:         10/5 groceries −80.00 (weekly) · 10/6 hardware −40.00
-//                 (unplanned) · 10/7 shoes −30.00 (monthly)
+//                 · 10/7 shoes −30.00
 //   Plans:        Paycheck +2,000 biweekly from Fri 10/9 · Reimbursement +150
 //                 monthly on the 8th · Electric −340 monthly on the 8th
 //                 (ESTIMATE) · City Water −60 monthly on the 6th · Rent −1,200
 //                 monthly on the 12th
-//   Weekly cap:   $250 (allowance plan)
+//   Weekly cap:   none (no weekly plan any more)
 //
 //   Payday:       Fri 10/9 — the $150 reimbursement on 10/8 is under 25% of the
 //                 $2,000 paycheck, so it is not payday.
 //   Curve:        10/7 2,814.50 · 10/8 2,814.50 + 150 − 340 = 2,624.50 ·
 //                 10/9 4,624.50, read before its $2,000 paycheck: 2,624.50 (a tie)
 //   Lowest through payday 2,624.50 on 10/8 → available 2,624.50 − 500 = 2,124.50
-//   Week:         counted 80.00 weekly + 25.50 unfiled = 105.50; unplanned
-//                 40.00 and monthly 30.00 beside it; the City Water row is the
-//                 bill (tier 2), the transfer is a transfer.
-//                 remaining 250 − 105.50 = 144.50; pace (Wed, 4 of 7 days)
-//                 142.86; within plan: 144.50 × 7 = 1,011.50 ≥ 250 × 4 = 1,000 → yes
-//   Safe to spend now = min(144.50, 2,124.50) = 144.50; estimated (Electric).
+//   Week:         spending 80.00 + 25.50 + 40.00 + 30.00 = 175.50; the City
+//                 Water row is the bill (tier 2), the transfer is a transfer.
+//                 No cap: remaining week, pace and within-plan are null.
+//   Safe to spend now = available until payday = 2,124.50; estimated (Electric).
 //
 // Household B — another owner and a member of B, with nothing set up: no bank,
 // no plan, no rows.
 
+import positionRoute from "./_fixtures/positionRoute";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -68,7 +67,6 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
   budgetCategoriesTable,
   forecastSettingsTable,
   householdMembersTable,
@@ -78,7 +76,6 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import moneyRouter from "../routes/money";
 import forecastRouter from "../routes/forecast";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
@@ -91,8 +88,8 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(moneyRouter);
 app.use(forecastRouter);
+app.use(positionRoute);
 
 let server: Server;
 let baseUrl: string;
@@ -121,7 +118,6 @@ async function cleanup(): Promise<void> {
     await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, u));
   }
   for (const h of Object.values(HH)) {
-    await db.delete(allowancePlansTable).where(eq(allowancePlansTable.householdId, h.householdId));
   }
 }
 
@@ -171,9 +167,6 @@ beforeAll(async () => {
     source: string;
     categoryId?: string | null;
     isTransfer?: boolean;
-    weeklyAllowance?: boolean;
-    monthlyAllowance?: boolean;
-    unplannedAllowance?: boolean;
   }) => ({
     ...base,
     occurredOn: r.occurredOn,
@@ -184,17 +177,14 @@ beforeAll(async () => {
     source: r.source,
     categoryId: r.categoryId ?? null,
     isTransfer: r.isTransfer ?? false,
-    weeklyAllowance: r.weeklyAllowance ?? false,
-    monthlyAllowance: r.monthlyAllowance ?? false,
-    unplannedAllowance: r.unplannedAllowance ?? false,
   });
   await db.insert(transactionsTable).values([
     row({ occurredOn: "2026-10-05", description: "Online Transfer to SAV ...8801", amount: "-100.00", account: chase, source: "plaid", isTransfer: true }),
     row({ occurredOn: "2026-10-06", description: "TACO SHOP 22", amount: "-25.50", account: chase, source: "plaid", categoryId: dining!.id }),
     row({ occurredOn: "2026-10-06", description: "CITY WATER UTILITY", amount: "-60.00", account: chase, source: "plaid" }),
-    row({ occurredOn: "2026-10-05", description: "HEB GROCERY", amount: "-80.00", account: amex, source: "plaid:amex", weeklyAllowance: true }),
-    row({ occurredOn: "2026-10-06", description: "HOME DEPOT", amount: "-40.00", account: amex, source: "plaid:amex", unplannedAllowance: true }),
-    row({ occurredOn: "2026-10-07", description: "SHOE STORE", amount: "-30.00", account: amex, source: "plaid:amex", monthlyAllowance: true }),
+    row({ occurredOn: "2026-10-05", description: "HEB GROCERY", amount: "-80.00", account: amex, source: "plaid:amex" }),
+    row({ occurredOn: "2026-10-06", description: "HOME DEPOT", amount: "-40.00", account: amex, source: "plaid:amex" }),
+    row({ occurredOn: "2026-10-07", description: "SHOE STORE", amount: "-30.00", account: amex, source: "plaid:amex" }),
   ]);
 
   const plan = (p: { name: string; kind: string; amount: string; frequency: string; anchorDate: string; amountKind?: string }) => ({
@@ -215,14 +205,6 @@ beforeAll(async () => {
     plan({ name: "City Water", kind: "bill", amount: "60", frequency: "monthly", anchorDate: "2026-10-06" }),
     plan({ name: "Rent", kind: "bill", amount: "1200", frequency: "monthly", anchorDate: "2026-10-12" }),
   ]);
-  await db.insert(allowancePlansTable).values({
-    householdId: A,
-    memberUserId: null,
-    period: "weekly",
-    amount: "250.00",
-    effectiveFrom: "2026-05-01",
-    source: "owner",
-  });
 
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
@@ -255,30 +237,29 @@ describe("GET /money/position — household A, worked by hand", () => {
       availableUntilPayday: "2124.50",
       weekStart: "2026-10-04",
       weekEnd: "2026-10-10",
-      weekCap: "250.00",
+      weekCap: null,
       // (V5) No carry-over row: null, and every figure as before.
       weekAdjustment: null,
-      spentWeekDiscretionary: "105.50",
-      needsClassificationWeek: "25.50",
-      unplannedWeek: "40.00",
-      monthlyWeek: "30.00",
-      remainingWeek: "144.50",
+      spentWeekDiscretionary: "175.50",
+      needsClassificationWeek: "0.00",
+      unplannedWeek: "0.00",
+      monthlyWeek: "0.00",
+      remainingWeek: null,
       // (Q1) Nothing in this week is unconfirmed (no contrary Plaid evidence, no
-      // suggested bill): known = the cautious total, left = remaining.
-      knownWeek: "105.50",
+      // suggested bill): known = the whole week's spending; no weekly cap, so no week left.
+      knownWeek: "175.50",
       unresolvedWeek: "0.00",
       provisional: false,
-      remainingWeekKnown: "144.50",
-      paceAllowedToday: "142.86",
-      withinPlan: "yes",
-      safeToSpendNow: "144.50",
+      remainingWeekKnown: null,
+      paceAllowedToday: null,
+      withinPlan: null,
+      safeToSpendNow: "2124.50",
       confidence: "estimated",
       estimates: [{ itemId: expect.any(String), label: "Electric", amount: "-340.00", date: "2026-10-08" }],
       assumptions: [
         "available credit is not counted",
         "bank data from 2026-10-04",
         "bills due on payday are counted before the paycheck",
-        "spending not yet filed counts against the weekly cap",
       ],
       degraded: false,
       degradedReason: null,

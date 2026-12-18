@@ -73,7 +73,7 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import {
   db,
-  allowancePlansTable,
+  budgetCategoriesTable,
   forecastResolutionsTable,
   forecastSettingsTable,
   plaidAccountsTable,
@@ -176,7 +176,9 @@ async function seedBase(tag: string, card: { name: string; mask: string; cadence
     bankSnapshotAccountId: accts.find((a) => a.accountId === ext.checking)!.id,
     bankSnapshotMask: "5150",
   });
-  const rows = async (list: Array<{ on: string; desc: string; amt: string; acct: "checking" | "card"; weekly?: boolean; monthly?: boolean }>) => {
+  // ⭐ (Stage 9) The hook's category: the rows filed under it are what the hook's period has spent.
+  const [cat] = await db.insert(budgetCategoriesTable).values({ ...base, name: "Everyday", kind: "expense", sourceKind: "manual" }).returning();
+  const rows = async (list: Array<{ on: string; desc: string; amt: string; acct: "checking" | "card"; cat?: boolean }>) => {
     const out = await db
       .insert(transactionsTable)
       .values(
@@ -189,15 +191,14 @@ async function seedBase(tag: string, card: { name: string; mask: string; cadence
           source: r.acct === "checking" ? "plaid:lakeside" : "plaid:amex",
           plaidTransactionId: `c4-${tag}-${i}-${randomUUID().slice(0, 6)}`,
           forecastFlag: r.acct === "checking",
-          weeklyAllowance: r.weekly ?? false,
-          monthlyAllowance: r.monthly ?? false,
+          categoryId: r.cat ? cat!.id : null,
           createdAt: createdAtStartOfHouseholdDay(r.on),
         })),
       )
       .returning({ id: transactionsTable.id, description: transactionsTable.description });
     return out;
   };
-  return { owner, base, ext, rows, cadence: { [ext.card]: card.cadence } };
+  return { owner, base, ext, rows, catId: cat!.id, cadence: { [ext.card]: card.cadence } };
 }
 
 let N: { owner: string; itemId: string; partialTxnId: string };
@@ -214,17 +215,16 @@ beforeAll(async () => {
     const s = await seedBase("nov", { name: "Amex Green", mask: "6406", cadence: "monthly" });
     const [ms] = await db
       .insert(recurringItemsTable)
-      .values({ ...s.base, name: "Monthly Spend", kind: "bill", amount: "400", frequency: "monthly", dayOfMonth: 1, anchorDate: "2026-09-01", active: "true", createdAt: new Date("2026-08-01T12:00:00-05:00") })
+      .values({ ...s.base, name: "Monthly Spend", kind: "bill", amount: "400", frequency: "monthly", dayOfMonth: 1, anchorDate: "2026-09-01", active: "true", categoryId: s.catId, createdAt: new Date("2026-08-01T12:00:00-05:00") })
       .returning();
     await db.insert(settingsTable).values({
       ...s.base,
       preferences: { everydayHooks: { weekly: null, monthly: { recurringItemId: ms!.id } }, amexCardCadence: s.cadence },
     });
-    await db.insert(allowancePlansTable).values({ householdId: s.base.householdId, memberUserId: null, period: "monthly", amount: "620.00", effectiveFrom: "2026-09-01", source: "owner" });
     const t = await s.rows([
-      { on: "2026-09-10", desc: "TRAIL OUTFITTERS", amt: "-120.00", acct: "card", monthly: true },
-      { on: "2026-10-06", desc: "CORNER BAKERY", amt: "-75.00", acct: "card", monthly: true },
-      { on: "2026-10-08", desc: "CORNER BAKERY", amt: "-45.50", acct: "checking", monthly: true },
+      { on: "2026-09-10", desc: "TRAIL OUTFITTERS", amt: "-120.00", acct: "card", cat: true },
+      { on: "2026-10-06", desc: "CORNER BAKERY", amt: "-75.00", acct: "card", cat: true },
+      { on: "2026-10-08", desc: "CORNER BAKERY", amt: "-45.50", acct: "checking", cat: true },
       { on: "2026-10-13", desc: "AMEX EPAYMENT ACH PMT", amt: "-85.00", acct: "checking" },
     ]);
     const partialTxnId = t[3]!.id;
@@ -242,14 +242,14 @@ beforeAll(async () => {
     const s = await seedBase("wk", { name: "Amex Gold", mask: "3311", cadence: "weekly" });
     const [ws] = await db
       .insert(recurringItemsTable)
-      .values({ ...s.base, name: "Weekly Spend", kind: "bill", amount: "300", frequency: "weekly", anchorDate: "2026-10-17", active: "true", createdAt: new Date("2026-08-01T12:00:00-05:00") })
+      .values({ ...s.base, name: "Weekly Spend", kind: "bill", amount: "300", frequency: "weekly", anchorDate: "2026-10-17", active: "true", categoryId: s.catId, createdAt: new Date("2026-08-01T12:00:00-05:00") })
       .returning();
     await db.insert(settingsTable).values({
       ...s.base,
       preferences: { everydayHooks: { weekly: { recurringItemId: ws!.id }, monthly: null }, amexCardCadence: s.cadence },
     });
     await s.rows([
-      { on: "2026-10-12", desc: "GREEN GROCER", amt: "-90.00", acct: "card", weekly: true },
+      { on: "2026-10-12", desc: "GREEN GROCER", amt: "-90.00", acct: "card", cat: true },
       { on: "2026-10-13", desc: "AMERICAN EXPRESS ACH PMT", amt: "-40.00", acct: "checking" },
     ]);
     W = { owner: s.owner, itemId: ws!.id };
@@ -262,17 +262,16 @@ beforeAll(async () => {
     const s = await seedBase("par", { name: "Amex Green", mask: "6406", cadence: "monthly" });
     const [ms] = await db
       .insert(recurringItemsTable)
-      .values({ ...s.base, name: "Monthly Spend", kind: "bill", amount: "400", frequency: "monthly", dayOfMonth: 1, anchorDate: "2026-09-01", active: "true", createdAt: new Date("2026-08-01T12:00:00-05:00") })
+      .values({ ...s.base, name: "Monthly Spend", kind: "bill", amount: "400", frequency: "monthly", dayOfMonth: 1, anchorDate: "2026-09-01", active: "true", categoryId: s.catId, createdAt: new Date("2026-08-01T12:00:00-05:00") })
       .returning();
     await db.insert(settingsTable).values({
       ...s.base,
       preferences: { everydayHooks: { weekly: null, monthly: { recurringItemId: ms!.id } }, amexCardCadence: s.cadence },
     });
-    await db.insert(allowancePlansTable).values({ householdId: s.base.householdId, memberUserId: null, period: "monthly", amount: "620.00", effectiveFrom: "2026-09-01", source: "owner" });
     const t = await s.rows([
-      { on: "2026-09-10", desc: "TRAIL OUTFITTERS", amt: "-120.00", acct: "card", monthly: true },
-      { on: "2026-10-06", desc: "CORNER BAKERY", amt: "-75.00", acct: "card", monthly: true },
-      { on: "2026-10-08", desc: "CORNER BAKERY", amt: "-45.50", acct: "checking", monthly: true },
+      { on: "2026-09-10", desc: "TRAIL OUTFITTERS", amt: "-120.00", acct: "card", cat: true },
+      { on: "2026-10-06", desc: "CORNER BAKERY", amt: "-75.00", acct: "card", cat: true },
+      { on: "2026-10-08", desc: "CORNER BAKERY", amt: "-45.50", acct: "checking", cat: true },
     ]);
     await db.insert(forecastResolutionsTable).values([
       { ...s.base, recurringItemId: ms!.id, occurrenceDate: "2026-10-01", status: "rescheduled", rescheduledTo: "2026-11-01" },
@@ -323,7 +322,7 @@ afterAll(async () => {
   await db.delete(settingsTable).where(inArray(settingsTable.userId, owners));
   await db.delete(plaidAccountsTable).where(inArray(plaidAccountsTable.userId, owners));
   await db.delete(plaidItemsTable).where(inArray(plaidItemsTable.userId, owners));
-  await db.delete(allowancePlansTable).where(inArray(allowancePlansTable.householdId, households));
+  await db.delete(budgetCategoriesTable).where(inArray(budgetCategoriesTable.userId, owners));
 });
 
 /**
@@ -350,20 +349,22 @@ async function registerRows(bundle: Bundle, sig: Signal, itemId: string): Promis
 }
 
 describe("(C4) nov-gap — the Nov 1 Monthly Spend rows: amount and words agree to the cent", () => {
-  it("⭐ (Task 4) the curve's hook events: October's (moved) 574.50; November's whole 620.00 — the legacy partial is read as not given; the $85 pays September by evidence", async () => {
+  it("⭐ (Task 4) the curve's hook events: October's (moved) 354.50; November's whole 400.00 — the legacy partial is read as not given; the $85 pays September by evidence", async () => {
     const sig = await get<Signal>("/forecast/cash-signal?horizonDays=30", N.owner);
     expect(() => GetForecastCashSignalResponse.parse(sig)).not.toThrow();
     const hook = sig.events.filter((e) => e.itemId === N.itemId).map((e) => `${e.date} ${e.amount} ${e.occurrenceKey!.split("|")[1]}`);
     expect(hook).toEqual([
       // September's purchases, less the $85 payment the evidence allocates to them: the next business day.
       "2026-10-15 -35.00 2026-09-01",
-      "2026-11-01 -574.50 2026-10-01",
-      "2026-11-01 -620.00 2026-11-01",
+      // Stage 9, by hand: October (open, 10/1–10/31): spent in the hook's category 75 (card) + 45.50 (checking) = 120.50,
+      // left 400 − 120.50 = 279.50, owed 75 → 354.50. November (not started): spent 0 → 400.
+      "2026-11-01 -354.50 2026-10-01",
+      "2026-11-01 -400.00 2026-11-01",
     ]);
     const r = (d: string) => sig.hookReserves!.find((x) => x.occurrenceDate === d)!;
     expect([r("2026-09-01").incurred, r("2026-09-01").paid]).toEqual(["35.00", "85.00"]);
-    expect([r("2026-10-01").incurred, r("2026-10-01").carried, r("2026-10-01").allowanceLeft, r("2026-10-01").amount]).toEqual(["75.00", "0.00", "499.50", "574.50"]);
-    expect([r("2026-11-01").incurred, r("2026-11-01").carried, r("2026-11-01").allowanceLeft, r("2026-11-01").amount]).toEqual(["0.00", "0.00", "620.00", "620.00"]);
+    expect([r("2026-10-01").incurred, r("2026-10-01").carried, r("2026-10-01").allowanceLeft, r("2026-10-01").amount]).toEqual(["75.00", "0.00", "279.50", "354.50"]);
+    expect([r("2026-11-01").incurred, r("2026-11-01").carried, r("2026-11-01").allowanceLeft, r("2026-11-01").amount]).toEqual(["0.00", "0.00", "400.00", "400.00"]);
     // ⭐ Every hook event = its own reserve's parts, by its OWN occurrence key — no partial taken off anywhere.
     for (const e of sig.events.filter((x) => x.itemId === N.itemId)) {
       const res = sig.hookReserves!.find((x) => x.planKey === e.occurrenceKey)!;
@@ -381,8 +382,8 @@ describe("(C4) nov-gap — the Nov 1 Monthly Spend rows: amount and words agree 
     expect(bundle.resolutions.some((x) => x.status === "partial" && x.recurringItemId === N.itemId)).toBe(true);
     const rows = (await registerRows(bundle, sig, N.itemId)).filter((r) => r.date === "2026-11-01");
     expect(rows.map((r) => [r.originalDate ?? r.date, r.status, r.amount, r.hookCurve])).toEqual([
-      ["2026-10-01", "future", -574.5, { itemAmount: -400, onCurve: true }],
-      ["2026-11-01", "future", -620, { itemAmount: -400, onCurve: true }],
+      ["2026-10-01", "future", -354.5, { itemAmount: -400, onCurve: true }],
+      ["2026-11-01", "future", -400, { itemAmount: -400, onCurve: true }],
     ]);
     // ⭐ For every hook row, the headline is the curve's figure for its own occurrence.
     const all = await registerRows(bundle, sig, N.itemId);
@@ -392,14 +393,13 @@ describe("(C4) nov-gap — the Nov 1 Monthly Spend rows: amount and words agree 
     }
     const lines = hooks.hookPayoffsOf(sig, (id) => bundle.transactions.find((t) => t.id === id)?.description ?? null);
     const words = rows.map((r) => hooks.hookPayoffWords(hooks.hookLineOf(lines, r)!, { face: Math.abs(r.amount) }));
+    // (Stage 12) The plan phrase is gone from the words; the amounts tie to the curve.
     expect(words).toEqual([
-      "October's Monthly Spend, due Nov 1: card purchases $75.00 + left to spend $499.50",
-      "Monthly Spend: card purchases $0.00 + left to spend $620.00",
+      "October's Monthly Spend, due Nov 1: card purchases $75.00 + left to spend $279.50",
+      "Assumed $400",
     ]);
-    // The item's stored $400 is said once, behind the row's Details, as a template; the saved item is unchanged.
-    expect(hooks.itemAmountWords(hooks.hookLineOf(lines, rows[1]!), rows[1]!.hookCurve!.itemAmount)).toBe(
-      "Item amount $400 — a template; the forecast uses the monthly plan",
-    );
+    // (Stage 9) The item's stored $400 IS the reserve now (nothing else sizes it): November's $400 needs no "template" note.
+    expect(hooks.itemAmountWords(hooks.hookLineOf(lines, rows[1]!), rows[1]!.hookCurve!.itemAmount)).toBeNull();
     const [item] = await db.select({ amount: recurringItemsTable.amount }).from(recurringItemsTable).where(eq(recurringItemsTable.id, N.itemId));
     expect(item!.amount).toBe("400.00");
     expect(hooks.hookLineOf(lines, rows[0]!)!.planKey).toBe(`${N.itemId}|2026-10-01`);
@@ -436,20 +436,22 @@ describe("(Task 4) nov-gap: a legacy partial on a hook — its row counts once",
     // The evidence allocation pays the oldest owed purchases: $85 of September's $120.
     expect(r("2026-09-01").paid).toBe("85.00");
     expect([r("2026-10-01").paid, r("2026-11-01").paid]).toEqual(["0.00", "0.00"]);
-    // November's event is its whole reserve: the row is not taken off it (before: −535.00).
+    // November's event is its whole reserve: the row is not taken off it (before: −535.00 under the old plan).
     const nov = sig.events.find((e) => e.occurrenceKey === `${N.itemId}|2026-11-01`)!;
-    expect(nov.amount).toBe("-620.00");
-    // Σ the hook's curve = its purchases + what is left of each plan − the one $85 payment.
+    expect(nov.amount).toBe("-400.00");
+    // Σ the hook's curve = its purchases + what is left of each month's stored $400 − the one $85 payment:
+    // 120 + 75 + 279.50 + 400 − 85 = 789.50.
     const hook = sig.events.filter((e) => e.itemId === N.itemId);
-    expect(hook.reduce((t, e) => t + cents(e.amount), 0)).toBe(-(12000 + 7500 + 49950 + 62000 - 8500));
+    expect(hook.reduce((t, e) => t + cents(e.amount), 0)).toBe(-(12000 + 7500 + 27950 + 40000 - 8500));
   });
 
   it("⚠️ (the guard's limit, pinned) a partial naming an allowance purchase: the forecast reads lower than with no answer — never higher", async () => {
     const withIt = await get<Signal>("/forecast/cash-signal?horizonDays=30", P.owner);
     const without = await withoutThePartial(P.owner);
     const oct = (x: Signal) => x.events.find((e) => e.occurrenceKey === `${P.itemId}|2026-10-01`)!.amount;
-    // The spending side still reads the stored answer (October's spent leaves the $45.50 out); the ledger no longer takes it off.
-    expect([oct(withIt), oct(without)]).toEqual(["-620.00", "-574.50"]);
+    // The spending side still reads the stored answer (October's spent leaves the $45.50 out): spent 75 → left 325, owed 75 → 400;
+    // with no answer: spent 120.50 → left 279.50, owed 75 → 354.50. The ledger no longer takes it off.
+    expect([oct(withIt), oct(without)]).toEqual(["-400.00", "-354.50"]);
     // Never higher, on any day of the curve.
     for (const [i, d] of (withIt.daily ?? []).entries()) expect(cents(d.balance), d.date).toBeLessThanOrEqual(cents(without.daily![i]!.balance));
   });
@@ -506,7 +508,7 @@ describe("(C4) no plan — the words name what the curve took off, never 'reserv
     expect([row.amount, row.hookCurve]).toEqual([-260, { itemAmount: -300, onCurve: true }]);
     const line = hooks.hookLineOf(hooks.hookPayoffsOf(sig), row)!;
     expect(hooks.hookPayoffWords(line, { face: Math.abs(row.amount) })).toBe(
-      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid · no weekly plan set",
+      "Weekly Spend reserve: card purchases $50.00 + left to spend $210.00 · $40.00 already paid",
     );
     // No plan: the item's amount IS the reserve — no template note.
     expect(hooks.itemAmountWords(line, row.hookCurve!.itemAmount)).toBeNull();
@@ -515,6 +517,6 @@ describe("(C4) no plan — the words name what the curve took off, never 'reserv
     // A later week with nothing bought or paid keeps the short words.
     const next = rows.find((r) => r.date === "2026-10-24")!;
     expect(next.amount).toBe(-300);
-    expect(hooks.hookPayoffWords(hooks.hookLineOf(hooks.hookPayoffsOf(sig), next)!, { face: Math.abs(next.amount) })).toBe("Assumed $300 · no weekly plan set");
+    expect(hooks.hookPayoffWords(hooks.hookLineOf(hooks.hookPayoffsOf(sig), next)!, { face: Math.abs(next.amount) })).toBe("Assumed $300");
   });
 });

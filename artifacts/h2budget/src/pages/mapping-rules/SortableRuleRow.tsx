@@ -3,11 +3,9 @@ import { CSS } from "@dnd-kit/utilities";
 import type { MappingRule, Category } from "@workspace/api-client-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { shortDateOfInstant } from "@/lib/dates";
-import { btnLink, btnLinkDanger, fieldLabel } from "@/ui";
+import { Chip } from "@/ui";
 import { RuleHistoryPopover } from "./RuleHistoryPopover";
 import {
-  Trash2,
-  Pencil,
   ArrowUp,
   ArrowDown,
   GripVertical,
@@ -108,151 +106,117 @@ export function SortableRuleRow({
       // ⚠️ No `press` here: dnd-kit drives this element's transform from
       // inline style, and a class-level transform transition would smear
       // every drag frame behind the pointer.
-      className={`flex items-center gap-2 px-3 py-2 transition-colors hover:bg-platinum-2 ${stateBg} ${
+      className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-2 py-2 text-body transition-colors hover:bg-chrome-hover sm:grid-cols-[7.5rem_4rem_minmax(0,1fr)_auto] ${stateBg} ${
         isDragging ? "surface surface-raised ring-2 ring-brand-navy/40" : ""
       }`}
       data-testid={`rule-row-${rule.id}`}
       data-focused={isFocused ? "true" : undefined}
       data-selected={isSelected ? "true" : undefined}
     >
-      <Checkbox
-        checked={isSelected}
-        onCheckedChange={() => onToggleSelected(rule.id)}
-        aria-label={`Select rule ${rule.pattern}`}
-        data-testid={`rule-select-${rule.id}`}
-      />
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        {...listeners}
-        {...attributes}
-        disabled={dragDisabled}
-        className={`flex h-8 w-6 touch-none items-center justify-center text-neutral-400 hover:text-brand-navy ${
-          dragDisabled
-            ? "cursor-not-allowed opacity-40"
-            : "cursor-grab active:cursor-grabbing"
-        }`}
-        title={
-          dragDisabled
-            ? "Clear the search to drag"
-            : "Drag to reorder (use arrow keys when focused)"
-        }
-        aria-label={`Drag to reorder ${rule.pattern}`}
-        data-testid={`rule-drag-${rule.id}`}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-      <div className="flex flex-col">
+      {/* # : select, drag, nudge, and the priority the highest match wins by. */}
+      <span className="order-2 flex items-center gap-1 sm:order-none">
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggleSelected(rule.id)}
+          aria-label={`Select rule ${rule.pattern}`}
+          data-testid={`rule-select-${rule.id}`}
+        />
         <button
+          ref={setActivatorNodeRef}
           type="button"
-          className={stepBtn}
-          disabled={isFirst || reorderDisabled}
-          onClick={() => onMove(rule.id, -1)}
-          data-testid={`rule-up-${rule.id}`}
-          title={
-            dragDisabled
-              ? "Clear the search to reorder"
-              : "Move up"
-          }
-          aria-label={`Move rule ${rule.pattern} up`}
+          {...listeners}
+          {...attributes}
+          disabled={dragDisabled}
+          className={`flex h-7 w-5 touch-none items-center justify-center text-neutral-400 hover:text-brand-navy ${
+            dragDisabled ? "cursor-not-allowed opacity-40" : "cursor-grab active:cursor-grabbing"
+          }`}
+          title={dragDisabled ? "Clear the search to drag" : "Drag to reorder (use arrow keys when focused)"}
+          aria-label={`Drag to reorder ${rule.pattern}`}
+          data-testid={`rule-drag-${rule.id}`}
         >
-          <ArrowUp className="h-3 w-3" />
+          <GripVertical className="h-4 w-4" />
         </button>
-        <button
-          type="button"
-          className={stepBtn}
-          disabled={isLast || reorderDisabled}
-          onClick={() => onMove(rule.id, 1)}
-          data-testid={`rule-down-${rule.id}`}
-          title={
-            dragDisabled
-              ? "Clear the search to reorder"
-              : "Move down"
-          }
-          aria-label={`Move rule ${rule.pattern} down`}
-        >
-          <ArrowDown className="h-3 w-3" />
-        </button>
-      </div>
-      <span
-        className="w-12 shrink-0 text-center fig text-micro text-neutral-500"
-        title="Priority — the highest match wins"
-        data-testid={`rule-priority-${rule.id}`}
-      >
-        {rule.priority}
-      </span>
-      {/* (C7) On a phone the pattern takes its own line and the match type
-          and category sit under it; from `sm` up they share one line. Fixed
-          bases (8rem pattern, 10rem match type + category, growing 1:2) keep
-          the columns aligned down a card and leave the category room in a
-          ~500 px three-column card — the old content-sized 2:1 split left
-          "D…" there, and one line on a 340 px card left the pattern a single
-          letter. */}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-        {/* ⚠️ The tint hugs the TEXT, not the column. Painting the flex child
-            itself stretched the pill into a ~700px empty bar on a wide row,
-            which read as a broken input rather than a pattern. */}
-        <span className="min-w-0 sm:flex-[1_1_8rem]">
-          <span className="inline-block max-w-full truncate rounded-[4px] bg-platinum-3 px-2 py-0.5 align-middle font-mono text-micro text-foreground">
-            {rule.pattern}
-          </span>
-        </span>
-        <span className="flex min-w-0 items-center gap-2 sm:flex-[2_1_10rem]">
-          <span className={`${fieldLabel} whitespace-nowrap`}>
-            {rule.matchType.replace("_", " ")}
-          </span>
-          <span
-            className={`min-w-0 flex-1 truncate text-body ${
-              category ? "text-neutral-700" : "italic text-neutral-400"
-            }`}
-            data-testid={`rule-category-${rule.id}`}
+        <span className="flex flex-col">
+          <button
+            type="button"
+            className={stepBtn}
+            disabled={isFirst || reorderDisabled}
+            onClick={() => onMove(rule.id, -1)}
+            data-testid={`rule-up-${rule.id}`}
+            title={dragDisabled ? "Clear the search to reorder" : "Move up"}
+            aria-label={`Move rule ${rule.pattern} up`}
           >
-            {category?.name ?? "Uncategorized"}
-          </span>
+            <ArrowUp className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            className={stepBtn}
+            disabled={isLast || reorderDisabled}
+            onClick={() => onMove(rule.id, 1)}
+            data-testid={`rule-down-${rule.id}`}
+            title={dragDisabled ? "Clear the search to reorder" : "Move down"}
+            aria-label={`Move rule ${rule.pattern} down`}
+          >
+            <ArrowDown className="h-3 w-3" />
+          </button>
         </span>
-        {/* (WP5b) The last direct edit (pattern, match, category or
-            priority; a reorder is in the history but is not an edit) and the
-            rule's History. Inside this column on purpose: on a phone they take
-            a third line instead of squeezing the pattern and category, and
-            from `sm` up they sit inline after the category. */}
-        <span className="flex shrink-0 items-center gap-2">
-          {rule.updatedAt ? (
-            <span
-              className="whitespace-nowrap text-micro text-neutral-500"
-              title="The last time this rule's pattern, match, category or priority was changed"
-              data-testid={`rule-edited-${rule.id}`}
-            >
-              edited {shortDateOfInstant(rule.updatedAt)}
-            </span>
-          ) : null}
-          <RuleHistoryPopover ruleId={rule.id} pattern={rule.pattern} categoryName={categoryName} />
+        <span
+          className="min-w-[1.5rem] text-center fig text-micro text-secondary-ink"
+          title="Priority — the highest match wins"
+          data-testid={`rule-priority-${rule.id}`}
+        >
+          {rule.priority}
         </span>
       </span>
-      {isWinner ? (
-        <span className="chip ok">Winner</span>
-      ) : isMatched ? (
-        <span className="chip gray">Match</span>
-      ) : null}
-      <button
-        type="button"
-        className={btnLink}
-        onClick={() => onStartEdit(rule)}
-        data-testid={`rule-edit-btn-${rule.id}`}
-        title="Edit"
-        aria-label={`Edit rule ${rule.pattern}`}
-      >
-        <Pencil className="h-3 w-3" />
-      </button>
-      <button
-        type="button"
-        className={btnLinkDanger}
-        onClick={() => onDelete(rule.id)}
-        data-testid={`rule-delete-${rule.id}`}
-        title="Delete — undo appears for a few seconds"
-        aria-label={`Delete rule ${rule.pattern}`}
-      >
-        <Trash2 className="h-3 w-3" />
-      </button>
+      <span className="hidden text-secondary-ink sm:block">{matchWord(rule.matchType)}</span>
+      <span className="order-1 col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 sm:order-none sm:col-span-1">
+        <span className="min-w-0 truncate font-semibold text-foreground">
+          <span className="font-normal text-secondary-ink sm:hidden">{matchWord(rule.matchType)} </span>
+          {rule.pattern}
+        </span>
+        <span className="sr-only" data-testid={`rule-category-${rule.id}`}>
+          {category?.name ?? "Uncategorized"}
+        </span>
+        {rule.updatedAt ? (
+          <span
+            className="whitespace-nowrap text-micro text-secondary-ink"
+            title="The last time this rule's pattern, match, category or priority was changed"
+            data-testid={`rule-edited-${rule.id}`}
+          >
+            edited {shortDateOfInstant(rule.updatedAt)}
+          </span>
+        ) : null}
+        <RuleHistoryPopover ruleId={rule.id} pattern={rule.pattern} categoryName={categoryName} />
+        {isWinner ? <Chip tone="good">Winner</Chip> : isMatched ? <Chip>Match</Chip> : null}
+      </span>
+      <span className="order-3 flex items-center gap-3 sm:order-none">
+        <button
+          type="button"
+          className="press text-label font-semibold text-foreground"
+          onClick={() => onStartEdit(rule)}
+          data-testid={`rule-edit-btn-${rule.id}`}
+          title="Edit"
+          aria-label={`Edit rule ${rule.pattern}`}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="press text-label font-semibold text-foreground"
+          onClick={() => onDelete(rule.id)}
+          data-testid={`rule-delete-${rule.id}`}
+          title="Delete — undo appears for a few seconds"
+          aria-label={`Delete rule ${rule.pattern}`}
+        >
+          Delete
+        </button>
+      </span>
     </div>
   );
+}
+
+function matchWord(matchType: string): string {
+  if (matchType === "starts_with") return "Starts with";
+  if (matchType === "exact") return "Equals";
+  return "Contains";
 }

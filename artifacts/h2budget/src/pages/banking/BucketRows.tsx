@@ -144,7 +144,6 @@ function SuggestionAnswer({ row, target }: { row: BankingReviewRow; target: Targ
 
 function RowLine({ row, href, bucket, first, onOpen }: { row: BankingReviewRow; href: string | null; bucket: BankingReviewBucketName; first?: React.RefObject<HTMLLIElement | null>; onOpen?: (row: BankingReviewRow) => void }) {
   const plan = planLine(row);
-  const flags = row.flags;
   const name = row.displayName || row.description;
   const note = classificationNote(row);
   // (Task 6, A2) An Unclear row the bank's evidence leaves open: why, in Spending's words, and what it may be.
@@ -180,8 +179,6 @@ function RowLine({ row, href, bucket, first, onOpen }: { row: BankingReviewRow; 
               // (2026-11-12) The row's state in the one badge language: H2's suggestion vs. waiting for an answer.
               <StatusBadge state={row.reason === "suggested_match" ? "suggested" : "unresolved"}>{REASON_WORDS[row.reason]}</StatusBadge>
             ) : null}
-            {flags.unplannedAllowance ? <span className={chip}>Unplanned allowance</span> : null}
-            {flags.reimbursable ? <span className={chip}>Reimbursable</span> : null}
           </div>
           {plan ? <div className="mt-1 text-micro text-neutral-600" data-testid={`br-plan-${row.id}`}>{plan}</div> : null}
           {why ? <div className="mt-1 text-micro text-neutral-700" data-testid={`br-evidence-${row.id}`}>{why}</div> : null}

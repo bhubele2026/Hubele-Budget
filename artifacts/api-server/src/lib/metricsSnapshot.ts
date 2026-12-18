@@ -9,7 +9,7 @@ import {
 } from "@workspace/db";
 import {
   METRICS_VERSION,
-  allowanceRowOf,
+  spendRowOf,
   classifyMovement,
   computeDailyMetrics,
   keepPointInTime,
@@ -27,7 +27,6 @@ import { householdDayOf, householdTodayISO } from "./householdClock";
 import { loadMoneyContext, loadMovementRows } from "./moneyContext";
 import {
   POSITION_HORIZON_DAYS,
-  buildMoneyPosition,
   tier2PairedTxnIdsOf,
 } from "./moneyPosition";
 import { TRACKING_START, buildSpendingFacts } from "./spendingFacts";
@@ -116,8 +115,8 @@ async function liveSpend(
   const to = week.end > today ? week.end : today;
   const money = await loadMoneyContext(householdId, { start: from, end: to }, { tier2PairedTxnIds: tier2 });
   const rows = await loadMovementRows(householdId, from, to, money);
-  // (B6) `allowanceRowOf`: the position's own row, refunds netted on their account.
-  const asRow = (r: (typeof rows)[number]): MetricsSpendRow => allowanceRowOf(r, classifyMovement(r, money));
+  // (B6) `spendRowOf`: the position's own row, refunds netted on their account.
+  const asRow = (r: (typeof rows)[number]): MetricsSpendRow => spendRowOf(r, classifyMovement(r, money));
   return {
     weekRows: rows.filter((r) => r.occurredOn >= weekFrom && r.occurredOn <= week.end).map(asRow),
     monthRows: rows.filter((r) => r.occurredOn >= monthFrom && r.occurredOn <= today).map(asRow),
@@ -178,8 +177,7 @@ export async function computeMetricsForDay(
       .where(eq(plaidItemsTable.householdId, householdId)),
     listReviewQueue(householdId, 1),
   ]);
-  const [position, netted, spend, facts, goals] = await Promise.all([
-    buildMoneyPosition(householdId, ownerUserId, { cash, freshness }),
+  const [netted, spend, facts, goals] = await Promise.all([
     withPendingPayments(householdId, debtRows),
     liveSpend(householdId, ownerUserId, today, tier2PairedTxnIdsOf(cash.ledger)),
     buildSpendingFacts(householdId, monthStartOf(today), today),
@@ -188,7 +186,6 @@ export async function computeMetricsForDay(
   return computeDailyMetrics({
     ...base,
     debts: netted.length > 0 ? netted : null,
-    position: { weekCap: position.weekCap, withinPlan: position.withinPlan },
     weekRows: spend.weekRows,
     monthRows: spend.monthRows,
     uncategorizedCount: facts.uncategorized.transactionCount,

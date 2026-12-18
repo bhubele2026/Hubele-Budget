@@ -254,7 +254,6 @@ const STEPS: Array<{ path: string; mark: string }> = [
   { path: "/forecast", mark: "h2:page-ready:/forecast" },
   { path: "/transactions", mark: "h2:page-ready:/transactions" },
   { path: "/amex", mark: "h2:page-ready:/amex" },
-  { path: "/reports", mark: "h2:page-ready:/reports" },
   { path: "/banking", mark: "h2:banking-needs-you-ready" },
   { path: "/home", mark: "h2:home-numbers-ready" },
 ];
@@ -459,7 +458,6 @@ function metrics(r: Run): Record<string, number> {
     chartsBeforeNumbers: charts ? (charts.start < numbersAt ? 1 : 0) : 0,
     chartsLoaded: charts ? 1 : 0,
     weeklyStart: weekly?.start ?? NaN,
-    positionEnd: c.api.find((a) => a.path === "/api/money/position")?.end ?? NaN,
   };
 }
 const fmt = (n: number, d = 0) => (Number.isFinite(n) ? n.toFixed(d) : "—");
@@ -510,7 +508,7 @@ const HOME_KEYS: Array<[string, string, number?]> = [
   ["ledgerBuilds", "ledger builds incl. warm-up"], ["baseBuilds", "base400 builds incl. warm-up"], ["shareJoined", "builds joined (shared)"],
   ["queries", "queries (all calls)"], ["poolwaitMs", "pool wait, all calls (ms)"],
   ["dupExtra", "identical duplicate requests"], ["themeRepaints", "theme re-mounts"], ["warmupBeforeWeekly", "warm-up began before /avalanche/weekly finished (1 = yes)", 2],
-  ["weeklyStart", "/api/avalanche/weekly start (ms)"], ["weeklyEnd", "/api/avalanche/weekly done (ms)"], ["positionEnd", "/api/money/position done (ms)"],
+  ["weeklyStart", "/api/avalanche/weekly start (ms)"], ["weeklyEnd", "/api/avalanche/weekly done (ms)"],
   ["lazyJsBeforeNumbers", "lazy JS files started before both Home marks"], ["lazyJsKBBeforeNumbers", "lazy JS KB (encoded) started before both Home marks"],
   ["chartsBeforeNumbers", "vendor-charts started before both Home marks (1 = yes)", 2], ["chartsLoaded", "vendor-charts loaded at all by settle (1 = yes)", 2],
 ];

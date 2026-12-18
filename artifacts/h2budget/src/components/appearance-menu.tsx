@@ -34,6 +34,9 @@ export const APPEARANCE_CHOICES: ReadonlyArray<readonly [Appearance, string]> = 
 export const APPEARANCE_HINT = "Auto follows this device. Time of day: dark 7 PM–7 AM.";
 
 /** Run a pick; say so if the save was refused (the screen has already gone back). */
+export function pickAppearance(next: Appearance): void {
+  pick(next);
+}
 function pick(next: Appearance): void {
   void saveAppearance(next).then((ok) => {
     if (!ok) toast({ title: "Appearance was not saved. Try again." });
@@ -102,7 +105,8 @@ let refocus: Appearance | null = null;
  * The same four choices as a row. `tone="chrome"` is for the drawer
  * (chrome tokens only); `tone="page"` for a card.
  */
-export function AppearanceRow({ tone, className }: { tone: "chrome" | "page"; className?: string }) {
+/** `chips` (Stage 8, Settings): the choice-chip look and no hint line; the picks are the same. */
+export function AppearanceRow({ tone, className, chips }: { tone: "chrome" | "page"; className?: string; chips?: boolean }) {
   const value = useAppearance();
   useEffect(() => {
     if (tone !== "page" || refocus == null) return;
@@ -132,13 +136,18 @@ export function AppearanceRow({ tone, className }: { tone: "chrome" | "page"; cl
                 pick(key);
               }}
               className={cn(
-                "press rounded-control font-semibold",
+                chips ? "press rounded-full font-semibold" : "press rounded-control font-semibold",
                 chrome
                   ? cn(
                       "px-2 py-1 text-micro",
                       on ? "bg-chrome-press text-chrome-ink" : "text-chrome-ink-3 hover:bg-chrome-hover hover:text-chrome-ink",
                     )
-                  : cn(
+                  : chips
+                    ? cn(
+                        "px-3 py-1 text-micro",
+                        on ? "bg-choice-on-bg text-choice-on-ink" : "bg-chip-bg text-foreground hover:bg-chrome-press",
+                      )
+                    : cn(
                       "px-2.5 py-1 text-label ring-1",
                       on
                         ? "bg-acct-checking-bg text-brand-navy ring-2 ring-brand-navy"
@@ -151,9 +160,11 @@ export function AppearanceRow({ tone, className }: { tone: "chrome" | "page"; cl
           );
         })}
       </div>
-      <p className={cn("mt-1.5 text-micro leading-snug", chrome ? "text-chrome-ink-3" : "text-neutral-500")}>
-        {APPEARANCE_HINT}
-      </p>
+      {chips ? null : (
+        <p className={cn("mt-1.5 text-micro leading-snug", chrome ? "text-chrome-ink-3" : "text-neutral-500")}>
+          {APPEARANCE_HINT}
+        </p>
+      )}
     </div>
   );
 }

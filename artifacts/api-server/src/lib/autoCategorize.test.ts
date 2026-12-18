@@ -277,7 +277,7 @@ describe("(WP5d) categorize with a direction guard", () => {
     expect(pay).toMatchObject({ categoryId: "cat-paycheck", matchedRuleId: "r-pay", directionConflict: null });
   });
 
-  it("must not change: a card's credit (any bank), a transfer, a debt payment, a reimbursable credit, a checking refund", () => {
+  it("must not change: a card's credit (any bank), a transfer, a debt payment, a checking refund", () => {
     const credit = (o: Parameters<typeof directionGuard>[1]) =>
       categorize({ description: "BIGCO STORE" }, broad, directionGuard(ctx, o)).categoryId;
     expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "credit" })).toBe("cat-dining");
@@ -285,7 +285,6 @@ describe("(WP5d) categorize with a direction guard", () => {
     expect(credit({ amount: "-20.00", source: "amex", accountType: null })).toBe("cat-dining");
     expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", isTransfer: true })).toBe("cat-dining");
     expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", debtId: "d1" })).toBe("cat-dining");
-    expect(credit({ amount: "20.00", source: "plaid:chase", accountType: "depository", reimbursable: true })).toBe("cat-dining");
     expect(
       categorize({ description: "BIGCO REFUND" }, broad, directionGuard(ctx, { amount: "5.00", source: "plaid:chase", accountType: "depository" }))
         .categoryId,

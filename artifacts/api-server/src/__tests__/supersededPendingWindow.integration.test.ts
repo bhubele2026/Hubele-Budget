@@ -47,8 +47,6 @@ type Row = {
   pending: boolean;
   createdAt: Date;
   categoryId?: string | null;
-  weeklyAllowance?: boolean;
-  weeklyBucket?: string | null;
 };
 
 async function insertRows(key: keyof typeof USERS, rows: Row[]): Promise<string[]> {
@@ -237,7 +235,7 @@ describe("findSupersededPendingForRange — the whole-ledger answer inside the r
     const card = `acct-filing-${RUN}`;
     const catId = randomUUID();
     const [pendingId, postedId] = await insertRows("filing", [
-      { occurredOn: "2026-12-10", amount: "-40.00", description: "OLIVE GARDEN 1234", plaidAccountId: card, pending: true, createdAt: at("2026-12-10"), categoryId: catId, weeklyAllowance: true, weeklyBucket: "dining" },
+      { occurredOn: "2026-12-10", amount: "-40.00", description: "OLIVE GARDEN 1234", plaidAccountId: card, pending: true, createdAt: at("2026-12-10"), categoryId: catId },
       { occurredOn: "2026-12-11", amount: "-48.00", description: "OLIVE GARDEN 1234", plaidAccountId: card, pending: false, createdAt: at("2026-12-11") },
     ]);
     const r = await findSupersededPendingForRange(households.filing, "2026-12-01", "2026-12-31");
@@ -248,11 +246,6 @@ describe("findSupersededPendingForRange — the whole-ledger answer inside the r
       description: "OLIVE GARDEN 1234",
       filing: {
         categoryId: catId,
-        weeklyAllowance: true,
-        monthlyAllowance: false,
-        unplannedAllowance: false,
-        weeklyBucket: "dining",
-        reimbursable: false,
         debtId: null,
         isTransfer: false,
         isTransferUserOverridden: false,

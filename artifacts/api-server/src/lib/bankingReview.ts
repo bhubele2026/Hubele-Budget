@@ -52,8 +52,9 @@ import {
 import { computeCashSignalDetailed, type DetailedCashSignal } from "./cashSignal";
 import { patchRows, tier2PairedAfter, type CorrectionOverlay } from "./correctionOverlay";
 import { bankFetchedAt, computeBankFreshness } from "./bankFreshness";
-import { buildMoneyPosition, POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
+import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { computeReviewCount } from "./reviewCount";
+import { computePlannedMonth } from "./plannedMonth";
 import { loadMoneyContext } from "./moneyContext";
 import { carriedPfcEvidence, effectiveFiling } from "./pendingFiling";
 import { billSuggestionsOf, evidenceContextOf, evidenceView, rowEvidenceOf } from "./rowEvidence";
@@ -94,9 +95,6 @@ import type { LedgerPlanFate, LedgerPlanOccurrence } from "./forecastLedger";
  *                  the bank's figure (and field) beside H2's, the direction —
  *                  recomputed from the stored previous anchor in one query,
  *                  never a Plaid call. Kept apart from reviewInbox and freshness.
- *   household      secondary: the money position's week, all accounts —
- *                  (Q1) the cautious total (`spentWeek`) beside "Counts toward
- *                  plan" (`knownWeek`) and "Unconfirmed" (`unresolvedWeek`).
  *
  * ⚠️ The plan comparison runs on the forecast's account only, over rows dated
  * from the ledger's matching window (today − 59) through today. Older rows,
@@ -113,7 +111,6 @@ export const BADGE_SCOPE = "this calendar month, forecast account";
  * flagged for the forecast, that no answer decides. Not the badge's scope.
  */
 export const INBOX_SCOPE = "this account · this period";
-export const HOUSEHOLD_SCOPE = "all accounts · this week";
 
 const bad = (code: string, message: string) => new LedgerRequestError(400, code, message);
 
@@ -198,15 +195,10 @@ type RowRead = {
   categoryId: string | null;
   isTransfer: boolean;
   source: string;
-  reimbursable: boolean;
   debtId: string | null;
   isExternalCardPayment: boolean;
   pfcPrimary: string | null;
   pfcDetailed: string | null;
-  weeklyAllowance: boolean;
-  monthlyAllowance: boolean;
-  unplannedAllowance: boolean;
-  weeklyBucket: string | null;
   isTransferUserOverridden: boolean;
   plaidAccountId: string | null;
   pending: boolean;
@@ -360,10 +352,6 @@ type ReviewRowOut = {
   manual: boolean;
   category: { id: string; name: string | null } | null;
   flags: {
-    unplannedAllowance: boolean;
-    weeklyAllowance: boolean;
-    monthlyAllowance: boolean;
-    reimbursable: boolean;
     transfer: boolean;
     cardPayment: boolean;
   };
@@ -462,7 +450,7 @@ export async function buildBankingReview(
   debtLinkedRead.catch(() => {});
 
   const t = transactionsTable;
-  const [cash, register, freshness, badgeCount, settingsRows, position, rowsAsStored] = await Promise.all([
+  const [cash, register, freshness, badgeCount, settingsRows, rowsAsStored] = await Promise.all([
     cashPromise,
     loadRegister(scope),
     freshnessPromise,
@@ -471,7 +459,6 @@ export async function buildBankingReview(
       .select({ tie: forecastSettingsTable.lastBankReconciliation, anchorAt: forecastSettingsTable.bankSnapshotAt })
       .from(forecastSettingsTable)
       .where(eq(forecastSettingsTable.userId, ownerUserId)),
-    buildMoneyPosition(householdId, ownerUserId, { cash: cashPromise, freshness: freshnessPromise, ...(overlay ? { overlay } : {}) }),
     db
       .select({
         id: t.id,
@@ -481,15 +468,10 @@ export async function buildBankingReview(
         categoryId: t.categoryId,
         isTransfer: t.isTransfer,
         source: t.source,
-        reimbursable: t.reimbursable,
         debtId: t.debtId,
         isExternalCardPayment: t.isExternalCardPayment,
         pfcPrimary: t.pfcPrimary,
         pfcDetailed: t.pfcDetailed,
-        weeklyAllowance: t.weeklyAllowance,
-        monthlyAllowance: t.monthlyAllowance,
-        unplannedAllowance: t.unplannedAllowance,
-        weeklyBucket: t.weeklyBucket,
         isTransferUserOverridden: t.isTransferUserOverridden,
         plaidAccountId: t.plaidAccountId,
         pending: t.pending,
@@ -619,6 +601,7 @@ export async function buildBankingReview(
     // takes the filing its replaced pending row carried).
     const replacedPending = money2.supersede.replacedBy.get(r.id);
     const asCounted = effectiveFiling(r, replacedPending, money2.filingCtx);
+    // ⭐ (Stage 9) Placed as an untagged row: a charge is sorted when its category is confirmed, never by a tag.
     const m = classifyMovement(asCounted, money2, { explain: true });
     const kind = bankReviewKindOf(m.coverage);
     // (F2) The evidence rule, on the same row and classification. ⭐ (Task 6, A2)
@@ -676,10 +659,6 @@ export async function buildBankingReview(
       manual: !r.plaidAccountId,
       category: r.categoryId ? { id: r.categoryId, name: money2.categoriesById.get(r.categoryId)?.name ?? null } : null,
       flags: {
-        unplannedAllowance: r.unplannedAllowance,
-        weeklyAllowance: r.weeklyAllowance,
-        monthlyAllowance: r.monthlyAllowance,
-        reimbursable: r.reimbursable,
         transfer: r.isTransfer,
         cardPayment: r.isExternalCardPayment,
       },
@@ -879,6 +858,8 @@ export async function buildBankingReview(
     },
     // (Q1) The two counts, each with its own scope: rows HERE no answer decides
     // (this account, this period) — and the Review badge (its own month and account).
+    // ⭐ (Stage 3) Planned this month: done, skipped, not in, late — the ledger's own fates, counted.
+    plannedMonth: comparisonAvailable ? computePlannedMonth(ledger.planOccurrences, today, q.to) : null,
     reviewInbox: {
       unresolvedInRange,
       unresolvedScope: INBOX_SCOPE,
@@ -891,22 +872,6 @@ export async function buildBankingReview(
       ? { status: tie!.status, checkedAt: tie!.checkedAt, unexplained: tie!.unexplained }
       : { status: "not_checked" as const, checkedAt: null, unexplained: null },
     balanceCheck: presentBalanceCheck(balanceCheck),
-    household: {
-      scope: HOUSEHOLD_SCOPE,
-      weekStart: position.weekStart,
-      weekEnd: position.weekEnd,
-      // The cautious total (unconfirmed included) — kept, unchanged.
-      spentWeek: position.spentWeekDiscretionary,
-      weekPlan: position.weekCap,
-      remainingWeek: position.remainingWeek,
-      // ⭐ (Q1) The week contract, from the same position (avalanche-core
-      // `glossary.ts`): "Counts toward plan" = knownWeek, "Unconfirmed" =
-      // unresolvedWeek. knownWeek + unresolvedWeek = spentWeek.
-      knownWeek: position.knownWeek,
-      unresolvedWeek: position.unresolvedWeek,
-      provisional: position.provisional,
-      remainingWeekKnown: position.remainingWeekKnown,
-    },
     page: q.bucket
       ? { bucket: q.bucket, kind: q.kind ?? null, rows: pageRows.map(rowOut), nextCursor, limit: q.limit }
       : null,

@@ -6,153 +6,6 @@ import * as L from "./ledger.mjs";
 
 const { TODAY, TZ, money, r2, sum, addDays, addMonths, monthStart, monthEnd, weekStartOf } = L;
 
-export const WEEK_PLAN = 325;
-export const MONTH_PLAN = 400;
-
-const acctRef = (t) => {
-  const a = L.accountOf(t);
-  return { id: a?.rowId ?? null, institution: a?.institution ?? null, name: a?.name ?? null, mask: a?.mask ?? null };
-};
-const catRef = (t) => (t.categoryId ? { id: t.categoryId, name: L.categoryName(t.categoryId) } : null);
-
-/** What a row counts as, the same words on every page. */
-function coverageOf(t) {
-  const amt = Number(t.amount);
-  if (t.isExternalCardPayment) return ["card_payment", "card_payment"];
-  if (t.isTransfer) return ["transfer", "transfer"];
-  if (t.debtId || t.categoryId === "cat-debt") return ["debt_payment", "debt_payment"];
-  if (L.isIncome(t)) return ["income", "income_category"];
-  if (amt > 0) return ["refund", "inflow_other"];
-  if (t.reimbursable) return ["reimbursable", "reimbursable"];
-  if (t.unplannedAllowance) return ["unplanned", "unplanned_flag"];
-  if (t.monthlyAllowance) return ["allowance_monthly", "monthly_flag"];
-  if (t.weeklyAllowance) return ["allowance_weekly", "weekly_flag"];
-  if (L.isBill(t) || fx.MATCHED_TXN_IDS.has(t.id)) return ["bill_matched", "bill_match_confirmed"];
-  if (t.categoryId === "cat-subs") return ["bill_matched", "bill_match_tier2"];
-  return ["needs_classification", "unfiled"];
-}
-const rowEvidence = (t, coverage) =>
-  coverage === "needs_classification"
-    ? { class: "unresolved", reason: "no_contrary_evidence", items: t.pfcDetailed ? [{ field: "pfc_detailed", value: t.pfcDetailed }] : [], suggestion: null }
-    : null;
-function pbRow(t) {
-  const [coverage, rule] = coverageOf(t);
-  return {
-    id: t.id,
-    date: t.occurredOn,
-    displayName: t.displayName,
-    amount: money(-Number(t.amount)),
-    account: acctRef(t),
-    pending: t.pending,
-    category: catRef(t),
-    reason: { coverage, nets: null, rule },
-    splitPart: null,
-    evidence: rowEvidence(t, coverage),
-  };
-}
-
-/** GET /api/money/period-breakdown?period=week|month&start=&account=&rowsPerGroup= */
-export function periodBreakdown(q) {
-  const period = q.get("period") === "month" ? "month" : "week";
-  const start = q.get("start") || (period === "week" ? weekStartOf(TODAY) : monthStart(TODAY));
-  const end = period === "week" ? addDays(start, 6) : monthEnd(start);
-  const cap = Number(q.get("rowsPerGroup") ?? 50) || 50;
-  const scope = q.get("account") ? L.scopeOf(q.get("account")) : null;
-  const one = scope && scope.accounts.length === 1 ? scope.accounts[0] : null;
-  const isCurrent = start <= TODAY && TODAY <= end;
-  const through = end > TODAY ? TODAY : end;
-  const inPeriod = (from, to) => L.ALL.filter((t) => t.occurredOn >= from && t.occurredOn <= to && (!one || t.plaidAccountId === one.externalId));
-  const rows = inPeriod(start, through);
-  const mine = period === "week" ? "allowance_weekly" : "allowance_monthly";
-  const cov = new Map(rows.map((t) => [t.id, coverageOf(t)[0]]));
-  const counted = rows.filter((t) => cov.get(t.id) === mine || (cov.get(t.id) === "refund" && (period === "week" ? t.weeklyAllowance : t.monthlyAllowance)));
-  const known = r2(-sum(counted));
-  const open = rows.filter((t) => cov.get(t.id) === "needs_classification");
-  const unresolved = r2(-sum(open));
-  const plan = period === "week" ? WEEK_PLAN : MONTH_PLAN;
-
-  // "Usual": the same category over the six periods before, to the same day of the period.
-  const step = (s, n) => (period === "week" ? addDays(s, 7 * n) : addMonths(s, n));
-  const offset = L.daysBetween(start, through);
-  const usualOf = (categoryId, full) => {
-    let total = 0;
-    let n = 0;
-    for (let i = 1; i <= 6; i++) {
-      const s = step(start, -i);
-      if (s < L.HISTORY_FROM) break;
-      const e = full ? (period === "week" ? addDays(s, 6) : monthEnd(s)) : addDays(s, offset);
-      total += -sum(L.ALL.filter((t) => t.occurredOn >= s && t.occurredOn <= e && (t.categoryId ?? null) === categoryId && (period === "week" ? t.weeklyAllowance : t.monthlyAllowance)));
-      n++;
-    }
-    return n ? [r2(total / n), n] : [null, 0];
-  };
-  const byCat = new Map();
-  for (const t of counted) {
-    const k = t.categoryId ?? null;
-    if (!byCat.has(k)) byCat.set(k, []);
-    byCat.get(k).push(t);
-  }
-  const categories = [...byCat]
-    .map(([categoryId, list]) => {
-      const amount = r2(-sum(list));
-      const [usual, n] = usualOf(categoryId, false);
-      const [usualFull] = usualOf(categoryId, true);
-      return {
-        categoryId,
-        name: categoryId ? L.categoryName(categoryId) : null,
-        amount: money(amount),
-        shareBp: known > 0 ? Math.round((amount / known) * 10000) : null,
-        count: list.length,
-        usual: usual == null ? null : money(usual),
-        usualFullPeriod: usualFull == null ? null : money(usualFull),
-        aboveUsual: usual != null && amount > usual ? money(amount - usual) : null,
-        historyPeriods: n,
-        rows: list.slice(0, cap).map(pbRow),
-        truncated: list.length > cap,
-      };
-    })
-    .sort((a, b) => Number(b.amount) - Number(a.amount));
-  const pays = rows.filter((t) => ["card_payment", "debt_payment", "transfer"].includes(cov.get(t.id)) && Number(t.amount) < 0);
-  const of = (c) => r2(-sum(rows.filter((t) => cov.get(t.id) === c)));
-  const remaining = r2(plan - known);
-  return {
-    period,
-    basis: period === "week" ? "weekly_allowance" : "monthly_allowance",
-    start,
-    end,
-    isCurrent,
-    timezone: TZ,
-    scope: one
-      ? { kind: "account", id: one.rowId, institution: one.institution, name: one.name, mask: one.mask }
-      : { kind: "household", id: null, institution: null, name: null, mask: null },
-    planScope: "household",
-    plan: { status: "set", amount: money(plan), source: "plan", planId: `plan-${period}`, effectiveFrom: "2026-09-06" },
-    carryOver: null,
-    actual: money(known),
-    known: money(known),
-    remaining: remaining >= 0 ? money(remaining) : null,
-    over: remaining < 0 ? money(-remaining) : null,
-    withinPlan: remaining >= 0,
-    provisional: unresolved > 0,
-    categories,
-    needsClassification: { amount: money(unresolved), count: open.length, rows: open.slice(0, cap).map(pbRow), truncated: open.length > cap, countsAgainstPlan: false },
-    unresolved: { amount: money(unresolved), nettedByRefunds: "0.00", count: open.length, rows: open.slice(0, cap).map(pbRow), truncated: open.length > cap },
-    excludedPayments: { amount: money(-sum(pays)), count: pays.length, rows: pays.slice(0, cap).map(pbRow), truncated: pays.length > cap },
-    refundFloorAdjustment: "0.00",
-    usualBasis: isCurrent ? "same_days" : "full_period",
-    usualThrough: isCurrent ? through : null,
-    beside: {
-      unplanned: money(of("unplanned")),
-      weekly: period === "week" ? null : money(of("allowance_weekly")),
-      monthly: period === "month" ? null : money(of("allowance_monthly")),
-      billMatched: money(of("bill_matched")),
-      reimbursable: money(of("reimbursable")),
-      householdSpend: money(-sum(rows.filter((t) => L.isSpend(t) && !t.reimbursable))),
-    },
-    limitations: [],
-  };
-}
-
 // ── the card page ───────────────────────────────────────────────────────────
 const paidAsOf = (c) => ({ effectiveMode: c.cadence === "weekly" ? "in_full_weekly" : "in_full_monthly", source: "default_no_debt" });
 const payDown = { available: false, reason: "no_debt" };
@@ -215,23 +68,6 @@ export function amexWeeklyPayoff(q) {
   };
 }
 
-const cardRef = (t) => {
-  const c = L.accountOf(t);
-  return { accountId: c.externalId, name: c.name, mask: c.mask };
-};
-function flagsOf(t) {
-  const f = [];
-  if (t.reimbursable) f.push("reimbursable");
-  if (t.unplannedAllowance) f.push("unplanned");
-  if (L.isUnfiled(t)) f.push("unfiled");
-  if (!t.categoryId) f.push("uncategorized");
-  if (t.weeklyAllowance) f.push("weekly");
-  if (t.monthlyAllowance) f.push("monthly");
-  if (t.categoryId === "cat-subs") f.push("bill_matched");
-  return f;
-}
-const sumRow = (t) => ({ id: t.id, date: t.occurredOn, displayName: t.displayName, amount: money(-Number(t.amount)), pending: t.pending, category: catRef(t), flags: flagsOf(t), card: cardRef(t) });
-
 /** GET /api/amex/summary?accountId=&from=&to= */
 export function amexSummary(q) {
   const accountId = q.get("accountId") || "all";
@@ -245,47 +81,7 @@ export function amexSummary(q) {
   const buys = rows.filter(isPurchase);
   const refunds = rows.filter(isRefund);
   const payments = rows.filter((t) => L.isPayment(t));
-  const group = (list) => ({ ...total(list), rows: list.slice(0, cap).map(sumRow), truncated: list.length > cap });
-  const unplanned = buys.filter((t) => t.unplannedAllowance);
-  const unfiled = buys.filter((t) => !t.unplannedAllowance && L.isUnfiled(t));
-  const uncategorized = buys.filter((t) => !t.unplannedAllowance && !L.isUnfiled(t) && !t.categoryId);
   const owed = sum(cards, (c) => L.CARD_OWED[c.externalId]);
-  const keyOf = (t) =>
-    t.reimbursable ? "reimbursable" : t.unplannedAllowance ? "unplanned" : t.weeklyAllowance ? "weekly_known" : t.monthlyAllowance ? "monthly_known" : t.categoryId === "cat-subs" ? "bills" : "no_bucket";
-  const LABELS = {
-    weekly_known: "In the weekly plan",
-    weekly_unresolved: "Weekly plan · unconfirmed",
-    monthly_known: "In the monthly allowance",
-    monthly_unresolved: "Monthly allowance · unconfirmed",
-    bills: "Bills",
-    unplanned: "Unplanned",
-    reimbursable: "To be paid back",
-    not_counted: "Not counted",
-    no_bucket: "Not placed yet",
-  };
-  const groups = Object.keys(LABELS)
-    .map((key) => {
-      const list = buys.filter((t) => keyOf(t) === key);
-      return {
-        key,
-        label: LABELS[key],
-        ...total(list),
-        rows: list.slice(0, cap).map((t) => ({
-          id: t.id,
-          date: t.occurredOn,
-          displayName: t.displayName,
-          amount: money(-Number(t.amount)),
-          pending: t.pending,
-          card: cardRef(t),
-          notes: [...(L.isUnfiled(t) ? ["not_filed"] : []), ...(!t.categoryId ? ["no_category"] : []), ...(t.pending ? ["pending"] : [])],
-        })),
-        truncated: list.length > cap,
-      };
-    })
-    .filter((g) => g.count > 0);
-  const weeklyRows = buys.filter((t) => t.weeklyAllowance);
-  const monthlyRows = buys.filter((t) => t.monthlyAllowance);
-  const open = buys.filter((t) => keyOf(t) === "no_bucket");
   const summaryCard = (c) => ({
     accountId: c.externalId,
     name: c.name,
@@ -314,22 +110,21 @@ export function amexSummary(q) {
     },
     period: { from, to, timezone: TZ },
     owed: { tracked: null, current: money(owed), statement: money(owed), asOf: fx.SNAPSHOT_AT, source: "plaid" },
-    purchases: { ...total(buys), reimbursable: total(buys.filter((t) => t.reimbursable)) },
+    purchases: total(buys),
+    // (Stage 4) Every day of the period, the purchases of that day (the days add up to `purchases`).
+    purchasesByDay: (() => {
+      const out = [];
+      for (let d = from; d <= to; d = addDays(d, 1)) {
+        const day = buys.filter((t) => t.occurredOn === d);
+        out.push({ date: d, ...total(day) });
+      }
+      return out;
+    })(),
     refunds: total(refunds),
     payments: total(payments),
     otherCredits: { amount: "0.00", count: 0 },
     otherCharges: { amount: "0.00", count: 0 },
     notMine: { amount: "0.00", count: 0 },
-    householdContribution: {
-      weeklyPlan: money(-sum(weeklyRows) - sum(refunds.filter((t) => t.weeklyAllowance))),
-      weeklyKnown: money(-sum(weeklyRows) - sum(refunds.filter((t) => t.weeklyAllowance))),
-      weeklyUnresolved: "0.00",
-      monthlyPlan: money(-sum(monthlyRows)),
-      monthlyKnown: money(-sum(monthlyRows)),
-      monthlyUnresolved: "0.00",
-      unfiled: money(-sum(open)),
-      link: "/spending/week",
-    },
     planLink: {
       kind: hook.cadence === "weekly" ? "weekly_hook" : "monthly_hook",
       payoff: money(L.CARD_OWED[hook.externalId]),
@@ -340,15 +135,6 @@ export function amexSummary(q) {
       minimum: null,
       avalancheRank: null,
       status: null,
-    },
-    needsAttention: { unplanned: group(unplanned), unfiled: group(unfiled), uncategorized: group(uncategorized), truncated: false },
-    reconciliation: {
-      purchases: total(buys),
-      refunds: total(refunds),
-      net: money(-sum(buys) - sum(refunds)),
-      unresolved: total(open),
-      ties: true,
-      groups,
     },
     limitations: [],
   };
@@ -477,7 +263,7 @@ export function bankingReview(q) {
   for (const t of rows) {
     if (place.has(t.id)) continue;
     if (!planned) place.set(t.id, { bucket: "uncertain", reason: "not_compared", plan: null });
-    else if (t.unplannedAllowance) place.set(t.id, { bucket: "confirmedUnplanned", reason: "marked_unplanned", plan: null });
+    else if (t._unplanned) place.set(t.id, { bucket: "confirmedUnplanned", reason: "marked_unplanned", plan: null });
     else if (t.reviewed === false && t.occurredOn >= "2026-11-08") place.set(t.id, { bucket: "uncertain", reason: "needs_review", plan: null });
     else place.set(t.id, { bucket: "unmatched", reason: "no_plan", plan: null });
   }
@@ -494,10 +280,6 @@ export function bankingReview(q) {
       manual: false,
       category: t.categoryId ? { id: t.categoryId, name: L.categoryName(t.categoryId) } : null,
       flags: {
-        unplannedAllowance: t.unplannedAllowance,
-        weeklyAllowance: t.weeklyAllowance,
-        monthlyAllowance: t.monthlyAllowance,
-        reimbursable: t.reimbursable,
         transfer: t.isTransfer,
         cardPayment: t.isExternalCardPayment,
       },
@@ -599,18 +381,6 @@ export function bankingReview(q) {
       difference: planned ? "0.00" : null,
       direction: null,
       lastDrift: planned ? { checkedAt: "2026-10-21T03:05:00.000Z", difference: "18.40", direction: "bank_lower" } : null,
-    },
-    household: {
-      scope: "all accounts · this week",
-      weekStart: weekStartOf(TODAY),
-      weekEnd: addDays(weekStartOf(TODAY), 6),
-      spentWeek: sp.position.knownWeek,
-      weekPlan: money(WEEK_PLAN),
-      remainingWeek: sp.position.remainingWeek,
-      knownWeek: sp.position.knownWeek,
-      unresolvedWeek: sp.position.unresolvedWeek,
-      provisional: false,
-      remainingWeekKnown: sp.position.remainingWeekKnown,
     },
     page,
   };

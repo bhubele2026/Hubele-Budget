@@ -2,15 +2,14 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { eq, and, sql } from "drizzle-orm";
 import { db, recapDeliveriesTable, recapSettingsTable } from "@workspace/db";
 import { sendSms } from "../lib/sms/send";
-import { sendRecapDelivery } from "../recap/deliver";
 import { sentSms, _resetFakeSmsForTests, _failNextFakeSms } from "../lib/sms/fake";
 import { _resetSmsProviderForTests } from "../lib/sms";
 import { pinEnv } from "./_helpers/aiEnv";
 import { makeMembers, dropMembers, seedSettings, seedVerified, type TestMember } from "./_helpers/smsFixtures";
 
 // (AI-4b) sendSms(): the delivery row is the dedupe, the daily cap is global,
-// a failure is recorded not thrown, and sendRecapDelivery() refuses anyone who
-// has not consented, opted out, or turned the recap off.
+// a failure is recorded not thrown. (The recap delivery gates left with the
+// morning text, Stage 12.)
 
 pinEnv({ SMS_PROVIDER: "fake", SMS_DAILY_SEND_CAP: "10000", SMS_WEBHOOK_BASE_URL: undefined });
 
@@ -123,50 +122,5 @@ describe("sendSms", () => {
         householdId: A.householdId, userId: A.userId, kind: "spam", toE164: PHONE, provider: "fake", status: "queued", idempotencyKey: "bad-kind",
       }),
     ).rejects.toThrow();
-  });
-});
-
-describe("sendRecapDelivery gates", () => {
-  const input = (over: Record<string, unknown> = {}) => ({
-    userId: A.userId, householdId: A.householdId, kind: "scheduled" as const, body: "Recap body", forDate: "2026-10-07", ...over,
-  });
-
-  it("blocks with a reason until the member is verified, consented, enabled and not opted out or paused", async () => {
-    expect(await sendRecapDelivery(input())).toMatchObject({ outcome: "blocked", blocked: "no_settings" });
-
-    await seedSettings(A, { phoneE164: PHONE });
-    expect(await sendRecapDelivery(input())).toMatchObject({ blocked: "not_verified" });
-
-    await db.update(recapSettingsTable).set({ verifiedAt: new Date(), enabled: false }).where(eq(recapSettingsTable.userId, A.userId));
-    expect(await sendRecapDelivery(input())).toMatchObject({ blocked: "disabled" });
-
-    await db.update(recapSettingsTable).set({ enabled: true, pausedUntil: new Date(Date.now() + 3600_000) }).where(eq(recapSettingsTable.userId, A.userId));
-    expect(await sendRecapDelivery(input())).toMatchObject({ blocked: "paused" });
-
-    await db.update(recapSettingsTable).set({ pausedUntil: null, optedOutAt: new Date() }).where(eq(recapSettingsTable.userId, A.userId));
-    expect(await sendRecapDelivery(input())).toMatchObject({ blocked: "opted_out" });
-    expect(await sendRecapDelivery(input({ kind: "test" }))).toMatchObject({ blocked: "opted_out" });
-    expect(sentSms).toHaveLength(0);
-    expect(await rows()).toHaveLength(0);
-  });
-
-  it("alerts need extra_alerts; a good scheduled send goes to the verified number and is keyed per day", async () => {
-    await seedVerified(A, PHONE);
-    expect(await sendRecapDelivery(input({ kind: "alert", body: "Alert" }))).toMatchObject({ blocked: "alerts_off" });
-
-    const one = await sendRecapDelivery(input());
-    const again = await sendRecapDelivery(input());
-    expect(one.outcome).toBe("sent");
-    expect(again.outcome).toBe("duplicate");
-    expect(sentSms).toEqual([expect.objectContaining({ to: PHONE, body: "Recap body", idempotencyKey: `recap:${A.userId}:2026-10-07` })]);
-
-    await db.update(recapSettingsTable).set({ extraAlerts: true }).where(eq(recapSettingsTable.userId, A.userId));
-    expect((await sendRecapDelivery(input({ kind: "alert", body: "Alert" }))).outcome).toBe("sent");
-  });
-
-  it("never reads another member's number", async () => {
-    await seedVerified(A, PHONE);
-    expect(await sendRecapDelivery({ ...input(), userId: B.userId })).toMatchObject({ blocked: "no_settings" });
-    expect(sentSms).toHaveLength(0);
   });
 });
