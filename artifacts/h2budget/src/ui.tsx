@@ -360,7 +360,8 @@ function withDimCents(value: ReactNode): ReactNode {
   );
 }
 
-/** A figure that has just become real (a dash or a skeleton before it) rolls up into its cell ONCE; after that a change rolls as before. */
+/** A figure that has just become real (a dash or a skeleton before it) settles up into its cell ONCE, visible from its first frame
+ * (`.settle-in`: a start at opacity 0 kept the largest paint waiting for the end of the roll); after that a change rolls as before. */
 function SettleRoll({ value }: { value: ReactNode }) {
   const done = useRef(false);
   const [play, setPlay] = useState(false);
@@ -373,7 +374,7 @@ function SettleRoll({ value }: { value: ReactNode }) {
   if (play) {
     return (
       <span className="inline-grid overflow-clip align-bottom">
-        <span className="roll-in whitespace-nowrap" style={{ gridArea: "1 / 1" }} onAnimationEnd={() => setPlay(false)}>
+        <span className="settle-in whitespace-nowrap" style={{ gridArea: "1 / 1" }} onAnimationEnd={() => setPlay(false)}>
           {withDimCents(value)}
         </span>
       </span>

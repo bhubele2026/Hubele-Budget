@@ -1174,6 +1174,16 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   .roll-out { animation: rollOut calc(var(--dur-roll) * 0.77) var(--ease-travel) both; }
   .roll-in { animation: rollIn var(--dur-roll) var(--ease-out) both; }
 
+  /* A figure's FIRST arrival (ui.tsx `SettleRoll`) starts ON SCREEN: part-way up and
+     at 55%, the same soft start the tiles use. From opacity 0 the browser does not
+     count the figure as painted until the roll ends and the plain text replaces it,
+     which held the largest paint back by about 0.8 s on Overview and Budget. */
+  @keyframes settleIn {
+    from { opacity: 0.55; transform: translateY(28%); }
+    to { opacity: 1; transform: none; }
+  }
+  .settle-in { animation: settleIn var(--dur-roll) var(--ease-out) both; }
+
   /* THE DASHBOARD'S HOVER GLOW on a clickable tile: a soft navy light that
      follows the pointer (lib/motion.ts `glowAt` sets --mx/--my). Navy INK, so
      it turns light in dark. It sits under the words: the host isolates, the
@@ -1419,7 +1429,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      outright never fires its end event and the element would stay mounted. */
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
-    .page-in, .page-out, .rise-in, .roll-in, .tile-glow,
+    .page-in, .page-out, .rise-in, .roll-in, .settle-in, .tile-glow,
     .line-draw, .fill-fade, .mark-in, .body-in {
       animation: none !important;
     }
