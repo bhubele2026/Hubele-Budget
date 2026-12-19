@@ -103,7 +103,7 @@ export default function DetailsPopup({
                   <span className="fig text-medium font-medium tracking-figure text-foreground" data-testid="details-figure">
                     {data ? (moneyFigure ? whole(data.total) : String(data.count)) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
                   </span>
-                  <span className="fig text-label text-secondary-ink" data-testid="details-count">
+                  <span className={data ? "fig text-label text-secondary-ink fade-swap" : "fig text-label text-secondary-ink opacity-0"} data-testid="details-count">
                     {data ? `${data.count} ${noun(data.count)}` : "\u00a0"}
                   </span>
                 </div>
@@ -168,7 +168,7 @@ export default function DetailsPopup({
             <span className="text-secondary-ink" data-testid="details-cap">
               {[data?.capped ? `Showing the largest ${data.rows.filter((r) => !r.id.startsWith("adj:")).length} of ${data.count}` : null, data?.note].filter(Boolean).join(" · ")}
             </span>
-            <span className="fig font-medium text-foreground" data-testid="details-total">
+            <span className={data ? "fig font-medium text-foreground fade-swap" : "fig font-medium text-foreground opacity-0"} data-testid="details-total">
               {data ? (moneyFigure ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : `${data.count} ${noun(data.count)}`) : "\u00a0"}
             </span>
           </div>
