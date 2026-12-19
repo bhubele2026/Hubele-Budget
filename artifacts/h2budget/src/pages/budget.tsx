@@ -1,6 +1,6 @@
 import { useCardNames } from "@/hooks/use-card-names";
 import { cleanChargeName } from "@/lib/cleanChargeName";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -54,6 +54,9 @@ const BIGGEST_LIMIT = 100;
 const BIGGEST_SHOWN = 7;
 /** The debt card shows its biggest rows and folds the rest into one row (an over row or an open row is never folded). */
 const DEBT_ROWS_SHOWN = 6;
+
+/** ⭐ The Picture card (funnel, river, boxes, calendar): lazy, so none of it is on the landing path. */
+const PictureCard = lazy(() => import("./budget/picture/PictureCard"));
 
 type View = "over" | "all";
 
@@ -564,6 +567,12 @@ export default function BudgetPage() {
       <BigNumber value="—" size={view === "all" ? "medium" : "big"} data-testid="headline" />
     );
 
+  const picture = budgetData ? (
+    <Suspense fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
+      <PictureCard monthStart={shownMonth} />
+    </Suspense>
+  ) : null;
+
   // ── ALL (mockup 06) ────────────────────────────────────────────────────────
   if (view === "all") {
     const g = (key: "bills" | "everyday" | "debt") => summary.groups.find((x) => x.group === key)!;
@@ -593,6 +602,7 @@ export default function BudgetPage() {
           </div>
         </Card>
         {addForm}
+        {picture}
         <div className="span-6 space-y-4">
           <GroupCard title="Bills" spent={bills.spent} plan={bills.plan} testId="group-card-bills">
             {rowList(bills.rows, "bills")}
@@ -663,6 +673,12 @@ export default function BudgetPage() {
             </div>
           ) : null}
         </Card>
+      </div>
+      <div className="span-5 space-y-4">
+        {budgetData ? <ByGroupCard groups={summary.groups} todayShare={tick} /> : null}
+      </div>
+      {picture}
+      <div className="span-7 space-y-4">
         {budgetData ? (
           <Card data-testid="budget-over-card">
             <div className="flex items-center justify-between gap-3 border-b border-brand-line pb-3">
@@ -674,7 +690,6 @@ export default function BudgetPage() {
         ) : null}
       </div>
       <div className="span-5 space-y-4">
-        {budgetData ? <ByGroupCard groups={summary.groups} todayShare={tick} /> : null}
         <BiggestCharges charges={bigCharges} aside={biggestCapped ? `${monthLong} · newest ${BIGGEST_LIMIT}` : monthLong} />
       </div>
     </PageGrid>

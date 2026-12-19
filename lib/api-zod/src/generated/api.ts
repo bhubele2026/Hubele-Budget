@@ -3110,6 +3110,127 @@ export const DeleteRecurringItemParams = zod.object({
 });
 
 /**
+ * Read-only. Assembled from the same functions the pages use (the Budget month view, the weekly split, the spending facts the spine's week reads); nothing is counted a second way. Take-home is the month view's own income bucket, so income-looking deposits filed elsewhere (Savings) and anything excluded from the budget never appear. Omitted `month` is the household's current month.
+ * @summary The Budget page's Picture card (funnel, river, boxes, calendar) for one month
+ */
+export const getBudgetPictureQueryMonthRegExp = new RegExp(
+  "^\\d{4}-(0[1-9]|1[0-2])$",
+);
+
+export const GetBudgetPictureQueryParams = zod.object({
+  month: zod.coerce.string().regex(getBudgetPictureQueryMonthRegExp).optional(),
+});
+
+export const GetBudgetPictureResponse = zod.object({
+  monthStart: zod.string(),
+  monthEnd: zod.string(),
+  today: zod.string().describe("The household's today (YYYY-MM-DD)"),
+  takeHome: zod.object({
+    amount: zod
+      .string()
+      .describe("The month's planned income, dollars and cents"),
+    paychecks: zod.array(
+      zod.object({
+        categoryId: zod.string(),
+        name: zod.string(),
+        amount: zod.string(),
+      }),
+    ),
+  }),
+  funnel: zod.object({
+    takeHome: zod.string(),
+    planTotal: zod
+      .string()
+      .describe("The layers' plans added up (equals the Budget plan total)"),
+    leftOver: zod
+      .string()
+      .describe(
+        "takeHome less planTotal (negative when the plan is more than take-home)",
+      ),
+    toCardsAndLoans: zod
+      .string()
+      .describe("Minimums plus extra payment, planned"),
+    layers: zod.array(
+      zod.object({
+        key: zod.enum([
+          "bills",
+          "minimums",
+          "everyday",
+          "weekly",
+          "extra",
+          "savings",
+        ]),
+        lineCount: zod.number(),
+        plan: zod.string(),
+        paid: zod.string().describe("Paid or spent so far this month"),
+        over: zod
+          .string()
+          .describe(
+            "paid less plan when positive; always 0.00 for the extra payment",
+          ),
+        leftAfter: zod
+          .string()
+          .describe("Take-home left after this layer's plan"),
+      }),
+    ),
+  }),
+  lines: zod.array(
+    zod.object({
+      categoryId: zod.string(),
+      name: zod.string(),
+      kind: zod.string(),
+      groupName: zod.string(),
+      sourceKind: zod.string(),
+      planSource: zod.string(),
+      group: zod
+        .enum([
+          "weekly",
+          "everyday",
+          "bills",
+          "cards",
+          "savings",
+          "income",
+          "system",
+        ])
+        .describe(
+          "The category picker's group (the River's group, the Funnel's layer)",
+        ),
+      plan: zod.string(),
+      actual: zod.string(),
+      over: zod.string(),
+      noBudget: zod.boolean(),
+      weekly: zod.boolean(),
+      extraToDebt: zod.boolean(),
+      inPlan: zod.boolean(),
+    }),
+  ),
+  calendar: zod.object({
+    weeklyAmount: zod.string().nullable(),
+    weeks: zod.array(
+      zod.object({
+        start: zod.string().describe("The Sunday"),
+        end: zod.string().describe("The Saturday"),
+        started: zod.boolean(),
+        complete: zod.boolean(),
+        total: zod.string().nullable(),
+        target: zod.string().nullable(),
+        diff: zod
+          .string()
+          .nullable()
+          .describe("total less target; positive is over"),
+        days: zod.array(
+          zod.object({
+            date: zod.string(),
+            inMonth: zod.boolean(),
+            spend: zod.string().nullable(),
+          }),
+        ),
+      }),
+    ),
+  }),
+});
+
+/**
  * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
  * @summary How the weekly everyday amount is split across expense categories
  */

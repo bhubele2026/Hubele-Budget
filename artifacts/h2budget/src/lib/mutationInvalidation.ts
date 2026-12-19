@@ -23,6 +23,9 @@ import {
  * - ⭐ (2026-11-12) Banking's Needs you (`/api/banking/needs-you`): a category or a
  *   match written anywhere (the register, Amex, Review) can settle one of its rows.
  *
+ * - ⭐ (Budget Picture) The Picture card on Budget (`/api/budget/picture`, every month): plan lines, spending and the weekly
+ *   figure all feed it, so any write marks it stale.
+ *
  * - ⭐ (AVAL-W) The weekly avalanche (`/api/avalanche/weekly`): each week pays
  *   the most the forecast says is safe, so any write that moves the curve moves it.
  *
@@ -49,6 +52,8 @@ export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
 export const NEEDS_YOU_KEY = ["/api/banking/needs-you"] as const;
 /** (Watch W6) What H2 knows about the household: the Brain's facts. */
 export const WATCH_BRAIN_KEY = ["/api/watch/brain"] as const;
+/** (Budget Picture) The Budget page's Picture card (funnel, river, boxes, calendar): a prefix, so every month is covered. */
+export const BUDGET_PICTURE_KEY = ["/api/budget/picture"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 
@@ -76,6 +81,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
+  // (Budget Picture) Plan lines, spending and the weekly figure all feed it.
+  void queryClient.invalidateQueries({ queryKey: BUDGET_PICTURE_KEY });
   // (Watch W6) The Brain's facts.
   void queryClient.invalidateQueries({ queryKey: WATCH_BRAIN_KEY });
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL

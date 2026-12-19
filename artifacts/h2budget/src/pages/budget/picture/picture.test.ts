@@ -1,0 +1,215 @@
+// The Picture card's pure models, on an invented household: the river foots, boxes tile the whole area with no overlap, the calendar
+// reads Sun to Sat, the funnel's words come from the figures. No figure here is real.
+import { describe, expect, it } from "vitest";
+import { boxItems, boxLayout, boxText, boxesHeadline, squarify } from "./boxesModel";
+import { calendarModel, stepOf, unitOf } from "./calendarModel";
+import { funnelModel } from "./funnelModel";
+import { LABEL_SLOT, riverModel } from "./riverModel";
+import { weekWords, type Picture, type PictureLine } from "./words";
+
+const line = (name: string, plan: number, actual: number, o: Partial<PictureLine> = {}): PictureLine => {
+  const over = o.extraToDebt ? 0 : Math.max(0, actual - plan);
+  return {
+    categoryId: `cat-${name}`, name, kind: "expense", groupName: "Everyday", sourceKind: "manual", planSource: "bills",
+    group: "everyday", plan: plan.toFixed(2), actual: actual.toFixed(2), over: over.toFixed(2), noBudget: false, weekly: false, extraToDebt: false, inPlan: true, ...o,
+  };
+};
+
+const LINES: PictureLine[] = [
+  line("Housing", 2300, 2300, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Insurance", 610, 610, { groupName: "Insurance & Health", group: "bills" }),
+  line("Utilities", 540, 498, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Phone", 250, 250, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Streaming", 12, 12, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Parking", 9, 9, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Groceries", 866, 742, { weekly: true, group: "weekly" }),
+  line("Dining", 217, 298, { weekly: true, group: "weekly" }),
+  line("Fun", 130, 142, { weekly: true, group: "weekly" }),
+  line("Store card", 130, 130, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
+  line("Loan", 620, 620, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
+  line("Avalanche payment", 1250, 1250, { planSource: "debts", extraToDebt: true, groupName: "Avalanche — Extra to Highest APR", group: "cards" }),
+  line("Subscriptions", 60, 55),
+  line("Hobby", 40, 75, { planSource: "unbacked", inPlan: false }),
+];
+const sumPlan = (ls: PictureLine[]) => ls.filter((l) => l.inPlan).reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0) / 100;
+
+const weekDays = (start: string, spends: Array<string | null>, month = "2026-12") =>
+  spends.map((spend, i) => {
+    const d = new Date(`${start}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    const date = d.toISOString().slice(0, 10);
+    return { date, inMonth: date.startsWith(month), spend };
+  });
+
+const PLAN = sumPlan(LINES);
+const PICTURE: Picture = {
+  monthStart: "2026-12-01",
+  monthEnd: "2026-12-31",
+  today: "2026-12-19",
+  takeHome: { amount: "9400.00", paychecks: [{ categoryId: "p1", name: "Paycheck one", amount: "6100.00" }, { categoryId: "p2", name: "Paycheck two", amount: "3300.00" }] },
+  funnel: {
+    takeHome: "9400.00",
+    planTotal: PLAN.toFixed(2),
+    leftOver: (9400 - PLAN).toFixed(2),
+    toCardsAndLoans: "2000.00",
+    layers: [
+      { key: "bills", lineCount: 5, plan: "3721.00", paid: "3679.00", over: "0.00", leftAfter: "5679.00" },
+      { key: "minimums", lineCount: 2, plan: "750.00", paid: "750.00", over: "0.00", leftAfter: "4929.00" },
+      { key: "everyday", lineCount: 1, plan: "60.00", paid: "55.00", over: "0.00", leftAfter: "4869.00" },
+      { key: "weekly", lineCount: 3, plan: "1213.00", paid: "1182.00", over: "0.00", leftAfter: "3656.00" },
+      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2406.00" },
+    ],
+  },
+  lines: LINES,
+  calendar: {
+    weeklyAmount: "350.00",
+    weeks: [
+      { start: "2026-11-29", end: "2026-12-05", started: true, complete: true, total: "387.00", target: "350.00", diff: "37.00", days: weekDays("2026-11-29", [null, null, "24.00", "0.00", "61.00", "88.00", "214.00"].map((v, i) => (i < 2 ? "0.00" : v))) },
+      { start: "2026-12-06", end: "2026-12-12", started: true, complete: true, total: "515.00", target: "350.00", diff: "165.00", days: weekDays("2026-12-06", ["132.00", "18.00", "0.00", "47.00", "35.00", "96.00", "187.00"]) },
+      { start: "2026-12-13", end: "2026-12-19", started: true, complete: false, total: "448.00", target: "350.00", diff: "98.00", days: weekDays("2026-12-13", ["74.00", "12.00", "29.00", "0.00", "52.00", "118.00", "163.00"]) },
+      { start: "2026-12-20", end: "2026-12-26", started: false, complete: false, total: null, target: "350.00", diff: null, days: weekDays("2026-12-20", [null, null, null, null, null, null, null]) },
+    ],
+  },
+};
+
+describe("funnel model", () => {
+  const m = funnelModel(PICTURE);
+  it("states the finding from the figures", () => {
+    expect(m.headline).toBe(`After everything, $${Math.round(9400 - PLAN).toLocaleString("en-US")} of a $9,400 month is left`);
+  });
+  it("five stages in order, the liquid level is paid over plan, shares are of take-home", () => {
+    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Everyday spending", "Weekly spending", "Extra debt payment"]);
+    expect(m.stages[0]!.level).toBeCloseTo(3679 / 3721, 6);
+    expect(m.stages[4]!.level).toBe(1);
+    expect(m.stages[0]!.share).toBe("40% of take-home");
+    expect(m.stages[0]!.rightFigure).toBe("$5,679 left after");
+    expect(m.stages[0]!.rightSub).toBe("paid $3,679 so far");
+  });
+  it("an over layer says Over by, a $0 plan holds no liquid", () => {
+    const over = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, paid: "1300.00", over: "87.00" } : l.key === "extra" ? { ...l, plan: "0.00", paid: "0.00" } : l)) } });
+    expect(over.stages[3]!.rightFigure).toBe("Over by $87");
+    expect(over.stages[3]!.level).toBe(1);
+    expect(over.stages[4]!.level).toBe(0);
+  });
+  it("a plan past take-home says so", () => {
+    const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
+    expect(short.headline).toBe("The plan runs $300 past a $9,400 month");
+    expect(short.spoutWords).toBe("short");
+  });
+});
+
+describe("river model", () => {
+  const m = riverModel(PICTURE);
+  it("foots: paychecks in = the pool = the groups = the end nodes", () => {
+    const inC = m.sources.reduce((t, n) => t + n.cents, 0);
+    expect(inC).toBe(940000);
+    expect(m.pool.cents).toBe(940000);
+    expect(m.groups.reduce((t, n) => t + n.cents, 0)).toBe(940000);
+    expect(m.ends.reduce((t, n) => t + n.cents, 0)).toBe(940000);
+    expect(m.foots).toBe(true);
+  });
+  it("groups sum to their lines; only plan lines flow (a hand-made envelope is not in the plan)", () => {
+    for (const g of m.rows) expect(g.lines.reduce((t, l) => t + l.cents, 0)).toBe(g.name === "Left over" ? 0 : g.cents);
+    expect(m.rows.flatMap((r) => r.lines.map((l) => l.name))).not.toContain("Hobby");
+    expect(m.planCents).toBe(Math.round(PLAN * 100));
+  });
+  it("uses the app's own groups, and minimums and extra both end in ONE Cards and loans node", () => {
+    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Weekly spending", "Everyday spending", "Card and loan minimums", "Extra debt payment", "Left over"]);
+    const cards = m.ends.filter((n) => n.name === "Cards and loans");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.cents).toBe(75000 + 125000);
+    expect(m.headline).toBe("$2,000 of every $9,400 flows to cards and loans");
+  });
+  it("⭐ each funnel layer's plan is the river group of the same name, to the cent", () => {
+    const f = funnelModel(PICTURE);
+    for (const st of f.stages) {
+      const g = m.groups.find((x) => x.name === st.name);
+      expect(g, st.name).toBeTruthy();
+      expect(Math.round(st.plan * 100)).toBe(g!.cents);
+    }
+    // and every river group (bar Left over) is a funnel layer
+    expect(m.groups.filter((g) => g.name !== "Left over").map((g) => g.name).sort()).toEqual(f.stages.map((x) => x.name).sort());
+  });
+  it("small lines fold into Other in <group>, and no two end labels sit closer than a label slot", () => {
+    const other = m.ends.find((n) => n.name === "Other in bills");
+    expect(other?.folded).toEqual(expect.arrayContaining(["Streaming", "Parking"]));
+    const ys = m.ends.map((n) => n.y + n.h / 2).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i += 1) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(15);
+    expect(LABEL_SLOT).toBeGreaterThanOrEqual(15);
+  });
+  it("every link's thickness is its own share, and a link ends inside its node", () => {
+    for (const l of m.links) expect(l.h).toBeGreaterThan(0);
+    const byId = new Map([...m.sources, m.pool, ...m.groups, ...m.ends].map((n) => [n.id, n]));
+    for (const l of m.links) {
+      const a = byId.get(l.from)!;
+      const b = byId.get(l.to)!;
+      expect(l.y0).toBeGreaterThanOrEqual(a.y - 0.01);
+      expect(l.y1).toBeGreaterThanOrEqual(b.y - 0.01);
+    }
+  });
+  it("a plan past take-home still foots (the shortfall is its own source)", () => {
+    const tight = riverModel({ ...PICTURE, takeHome: { amount: "6000.00", paychecks: [{ categoryId: "p1", name: "Paycheck one", amount: "6000.00" }] } });
+    expect(tight.shortCents).toBeGreaterThan(0);
+    expect(tight.foots).toBe(true);
+    expect(tight.ends.find((n) => n.name === "Left over")).toBeUndefined();
+  });
+});
+
+describe("boxes", () => {
+  const items = boxItems(PICTURE);
+  it("one box per line with spending, biggest first; the headline counts the lines over plan", () => {
+    expect(items[0]!.name).toBe("Housing");
+    const head = boxesHeadline(PICTURE);
+    // Dining over by 81, Fun over by 12, Hobby (no plan in the picture, plan 40) over by 35
+    expect(head.headline).toBe("Three lines are over plan by $128 so far");
+    expect(boxesHeadline({ ...PICTURE, lines: LINES.map((l) => ({ ...l, over: "0.00" })) }).headline).toBe("Every line is on plan so far");
+  });
+  it("tile the whole area with no overlap", () => {
+    const W = 1000;
+    const H = 460;
+    const r = squarify(items, W, H);
+    expect(r.reduce((t, b) => t + b.w * b.h, 0)).toBeCloseTo(W * H, 3);
+    for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) {
+      const a = r[i]!;
+      const b = r[j]!;
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      expect(ox > 0.01 && oy > 0.01).toBe(false);
+    }
+    for (const b of r) expect(b.w * b.h / (W * H)).toBeCloseTo(b.spentC / items.reduce((t, x) => t + x.spentC, 0), 6);
+  });
+  it("text rules: the name shortens to its first word, then drops, and an over box says Over by when it has room", () => {
+    const it = { id: "x", name: "Dining and coffee", spentC: 29800, planC: 21700, overC: 8100, noBudget: false };
+    expect(boxText(it, 400, 300).name).toBe("Dining and coffee");
+    expect(boxText(it, 400, 300).over).toBe("Over by $81");
+    expect(boxText(it, 100, 100).name).toBe("Dining");
+    expect(boxText(it, 100, 100).over).toBe("+$81");
+    expect(boxText(it, 40, 100).name).toBeNull();
+    expect(boxText(it, 200, 30).amount).toBeNull();
+    expect(boxLayout(PICTURE, 900, 400).every((b) => b.w > 0 && b.h > 0)).toBe(true);
+  });
+});
+
+describe("calendar model", () => {
+  const m = calendarModel(PICTURE);
+  it("weeks run Sun to Sat, future days carry no amount, today is marked", () => {
+    expect(m.weeks[0]!.days[0]!.dow).toBe(0);
+    expect(m.weeks[2]!.days[6]!.today).toBe(true);
+    expect(m.weeks[3]!.days.every((d) => d.future && d.spendC === null)).toBe(true);
+  });
+  it("five shades from the household's weekly amount: $350 a week = steps of $50", () => {
+    expect(unitOf(35000)).toBe(50);
+    expect(unitOf(null)).toBe(50);
+    expect([0, 4900, 5000, 9999, 10000, 14999, 15000].map((c) => stepOf(c, 50))).toEqual([0, 1, 2, 2, 3, 3, 4]);
+    expect(m.legend).toEqual(["$0", "Under $50", "$50 to $99", "$100 to $149", "$150 and up"]);
+  });
+  it("the headline names the weekday that carries the most; too little data says so plainly", () => {
+    expect(m.headline).toBe("Saturdays carry 42% of December’s weekly spending so far");
+    const thin = calendarModel({ ...PICTURE, calendar: { ...PICTURE.calendar, weeks: PICTURE.calendar.weeks.slice(3) } });
+    expect(thin.headline).toBe("Nothing spent on weekly lines so far in December");
+  });
+  it("week words", () => {
+    expect(weekWords("2026-11-29", "2026-12-05")).toBe("Nov 29 to Dec 5");
+    expect(weekWords("2026-12-06", "2026-12-12")).toBe("Dec 6 to 12");
+  });
+});

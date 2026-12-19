@@ -1038,6 +1038,32 @@ paths:
       responses:
         "204": { description: Deleted }
 
+  /budget/picture:
+    get:
+      operationId: getBudgetPicture
+      tags: [budget]
+      summary: The Budget page's Picture card (funnel, river, boxes, calendar) for one month
+      description: >-
+        Read-only. Assembled from the same functions the pages use (the Budget
+        month view, the weekly split, the spending facts the spine's week
+        reads); nothing is counted a second way. Take-home is the month view's
+        own income bucket, so income-looking deposits filed elsewhere (Savings)
+        and anything excluded from the budget never appear. Omitted `month` is
+        the household's current month.
+      parameters:
+        - name: month
+          in: query
+          required: false
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$', description: "YYYY-MM" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetPicture" }
+        "400":
+          description: month is not YYYY-MM
+
   /budget/weekly-split:
     get:
       operationId: getWeeklySplit
@@ -5509,6 +5535,94 @@ components:
         categoryId: { type: string, format: uuid }
         categoryName: { type: string }
         amount: { type: string, description: "Dollars and cents: this category's share of one weekly occurrence" }
+    BudgetPicture:
+      type: object
+      required: [monthStart, monthEnd, today, takeHome, funnel, lines, calendar]
+      properties:
+        monthStart: { type: string }
+        monthEnd: { type: string }
+        today: { type: string, description: "The household's today (YYYY-MM-DD)" }
+        takeHome:
+          type: object
+          required: [amount, paychecks]
+          properties:
+            amount: { type: string, description: "The month's planned income, dollars and cents" }
+            paychecks:
+              type: array
+              items:
+                type: object
+                required: [categoryId, name, amount]
+                properties:
+                  categoryId: { type: string }
+                  name: { type: string }
+                  amount: { type: string }
+        funnel:
+          type: object
+          required: [takeHome, layers, planTotal, leftOver, toCardsAndLoans]
+          properties:
+            takeHome: { type: string }
+            planTotal: { type: string, description: "The layers' plans added up (equals the Budget plan total)" }
+            leftOver: { type: string, description: "takeHome less planTotal (negative when the plan is more than take-home)" }
+            toCardsAndLoans: { type: string, description: "Minimums plus extra payment, planned" }
+            layers:
+              type: array
+              items:
+                type: object
+                required: [key, lineCount, plan, paid, over, leftAfter]
+                properties:
+                  key: { type: string, enum: [bills, minimums, everyday, weekly, extra, savings] }
+                  lineCount: { type: integer }
+                  plan: { type: string }
+                  paid: { type: string, description: "Paid or spent so far this month" }
+                  over: { type: string, description: "paid less plan when positive; always 0.00 for the extra payment" }
+                  leftAfter: { type: string, description: "Take-home left after this layer's plan" }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [categoryId, name, kind, groupName, sourceKind, planSource, group, plan, actual, over, noBudget, weekly, extraToDebt, inPlan]
+            properties:
+              categoryId: { type: string }
+              name: { type: string }
+              kind: { type: string }
+              groupName: { type: string }
+              sourceKind: { type: string }
+              planSource: { type: string }
+              group: { type: string, enum: [weekly, everyday, bills, cards, savings, income, system], description: "The category picker's group (the River's group, the Funnel's layer)" }
+              plan: { type: string }
+              actual: { type: string }
+              over: { type: string }
+              noBudget: { type: boolean }
+              weekly: { type: boolean }
+              extraToDebt: { type: boolean }
+              inPlan: { type: boolean }
+        calendar:
+          type: object
+          required: [weeklyAmount, weeks]
+          properties:
+            weeklyAmount: { type: ["string", "null"] }
+            weeks:
+              type: array
+              items:
+                type: object
+                required: [start, end, started, complete, total, target, diff, days]
+                properties:
+                  start: { type: string, description: "The Sunday" }
+                  end: { type: string, description: "The Saturday" }
+                  started: { type: boolean }
+                  complete: { type: boolean }
+                  total: { type: ["string", "null"] }
+                  target: { type: ["string", "null"] }
+                  diff: { type: ["string", "null"], description: "total less target; positive is over" }
+                  days:
+                    type: array
+                    items:
+                      type: object
+                      required: [date, inMonth, spend]
+                      properties:
+                        date: { type: string }
+                        inMonth: { type: boolean }
+                        spend: { type: ["string", "null"] }
     WeeklySplit:
       type: object
       required: [weeklyItemId, weeklyAmount, lines, effectiveFrom, valid]

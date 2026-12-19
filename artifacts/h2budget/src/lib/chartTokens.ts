@@ -447,3 +447,98 @@ export function barColorForSign(value: number): string {
   if (!Number.isFinite(v) || v === 0) return CHART.mist;
   return v > 0 ? CHART.navy : CHART.orangeDeep;
 }
+
+// ── The Budget page's Picture card (funnel, river, boxes, calendar) ────────
+/**
+ * The colour STEPS of the four Picture graphs (owner-approved design, 2026-12-19). Light and dark each have their own selected
+ * steps: dark is never a flip of light. Orange is solid and means "over" (or the funnel's spout); where a translucent link would
+ * turn the orange brown on a dark card, dark uses a neutral link and the node keeps the solid orange.
+ *   quiet / soft  a box on or under plan, a day with nothing spent
+ *   cal / calInk  the calendar's four shades (under $50 … $150 and up) and the ink on each
+ *   group         the river's six tones: bills, weekly spending, cards and loans, extra payment, neutral (left over, paychecks, savings), everyday
+ *   link          the translucent link of each group, pre-mixed to a solid so no half-alpha orange ever sits on black
+ *   under         the "Under by" marker
+ */
+interface GraphPalette {
+  readonly quiet: string;
+  readonly soft: string;
+  readonly orange: string;
+  readonly onOrange: string;
+  readonly under: string;
+  readonly cal: readonly [string, string, string, string];
+  readonly calInk: readonly [string, string, string, string];
+  readonly group: readonly [string, string, string, string, string, string];
+  readonly link: readonly [string, string, string, string, string, string];
+  readonly pool: string;
+}
+export const GRAPH: GraphPalette = byTheme<GraphPalette>(
+  {
+    quiet: "#e4ebf6",
+    soft: "#eef2f8",
+    orange: "#f68d2e",
+    onOrange: "#14233f",
+    under: "#6a8cc4",
+    cal: ["#c6d5ef", "#8eabd9", "#4d72ae", "#19315b"],
+    calInk: ["#14233f", "#14233f", "#ffffff", "#ffffff"],
+    group: ["#3b6cb3", "#1a9a8a", "#7c62c4", "#e8802a", "#8a94a6", "#52627f"],
+    link: ["#c3d2e8", "#b7e0da", "#d6d0ee", "#f7d2b4", "#dde0e8", "#cdd5e2"],
+    pool: "#8a94a6",
+  },
+  {
+    quiet: "#1e2c48",
+    soft: "#222730",
+    orange: "#f68d2e",
+    onOrange: "#14233f",
+    under: "#819fd4",
+    cal: ["#2c4472", "#4468a6", "#7f9fd6", "#c6d5ef"],
+    calInk: ["#e8edf5", "#ffffff", "#0b1220", "#0b1220"],
+    group: ["#5b8fd9", "#2bb3a1", "#9a84e0", "#e8802a", "#8a96ab", "#a9bfe5"],
+    link: ["#233a5f", "#1f4a4b", "#3a3560", "#555d6c", "#2b303a", "#3a4a66"],
+    pool: "#8a96ab",
+  },
+);
+
+/**
+ * The glass funnel (`pages/budget/picture/FunnelView.tsx`): each stage's liquid is one step of the navy family, the lead colour at
+ * the top and a step toward the card each stage down (dark: pale first, as dark's bars), with a lighter surface, a thin line round
+ * that surface, the words over it, and the tone its highlight is drawn in. `glass` is the one thin outline, the tint so faint it only
+ * says "a wall", and the colour of figures on clear glass; `spout` is the one orange liquid.
+ */
+export interface LiquidShade {
+  readonly body: string;
+  readonly surface: string;
+  readonly edge: string;
+  readonly ink: string;
+  readonly glint: string;
+}
+interface FunnelPalette {
+  readonly liquid: readonly [LiquidShade, LiquidShade, LiquidShade, LiquidShade, LiquidShade, LiquidShade];
+  readonly glass: { readonly rim: string; readonly tint: string; readonly words: string; readonly muted: string; readonly lead: string; readonly spout: string };
+  readonly shade: { readonly lit: string; readonly litOpacity: number; readonly deep: string; readonly deepOpacity: number };
+}
+export const FUNNEL: FunnelPalette = byTheme<FunnelPalette>(
+  {
+    liquid: [
+      { body: "#19315b", surface: "#2c4a78", edge: "#4f6d9d", ink: "#ffffff", glint: "#ffffff" },
+      { body: "#2a4a7d", surface: "#3d5c8c", edge: "#5f7dad", ink: "#ffffff", glint: "#ffffff" },
+      { body: "#3b5c8f", surface: "#4f6d9d", edge: "#7f9ac0", ink: "#ffffff", glint: "#ffffff" },
+      { body: "#7a90b0", surface: "#93a7c3", edge: "#b4c3d8", ink: "#0b1f40", glint: "#ffffff" },
+      { body: "#8fa3bf", surface: "#a9bad2", edge: "#c9d5e6", ink: "#0b1f40", glint: "#ffffff" },
+      { body: "#c4d0e2", surface: "#dbe4ef", edge: "#f2f5fa", ink: "#0b1f40", glint: "#19315b" },
+    ],
+    glass: { rim: "#a9bad2", tint: "#19315b", words: "#19315b", muted: "#5f6f88", lead: "#6f86a8", spout: "#f68d2e" },
+    shade: { lit: "#ffffff", litOpacity: 0.2, deep: "#000000", deepOpacity: 0.14 },
+  },
+  {
+    liquid: [
+      { body: "#e8eff9", surface: "#ffffff", edge: "#c3d3ea", ink: "#081633", glint: "#081633" },
+      { body: "#c4d6ee", surface: "#d5e2f4", edge: "#e0eaf7", ink: "#081633", glint: "#081633" },
+      { body: "#9db8df", surface: "#b6cbea", edge: "#d5e1f3", ink: "#081633", glint: "#081633" },
+      { body: "#82a2d1", surface: "#97b3da", edge: "#bccfe9", ink: "#081633", glint: "#ffffff" },
+      { body: "#6b8fc4", surface: "#7f9fcf", edge: "#a9c0e2", ink: "#081633", glint: "#ffffff" },
+      { body: "#41679e", surface: "#4f74ab", edge: "#7f9fcf", ink: "#ffffff", glint: "#ffffff" },
+    ],
+    glass: { rim: "#4f74ab", tint: "#ffffff", words: "#f4f7fb", muted: "#8fa3bf", lead: "#9fb9df", spout: "#f68d2e" },
+    shade: { lit: "#ffffff", litOpacity: 0.2, deep: "#000000", deepOpacity: 0.14 },
+  },
+);

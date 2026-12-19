@@ -2085,6 +2085,130 @@ export interface WeeklySplitLine {
   amount: string;
 }
 
+export type BudgetPictureTakeHomePaychecksItem = {
+  categoryId: string;
+  name: string;
+  amount: string;
+};
+
+export type BudgetPictureTakeHome = {
+  /** The month's planned income, dollars and cents */
+  amount: string;
+  paychecks: BudgetPictureTakeHomePaychecksItem[];
+};
+
+export type BudgetPictureFunnelLayersItemKey =
+  (typeof BudgetPictureFunnelLayersItemKey)[keyof typeof BudgetPictureFunnelLayersItemKey];
+
+export const BudgetPictureFunnelLayersItemKey = {
+  bills: "bills",
+  minimums: "minimums",
+  everyday: "everyday",
+  weekly: "weekly",
+  extra: "extra",
+  savings: "savings",
+} as const;
+
+export type BudgetPictureFunnelLayersItem = {
+  key: BudgetPictureFunnelLayersItemKey;
+  lineCount: number;
+  plan: string;
+  /** Paid or spent so far this month */
+  paid: string;
+  /** paid less plan when positive; always 0.00 for the extra payment */
+  over: string;
+  /** Take-home left after this layer's plan */
+  leftAfter: string;
+};
+
+export type BudgetPictureFunnel = {
+  takeHome: string;
+  /** The layers' plans added up (equals the Budget plan total) */
+  planTotal: string;
+  /** takeHome less planTotal (negative when the plan is more than take-home) */
+  leftOver: string;
+  /** Minimums plus extra payment, planned */
+  toCardsAndLoans: string;
+  layers: BudgetPictureFunnelLayersItem[];
+};
+
+/**
+ * The category picker's group (the River's group, the Funnel's layer)
+ */
+export type BudgetPictureLinesItemGroup =
+  (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
+
+export const BudgetPictureLinesItemGroup = {
+  weekly: "weekly",
+  everyday: "everyday",
+  bills: "bills",
+  cards: "cards",
+  savings: "savings",
+  income: "income",
+  system: "system",
+} as const;
+
+export type BudgetPictureLinesItem = {
+  categoryId: string;
+  name: string;
+  kind: string;
+  groupName: string;
+  sourceKind: string;
+  planSource: string;
+  /** The category picker's group (the River's group, the Funnel's layer) */
+  group: BudgetPictureLinesItemGroup;
+  plan: string;
+  actual: string;
+  over: string;
+  noBudget: boolean;
+  weekly: boolean;
+  extraToDebt: boolean;
+  inPlan: boolean;
+};
+
+export type BudgetPictureCalendarWeeksItemDaysItem = {
+  date: string;
+  inMonth: boolean;
+  /** @nullable */
+  spend: string | null;
+};
+
+export type BudgetPictureCalendarWeeksItem = {
+  /** The Sunday */
+  start: string;
+  /** The Saturday */
+  end: string;
+  started: boolean;
+  complete: boolean;
+  /** @nullable */
+  total: string | null;
+  /** @nullable */
+  target: string | null;
+  /**
+   * total less target; positive is over
+   * @nullable
+   */
+  diff: string | null;
+  days: BudgetPictureCalendarWeeksItemDaysItem[];
+};
+
+export type BudgetPictureCalendar = {
+  /** @nullable */
+  weeklyAmount: string | null;
+  weeks: BudgetPictureCalendarWeeksItem[];
+};
+
+export interface BudgetPicture {
+  monthStart: string;
+  monthEnd: string;
+  /** The household's today (YYYY-MM-DD) */
+  today: string;
+  takeHome: BudgetPictureTakeHome;
+  funnel: BudgetPictureFunnel;
+  lines: BudgetPictureLinesItem[];
+  calendar: BudgetPictureCalendar;
+}
+
 export interface WeeklySplit {
   /**
    * The first day (YYYY-MM-DD) the split plans from; null with no lines

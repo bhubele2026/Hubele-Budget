@@ -154,6 +154,21 @@ describe("invalidateAfterWrite — the literal keys", () => {
     expect([...CASH_SIGNAL_KEY]).toEqual((await import("@workspace/api-client-react")).getGetForecastCashSignalQueryKey());
     const { AVALANCHE_WEEKLY_KEY } = await import("./mutationInvalidation");
     expect([...AVALANCHE_WEEKLY_KEY]).toEqual((await import("@workspace/api-client-react")).getGetAvalancheWeeklyQueryKey());
+    const { BUDGET_PICTURE_KEY } = await import("./mutationInvalidation");
+    expect([...BUDGET_PICTURE_KEY]).toEqual((await import("@workspace/api-client-react")).getGetBudgetPictureQueryKey().slice(0, 1));
+  });
+});
+
+describe("invalidateAfterWrite — the Budget Picture", () => {
+  it("marks every month of the Picture card stale on any write", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/budget/picture", { month: "2026-12" }], { x: 1 });
+    qc.setQueryData(["/api/budget/picture", { month: "2026-11" }], { x: 2 });
+    qc.setQueryData(["/api/unrelated"], { x: 3 });
+    invalidateAfterWrite(qc);
+    expect(qc.getQueryState(["/api/budget/picture", { month: "2026-12" }])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(["/api/budget/picture", { month: "2026-11" }])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(["/api/unrelated"])?.isInvalidated).toBe(false);
   });
 });
 

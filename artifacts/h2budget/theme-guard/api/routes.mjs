@@ -2,6 +2,7 @@
 import * as fx from "./fixture.mjs";
 import * as L from "./ledger.mjs";
 import * as plan from "./plan.mjs";
+import { picture as budgetPicture } from "./picture.mjs";
 import * as sp from "./spending.mjs";
 import * as ai from "./assistant.mjs";
 import * as st from "./settingsData.mjs";
@@ -28,6 +29,7 @@ export const GET_EXACT = {
   "/api/review/proposals": () => ai.reviewProposals,
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
+  "/api/budget/picture": (q) => budgetPicture(q),
   "/api/debts": () => plan.debts,
   "/api/debts/balance-history": () => plan.debtBalanceHistory(),
   "/api/debt-plan": () => plan.debtPlan(),
