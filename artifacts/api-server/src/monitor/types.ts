@@ -154,7 +154,7 @@ export interface WatchFacts {
     planMonthly: number | null;
     avalancheMtd: number | null;
   };
-  snapshots: { days: number; cards: Array<{ debtId: string; today: number; weekAgo: number }> };
+  snapshots: { days: number; cards: Array<{ debtId: string; name: string; today: number; weekAgo: number }> };
 }
 
 export interface MonitorFacts {

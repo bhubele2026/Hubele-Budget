@@ -1,0 +1,56 @@
+// (Watch W1) The Watch page's words and shapes, from what `GET /watch` and `GET /watch/record` returned. PRESENTATION
+// ONLY: every figure is the server's (the hourly look and the nightly record); nothing here adds, rounds or re-derives
+// one. Type-only imports: nothing here reaches the landing chunk.
+
+import type { WatchFinding, WatchRecordDay, WatchRunRow } from "@workspace/api-client-react/features";
+import { householdDateOf } from "@workspace/avalanche-core/householdTime";
+import { relativeTime, stampDate } from "@/lib/dates";
+
+export const HOUSEHOLD_TZ = "America/Chicago";
+
+const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: HOUSEHOLD_TZ });
+
+/** "3:05 PM" today; "Dec 17, 3:05 PM" on another day. The household's clock, never the device's. */
+export function clockWords(iso: string, now: Date = new Date()): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  if (householdDateOf(t) === householdDateOf(now)) return CLOCK.format(t);
+  return stampDate(t, { time: true, now, timeZone: HOUSEHOLD_TZ });
+}
+
+/** "Looked 3:05 PM. All clear." / "Looked 3:05 PM. 2 open." / "Not looked yet." */
+export function lastLookLine(run: Pick<WatchRunRow, "ranAt" | "findingsOpen"> | null | undefined, openNow: number, now: Date = new Date()): string {
+  if (!run) return "Not looked yet.";
+  const open = openNow;
+  return `Looked ${clockWords(run.ranAt, now)}. ${open === 0 ? "All clear." : `${open} open.`}`;
+}
+
+/** "Bank data 12 minutes ago" / "No bank data yet". */
+export function bankAgeLine(run: Pick<WatchRunRow, "bankDataAsOf"> | null | undefined, now: Date = new Date()): string {
+  const at = run?.bankDataAsOf;
+  if (!at) return "No bank data yet";
+  const words = relativeTime(at, now);
+  return words === "just now" ? "Bank data just now" : `Bank data ${words}`;
+}
+
+export type SeverityMark = "high" | "watch" | "info";
+export const severityMark = (s: string): SeverityMark => (s === "high" ? "high" : s === "watch" ? "watch" : "info");
+export const SEVERITY_WORD: Record<SeverityMark, string> = { high: "High", watch: "Watch", info: "Info" };
+
+/** "Dec 17" for a first-seen instant, in the household's calendar. */
+export const seenWords = (iso: string, now: Date = new Date()): string => stampDate(iso, { now, timeZone: HOUSEHOLD_TZ });
+
+/** The record's rows, newest first. */
+export function recordRowsNewestFirst(days: readonly WatchRecordDay[], count: number): WatchRecordDay[] {
+  return [...days].sort((a, b) => b.date.localeCompare(a.date)).slice(0, count);
+}
+
+/** A series for a sparkline: oldest first, days with no value left out. */
+export function seriesOf(days: readonly WatchRecordDay[], pick: (d: WatchRecordDay) => number | null | undefined): number[] {
+  return [...days]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(pick)
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+}
+
+export type { WatchFinding };

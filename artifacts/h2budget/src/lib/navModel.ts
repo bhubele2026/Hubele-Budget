@@ -5,7 +5,7 @@
  *
  * - SIX BUTTONS in the bar, the same on every route: Overview · Banking · Cards ·
  *   Budget · Debt · Forecast. Exactly one is lit (a filled navy pill): the
- *   section the route belongs to. Eight tabs in all: Banking (Reconcile ·
+ *   section the route belongs to. Nine tabs in all: Overview (Overview · Watch), Banking (Reconcile ·
  *   Register) and Forecast (Forecast · Bills) have two; the other four have
  *   one, named like their button.
  * - `···` on the right opens Rules and Settings (`MORE_ITEMS`) and the account menu.
@@ -53,7 +53,11 @@ export const SECTIONS: Section[] = [
     id: "overview",
     name: "Overview",
     href: "/home",
-    tabs: [{ name: "Overview", href: "/home" }],
+    // (Watch W1) Overview has a second tab: the hourly Watch.
+    tabs: [
+      { name: "Overview", href: "/home" },
+      { name: "Watch", href: "/watch" },
+    ],
   },
   {
     id: "banking",

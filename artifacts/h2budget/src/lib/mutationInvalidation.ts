@@ -26,6 +26,9 @@ import {
  * - ⭐ (AVAL-W) The weekly avalanche (`/api/avalanche/weekly`): each week pays
  *   the most the forecast says is safe, so any write that moves the curve moves it.
  *
+ * - ⭐ (Watch W1) The Watch (`/api/watch`, `/api/watch/record`): a write can clear what the hourly look found, and a person's
+ *   answer on a finding changes the list; the next read asks again.
+ *
  * - ⭐ (SAVINGS) The goals (`/api/goals…`: the list, a goal's moves and its spend candidates): paying a charge from
  *   Savings, undoing it or correcting the held amount moves what they list, and the spine's Savings with it.
  *
@@ -58,7 +61,7 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL
   // (`/api/goals/<id>/moves`), so a predicate, not a prefix.
   void queryClient.invalidateQueries({
-    predicate: (q) => /^\/api\/(reports\/|goals)/.test(String(q.queryKey[0])),
+    predicate: (q) => /^\/api\/(reports\/|goals|watch)/.test(String(q.queryKey[0])),
   });
   invalidateBankLedger(queryClient);
 }

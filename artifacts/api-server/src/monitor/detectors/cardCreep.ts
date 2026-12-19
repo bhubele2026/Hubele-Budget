@@ -19,8 +19,9 @@ export function detectCardCreep(facts: MonitorFacts): CheckResult {
       dedupeKey: `card_creep:${c.debtId}:${w.week.start}`,
       severity: "watch",
       confidence: "confirmed",
-      payload: withSummary(`A card's balance rose ${say(rose / 100)} in 7 days, to ${say(c.today)}.`, {
+      payload: withSummary(`${c.name}: balance up ${say(rose / 100)} in 7 days, to ${say(c.today)}.`, {
         debtId: c.debtId,
+        card: c.name,
         today: c.today,
         weekAgo: c.weekAgo,
         rose: rose / 100,

@@ -2,7 +2,7 @@ import type { Finding, MonitorFacts, WatchCharge } from "../types";
 import { shortHash } from "../hash";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
-// repeat_unplanned: a merchant charged in EACH of the last two calendar months at a similar amount (within 10% or $2),
+// repeat_unplanned: a merchant charged ONCE in EACH of the last two calendar months at a similar amount (within 10% or $2),
 // that no plan covers (no charge of it is matched to a planned item, and no active recurring item is named like it)
 // and that nobody has answered before. The merchant is the monitor's own signature (`merchantSignature`, as
 // duplicate_charge compares); the finding keys on a short hash of it, never the merchant string.
@@ -46,10 +46,13 @@ export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
     const hash = shortHash(sig);
     if (answered.has(hash)) continue;
     if (list.some((c) => planned.has(c.id))) continue;
-    // One charge in each month, the later month's biggest against the earlier month's biggest.
-    const a = list.filter((c) => monthOf(c.date) === m2).sort((x, y) => y.spend - x.spend)[0];
-    const b = list.filter((c) => monthOf(c.date) === m1).sort((x, y) => y.spend - x.spend)[0];
-    if (!a || !b || !similarAmount(a.spend, b.spend)) continue;
+    // Exactly ONE charge in each month: a merchant the household visits again and again (a grocer) is not a repeat.
+    const inM2 = list.filter((c) => monthOf(c.date) === m2);
+    const inM1 = list.filter((c) => monthOf(c.date) === m1);
+    if (inM2.length !== 1 || inM1.length !== 1) continue;
+    const a = inM2[0]!;
+    const b = inM1[0]!;
+    if (!similarAmount(a.spend, b.spend)) continue;
     out.push({
       kind: "repeat_unplanned",
       dedupeKey: `repeat_unplanned:${hash}:${thisMonth}`,

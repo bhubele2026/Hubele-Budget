@@ -9,15 +9,16 @@ export function detectBillLate(facts: MonitorFacts): CheckResult {
   if ("skipped" in w) return w;
   const out: Finding[] = [];
   for (const l of w.lateItems) {
-    const planned = l.planned === null ? null : Number(l.planned);
+    // A plan's amount is signed (an expense is negative); the line says how much, not which way.
+    const planned = l.planned === null ? null : Math.abs(Number(l.planned));
     out.push({
       kind: "bill_late",
       dedupeKey: `bill_late:${l.key}`,
       severity: "watch",
       confidence: "confirmed",
       payload: withSummary(
-        planned === null ? `A planned item was due ${l.dueDate} and has not shown up.` : `A planned ${say(planned)} was due ${l.dueDate} and has not shown up.`,
-        { itemId: l.itemId, planKey: l.key, dueDate: l.dueDate, planned },
+        planned === null ? `${l.label} was due ${l.dueDate} and has not shown up.` : `${l.label}: ${say(planned)} was due ${l.dueDate} and has not shown up.`,
+        { itemId: l.itemId, planKey: l.key, label: l.label, dueDate: l.dueDate, planned },
       ),
     });
   }

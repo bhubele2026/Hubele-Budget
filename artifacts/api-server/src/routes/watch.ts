@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
-import { agentFindingsTable, db, householdMetricsDailyTable, transactionsTable, watchRunsTable, type AgentFinding } from "@workspace/db";
+import { agentFindingsTable, budgetCategoriesTable, db, householdMetricsDailyTable, transactionsTable, watchRunsTable, type AgentFinding } from "@workspace/db";
 import type { DailyMetrics } from "@workspace/avalanche-core";
 import { AnswerWatchFindingBody, AnswerWatchFindingParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -28,12 +28,12 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 const money = (n: unknown): string => `$${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
 
 /** The six monitor detectors predate the Watch: they carry figures but no summary line. */
-function legacySummary(kind: string, p: Record<string, unknown>): string {
+function legacySummary(kind: string, p: Record<string, unknown>, categoryName?: string): string {
   switch (kind) {
     case "bill_increase":
       return "A bill came in higher than its recent payments.";
     case "category_acceleration":
-      return "A category is spending faster than its month allows.";
+      return categoryName ? `${categoryName} is spending faster than its month allows.` : "A category is spending faster than its month allows.";
     case "shortfall_before_income":
       return `Checking is projected to reach ${money(p.lowestUntilPayday)} before payday, under the ${money(p.cashBuffer)} cushion.`;
     case "duplicate_charge":
@@ -47,10 +47,11 @@ function legacySummary(kind: string, p: Record<string, unknown>): string {
   }
 }
 
-function findingParts(f: AgentFinding): { summary: string; facts: Record<string, unknown>; txnIds: string[] } {
+function findingParts(f: AgentFinding, categoryNames: Map<string, string> = new Map()): { summary: string; facts: Record<string, unknown>; txnIds: string[] } {
   const p = (f.payload ?? {}) as Record<string, unknown>;
   const facts = (p.facts && typeof p.facts === "object" ? p.facts : p) as Record<string, unknown>;
-  const summary = typeof p.summary === "string" ? p.summary : legacySummary(f.kind, p);
+  const catId = typeof p.categoryId === "string" ? p.categoryId : undefined;
+  const summary = typeof p.summary === "string" ? p.summary : legacySummary(f.kind, p, catId ? categoryNames.get(catId) : undefined);
   const ids = Array.isArray(facts.txnIds) ? facts.txnIds.filter((x): x is string => typeof x === "string" && UUID_RE.test(x)) : [];
   return { summary, facts, txnIds: ids };
 }
@@ -59,7 +60,17 @@ const closedAtOf = (f: AgentFinding): Date | null => f.dismissedAt ?? f.resolved
 
 async function viewAll(householdId: string, rows: AgentFinding[]) {
   // The name of the charge a finding points at is read now, from the household's own row: never stored on the finding.
-  const parts = rows.map(findingParts);
+  // An older finding names its category by id only: read the name now, from this household's own categories.
+  const catIds = [...new Set(rows.map((f) => (f.payload as Record<string, unknown> | null)?.categoryId).filter((x): x is string => typeof x === "string" && UUID_RE.test(x)))];
+  const categoryNames = new Map<string, string>();
+  if (catIds.length > 0) {
+    const cats = await db
+      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
+      .from(budgetCategoriesTable)
+      .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.id, catIds)));
+    for (const c of cats) categoryNames.set(c.id, c.name);
+  }
+  const parts = rows.map((f) => findingParts(f, categoryNames));
   const ids = [...new Set(parts.flatMap((p) => p.txnIds))];
   const names = new Map<string, string>();
   if (ids.length > 0) {

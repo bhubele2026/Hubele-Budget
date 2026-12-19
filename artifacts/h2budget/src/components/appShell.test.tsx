@@ -170,7 +170,9 @@ afterEach(cleanup);
 
 // [path, lit bar button, tabs in the row, lit tab]
 const ROUTES: Array<[string, string | null, string[], string | null]> = [
-  ["/home", "Overview", [ONE.Overview!], "/home"],
+  ["/home", "Overview", [ONE.Overview!, "Watch /watch"], "/home"],
+  // (Watch W1) The Watch is Overview's second tab: Overview stays the lit button.
+  ["/watch", "Overview", [ONE.Overview!, "Watch /watch"], "/watch"],
   ["/banking", "Banking", ["Reconcile /banking", "Register /transactions"], "/banking"],
   ["/transactions", "Banking", ["Reconcile /banking", "Register /transactions"], "/transactions"],
   ["/amex", "Cards", [ONE.Cards!], "/amex"],
@@ -204,14 +206,14 @@ describe("six buttons on every route, one lit", () => {
     expect(litTab()).toBe(tab);
   });
 
-  it("eight tabs in all: two each for Banking and Forecast, one each for the other four", () => {
+  it("nine tabs in all: two each for Overview, Banking and Forecast, one each for the other three", () => {
     const all = new Set<string>();
     for (const [path, lit, tabs] of ROUTES) {
       if (lit) tabs.forEach((t) => all.add(t));
       void path;
     }
     expect([...all].sort()).toEqual(
-      ["Overview /home", "Reconcile /banking", "Register /transactions", "Cards /amex", "Budget /budget", "Debt /debt", "Forecast /forecast", "Bills /bills"].sort(),
+      ["Overview /home", "Watch /watch", "Reconcile /banking", "Register /transactions", "Cards /amex", "Budget /budget", "Debt /debt", "Forecast /forecast", "Bills /bills"].sort(),
     );
   });
 

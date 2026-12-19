@@ -75,11 +75,19 @@ import { POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
 import { handleWatchJobs } from "../jobs/handlers/watch";
 import { pruneWatchRuns } from "../monitor/watchPrune";
 import watchRouter, { MAX_RECORD_DAYS } from "../routes/watch";
+import spineRouter from "../routes/spine";
+import forecastRouter from "../routes/forecast";
+import budgetRouter from "../routes/budget";
+import debtsRouter from "../routes/debts";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
 app.use(express.json());
 app.use(watchRouter);
+app.use(spineRouter);
+app.use(forecastRouter);
+app.use(budgetRouter);
+app.use(debtsRouter);
 let server: Server;
 let baseUrl: string;
 
@@ -285,7 +293,7 @@ describe("one look, on invented data", () => {
     expect(rows.map((f) => f.dedupeKey).sort()).toEqual(late.map((l) => `bill_late:${l.key}`).sort());
     const water = late.find((l) => l.label.includes("Water"))!;
     const f = rows.find((r) => r.dedupeKey === `bill_late:${water.key}`)!;
-    expect(factsOf(f)).toMatchObject({ dueDate: water.dueDate, planned: Number(water.planned) });
+    expect(factsOf(f)).toMatchObject({ dueDate: water.dueDate, planned: Math.abs(Number(water.planned)), label: water.label });
   });
 
   it("⭐ debt_pace: the week's Friday is unpaid, and the month is behind the plan line the Budget shows", async () => {
@@ -301,7 +309,8 @@ describe("one look, on invented data", () => {
 
   it("card_creep: the plain difference between the two stored snapshots", async () => {
     const f = one(await findings(), "card_creep");
-    expect(factsOf(f)).toMatchObject({ debtId: cardId, today: 1040, weekAgo: 1000, rose: 40 });
+    expect(factsOf(f)).toMatchObject({ debtId: cardId, card: "Harbor Card", today: 1040, weekAgo: 1000, rose: 40 });
+    expect(f.payload).toMatchObject({ summary: "Harbor Card: balance up $40 in 7 days, to $1,040." });
   });
 
   it("⭐ the cash facts are the cash signal's own", async () => {
@@ -517,6 +526,30 @@ describe("the routes", () => {
     expect(ok.body).toEqual({ runId: expect.any(String), checksRun: expect.any(Number), findingsOpen: expect.any(Number), findingsNew: expect.any(Number) });
     const [row] = await db.select().from(watchRunsTable).where(eq(watchRunsTable.id, ok.body.runId));
     expect(row!.trigger).toBe("manual");
+  });
+});
+
+describe("⭐ the pages' figures do not move", () => {
+  // Timestamps and timings differ between two reads; every other byte must match.
+  const strip = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(strip)
+      : v && typeof v === "object"
+        ? Object.fromEntries(
+            Object.entries(v as Record<string, unknown>)
+              .filter(([k]) => !/(^|[a-z])(At|Ms)$|^asOf$|^generated|^timing|^computed|^now$/.test(k))
+              .map(([k, x]) => [k, strip(x)]),
+          )
+        : v;
+  const READS = ["/spine", "/forecast", "/budget/months/2026-12-01", "/debts"];
+  const readAll = async () => Object.fromEntries(await Promise.all(READS.map(async (p) => [p, strip((await get(p)).body)])));
+
+  it("the spine, /forecast, the budget month and the debts list are identical before and after a look", async () => {
+    const before = await readAll();
+    for (const p of READS) expect(JSON.stringify(before[p]).length, p).toBeGreaterThan(50);
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 900_000) });
+    const after = await readAll();
+    expect(after).toEqual(before);
   });
 });
 

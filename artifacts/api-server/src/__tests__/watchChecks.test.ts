@@ -219,6 +219,11 @@ describe("repeat_unplanned", () => {
     expect(run({ charges: [ch("t1", "2026-10-09", 30), ch("t2", "2026-11-09", 31)], answeredRepeatHashes: [shortHash("cedar bakery club")] })).toEqual([]);
   });
 
+  it("a merchant charged more than once in a month (a grocer) is not a repeat", () => {
+    expect(run({ charges: [ch("t1", "2026-10-09", 30), ch("t0", "2026-10-20", 31), ch("t2", "2026-11-09", 31)] })).toEqual([]);
+    expect(run({ charges: [ch("t1", "2026-10-09", 30), ch("t2", "2026-11-09", 31), ch("t3", "2026-11-23", 30)] })).toEqual([]);
+  });
+
   it("this month's own charge does not count, and a coffee under $5 never does", () => {
     expect(run({ charges: [ch("t1", "2026-10-09", 4.99), ch("t2", "2026-11-09", 4.99)] })).toEqual([]);
     expect(run({ charges: [ch("t1", "2026-11-09", 30), ch("t2", "2026-12-09", 30)] })).toEqual([]);
@@ -279,14 +284,15 @@ describe("bill_late", () => {
       detectBillLate(
         facts({
           lateItems: [
-            { key: "item-1|2026-12-09", itemId: "item-1", label: "Cedar Water", dueDate: "2026-12-09", planned: "84.50" },
+            { key: "item-1|2026-12-09", itemId: "item-1", label: "Cedar Water", dueDate: "2026-12-09", planned: "-84.50" },
             { key: "item-2|2026-12-12", itemId: "item-2", label: "Harbor Gas", dueDate: "2026-12-12", planned: null },
           ],
         }),
       ),
     );
     expect(ids(f)).toEqual(["bill_late:item-1|2026-12-09", "bill_late:item-2|2026-12-12"]);
-    expect(f[0]!.payload.facts).toMatchObject({ dueDate: "2026-12-09", planned: 84.5 });
+    expect(f[0]!.payload.facts).toMatchObject({ dueDate: "2026-12-09", planned: 84.5, label: "Cedar Water" });
+    expect(f[0]!.payload.summary).toBe("Cedar Water: $85 was due 2026-12-09 and has not shown up.");
     expect(asFindings(detectBillLate(facts({})))).toEqual([]);
   });
 });
@@ -350,7 +356,7 @@ describe("debt_pace", () => {
 
 describe("card_creep", () => {
   const run = (today: number, weekAgo: number) =>
-    detectCardCreep(facts({ snapshots: { days: 8, cards: [{ debtId: "d1", today, weekAgo }] } }));
+    detectCardCreep(facts({ snapshots: { days: 8, cards: [{ debtId: "d1", name: "Harbor Card", today, weekAgo }] } }));
 
   it("pins $25.00: $24.99 up is quiet, $25.00 up fires; a fall never does", () => {
     expect(run(1024.99, 1000)).toEqual([]);

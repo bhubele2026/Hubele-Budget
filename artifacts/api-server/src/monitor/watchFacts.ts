@@ -144,7 +144,7 @@ export async function loadWatchFacts(args: {
             lte(debtProgressSnapshotsTable.asOf, todayISO),
           ),
         ),
-      db.select({ id: debtsTable.id, type: debtsTable.type, status: debtsTable.status }).from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+      db.select({ id: debtsTable.id, name: debtsTable.name, type: debtsTable.type, status: debtsTable.status }).from(debtsTable).where(eq(debtsTable.householdId, householdId)),
     ]);
 
   // ── this week's lines ────────────────────────────────────────────────────
@@ -249,6 +249,7 @@ export async function loadWatchFacts(args: {
       })
       .map((d) => d.id),
   );
+  const debtNames = new Map(debtRows.map((d) => [d.id, d.name]));
   const weekAgoISO = addDaysISO(todayISO, -7);
   const byDebt = new Map<string, Array<{ asOf: string; balance: number }>>();
   for (const r of snapRows) {
@@ -262,7 +263,7 @@ export async function loadWatchFacts(args: {
     list.sort((a, b) => b.asOf.localeCompare(a.asOf));
     const now = list[0];
     const before = list.find((x) => x.asOf <= weekAgoISO);
-    if (now && before) cards.push({ debtId, today: r2(now.balance), weekAgo: r2(before.balance) });
+    if (now && before) cards.push({ debtId, name: debtNames.get(debtId) ?? "A card", today: r2(now.balance), weekAgo: r2(before.balance) });
   }
   const days = new Set(snapRows.map((r) => r.asOf)).size;
 

@@ -82,6 +82,7 @@ vi.mock("./lib/routePrefetch", () => {
     importForecast: page("forecast"),
     importAvalanche: page("avalanche"),
     importAmex: page("amex"),
+    importWatch: page("watch"),
     importReviewCategories: page("review-categories"),
     importTransactions: page("transactions"),
     importRegister: page("transactions"),
@@ -141,7 +142,7 @@ const GLOBAL_BAR = [
 
 // The tabs each lit button shows. Under `···` (More, no button lit) the row names the open page only.
 const SECTION_TABS: Record<string, string[]> = {
-  Overview: ["/home"],
+  Overview: ["/home", "/watch"],
   Banking: ["/banking", "/transactions"],
   Cards: ["/amex"],
   Budget: ["/budget"],
@@ -189,6 +190,7 @@ const OLD_ROUTES: Row[] = [
   { from: "/review/categories", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
   { from: "/amex", lands: "/amex", page: "amex", lit: "Cards", tab: "/amex" },
+  { from: "/watch", lands: "/watch", page: "watch", lit: "Overview", tab: "/watch" },
   // The new route, and the one old route that already has its new home: the payoff plan IS /debt until Stage 6.
   { from: "/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
   { from: "/avalanche", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },
