@@ -7090,6 +7090,12 @@ export const WatchFindingKind = {
   cash_under_cushion: "cash_under_cushion",
   debt_pace: "debt_pace",
   card_creep: "card_creep",
+  pace_ahead: "pace_ahead",
+  price_creep: "price_creep",
+  renewal_ahead: "renewal_ahead",
+  line_habit: "line_habit",
+  category_trend: "category_trend",
+  fees_interest: "fees_interest",
 } as const;
 
 export type WatchFindingSeverity =
@@ -7282,6 +7288,73 @@ export const WatchAnswerBodyAnswer = {
 
 export interface WatchAnswerBody {
   answer: WatchAnswerBodyAnswer;
+}
+
+export type WatchLearnedCounts = {
+  merchants: number;
+  categories: number;
+  lines: number;
+  repeatMerchants: number;
+  yearly: number;
+};
+
+export interface WatchExpectedRule {
+  id: string;
+  kind: string;
+  /** One plain line saying what is expected. */
+  line: string;
+  createdAt: string;
+}
+
+export interface WatchLearned {
+  counts: WatchLearnedCounts;
+  /** @nullable */
+  computedAt: string | null;
+  /** Full weeks the weekly normals rest on. */
+  weeksCovered: number;
+  expected: WatchExpectedRule[];
+  loweredKinds: string[];
+}
+
+export interface WatchForgetResult {
+  ok: boolean;
+}
+
+export type WatchFixKind = (typeof WatchFixKind)[keyof typeof WatchFixKind];
+
+export const WatchFixKind = {
+  repeat_charge: "repeat_charge",
+  line_overshoot: "line_overshoot",
+  category_trend: "category_trend",
+} as const;
+
+export interface WatchFix {
+  id: string;
+  kind: WatchFixKind;
+  name: string;
+  /** Dollars a month. */
+  monthly: number;
+  /** @nullable */
+  daysSooner: number | null;
+  getsOutOfDebt: boolean;
+  /** @nullable */
+  interestSaved: number | null;
+  /**
+   * YYYY-MM with this amount added.
+   * @nullable
+   */
+  debtFreeMonth: string | null;
+}
+
+export interface WatchFixes {
+  /**
+   * The plan as set, YYYY-MM.
+   * @nullable
+   */
+  debtFreeMonth: string | null;
+  /** @nullable */
+  skipped: string | null;
+  fixes: WatchFix[];
 }
 
 export interface AgentFindingList {

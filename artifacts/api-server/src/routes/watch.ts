@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { addDaysISO, householdTodayISO } from "../lib/householdClock";
 import { SEVERITY_RANK, type FindingSeverity } from "../monitor/types";
 import { runWatch } from "../monitor/watchRun";
+import { createExpectedRule } from "../monitor/learn/expected";
 
 // (Watch W1) The Watch page's reads and its three writes. Everything is scoped by `req.householdId`; a row of another
 // household is a 404, never a 403. Nothing here computes a figure: the page shows what the hourly look and the
@@ -225,6 +226,8 @@ router.post("/watch/findings/:id/answer", requireAuth, async (req, res): Promise
     res.status(404).json({ error: "Not found" });
     return;
   }
+  // (Watch W3) "Expected" is also taught: a rule so the same thing is not raised again.
+  if (body.data.answer === "expected") await createExpectedRule(req.householdId!, row, req.actualUserId ?? req.userId ?? "unknown");
   res.json((await viewAll(req.householdId!, [row]))[0]);
 });
 

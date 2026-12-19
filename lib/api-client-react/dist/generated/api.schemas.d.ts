@@ -6264,6 +6264,12 @@ export declare const WatchFindingKind: {
     readonly cash_under_cushion: "cash_under_cushion";
     readonly debt_pace: "debt_pace";
     readonly card_creep: "card_creep";
+    readonly pace_ahead: "pace_ahead";
+    readonly price_creep: "price_creep";
+    readonly renewal_ahead: "renewal_ahead";
+    readonly line_habit: "line_habit";
+    readonly category_trend: "category_trend";
+    readonly fees_interest: "fees_interest";
 };
 export type WatchFindingSeverity = (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
 export declare const WatchFindingSeverity: {
@@ -6428,6 +6434,65 @@ export declare const WatchAnswerBodyAnswer: {
 };
 export interface WatchAnswerBody {
     answer: WatchAnswerBodyAnswer;
+}
+export type WatchLearnedCounts = {
+    merchants: number;
+    categories: number;
+    lines: number;
+    repeatMerchants: number;
+    yearly: number;
+};
+export interface WatchExpectedRule {
+    id: string;
+    kind: string;
+    /** One plain line saying what is expected. */
+    line: string;
+    createdAt: string;
+}
+export interface WatchLearned {
+    counts: WatchLearnedCounts;
+    /** @nullable */
+    computedAt: string | null;
+    /** Full weeks the weekly normals rest on. */
+    weeksCovered: number;
+    expected: WatchExpectedRule[];
+    loweredKinds: string[];
+}
+export interface WatchForgetResult {
+    ok: boolean;
+}
+export type WatchFixKind = (typeof WatchFixKind)[keyof typeof WatchFixKind];
+export declare const WatchFixKind: {
+    readonly repeat_charge: "repeat_charge";
+    readonly line_overshoot: "line_overshoot";
+    readonly category_trend: "category_trend";
+};
+export interface WatchFix {
+    id: string;
+    kind: WatchFixKind;
+    name: string;
+    /** Dollars a month. */
+    monthly: number;
+    /** @nullable */
+    daysSooner: number | null;
+    getsOutOfDebt: boolean;
+    /** @nullable */
+    interestSaved: number | null;
+    /**
+     * YYYY-MM with this amount added.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+}
+export interface WatchFixes {
+    /**
+     * The plan as set, YYYY-MM.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+    /** @nullable */
+    skipped: string | null;
+    fixes: WatchFix[];
 }
 export interface AgentFindingList {
     findings: AgentFinding[];

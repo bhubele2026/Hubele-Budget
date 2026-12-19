@@ -86,6 +86,9 @@ import type {
   UpdateLearnedRuleInput,
   WatchAnswerBody,
   WatchFinding,
+  WatchFixes,
+  WatchForgetResult,
+  WatchLearned,
   WatchRecordResponse,
   WatchResponse,
   WatchRunResult,
@@ -2924,6 +2927,242 @@ export const useAnswerWatchFinding = <
 > => {
   return useMutation(getAnswerWatchFindingMutationOptions(options));
 };
+
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export const getGetWatchLearnedUrl = () => {
+  return `/api/watch/learned`;
+};
+
+export const getWatchLearned = async (
+  options?: RequestInit,
+): Promise<WatchLearned> => {
+  return customFetch<WatchLearned>(getGetWatchLearnedUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchLearnedQueryKey = () => {
+  return [`/api/watch/learned`] as const;
+};
+
+export const getGetWatchLearnedQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchLearned>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchLearnedQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchLearned>>> = ({
+    signal,
+  }) => getWatchLearned({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchLearnedQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchLearned>>
+>;
+export type GetWatchLearnedQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What the Watch has learned about this household
+ */
+
+export function useGetWatchLearned<
+  TData = Awaited<ReturnType<typeof getWatchLearned>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchLearnedQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const getForgetWatchExpectedUrl = (id: string) => {
+  return `/api/watch/learned/expected/${id}`;
+};
+
+export const forgetWatchExpected = async (
+  id: string,
+  options?: RequestInit,
+): Promise<WatchForgetResult> => {
+  return customFetch<WatchForgetResult>(getForgetWatchExpectedUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getForgetWatchExpectedMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof forgetWatchExpected>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["forgetWatchExpected"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return forgetWatchExpected(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ForgetWatchExpectedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof forgetWatchExpected>>
+>;
+
+export type ForgetWatchExpectedMutationError = ErrorType<void>;
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const useForgetWatchExpected = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof forgetWatchExpected>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getForgetWatchExpectedMutationOptions(options));
+};
+
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export const getGetWatchFixesUrl = () => {
+  return `/api/watch/fixes`;
+};
+
+export const getWatchFixes = async (
+  options?: RequestInit,
+): Promise<WatchFixes> => {
+  return customFetch<WatchFixes>(getGetWatchFixesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchFixesQueryKey = () => {
+  return [`/api/watch/fixes`] as const;
+};
+
+export const getGetWatchFixesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchFixes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchFixesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchFixes>>> = ({
+    signal,
+  }) => getWatchFixes({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchFixesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchFixes>>
+>;
+export type GetWatchFixesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Which one cut gets the household out of debt soonest
+ */
+
+export function useGetWatchFixes<
+  TData = Awaited<ReturnType<typeof getWatchFixes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchFixesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.

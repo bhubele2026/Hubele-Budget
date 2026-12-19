@@ -12241,6 +12241,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12286,6 +12292,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12395,6 +12407,12 @@ export const AnswerWatchFindingResponse = zod.object({
     "cash_under_cushion",
     "debt_pace",
     "card_creep",
+    "pace_ahead",
+    "price_creep",
+    "renewal_ahead",
+    "line_habit",
+    "category_trend",
+    "fees_interest",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   summary: zod.string().describe("One plain line with the figures."),
@@ -12413,6 +12431,66 @@ export const AnswerWatchFindingResponse = zod.object({
   answer: zod
     .union([zod.literal("expected"), zod.literal("dismiss"), zod.literal(null)])
     .nullable(),
+});
+
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export const GetWatchLearnedResponse = zod.object({
+  counts: zod.object({
+    merchants: zod.number(),
+    categories: zod.number(),
+    lines: zod.number(),
+    repeatMerchants: zod.number(),
+    yearly: zod.number(),
+  }),
+  computedAt: zod.coerce.date().nullable(),
+  weeksCovered: zod.number().describe("Full weeks the weekly normals rest on."),
+  expected: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      line: zod.string().describe("One plain line saying what is expected."),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  loweredKinds: zod.array(zod.string()),
+});
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const ForgetWatchExpectedParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ForgetWatchExpectedResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export const GetWatchFixesResponse = zod.object({
+  debtFreeMonth: zod.string().nullable().describe("The plan as set, YYYY-MM."),
+  skipped: zod.string().nullable(),
+  fixes: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum(["repeat_charge", "line_overshoot", "category_trend"]),
+      name: zod.string(),
+      monthly: zod.number().describe("Dollars a month."),
+      daysSooner: zod.number().nullable(),
+      getsOutOfDebt: zod.boolean(),
+      interestSaved: zod.number().nullable(),
+      debtFreeMonth: zod
+        .string()
+        .nullable()
+        .describe("YYYY-MM with this amount added."),
+    }),
+  ),
 });
 
 /**

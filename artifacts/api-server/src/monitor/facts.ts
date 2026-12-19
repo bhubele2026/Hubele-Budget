@@ -16,6 +16,7 @@ import { merchantSignature } from "../lib/merchantNameExtract";
 import { loadGoalsWithCurrent } from "../lib/goals";
 import { readAnsweredRows } from "../lib/supersededPending";
 import { loadWatchFacts } from "./watchFacts";
+import { loadLearnedFacts } from "./learn/loadLearned";
 import type { BillFacts, BillPayment, CategoryFacts, MonitorFacts, RecentRow } from "./types";
 
 // (AI-3) ONE READ of everything the detectors need, assembled once per run.
@@ -235,5 +236,7 @@ export async function loadMonitorFacts(
           }),
         }
       : {}),
+    // (Watch W3) What the household's own history says is normal, read from the stored baselines.
+    ...(opts.watch ? { learned: await loadLearnedFacts(householdId, todayISO) } : {}),
   };
 }

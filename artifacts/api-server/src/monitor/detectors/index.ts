@@ -10,6 +10,12 @@ import { detectRepeatUnplanned } from "./repeatUnplanned";
 import { detectWeeklyLine } from "./weeklyLine";
 import { detectWeeklyTotal } from "./weeklyTotal";
 import { isSkip, type CheckResult } from "./watchHelpers";
+import { detectCategoryTrend } from "./categoryTrend";
+import { detectFeesInterest } from "./feesInterest";
+import { detectLineHabit } from "./lineHabit";
+import { detectPaceAhead, paceKey, warnKey } from "./paceAhead";
+import { detectPriceCreep } from "./priceCreep";
+import { detectRenewalAhead } from "./renewalAhead";
 import { detectBankStale } from "./bankStale";
 import { detectBillIncrease } from "./billIncrease";
 import { detectCategoryAcceleration } from "./categoryAcceleration";
@@ -43,7 +49,30 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
   { kind: "cash_under_cushion", run: detectCashUnderCushion },
   { kind: "debt_pace", run: detectDebtPace },
   { kind: "card_creep", run: detectCardCreep },
+  // (Watch W3) The learned checks: what is normal for this household, from `watch_baselines`.
+  { kind: "pace_ahead", run: detectPaceAhead },
+  { kind: "price_creep", run: detectPriceCreep },
+  { kind: "renewal_ahead", run: detectRenewalAhead },
+  { kind: "line_habit", run: detectLineHabit },
+  { kind: "category_trend", run: detectCategoryTrend },
+  { kind: "fees_interest", run: detectFeesInterest },
 ];
+
+/**
+ * (Watch W3) One finding per line per week from the heads-up pair: when `pace_ahead` speaks for a line this week,
+ * the 80% heads-up for the same line and week is dropped (its twin is already telling the household). The "over"
+ * finding is never dropped.
+ */
+export function dropSharedHeadsUp(findings: Finding[]): Finding[] {
+  const pace = new Set(findings.filter((f) => f.kind === "pace_ahead").map((f) => f.dedupeKey));
+  if (pace.size === 0) return findings;
+  return findings.filter((f) => {
+    if (f.kind !== "weekly_line" || f.severity === "high") return true;
+    const facts = ((f.payload.facts ?? {}) as { categoryId?: string; weekStart?: string });
+    if (!facts.categoryId || !facts.weekStart) return true;
+    return !(f.dedupeKey === warnKey(facts.categoryId, facts.weekStart) && pace.has(paceKey(facts.categoryId, facts.weekStart)));
+  });
+}
 
 export type CheckDetail = { status: "ran"; found: number } | { status: "skipped"; reason: string } | { status: "failed"; reason: string };
 
@@ -71,7 +100,7 @@ export function runWatchChecks(facts: MonitorFacts): { findings: Finding[]; ranK
       detail[c.kind] = { status: "failed", reason: (err instanceof Error ? err.message : String(err)).slice(0, 160) };
     }
   }
-  return { findings, ranKinds, detail };
+  return { findings: dropSharedHeadsUp(findings), ranKinds, detail };
 }
 
 export function runDetectors(facts: MonitorFacts): Finding[] {
