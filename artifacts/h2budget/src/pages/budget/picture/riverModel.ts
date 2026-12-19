@@ -245,3 +245,8 @@ export function riverGutter(sources: Array<{ id: string; name: string; cents: nu
   }
   return { gutter: Math.max(GUTTER_MIN, widest + LABEL_GAP + LABEL_EDGE), lines };
 }
+
+/** The legend: one entry per group that has a ribbon, in the order drawn, then the paychecks and left-over colour. */
+export function riverLegend(m: RiverModel): Array<{ name: string; tone: RiverTone }> {
+  return [...m.groups.filter((g) => g.id !== "g-left").map((g) => ({ name: g.name, tone: g.tone })), { name: "Paychecks and left over", tone: 4 as RiverTone }];
+}

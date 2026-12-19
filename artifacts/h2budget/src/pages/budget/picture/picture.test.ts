@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { boxItems, boxLayout, boxText, boxesHeadline, overSentence, overSummary, squarify } from "./boxesModel";
 import { calendarModel, stepOf, unitOf } from "./calendarModel";
 import { funnelModel } from "./funnelModel";
-import { GUTTER_MAX, LABEL_SLOT, labelPx, riverGutter, riverModel, wrapName } from "./riverModel";
+import { GUTTER_MAX, LABEL_SLOT, labelPx, riverGutter, riverLegend, riverModel, wrapName } from "./riverModel";
 import { weekWords, type Picture, type PictureLine } from "./words";
 
 const line = (name: string, plan: number, actual: number, o: Partial<PictureLine> = {}): PictureLine => {
@@ -114,7 +114,8 @@ describe("funnel model", () => {
     const over = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, paid: "1300.00", over: "87.00" } : l.key === "extra" ? { ...l, plan: "0.00", paid: "0.00" } : l)) } });
     expect(over.stages[3]!.rightFigure).toBe("Over by $87");
     expect(over.stages[3]!.level).toBe(1);
-    expect(over.stages[4]!.level).toBe(0);
+    // An empty layer (no plan, nothing paid) is not drawn at all.
+    expect(over.stages.map((x) => x.key)).not.toContain("extra");
   });
   it("a plan past take-home says so", () => {
     const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
@@ -258,5 +259,49 @@ describe("river left gutter", () => {
     expect(lines.get("src-0")!.length).toBe(2);
     expect(gutter).toBeLessThanOrEqual(GUTTER_MAX + 20);
     expect(riverGutter(src(["Pay"])).lines.get("src-0")).toEqual(["Pay"]);
+  });
+});
+
+describe("empty and no-plan layers", () => {
+  const withLayer = (key: string, patch: Partial<Picture["funnel"]["layers"][number]>): Picture => ({
+    ...PICTURE,
+    funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === key ? { ...l, ...patch } : l)) },
+  });
+  // What the server sends when the everyday layer is empty: the chain after it is 60 higher.
+  const chainWithoutEveryday = (pic: Picture): Picture => ({
+    ...pic,
+    funnel: { ...pic.funnel, layers: pic.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, leftAfter: "3716.00" } : l.key === "extra" ? { ...l, leftAfter: "2466.00" } : l)) },
+  });
+  const emptyEveryday = withLayer("everyday", { lineCount: 0, plan: "0.00", paid: "0.00", over: "0.00", leftAfter: "4929.00" });
+  it("all five layers present: five glasses and the sub-line says five", () => {
+    const m = funnelModel(PICTURE);
+    expect(m.stages).toHaveLength(5);
+    expect(m.description).toContain("in five layers");
+  });
+  it("⭐ a layer with no plan and nothing paid is not drawn; the rest keep their own left-after; the sub-line counts what is drawn", () => {
+    const m = funnelModel(chainWithoutEveryday(emptyEveryday));
+    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Weekly spending", "Extra debt payment"]);
+    expect(m.description).toContain("in four layers");
+    expect(m.stages.map((s) => s.leftAfter)).toEqual([5679, 4929, 3716, 2466]);
+    expect(m.stages.every((s) => s.plan > 0)).toBe(true);
+  });
+  it("⭐ a layer with no plan but spending IS drawn: full, over, 'No plan · paid $X so far'", () => {
+    const m = funnelModel(withLayer("everyday", { lineCount: 1, plan: "0.00", paid: "50.00", over: "50.00" }));
+    const st = m.stages.find((s) => s.key === "everyday")!;
+    expect(m.stages).toHaveLength(5);
+    expect(st.noPlan).toBe(true);
+    expect(st.level).toBe(1);
+    expect(st.shown).toBe(50);
+    expect(st.rightFigure).toBe("Over by $50");
+    expect(st.rightSub).toBe("No plan · paid $50 so far");
+  });
+  it("⭐ the river legend lists exactly the groups drawn (plus the paychecks colour), never an empty group", () => {
+    const noEveryday = { ...PICTURE, lines: LINES.filter((l) => l.group !== "everyday") };
+    const m = riverModel(noEveryday);
+    expect(m.groups.map((g) => g.name)).not.toContain("Everyday spending");
+    const names = riverLegend(m).map((e) => e.name);
+    expect(names).toEqual([...m.groups.filter((g) => g.name !== "Left over").map((g) => g.name), "Paychecks and left over"]);
+    expect(names).not.toContain("Everyday spending");
+    expect(riverLegend(riverModel(PICTURE)).map((e) => e.name)).toContain("Everyday spending");
   });
 });
