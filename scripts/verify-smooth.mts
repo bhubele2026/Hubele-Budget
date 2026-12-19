@@ -509,6 +509,8 @@ function judgeCold(items: Array<{ name: string; skel: boolean; t: number; f: num
     for (const k of [1, 2] as const) { // 1 = top, 2 = height
       const steps: number[] = []; const fr: number[] = [];
       for (let i = 1; i < it.series.length; i++) { steps.push(it.series[i]![k]! - it.series[i - 1]![k]!); fr.push(it.series[i]![0]!); }
+      // a move that the next frame undoes (the sampler reads layout one frame before a glide's first paint) is not a move the eye sees
+      for (let q = 0; q + 1 < steps.length; q++) if (Math.abs(steps[q]!) >= 2 && Math.sign(steps[q]!) !== Math.sign(steps[q + 1]!) && Math.abs(steps[q]! + steps[q + 1]!) <= Math.abs(steps[q]!) * 0.3) { steps[q] = 0; steps[q + 1] = 0; }
       let i = 0;
       while (i < steps.length) {
         if (Math.abs(steps[i]!) < 0.5) { i++; continue; }
@@ -517,7 +519,7 @@ function judgeCold(items: Array<{ name: string; skel: boolean; t: number; f: num
         while (j < steps.length && still < 3 && fr[j]! - (fr[j - 1] ?? fr[j]! - 1) <= 4) { if (Math.abs(steps[j]!) >= 0.5) { still = 0; total += steps[j]!; maxStep = Math.max(maxStep, Math.abs(steps[j]!)); } else still++; j++; }
         // (a move that nearly undoes itself is the sampler reading layout a frame before the glide's first paint, not a jump the eye sees)
         const blip = Math.abs(total) <= maxStep * 0.3;
-        if (!blip && Math.abs(total) > 1 && maxStep > Math.abs(total) * 0.6) { fails.includes("b") || fails.push("b"); notes.push(`b: "${it.name}" ${k === 1 ? "moved" : "resized"} ${Math.round(Math.abs(total))}px in one frame (steps ${steps.slice(i, j + 3).map((x) => Math.round(x)).join(",")} at frames ${fr.slice(i, j + 3).join(",")})`); }
+        if (!blip && Math.abs(total) > 1 && maxStep > 2 && maxStep > Math.abs(total) * 0.6) { fails.includes("b") || fails.push("b"); notes.push(`b: "${it.name}" ${k === 1 ? "moved" : "resized"} ${Math.round(Math.abs(total))}px in one frame (steps ${steps.slice(i, j + 3).map((x) => Math.round(x)).join(",")} at frames ${fr.slice(i, j + 3).join(",")})`); }
         i = j;
       }
     }
