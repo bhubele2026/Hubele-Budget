@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { householdsTable } from "./index";
+import { agentFindingsTable } from "./agent";
 
 // (AI-4b) Recap delivery plumbing: per-member settings and phone consent, the
 // 6-digit verification codes, the delivery ledger and the inbound-text audit.
@@ -43,6 +44,15 @@ export const recapSettingsTable = pgTable(
     pausedUntil: timestamp("paused_until", { withTimezone: true }),
     skipWeekends: boolean("skip_weekends").notNull().default(false),
     extraAlerts: boolean("extra_alerts").notNull().default(false),
+    // (Watch W2) The Watch texts, per member. Times are household local time (America/Chicago).
+    alertsOn: boolean("alerts_on").notNull().default(true),
+    morningOn: boolean("morning_on").notNull().default(true),
+    quietStart: text("quiet_start").notNull().default("22:00"),
+    quietEnd: text("quiet_end").notNull().default("07:00"),
+    morningAt: text("morning_at").notNull().default("07:00"),
+    // How the bot opens a text to THIS member (typed in Settings, sent as typed), and who it speaks for.
+    greeting: text("greeting"),
+    senderName: text("sender_name"),
     consentTextVersion: text("consent_text_version"),
     consentedAt: timestamp("consented_at", { withTimezone: true }),
     optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
@@ -52,6 +62,8 @@ export const recapSettingsTable = pgTable(
   (t) => ({
     householdUserUq: uniqueIndex("recap_settings_household_user_uq").on(t.householdId, t.userId),
     phoneIdx: index("recap_settings_phone_idx").on(t.phoneE164),
+    greetingLen: check("recap_settings_greeting_len_check", sql`${t.greeting} is null or char_length(${t.greeting}) <= 80`),
+    senderLen: check("recap_settings_sender_len_check", sql`${t.senderName} is null or char_length(${t.senderName}) <= 40`),
   }),
 );
 
@@ -97,6 +109,9 @@ export const recapDeliveriesTable = pgTable(
     status: text("status").notNull(),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    // (Watch W2) The words of the text, so the app can show what was (or would have been) sent. Never kept for a
+    // verification text: its body is the code.
+    body: text("body"),
     idempotencyKey: text("idempotency_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -160,6 +175,31 @@ export const recapsTable = pgTable(
     householdGeneratedIdx: index("recaps_household_generated_idx").on(t.householdId, t.generatedAt),
     sourceCheck: check("recaps_source_check", sql`source in ('model', 'template')`),
     statusCheck: check("recaps_status_check", sql`status in ('drafted', 'sent', 'failed', 'skipped')`),
+  }),
+);
+
+// (Watch W2) Which finding was texted (or held, or folded into the morning text) to which member. The unique pair
+// is what makes "a finding is never texted to a member twice" a database fact. SQL twin: 0258_watch_texts.sql.
+export const watchTextQueueTable = pgTable(
+  "watch_text_queue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => householdsTable.id, { onDelete: "cascade" }),
+    findingId: uuid("finding_id")
+      .notNull()
+      .references(() => agentFindingsTable.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    // held (waiting for the morning text) | sent (in an alert text) | folded (in a morning text) | skipped
+    status: text("status").notNull().default("held"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sentDeliveryId: uuid("sent_delivery_id"),
+  },
+  (t) => ({
+    findingUserUq: uniqueIndex("watch_text_queue_finding_user_uq").on(t.findingId, t.userId),
+    userStatusIdx: index("watch_text_queue_user_status_idx").on(t.userId, t.status),
+    statusCheck: check("watch_text_queue_status_check", sql`${t.status} in ('held', 'sent', 'folded', 'skipped')`),
   }),
 );
 

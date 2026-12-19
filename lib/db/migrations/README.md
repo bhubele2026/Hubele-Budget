@@ -78,6 +78,8 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0253 | WSPLIT (the weekly everyday amount, split across categories) |
 | | | 0255 | F1 item 7 (past "We paid it" claims move to the Avalanche payment envelope) |
 | | | 0256 | F1 item 3 ("same payment" joins the applied-fix kinds) |
+| | | 0257 | WATCH-W1 (hourly look: watch_runs, finding answers, new kinds) |
+| | | 0258 | WATCH-W2 (the Watch's texts: per-member settings, text queue) |
 
 Packages may merge out of numeric order. The runner applies any file it has not
 recorded, whatever its number, so a lower-numbered file that lands later still

@@ -32421,4 +32421,461 @@ export declare const UndoGoalMoveResponse: zod.ZodObject<{
         reserveHeld: string;
     };
 }>;
+/**
+ * (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have been sent.
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export declare const GetWatchTextsResponse: zod.ZodObject<{
+    phoneLast4: zod.ZodNullable<zod.ZodString>;
+    verified: zod.ZodBoolean;
+    stopped: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    morningOn: zod.ZodBoolean;
+    quietStart: zod.ZodString;
+    quietEnd: zod.ZodString;
+    morningAt: zod.ZodString;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+    mode: zod.ZodEnum<["live", "preview"]>;
+    consentText: zod.ZodString;
+    isOwner: zod.ZodBoolean;
+    deliveries: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        at: zod.ZodString;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        status: zod.ZodString;
+        body: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}>;
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export declare const updateWatchTextsBodyQuietStartRegExp: RegExp;
+export declare const updateWatchTextsBodyQuietEndRegExp: RegExp;
+export declare const updateWatchTextsBodyMorningAtRegExp: RegExp;
+export declare const updateWatchTextsBodyGreetingMax = 80;
+export declare const updateWatchTextsBodySenderNameMax = 40;
+export declare const UpdateWatchTextsBody: zod.ZodObject<{
+    alertsOn: zod.ZodOptional<zod.ZodBoolean>;
+    morningOn: zod.ZodOptional<zod.ZodBoolean>;
+    quietStart: zod.ZodOptional<zod.ZodString>;
+    quietEnd: zod.ZodOptional<zod.ZodString>;
+    morningAt: zod.ZodOptional<zod.ZodString>;
+    greeting: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    senderName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+}, "strip", zod.ZodTypeAny, {
+    alertsOn?: boolean | undefined;
+    morningOn?: boolean | undefined;
+    quietStart?: string | undefined;
+    quietEnd?: string | undefined;
+    morningAt?: string | undefined;
+    greeting?: string | null | undefined;
+    senderName?: string | null | undefined;
+}, {
+    alertsOn?: boolean | undefined;
+    morningOn?: boolean | undefined;
+    quietStart?: string | undefined;
+    quietEnd?: string | undefined;
+    morningAt?: string | undefined;
+    greeting?: string | null | undefined;
+    senderName?: string | null | undefined;
+}>;
+export declare const UpdateWatchTextsResponse: zod.ZodObject<{
+    phoneLast4: zod.ZodNullable<zod.ZodString>;
+    verified: zod.ZodBoolean;
+    stopped: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    morningOn: zod.ZodBoolean;
+    quietStart: zod.ZodString;
+    quietEnd: zod.ZodString;
+    morningAt: zod.ZodString;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+    mode: zod.ZodEnum<["live", "preview"]>;
+    consentText: zod.ZodString;
+    isOwner: zod.ZodBoolean;
+    deliveries: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        at: zod.ZodString;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        status: zod.ZodString;
+        body: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}>;
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export declare const SendWatchTestTextResponse: zod.ZodObject<{
+    mode: zod.ZodEnum<["live", "preview"]>;
+    status: zod.ZodEnum<["sent", "previewed"]>;
+    deliveryId: zod.ZodNullable<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    status: "sent" | "previewed";
+    mode: "live" | "preview";
+    deliveryId: string | null;
+}, {
+    status: "sent" | "previewed";
+    mode: "live" | "preview";
+    deliveryId: string | null;
+}>;
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export declare const startWatchTextVerificationBodyPhoneMax = 40;
+export declare const StartWatchTextVerificationBody: zod.ZodObject<{
+    phone: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    phone: string;
+}, {
+    phone: string;
+}>;
+export declare const StartWatchTextVerificationResponse: zod.ZodObject<{
+    sent: zod.ZodBoolean;
+    mode: zod.ZodEnum<["live", "preview"]>;
+    expiresAt: zod.ZodString;
+    phoneLast4: zod.ZodString;
+    devCode: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    mode: "live" | "preview";
+    phoneLast4: string;
+    sent: boolean;
+    expiresAt: string;
+    devCode?: string | undefined;
+}, {
+    mode: "live" | "preview";
+    phoneLast4: string;
+    sent: boolean;
+    expiresAt: string;
+    devCode?: string | undefined;
+}>;
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export declare const confirmWatchTextVerificationBodyCodeMax = 12;
+export declare const ConfirmWatchTextVerificationBody: zod.ZodObject<{
+    code: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    code: string;
+}, {
+    code: string;
+}>;
+export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
+    phoneLast4: zod.ZodNullable<zod.ZodString>;
+    verified: zod.ZodBoolean;
+    stopped: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    morningOn: zod.ZodBoolean;
+    quietStart: zod.ZodString;
+    quietEnd: zod.ZodString;
+    morningAt: zod.ZodString;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+    mode: zod.ZodEnum<["live", "preview"]>;
+    consentText: zod.ZodString;
+    isOwner: zod.ZodBoolean;
+    deliveries: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        at: zod.ZodString;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        status: zod.ZodString;
+        body: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }, {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}, {
+    mode: "live" | "preview";
+    isOwner: boolean;
+    verified: boolean;
+    phoneLast4: string | null;
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    quietStart: string;
+    quietEnd: string;
+    morningAt: string;
+    greeting: string | null;
+    senderName: string | null;
+    consentText: string;
+    deliveries: {
+        status: string;
+        at: string;
+        id: string;
+        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        body: string | null;
+    }[];
+}>;
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
+    userId: zod.ZodString;
+    firstName: zod.ZodString;
+    isYou: zod.ZodBoolean;
+    verified: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}>;
+export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
+    userId: zod.ZodString;
+    firstName: zod.ZodString;
+    isYou: zod.ZodBoolean;
+    verified: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}>, "many">;
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export declare const UpdateWatchTextMemberParams: zod.ZodObject<{
+    userId: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    userId: string;
+}, {
+    userId: string;
+}>;
+export declare const updateWatchTextMemberBodyGreetingMax = 80;
+export declare const updateWatchTextMemberBodySenderNameMax = 40;
+export declare const UpdateWatchTextMemberBody: zod.ZodObject<{
+    greeting: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    senderName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+}, "strip", zod.ZodTypeAny, {
+    greeting?: string | null | undefined;
+    senderName?: string | null | undefined;
+}, {
+    greeting?: string | null | undefined;
+    senderName?: string | null | undefined;
+}>;
+export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
+    userId: zod.ZodString;
+    firstName: zod.ZodString;
+    isYou: zod.ZodBoolean;
+    verified: zod.ZodBoolean;
+    alertsOn: zod.ZodBoolean;
+    greeting: zod.ZodNullable<zod.ZodString>;
+    senderName: zod.ZodNullable<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}, {
+    userId: string;
+    verified: boolean;
+    alertsOn: boolean;
+    greeting: string | null;
+    senderName: string | null;
+    firstName: string;
+    isYou: boolean;
+}>;
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export declare const GetWatchMorningResponse: zod.ZodObject<{
+    morning: zod.ZodUnion<[zod.ZodNull, zod.ZodObject<{
+        forDate: zod.ZodString;
+        text: zod.ZodString;
+        status: zod.ZodEnum<["drafted", "sent", "failed", "skipped", "previewed"]>;
+        generatedAt: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        status: "failed" | "skipped" | "sent" | "previewed" | "drafted";
+        text: string;
+        forDate: string;
+        generatedAt: string;
+    }, {
+        status: "failed" | "skipped" | "sent" | "previewed" | "drafted";
+        text: string;
+        forDate: string;
+        generatedAt: string;
+    }>]>;
+}, "strip", zod.ZodTypeAny, {
+    morning: {
+        status: "failed" | "skipped" | "sent" | "previewed" | "drafted";
+        text: string;
+        forDate: string;
+        generatedAt: string;
+    } | null;
+}, {
+    morning: {
+        status: "failed" | "skipped" | "sent" | "previewed" | "drafted";
+        text: string;
+        forDate: string;
+        generatedAt: string;
+    } | null;
+}>;
 //# sourceMappingURL=api.d.ts.map

@@ -3602,6 +3602,141 @@ paths:
         "400": { description: "Already undone, or undoing it would take the held balance below zero" }
         "404": { description: No such goal or move in this household }
 
+  /watch/texts:
+    get:
+      operationId: getWatchTexts
+      tags: [watch, features]
+      summary: My text settings, whether texting is connected, and the last 20 texts to me
+      description: >-
+        (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when
+        the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have
+        been sent.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+    put:
+      operationId: updateWatchTexts
+      tags: [watch, features]
+      summary: Change my text toggles, quiet hours, morning time, greeting and sign-off name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWatchTextsBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+        "400": { description: Not valid }
+
+  /watch/texts/test:
+    post:
+      operationId: sendWatchTestText
+      tags: [watch, features]
+      summary: Send one test text to my verified number (at most 3 a day)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTestTextResult" }
+        "400": { description: "Not verified, or stopped" }
+        "429": { description: Three test texts today already }
+
+  /watch/texts/verify/start:
+    post:
+      operationId: startWatchTextVerification
+      tags: [watch, features]
+      summary: Send a 6-digit code to the number the member typed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartWatchTextVerificationBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartWatchTextVerificationResult" }
+        "400": { description: Not a US mobile number }
+        "429": { description: Five codes this hour already }
+        "502": { description: The code text could not be sent }
+
+  /watch/texts/verify/confirm:
+    post:
+      operationId: confirmWatchTextVerification
+      tags: [watch, features]
+      summary: Confirm the code; the number is then verified
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmWatchTextVerificationBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+        "400": { description: Wrong or expired code }
+        "429": { description: Too many wrong codes }
+
+  /watch/texts/members:
+    get:
+      operationId: listWatchTextMembers
+      tags: [watch, features]
+      summary: Each member's first name, whether verified, alerts on, greeting (owner only)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTextMemberList" }
+        "403": { description: Owner only }
+
+  /watch/texts/members/{userId}:
+    put:
+      operationId: updateWatchTextMember
+      tags: [watch, features]
+      summary: Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWatchTextMemberBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTextMember" }
+        "400": { description: Not valid }
+        "403": { description: Owner only }
+        "404": { description: Not a member of this household }
+
+  /watch/morning:
+    get:
+      operationId: getWatchMorning
+      tags: [watch, features]
+      summary: My latest morning text (the words, and when), whether or not it was texted
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchMorning" }
+
 components:
   schemas:
     HealthStatus:
@@ -10741,3 +10876,124 @@ components:
       properties:
         id: { type: string }
         outcome: { type: string, enum: [deleted, archived] }
+
+    WatchTextDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, at, kind, status, body]
+      properties:
+        id: { type: string }
+        at: { type: string }
+        kind: { type: string, enum: [scheduled, test, verification, alert, reply] }
+        status: { type: string, description: "previewed when the texting service is not connected; otherwise the carrier's state" }
+        body: { type: ["string", "null"], description: "The words. Null for a text sent before the words were kept." }
+
+    WatchTexts:
+      type: object
+      additionalProperties: false
+      required: [phoneLast4, verified, stopped, alertsOn, morningOn, quietStart, quietEnd, morningAt, greeting, senderName, mode, consentText, isOwner, deliveries]
+      properties:
+        phoneLast4: { type: ["string", "null"] }
+        verified: { type: boolean }
+        stopped: { type: boolean, description: "The member replied STOP: nothing is texted until they verify again or reply START" }
+        alertsOn: { type: boolean }
+        morningOn: { type: boolean }
+        quietStart: { type: string, description: "HH:MM household time" }
+        quietEnd: { type: string, description: "HH:MM household time" }
+        morningAt: { type: string, description: "HH:MM household time" }
+        greeting: { type: ["string", "null"] }
+        senderName: { type: ["string", "null"] }
+        mode: { type: string, enum: [live, preview] }
+        consentText: { type: string }
+        isOwner: { type: boolean }
+        deliveries: { type: array, items: { $ref: "#/components/schemas/WatchTextDelivery" } }
+
+    UpdateWatchTextsBody:
+      type: object
+      additionalProperties: false
+      properties:
+        alertsOn: { type: boolean }
+        morningOn: { type: boolean }
+        quietStart: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        quietEnd: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        morningAt: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        greeting: { type: ["string", "null"], maxLength: 80 }
+        senderName: { type: ["string", "null"], maxLength: 40 }
+
+    WatchTestTextResult:
+      type: object
+      additionalProperties: false
+      required: [mode, status, deliveryId]
+      properties:
+        mode: { type: string, enum: [live, preview] }
+        status: { type: string, enum: [sent, previewed] }
+        deliveryId: { type: ["string", "null"] }
+
+    StartWatchTextVerificationBody:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties:
+        phone: { type: string, maxLength: 40 }
+
+    StartWatchTextVerificationResult:
+      type: object
+      additionalProperties: false
+      required: [sent, mode, expiresAt, phoneLast4]
+      properties:
+        sent: { type: boolean }
+        mode: { type: string, enum: [live, preview] }
+        expiresAt: { type: string }
+        phoneLast4: { type: string }
+        devCode: { type: string, description: "Only outside production, so a local run can finish the flow" }
+
+    ConfirmWatchTextVerificationBody:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 12 }
+
+    WatchTextMember:
+      type: object
+      additionalProperties: false
+      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName]
+      properties:
+        userId: { type: string }
+        firstName: { type: string }
+        isYou: { type: boolean }
+        verified: { type: boolean }
+        alertsOn: { type: boolean }
+        greeting: { type: ["string", "null"] }
+        senderName: { type: ["string", "null"] }
+
+    WatchTextMemberList:
+      type: array
+      items: { $ref: "#/components/schemas/WatchTextMember" }
+
+    UpdateWatchTextMemberBody:
+      type: object
+      additionalProperties: false
+      properties:
+        greeting: { type: ["string", "null"], maxLength: 80 }
+        senderName: { type: ["string", "null"], maxLength: 40 }
+
+    WatchMorning:
+      type: object
+      additionalProperties: false
+      required: [morning]
+      properties:
+        morning:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WatchMorningItem"
+
+    WatchMorningItem:
+      type: object
+      additionalProperties: false
+      required: [forDate, text, status, generatedAt]
+      properties:
+        forDate: { type: string }
+        text: { type: string }
+        status: { type: string, enum: [drafted, sent, failed, skipped, previewed] }
+        generatedAt: { type: string }

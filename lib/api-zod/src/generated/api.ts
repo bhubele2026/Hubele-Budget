@@ -13955,3 +13955,248 @@ export const UndoGoalMoveResponse = zod.object({
     updatedAt: zod.string(),
   }),
 });
+
+/**
+ * (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have been sent.
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export const GetWatchTextsResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export const updateWatchTextsBodyQuietStartRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyQuietEndRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyMorningAtRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyGreetingMax = 80;
+
+export const updateWatchTextsBodySenderNameMax = 40;
+
+export const UpdateWatchTextsBody = zod.object({
+  alertsOn: zod.boolean().optional(),
+  morningOn: zod.boolean().optional(),
+  quietStart: zod
+    .string()
+    .regex(updateWatchTextsBodyQuietStartRegExp)
+    .optional(),
+  quietEnd: zod.string().regex(updateWatchTextsBodyQuietEndRegExp).optional(),
+  morningAt: zod.string().regex(updateWatchTextsBodyMorningAtRegExp).optional(),
+  greeting: zod.string().max(updateWatchTextsBodyGreetingMax).nullish(),
+  senderName: zod.string().max(updateWatchTextsBodySenderNameMax).nullish(),
+});
+
+export const UpdateWatchTextsResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export const SendWatchTestTextResponse = zod.object({
+  mode: zod.enum(["live", "preview"]),
+  status: zod.enum(["sent", "previewed"]),
+  deliveryId: zod.string().nullable(),
+});
+
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export const startWatchTextVerificationBodyPhoneMax = 40;
+
+export const StartWatchTextVerificationBody = zod.object({
+  phone: zod.string().max(startWatchTextVerificationBodyPhoneMax),
+});
+
+export const StartWatchTextVerificationResponse = zod.object({
+  sent: zod.boolean(),
+  mode: zod.enum(["live", "preview"]),
+  expiresAt: zod.string(),
+  phoneLast4: zod.string(),
+  devCode: zod
+    .string()
+    .optional()
+    .describe("Only outside production, so a local run can finish the flow"),
+});
+
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export const confirmWatchTextVerificationBodyCodeMax = 12;
+
+export const ConfirmWatchTextVerificationBody = zod.object({
+  code: zod.string().max(confirmWatchTextVerificationBodyCodeMax),
+});
+
+export const ConfirmWatchTextVerificationResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export const ListWatchTextMembersResponseItem = zod.object({
+  userId: zod.string(),
+  firstName: zod.string(),
+  isYou: zod.boolean(),
+  verified: zod.boolean(),
+  alertsOn: zod.boolean(),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+});
+export const ListWatchTextMembersResponse = zod.array(
+  ListWatchTextMembersResponseItem,
+);
+
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export const UpdateWatchTextMemberParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const updateWatchTextMemberBodyGreetingMax = 80;
+
+export const updateWatchTextMemberBodySenderNameMax = 40;
+
+export const UpdateWatchTextMemberBody = zod.object({
+  greeting: zod.string().max(updateWatchTextMemberBodyGreetingMax).nullish(),
+  senderName: zod
+    .string()
+    .max(updateWatchTextMemberBodySenderNameMax)
+    .nullish(),
+});
+
+export const UpdateWatchTextMemberResponse = zod.object({
+  userId: zod.string(),
+  firstName: zod.string(),
+  isYou: zod.boolean(),
+  verified: zod.boolean(),
+  alertsOn: zod.boolean(),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+});
+
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export const GetWatchMorningResponse = zod.object({
+  morning: zod.union([
+    zod.null(),
+    zod.object({
+      forDate: zod.string(),
+      text: zod.string(),
+      status: zod.enum(["drafted", "sent", "failed", "skipped", "previewed"]),
+      generatedAt: zod.string(),
+    }),
+  ]),
+});

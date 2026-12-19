@@ -8,12 +8,13 @@ import { HELP_REPLY, START_REPLY, STOP_REPLY } from "../../recap/messages";
 import { logger } from "../logger";
 import { phoneRef } from "./phone";
 import { sendSms } from "./send";
+import { answerLastAlert, isExpectedReply } from "../watch/replies";
 
 // (AI-4b) What happens when someone texts the H2 number, and what Twilio says
 // about a message we sent. Both are called by routes/sms.ts after the
 // X-Twilio-Signature check passed.
 
-export type InboundAction = "stop" | "start" | "help" | "unhandled" | "unknown_sender";
+export type InboundAction = "stop" | "start" | "help" | "expected" | "unhandled" | "unknown_sender";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const START_WORDS = new Set(["START", "UNSTOP", "YES"]);
@@ -117,6 +118,16 @@ export async function processInbound(input: {
     await reply(HELP_REPLY);
     await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "help" });
     return "help";
+  }
+
+  // (Watch W2) OK / K / EXPECTED / FINE from a member who has not stopped answers their last alert text.
+  if (isExpectedReply(body)) {
+    const member = rows.find((r) => r.optedOutAt === null);
+    if (member) {
+      await answerLastAlert({ householdId: member.householdId, userId: member.userId, toE164: fromE164, providerMessageId });
+      await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: member.userId, action: "expected" });
+      return "expected";
+    }
   }
 
   // Anything else from a verified number goes to the sms.inbound queue; the

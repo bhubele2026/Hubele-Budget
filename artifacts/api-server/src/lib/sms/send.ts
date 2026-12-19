@@ -59,6 +59,8 @@ export async function sendSms(input: SendSmsInput, now: Date = new Date()): Prom
       toE164: input.to,
       provider: provider.name,
       status: "queued",
+      // (Watch W2) The words are kept so the app can show them; a verification text's body is its code, so it is not.
+      body: input.kind === "verification" ? null : input.body,
       idempotencyKey: input.idempotencyKey,
     })
     .onConflictDoNothing()

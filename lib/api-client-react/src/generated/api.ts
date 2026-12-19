@@ -72,6 +72,7 @@ import type {
   CheckInvitationResult,
   CleanupNonProdPlaidItems200,
   CloseForecastMonthBody,
+  ConfirmWatchTextVerificationBody,
   CorrectDecisionInput,
   CorrectionPreview,
   CorrectionRefusal,
@@ -203,6 +204,8 @@ import type {
   SnapshotDebtPlanParams,
   SpendingFacts,
   Spine,
+  StartWatchTextVerificationBody,
+  StartWatchTextVerificationResult,
   SyncMinimumsResult,
   TestMappingRulesInput,
   TestMappingRulesResult,
@@ -217,7 +220,14 @@ import type {
   UpdatePlaidImportCutoffDateBody,
   UpdateRecurringItemResponse,
   UpdateTransactionResponse,
+  UpdateWatchTextMemberBody,
+  UpdateWatchTextsBody,
   VersionInfo,
+  WatchMorning,
+  WatchTestTextResult,
+  WatchTextMember,
+  WatchTextMemberList,
+  WatchTexts,
   WeeklySettlement,
   WeeklySettlementInput,
   WeeklySplit,
@@ -14661,3 +14671,661 @@ export const useUndoGoalMove = <
 > => {
   return useMutation(getUndoGoalMoveMutationOptions(options));
 };
+
+/**
+ * (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have been sent.
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export const getGetWatchTextsUrl = () => {
+  return `/api/watch/texts`;
+};
+
+export const getWatchTexts = async (
+  options?: RequestInit,
+): Promise<WatchTexts> => {
+  return customFetch<WatchTexts>(getGetWatchTextsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchTextsQueryKey = () => {
+  return [`/api/watch/texts`] as const;
+};
+
+export const getGetWatchTextsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchTexts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchTexts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchTextsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchTexts>>> = ({
+    signal,
+  }) => getWatchTexts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchTexts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchTextsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchTexts>>
+>;
+export type GetWatchTextsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+
+export function useGetWatchTexts<
+  TData = Awaited<ReturnType<typeof getWatchTexts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchTexts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchTextsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export const getUpdateWatchTextsUrl = () => {
+  return `/api/watch/texts`;
+};
+
+export const updateWatchTexts = async (
+  updateWatchTextsBody: UpdateWatchTextsBody,
+  options?: RequestInit,
+): Promise<WatchTexts> => {
+  return customFetch<WatchTexts>(getUpdateWatchTextsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateWatchTextsBody),
+  });
+};
+
+export const getUpdateWatchTextsMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchTexts>>,
+    TError,
+    { data: BodyType<UpdateWatchTextsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateWatchTexts>>,
+  TError,
+  { data: BodyType<UpdateWatchTextsBody> },
+  TContext
+> => {
+  const mutationKey = ["updateWatchTexts"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateWatchTexts>>,
+    { data: BodyType<UpdateWatchTextsBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateWatchTexts(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateWatchTextsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateWatchTexts>>
+>;
+export type UpdateWatchTextsMutationBody = BodyType<UpdateWatchTextsBody>;
+export type UpdateWatchTextsMutationError = ErrorType<void>;
+
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export const useUpdateWatchTexts = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchTexts>>,
+    TError,
+    { data: BodyType<UpdateWatchTextsBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateWatchTexts>>,
+  TError,
+  { data: BodyType<UpdateWatchTextsBody> },
+  TContext
+> => {
+  return useMutation(getUpdateWatchTextsMutationOptions(options));
+};
+
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export const getSendWatchTestTextUrl = () => {
+  return `/api/watch/texts/test`;
+};
+
+export const sendWatchTestText = async (
+  options?: RequestInit,
+): Promise<WatchTestTextResult> => {
+  return customFetch<WatchTestTextResult>(getSendWatchTestTextUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSendWatchTestTextMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendWatchTestText>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendWatchTestText>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["sendWatchTestText"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendWatchTestText>>,
+    void
+  > = () => {
+    return sendWatchTestText(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendWatchTestTextMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendWatchTestText>>
+>;
+
+export type SendWatchTestTextMutationError = ErrorType<void>;
+
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export const useSendWatchTestText = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendWatchTestText>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendWatchTestText>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSendWatchTestTextMutationOptions(options));
+};
+
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export const getStartWatchTextVerificationUrl = () => {
+  return `/api/watch/texts/verify/start`;
+};
+
+export const startWatchTextVerification = async (
+  startWatchTextVerificationBody: StartWatchTextVerificationBody,
+  options?: RequestInit,
+): Promise<StartWatchTextVerificationResult> => {
+  return customFetch<StartWatchTextVerificationResult>(
+    getStartWatchTextVerificationUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(startWatchTextVerificationBody),
+    },
+  );
+};
+
+export const getStartWatchTextVerificationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startWatchTextVerification>>,
+    TError,
+    { data: BodyType<StartWatchTextVerificationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startWatchTextVerification>>,
+  TError,
+  { data: BodyType<StartWatchTextVerificationBody> },
+  TContext
+> => {
+  const mutationKey = ["startWatchTextVerification"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startWatchTextVerification>>,
+    { data: BodyType<StartWatchTextVerificationBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return startWatchTextVerification(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartWatchTextVerificationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startWatchTextVerification>>
+>;
+export type StartWatchTextVerificationMutationBody =
+  BodyType<StartWatchTextVerificationBody>;
+export type StartWatchTextVerificationMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export const useStartWatchTextVerification = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startWatchTextVerification>>,
+    TError,
+    { data: BodyType<StartWatchTextVerificationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof startWatchTextVerification>>,
+  TError,
+  { data: BodyType<StartWatchTextVerificationBody> },
+  TContext
+> => {
+  return useMutation(getStartWatchTextVerificationMutationOptions(options));
+};
+
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export const getConfirmWatchTextVerificationUrl = () => {
+  return `/api/watch/texts/verify/confirm`;
+};
+
+export const confirmWatchTextVerification = async (
+  confirmWatchTextVerificationBody: ConfirmWatchTextVerificationBody,
+  options?: RequestInit,
+): Promise<WatchTexts> => {
+  return customFetch<WatchTexts>(getConfirmWatchTextVerificationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(confirmWatchTextVerificationBody),
+  });
+};
+
+export const getConfirmWatchTextVerificationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmWatchTextVerification>>,
+    TError,
+    { data: BodyType<ConfirmWatchTextVerificationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmWatchTextVerification>>,
+  TError,
+  { data: BodyType<ConfirmWatchTextVerificationBody> },
+  TContext
+> => {
+  const mutationKey = ["confirmWatchTextVerification"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmWatchTextVerification>>,
+    { data: BodyType<ConfirmWatchTextVerificationBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return confirmWatchTextVerification(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmWatchTextVerificationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmWatchTextVerification>>
+>;
+export type ConfirmWatchTextVerificationMutationBody =
+  BodyType<ConfirmWatchTextVerificationBody>;
+export type ConfirmWatchTextVerificationMutationError = ErrorType<void>;
+
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export const useConfirmWatchTextVerification = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmWatchTextVerification>>,
+    TError,
+    { data: BodyType<ConfirmWatchTextVerificationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmWatchTextVerification>>,
+  TError,
+  { data: BodyType<ConfirmWatchTextVerificationBody> },
+  TContext
+> => {
+  return useMutation(getConfirmWatchTextVerificationMutationOptions(options));
+};
+
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export const getListWatchTextMembersUrl = () => {
+  return `/api/watch/texts/members`;
+};
+
+export const listWatchTextMembers = async (
+  options?: RequestInit,
+): Promise<WatchTextMemberList> => {
+  return customFetch<WatchTextMemberList>(getListWatchTextMembersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListWatchTextMembersQueryKey = () => {
+  return [`/api/watch/texts/members`] as const;
+};
+
+export const getListWatchTextMembersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWatchTextMembers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchTextMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListWatchTextMembersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listWatchTextMembers>>
+  > = ({ signal }) => listWatchTextMembers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchTextMembers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListWatchTextMembersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWatchTextMembers>>
+>;
+export type ListWatchTextMembersQueryError = ErrorType<void>;
+
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+
+export function useListWatchTextMembers<
+  TData = Awaited<ReturnType<typeof listWatchTextMembers>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchTextMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListWatchTextMembersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export const getUpdateWatchTextMemberUrl = (userId: string) => {
+  return `/api/watch/texts/members/${userId}`;
+};
+
+export const updateWatchTextMember = async (
+  userId: string,
+  updateWatchTextMemberBody: UpdateWatchTextMemberBody,
+  options?: RequestInit,
+): Promise<WatchTextMember> => {
+  return customFetch<WatchTextMember>(getUpdateWatchTextMemberUrl(userId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateWatchTextMemberBody),
+  });
+};
+
+export const getUpdateWatchTextMemberMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchTextMember>>,
+    TError,
+    { userId: string; data: BodyType<UpdateWatchTextMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateWatchTextMember>>,
+  TError,
+  { userId: string; data: BodyType<UpdateWatchTextMemberBody> },
+  TContext
+> => {
+  const mutationKey = ["updateWatchTextMember"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateWatchTextMember>>,
+    { userId: string; data: BodyType<UpdateWatchTextMemberBody> }
+  > = (props) => {
+    const { userId, data } = props ?? {};
+
+    return updateWatchTextMember(userId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateWatchTextMemberMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateWatchTextMember>>
+>;
+export type UpdateWatchTextMemberMutationBody =
+  BodyType<UpdateWatchTextMemberBody>;
+export type UpdateWatchTextMemberMutationError = ErrorType<void>;
+
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export const useUpdateWatchTextMember = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchTextMember>>,
+    TError,
+    { userId: string; data: BodyType<UpdateWatchTextMemberBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateWatchTextMember>>,
+  TError,
+  { userId: string; data: BodyType<UpdateWatchTextMemberBody> },
+  TContext
+> => {
+  return useMutation(getUpdateWatchTextMemberMutationOptions(options));
+};
+
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export const getGetWatchMorningUrl = () => {
+  return `/api/watch/morning`;
+};
+
+export const getWatchMorning = async (
+  options?: RequestInit,
+): Promise<WatchMorning> => {
+  return customFetch<WatchMorning>(getGetWatchMorningUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchMorningQueryKey = () => {
+  return [`/api/watch/morning`] as const;
+};
+
+export const getGetWatchMorningQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchMorning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchMorning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchMorningQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchMorning>>> = ({
+    signal,
+  }) => getWatchMorning({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchMorning>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchMorningQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchMorning>>
+>;
+export type GetWatchMorningQueryError = ErrorType<unknown>;
+
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+
+export function useGetWatchMorning<
+  TData = Awaited<ReturnType<typeof getWatchMorning>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchMorning>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchMorningQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

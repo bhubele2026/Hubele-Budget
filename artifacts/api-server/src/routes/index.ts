@@ -33,6 +33,7 @@ import learnedRulesRouter from "./learnedRules";
 import goalsRouter from "./goals";
 import bankingRouter from "./banking";
 import reviewProposalsRouter from "./reviewProposals";
+import watchTextsRouter from "./watchTexts";
 import whatsNewRouter from "./whatsNew";
 import { ledgerWriteFence } from "../middlewares/ledgerWriteFence";
 
@@ -78,5 +79,7 @@ router.use(bankingRouter);
 router.use(reviewProposalsRouter);
 // (WN) What's new: "I've read this", per person. Moves no money.
 router.use(whatsNewRouter);
+// (Watch W2) The Watch's texts: my settings, my number, the owner's greetings, the morning read.
+router.use(watchTextsRouter);
 
 export default router;
