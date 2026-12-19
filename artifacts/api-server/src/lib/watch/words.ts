@@ -421,18 +421,16 @@ const JABS: Record<string, (f: Facts) => string> = {
   weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "That number is quite loud." : "That number is very calm."),
   monthly_line: (f) => (f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
   repeat_unplanned: () => "That card is quite busy.",
-  // (D12) The one fixed jab that is not a jab sentence: a short note, kept as the owner worded it.
-  new_subscription: () => "New member on the budget. Noted.",
+  new_subscription: () => "That button was very persuasive.",
   big_charge: () => "That receipt is quite dramatic.",
   card_creep: () => "The card is feeling restless.",
 };
 
-/** The fixed jabs that must pass the drafted-jab validator (every one except the one the owner worded himself). */
+/** The fixed jabs: every one must pass the drafted-jab validator. */
 export const FIXED_JAB_SAMPLES: readonly string[] = (() => {
   const facts = [{}, { over: 5 }, { noBudget: true }] as unknown as Facts[];
   const out = new Set<string>();
-  for (const [kind, fn] of Object.entries(JABS)) {
-    if (kind === "new_subscription") continue;
+  for (const fn of Object.values(JABS)) {
     for (const f of facts) out.add(fn(f));
   }
   return [...out];
