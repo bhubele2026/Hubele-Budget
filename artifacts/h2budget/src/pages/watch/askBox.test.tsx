@@ -104,6 +104,18 @@ describe("Ask box", () => {
     expect((screen.getByTestId("ask-input") as HTMLInputElement).value).toBe("question 1");
   });
 
+  it("shows the answer on screen once: its history row is left out of the list", () => {
+    h.history = [
+      { id: "a", question: "what is over?", answer: "Nothing is over this month.", mode: "fixed", capped: false },
+      { id: "b", question: "next bill", answer: "Next bill: Cedar Rent.", mode: "fixed", capped: false },
+    ];
+    h.state = { ...h.state, data: { answer: "Nothing is over this month.", mode: "fixed", capped: false, figuresUsed: [], toolsUsed: [] }, variables: { data: { question: "what is over?" } } } as typeof h.state;
+    renderBox();
+    const items = screen.getAllByTestId("ask-history-item");
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText("next bill")).toBeTruthy();
+  });
+
   it("reads history with an explicit stale time, and a question never fires the write-invalidation rule", () => {
     renderBox();
     const q = (h.historyOptions[0] as { query: { staleTime: number; gcTime: number } }).query;

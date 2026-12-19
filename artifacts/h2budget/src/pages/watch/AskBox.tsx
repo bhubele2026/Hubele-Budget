@@ -35,7 +35,10 @@ export default function AskBox() {
   };
   const answer = ask.data;
   const tooFast = (ask.error as { status?: number } | null)?.status === 429;
-  const earlier = (history.data?.items ?? []).slice(0, SHOWN_HISTORY);
+  // The answer on screen is the newest history row too: show it once, not twice.
+  const items = history.data?.items ?? [];
+  const showing = answer && items[0]?.question === ask.variables?.data.question && items[0]?.answer === answer.answer;
+  const earlier = (showing ? items.slice(1) : items).slice(0, SHOWN_HISTORY);
 
   return (
     <Card title="Ask H2" data-testid="ask-box">

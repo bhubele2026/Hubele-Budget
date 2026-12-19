@@ -511,6 +511,7 @@ export interface Debts {
   extraMonthlyPlan: Money;
   plannedRestOfMonth: Money;
   plannedRestOfMonthCount: number;
+  debtCount: number;
   nextMilestone: { label: string; month: string; percent?: number } | null;
 }
 
@@ -545,6 +546,7 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
     extraMonthlyPlan: b.m(Math.round(plan.extraMonthly * 100)),
     plannedRestOfMonth: b.m(rest.reduce((t, p) => t + Math.round(p.amount * 100), 0)),
     plannedRestOfMonthCount: b.n(rest.length),
+    debtCount: b.n(balances.length),
     nextMilestone: plan.milestones.next
       ? {
           // The label is code's own words ("25% paid", or a debt's name when it is paid off); a percent in it is a figure.

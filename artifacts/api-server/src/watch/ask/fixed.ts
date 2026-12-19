@@ -84,11 +84,11 @@ export function storeFrom(question: string): string | null {
 function detect(question: string): Intent | null {
   const n = norm(question);
   if (storeFrom(question)) return "store";
-  if (/\bdebt free\b|\bpaid off\b|\bpay off\b|\bpayoff\b|\bout of debt\b|\bwhen (are|will|do) we\b/.test(n)) return "debt_free";
+  if (/\bdebt free\b|\bpaid off\b|\bpay off\b|\bpayoff\b|\bout of debt\b/.test(n)) return "debt_free";
   if (/\bdebts?\b|\bowe\b|\bowed\b/.test(n)) return "debt_total";
   if (/subscriptions?|repeat charges?|recurring|every month|monthly charges?/.test(n)) return "subscriptions";
   if (/\bbills?\b|\bdue\b|\blate\b|\boverdue\b|\bupcoming\b/.test(n)) return "bills";
-  if (/\bcash\b|low point|\blowest\b|\bchecking\b|bank balance|account balance|\bcushion\b|run out of money/.test(n)) return "cash";
+  if (/\bcash\b|low point|\blowest\b|\bchecking\b|bank balance|account balance|\bcushion\b|run out of money|run low|running low|short on money|enough money/.test(n)) return "cash";
   if (/\bover\b|overspen|overbudget|\bblew\b|\bbusted\b/.test(n)) return "over";
   if (/\bleft\b|remain|\bthis week\b|how are we|how we|how am i|\bdoing\b|\bstatus\b|\bbudget\b/.test(n)) return "week";
   return null;
@@ -215,8 +215,8 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
     }
     case "debt_total": {
       const d = use(await debts(ctx));
-      const lines = [`${d.total.display} left across ${plural(d.debts.length, "debt", "debts")}.`];
-      if (d.payoffPct !== null) lines[0] = `${d.total.display} left across ${plural(d.debts.length, "debt", "debts")}, ${d.payoffPct}% paid off.`;
+      const lines = [`${d.total.display} left across ${plural(d.debtCount, "debt", "debts")}.`];
+      if (d.payoffPct !== null) lines[0] = `${d.total.display} left across ${plural(d.debtCount, "debt", "debts")}, ${d.payoffPct}% paid off.`;
       lines.push(...d.debts.slice(0, 3).map((x) => `${x.name}: ${x.balance.display}`));
       return done("debt_total", lines);
     }
