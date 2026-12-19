@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import React, { useDeferredValue, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useDeleteForecastResolution,
@@ -10,7 +10,7 @@ import {
   useListRecurringItems,
   useUpsertForecastResolution,
 } from "@workspace/api-client-react";
-import { undoForecastResolution } from "@workspace/api-client-react/features";
+import { getGetBankingReviewQueryKey, undoForecastResolution, useGetBankingReview } from "@workspace/api-client-react/features";
 import { toastWithActions } from "@/components/ui/action-toast";
 import { toast } from "@/hooks/use-toast";
 import { MoveOccurrenceDialog, type MoveTarget } from "@/components/move-occurrence-dialog";
@@ -26,10 +26,10 @@ import {
   type RecurringLite,
 } from "@/lib/forecastDebts";
 import { buildBucket, canRecordPartial, partialRemainder, type PlanLine, type Resolution } from "@/lib/forecastMatch";
-import { hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
+import { hookCadenceByItem, hookPayoffWords, hookPayoffsOf } from "@/lib/forecastHooks";
 import { buildPlannedRegister, checkingAccountIds, resolvedBankRows } from "@/lib/forecastRegister";
 import { withResolutionWrite } from "@/lib/forecastResolutionCache";
-import { householdToday } from "@/lib/householdDay";
+import { householdToday, monthBounds } from "@/lib/householdDay";
 import { AmountDifference, curveLabel, DayDelta, RemainderNote, type SuggestionAnswer } from "@/pages/forecast/probablyPaidText";
 import { dayWords } from "./words";
 import { useCardNames } from "@/hooks/use-card-names";
@@ -66,6 +66,12 @@ function usePlannedData(month: string) {
   const { data: recurringItems } = useListRecurringItems();
   const { data: avaSettings } = useGetAvalancheSettings();
   const { data: resolvedExtra } = useGetAvalancheExtra();
+  // (Fix 2, item 3) ONE definition of Late: the card's. The review for this month says which occurrences it counts late.
+  const todayIso = data?.today ?? householdToday();
+  const reviewTo = monthBounds(`${deferredMonth}-01`).end > todayIso ? todayIso : monthBounds(`${deferredMonth}-01`).end;
+  const reviewParams = { from: `${deferredMonth}-01`, to: reviewTo, rowsPerBucket: 1 };
+  const review = useGetBankingReview(reviewParams, { query: { queryKey: getGetBankingReviewQueryKey(reviewParams), staleTime: 60_000 } });
+  const lateKeys = useMemo(() => new Set((review.data?.plannedMonth?.lateItems ?? []).map((l) => `${l.itemId}|${l.occurrenceDate}`)), [review.data]);
 
   const model = useMemo(() => {
     if (!data) return null;
@@ -101,11 +107,15 @@ function usePlannedData(month: string) {
       resolved: resolvedBankRows(register, deferredMonth, checkingIds),
       skipped: skippedInMonth(resolutions, deferredMonth, (recurringItems ?? []) as Array<{ id: string; name: string; amount: string | number; kind: string }>),
       hookPayoffs,
+      month: deferredMonth,
+      today: data.today ?? householdToday(),
+      lateKeys,
+      hookCadence: hookCadenceByItem(hookSignal),
     });
     return { rows, register, closed: closedMonths.has(deferredMonth), hookSignal };
-  }, [data, cashProjection, debts, recurringItems, avaSettings?.manualExtra, resolvedExtra?.amount, deferredMonth, today]);
+  }, [data, cashProjection, debts, recurringItems, avaSettings?.manualExtra, resolvedExtra?.amount, deferredMonth, today, lateKeys]);
 
-  return { model, isPending: data === undefined && !forecastQuery.isError, isError: forecastQuery.isError, switching: deferredMonth !== month };
+  return { model, isPending: (data === undefined && !forecastQuery.isError) || (review.isPending && !review.isError), isError: forecastQuery.isError, switching: deferredMonth !== month };
 }
 
 export default function PlannedList() {
@@ -257,6 +267,7 @@ export default function PlannedList() {
   };
 
   const rows = (model?.rows ?? []).filter((r) => !gone.has(r.key));
+  const earlierCount = rows.filter((r) => r.group === 2).length;
 
   return (
     <div data-testid="planned-list" className={cn(card, switching && "opacity-70")}>
@@ -307,9 +318,16 @@ export default function PlannedList() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r, i) => (
+              <React.Fragment key={`${r.group}:${r.key}`}>
+              {r.group === 2 && rows[i - 1]?.group !== 2 ? (
+                <tr data-testid="planned-earlier-head" data-group-head>
+                  <th colSpan={5} scope="colgroup" className={cn(th, "bg-chip-bg/40 text-left")}>
+                    Earlier <span className="fig">· {earlierCount}</span>
+                  </th>
+                </tr>
+              ) : null}
               <Row
-                key={`${r.group}:${r.key}`}
                 r={r}
                 busy={upsert.isPending}
                 partialLocked={r.plan ? partialKeys.has(`${r.plan.itemId}|${r.plan.date}`) : false}
@@ -332,6 +350,7 @@ export default function PlannedList() {
                   undo(id, r.key);
                 }}
               />
+              </React.Fragment>
             ))}
           </tbody>
         </table>

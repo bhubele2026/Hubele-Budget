@@ -30,7 +30,16 @@ vi.mock("@/components/ui/action-toast", () => ({
   toastWithActions: (o: { title?: unknown; description?: unknown; actions: readonly Action[] }) => toastActions(o),
 }));
 const undoMock = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
-vi.mock("@workspace/api-client-react/features", () => ({ undoForecastResolution: undoMock }));
+const reviewState = vi.hoisted(() => ({ late: [] as Array<{ itemId: string; occurrenceDate: string }>, params: [] as unknown[] }));
+vi.mock("@workspace/api-client-react/features", () => ({
+  undoForecastResolution: undoMock,
+  getGetBankingReviewQueryKey: (p: unknown) => ["/api/banking/review", p],
+  // The card's own late items for the month (`plannedMonth.lateItems`): the list reads Late from them.
+  useGetBankingReview: (params: unknown) => {
+    reviewState.params.push(params);
+    return { data: { plannedMonth: { lateItems: reviewState.late } }, isPending: false, isError: false };
+  },
+}));
 
 const txn = (id: string, occurredOn: string, description: string, amount: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -182,6 +191,8 @@ beforeEach(() => {
   state.signal = signal(MATCHES);
   state.afterWriteSignal = null;
   state.forecastParams = [];
+  reviewState.late = [];
+  reviewState.params = [];
   writeId.value = "new-id";
   upsertMutate.mockClear();
   deleteMutate.mockClear();
@@ -390,3 +401,69 @@ describe("Planned items: what a person can do to a row", () => {
 vi.mock("@/hooks/use-card-names", () => ({
   useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
 }));
+
+describe("Planned items: Late is the card's count; a month shows its own rows (fix 2, item 3)", () => {
+  const withEarlier = () => {
+    state.bundle = {
+      ...BUNDLE,
+      events: [
+        ...BUNDLE.events,
+        { itemId: "april", date: "2026-04-20", label: "Cedar insurance", kind: "expense", amount: -210 },
+        { itemId: "july", date: "2026-07-10", label: "Harbor dues", kind: "expense", amount: -40 },
+      ],
+    };
+  };
+  const chipCount = (word: string) => Array.from(document.querySelectorAll("[data-testid^='planned-state-']")).filter((e) => e.textContent === word).length;
+
+  it("marks Late only the rows the card counts, and asks the review for the same month", () => {
+    reviewState.late = [{ itemId: "insurance", occurrenceDate: "2026-05-10" }, { itemId: "rent2", occurrenceDate: "2026-05-13" }];
+    renderList();
+    expect(chipCount("Late")).toBe(2);
+    expect(row("plan-row-insurance-2026-05-10").getAttribute("data-state")).toBe("late");
+    expect(row("plan-row-rent2-2026-05-13").getAttribute("data-state")).toBe("late");
+    expect(row("plan-row-netflix-2026-05-15").getAttribute("data-state")).toBe("planned");
+    expect(reviewState.params[reviewState.params.length - 1]).toMatchObject({ from: "2026-05-01", to: "2026-05-14" });
+  });
+
+  it("with nothing late on the card, no row says Late", () => {
+    renderList();
+    expect(chipCount("Late")).toBe(0);
+  });
+
+  it("an open row from an earlier month sits under one Earlier group, last, with its count and every action", () => {
+    withEarlier();
+    renderList();
+    const head = screen.getByTestId("planned-earlier-head");
+    expect(head.textContent).toContain("Earlier");
+    expect(head.textContent).toContain("1");
+    const r = row("plan-row-april-2026-04-20");
+    expect(r.getAttribute("data-state")).toBe("earlier");
+    expect(within(r).getByTestId("planned-state-april-2026-04-20").textContent).toBe("Earlier");
+    for (const a of ["move-plan", "mark-missed", "skip-plan"]) expect(has(`${a}-april-2026-04-20`)).toBe(true);
+    // The group closes the list: the header and its rows come after every May row.
+    const ids = Array.from(document.querySelectorAll("[data-testid='planned-table'] tbody tr")).map((tr) => tr.getAttribute("data-testid"));
+    expect(ids[ids.length - 2]).toBe("planned-earlier-head");
+    expect(ids[ids.length - 1]).toBe("plan-row-april-2026-04-20");
+    expect(chipCount("Late")).toBe(0);
+  });
+
+  it("an Earlier row can be skipped, with the occurrence's own key", async () => {
+    withEarlier();
+    renderList();
+    fireEvent.click(row("skip-plan-april-2026-04-20"));
+    await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
+    expect(upsertMutate).toHaveBeenLastCalledWith({ data: { status: "skipped", recurringItemId: "april", occurrenceDate: "2026-04-20" } });
+    await waitFor(() => expect(has("plan-row-april-2026-04-20")).toBe(false));
+  });
+
+  it("a later month's open row does not show under this month", () => {
+    withEarlier();
+    renderList();
+    expect(has("plan-row-july-2026-07-10")).toBe(false);
+  });
+
+  it("no Earlier header when nothing is older", () => {
+    renderList();
+    expect(has("planned-earlier-head")).toBe(false);
+  });
+});
