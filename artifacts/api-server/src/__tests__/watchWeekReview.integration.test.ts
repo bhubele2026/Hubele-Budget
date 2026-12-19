@@ -134,16 +134,14 @@ describe("the figures", () => {
     const O = `${OWNER}-newloan`;
     const T = await seedReviewHousehold(O);
     try {
-      const { db: d, debtsTable, debtProgressSnapshotsTable } = await import("@workspace/db");
-      const { addDaysISO } = await import("../lib/householdClock");
-      const rows = await d.select({ id: debtsTable.id }).from(debtsTable).where(eq(debtsTable.householdId, T.householdId));
-      const before = addDaysISO(T.weekStart, -1);
-      // Two of the three debts existed on the Saturday before; all three exist on the week's last day.
-      const snap = (debtId: string, asOf: string, bal: number) => ({ householdId: T.householdId, debtId, asOf, balanceEffective: bal.toFixed(2), delta: "0.00", paymentsConfirmed: "0.00", interest: "0.00", fees: "0.00", newCharges: "0.00", credits: "0.00", unexplained: "0.00" });
-      await d.insert(debtProgressSnapshotsTable).values([
-        snap(rows[0]!.id, before, 3200), snap(rows[1]!.id, before, 8400),
-        snap(rows[0]!.id, T.weekEnd, 3100), snap(rows[1]!.id, T.weekEnd, 8300), snap(rows[2]!.id, T.weekEnd, 14000),
-      ]);
+      const { db: d, householdMetricsDailyTable } = await import("@workspace/db");
+      // Two of the three debts were summed on the Saturday before; all three are summed on the week's last day.
+      const [last] = await d.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, T.householdId), eq(householdMetricsDailyTable.asOf, T.weekEnd)));
+      const m = last!.metrics as { watch: { debtIds: string[]; debtOwing: string[] } };
+      const before = (await d.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, T.householdId), eq(householdMetricsDailyTable.asOf, (await import("../lib/householdClock")).addDaysISO(T.weekStart, -1)))))[0]!;
+      const bm = before.metrics as { watch: { debtIds: string[]; debtOwing: string[] } };
+      const two = m.watch.debtIds.slice(0, 2);
+      await d.update(householdMetricsDailyTable).set({ metrics: { ...bm, watch: { debtIds: two, debtOwing: two } } }).where(eq(householdMetricsDailyTable.id, before.id));
       const f = await loadWeekReviewFacts(T.householdId, O, T.weekStart, T.today);
       expect(f.debt.changeCents).toBeNull();
       expect(f.debt.setChanged).toBe(true);

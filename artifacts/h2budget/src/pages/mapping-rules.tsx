@@ -2164,13 +2164,13 @@ export default function MappingRulesPage() {
                           <button
                             type="button"
                             onClick={() => toggleCategoryCollapsed(group.key)}
-                            className="press grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-4 py-1.5 text-left text-body"
+                            className="press grid w-full grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)_auto] items-center gap-4 py-1.5 text-left text-body"
                             aria-expanded={!isCollapsed}
                             aria-label={`${isCollapsed ? "Open" : "Close"} ${group.name}`}
                             data-testid={`rule-category-card-toggle-${group.key}`}
                           >
                             <span
-                              className={`truncate text-foreground ${isCollapsed ? "" : "font-medium"}`}
+                              className={`break-words text-foreground ${isCollapsed ? "" : "font-medium"}`}
                               data-testid={`rule-category-card-name-${group.key}`}
                             >
                               {group.name}

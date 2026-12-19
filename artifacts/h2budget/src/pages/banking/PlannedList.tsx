@@ -1,3 +1,7 @@
+import { fullEventLabel, shortEventLabel } from "@/lib/forecastEventKinds";
+import { MoreHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import React, { useDeferredValue, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -457,6 +461,12 @@ function Row({
   const note = r.hook ? hookPayoffWords(r.hook, { face: Math.abs(amount ?? r.plan?.amount ?? 0) }) : null;
   const rowId = r.plan ? `plan-row-${testKey}` : `planned-row-${r.state}-${r.key}`;
   const btn = `${btnLink} whitespace-nowrap`;
+  // A weekly avalanche payment to more than two debts reads "Avalanche → 5 debts"; the whole list is its hover text.
+  const planEvent = { label: inLabel(r.label), itemId: p?.itemId };
+  const planShort = shortEventLabel(planEvent);
+  const planFull = fullEventLabel(planEvent);
+  // The menu is not modal: a modal menu locks the page's pointer events and, when a dialog opens from one of its items at
+  // once, leaves them locked after the dialog closes.
   const undoId = r.undoId;
   const undoTestId = r.state === "missed" || r.state === "carried" || r.state === "still_owed" ? `missed-undo-${r.key}` : r.state === "moved" ? `rescheduled-undo-${r.key}` : r.state === "skipped" ? `skipped-undo-${r.key}` : `undo-resolution-${r.key}`;
   return (
@@ -466,7 +476,9 @@ function Row({
         {r.movedTo ? ` → ${dayWords(r.movedTo)}` : ""}
       </td>
       <td className={cn(td, "min-w-0")}>
-        <div className="text-foreground">{inLabel(r.label)}</div>
+        <div className="text-foreground" title={planFull ?? undefined}>
+          {planShort}
+        </div>
         {note ? (
           <div className="text-micro text-secondary-ink" data-testid={`plan-hook-${testKey}`}>
             {note}
@@ -527,25 +539,36 @@ function Row({
               ) : null}
             </>
           ) : null}
-          {p && canMove ? (
-            <button type="button" className={btn} onClick={() => onMove(p)} data-testid={`move-plan-${testKey}`} title="Move this occurrence to another day (next 30 days)">
-              Move
-            </button>
-          ) : null}
-          {p && canMatch ? (
-            <button type="button" className={btn} onClick={() => onMatch(p)} data-testid={`match-plan-${testKey}`} title="Say which bank row paid this">
-              Match
-            </button>
-          ) : null}
-          {p && canMissed ? (
-            <button type="button" className={btn} onClick={() => onMissed(p)} data-testid={`mark-missed-${testKey}`}>
-              Mark missed
-            </button>
-          ) : null}
-          {p && canSkip ? (
-            <button type="button" className={btn} onClick={() => onSkipPlan(p)} data-testid={`skip-plan-${testKey}`} title="Clear this occurrence: it won't return or affect the forecast">
-              Skip
-            </button>
+          {p && (canMove || canMatch || canMissed || canSkip) ? (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`More actions for ${inLabel(r.label)}`} title="More" data-testid={`plan-menu-${testKey}`}>
+                  <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" data-testid={`plan-menu-items-${testKey}`}>
+                {canMove ? (
+                  <DropdownMenuItem onSelect={() => onMove(p)} data-testid={`move-plan-${testKey}`} title="Move this occurrence to another day (next 30 days)">
+                    Move
+                  </DropdownMenuItem>
+                ) : null}
+                {canMatch ? (
+                  <DropdownMenuItem onSelect={() => onMatch(p)} data-testid={`match-plan-${testKey}`} title="Say which bank row paid this">
+                    Match
+                  </DropdownMenuItem>
+                ) : null}
+                {canMissed ? (
+                  <DropdownMenuItem onSelect={() => onMissed(p)} data-testid={`mark-missed-${testKey}`}>
+                    Mark missed
+                  </DropdownMenuItem>
+                ) : null}
+                {canSkip ? (
+                  <DropdownMenuItem onSelect={() => onSkipPlan(p)} data-testid={`skip-plan-${testKey}`} title="Clear this occurrence: it won't return or affect the forecast">
+                    Skip
+                  </DropdownMenuItem>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           {r.entry && r.state !== "moved" && r.entry.recurringItemId && r.entry.occurrenceDate ? (
             <>

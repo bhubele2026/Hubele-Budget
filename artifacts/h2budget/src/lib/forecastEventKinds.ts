@@ -308,17 +308,35 @@ export function stepDate(
   return series[next].rawDate;
 }
 
+/** More debts than this in one payment and a list row says how many instead of naming them (fix pass 3, item 10). */
+export const MAX_NAMED_DEBTS = 2;
+
+/** The debts a weekly avalanche payment's label names ("Avalanche payment → A + B + C"), in its own order; [] for any other label. */
+export function avalancheDebtNames(e: { label: string; itemId?: string }): string[] {
+  if (e.itemId !== AVALANCHE_EXTRA_ID) return [];
+  const m = /→\s*(.+)$/.exec(e.label);
+  return m ? m[1]!.split(/\s+\+\s+/).map((n) => n.trim()).filter(Boolean) : [];
+}
+
 /**
  * (Readable forecast) A short name for a list: the weekly avalanche payment
- * ("Avalanche payment → Maple Card") reads "Avalanche → Maple Card"; every
- * other label as the cash signal gave it.
+ * ("Avalanche payment → Maple Card") reads "Avalanche → Maple Card"; with more than two debts it reads
+ * "Avalanche → 5 debts" (the full list is `fullEventLabel`, shown on hover and on Debt). Every other label as the cash
+ * signal gave it.
  */
 export function shortEventLabel(e: { label: string; itemId?: string }): string {
   if (e.itemId === AVALANCHE_EXTRA_ID) {
-    const m = /→\s*(.+)$/.exec(e.label);
-    return m ? `Avalanche → ${m[1].trim()}` : "Avalanche";
+    const names = avalancheDebtNames(e);
+    if (names.length > MAX_NAMED_DEBTS) return `Avalanche → ${names.length} debts`;
+    return names.length > 0 ? `Avalanche → ${names.join(" + ")}` : "Avalanche";
   }
   return e.label;
+}
+
+/** The whole name a short label stands for ("Avalanche → A + B + C + D + E"): the hover text of a row that says "5 debts". Null when the short label already says it all. */
+export function fullEventLabel(e: { label: string; itemId?: string }): string | null {
+  const names = avalancheDebtNames(e);
+  return names.length > MAX_NAMED_DEBTS ? `Avalanche → ${names.join(" + ")}` : null;
 }
 
 export type DayInOut = {

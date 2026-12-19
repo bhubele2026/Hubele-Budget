@@ -30,7 +30,8 @@ function build() {
     accountName: `${p.acct.institution} ${p.acct.name}`.trim(),
     mask: p.acct.mask,
     date: p.t.occurredOn,
-    name: p.t.displayName || p.t.description,
+    // The unclear row carries a long payee, as a bank writes a card payment (invented digits).
+    name: p.t === unclear ? "Payment To Orchard Card Ending In 8842" : p.t.displayName || p.t.description,
     amount: p.t.amount,
     pending: !!p.t.pending,
     categoryName: p.t.categoryId ? (fx.categories.find((c) => c.id === p.t.categoryId)?.name ?? null) : null,

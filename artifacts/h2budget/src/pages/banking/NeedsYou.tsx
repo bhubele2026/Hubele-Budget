@@ -65,7 +65,12 @@ import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 export const NEEDS_YOU_HINT = "Keys: j / k move, a or Enter OK, c change, s skip.";
 
 /** (2026-11-12) The list's columns on a desktop — the head row and every row share this one track list. */
-const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(0,1fr)_var(--ny-pick,15rem)_6.5rem_3.5rem] md:gap-x-4";
+/** The least a row's name gets (px) before the picker takes its width. */
+const NY_NAME_MIN = 220;
+/** ...and the most it grows to for a long one (px). */
+const NY_NAME_MAX = 380;
+// Two rows (name and amount, then picker and OK) until the list itself is wide enough (a container query, not the window) to give the picker the width of its longest label beside the name: no picker text is clipped.
+const NY_GRID = "grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @4xl:grid-cols-[3.5rem_minmax(0,1fr)_var(--ny-pick,15rem)_6.5rem_3.5rem] @4xl:gap-x-4";
 
 const accountOf = (i: NeedsYouItem) => nameWithMask(i.accountName, i.mask);
 /** The suggestion in words (its label is written to follow "Looks like "), else why it waits — for the drawer and the
@@ -292,10 +297,15 @@ export function NeedsYou({
     // padding (left 1.5rem with the sure dot, right 2rem for the arrow) plus a little air.
     const want = Math.ceil(widest) + 24 + 32 + 8;
     const fit = () => {
-      // The names keep at least 19rem: the row's width less the other columns (day 3.5, amount 6.5, OK 3.5 rem, four 1rem gaps, 1.5rem padding each side).
+      // The name comes before the picker: its column keeps the widest name on the list (never less than NY_NAME_MIN, never more than NY_NAME_MAX)
+      // and the widest account tag beside it; the picker takes what is left of the row (the row's width less the other columns: day 3.5, amount 6.5, OK 3.5 rem, four 1rem gaps, 1.5rem padding each side).
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const room = ul.clientWidth - 3 * rem - (3.5 + 6.5 + 3.5 + 4) * rem - 19 * rem;
-      const next = Math.round(Math.max(12 * rem, Math.min(want, room)));
+      let nameNeed = NY_NAME_MIN;
+      let tagNeed = 0;
+      ul.querySelectorAll<HTMLElement>('[data-testid^="ny-open-"]').forEach((b) => (nameNeed = Math.max(nameNeed, Math.min(NY_NAME_MAX, b.scrollWidth))));
+      ul.querySelectorAll<HTMLElement>('[data-testid^="ny-account-"]').forEach((t) => (tagNeed = Math.max(tagNeed, t.scrollWidth)));
+      const room = ul.clientWidth - 3 * rem - (3.5 + 6.5 + 3.5 + 4) * rem - nameNeed - tagNeed - 0.5 * rem;
+      const next = Math.round(Math.max(10 * rem, Math.min(want, room)));
       setPickCol((c) => (c === next ? c : next));
     };
     fit();
@@ -678,7 +688,7 @@ export function NeedsYou({
             </div>
           ) : (
             <>
-              <ul ref={listRef} className="list-none p-0" data-testid="ny-items" style={pickCol ? ({ "--ny-pick": `${pickCol}px` } as CSSProperties) : undefined}>
+              <ul ref={listRef} className="@container list-none p-0" data-testid="ny-items" style={pickCol ? ({ "--ny-pick": `${pickCol}px` } as CSSProperties) : undefined}>
                 {items.map((item, i) => {
                   const here = i === cursor;
                   const amount = Number(item.amount);
@@ -694,10 +704,10 @@ export function NeedsYou({
                     >
                       <div className={NY_GRID}>
                         <span className="fig pt-px text-label text-secondary-ink">{dayWords(item.date)}</span>
-                        <div className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
                           <button
                             type="button"
-                            className="min-w-0 truncate text-left text-body font-medium text-foreground hover:underline"
+                            className="min-w-0 break-words text-left text-body font-medium text-foreground hover:underline"
                             title={cardNames.inLabel(item.name)}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -708,18 +718,18 @@ export function NeedsYou({
                           >
                             {cardNames.inLabel(item.name)}
                           </button>
-                          <span className="shrink-0 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
+                          <span className="max-w-[11rem] shrink-0 truncate text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
                             {maskOf(item.mask) || item.accountName}{item.pending ? " · pending" : ""}
                           </span>
                         </div>
-                        <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>
+                        <div className="col-start-2 row-start-2 @4xl:col-span-1 @4xl:col-start-auto @4xl:row-start-auto">{picker(item)}</div>
                         <span
-                          className={cn("fig col-start-3 row-start-1 text-right text-body font-medium md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
+                          className={cn("fig col-start-3 row-start-1 text-right text-body font-medium @4xl:col-start-auto @4xl:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
                           data-testid={`ny-amount-${item.id}`}
                         >
                           {cents(amount, { signed: true })}
                         </span>
-                        <div className="col-start-3 row-start-2 justify-self-end md:col-start-auto md:row-start-auto">{okButton(item, "row")}</div>
+                        <div className="col-start-3 row-start-2 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">{okButton(item, "row")}</div>
                       </div>
                     </li>
                   );

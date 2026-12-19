@@ -154,6 +154,16 @@ describe("the Watch page", () => {
     expect(screen.getByTestId("watch-open-none").textContent).toBe("Nothing open.");
   });
 
+  it("⭐ the ONE over-lines finding opens Budget (Budget already shows every over line)", () => {
+    (h.watch as { open: unknown[] }).open = [finding("o1", { kind: "monthly_line", severity: "watch", summary: "9 lines over, $3,410", facts: { kind: "over_lines", count: 9, total: 3410 } }), finding("f2")];
+    render(<WatchPage />);
+    const link = screen.getByTestId("watch-open-budget-o1");
+    expect(link.getAttribute("href")).toBe("/budget");
+    expect(link.textContent).toBe("9 lines over, $3,410");
+    // an ordinary finding is not a link
+    expect(screen.queryByTestId("watch-open-budget-f2")).toBeNull();
+  });
+
   it("Open: one row per finding with its mark, summary, first seen, and Expected / Dismiss calling the mutation", () => {
     render(<WatchPage />);
     const row = screen.getByTestId("watch-open-f1");

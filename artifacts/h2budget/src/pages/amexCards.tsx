@@ -533,7 +533,7 @@ export default function CardsPage() {
                               direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
                               amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-full sm:w-36 md:w-52 ${noCategory ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-72 ${noCategory ? "!ring-bad" : ""}`}
                             />
                           </td>
                           <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>

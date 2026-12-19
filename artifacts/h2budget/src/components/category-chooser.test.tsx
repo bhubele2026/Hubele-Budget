@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CategoryChooser } from "@/components/category-chooser";
 import { AVALANCHE_GROUP_NAME, type PickerCategory } from "@/lib/categoryGroups";
+import { setSavedCardNames } from "@/lib/savedCardNames";
 
 // The open list reads kind / group / weekly split / debts from the app's shared queries; here they are fixed.
 const META: PickerCategory[] = [
@@ -20,13 +21,16 @@ const META: PickerCategory[] = [
 vi.mock("@/hooks/use-category-picker-data", () => ({
   useCategoryPickerData: () => ({
     meta: new Map(META.map((c) => [c.id, c])),
-    ctx: { weeklyIds: ["w2", "w1"], debts: [{ name: "Harbor Card", type: "credit_card" }, { name: "Cedar Loan", type: "loan" }] },
+    ctx: { weeklyIds: ["w2", "w1"], lines: [{ categoryId: "b1", categoryName: "Utilities", plannedAmount: "100", actualAmount: "0", kind: "expense", planSource: "bills" }], weeklyItemId: null, debts: [{ name: "Harbor Card", type: "credit_card" }, { name: "Cedar Loan", type: "loan" }] },
     candidates: [{ amount: "182.00", categoryId: "d2" }],
   }),
 }));
 const LIST = META.map(({ id, name }) => ({ id, name }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setSavedCardNames(new Map());
+});
 const trigger = () => screen.getByRole("combobox", { name: "Category" });
 const search = () => screen.getByRole("combobox", { name: "Search categories" });
 const open = () => {
@@ -54,9 +58,9 @@ describe("CategoryChooser: the open list", () => {
   it("groups in order with small headings, each A to Z; the chosen entry is marked", async () => {
     render(<CategoryChooser value="e1" categories={LIST} onChange={() => {}} />);
     await open();
-    expect(headings()).toEqual(["Weekly spending", "Everyday spending", "Bills", "Cards and loans", "Savings", "Income", "Not spending"]);
+    expect(headings()).toEqual(["Weekly spending", "Everyday spending", "Bills", "Cards and loans", "Income", "Not spending"]);
     expect(optionNames()).toEqual([
-      "Fuel", "Groceries", "Pets", "Utilities", "Avalanche payment", "Harbor Card", "Cedar Loan", "Emergency Fund", "Pat's paycheck", "Transfer", "Uncategorized",
+      "Fuel", "Groceries", "Emergency Fund", "Pets", "Utilities", "Avalanche payment", "Harbor Card", "Cedar Loan", "Pat's paycheck", "Transfer", "Uncategorized",
     ]);
     const picked = within(screen.getByRole("listbox")).getAllByRole("option").filter((o) => o.getAttribute("aria-selected") === "true");
     expect(picked.map((o) => o.textContent)).toEqual(["Pets"]);
@@ -86,7 +90,7 @@ describe("CategoryChooser: the open list", () => {
     fireEvent.keyDown(search(), { key: "ArrowDown" });
     fireEvent.keyDown(search(), { key: "ArrowDown" });
     fireEvent.keyDown(search(), { key: "Enter" });
-    expect(f).toHaveBeenLastCalledWith("e1"); // Fuel, Groceries, Pets
+    expect(f).toHaveBeenLastCalledWith("s1"); // Fuel, Groceries, Emergency Fund
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     fireEvent.keyDown(trigger(), { key: "ArrowUp" });
     await screen.findByRole("listbox");
@@ -211,5 +215,20 @@ describe("CategoryChooser: pinned rows", () => {
     await open();
     fireEvent.click(screen.getByRole("option", { name: "No category" }));
     expect(f).toHaveBeenLastCalledWith("");
+  });
+});
+
+describe("CategoryChooser: a card's category reads as the card does everywhere else", () => {
+  it("the closed control, the list and the search all use the card title, never the saved debt name", async () => {
+    setSavedCardNames(new Map([["harbor card", "Platinum ••4410"]]));
+    render(<CategoryChooser value="d1" categories={LIST} onChange={() => {}} />);
+    expect(trigger().textContent).toBe("Platinum ••4410");
+    await open();
+    expect(optionNames()).toContain("Platinum ••4410");
+    expect(optionNames()).not.toContain("Harbor Card");
+    // it sits under Cards and loans, with the loan, as before
+    expect(headings()).toContain("Cards and loans");
+    fireEvent.change(search(), { target: { value: "4410" } });
+    expect(optionNames()).toEqual(["Platinum ••4410"]);
   });
 });

@@ -181,8 +181,24 @@ function renderList() {
     </QueryClientProvider>,
   );
 }
-const row = (id: string) => screen.getByTestId(id);
-const has = (id: string) => screen.queryByTestId(id) !== null;
+// The four plan actions live in each row's "···" menu: open it, then find the item.
+const MENU_ACTION = /^(move-plan|match-plan|mark-missed|skip-plan)-(.+)$/;
+const openMenu = (id: string) => {
+  const m = MENU_ACTION.exec(id);
+  if (!m) return;
+  const trigger = screen.queryByTestId(`plan-menu-${m[2]}`);
+  if (trigger && trigger.getAttribute("aria-expanded") !== "true") fireEvent.keyDown(trigger, { key: "Enter" });
+};
+const row = (id: string) => {
+  openMenu(id);
+  return screen.getByTestId(id);
+};
+const has = (id: string) => {
+  openMenu(id);
+  const found = screen.queryByTestId(id) !== null;
+  if (MENU_ACTION.test(id)) fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  return found;
+};
 const states = () => Array.from(document.querySelectorAll("[data-testid='planned-table'] tbody tr")).map((tr) => [tr.getAttribute("data-testid"), tr.getAttribute("data-state")]);
 
 beforeEach(() => {
@@ -277,6 +293,16 @@ describe("Planned items: date, item, amount, state", () => {
     expect(screen.getByTestId("planned-empty").textContent).toBe("Nothing planned.");
   });
 
+  it("holds Move, Match, Mark missed and Skip in one real menu button per row, none of them inline", () => {
+    renderList();
+    const trigger = screen.getByTestId("plan-menu-netflix-2026-05-15");
+    expect(trigger.tagName).toBe("BUTTON");
+    expect(trigger.getAttribute("aria-label")).toMatch(/^More actions for /);
+    for (const a of ["move-plan", "match-plan", "mark-missed", "skip-plan"]) expect(screen.queryByTestId(`${a}-netflix-2026-05-15`)).toBeNull();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    for (const a of ["move-plan", "match-plan", "mark-missed", "skip-plan"]) expect(screen.getByTestId(`${a}-netflix-2026-05-15`).getAttribute("role")).toBe("menuitem");
+  });
+
   it("asks the server for an older month's rows only when that month is before last month", () => {
     renderList();
     const lastParams = () => state.forecastParams[state.forecastParams.length - 1] as { days: number; fromMonth?: string };
@@ -359,6 +385,24 @@ describe("Planned items: what a person can do to a row", () => {
     await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
     expect(upsertMutate).toHaveBeenCalledWith({ data: { status: "rescheduled", recurringItemId: "netflix", occurrenceDate: "2026-05-15", rescheduledTo: "2026-05-19" } });
     await waitFor(() => expect(screen.queryByTestId("input-move-date")).toBeNull());
+  });
+
+  it("⭐ after Move or Match is chosen from the menu and its dialog closed, the page is clickable again (no locked pointer events)", async () => {
+    renderList();
+    const locked = () => document.body.style.pointerEvents === "none";
+    fireEvent.click(row("move-plan-netflix-2026-05-15"));
+    await screen.findByTestId("input-move-date");
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    await waitFor(() => expect(screen.queryByTestId("input-move-date")).toBeNull());
+    await waitFor(() => expect(locked()).toBe(false));
+    fireEvent.click(row("match-plan-netflix-2026-05-15"));
+    await screen.findByTestId("planned-match-picker");
+    fireEvent.keyDown(screen.getByTestId("planned-match-picker"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("planned-match-picker")).toBeNull());
+    await waitFor(() => expect(locked()).toBe(false));
+    // and a row button outside any menu still takes a click
+    fireEvent.click(row("mark-missed-netflix-2026-05-15"));
+    await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
   });
 
   it("Set new date on a Missed row opens the same dialog empty, and moves that occurrence", async () => {

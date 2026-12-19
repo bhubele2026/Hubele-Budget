@@ -216,6 +216,13 @@ const MAKERS: Record<string, Maker> = {
     return `Everyday spending: ${dollars(spent!)} of ${dollars(cap!)} this week. ${dollars(Math.max(0, cap! - spent!))} left.`;
   },
   monthly_line: (f) => {
+    // (Fix pass 3) The ONE over-lines finding: the count and the dollars Budget shows.
+    if (f.kind === "over_lines") {
+      const count = num(f.count);
+      const total = num(f.total);
+      if (!needAll(count, total)) return null;
+      return `${count} ${count === 1 ? "line" : "lines"} over, ${dollars(total!)}.`;
+    }
     const spent = num(f.spent);
     const line = nm(f.line);
     if (!needAll(spent, line)) return null;
@@ -273,11 +280,16 @@ const MAKERS: Record<string, Maker> = {
   },
   card_creep: (f, c) => {
     const rose = num(f.rose);
-    const today = num(f.today);
-    if (!needAll(rose, today)) return null;
+    if (!needAll(rose)) return null;
     const name = nameOf(c.names?.debts, f.debtId) ?? "A card";
-    return `${name} balance rose ${dollars(rose!)} in 7 days, to ${dollars(today!)}.`;
+    return `${name} balance rose ${dollars(rose!)} in ${spanDays(f.days)}.`;
   },
+};
+
+/** "8 days" from the two readings' real gap (6 to 8); a finding stored before the gap was kept says "7 days". */
+const spanDays = (v: unknown): string => {
+  const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 7;
+  return `${n} days`;
 };
 
 // ── plain: the same figures in neutral words (every kind, serious ones too) ───────────────────────
@@ -348,6 +360,12 @@ const PLAIN: Record<string, Maker> = {
     return `Everyday spending is ${dollars(spent!)} of ${dollars(cap!)} this week, with ${dollars(Math.max(0, cap! - spent!))} left.`;
   },
   monthly_line: (f) => {
+    if (f.kind === "over_lines") {
+      const count = num(f.count);
+      const total = num(f.total);
+      if (!needAll(count, total)) return null;
+      return `Budget has ${count} ${count === 1 ? "line" : "lines"} over, ${dollars(total!)} in all.`;
+    }
     const spent = num(f.spent);
     const line = nm(f.line);
     if (!needAll(spent, line)) return null;
@@ -404,10 +422,9 @@ const PLAIN: Record<string, Maker> = {
   },
   card_creep: (f, c) => {
     const rose = num(f.rose);
-    const today = num(f.today);
-    if (!needAll(rose, today)) return null;
+    if (!needAll(rose)) return null;
     const name = nameOf(c.names?.debts, f.debtId) ?? "A card";
-    return `${name}'s balance rose ${dollars(rose!)} in 7 days, to ${dollars(today!)}.`;
+    return `${name}'s balance rose ${dollars(rose!)} in ${spanDays(f.days)}.`;
   },
 };
 
@@ -419,7 +436,7 @@ const JABS: Record<string, (f: Facts) => string> = {
   goal_behind: () => "The wallet is very quiet about this.",
   weekly_line: (f) => ((num(f.over) ?? 0) > 0 ? "That line is quite loud." : "That line is very calm."),
   weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "That number is quite loud." : "That number is very calm."),
-  monthly_line: (f) => (f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
+  monthly_line: (f) => (f.kind === "over_lines" ? "That list is quite long." : f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
   repeat_unplanned: () => "That card is quite busy.",
   new_subscription: () => "That button was very persuasive.",
   big_charge: () => "That receipt is quite dramatic.",
@@ -553,12 +570,16 @@ const TODO: Record<string, readonly [blunt: string, plain: string]> = {
 
 /** The ONE thing to do, from the most important finding. Fixed wording; the same facts in every tone (none are quoted). */
 export function todoLine(
-  findings: readonly Pick<LineFinding, "kind">[],
+  findings: ReadonlyArray<Pick<LineFinding, "kind"> & { payload?: unknown }>,
   tone: Tone = "blunt",
   opts: { turnDay?: string; lines?: number } = {},
 ): string | null {
   const top = findings[0];
   if (!top) return null;
+  // (Fix pass 3) The one over-lines finding is about many lines, over for the month: it opens Budget, there is no one line to hold.
+  if (top.kind === "monthly_line" && factsOf(top.payload).kind === "over_lines") {
+    return tone === "plain" ? "Next step: open Budget and look at the lines that are over." : "Do first: open Budget and look at the lines that are over.";
+  }
   // Weekly lines: said ONCE, with the day the week turns (the line texts themselves carry no instruction).
   if (top.kind === "weekly_line" && opts.turnDay) {
     const many = (opts.lines ?? 1) > 1;
@@ -574,6 +595,8 @@ export function todoLine(
 /** Dollars over an amount, from the finding's own stored facts (`over` or `overBy`); 0 when it carries none. */
 export function overDollars(finding: Pick<LineFinding, "payload">): number {
   const f = factsOf(finding.payload);
+  // The one over-lines finding carries its dollars as `total`: it ranks by them like any other over finding.
+  if (f.kind === "over_lines") return Math.max(0, num(f.total) ?? 0);
   return Math.max(0, num(f.over) ?? num(f.overBy) ?? 0);
 }
 

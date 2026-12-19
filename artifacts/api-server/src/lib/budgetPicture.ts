@@ -1,5 +1,7 @@
 import {
   addDaysISO,
+  budgetGroupsOf,
+  categoryGroupOf,
   envelopeRow,
   monthBounds,
   weekBounds,
@@ -31,22 +33,10 @@ const cents = (n: number): number => Math.round(n * 100);
 const d2 = (c: number): string => (c / 100).toFixed(2);
 
 /**
- * The picker's grouping, the same rule as the web `classifyCategory` (`artifacts/h2budget/src/lib/categoryGroups.ts`), so the
- * River's groups, the Funnel's layers and the category picker all sort a category the same way. Pinned by the picture test.
+ * A line's group is the ONE rule the Budget page and the category picker read (`categoryGroupOf`, avalanche-core), so the
+ * River's groups, the Funnel's layers and the picker sort a category the same way. Pinned by the picture test.
  */
-export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "savings" | "income" | "system";
-const AVALANCHE_GROUP_NAME = "Avalanche — Extra to Highest APR";
-const SAVINGS_GROUP_NAME = "Savings & Debt Payoff";
-const BILL_GROUP_NAMES: ReadonlySet<string> = new Set(["Housing & Utilities", "Insurance & Health"]);
-export function pictureGroupOf(c: { weekly: boolean; kind: string; groupName: string | null; sourceKind: string | null; excluded: boolean }): PictureGroup {
-  if (c.excluded) return "system";
-  if (c.weekly) return "weekly";
-  if (c.kind === "income") return "income";
-  if (c.sourceKind === "auto_debts" || c.groupName === AVALANCHE_GROUP_NAME) return "cards";
-  if (c.groupName === SAVINGS_GROUP_NAME) return "savings";
-  if (c.sourceKind === "auto_bills" || (c.groupName != null && BILL_GROUP_NAMES.has(c.groupName))) return "bills";
-  return "everyday";
-}
+export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "income" | "system";
 
 export type PictureLine = {
   categoryId: string;
@@ -68,7 +58,7 @@ export type PictureLine = {
   inPlan: boolean;
 };
 
-export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra" | "savings";
+export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
 
 export async function buildBudgetPicture(
   ctx: { householdId: string; householdOwnerId: string; userId: string },
@@ -83,6 +73,7 @@ export async function buildBudgetPicture(
 
   const monthLines = (view.lines ?? []) as unknown as Array<MonthLineLike & { groupName: string; sourceKind: string }>;
   const weeklyIds = weeklyCategoryIdsOf(monthLines, split.itemId);
+  const budgetGroups = budgetGroupsOf(monthLines, split.itemId);
 
   // ── lines (spending lines and plan lines; income is not an envelope) ──
   const lines: PictureLine[] = [];
@@ -109,7 +100,7 @@ export async function buildBudgetPicture(
       groupName: l.groupName,
       sourceKind: l.sourceKind,
       planSource: l.planSource ?? "unbacked",
-      group: pictureGroupOf({ weekly, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excluded: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget === true }),
+      group: categoryGroupOf({ id: l.categoryId, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excludeFromBudget: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget }, weeklyIds, budgetGroups),
       plan: d2(cents(row.plan)),
       actual: d2(cents(row.spent)),
       over: d2(cents(row.over)),
@@ -131,12 +122,11 @@ export async function buildBudgetPicture(
       case "cards": return "minimums";
       case "bills": return "bills";
       case "weekly": return "weekly";
-      case "savings": return "savings";
       case "everyday": return "everyday";
       default: return null;
     }
   };
-  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra", "savings"];
+  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra"];
   const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
@@ -146,8 +136,8 @@ export async function buildBudgetPicture(
     acc[k].n += 1;
   }
   let running = takeHomeC;
-  // Savings is its own layer only when the plan has any in it; the other five always show.
-  const layers = ORDER.filter((k) => k !== "savings" || acc.savings.n > 0).map((key) => {
+  // The five layers always show.
+  const layers = ORDER.map((key) => {
     const a = acc[key];
     running -= a.planC;
     // The extra-to-debt line is a payment the household chooses, never "over".

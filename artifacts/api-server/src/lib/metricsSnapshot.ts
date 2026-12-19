@@ -248,6 +248,10 @@ async function watchDayRecord(
     avalancheMtd: w.avalanche?.mtd ?? null,
     avalanchePlanMonthly: w.avalanche?.planMonthly ?? null,
     debtFreeMonth,
+    debtSet: w.debtSet ?? null,
+    debtIds: w.debtIds ?? null,
+    debtOwing: w.debtOwing ?? null,
+    debtPaidOff: w.debtPaidOff ?? null,
   };
 }
 

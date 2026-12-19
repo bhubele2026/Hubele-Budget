@@ -2106,7 +2106,6 @@ export const BudgetPictureFunnelLayersItemKey = {
   everyday: "everyday",
   weekly: "weekly",
   extra: "extra",
-  savings: "savings",
 } as const;
 
 export type BudgetPictureFunnelLayersItem = {
@@ -2143,7 +2142,6 @@ export const BudgetPictureLinesItemGroup = {
   everyday: "everyday",
   bills: "bills",
   cards: "cards",
-  savings: "savings",
   income: "income",
   system: "system",
 } as const;
@@ -7736,6 +7734,8 @@ export interface WatchRecordDay {
   needsYou: number | null;
   /** @nullable */
   debtFreeMonth: string | null;
+  /** @nullable */
+  debtSet?: string | null;
 }
 
 export interface WatchRecordResponse {

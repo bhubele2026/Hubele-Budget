@@ -240,6 +240,7 @@ export async function loadMonitorFacts(
             ownerUserId,
             todayISO,
             cash,
+            now,
           }),
         }
       : {}),

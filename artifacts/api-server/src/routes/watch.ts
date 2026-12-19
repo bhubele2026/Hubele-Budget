@@ -1,7 +1,10 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { agentFindingsTable, budgetCategoriesTable, db, householdMetricsDailyTable, transactionsTable, watchRunsTable, type AgentFinding } from "@workspace/db";
-import type { DailyMetrics } from "@workspace/avalanche-core";
+import { debtBasisLabels, type DailyMetrics } from "@workspace/avalanche-core";
+import { basisDayOf, isFullRecordDay } from "../lib/watch/recordDays";
+
+export { isFullRecordDay, basisDayOf };
 import { AnswerWatchFindingBody, AnswerWatchFindingParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { addDaysISO, householdTodayISO } from "../lib/householdClock";
@@ -169,6 +172,7 @@ export function recordDayOf(row: { asOf: string; version: number; metrics: unkno
     avalanchePlanMonthly: num(w?.avalanchePlanMonthly),
     needsYou: typeof w?.needsYou === "number" ? w.needsYou : null,
     debtFreeMonth: typeof w?.debtFreeMonth === "string" ? w.debtFreeMonth : null,
+    debtSet: typeof w?.debtSet === "string" ? w.debtSet : null,
   };
 }
 
@@ -193,7 +197,11 @@ router.get("/watch/record", requireAuth, async (req, res): Promise<void> => {
     .from(householdMetricsDailyTable)
     .where(and(eq(householdMetricsDailyTable.householdId, req.householdId!), gte(householdMetricsDailyTable.asOf, from), lte(householdMetricsDailyTable.asOf, to)))
     .orderBy(asc(householdMetricsDailyTable.asOf));
-  res.json({ from, to, days: rows.map(recordDayOf) });
+  // The Debt column is one basis per run of days (`debtBasisLabels`): the label stands in `debtSet`, so the page draws a
+  // change of basis as a break, never as debt paid or added.
+  const full = rows.filter(isFullRecordDay);
+  const labels = debtBasisLabels(full.map(basisDayOf));
+  res.json({ from, to, days: full.map((r, i) => ({ ...recordDayOf(r), debtSet: labels[i] ?? null })) });
 });
 
 router.post("/watch/run", requireAuth, async (req, res): Promise<void> => {

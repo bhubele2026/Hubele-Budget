@@ -145,6 +145,9 @@ async function look(
     out.week = { start: facts.watch.week.start, end: facts.watch.week.end, lines: facts.watch.week.lines, weeklyAmount: facts.watch.week.weeklyAmount };
     out.bank = { balance: facts.watch.bank.bankToday, asOf: facts.watch.bank.dataAsOf, debtTotal: facts.watch.debtTotal, avalancheMtd: facts.watch.avalanche?.mtd ?? null };
     if (facts.watch.debt.nextWeek) out.debtWeek = facts.watch.debt.nextWeek;
+    if (facts.watch.debt.afterWeek) out.debtWeekAfter = facts.watch.debt.afterWeek;
+    // Each bank-fed card's balance and the bank's own stamp on it: next week's look compares only real readings (card_creep).
+    out.cardReadings = (facts.watch.snapshots.readings ?? []) as unknown as Record<string, unknown>;
   }
   try {
     out.record = await ensureTodayRecord(householdId, ownerUserId, todayISO, facts);

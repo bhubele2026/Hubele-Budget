@@ -156,6 +156,13 @@ export interface WatchFacts {
   avalanche: { mtd: number; planMonthly: number } | null;
   /** Σ effective (netted) debt balances over every debt: the figure the daily record and the Debt page total; null when there is no debt. */
   debtTotal: number | null;
+  /** (Fix pass 3) A fingerprint of which debts `debtTotal` sums; absent reads as unknown. */
+  debtSet?: string | null;
+  /** The ids of the debts that total sums (sorted), and of those the ones that still owe money (`debtBasis.ts`). */
+  debtIds?: string[] | null;
+  debtOwing?: string[] | null;
+  /** Ids archived with a balance of $0.004 or less (paid off). */
+  debtPaidOff?: string[] | null;
   budgetedCategoryIds: string[];
   /** Active recurring items' category and size: a charge in that category near that size is the item. */
   plannedItems: Array<{ categoryId: string; amount: number }>;
@@ -173,6 +180,8 @@ export interface WatchFacts {
     weekly: boolean;
     /** The next payment day the weekly plan lists (today or later) and what it is due to pay: the plan's own `due`. */
     nextWeek: { date: string; due: number; answered: boolean } | null;
+    /** The payment after the next one (`weeks[1]`), noted on every look so a later look can tell a roll-in from a new paycheck. */
+    afterWeek?: { date: string; due: number } | null;
     /**
      * The most recent payment day that has passed (inside the last 7 days) that an earlier look saw listed with a
      * plan amount above $0, and that is neither paid ("We paid it") nor answered. Null when none, or when no earlier
@@ -180,7 +189,14 @@ export interface WatchFacts {
      */
     missedWeek: { date: string; due: number } | null;
   };
-  snapshots: { days: number; cards: Array<{ debtId: string; name: string; today: number; weekAgo: number }> };
+  snapshots: {
+    days: number;
+    cards: Array<{ debtId: string; name: string; today: number; weekAgo: number; /** Days between the two readings (6 to 8). */ days?: number }>;
+    /** Each bank-fed card's balance on this look, with `debts.last_balance_update`; written into the run's detail. */
+    readings?: Array<{ debtId: string; balance: number; lastBalanceUpdate: string | null }>;
+    /** True when the household has at least one bank-fed card (the card-creep check can run). */
+    hasBankCards?: boolean;
+  };
 }
 
 /** (Watch W3) A merchant's normal, from `watch_baselines` kind `merchant` (`monitor/learn/baselines.ts` says how). */

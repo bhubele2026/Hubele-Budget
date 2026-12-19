@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type M
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCategoryPickerData } from "@/hooks/use-category-picker-data";
+import { useSavedCardName } from "@/lib/savedCardNames";
 import { buildEntries, suggestByAmount, type Direction, type PickerCategory, type PickerEntry } from "@/lib/categoryGroups";
 import { categorySelect, categorySelectUnsure } from "@/ui";
 import { cn } from "@/lib/utils";
@@ -29,7 +30,7 @@ type ListProps = {
 
 /**
  * ⭐ THE ONE CATEGORY PICKER. A button that opens a searchable, grouped list (Suggested · Weekly spending · Everyday
- * spending · Bills · Cards and loans · Savings · Income · Not spending); money in or out folds the groups that do not
+ * spending · Bills · Cards and loans · Income · Not spending); money in or out folds the groups that do not
  * fit the row. It takes and gives exactly what the old native select did: the category's id (or the same special value),
  * "" for none. Groups come from `lib/categoryGroups.ts`, from data, never from a name.
  */
@@ -57,7 +58,9 @@ export function CategoryChooser(
   const loading = props.categories === undefined;
   const chosen = props.categories?.find((c) => c.id === props.value);
   const leadingHit = props.leading?.find((l) => l.value === props.value);
-  const label = loading ? "" : chosen?.name ?? leadingHit?.label ?? (props.value !== "" ? props.fallbackLabel ?? "" : "");
+  // ⭐ A card's category reads as the card does everywhere else ("Platinum ••4410"), never its saved name.
+  const savedName = useSavedCardName();
+  const label = loading ? "" : (chosen ? savedName(chosen.name) : undefined) ?? leadingHit?.label ?? (props.value !== "" ? props.fallbackLabel ?? "" : "");
   const empty = !loading && label === "";
 
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -140,6 +143,7 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
   const [folds, setFolds] = useState<ReadonlySet<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const data = useCategoryPickerData();
+  const savedName = useSavedCardName();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -147,8 +151,8 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
 
   // The caller's membership, enriched with kind / group from the shared list.
   const cats = useMemo<PickerCategory[]>(
-    () => props.categories.map((c) => ({ ...(data.meta.get(c.id) ?? {}), ...c, kind: c.kind ?? data.meta.get(c.id)?.kind })),
-    [props.categories, data.meta],
+    () => props.categories.map((c) => ({ ...(data.meta.get(c.id) ?? {}), ...c, name: savedName(c.name), kind: c.kind ?? data.meta.get(c.id)?.kind })),
+    [props.categories, data.meta, savedName],
   );
   const suggestedIds = useMemo(
     () => [...(props.suggestedIds ?? []), ...(props.amount != null ? suggestByAmount(props.amount, data.candidates) : [])],
