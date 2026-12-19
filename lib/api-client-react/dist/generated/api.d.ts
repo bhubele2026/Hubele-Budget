@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BillsSummary, BudgetLine, BudgetLineInput, BudgetMonthDetail, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexSummaryParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetBillsSummaryParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, VersionInfo, WatchAnswerBody, WatchFinding, WatchRecordResponse, WatchResponse, WatchRunResult, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BillsSummary, BudgetLine, BudgetLineInput, BudgetMonthDetail, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexSummaryParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetBillsSummaryParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, StartWatchTextVerificationBody, StartWatchTextVerificationResult, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, UpdateWatchTextMemberBody, UpdateWatchTextsBody, VersionInfo, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -2796,6 +2796,58 @@ export declare function useGetWhatsNewReads<TData = Awaited<ReturnType<typeof ge
     queryKey: QueryKey;
 };
 /**
+ * Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes a short answer, and code checks every figure, date and count in it against the tool results before it is returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money. One question per 3 seconds per person (429 with Retry-After).
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export declare const getAskWatchUrl: () => string;
+export declare const askWatch: (watchAskInput: WatchAskInput, options?: RequestInit) => Promise<WatchAskAnswer>;
+export declare const getAskWatchMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof askWatch>>, TError, {
+        data: BodyType<WatchAskInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof askWatch>>, TError, {
+    data: BodyType<WatchAskInput>;
+}, TContext>;
+export type AskWatchMutationResult = NonNullable<Awaited<ReturnType<typeof askWatch>>>;
+export type AskWatchMutationBody = BodyType<WatchAskInput>;
+export type AskWatchMutationError = ErrorType<void>;
+/**
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export declare const useAskWatch: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof askWatch>>, TError, {
+        data: BodyType<WatchAskInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof askWatch>>, TError, {
+    data: BodyType<WatchAskInput>;
+}, TContext>;
+/**
+ * Only this person's, in this household, newest first. Read-only.
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export declare const getGetWatchAskHistoryUrl: () => string;
+export declare const getWatchAskHistory: (options?: RequestInit) => Promise<WatchAskHistory>;
+export declare const getGetWatchAskHistoryQueryKey: () => readonly ["/api/watch/ask/history"];
+export declare const getGetWatchAskHistoryQueryOptions: <TData = Awaited<ReturnType<typeof getWatchAskHistory>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchAskHistory>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchAskHistory>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchAskHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchAskHistory>>>;
+export type GetWatchAskHistoryQueryError = ErrorType<unknown>;
+/**
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export declare function useGetWatchAskHistory<TData = Awaited<ReturnType<typeof getWatchAskHistory>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchAskHistory>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
  * @summary List all invitations (owner only).
  */
 export declare const getListInvitationsUrl: () => string;
@@ -4343,5 +4395,205 @@ export declare const useUndoGoalMove: <TError = ErrorType<void>, TContext = unkn
     id: string;
     moveId: string;
 }, TContext>;
+/**
+ * (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have been sent.
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export declare const getGetWatchTextsUrl: () => string;
+export declare const getWatchTexts: (options?: RequestInit) => Promise<WatchTexts>;
+export declare const getGetWatchTextsQueryKey: () => readonly ["/api/watch/texts"];
+export declare const getGetWatchTextsQueryOptions: <TData = Awaited<ReturnType<typeof getWatchTexts>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchTexts>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchTexts>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchTextsQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchTexts>>>;
+export type GetWatchTextsQueryError = ErrorType<unknown>;
+/**
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export declare function useGetWatchTexts<TData = Awaited<ReturnType<typeof getWatchTexts>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchTexts>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export declare const getUpdateWatchTextsUrl: () => string;
+export declare const updateWatchTexts: (updateWatchTextsBody: UpdateWatchTextsBody, options?: RequestInit) => Promise<WatchTexts>;
+export declare const getUpdateWatchTextsMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateWatchTexts>>, TError, {
+        data: BodyType<UpdateWatchTextsBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateWatchTexts>>, TError, {
+    data: BodyType<UpdateWatchTextsBody>;
+}, TContext>;
+export type UpdateWatchTextsMutationResult = NonNullable<Awaited<ReturnType<typeof updateWatchTexts>>>;
+export type UpdateWatchTextsMutationBody = BodyType<UpdateWatchTextsBody>;
+export type UpdateWatchTextsMutationError = ErrorType<void>;
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export declare const useUpdateWatchTexts: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateWatchTexts>>, TError, {
+        data: BodyType<UpdateWatchTextsBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateWatchTexts>>, TError, {
+    data: BodyType<UpdateWatchTextsBody>;
+}, TContext>;
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export declare const getSendWatchTestTextUrl: () => string;
+export declare const sendWatchTestText: (options?: RequestInit) => Promise<WatchTestTextResult>;
+export declare const getSendWatchTestTextMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof sendWatchTestText>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof sendWatchTestText>>, TError, void, TContext>;
+export type SendWatchTestTextMutationResult = NonNullable<Awaited<ReturnType<typeof sendWatchTestText>>>;
+export type SendWatchTestTextMutationError = ErrorType<void>;
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export declare const useSendWatchTestText: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof sendWatchTestText>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof sendWatchTestText>>, TError, void, TContext>;
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export declare const getStartWatchTextVerificationUrl: () => string;
+export declare const startWatchTextVerification: (startWatchTextVerificationBody: StartWatchTextVerificationBody, options?: RequestInit) => Promise<StartWatchTextVerificationResult>;
+export declare const getStartWatchTextVerificationMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof startWatchTextVerification>>, TError, {
+        data: BodyType<StartWatchTextVerificationBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof startWatchTextVerification>>, TError, {
+    data: BodyType<StartWatchTextVerificationBody>;
+}, TContext>;
+export type StartWatchTextVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof startWatchTextVerification>>>;
+export type StartWatchTextVerificationMutationBody = BodyType<StartWatchTextVerificationBody>;
+export type StartWatchTextVerificationMutationError = ErrorType<void>;
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export declare const useStartWatchTextVerification: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof startWatchTextVerification>>, TError, {
+        data: BodyType<StartWatchTextVerificationBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof startWatchTextVerification>>, TError, {
+    data: BodyType<StartWatchTextVerificationBody>;
+}, TContext>;
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export declare const getConfirmWatchTextVerificationUrl: () => string;
+export declare const confirmWatchTextVerification: (confirmWatchTextVerificationBody: ConfirmWatchTextVerificationBody, options?: RequestInit) => Promise<WatchTexts>;
+export declare const getConfirmWatchTextVerificationMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof confirmWatchTextVerification>>, TError, {
+        data: BodyType<ConfirmWatchTextVerificationBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof confirmWatchTextVerification>>, TError, {
+    data: BodyType<ConfirmWatchTextVerificationBody>;
+}, TContext>;
+export type ConfirmWatchTextVerificationMutationResult = NonNullable<Awaited<ReturnType<typeof confirmWatchTextVerification>>>;
+export type ConfirmWatchTextVerificationMutationBody = BodyType<ConfirmWatchTextVerificationBody>;
+export type ConfirmWatchTextVerificationMutationError = ErrorType<void>;
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export declare const useConfirmWatchTextVerification: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof confirmWatchTextVerification>>, TError, {
+        data: BodyType<ConfirmWatchTextVerificationBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof confirmWatchTextVerification>>, TError, {
+    data: BodyType<ConfirmWatchTextVerificationBody>;
+}, TContext>;
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export declare const getListWatchTextMembersUrl: () => string;
+export declare const listWatchTextMembers: (options?: RequestInit) => Promise<WatchTextMemberList>;
+export declare const getListWatchTextMembersQueryKey: () => readonly ["/api/watch/texts/members"];
+export declare const getListWatchTextMembersQueryOptions: <TData = Awaited<ReturnType<typeof listWatchTextMembers>>, TError = ErrorType<void>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listWatchTextMembers>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof listWatchTextMembers>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type ListWatchTextMembersQueryResult = NonNullable<Awaited<ReturnType<typeof listWatchTextMembers>>>;
+export type ListWatchTextMembersQueryError = ErrorType<void>;
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export declare function useListWatchTextMembers<TData = Awaited<ReturnType<typeof listWatchTextMembers>>, TError = ErrorType<void>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listWatchTextMembers>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export declare const getUpdateWatchTextMemberUrl: (userId: string) => string;
+export declare const updateWatchTextMember: (userId: string, updateWatchTextMemberBody: UpdateWatchTextMemberBody, options?: RequestInit) => Promise<WatchTextMember>;
+export declare const getUpdateWatchTextMemberMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateWatchTextMember>>, TError, {
+        userId: string;
+        data: BodyType<UpdateWatchTextMemberBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof updateWatchTextMember>>, TError, {
+    userId: string;
+    data: BodyType<UpdateWatchTextMemberBody>;
+}, TContext>;
+export type UpdateWatchTextMemberMutationResult = NonNullable<Awaited<ReturnType<typeof updateWatchTextMember>>>;
+export type UpdateWatchTextMemberMutationBody = BodyType<UpdateWatchTextMemberBody>;
+export type UpdateWatchTextMemberMutationError = ErrorType<void>;
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export declare const useUpdateWatchTextMember: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof updateWatchTextMember>>, TError, {
+        userId: string;
+        data: BodyType<UpdateWatchTextMemberBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof updateWatchTextMember>>, TError, {
+    userId: string;
+    data: BodyType<UpdateWatchTextMemberBody>;
+}, TContext>;
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export declare const getGetWatchMorningUrl: () => string;
+export declare const getWatchMorning: (options?: RequestInit) => Promise<WatchMorning>;
+export declare const getGetWatchMorningQueryKey: () => readonly ["/api/watch/morning"];
+export declare const getGetWatchMorningQueryOptions: <TData = Awaited<ReturnType<typeof getWatchMorning>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchMorning>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchMorning>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchMorningQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchMorning>>>;
+export type GetWatchMorningQueryError = ErrorType<unknown>;
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export declare function useGetWatchMorning<TData = Awaited<ReturnType<typeof getWatchMorning>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchMorning>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
 export {};
 //# sourceMappingURL=api.d.ts.map

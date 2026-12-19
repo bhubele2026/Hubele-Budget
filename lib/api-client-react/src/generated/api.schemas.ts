@@ -4747,6 +4747,69 @@ export interface WhatsNewReadReport {
   updates: WhatsNewReadReportUpdatesItem[];
 }
 
+export interface WatchAskInput {
+  /**
+   * @minLength 1
+   * @maxLength 300
+   */
+  question: string;
+}
+
+export interface WatchAskFigure {
+  /** Integer cents */
+  cents: number;
+  /** Whole dollars */
+  display: string;
+}
+
+export type WatchAskAnswerMode =
+  (typeof WatchAskAnswerMode)[keyof typeof WatchAskAnswerMode];
+
+export const WatchAskAnswerMode = {
+  ai: "ai",
+  fixed: "fixed",
+} as const;
+
+export interface WatchAskAnswer {
+  answer: string;
+  mode: WatchAskAnswerMode;
+  /** The tool figures the answer used */
+  figuresUsed: WatchAskFigure[];
+  toolsUsed: string[];
+  /** True when the daily AI cap stopped the model for this question */
+  capped: boolean;
+}
+
+export type WatchAskHistoryItemMode =
+  (typeof WatchAskHistoryItemMode)[keyof typeof WatchAskHistoryItemMode];
+
+export const WatchAskHistoryItemMode = {
+  ai: "ai",
+  fixed: "fixed",
+} as const;
+
+export type WatchAskHistoryItemChannel =
+  (typeof WatchAskHistoryItemChannel)[keyof typeof WatchAskHistoryItemChannel];
+
+export const WatchAskHistoryItemChannel = {
+  app: "app",
+  sms: "sms",
+} as const;
+
+export interface WatchAskHistoryItem {
+  id: string;
+  question: string;
+  answer: string;
+  mode: WatchAskHistoryItemMode;
+  capped: boolean;
+  channel: WatchAskHistoryItemChannel;
+  createdAt: string;
+}
+
+export interface WatchAskHistory {
+  items: WatchAskHistoryItem[];
+}
+
 /**
  * The signed-in person's light/dark pick (kept per person in
 user_ui_preferences). auto = follow the device, and the clock where
@@ -8784,6 +8847,240 @@ export const GoalDeleteResultOutcome = {
 export interface GoalDeleteResult {
   id: string;
   outcome: GoalDeleteResultOutcome;
+}
+
+export type WatchTextDeliveryKind =
+  (typeof WatchTextDeliveryKind)[keyof typeof WatchTextDeliveryKind];
+
+export const WatchTextDeliveryKind = {
+  scheduled: "scheduled",
+  test: "test",
+  verification: "verification",
+  alert: "alert",
+  reply: "reply",
+} as const;
+
+export interface WatchTextDelivery {
+  id: string;
+  at: string;
+  kind: WatchTextDeliveryKind;
+  /** previewed when the texting service is not connected; otherwise the carrier's state */
+  status: string;
+  /**
+   * The words. Null for a text sent before the words were kept.
+   * @nullable
+   */
+  body: string | null;
+}
+
+export type WatchTextsTone =
+  (typeof WatchTextsTone)[keyof typeof WatchTextsTone];
+
+export const WatchTextsTone = {
+  blunt: "blunt",
+  snarky: "snarky",
+  plain: "plain",
+} as const;
+
+export type WatchTextsVolume =
+  (typeof WatchTextsVolume)[keyof typeof WatchTextsVolume];
+
+export const WatchTextsVolume = {
+  all: "all",
+  morning: "morning",
+} as const;
+
+export type WatchTextsMode =
+  (typeof WatchTextsMode)[keyof typeof WatchTextsMode];
+
+export const WatchTextsMode = {
+  live: "live",
+  preview: "preview",
+} as const;
+
+export interface WatchTexts {
+  /** @nullable */
+  phoneLast4: string | null;
+  verified: boolean;
+  /** The member replied STOP: nothing is texted until they verify again or reply START */
+  stopped: boolean;
+  alertsOn: boolean;
+  morningOn: boolean;
+  /** HH:MM household time */
+  quietStart: string;
+  /** HH:MM household time */
+  quietEnd: string;
+  /** HH:MM household time */
+  morningAt: string;
+  /** @nullable */
+  greeting: string | null;
+  /** @nullable */
+  senderName: string | null;
+  tone: WatchTextsTone;
+  volume: WatchTextsVolume;
+  mode: WatchTextsMode;
+  consentText: string;
+  isOwner: boolean;
+  deliveries: WatchTextDelivery[];
+}
+
+export type UpdateWatchTextsBodyTone =
+  (typeof UpdateWatchTextsBodyTone)[keyof typeof UpdateWatchTextsBodyTone];
+
+export const UpdateWatchTextsBodyTone = {
+  blunt: "blunt",
+  snarky: "snarky",
+  plain: "plain",
+} as const;
+
+export type UpdateWatchTextsBodyVolume =
+  (typeof UpdateWatchTextsBodyVolume)[keyof typeof UpdateWatchTextsBodyVolume];
+
+export const UpdateWatchTextsBodyVolume = {
+  all: "all",
+  morning: "morning",
+} as const;
+
+export interface UpdateWatchTextsBody {
+  alertsOn?: boolean;
+  morningOn?: boolean;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  quietStart?: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  quietEnd?: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  morningAt?: string;
+  /**
+   * @maxLength 80
+   * @nullable
+   */
+  greeting?: string | null;
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  senderName?: string | null;
+  tone?: UpdateWatchTextsBodyTone;
+  volume?: UpdateWatchTextsBodyVolume;
+}
+
+export type WatchTestTextResultMode =
+  (typeof WatchTestTextResultMode)[keyof typeof WatchTestTextResultMode];
+
+export const WatchTestTextResultMode = {
+  live: "live",
+  preview: "preview",
+} as const;
+
+export type WatchTestTextResultStatus =
+  (typeof WatchTestTextResultStatus)[keyof typeof WatchTestTextResultStatus];
+
+export const WatchTestTextResultStatus = {
+  sent: "sent",
+  previewed: "previewed",
+} as const;
+
+export interface WatchTestTextResult {
+  mode: WatchTestTextResultMode;
+  status: WatchTestTextResultStatus;
+  /** @nullable */
+  deliveryId: string | null;
+}
+
+export interface StartWatchTextVerificationBody {
+  /** @maxLength 40 */
+  phone: string;
+}
+
+export type StartWatchTextVerificationResultMode =
+  (typeof StartWatchTextVerificationResultMode)[keyof typeof StartWatchTextVerificationResultMode];
+
+export const StartWatchTextVerificationResultMode = {
+  live: "live",
+  preview: "preview",
+} as const;
+
+export interface StartWatchTextVerificationResult {
+  sent: boolean;
+  mode: StartWatchTextVerificationResultMode;
+  expiresAt: string;
+  phoneLast4: string;
+  /** Only outside production, so a local run can finish the flow */
+  devCode?: string;
+}
+
+export interface ConfirmWatchTextVerificationBody {
+  /** @maxLength 12 */
+  code: string;
+}
+
+export type WatchTextMemberTone =
+  (typeof WatchTextMemberTone)[keyof typeof WatchTextMemberTone];
+
+export const WatchTextMemberTone = {
+  blunt: "blunt",
+  snarky: "snarky",
+  plain: "plain",
+} as const;
+
+export interface WatchTextMember {
+  userId: string;
+  firstName: string;
+  isYou: boolean;
+  verified: boolean;
+  alertsOn: boolean;
+  /** @nullable */
+  greeting: string | null;
+  /** @nullable */
+  senderName: string | null;
+  tone: WatchTextMemberTone;
+}
+
+export type WatchTextMemberList = WatchTextMember[];
+
+export type UpdateWatchTextMemberBodyTone =
+  (typeof UpdateWatchTextMemberBodyTone)[keyof typeof UpdateWatchTextMemberBodyTone];
+
+export const UpdateWatchTextMemberBodyTone = {
+  blunt: "blunt",
+  snarky: "snarky",
+  plain: "plain",
+} as const;
+
+export interface UpdateWatchTextMemberBody {
+  /**
+   * @maxLength 80
+   * @nullable
+   */
+  greeting?: string | null;
+  /**
+   * @maxLength 40
+   * @nullable
+   */
+  senderName?: string | null;
+  tone?: UpdateWatchTextMemberBodyTone;
+}
+
+export type WatchMorningItemStatus =
+  (typeof WatchMorningItemStatus)[keyof typeof WatchMorningItemStatus];
+
+export const WatchMorningItemStatus = {
+  drafted: "drafted",
+  sent: "sent",
+  failed: "failed",
+  skipped: "skipped",
+  previewed: "previewed",
+} as const;
+
+export interface WatchMorningItem {
+  forDate: string;
+  text: string;
+  status: WatchMorningItemStatus;
+  generatedAt: string;
+}
+
+export interface WatchMorning {
+  morning: null | WatchMorningItem;
 }
 
 export type ListTransactionsParams = {

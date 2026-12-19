@@ -209,6 +209,7 @@ Chase register; other pages move in Step 2.)
   slower load, animated, professional … no click should ever be abrupt"). ONE
   calm system at KFI-Housing v220's pace; see "Motion — every click glides".
 - **Voice:** calm, supportive, plain; the app is "H2", never "I"; no sass.
+  (Owner, 2026-12-18) The Watch bot's texts are blunt and direct by the owner's choice, and may be blunt, snarky or plain per member (serious alerts are never snarky); pages stay calm.
 
 ### ⭐⭐⭐ The pro look (owner, 2026-12-18)
 

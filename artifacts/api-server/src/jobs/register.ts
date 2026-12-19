@@ -10,6 +10,7 @@ import { MONITOR_CRON, MONITOR_TZ, handleMonitorJobs } from "./handlers/monitor"
 import { handleSmsInbound } from "./handlers/smsInbound";
 import { WATCH_CRON, WATCH_TZ, handleWatchJobs } from "./handlers/watch";
 import { handleTxnArrived } from "./handlers/txnArrived";
+import { WATCH_MORNING_CRON, WATCH_MORNING_TZ, handleWatchMorning } from "./handlers/watchMorning";
 import { ALL_QUEUES, QUEUES, RETIRED_SCHEDULES, dlqName, queueOptions } from "./queues";
 import { logger } from "../lib/logger";
 
@@ -47,6 +48,10 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   await boss.work(QUEUES.categorizeBatch, handleCategorizeJobs);
   // (AI-4b) Inbound texts that are not STOP / START / HELP.
   await boss.work(QUEUES.smsInbound, handleSmsInbound);
+
+  // (Watch W2) The Watch's texts: the morning text and the alert sweep, one fan-out tick every 15 minutes.
+  await boss.work(QUEUES.watchMorning, handleWatchMorning);
+  await boss.schedule(QUEUES.watchMorning, WATCH_MORNING_CRON, { fanout: true }, { tz: WATCH_MORNING_TZ });
 
   // (Stage 12) The morning text and the wish list are gone: stop their cron schedules so nothing queues for a
   // worker that no longer exists. A failure here is logged and never stops the rest of the jobs.

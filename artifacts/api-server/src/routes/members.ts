@@ -4,6 +4,7 @@ import {
   db,
   profilesTable,
   householdMembersTable,
+  recapSettingsTable,
 } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import {
@@ -218,6 +219,11 @@ router.delete(
         .delete(householdMembersTable)
         .where(eq(householdMembersTable.userId, id));
       await db.delete(profilesTable).where(eq(profilesTable.id, id));
+      // (Watch) A removed member's number is never texted again, and a reply from it acts for nobody.
+      await db
+        .update(recapSettingsTable)
+        .set({ phoneE164: null, verifiedAt: null, updatedAt: new Date() })
+        .where(eq(recapSettingsTable.userId, id));
       evictHouseholdCacheFor(id);
       res.status(204).end();
     } catch (err: unknown) {

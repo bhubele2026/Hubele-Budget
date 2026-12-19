@@ -86,7 +86,7 @@ vi.mock("@clerk/express", () => ({
   },
 }));
 
-import { db, householdMembersTable, householdsTable, profilesTable } from "@workspace/db";
+import { db, householdMembersTable, householdsTable, profilesTable, recapSettingsTable } from "@workspace/db";
 import membersRouter from "../routes/members";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
@@ -165,9 +165,13 @@ describe("DELETE /members/:id acts only on a member of this household", () => {
   it("a real member is removed (row gone, account deleted); the owner cannot remove themselves", async () => {
     const self = await fetch(`${baseUrl}/members/${OWNER}`, { method: "DELETE" });
     expect(self.status).toBe(400);
+    // (Watch) A removed member's verified number is cleared: a reply from it can no longer act for anyone.
+    await db.insert(recapSettingsTable).values({ householdId: HOUSEHOLD, userId: MEMBER, phoneE164: "+15555550150", verifiedAt: new Date() }).onConflictDoNothing();
     const res = await fetch(`${baseUrl}/members/${MEMBER}`, { method: "DELETE" });
     expect(res.status).toBe(204);
     expect(deletedUsers).toEqual([MEMBER]);
+    const [texts] = await db.select().from(recapSettingsTable).where(eq(recapSettingsTable.userId, MEMBER));
+    expect(texts).toMatchObject({ phoneE164: null, verifiedAt: null });
     const rows = await db.select().from(householdMembersTable).where(eq(householdMembersTable.userId, MEMBER));
     expect(rows).toHaveLength(0);
   });

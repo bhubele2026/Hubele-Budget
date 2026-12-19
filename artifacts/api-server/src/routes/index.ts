@@ -34,7 +34,9 @@ import learnedRulesRouter from "./learnedRules";
 import goalsRouter from "./goals";
 import bankingRouter from "./banking";
 import reviewProposalsRouter from "./reviewProposals";
+import watchTextsRouter from "./watchTexts";
 import whatsNewRouter from "./whatsNew";
+import watchAskRouter from "./watchAsk";
 import { ledgerWriteFence } from "../middlewares/ledgerWriteFence";
 
 const router: IRouter = Router();
@@ -80,5 +82,8 @@ router.use(bankingRouter);
 router.use(reviewProposalsRouter);
 // (WN) What's new: "I've read this", per person. Moves no money.
 router.use(whatsNewRouter);
+// (Watch W2) The Watch's texts: my settings, my number, the owner's greetings, the morning read.
+router.use(watchTextsRouter);
+router.use(watchAskRouter);
 
 export default router;

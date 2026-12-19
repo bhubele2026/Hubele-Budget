@@ -13,6 +13,8 @@ export const QUEUES = {
   smsInbound: "sms.inbound",
   metricsSnapshot: "metrics.snapshot",
   maintenancePruneSyncAttempts: "maintenance.prune-sync-attempts",
+  // (Watch W2) The texts: the morning text and the alert sweep, every 15 minutes.
+  watchMorning: "watch.morning",
 } as const;
 
 /**
