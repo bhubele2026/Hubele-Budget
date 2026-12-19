@@ -86,6 +86,7 @@ import { computeCashSignal } from "../lib/cashSignal";
 import { computeReviewCount } from "../lib/reviewCount";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { findSupersededPending, findSupersededPendingForRange } from "../lib/supersededPending";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 
@@ -128,6 +129,8 @@ async function withRule<T>(on: boolean, read: () => Promise<T>): Promise<T> {
 }
 
 const EXPIRED = ["carHold", "carReversal", "tavernHold", "hotelHold", "hotelReversal", "parkingHold"];
+
+let planIds: string[] = [];
 
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
@@ -214,6 +217,11 @@ beforeAll(async () => {
     .values(rows.map(({ key: _k, ...r }) => r))
     .returning({ id: transactionsTable.id });
   rows.forEach((r, i) => (id[r.key] = out[i]!.id));
+  // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction: one open plan per amount.
+  planIds = [
+    ...(await addOpenPlans({ userId: OWNER, householdId: HH, amounts: ["80.00", "64.18", "90.00", "200.00", "45.00", "12.00"], firstDue: "2026-10-28" })),
+    ...(await addOpenPlans({ userId: OWNER, householdId: HH, amounts: ["80.00", "200.00", "1500.00"], firstDue: "2026-10-28", kind: "income" })),
+  ];
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
   const addr = server.address();
@@ -224,6 +232,7 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   await new Promise<void>((res) => server.close(() => res()));
+  await removeOpenPlans(HH, planIds);
   await db.delete(transactionsTable).where(eq(transactionsTable.userId, OWNER));
   await db.delete(budgetLinesTable).where(eq(budgetLinesTable.userId, OWNER));
   await db.delete(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, OWNER));

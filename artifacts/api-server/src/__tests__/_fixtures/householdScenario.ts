@@ -67,7 +67,11 @@ export type StepExpectation = {
   cash: string;
   /** spine.spentWeek — real household spending, Sun 10/4 – Sat 10/10. */
   spentWeek: number;
-  /** spine.reviewCount — unresolved Chase rows this month in the forecast. */
+  /**
+   * spine.reviewCount — unresolved Chase rows this month in the forecast that are PLANNED (G1 item 2: a planned item has
+   * the row's amount and direction; the gas, the hardware and the savings transfer are not, so they are not asked
+   * about a match). Was 2, 3, 3, 3, 3, 3, 4, 4 for S3 to S10 when every unresolved row counted.
+   */
   reviewCount: number;
   /**
    * A column the app still gets wrong at this step, with the PR that fixes it
@@ -125,7 +129,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
       "Amex Platinum: hardware $85.00 (unplanned). Chase: $200 transfer to savings; last week's Amex payoff $180.00 posts",
     cash: "2120.00",
     spentWeek: 226.6,
-    reviewCount: 2,
+    reviewCount: 0,
     expectedFri1016: "3285.00",
     lowBeforePayday: { balance: "2025.00", date: "2026-10-08" },
     chaseToReview: 2,
@@ -138,7 +142,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Chase debit: Shell gas $45.00, pending (weekly)",
     cash: "2075.00",
     spentWeek: 271.6,
-    reviewCount: 3,
+    reviewCount: 0,
     expectedFri1016: "3240.00",
     lowBeforePayday: { balance: "1980.00", date: "2026-10-08" },
     chaseToReview: 3,
@@ -151,7 +155,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Shell posts at $47.40 (the pending row becomes the posted row)",
     cash: "2072.60",
     spentWeek: 274,
-    reviewCount: 3,
+    reviewCount: 0,
     expectedFri1016: "3237.60",
     // (PR-B2) Fri 10/9: the $95 phone is due today, so it lands on the next
     // business day — payday — and counts before the paycheck (PR-B1 round 2).
@@ -166,7 +170,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Phone bill ($95) moved from 10/8 to 10/14",
     cash: "2072.60",
     spentWeek: 274,
-    reviewCount: 3,
+    reviewCount: 0,
     expectedFri1016: "3237.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
@@ -179,7 +183,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Electric bill on 10/13 goes from $140 to $165",
     cash: "2072.60",
     spentWeek: 274,
-    reviewCount: 3,
+    reviewCount: 0,
     expectedFri1016: "3212.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
@@ -192,7 +196,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Chase refresh fails (ITEM_LOGIN_REQUIRED)",
     cash: "2072.60",
     spentWeek: 274,
-    reviewCount: 3,
+    reviewCount: 0,
     expectedFri1016: "3212.60",
     lowBeforePayday: { balance: "2072.60", date: "2026-10-08" },
     chaseToReview: 3,
@@ -205,7 +209,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
     event: "Refresh succeeds; Paycheck A $2,000.00 posts on Chase",
     cash: "4072.60",
     spentWeek: 274,
-    reviewCount: 4,
+    reviewCount: 1,
     expectedFri1016: "3212.60",
     lowBeforePayday: { balance: "1712.60", date: "2026-10-14" },
     chaseToReview: 4,
@@ -219,7 +223,7 @@ export const EXPECTED: Record<StepId, StepExpectation> = {
       "Chase: Capital One card payment $150.00. Paycheck A match confirmed. Every Chase row marked reviewed",
     cash: "3922.60",
     spentWeek: 274,
-    reviewCount: 4,
+    reviewCount: 0,
     expectedFri1016: "3062.60",
     lowBeforePayday: { balance: "1562.60", date: "2026-10-14" },
     chaseToReview: 0,

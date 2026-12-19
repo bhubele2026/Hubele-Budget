@@ -67,6 +67,7 @@ import forecastRouter from "../routes/forecast";
 import spineRouter from "../routes/spine";
 import { computeReviewCount } from "../lib/reviewCount";
 import { findSupersededPendingForRange } from "../lib/supersededPending";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const NOW = new Date("2026-10-07T12:00:00-05:00");
@@ -98,6 +99,8 @@ async function cleanup(): Promise<void> {
   await db.delete(plaidAccountsTable).where(eq(plaidAccountsTable.userId, OWNER));
   await db.delete(plaidItemsTable).where(eq(plaidItemsTable.userId, OWNER));
 }
+
+let planIds: string[] = [];
 
 beforeAll(async () => {
   vi.setSystemTime(NOW);
@@ -144,6 +147,8 @@ beforeAll(async () => {
     const [r] = await db.insert(transactionsTable).values(values).returning({ id: transactionsTable.id });
     id[key] = r!.id;
   }
+  // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction: one open plan per amount.
+  planIds = await addOpenPlans({ ...base, amounts: ["45.00", "47.40", "20.00", "15.00", "80.00"], firstDue: "2026-10-28" });
   await db.insert(forecastResolutionsTable).values([
     { ...base, status: "ignored_unforecasted", matchedTxnId: id.krogerPending },
     { ...base, status: "ignored_unforecasted", matchedTxnId: id.verizon },
@@ -159,6 +164,7 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   await new Promise<void>((res) => server.close(() => res()));
+  await removeOpenPlans(HH, planIds);
   await cleanup();
 });
 

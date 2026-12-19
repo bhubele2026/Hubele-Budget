@@ -206,6 +206,47 @@ export interface MatchPlanning {
 export const amountsMatchToCent = (planAmount: number | null | undefined, rowAmount: number | string): boolean =>
   planAmount != null && Math.round(Math.abs(planAmount) * 100) === Math.round(Math.abs(Number(rowAmount)) * 100);
 
+/**
+ * ⭐ The open plan occurrences: nothing has paid or answered them (fate open, no row, not an everyday hook, an amount
+ * that is not null or zero), and the ledger paired no row with them and allocated no payment to them. The auto-sort's
+ * rule B and the Needs you "is this row planned?" test (`rowIsPlanned`) read this one list.
+ */
+export function openPlansOf(ledger: ForecastLedger): PickPlan[] {
+  const paired = new Set<string>();
+  for (const m of ledger.matches) paired.add(m.planKey);
+  const allocated = new Set<string>();
+  for (const list of ledger.paymentAllocations.values()) for (const a of list) allocated.add(a.planKey);
+  return ledger.planOccurrences
+    .filter(
+      (o) =>
+        OPEN_FATES.has(o.fate) &&
+        !o.txnId &&
+        !o.hookCadence &&
+        o.amount != null &&
+        o.amount !== 0 &&
+        !paired.has(o.planKey) &&
+        !allocated.has(o.planKey),
+    )
+    .map((o) => ({ key: o.planKey, date: o.dueDate, amount: o.amount!, label: o.label }));
+}
+
+/**
+ * ⭐ (G1 item 2) IS THIS BANK ROW A PLANNED ONE? A row is asked about a match only when a planned item has its amount to
+ * the cent AND its direction (money in or money out): an open plan (`openPlansOf`, any date: the picker offers any date
+ * too), or the plan the ledger already paired it with at that amount. Any other row is not planned: it is not asked for a
+ * match (it stays in Needs you only when its category is unsure). Reads only; nothing is written.
+ */
+export function plannedRowTest(ledger: ForecastLedger): (row: { id: string; amount: string | number }) => boolean {
+  const key = (amount: number | string): string => {
+    const n = Number(amount);
+    return `${Math.sign(n)}|${Math.round(Math.abs(n) * 100)}`;
+  };
+  const open = new Set(openPlansOf(ledger).map((p) => key(p.amount)));
+  const pairedExact = new Set<string>();
+  for (const m of ledger.matches) if (amountsMatchToCent(m.planAmount, m.txnAmount) && Math.sign(Number(m.planAmount)) === Math.sign(Number(m.txnAmount))) pairedExact.add(m.txnId);
+  return (row) => Number(row.amount) !== 0 && (pairedExact.has(row.id) || open.has(key(row.amount)));
+}
+
 const toSuggestion = (o: LedgerPlanOccurrence, confidence: PickConfidence): MatchSuggestion => ({
   planKey: o.planKey,
   recurringItemId: o.itemId,
@@ -289,18 +330,7 @@ export async function planBankMatches(
   }
 
   // Rule B: the open plans nobody paired, the waiting rows nobody paired.
-  const openPlans: PickPlan[] = ledger.planOccurrences
-    .filter(
-      (o) =>
-        OPEN_FATES.has(o.fate) &&
-        !o.txnId &&
-        !o.hookCadence &&
-        o.amount != null &&
-        o.amount !== 0 &&
-        !matchesByPlan.has(o.planKey) &&
-        !allocatedPlans.has(o.planKey),
-    )
-    .map((o) => ({ key: o.planKey, date: o.dueDate, amount: o.amount!, label: o.label }));
+  const openPlans = openPlansOf(ledger);
   const picks = new Map<string, PlanPick[]>();
   for (const r of rows) {
     if (pairedTxns.has(r.id)) continue;

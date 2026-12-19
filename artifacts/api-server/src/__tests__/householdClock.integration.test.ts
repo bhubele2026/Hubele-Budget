@@ -56,6 +56,7 @@ import {
 } from "@workspace/db";
 import spineRouter from "../routes/spine";
 import forecastRouter from "../routes/forecast";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 
@@ -226,9 +227,15 @@ describe("Saturday 8:30pm Central on a UTC server", () => {
 describe("the last evening of September on a UTC server", () => {
   it("still counts September's unresolved Chase rows in the review badge", async () => {
     vi.setSystemTime(LAST_EVENING_OF_SEPTEMBER);
-    const spine = await get<Spine>("/spine");
-    // All five rows are September and unresolved. The old UTC clock was
-    // already in October and counted none.
-    expect(spine.reviewCount).toBe(5);
+    // (G1 item 2) A row is asked about only when a planned item has its amount: one open plan per amount.
+    const plans = await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: ["20.00", "50.00", "30.00", "40.00", "10.00"], firstDue: "2026-10-28" });
+    try {
+      const spine = await get<Spine>("/spine");
+      // All five rows are September, unresolved and planned. The old UTC clock was
+      // already in October and counted none.
+      expect(spine.reviewCount).toBe(5);
+    } finally {
+      await removeOpenPlans(TEST_HOUSEHOLD_ID, plans);
+    }
   });
 });
