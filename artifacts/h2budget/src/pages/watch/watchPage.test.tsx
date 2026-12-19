@@ -21,6 +21,8 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("./learned/Learned", () => ({ Learned: () => <div data-testid="learned-stub" /> }));
+// (Watch W6) The Brain section has its own test (brain/brain.test.tsx); this page test does not render it.
+vi.mock("./brain/Brain", () => ({ default: () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-12-19" }));
 vi.mock("@workspace/api-client-react/features", () => ({

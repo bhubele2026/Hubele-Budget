@@ -29,6 +29,9 @@ import {
  * - ⭐ (Watch W1) The Watch (`/api/watch`, `/api/watch/record`): a write can clear what the hourly look found, and a person's
  *   answer on a finding changes the list; the next read asks again.
  *
+ * - ⭐ (Watch W6) The Brain (`/api/watch/brain`): a note told, edited, pinned, deleted or marked wrong, and a "Learn now",
+ *   move what H2 knows; a bank write can move what the next overnight pass learns, and the page asks again.
+ *
  * - ⭐ (SAVINGS) The goals (`/api/goals…`: the list, a goal's moves and its spend candidates): paying a charge from
  *   Savings, undoing it or correcting the held amount moves what they list, and the spine's Savings with it.
  *
@@ -44,6 +47,8 @@ export const AMEX_SUMMARY_KEY = ["/api/amex/summary"] as const;
 export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
 /** (2026-11-12) Banking's Needs you list: any category or match write can settle one of its rows. */
 export const NEEDS_YOU_KEY = ["/api/banking/needs-you"] as const;
+/** (Watch W6) What H2 knows about the household: the Brain's facts. */
+export const WATCH_BRAIN_KEY = ["/api/watch/brain"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 
@@ -71,6 +76,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
+  // (Watch W6) The Brain's facts.
+  void queryClient.invalidateQueries({ queryKey: WATCH_BRAIN_KEY });
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL
   // (`/api/goals/<id>/moves`), so a predicate, not a prefix.
   void queryClient.invalidateQueries({

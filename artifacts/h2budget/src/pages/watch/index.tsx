@@ -12,6 +12,7 @@ import {
   type WatchFinding,
 } from "@workspace/api-client-react/features";
 import { Sparkline } from "@/components/viz/Sparkline";
+import Brain from "./brain/Brain";
 import { useOwner } from "@/hooks/useOwner";
 import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 import { householdToday } from "@/lib/householdDay";
@@ -184,6 +185,8 @@ export default function WatchPage() {
       </Card>
 
       <Learned findings={open} />
+
+      <Brain />
 
       <Card
         title="Record"
