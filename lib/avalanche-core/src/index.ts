@@ -275,6 +275,8 @@ export {
   POSITION_ASSUMPTIONS,
   checkedAdjustmentCents,
   computePosition,
+  PLAN_EXTRA_ITEM_ID,
+  lowestUntilPaydayPlanExtraAfter,
   selectPayday,
   selectNextPaycheck,
   type MoneyPosition,

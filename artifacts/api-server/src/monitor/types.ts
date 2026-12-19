@@ -264,6 +264,12 @@ export interface MonitorFacts {
   todayISO: string;
   nowMs: number;
   position: MoneyPosition;
+  /**
+   * The lowest balance until payday with payday's own plan-extra payment read as paid after the paycheck
+   * (`lowestUntilPaydayPlanExtraAfter`, the position's own curve and events). Only shortfall_before_income reads it;
+   * absent reads as the position's own figures.
+   */
+  paydayLow?: { lowest: string; date: string } | null;
   freshness: {
     stale: boolean;
     staleReason: string | null;

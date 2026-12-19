@@ -6,10 +6,10 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { addDaysISO, monthBounds, weekBounds } from "@workspace/avalanche-core";
+import { addDaysISO, computePosition, lowestUntilPaydayPlanExtraAfter, monthBounds, weekBounds } from "@workspace/avalanche-core";
 import { computeCashSignalDetailed } from "../lib/cashSignal";
 import { computeBankFreshness } from "../lib/bankFreshness";
-import { buildMoneyPosition, POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
+import { loadPositionInputs, POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
 import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
 import { householdTodayISO } from "../lib/householdClock";
 import { merchantSignature } from "../lib/merchantNameExtract";
@@ -52,7 +52,11 @@ export async function loadMonitorFacts(
 ): Promise<MonitorFacts> {
   const cash = await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
   const freshness = await computeBankFreshness(householdId, ownerUserId);
-  const position = await buildMoneyPosition(householdId, ownerUserId, { cash, freshness });
+  // `buildMoneyPosition` is exactly `computePosition(loadPositionInputs(...).inputs)`; the same inputs also feed the
+  // payday low the shortfall check reads.
+  const { inputs: positionInputs } = await loadPositionInputs(householdId, ownerUserId, { cash, freshness });
+  const position = computePosition(positionInputs);
+  const paydayLow = lowestUntilPaydayPlanExtraAfter(positionInputs);
 
   const month = monthBounds(todayISO);
   const daysInMonth = Number(month.end.slice(8, 10));
@@ -219,6 +223,7 @@ export async function loadMonitorFacts(
     todayISO,
     nowMs: now.getTime(),
     position,
+    paydayLow,
     freshness: { stale: freshness.stale, staleReason: freshness.staleReason, quietHours },
     month: { start: month.start, end: month.end, daysInMonth, dayOfMonth, daysLeft: daysInMonth - dayOfMonth },
     weekStart: weekBounds(todayISO).start,
