@@ -20,7 +20,9 @@ import {
 } from "@workspace/api-client-react";
 import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CategorySelect, Chip, ChoiceChips, Label, BigNumber, MediumNumber, table, td, tdNum, th, whole, cents } from "@/ui";
+import { CategoryChooser } from "@/components/category-chooser";
+import { directionOfAmount } from "@/lib/categoryGroups";
+import { Card, Chip, ChoiceChips, Label, BigNumber, MediumNumber, table, td, tdNum, th, whole, cents } from "@/ui";
 import { ChargeBars, BalanceHistory, OwedCardLine, RowMore } from "@/components/cards-parts";
 import { AddToAvalanche } from "@/components/add-card-to-avalanche";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
@@ -192,10 +194,6 @@ export default function CardsPage() {
   const updateTx = useUpdateTransaction();
   const bulkUpdateTx = useBulkUpdateTransactions();
   const categoryById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c] as const)), [categories]);
-  const categoryOptions = useMemo(
-    () => [...(categories ?? [])].sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ value: c.id, label: c.name })),
-    [categories],
-  );
   const uncategorizedId = useMemo(() => (categories ?? []).find((c) => c.name === "Uncategorized")?.id ?? null, [categories]);
   const invalidate = (months: Iterable<string> = []) => {
     void qc.invalidateQueries({ queryKey: ["/api/amex/summary"] });
@@ -397,11 +395,11 @@ export default function CardsPage() {
           {selected.size > 0 ? (
             <div className="mb-2 flex flex-wrap items-center gap-3 rounded-full bg-chip-bg px-4 py-2" data-testid="amex-bulk-bar">
               <span className="fig text-micro font-medium text-foreground">{selected.size} selected</span>
-              <CategorySelect
+              <CategoryChooser
                 value=""
                 placeholder="Set category"
                 ariaLabel="Set category for the selected charges"
-                options={categoryOptions}
+                categories={categories}
                 onChange={(v) => void bulkCategory(v)}
               />
               <button type="button" className="press text-micro font-medium text-brand-navy underline" onClick={() => setSelected(new Set())}>
@@ -478,12 +476,13 @@ export default function CardsPage() {
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
                           <td className={catCell}>
-                            <CategorySelect
+                            <CategoryChooser
                               value={noCategory ? "" : (t.categoryId ?? "")}
-                              placeholder={noCategory ? "Category?" : undefined}
                               unsure={noCategory}
                               ariaLabel={`Category for ${merchant}`}
-                              options={categoryOptions}
+                              categories={categories}
+                              direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
+                              amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
                               className={`w-full sm:w-36 md:w-52 ${noCategory ? "!ring-bad" : ""}`}
                             />

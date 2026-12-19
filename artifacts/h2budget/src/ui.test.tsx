@@ -6,7 +6,7 @@ import {
   BarRow,
   BigNumber,
   Card,
-  CategorySelect,
+  ChoiceSelect,
   ChoiceChips,
   Chip,
   Label,
@@ -204,8 +204,8 @@ describe("category picker: a plain select, orange outline when the app is not su
     const f = vi.fn();
     render(
       <>
-        <CategorySelect value="a" options={[{ value: "a", label: "Groceries" }, { value: "b", label: "Dining" }]} onChange={f} />
-        <CategorySelect
+        <ChoiceSelect value="a" options={[{ value: "a", label: "Groceries" }, { value: "b", label: "Dining" }]} onChange={f} />
+        <ChoiceSelect
           value=""
           placeholder="Pick"
           ariaLabel="Unsure one"

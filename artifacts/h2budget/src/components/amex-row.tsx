@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { displayAmount } from "@/lib/amountDisplay";
+import { directionOfAmount } from "@/lib/categoryGroups";
 import { Link } from "wouter";
 import { ChevronDown } from "lucide-react";
 import type { Transaction } from "@workspace/api-client-react";
@@ -129,6 +131,8 @@ export function AmexLedgerRow({
           categories={categories}
           description={t.description}
           onChange={onCategoryChange}
+          direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
+          amount={displayAmount(t.amount, null, t.source)}
           triggerClassName="@6xl:w-full"
         />
       }

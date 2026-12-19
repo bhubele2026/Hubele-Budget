@@ -621,15 +621,15 @@ export function PlanBar(props: { spent: number; plan: number; todayShare?: numbe
 export const table = "w-full border-collapse";
 
 /**
- * The CATEGORY PICKER: a plain select in the row, holding the category. `unsure` (the app is not sure of its guess) draws
- * the orange outline. `<CategorySelect value={id} options={[{ value, label }]} onChange={…} unsure />`.
- * (A row's real picker with search and "new category" is `components/category-picker.tsx`; this is the look it takes.)
+ * A plain select for a short list that is NOT categories (a planned item to match, say). `unsure` draws the orange
+ * outline. `<ChoiceSelect value={id} options={[{ value, label }]} onChange={…} unsure />`. Every category list is
+ * `components/category-chooser.tsx` (`CategoryChooser`), which takes this look (`categorySelect`).
  */
 export const categorySelect =
   "press soft-select h-8 max-w-full rounded-control bg-white pl-2.5 pr-8 text-label text-foreground ring-1 ring-input hover:ring-brand-navy/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
 /** Not sure: a tinted ground and one thin orange ring (never a heavy outline; neutral tint in dark, so never brown). */
 export const categorySelectUnsure = "bg-bad-bg ring-1 ring-bad";
-export function CategorySelect(props: {
+export function ChoiceSelect(props: {
   value: string;
   options: ReadonlyArray<{ value: string; label: string; disabled?: boolean; title?: string }>;
   onChange: (v: string) => void;

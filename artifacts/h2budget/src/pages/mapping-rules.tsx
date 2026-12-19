@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CategoryChooser } from "@/components/category-chooser";
 import { useSearch, useLocation } from "wouter";
 import {
   useListMappingRules,
@@ -1824,20 +1825,14 @@ export default function MappingRulesPage() {
             <span aria-hidden className="text-secondary-ink">
               →
             </span>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              {/* ⚠️ Placeholder text is load-bearing: the drag/preview e2e specs locate this trigger with
-                  `.filter({ hasText: "Select Category" })`. */}
-              <SelectTrigger className={`${ruleField} w-48`} aria-label="Assign to category">
-                <SelectValue placeholder="Select Category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories?.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <CategoryChooser
+              value={categoryId}
+              onChange={setCategoryId}
+              categories={categories}
+              placeholder="Select Category"
+              ariaLabel="Assign to category"
+              className={`${ruleField} w-48`}
+            />
             <button
               type="button"
               className={`${btn} h-8 py-0 text-label`}
@@ -2090,33 +2085,18 @@ export default function MappingRulesPage() {
                 {selected.size > 0 && (
                   <>
                     <div className="ml-auto">
-                      <Select
+                      <CategoryChooser
                         key={`bulk-category-${selected.size}`}
                         value=""
-                        onValueChange={(v) =>
-                          void handleBulkChangeCategory(v)
-                        }
+                        onChange={(v) => void handleBulkChangeCategory(v)}
+                        categories={categories}
+                        placeholder="Move to…"
+                        ariaLabel="Change category for selected rules"
                         disabled={bulkDeleting || bulkUpdating}
-                      >
-                        <SelectTrigger
-                          className={`${input} h-7 w-[180px] py-0 text-micro`}
-                          data-testid="rule-bulk-change-category"
-                          aria-label="Change category for selected rules"
-                        >
-                          <SelectValue placeholder="Move to…" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories?.map((cat) => (
-                            <SelectItem
-                              key={cat.id}
-                              value={cat.id}
-                              data-testid={`rule-bulk-change-category-option-${cat.id}`}
-                            >
-                              {cat.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        testId="rule-bulk-change-category"
+                        optionTestId={(id) => `rule-bulk-change-category-option-${id}`}
+                        className={`${input} h-7 w-[180px] py-0 text-micro`}
+                      />
                     </div>
                     <button
                       type="button"
@@ -2276,28 +2256,14 @@ export default function MappingRulesPage() {
                                             </SelectItem>
                                           </SelectContent>
                                         </Select>
-                                        <Select
+                                        <CategoryChooser
                                           value={editCategoryId}
-                                          onValueChange={handleEditCategoryChange}
-                                        >
-                                          <SelectTrigger
-                                            className={`${input} h-8 min-w-[160px] flex-[2] py-0 text-micro`}
-                                            data-testid={`rule-edit-category-${rule.id}`}
-                                            aria-label="Rule category"
-                                          >
-                                            <SelectValue />
-                                          </SelectTrigger>
-                                          <SelectContent className="max-h-[280px]">
-                                            {categories?.map((cat) => (
-                                              <SelectItem
-                                                key={cat.id}
-                                                value={cat.id}
-                                              >
-                                                {cat.name}
-                                              </SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
+                                          onChange={handleEditCategoryChange}
+                                          categories={categories}
+                                          ariaLabel="Rule category"
+                                          testId={`rule-edit-category-${rule.id}`}
+                                          className={`${input} h-8 min-w-[160px] flex-[2] py-0 text-micro`}
+                                        />
                                         <div className="flex items-center gap-1.5">
                                           <label className={fieldLabel}>
                                             Priority

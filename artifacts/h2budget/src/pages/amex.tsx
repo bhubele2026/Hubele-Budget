@@ -1,4 +1,5 @@
 import { useSwapDim } from "@/lib/motion-page";
+import { CategoryChooser } from "@/components/category-chooser";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ledgerLoaded, useTxDeepLink } from "@/hooks/useTxDeepLink";
 import { pinRowInView, stickyClearance } from "@/lib/pinRow";
@@ -2355,6 +2356,8 @@ function DayGroupsList<G>({
   );
 }
 
+const NONE_PICK = "__none";
+
 function BulkCategoryPicker({
   categories,
   onPick,
@@ -2362,38 +2365,17 @@ function BulkCategoryPicker({
   categories: { id: string; name: string }[];
   onPick: (categoryId: string | null) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <CategoryChooser
+      value="__none_picked"
+      categories={categories}
+      leading={[{ value: NONE_PICK, label: "Uncategorized" }]}
+      onChange={(v) => onPick(v === NONE_PICK ? null : v)}
+      trigger={
         <button type="button" className={btnSm}>
           Set category
         </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-56 p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Search…" />
-          <CommandList>
-            <CommandEmpty>No category</CommandEmpty>
-            <CommandGroup>
-              <CommandItem onSelect={() => { onPick(null); setOpen(false); }}>
-                Uncategorized
-              </CommandItem>
-              {categories.map((c) => (
-                <CommandItem
-                  key={c.id}
-                  onSelect={() => {
-                    onPick(c.id);
-                    setOpen(false);
-                  }}
-                >
-                  {c.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+      }
+    />
   );
 }

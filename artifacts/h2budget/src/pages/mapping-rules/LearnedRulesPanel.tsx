@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { CategoryChooser } from "@/components/category-chooser";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   useListLearnedRules,
@@ -268,32 +269,19 @@ function LearnedRuleRow({
           <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         <div className="min-w-0">
           <span className={fieldLabel}>Category</span>
-          <Select
+          <CategoryChooser
             value={rule.categoryId}
-            onValueChange={(v) =>
+            onChange={(v) =>
               v !== rule.categoryId &&
               change({ categoryId: v }, "Couldn't change the category. It's as it was.")
             }
+            categories={categories}
+            fallbackLabel={catName}
             disabled={busy}
-          >
-            <SelectTrigger
-              className={selectTrigger}
-              aria-label={`Category for ${name}`}
-              data-testid={`learned-rule-category-${rule.id}`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-[280px]">
-              {!knownCategory ? (
-                <SelectItem value={rule.categoryId}>{catName}</SelectItem>
-              ) : null}
-              {categories.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            ariaLabel={`Category for ${name}`}
+            testId={`learned-rule-category-${rule.id}`}
+            className={selectTrigger}
+          />
         </div>
 
         <div className="min-w-0">

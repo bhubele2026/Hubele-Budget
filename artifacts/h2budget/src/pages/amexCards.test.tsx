@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { pickCategoryValue, pickerValue, pickerText } from "@/pages/__test-helpers__/pickCategory";
 import { render, screen, cleanup, waitFor, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -18,6 +19,7 @@ const state = vi.hoisted(() => ({
   rows: null as unknown[] | null,
 }));
 
+vi.mock("@/hooks/use-category-picker-data", () => ({ useCategoryPickerData: () => ({ meta: new Map(), ctx: {}, candidates: [] }) }));
 vi.mock("wouter", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
   useLocation: () => ["/amex", vi.fn()] as const,
@@ -202,9 +204,9 @@ describe("Cards page (Stage 4)", () => {
 
   it("a row without a category is marked unsure; picking one uses the update", async () => {
     renderPage();
-    const select = screen.getByLabelText("Category for Mystery Shop") as HTMLSelectElement;
+    const select = screen.getByLabelText("Category for Mystery Shop");
     expect(select.hasAttribute("data-unsure")).toBe(true);
-    fireEvent.change(select, { target: { value: "cat-groc" } });
+    await pickCategoryValue(select, "cat-groc");
     await waitFor(() => expect(state.updated).toEqual([{ id: "t2", data: { categoryId: "cat-groc" } }]));
   });
 
@@ -214,7 +216,7 @@ describe("Cards page (Stage 4)", () => {
     fireEvent.click(screen.getByLabelText("Select Green Grocer"));
     const bar = screen.getByTestId("amex-bulk-bar");
     expect(bar.textContent).toContain("2 selected");
-    fireEvent.change(within(bar).getByLabelText("Set category for the selected charges"), { target: { value: "cat-ent" } });
+    await pickCategoryValue(within(bar).getByLabelText("Set category for the selected charges"), "cat-ent");
     await waitFor(() => expect(state.bulk).toEqual([{ data: { ids: ["t1", "t3"], patch: { categoryId: "cat-ent" } } }]));
   });
 

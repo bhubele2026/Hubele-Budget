@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { openPicker, optionNames, pickCategoryValue } from "@/pages/__test-helpers__/pickCategory";
 import { categoryCell, categoryLabel } from "./categoryLabel";
 import { CategoryPicker } from "@/components/category-picker";
 import { TxnTable, type TxnRow } from "@/components/next/TxnTable";
@@ -10,6 +13,8 @@ import { TxnTable, type TxnRow } from "@/components/next/TxnTable";
  * that has a category while the list loads.
  */
 const cats = [{ id: "c1", name: "Groceries" }];
+const withQuery = (ui: ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 404 })));
 
 describe("categoryLabel", () => {
   it("no id is Uncategorized", () => {
@@ -34,32 +39,32 @@ describe("categoryLabel", () => {
 
 afterEach(() => cleanup());
 
-describe("CategoryPicker (the one select)", () => {
-  const picker = () => screen.getByRole("combobox") as HTMLSelectElement;
-  const shown = () => picker().selectedOptions[0]?.textContent ?? "";
+describe("CategoryPicker (the one picker)", () => {
+  const picker = () => screen.getByRole("combobox", { name: /^Category/ });
   it("list loading: blank and disabled, no 'Unknown'", () => {
     render(<CategoryPicker value="c1" categories={undefined} onChange={() => {}} />);
-    expect(picker().disabled).toBe(true);
-    expect(picker().options.length).toBe(0);
+    expect((picker() as HTMLButtonElement).disabled).toBe(true);
+    expect(picker().textContent).toBe("");
     expect(picker().getAttribute("aria-label")).toBe("Category");
   });
   it("loaded: the name; missing: 'Deleted category'; none: 'Uncategorized'", () => {
     const { rerender } = render(<CategoryPicker value="c1" categories={cats} onChange={() => {}} />);
-    expect(shown()).toBe("Groceries");
+    expect(picker().textContent).toBe("Groceries");
     rerender(<CategoryPicker value="gone" categories={cats} onChange={() => {}} />);
-    expect(shown()).toBe("Deleted category");
+    expect(picker().textContent).toBe("Deleted category");
     rerender(<CategoryPicker value={null} categories={cats} onChange={() => {}} />);
-    expect(shown()).toBe("Uncategorized");
+    expect(picker().textContent).toBe("Uncategorized");
   });
-  it("every category is an option; Transfer and Ignore are disabled until they exist; a pick reports id and pattern", () => {
+  it("every category is an option; Transfer and Ignore are disabled until they exist; a pick reports id and pattern", async () => {
     const f = vi.fn();
-    render(<CategoryPicker value={null} categories={cats} description="SHOP #123" onChange={f} />);
-    const labels = Array.from(picker().options).map((o) => o.textContent);
-    expect(labels).toEqual(["Uncategorized", "Transfer", "Ignore", "Groceries"]);
-    expect(Array.from(picker().options).filter((o) => o.disabled).map((o) => o.textContent)).toEqual(["Transfer", "Ignore"]);
-    fireEvent.change(picker(), { target: { value: "c1" } });
+    withQuery(<CategoryPicker value={null} categories={cats} description="SHOP #123" onChange={f} />);
+    const list = await openPicker(picker());
+    // Groceries is everyday spending; the three system rows sit under "Not spending".
+    expect(optionNames(list)).toEqual(["Groceries", "Ignore", "Transfer", "Uncategorized"]);
+    expect(within(list).getAllByRole("option").filter((o) => o.getAttribute("aria-disabled") === "true").map((o) => o.textContent)).toEqual(["Ignore", "Transfer"]);
+    fireEvent.click(within(list).getByRole("option", { name: "Groceries" }));
     expect(f).toHaveBeenCalledWith("c1", "SHOP");
-    fireEvent.change(picker(), { target: { value: "__none" } });
+    await pickCategoryValue(picker(), "__none");
     expect(f).toHaveBeenLastCalledWith(null);
   });
 });

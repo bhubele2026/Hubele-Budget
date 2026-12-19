@@ -102,7 +102,8 @@ import { ToastAction } from "@/components/ui/toast";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
 import { PlaidReauthBanner } from "@/components/plaid-reauth-banner";
-import { card, cardHead, emptyNote, fieldLabel, Help, errorBanner, btnLink, btnSm, input, Chip, ChoiceChips, CategorySelect } from "@/ui";
+import { CategoryChooser } from "@/components/category-chooser";
+import { card, cardHead, emptyNote, fieldLabel, Help, errorBanner, btnLink, btnSm, input, Chip, ChoiceChips } from "@/ui";
 import {
   AccountPageHeader,
   AccountFilterBar,
@@ -2960,11 +2961,11 @@ export default function TransactionsPage({
                   gone — a forecast-flagged row shows up in the Review tab
                   and on the curve immediately. */}
               {reg && !allMatching ? (
-                <CategorySelect
+                <CategoryChooser
                   value=""
                   placeholder="Category"
                   ariaLabel="Change category of the selected rows"
-                  options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                  categories={categories}
                   onChange={(id) => id && void bulkCategory(id)}
                   className="h-8"
                 />
