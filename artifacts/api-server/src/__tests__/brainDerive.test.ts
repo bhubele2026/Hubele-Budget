@@ -123,9 +123,18 @@ describe("the weekly budget", () => {
     const f = many(weeklyLineFacts(data({ weekly, weeks: weeks(8) })));
     const g = f.find((x) => x.key === "weekly.line:grocer")!;
     // 8 weeks of 180 + 10i dollars against 186: median 215, over in the 7 weeks above 186.
-    expect(g.statement).toBe("Groceries usually run $215 a week; over in 7 of the last 8 weeks.");
+    expect(g.statement).toBe("Groceries usually runs $215 a week; over in 7 of the last 8 weeks.");
     expect(g.data).toMatchObject({ typicalCents: 21500, weeksOver: 7, weeks: 8, lineCents: 18600 });
-    expect(f.find((x) => x.key === "weekly.line:fun")!.statement).toBe("Fun money usually run $50 a week; not over in any of the last 8 weeks.");
+    expect(f.find((x) => x.key === "weekly.line:fun")!.statement).toBe("Fun money usually runs $50 a week; not over in any of the last 8 weeks.");
+  });
+  it("a line that usually spends nothing says so; the verb agrees with the line's name", () => {
+    const w2 = { ...weekly, lines: [{ categoryId: "gift", name: "Gifts", cents: 2000 }, { categoryId: "gas", name: "Gas and tolls", cents: 4000 }] };
+    const none = weeks(8).map((w) => ({ ...w, byCategory: { gift: 0, gas: 4500 } }));
+    const f = many(weeklyLineFacts(data({ weekly: w2, weeks: none })));
+    expect(f.find((x) => x.key === "weekly.line:gift")!.statement).toBe("Gifts: nothing most weeks; not over in any of the last 8.");
+    expect(f.find((x) => x.key === "weekly.line:gas")!.statement).toBe("Gas and tolls usually run $45 a week; over in 8 of the last 8 weeks.");
+    const some = weeks(8).map((w, i) => ({ ...w, byCategory: { gift: i < 3 ? 2500 : 0, gas: 0 } }));
+    expect(many(weeklyLineFacts(data({ weekly: w2, weeks: some }))).find((x) => x.key === "weekly.line:gift")!.statement).toBe("Gifts: nothing most weeks; over in 3 of the last 8.");
   });
   it("says nothing with fewer full weeks, or weeks without spending", () => {
     expect(many(weeklyLineFacts(data({ weekly, weeks: weeks(MIN_WEEKS - 1) })))).toEqual([]);

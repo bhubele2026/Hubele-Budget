@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BillsSummary, BudgetLine, BudgetLineInput, BudgetMonthDetail, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexSummaryParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetBillsSummaryParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, VersionInfo, WatchAnswerBody, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchRecordResponse, WatchResponse, WatchRunResult, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BillsSummary, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetLine, BudgetLineInput, BudgetMonthDetail, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexSummaryParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetBillsSummaryParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, VersionInfo, WatchAnswerBody, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchRecordResponse, WatchResponse, WatchRunResult, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -3520,6 +3520,161 @@ export declare function useGetWatchFixes<TData = Awaited<ReturnType<typeof getWa
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
 };
+/**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export declare const getGetWatchBrainUrl: () => string;
+export declare const getWatchBrain: (options?: RequestInit) => Promise<BrainResponse>;
+export declare const getGetWatchBrainQueryKey: () => readonly ["/api/watch/brain"];
+export declare const getGetWatchBrainQueryOptions: <TData = Awaited<ReturnType<typeof getWatchBrain>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchBrainQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchBrain>>>;
+export type GetWatchBrainQueryError = ErrorType<unknown>;
+/**
+ * @summary What H2 knows about this household
+ */
+export declare function useGetWatchBrain<TData = Awaited<ReturnType<typeof getWatchBrain>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export declare const getTeachBrainFactUrl: () => string;
+export declare const teachBrainFact: (brainTeachBody: BrainTeachBody, options?: RequestInit) => Promise<BrainFact>;
+export declare const getTeachBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+        data: BodyType<BrainTeachBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+    data: BodyType<BrainTeachBody>;
+}, TContext>;
+export type TeachBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof teachBrainFact>>>;
+export type TeachBrainFactMutationBody = BodyType<BrainTeachBody>;
+export type TeachBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Tell H2 something, or record a decision
+ */
+export declare const useTeachBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+        data: BodyType<BrainTeachBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+    data: BodyType<BrainTeachBody>;
+}, TContext>;
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export declare const getPatchBrainFactUrl: (id: string) => string;
+export declare const patchBrainFact: (id: string, brainPatchBody: BrainPatchBody, options?: RequestInit) => Promise<BrainFact>;
+export declare const getPatchBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+        id: string;
+        data: BodyType<BrainPatchBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+    id: string;
+    data: BodyType<BrainPatchBody>;
+}, TContext>;
+export type PatchBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof patchBrainFact>>>;
+export type PatchBrainFactMutationBody = BodyType<BrainPatchBody>;
+export type PatchBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export declare const usePatchBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+        id: string;
+        data: BodyType<BrainPatchBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+    id: string;
+    data: BodyType<BrainPatchBody>;
+}, TContext>;
+/**
+ * @summary Delete a taught fact or decision
+ */
+export declare const getDeleteBrainFactUrl: (id: string) => string;
+export declare const deleteBrainFact: (id: string, options?: RequestInit) => Promise<void>;
+export declare const getDeleteBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+    id: string;
+}, TContext>;
+export type DeleteBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBrainFact>>>;
+export type DeleteBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Delete a taught fact or decision
+ */
+export declare const useDeleteBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+    id: string;
+}, TContext>;
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export declare const getMarkBrainFactWrongUrl: (id: string) => string;
+export declare const markBrainFactWrong: (id: string, options?: RequestInit) => Promise<void>;
+export declare const getMarkBrainFactWrongMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+    id: string;
+}, TContext>;
+export type MarkBrainFactWrongMutationResult = NonNullable<Awaited<ReturnType<typeof markBrainFactWrong>>>;
+export type MarkBrainFactWrongMutationError = ErrorType<void>;
+/**
+ * @summary Say a learned fact is wrong
+ */
+export declare const useMarkBrainFactWrong: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+    id: string;
+}, TContext>;
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export declare const getLearnBrainNowUrl: () => string;
+export declare const learnBrainNow: (options?: RequestInit) => Promise<BrainLearnResult>;
+export declare const getLearnBrainNowMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+export type LearnBrainNowMutationResult = NonNullable<Awaited<ReturnType<typeof learnBrainNow>>>;
+export type LearnBrainNowMutationError = ErrorType<void>;
+/**
+ * @summary Learn now (owner only)
+ */
+export declare const useLearnBrainNow: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
 /**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.
  * @summary What the proactive monitor noticed (open by default), newest first

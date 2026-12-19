@@ -29759,6 +29759,381 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
     }[];
 }>;
 /**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export declare const getWatchBrainResponseTopicsItemFactsItemAboutOneKeyMax = 120;
+export declare const getWatchBrainResponseTopicsItemFactsItemAboutOneLabelMax = 80;
+export declare const GetWatchBrainResponse: zod.ZodObject<{
+    topics: zod.ZodArray<zod.ZodObject<{
+        topic: zod.ZodEnum<["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "rules", "other"]>;
+        facts: zod.ZodArray<zod.ZodObject<{
+            id: zod.ZodString;
+            origin: zod.ZodEnum<["learned", "taught", "decision"]>;
+            topic: zod.ZodEnum<["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "rules", "other"]>;
+            statement: zod.ZodString;
+            pinned: zod.ZodBoolean;
+            authorName: zod.ZodNullable<zod.ZodString>;
+            since: zod.ZodDate;
+            updatedAt: zod.ZodDate;
+            previous: zod.ZodNullable<zod.ZodObject<{
+                statement: zod.ZodString;
+                until: zod.ZodDate;
+            }, "strip", zod.ZodTypeAny, {
+                statement: string;
+                until: Date;
+            }, {
+                statement: string;
+                until: Date;
+            }>>;
+            about: zod.ZodUnion<[zod.ZodObject<{
+                type: zod.ZodEnum<["store", "category", "bill", "debt", "person"]>;
+                key: zod.ZodString;
+                label: zod.ZodString;
+            }, "strip", zod.ZodTypeAny, {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            }, {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            }>, zod.ZodNull]>;
+            neverFlag: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }, {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        facts: {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }[];
+        topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    }, {
+        facts: {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }[];
+        topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    }>, "many">;
+    total: zod.ZodNumber;
+    lastLearnedAt: zod.ZodNullable<zod.ZodDate>;
+}, "strip", zod.ZodTypeAny, {
+    total: number;
+    topics: {
+        facts: {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }[];
+        topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    }[];
+    lastLearnedAt: Date | null;
+}, {
+    total: number;
+    topics: {
+        facts: {
+            id: string;
+            statement: string;
+            pinned: boolean;
+            updatedAt: Date;
+            previous: {
+                statement: string;
+                until: Date;
+            } | null;
+            since: Date;
+            topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            origin: "learned" | "taught" | "decision";
+            authorName: string | null;
+            about: {
+                type: "person" | "category" | "debt" | "bill" | "store";
+                label: string;
+                key: string;
+            } | null;
+            neverFlag: boolean;
+        }[];
+        topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    }[];
+    lastLearnedAt: Date | null;
+}>;
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export declare const teachBrainFactBodyStatementMax = 240;
+export declare const teachBrainFactBodyAboutKeyMax = 120;
+export declare const teachBrainFactBodyAboutLabelMax = 80;
+export declare const TeachBrainFactBody: zod.ZodObject<{
+    statement: zod.ZodString;
+    topic: zod.ZodOptional<zod.ZodEnum<["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "rules", "other"]>>;
+    kind: zod.ZodEnum<["taught", "decision"]>;
+    about: zod.ZodOptional<zod.ZodObject<{
+        type: zod.ZodEnum<["store", "category", "bill", "debt", "person"]>;
+        key: zod.ZodString;
+        label: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    }, {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    }>>;
+    neverFlag: zod.ZodOptional<zod.ZodBoolean>;
+}, "strip", zod.ZodTypeAny, {
+    kind: "taught" | "decision";
+    statement: string;
+    topic?: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    about?: {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    } | undefined;
+    neverFlag?: boolean | undefined;
+}, {
+    kind: "taught" | "decision";
+    statement: string;
+    topic?: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    about?: {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    } | undefined;
+    neverFlag?: boolean | undefined;
+}>;
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export declare const PatchBrainFactParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const patchBrainFactBodyStatementMax = 240;
+export declare const PatchBrainFactBody: zod.ZodObject<{
+    statement: zod.ZodOptional<zod.ZodString>;
+    pinned: zod.ZodOptional<zod.ZodBoolean>;
+    topic: zod.ZodOptional<zod.ZodEnum<["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "rules", "other"]>>;
+    neverFlag: zod.ZodOptional<zod.ZodBoolean>;
+}, "strip", zod.ZodTypeAny, {
+    statement?: string | undefined;
+    pinned?: boolean | undefined;
+    topic?: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    neverFlag?: boolean | undefined;
+}, {
+    statement?: string | undefined;
+    pinned?: boolean | undefined;
+    topic?: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    neverFlag?: boolean | undefined;
+}>;
+export declare const patchBrainFactResponseAboutOneKeyMax = 120;
+export declare const patchBrainFactResponseAboutOneLabelMax = 80;
+export declare const PatchBrainFactResponse: zod.ZodObject<{
+    id: zod.ZodString;
+    origin: zod.ZodEnum<["learned", "taught", "decision"]>;
+    topic: zod.ZodEnum<["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "rules", "other"]>;
+    statement: zod.ZodString;
+    pinned: zod.ZodBoolean;
+    authorName: zod.ZodNullable<zod.ZodString>;
+    since: zod.ZodDate;
+    updatedAt: zod.ZodDate;
+    previous: zod.ZodNullable<zod.ZodObject<{
+        statement: zod.ZodString;
+        until: zod.ZodDate;
+    }, "strip", zod.ZodTypeAny, {
+        statement: string;
+        until: Date;
+    }, {
+        statement: string;
+        until: Date;
+    }>>;
+    about: zod.ZodUnion<[zod.ZodObject<{
+        type: zod.ZodEnum<["store", "category", "bill", "debt", "person"]>;
+        key: zod.ZodString;
+        label: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    }, {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    }>, zod.ZodNull]>;
+    neverFlag: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+    statement: string;
+    pinned: boolean;
+    updatedAt: Date;
+    previous: {
+        statement: string;
+        until: Date;
+    } | null;
+    since: Date;
+    topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    origin: "learned" | "taught" | "decision";
+    authorName: string | null;
+    about: {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    } | null;
+    neverFlag: boolean;
+}, {
+    id: string;
+    statement: string;
+    pinned: boolean;
+    updatedAt: Date;
+    previous: {
+        statement: string;
+        until: Date;
+    } | null;
+    since: Date;
+    topic: "income" | "bills" | "debts" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    origin: "learned" | "taught" | "decision";
+    authorName: string | null;
+    about: {
+        type: "person" | "category" | "debt" | "bill" | "store";
+        label: string;
+        key: string;
+    } | null;
+    neverFlag: boolean;
+}>;
+/**
+ * @summary Delete a taught fact or decision
+ */
+export declare const DeleteBrainFactParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export declare const MarkBrainFactWrongParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export declare const LearnBrainNowResponse: zod.ZodObject<{
+    derived: zod.ZodNumber;
+    written: zod.ZodNumber;
+    updated: zod.ZodNumber;
+    superseded: zod.ZodNumber;
+    closed: zod.ZodNumber;
+    unchanged: zod.ZodNumber;
+}, "strip", zod.ZodTypeAny, {
+    updated: number;
+    derived: number;
+    superseded: number;
+    closed: number;
+    written: number;
+    unchanged: number;
+}, {
+    updated: number;
+    derived: number;
+    superseded: number;
+    closed: number;
+    written: number;
+    unchanged: number;
+}>;
+/**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.
  * @summary What the proactive monitor noticed (open by default), newest first
  */

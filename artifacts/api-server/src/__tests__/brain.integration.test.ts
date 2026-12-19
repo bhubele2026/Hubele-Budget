@@ -323,7 +323,7 @@ describe("the learner, on sixteen weeks of invented history", () => {
       expect(dataOf(f)).toMatchObject({ typicalCents: median(spent), weeksOver: over, weeks: 8, lineCents: l.cents });
     }
     // 160..200 by week, last eight full weeks: median $185, over $190 in the two $200 weeks.
-    expect((await factOf(`weekly.line:${cat.grocer}`))!.statement).toBe("Groceries usually run $185 a week; over in 2 of the last 8 weeks.");
+    expect((await factOf(`weekly.line:${cat.grocer}`))!.statement).toBe("Groceries usually runs $185 a week; over in 2 of the last 8 weeks.");
   });
 
   it("⭐ parity: habits equal the weekly spending facts' weekday totals and charge counts", async () => {

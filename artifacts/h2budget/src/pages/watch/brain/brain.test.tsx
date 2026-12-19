@@ -71,7 +71,7 @@ beforeEach(() => {
   h.wrong = [];
   h.learned = 0;
   h.cache = [];
-  h.brain = brain([{ topic: "spending", facts: [fact("a", { statement: "Groceries usually run $185 a week; over in 2 of the last 8 weeks." })] }]);
+  h.brain = brain([{ topic: "spending", facts: [fact("a", { statement: "Groceries usually runs $185 a week; over in 2 of the last 8 weeks." })] }]);
 });
 afterEach(cleanup);
 
@@ -84,7 +84,7 @@ describe("Brain", () => {
 
   it("shows a learned fact with its sentence and 'Since <date>', and a quiet Wrong", () => {
     render(<Brain />);
-    expect(screen.getByTestId("brain-statement-a").textContent).toBe("Groceries usually run $185 a week; over in 2 of the last 8 weeks.");
+    expect(screen.getByTestId("brain-statement-a").textContent).toBe("Groceries usually runs $185 a week; over in 2 of the last 8 weeks.");
     expect(screen.getByTestId("brain-since-a").textContent).toBe("Since Dec 5");
     fireEvent.click(screen.getByTestId("brain-wrong-a"));
     expect(h.wrong).toEqual(["a"]);

@@ -154,11 +154,16 @@ export const weeklyLineFacts: Deriver = (d) => {
     const spent = weeks.map((x) => x.byCategory[l.categoryId] ?? 0);
     const typical = median(spent);
     const over = spent.filter((c) => envelopeRow({ id: l.categoryId, name: l.name, group: "everyday", plan: l.cents / 100, spent: c / 100, weekly: true }).over > 0).length;
-    const tail = over === 0 ? `not over in any of the last ${weeks.length} weeks.` : `over in ${over} of the last ${weeks.length} weeks.`;
+    const name = tidyName(l.name);
+    // A line that usually spends nothing says so; the verb agrees with the name ("Groceries runs", "Gas and tolls run").
+    const statement =
+      typical === 0
+        ? `${name}: nothing most weeks; ${over === 0 ? "not over in any" : `over in ${over}`} of the last ${weeks.length}.`
+        : `${name} usually ${/(\band\b|&|\+)/i.test(name) ? "run" : "runs"} ${say(typical)} a week; ${over === 0 ? `not over in any of the last ${weeks.length} weeks.` : `over in ${over} of the last ${weeks.length} weeks.`}`;
     out.push({
       key: `weekly.line:${l.categoryId}`,
       topic: "spending",
-      statement: fit(`${tidyName(l.name)} usually run ${say(typical)} a week; ${tail}`),
+      statement: fit(statement),
       keyFigure: typical,
       shape: "line",
       data: { categoryId: l.categoryId, lineCents: l.cents, typicalCents: typical, weeksOver: over, weeks: weeks.length },
