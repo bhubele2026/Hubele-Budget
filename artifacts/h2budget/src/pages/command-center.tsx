@@ -23,7 +23,7 @@ import { householdToday } from "@/lib/householdDay";
 import { txnRoute } from "@/lib/accountRoute";
 import { accountViewOf, buildEntries } from "@/pages/next/accounts/entries";
 import { cn } from "@/lib/utils";
-import { BigNumber, Card, Chip, GrowFill, Label, MediumNumber, cents, table, td, th, useHero } from "@/ui";
+import { BigNumber, Card, Chip, GrowFill, Label, MediumNumber, cents, table, td, th, useHero, whole } from "@/ui";
 import { Collapse } from "@/components/collapse";
 import { useRise } from "@/lib/motion";
 import { useSpine } from "@/hooks/useSpine";
@@ -229,7 +229,7 @@ function BankAndH2({
                     className="-mx-2 min-h-0 min-w-0 px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
                     data-testid={`br-${dir}-button`}
                   >
-                    <MediumNumber as="span" value={cents(figure).replace(/\.\d\d$/, "")} />
+                    <MediumNumber as="span" value={whole(figure)} />
                   </Clickable>
                 </div>
               </div>
