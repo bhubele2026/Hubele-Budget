@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FALLBACK_LINE, MAX_TEXT_LENGTH, alertLine, bySeverity, composeText, dollars, shortDay, signOff } from "../lib/watch/words";
+import { FALLBACK_LINE, MAX_TEXT_LENGTH, SERIOUS_KINDS, TONES, alertLine, alertLines, bySeverity, composeText, dollars, shortDay, signOff, toTone, type Tone } from "../lib/watch/words";
 
 // (Watch W2) Every template pinned. All figures and names here are made up.
 
@@ -10,7 +10,7 @@ const NAMES = {
   debts: new Map([["d1", "Harbor Card"]]),
 };
 const withFacts = (kind: string, facts: Record<string, unknown>, summary = "A summary line.") => ({ kind, payload: { summary, facts } });
-const flat = (kind: string, payload: Record<string, unknown>) => ({ kind, payload });
+const flat = (kind: string, payload: Record<string, unknown>) => ({ kind, payload }) as unknown as ReturnType<typeof withFacts>;
 
 describe("figures and dates", () => {
   it("says whole dollars, with a thousands comma and a minus sign", () => {
@@ -200,5 +200,111 @@ describe("bySeverity", () => {
       { id: "d", severity: "high" },
     ]);
     expect(out.map((x) => x.id)).toEqual(["b", "d", "c", "a"]);
+  });
+});
+
+// ── tones ──────────────────────────────────────────────────────────────────────────────────────
+
+const CASES: Array<ReturnType<typeof withFacts>> = [
+  flat("bill_increase", { itemId: "i1", latest: 120, median: 100, increase: 20 }),
+  flat("category_acceleration", { categoryId: "c1", spentMtd: 210, planned: 500, projected: 620, overBy: 120 }),
+  flat("shortfall_before_income", { lowestUntilPayday: 120, cashBuffer: 200, shortBy: 80, lowestDate: "2026-12-22" }),
+  flat("duplicate_charge", { amount: 42, dates: ["2026-12-17", "2026-12-17"] }),
+  flat("goal_behind", { goalId: "g1", remaining: 400, requiredMonthly: 100, monthlyContribution: 50, overdue: false }),
+  flat("goal_behind", { goalId: "g1", remaining: 400, overdue: true }),
+  flat("bank_stale", { quietHours: 120 }),
+  withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 }),
+  withFacts("weekly_line", { line: "Dining", spent: 42, amount: 50 }),
+  withFacts("weekly_total", { spent: 390, cap: 350, over: 40 }),
+  withFacts("weekly_total", { spent: 290, cap: 350 }),
+  withFacts("monthly_line", { line: "Gifts", spent: 480, plan: 400, over: 80, noBudget: false }),
+  withFacts("monthly_line", { line: "Gifts", spent: 60, noBudget: true }),
+  withFacts("repeat_unplanned", { amounts: [12, 12] }),
+  withFacts("new_subscription", { amount: 15, date: "2026-12-03" }),
+  withFacts("big_charge", { amount: 480, date: "2026-12-03" }),
+  withFacts("bill_late", { itemId: "i1", dueDate: "2026-12-15", planned: 90 }),
+  withFacts("cash_under_cushion", { lowestProjected: 120, lowestDate: "2026-12-22", cashBuffer: 200, shortBy: 80 }),
+  withFacts("debt_pace", { kind: "week_unpaid", payDate: "2026-12-20", planMonthly: 1000 }),
+  withFacts("debt_pace", { kind: "month_behind", paid: 400, planMonthly: 1000, behind: 150 }),
+  withFacts("card_creep", { debtId: "d1", today: 2400, weekAgo: 2315, rose: 85 }),
+];
+const figures = (line: string) => (line.match(/-?\$[\d,]+|\b\d+ (?:days?|hours)\b/g) ?? []).sort();
+const ctxFor = (tone: Tone) => ({ names: NAMES, todayISO: "2026-12-18", tone });
+
+describe("tones", () => {
+  it("toTone reads anything unknown as blunt", () => {
+    expect(TONES).toEqual(["blunt", "snarky", "plain"]);
+    expect(toTone("snarky")).toBe("snarky");
+    expect(toTone("plain")).toBe("plain");
+    for (const v of [undefined, null, "", "mean", 4]) expect(toTone(v)).toBe("blunt");
+  });
+
+  it("every kind in every tone carries the same figures", () => {
+    for (const f of CASES) {
+      const blunt = figures(alertLine(f, ctxFor("blunt")));
+      expect(blunt.length, f.kind).toBeGreaterThan(0 - 1);
+      for (const tone of ["snarky", "plain"] as const) {
+        expect(figures(alertLine(f, ctxFor(tone))), `${f.kind} ${tone}`).toEqual(blunt);
+      }
+    }
+  });
+
+  it("snarky keeps the blunt line first, whole, and adds one jab on the spending kinds", () => {
+    const f = withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 });
+    expect(alertLine(f, ctxFor("snarky"))).toBe("Dining: $88 of $50. $38 over. Nothing left until Sunday. The line was not a suggestion.");
+    expect(alertLine(withFacts("big_charge", { amount: 480, date: "2026-12-03" }), ctxFor("snarky"))).toBe(
+      "Big charge: $480 on Dec 3. Not in the plan. The plan was not consulted.",
+    );
+  });
+
+  it("the serious kinds ignore snarky: the blunt wording, word for word", () => {
+    const serious = CASES.filter((f) => SERIOUS_KINDS.has(f.kind));
+    expect(new Set(serious.map((f) => f.kind))).toEqual(SERIOUS_KINDS);
+    for (const f of serious) expect(alertLine(f, ctxFor("snarky"))).toBe(alertLine(f, ctxFor("blunt")));
+  });
+
+  it("plain is neutral wording", () => {
+    expect(alertLine(withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 }), ctxFor("plain"))).toBe(
+      "Dining is $38 over its $50 for this week ($88 spent).",
+    );
+    expect(alertLine(withFacts("bill_late", { itemId: "i1", dueDate: "2026-12-15" }), ctxFor("plain"))).toBe("Electric bill is 3 days past due.");
+  });
+
+  it("no tone writes an exclamation mark, 'please', profanity, an insult or non-ASCII", () => {
+    for (const tone of TONES) {
+      for (const f of CASES) {
+        expect(alertLine(f, ctxFor(tone)), `${f.kind} ${tone}`).not.toMatch(/!|please|[^\x00-\x7F]|\b(stupid|idiot|lazy|fat|dumb|damn|hell|shit|fuck)\b/i);
+      }
+    }
+  });
+
+  it("a snarky text carries at most ONE jab (the first line that can take one)", () => {
+    const fs = [
+      withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 }),
+      withFacts("big_charge", { amount: 480, date: "2026-12-03" }),
+      flat("duplicate_charge", { amount: 42, dates: ["2026-12-17", "2026-12-17"] }),
+    ];
+    const lines = alertLines(fs, ctxFor("snarky"));
+    expect(lines[0]).toContain("The line was not a suggestion.");
+    expect(lines[1]).toBe("Big charge: $480 on Dec 3. Not in the plan.");
+    expect(lines[2]).toBe("Possible double charge: $42 twice on Dec 17.");
+    // blunt and plain are never jabbed
+    expect(alertLines(fs, ctxFor("blunt"))[1]).toBe(lines[1]);
+  });
+
+  it("the 480-character rule holds in every tone", () => {
+    for (const tone of TONES) {
+      const lines = alertLines(Array.from({ length: 30 }, (_, i) => CASES[i % CASES.length]!), ctxFor(tone));
+      const text = composeText({ greeting: "g".repeat(80), lines, senderName: "n".repeat(40) });
+      expect(text.length, tone).toBeLessThanOrEqual(MAX_TEXT_LENGTH);
+      expect(text.endsWith(`H2, for ${"n".repeat(40)}`)).toBe(true);
+    }
+  });
+
+  it("the fallback is the same in every tone", () => {
+    for (const tone of TONES) {
+      expect(alertLine({ kind: "weekly_line", payload: { summary: "Own summary.", facts: {} } }, { tone })).toBe("Own summary.");
+      expect(alertLine({ kind: "nope", payload: {} }, { tone })).toBe(FALLBACK_LINE);
+    }
   });
 });

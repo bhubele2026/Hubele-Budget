@@ -32436,6 +32436,8 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
     morningAt: zod.ZodString;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
     mode: zod.ZodEnum<["live", "preview"]>;
     consentText: zod.ZodString;
     isOwner: zod.ZodBoolean;
@@ -32471,6 +32473,8 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32492,6 +32496,8 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32517,6 +32523,8 @@ export declare const UpdateWatchTextsBody: zod.ZodObject<{
     morningAt: zod.ZodOptional<zod.ZodString>;
     greeting: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     senderName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    tone: zod.ZodOptional<zod.ZodEnum<["blunt", "snarky", "plain"]>>;
+    volume: zod.ZodOptional<zod.ZodEnum<["all", "morning"]>>;
 }, "strip", zod.ZodTypeAny, {
     alertsOn?: boolean | undefined;
     morningOn?: boolean | undefined;
@@ -32525,6 +32533,8 @@ export declare const UpdateWatchTextsBody: zod.ZodObject<{
     morningAt?: string | undefined;
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
+    tone?: "blunt" | "snarky" | "plain" | undefined;
+    volume?: "all" | "morning" | undefined;
 }, {
     alertsOn?: boolean | undefined;
     morningOn?: boolean | undefined;
@@ -32533,6 +32543,8 @@ export declare const UpdateWatchTextsBody: zod.ZodObject<{
     morningAt?: string | undefined;
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
+    tone?: "blunt" | "snarky" | "plain" | undefined;
+    volume?: "all" | "morning" | undefined;
 }>;
 export declare const UpdateWatchTextsResponse: zod.ZodObject<{
     phoneLast4: zod.ZodNullable<zod.ZodString>;
@@ -32545,6 +32557,8 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
     morningAt: zod.ZodString;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
     mode: zod.ZodEnum<["live", "preview"]>;
     consentText: zod.ZodString;
     isOwner: zod.ZodBoolean;
@@ -32580,6 +32594,8 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32601,6 +32617,8 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32678,6 +32696,8 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
     morningAt: zod.ZodString;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
     mode: zod.ZodEnum<["live", "preview"]>;
     consentText: zod.ZodString;
     isOwner: zod.ZodBoolean;
@@ -32713,6 +32733,8 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32734,6 +32756,8 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
     morningAt: string;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     consentText: string;
     deliveries: {
         status: string;
@@ -32754,12 +32778,16 @@ export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
     alertsOn: zod.ZodBoolean;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32768,6 +32796,8 @@ export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>;
@@ -32779,12 +32809,16 @@ export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
     alertsOn: zod.ZodBoolean;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32793,6 +32827,8 @@ export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>, "many">;
@@ -32811,12 +32847,18 @@ export declare const updateWatchTextMemberBodySenderNameMax = 40;
 export declare const UpdateWatchTextMemberBody: zod.ZodObject<{
     greeting: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     senderName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    tone: zod.ZodOptional<zod.ZodEnum<["blunt", "snarky", "plain"]>>;
+    volume: zod.ZodOptional<zod.ZodEnum<["all", "morning"]>>;
 }, "strip", zod.ZodTypeAny, {
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
+    tone?: "blunt" | "snarky" | "plain" | undefined;
+    volume?: "all" | "morning" | undefined;
 }, {
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
+    tone?: "blunt" | "snarky" | "plain" | undefined;
+    volume?: "all" | "morning" | undefined;
 }>;
 export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     userId: zod.ZodString;
@@ -32826,12 +32868,16 @@ export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     alertsOn: zod.ZodBoolean;
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
+    tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
+    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32840,6 +32886,8 @@ export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     alertsOn: boolean;
     greeting: string | null;
     senderName: string | null;
+    tone: "blunt" | "snarky" | "plain";
+    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>;

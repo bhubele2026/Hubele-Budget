@@ -25,7 +25,51 @@ export interface LineNames {
   debts?: ReadonlyMap<string, string>;
 }
 
+/** How the bot talks to one member: blunt (the default), snarky (light teasing about spending), plain (neutral). */
+export type Tone = "blunt" | "snarky" | "plain";
+export const TONES: readonly Tone[] = ["blunt", "snarky", "plain"];
+export function toTone(v: unknown): Tone {
+  return v === "snarky" || v === "plain" ? v : "blunt";
+}
+
+/** How often a member is texted: every alert plus the morning text, or the morning text only. */
+export type Volume = "all" | "morning";
+export function toVolume(v: unknown): Volume {
+  return v === "morning" ? "morning" : "all";
+}
+
+function asRecord(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+}
+
+/** The finding's escalation step (0 heads-up, 1 over, 2+ each further $20). Read defensively: absent is 0. */
+export function findingStep(payload: unknown): number {
+  const p = asRecord(payload);
+  const raw = asRecord(p.facts).step ?? p.step;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : 0;
+}
+
+/** `facts.quiet === true` means the Watch never wants this one texted. Read defensively: absent is false. */
+export function isQuietFinding(payload: unknown): boolean {
+  const p = asRecord(payload);
+  return (asRecord(p.facts).quiet ?? p.quiet) === true;
+}
+
+/**
+ * Kinds that are never teased, whatever the tone: a late bill, cash under the cushion, a shortfall, a missed debt
+ * payment, a possible double charge, a stale bank feed. `snarky` uses the blunt wording for them.
+ */
+export const SERIOUS_KINDS: ReadonlySet<string> = new Set([
+  "bill_late",
+  "cash_under_cushion",
+  "shortfall_before_income",
+  "debt_pace",
+  "duplicate_charge",
+  "bank_stale",
+]);
+
 export interface LineContext {
+  tone?: Tone;
   names?: LineNames;
   /** The household's today, YYYY-MM-DD: lets a late bill say how many days late. */
   todayISO?: string;
@@ -228,15 +272,195 @@ const MAKERS: Record<string, Maker> = {
   },
 };
 
-/** One short line for one finding. Never empty, never throws. */
+// ── plain: the same figures in neutral words (every kind, serious ones too) ───────────────────────
+const PLAIN: Record<string, Maker> = {
+  bill_increase: (f, c) => {
+    const latest = num(f.latest);
+    const median = num(f.median);
+    const up = num(f.increase);
+    if (!needAll(latest, median, up)) return null;
+    const name = nameOf(c.names?.items, f.itemId) ?? "A bill";
+    return `${name} was ${dollars(latest!)}, up ${dollars(up!)} from the usual ${dollars(median!)}.`;
+  },
+  category_acceleration: (f, c) => {
+    const spent = num(f.spentMtd);
+    const planned = num(f.planned);
+    const projected = num(f.projected);
+    const over = num(f.overBy);
+    if (!needAll(spent, planned, projected, over)) return null;
+    const name = nameOf(c.names?.categories, f.categoryId) ?? "A category";
+    return `${name} is on pace for ${dollars(projected!)} against its ${dollars(planned!)} this month, ${dollars(over!)} over. ${dollars(spent!)} is spent so far.`;
+  },
+  shortfall_before_income: (f) => {
+    const lowest = num(f.lowestUntilPayday);
+    const buffer = num(f.cashBuffer);
+    const short = num(f.shortBy);
+    if (!needAll(lowest, buffer, short)) return null;
+    const day = shortDay(f.lowestDate);
+    return `Cash is projected to reach ${dollars(lowest!)}${day ? ` on ${day}` : " before payday"}, which is ${dollars(short!)} under the ${dollars(buffer!)} cushion.`;
+  },
+  duplicate_charge: (f) => {
+    const amount = num(f.amount);
+    if (amount === null) return null;
+    const dates = Array.isArray(f.dates) ? f.dates.map(shortDay).filter((d): d is string => d !== null) : [];
+    const when = dates.length >= 2 ? (dates[0] === dates[1] ? ` on ${dates[0]}` : ` on ${dates[0]} and ${dates[1]}`) : "";
+    return `A charge of ${dollars(amount)} appears twice${when}.`;
+  },
+  goal_behind: (f, c) => {
+    const remaining = num(f.remaining);
+    if (remaining === null) return null;
+    const name = nameOf(c.names?.goals, f.goalId) ?? "A goal";
+    if (f.overdue === true) return `${name} is past its date with ${dollars(remaining)} to go.`;
+    const need = num(f.requiredMonthly);
+    const have = num(f.monthlyContribution);
+    if (need === null || have === null) return `${name} is behind, with ${dollars(remaining)} to go.`;
+    return `${name} has ${dollars(remaining)} to go and needs ${dollars(need)} a month. It is getting ${dollars(have)}.`;
+  },
+  bank_stale: (f) => {
+    const hours = num(f.quietHours);
+    if (hours === null) return "The bank has not updated lately, so numbers may be out of date.";
+    const span = hours >= 48 ? `${Math.floor(hours / 24)} days` : `${Math.max(1, Math.round(hours))} hours`;
+    return `The bank has not updated in ${span}, so numbers may be out of date.`;
+  },
+  weekly_line: (f) => {
+    const spent = num(f.spent);
+    const amount = num(f.amount);
+    const line = str(f.line);
+    if (!needAll(spent, amount, line)) return null;
+    const over = num(f.over);
+    if (over !== null && over > 0) return `${line} is ${dollars(over)} over its ${dollars(amount!)} for this week (${dollars(spent!)} spent).`;
+    return `${line} is at ${dollars(spent!)} of its ${dollars(amount!)} this week, with ${dollars(Math.max(0, amount! - spent!))} left.`;
+  },
+  weekly_total: (f) => {
+    const spent = num(f.spent);
+    const cap = num(f.cap);
+    if (!needAll(spent, cap)) return null;
+    const over = num(f.over);
+    if (over !== null && over > 0) return `Everyday spending is ${dollars(over)} over its ${dollars(cap!)} this week (${dollars(spent!)} spent).`;
+    return `Everyday spending is ${dollars(spent!)} of ${dollars(cap!)} this week, with ${dollars(Math.max(0, cap! - spent!))} left.`;
+  },
+  monthly_line: (f) => {
+    const spent = num(f.spent);
+    const line = str(f.line);
+    if (!needAll(spent, line)) return null;
+    if (f.noBudget === true) return `${line} has ${dollars(spent!)} spent this month and no budget.`;
+    const plan = num(f.plan);
+    const over = num(f.over);
+    if (!needAll(plan, over)) return null;
+    return `${line} is ${dollars(over!)} over its ${dollars(plan!)} this month (${dollars(spent!)} spent).`;
+  },
+  repeat_unplanned: (f) => {
+    const amounts = Array.isArray(f.amounts) ? f.amounts.map(num).filter((n): n is number => n !== null) : [];
+    const amount = amounts.length ? amounts[amounts.length - 1]! : num(f.amount);
+    if (amount === null) return null;
+    const who = str(f.merchant) ?? str(f.name);
+    return `${who ? `A charge from ${who} of` : "A charge of about"} ${dollars(amount)} has repeated monthly and is not in the plan.`;
+  },
+  new_subscription: (f) => {
+    const amount = num(f.amount);
+    if (amount === null) return null;
+    const who = str(f.merchant) ?? str(f.name);
+    const day = shortDay(f.date);
+    return `A new subscription charge of ${dollars(amount)}${who ? ` from ${who}` : ""}${day ? ` appeared on ${day}` : " appeared"} and is not in the plan.`;
+  },
+  big_charge: (f) => {
+    const amount = num(f.amount);
+    if (amount === null) return null;
+    const who = str(f.merchant) ?? str(f.name);
+    const day = shortDay(f.date);
+    return `A charge of ${dollars(amount)}${who ? ` from ${who}` : ""}${day ? ` on ${day}` : ""} is not in the plan.`;
+  },
+  bill_late: (f, c) => {
+    const due = str(f.dueDate);
+    if (!due) return null;
+    const name = nameOf(c.names?.items, f.itemId) ?? str(f.label) ?? "A planned bill";
+    const late = c.todayISO ? daysBetween(due, c.todayISO) : null;
+    if (late !== null && late >= 1) return `${name} is ${late} ${late === 1 ? "day" : "days"} past due.`;
+    return `${name} was due ${shortDay(due) ?? due} and has not shown up.`;
+  },
+  cash_under_cushion: (f) => {
+    const low = num(f.lowestProjected);
+    const buffer = num(f.cashBuffer);
+    const short = num(f.shortBy);
+    if (!needAll(low, buffer, short)) return null;
+    const day = shortDay(f.lowestDate);
+    return `Checking is projected to reach ${dollars(low!)}${day ? ` on ${day}` : ""}, ${dollars(short!)} under the ${dollars(buffer!)} cushion.`;
+  },
+  debt_pace: (f) => {
+    if (f.kind === "week_unpaid") return "This week's debt payment is not marked paid.";
+    const paid = num(f.paid);
+    const plan = num(f.planMonthly);
+    const behind = num(f.behind);
+    if (!needAll(paid, plan, behind)) return null;
+    return `Debt payments are ${dollars(paid!)} of ${dollars(plan!)} this month, ${dollars(behind!)} behind pace.`;
+  },
+  card_creep: (f, c) => {
+    const rose = num(f.rose);
+    const today = num(f.today);
+    if (!needAll(rose, today)) return null;
+    const name = nameOf(c.names?.debts, f.debtId) ?? "A card";
+    return `${name}'s balance rose ${dollars(rose!)} in 7 days, to ${dollars(today!)}.`;
+  },
+};
+
+// ── snarky: the blunt line (figures first, untouched) plus one light jab about the SPENDING. ──────
+// Never about the person, never for a serious kind. A jab is a suffix, so every figure is the blunt line's.
+const JABS: Record<string, (f: Facts) => string> = {
+  bill_increase: () => "The bill got ideas.",
+  category_acceleration: () => "This one is sprinting.",
+  goal_behind: () => "The goal is waiting patiently.",
+  weekly_line: (f) => ((num(f.over) ?? 0) > 0 ? "The line was not a suggestion." : "Easy now."),
+  weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "The week still has days in it." : "Steady. Do not get cocky."),
+  monthly_line: (f) => (f.noBudget === true ? "It could use a number." : "That line had a number for a reason."),
+  repeat_unplanned: () => "A new regular. The plan was not told.",
+  new_subscription: () => "Welcome to the family, I guess.",
+  big_charge: () => "The plan was not consulted.",
+  card_creep: () => "The card is growing on its own.",
+};
+
+export const CLEAN_DAY_JAB = "Who are you and what did you do with the card.";
+
+function jabFor(finding: LineFinding): string | null {
+  if (SERIOUS_KINDS.has(finding.kind)) return null;
+  const jab = JABS[finding.kind];
+  return jab ? jab(factsOf(finding.payload)) : null;
+}
+
+/** One short line for one finding, in the member's tone. Never empty, never throws. */
 export function alertLine(finding: LineFinding, ctx: LineContext = {}): string {
+  const tone = ctx.tone ?? "blunt";
   try {
+    if (tone === "plain") {
+      const plain = PLAIN[finding.kind]?.(factsOf(finding.payload), ctx);
+      if (plain) return plain;
+    }
     const line = MAKERS[finding.kind]?.(factsOf(finding.payload), ctx);
-    if (line) return line;
+    if (line) {
+      const jab = tone === "snarky" ? jabFor(finding) : null;
+      return jab ? `${line} ${jab}` : line;
+    }
   } catch {
     // fall through to the summary
   }
   return summaryOf(finding.payload) ?? FALLBACK_LINE;
+}
+
+/**
+ * The lines of ONE text. Snarky allows one light jab per text: the first line that can take one gets it, the rest
+ * stay blunt. The figures are the same in every tone.
+ */
+export function alertLines(findings: readonly LineFinding[], ctx: LineContext = {}): string[] {
+  const tone = ctx.tone ?? "blunt";
+  let jabbed = false;
+  return findings.map((f) => {
+    if (tone !== "snarky") return alertLine(f, ctx);
+    const base = alertLine(f, { ...ctx, tone: "blunt" });
+    if (jabbed) return base;
+    const jab = base === summaryOf(f.payload) || base === FALLBACK_LINE ? null : jabFor(f);
+    if (!jab) return base;
+    jabbed = true;
+    return `${base} ${jab}`;
+  });
 }
 
 /** Most severe first; ties keep their given order. */
@@ -283,4 +507,42 @@ export function composeText(input: ComposeInput): string {
   // Even with no lines it is too long (a very long tail): keep what is most important, cut hard.
   const bare = build([], all.length);
   return bare.length <= MAX_TEXT_LENGTH ? bare : `${bare.slice(0, MAX_TEXT_LENGTH - 3)}...`;
+}
+
+// ── the one thing to do, and the win line ───────────────────────────────────────────────────────────
+
+/** Kinds that mean "something went over its amount". */
+const OVER_KINDS = new Set(["weekly_line", "weekly_total", "monthly_line", "category_acceleration"]);
+
+const TODO: Record<string, readonly [blunt: string, plain: string]> = {
+  bill_late: ["Pay the late bill first.", "pay the late bill."],
+  cash_under_cushion: ["Hold spending until the cash is back over the cushion.", "hold spending until cash is back over the cushion."],
+  shortfall_before_income: ["Hold spending until payday.", "hold spending until payday."],
+  debt_pace: ["Make the debt payment.", "make the debt payment."],
+  duplicate_charge: ["Check the card for the double charge.", "check the card for the double charge."],
+  bank_stale: ["Reconnect the bank in H2.", "reconnect the bank in H2."],
+  weekly_line: ["Hold that line until the week turns.", "hold spending on that line until the week turns."],
+  weekly_total: ["Hold spending until the week turns.", "hold spending until the week turns."],
+  monthly_line: ["Hold that line until the month turns.", "hold spending on that line until the month turns."],
+  category_acceleration: ["Slow that one down.", "slow spending on that category."],
+  bill_increase: ["Check the bill.", "check the bill."],
+  goal_behind: ["Look at the goal in H2.", "look at the goal in H2."],
+  repeat_unplanned: ["Decide if it stays.", "decide if it stays."],
+  new_subscription: ["Decide if it stays.", "decide if it stays."],
+  big_charge: ["Check that charge is yours.", "check that the charge is yours."],
+  card_creep: ["Look at the card in H2.", "look at the card in H2."],
+};
+
+/** The ONE thing to do, from the most important finding. Fixed wording; the same facts in every tone (none are quoted). */
+export function todoLine(findings: readonly Pick<LineFinding, "kind">[], tone: Tone = "blunt"): string | null {
+  const top = findings[0];
+  if (!top) return null;
+  const t = TODO[top.kind];
+  if (!t) return tone === "plain" ? "Next step: open H2 and look." : "Do first: open H2 and look.";
+  return tone === "plain" ? `Next step: ${t[1]}` : `Do first: ${t[0]}`;
+}
+
+/** True when the findings include something that went over an amount. */
+export function hasOverKind(findings: readonly Pick<LineFinding, "kind">[]): boolean {
+  return findings.some((f) => OVER_KINDS.has(f.kind));
 }

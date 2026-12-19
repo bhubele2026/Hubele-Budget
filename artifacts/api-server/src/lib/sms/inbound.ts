@@ -4,7 +4,7 @@ import { db, recapSettingsTable, recapDeliveriesTable, smsInboundTable } from "@
 import { emit } from "../../jobs/emit";
 import { getJobsMode } from "../../jobs/boss";
 import { QUEUES } from "../../jobs/queues";
-import { HELP_REPLY, START_REPLY, STOP_REPLY } from "../../recap/messages";
+import { HELP_REPLY, LESS_REPLY, MORE_REPLY, START_REPLY, STOP_REPLY } from "../../recap/messages";
 import { logger } from "../logger";
 import { phoneRef } from "./phone";
 import { sendSms } from "./send";
@@ -14,7 +14,7 @@ import { answerLastAlert, isExpectedReply } from "../watch/replies";
 // about a message we sent. Both are called by routes/sms.ts after the
 // X-Twilio-Signature check passed.
 
-export type InboundAction = "stop" | "start" | "help" | "expected" | "unhandled" | "unknown_sender";
+export type InboundAction = "stop" | "start" | "help" | "expected" | "volume" | "unhandled" | "unknown_sender";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const START_WORDS = new Set(["START", "UNSTOP", "YES"]);
@@ -118,6 +118,22 @@ export async function processInbound(input: {
     await reply(HELP_REPLY);
     await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "help" });
     return "help";
+  }
+
+  // (Watch W2) LESS = the morning text only; MORE = every alert again. From a member who has not stopped.
+  const volumeWord = body.trim().replace(/[.!\s]+$/g, "").toUpperCase();
+  if (volumeWord === "LESS" || volumeWord === "MORE") {
+    const live = rows.filter((r) => r.optedOutAt === null);
+    if (live.length) {
+      const volume = volumeWord === "LESS" ? "morning" : "all";
+      await db
+        .update(recapSettingsTable)
+        .set({ volume, updatedAt: new Date() })
+        .where(and(eq(recapSettingsTable.phoneE164, fromE164), isNotNull(recapSettingsTable.verifiedAt), isNull(recapSettingsTable.optedOutAt)));
+      await reply(volume === "morning" ? LESS_REPLY : MORE_REPLY);
+      await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: live[0]!.userId, action: "volume" });
+      return "volume";
+    }
   }
 
   // (Watch W2) OK / K / EXPECTED / FINE from a member who has not stopped answers their last alert text.

@@ -5,6 +5,8 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { WatchTextMemberTone } from "./watchTextMemberTone";
+import type { WatchTextMemberVolume } from "./watchTextMemberVolume";
 export interface WatchTextMember {
     userId: string;
     firstName: string;
@@ -15,5 +17,7 @@ export interface WatchTextMember {
     greeting: string | null;
     /** @nullable */
     senderName: string | null;
+    tone: WatchTextMemberTone;
+    volume: WatchTextMemberVolume;
 }
 //# sourceMappingURL=watchTextMember.d.ts.map

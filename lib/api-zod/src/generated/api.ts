@@ -13975,6 +13975,8 @@ export const GetWatchTextsResponse = zod.object({
   morningAt: zod.string().describe("HH:MM household time"),
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
   mode: zod.enum(["live", "preview"]),
   consentText: zod.string(),
   isOwner: zod.boolean(),
@@ -14025,6 +14027,8 @@ export const UpdateWatchTextsBody = zod.object({
   morningAt: zod.string().regex(updateWatchTextsBodyMorningAtRegExp).optional(),
   greeting: zod.string().max(updateWatchTextsBodyGreetingMax).nullish(),
   senderName: zod.string().max(updateWatchTextsBodySenderNameMax).nullish(),
+  tone: zod.enum(["blunt", "snarky", "plain"]).optional(),
+  volume: zod.enum(["all", "morning"]).optional(),
 });
 
 export const UpdateWatchTextsResponse = zod.object({
@@ -14042,6 +14046,8 @@ export const UpdateWatchTextsResponse = zod.object({
   morningAt: zod.string().describe("HH:MM household time"),
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
   mode: zod.enum(["live", "preview"]),
   consentText: zod.string(),
   isOwner: zod.boolean(),
@@ -14118,6 +14124,8 @@ export const ConfirmWatchTextVerificationResponse = zod.object({
   morningAt: zod.string().describe("HH:MM household time"),
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
   mode: zod.enum(["live", "preview"]),
   consentText: zod.string(),
   isOwner: zod.boolean(),
@@ -14152,6 +14160,8 @@ export const ListWatchTextMembersResponseItem = zod.object({
   alertsOn: zod.boolean(),
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
 });
 export const ListWatchTextMembersResponse = zod.array(
   ListWatchTextMembersResponseItem,
@@ -14174,6 +14184,8 @@ export const UpdateWatchTextMemberBody = zod.object({
     .string()
     .max(updateWatchTextMemberBodySenderNameMax)
     .nullish(),
+  tone: zod.enum(["blunt", "snarky", "plain"]).optional(),
+  volume: zod.enum(["all", "morning"]).optional(),
 });
 
 export const UpdateWatchTextMemberResponse = zod.object({
@@ -14184,6 +14196,8 @@ export const UpdateWatchTextMemberResponse = zod.object({
   alertsOn: zod.boolean(),
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
 });
 
 /**

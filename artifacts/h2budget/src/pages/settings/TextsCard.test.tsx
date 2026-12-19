@@ -59,6 +59,8 @@ const base = {
   morningAt: "07:00",
   greeting: null,
   senderName: null,
+  tone: "blunt",
+  volume: "all",
   mode: "preview",
   consentText: "I agree to get H2 Budget texts at this number.",
   isOwner: false,
@@ -160,6 +162,21 @@ describe("Settings > Texts", () => {
     expect(m.update.mock.calls[4]![0]).toEqual({ data: { quietEnd: "06:30" } });
   });
 
+  it("the volume saves through the one PUT: Every alert or Morning only", () => {
+    renderCard();
+    expect((screen.getByTestId("texts-volume") as HTMLSelectElement).value).toBe("all");
+    expect(Array.from((screen.getByTestId("texts-volume") as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(["Every alert", "Morning only"]);
+    fireEvent.change(screen.getByTestId("texts-volume"), { target: { value: "morning" } });
+    expect(m.update.mock.calls[0]![0]).toEqual({ data: { volume: "morning" } });
+  });
+
+  it("the tone saves through the one PUT", () => {
+    renderCard();
+    expect((screen.getByTestId("texts-tone") as HTMLSelectElement).value).toBe("blunt");
+    fireEvent.change(screen.getByTestId("texts-tone"), { target: { value: "snarky" } });
+    expect(m.update.mock.calls[0]![0]).toEqual({ data: { tone: "snarky" } });
+  });
+
   it("shows the saved times in 12-hour words", () => {
     renderCard();
     expect((screen.getByTestId("texts-morning-at") as HTMLSelectElement).value).toBe("07:00");
@@ -200,8 +217,8 @@ describe("Settings > Texts", () => {
     it("shows each member's greeting and 'Speaks for' to the owner, and saves on leaving a field", () => {
       m.view = { ...base, isOwner: true };
       m.members = [
-        { userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: "Alex" },
-        { userId: "u2", firstName: "Sam", isYou: false, verified: false, alertsOn: true, greeting: "Morning, Sam.", senderName: null },
+        { userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: "Alex", tone: "blunt", volume: "all" },
+        { userId: "u2", firstName: "Sam", isYou: false, verified: false, alertsOn: true, greeting: "Morning, Sam.", senderName: null, tone: "snarky", volume: "all" },
       ];
       renderCard();
       expect(screen.getByTestId("texts-greetings").textContent).toContain("How H2 greets each of you");
@@ -212,15 +229,18 @@ describe("Settings > Texts", () => {
       expect(greet.value).toBe("Morning, Sam.");
       fireEvent.change(greet, { target: { value: "Hey Sam." } });
       fireEvent.blur(greet);
-      expect(m.member.mock.calls[0]![0]).toEqual({ userId: "u2", data: { greeting: "Hey Sam.", senderName: null } });
+      expect(m.member.mock.calls[0]![0]).toEqual({ userId: "u2", data: { greeting: "Hey Sam.", senderName: null, tone: "snarky" } });
       // Leaving a field unchanged saves nothing.
       fireEvent.blur(rows[0]!.querySelector('[data-testid="texts-sender"]') as HTMLInputElement);
       expect(m.member).toHaveBeenCalledTimes(1);
+      // The owner sets another member's tone from the same row.
+      fireEvent.change(rows[0]!.querySelector('[data-testid="texts-member-tone"]') as HTMLSelectElement, { target: { value: "plain" } });
+      expect(m.member.mock.calls[1]![0]).toEqual({ userId: "u1", data: { greeting: null, senderName: "Alex", tone: "plain" } });
       // A cleared greeting is sent as null.
       const sender = rows[0]!.querySelector('[data-testid="texts-sender"]') as HTMLInputElement;
       fireEvent.change(sender, { target: { value: "" } });
       fireEvent.blur(sender);
-      expect(m.member.mock.calls[1]![0]).toEqual({ userId: "u1", data: { greeting: null, senderName: null } });
+      expect(m.member.mock.calls[2]![0]).toEqual({ userId: "u1", data: { greeting: null, senderName: null, tone: "plain" } });
     });
   });
 });

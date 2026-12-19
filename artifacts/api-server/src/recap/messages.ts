@@ -25,4 +25,6 @@ export const NOTHING_TO_ANSWER_REPLY = "H2: nothing waiting to answer. Open H2 t
 export const STOP_REPLY = "H2: you are unsubscribed and will get no more texts. Reply START to turn them back on.";
 export const START_REPLY = "H2: texts are back on for this number. Reply STOP to opt out.";
 export const HELP_REPLY =
-  "H2 Budget: budget alerts and a morning text. Manage them in H2 settings. Reply STOP to opt out. Msg&data rates may apply.";
+  "H2 Budget: budget alerts and a morning text. Reply LESS for the morning text only, MORE for every alert, OK to mark an alert as expected. Manage them in H2 settings. Reply STOP to opt out. Msg&data rates may apply.";
+export const LESS_REPLY = "H2: morning text only. Alerts will wait for it. Reply MORE for every alert.";
+export const MORE_REPLY = "H2: every alert, plus the morning text. Reply LESS for the morning text only.";

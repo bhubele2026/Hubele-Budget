@@ -5,6 +5,8 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdateWatchTextsBodyTone } from "./updateWatchTextsBodyTone";
+import type { UpdateWatchTextsBodyVolume } from "./updateWatchTextsBodyVolume";
 
 export interface UpdateWatchTextsBody {
   alertsOn?: boolean;
@@ -25,4 +27,6 @@ export interface UpdateWatchTextsBody {
    * @nullable
    */
   senderName?: string | null;
+  tone?: UpdateWatchTextsBodyTone;
+  volume?: UpdateWatchTextsBodyVolume;
 }

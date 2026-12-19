@@ -112,7 +112,35 @@ const importHistory = {
   ],
 };
 
+// (Watch W2) The Texts card: an invented, verified member on a made-up number, and the owner's per-member block.
+export const watchTexts = {
+  phoneLast4: "0142",
+  verified: true,
+  stopped: false,
+  alertsOn: true,
+  morningOn: true,
+  quietStart: "22:00",
+  quietEnd: "07:00",
+  morningAt: "07:00",
+  greeting: null,
+  senderName: "Alex",
+  tone: "blunt",
+  volume: "all",
+  mode: "preview",
+  consentText: "By confirming you agree to get budget texts from H2 Budget. Reply STOP to opt out.",
+  isOwner: true,
+  deliveries: [
+    { id: "d1", at: "2026-05-02T13:00:00.000Z", kind: "scheduled", status: "previewed", body: "Clean day yesterday. $212 of $350 left this week.\nH2, for Alex" },
+  ],
+};
+export const watchTextMembers = [
+  { userId: "u-alex", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: "Alex", tone: "blunt", volume: "all" },
+  { userId: "u-sam", firstName: "Sam", isYou: false, verified: true, alertsOn: true, greeting: "Morning, Sam.", senderName: null, tone: "plain", volume: "morning" },
+];
+
 export const GET_EXACT = {
+  "/api/watch/texts": () => watchTexts,
+  "/api/watch/texts/members": () => watchTextMembers,
   "/api/members": () => members,
   "/api/invitations": () => invitations,
   "/api/categorization/settings": () => categorizationSettings,

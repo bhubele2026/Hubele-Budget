@@ -8,7 +8,7 @@ import { sendSms } from "../sms/send";
 import { inQuietHours } from "./clock";
 import { loadNames } from "./names";
 import { textableMembers } from "./settings";
-import { alertLine, bySeverity, composeText } from "./words";
+import { alertLines, bySeverity, composeText, findingStep, isQuietFinding, toTone, toVolume } from "./words";
 
 // (Watch W2) Alert texts: when the Watch finds something new, each member who typed and confirmed their own number
 // (and has alerts on, and has not stopped) gets ONE text bundling this run's new findings, most severe first.
@@ -57,12 +57,13 @@ export async function alertTextsToday(userId: string, now: Date): Promise<number
   return rows.filter((r) => householdDayOf(r.createdAt) === today).length;
 }
 
-async function claim(householdId: string, userId: string, ids: readonly string[], status: "held" | "skipped"): Promise<string[]> {
-  if (!ids.length) return [];
+/** A finding is texted once per member per step (finding + step + member): a further step is a new text. */
+async function claim(householdId: string, userId: string, findings: readonly AgentFinding[], status: "held" | "skipped"): Promise<string[]> {
+  if (!findings.length) return [];
   const rows = await db
     .insert(watchTextQueueTable)
-    .values(ids.map((findingId) => ({ householdId, findingId, userId, status })))
-    .onConflictDoNothing({ target: [watchTextQueueTable.findingId, watchTextQueueTable.userId] })
+    .values(findings.map((f) => ({ householdId, findingId: f.id, userId, step: findingStep(f.payload), status })))
+    .onConflictDoNothing({ target: [watchTextQueueTable.findingId, watchTextQueueTable.userId, watchTextQueueTable.step] })
     .returning({ findingId: watchTextQueueTable.findingId });
   return rows.map((r) => r.findingId);
 }
@@ -73,7 +74,7 @@ export async function deliverNewFindings(householdId: string, findingIds: readon
   const members = await textableMembers(householdId);
   if (!members.length) return result;
 
-  const findings = await db
+  const found = await db
     .select()
     .from(agentFindingsTable)
     .where(
@@ -84,6 +85,8 @@ export async function deliverNewFindings(householdId: string, findingIds: readon
         isNull(agentFindingsTable.dismissedAt),
       ),
     );
+  // The Watch marks some findings quiet (`facts.quiet`): never texted, not even in the morning text.
+  const findings = found.filter((f) => !isQuietFinding(f.payload));
   if (!findings.length) return result;
   const names = await loadNames(householdId, findings);
   const todayISO = householdTodayISO(now);
@@ -108,26 +111,30 @@ async function deliverToMember(
   now: Date,
   result: DeliverResult,
 ): Promise<void> {
-  const ids = findings.map((f) => f.id);
   if (!member.alertsOn) {
-    result.skipped += (await claim(householdId, member.userId, ids, "skipped")).length;
+    result.skipped += (await claim(householdId, member.userId, findings, "skipped")).length;
+    return;
+  }
+  // "Morning only": every alert, serious ones too, waits for the morning text like it does in quiet hours.
+  if (toVolume(member.volume) === "morning") {
+    result.held += (await claim(householdId, member.userId, findings, "held")).length;
     return;
   }
   if (inQuietHours(now, member.quietStart, member.quietEnd)) {
-    result.held += (await claim(householdId, member.userId, ids, "held")).length;
+    result.held += (await claim(householdId, member.userId, findings, "held")).length;
     return;
   }
   if ((await alertTextsToday(member.userId, now)) >= ALERT_TEXTS_PER_DAY) {
-    result.held += (await claim(householdId, member.userId, ids, "held")).length;
+    result.held += (await claim(householdId, member.userId, findings, "held")).length;
     return;
   }
 
   // Claim first: only the findings THIS call inserted are this call's to text.
-  const mine = new Set(await claim(householdId, member.userId, ids, "held"));
+  const mine = new Set(await claim(householdId, member.userId, findings, "held"));
   const batch = bySeverity(findings.filter((f) => mine.has(f.id)));
   if (!batch.length) return;
 
-  const lines = batch.map((f) => alertLine(f, { names, todayISO }));
+  const lines = alertLines(batch, { names, todayISO, tone: toTone(member.tone) });
   const body = composeText({ greeting: member.greeting, lines, senderName: member.senderName });
   const sent = await sendSms(
     {
@@ -136,7 +143,7 @@ async function deliverToMember(
       kind: "alert",
       to: member.phoneE164!,
       body,
-      idempotencyKey: keyOf(member.userId, batch.map((f) => f.id)),
+      idempotencyKey: keyOf(member.userId, batch.map((f) => `${f.id}:${findingStep(f.payload)}`)),
     },
     now,
   );
@@ -148,6 +155,7 @@ async function deliverToMember(
         and(
           eq(watchTextQueueTable.userId, member.userId),
           inArray(watchTextQueueTable.findingId, batch.map((f) => f.id)),
+          eq(watchTextQueueTable.status, "held"),
         ),
       );
     result.sent += 1;

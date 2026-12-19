@@ -53,6 +53,12 @@ function withCurrent(options: string[], current: string): string[] {
   return options.includes(current) ? options : [...options, current].sort();
 }
 
+const TONE_OPTIONS = [
+  { value: "blunt", label: "Blunt" },
+  { value: "snarky", label: "Snarky" },
+  { value: "plain", label: "Plain" },
+] as const;
+
 const KIND_LABEL: Record<string, string> = {
   alert: "Alert",
   scheduled: "Morning",
@@ -338,6 +344,39 @@ export function TextsCard() {
         />
       </div>
       <div className={row}>
+        <Label htmlFor="texts-tone">How H2 talks to me</Label>
+        <select
+          id="texts-tone"
+          className={categorySelect}
+          value={t.tone}
+          onChange={(e) =>
+            put({ tone: e.target.value as UpdateWatchTextsBody["tone"] })
+          }
+          data-testid="texts-tone"
+        >
+          {TONE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className={row}>
+        <Label htmlFor="texts-volume">How often</Label>
+        <select
+          id="texts-volume"
+          className={categorySelect}
+          value={t.volume}
+          onChange={(e) =>
+            put({ volume: e.target.value as UpdateWatchTextsBody["volume"] })
+          }
+          data-testid="texts-volume"
+        >
+          <option value="all">Every alert</option>
+          <option value="morning">Morning only</option>
+        </select>
+      </div>
+      <div className={row}>
         <Label htmlFor="texts-morning-at">Morning text at</Label>
         <TimeSelect
           id="texts-morning-at"
@@ -488,19 +527,27 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
   });
   const [greeting, setGreeting] = useState(m.greeting ?? "");
   const [sender, setSender] = useState(m.senderName ?? "");
+  const [tone, setTone] = useState(m.tone);
+  useEffect(() => setTone(m.tone), [m.tone]);
   useEffect(() => setGreeting(m.greeting ?? ""), [m.greeting]);
   useEffect(() => setSender(m.senderName ?? ""), [m.senderName]);
 
-  const commit = () => {
+  const commit = (nextTone: WatchTextMember["tone"] = tone) => {
     const g = greeting.trim();
     const s = sender.trim();
-    if (g === (m.greeting ?? "") && s === (m.senderName ?? "")) return;
+    if (
+      g === (m.greeting ?? "") &&
+      s === (m.senderName ?? "") &&
+      nextTone === m.tone
+    )
+      return;
     save.mutate(
       {
         userId: m.userId,
         data: {
           greeting: g === "" ? null : g,
           senderName: s === "" ? null : s,
+          tone: nextTone,
         },
       },
       {
@@ -521,7 +568,7 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
 
   return (
     <div
-      className="grid grid-cols-[5.5rem_minmax(0,1fr)_8.5rem] items-center gap-2 py-1.5"
+      className="grid grid-cols-[5.5rem_minmax(0,1fr)_8.5rem_6rem] items-center gap-2 py-1.5"
       data-testid="texts-greeting-row"
     >
       <span className="truncate text-label text-foreground">
@@ -535,7 +582,7 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
         placeholder="Greeting"
         aria-label={`Greeting for ${m.firstName}`}
         onChange={(e) => setGreeting(e.target.value)}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(e) => e.key === "Enter" && commit()}
         className={control}
         data-testid="texts-greeting"
@@ -546,11 +593,28 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
         placeholder="Speaks for"
         aria-label={`Speaks for, in ${m.firstName}'s texts`}
         onChange={(e) => setSender(e.target.value)}
-        onBlur={commit}
+        onBlur={() => commit()}
         onKeyDown={(e) => e.key === "Enter" && commit()}
         className={control}
         data-testid="texts-sender"
       />
+      <select
+        className={categorySelect}
+        value={tone}
+        aria-label={`Tone for ${m.firstName}`}
+        onChange={(e) => {
+          const next = e.target.value as WatchTextMember["tone"];
+          setTone(next);
+          commit(next);
+        }}
+        data-testid="texts-member-tone"
+      >
+        {TONE_OPTIONS.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

@@ -116,6 +116,25 @@ describe("morningFacts and morningText", () => {
     expect(morningText(f, { greeting: null, senderName: null })).toBe("Clean day yesterday. Week: $390 of $350. $40 over.\nH2");
   });
 
+  it("follows the member's tone: the same figures, other words", async () => {
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    const s = (tone: string) => morningText(f, { greeting: null, senderName: null, tone });
+    expect(s("blunt")).toBe("Clean day yesterday. $212 of $350 left this week.\nH2");
+    expect(s("plain")).toBe("No problems yesterday. $212 of $350 left this week.\nH2");
+    expect(s("snarky")).toBe("Clean day yesterday. $212 of $350 left this week. Who are you and what did you do with the card.\nH2");
+    mocks.spend.total = 390;
+    const over = await morningFacts(H.householdId, "2026-12-18");
+    expect(morningText(over, { greeting: null, senderName: null, tone: "plain" })).toBe("No problems yesterday. This week is $390 of $350, $40 over.\nH2");
+    expect(morningText(over, { greeting: null, senderName: null, tone: "snarky" })).toContain("Week: $390 of $350. $40 over.");
+    mocks.spend.total = 138;
+    const yesterday = new Date("2026-12-17T18:00:00Z");
+    await makeFinding(H.householdId, { kind: "duplicate_charge", severity: "high", firstSeen: yesterday, payload: { amount: 42, dates: ["2026-12-17", "2026-12-17"] } });
+    const bad = await morningFacts(H.householdId, "2026-12-18");
+    // A serious finding is never teased, even for a snarky member.
+    expect(morningText(bad, { greeting: null, senderName: null, tone: "snarky" })).toBe(morningText(bad, { greeting: null, senderName: null, tone: "blunt" }));
+    expect(morningText(bad, { greeting: null, senderName: null, tone: "plain" })).toContain("A charge of $42 appears twice on Dec 17.");
+  });
+
   it("with no weekly amount set the week line is left out", async () => {
     mocks.cap = null;
     const f = await morningFacts(H.householdId, "2026-12-18");
@@ -141,13 +160,75 @@ describe("morningFacts and morningText", () => {
     expect(f.stillOpen).toBe(2);
     expect(morningText(f, { greeting: null, senderName: "Alex" })).toBe(
       [
+        "Week: $138 of $350. $212 left.",
         "Yesterday: Possible double charge: $42 twice on Dec 17.",
         "Bank has not updated in 5 days. Numbers may be old.",
-        "Week: $138 of $350. $212 left.",
+        "Do first: Check the card for the double charge.",
         "2 still open from earlier.",
         "H2, for Alex",
       ].join("\n"),
     );
+  });
+
+  it("the order is greeting, one win, the problems (at most 3, biggest first), one thing to do", async () => {
+    const yesterday = new Date("2026-12-17T18:00:00Z");
+    for (const hours of [100, 110, 120]) await makeFinding(H.householdId, { kind: "bank_stale", severity: "watch", firstSeen: yesterday, payload: { quietHours: hours } });
+    await makeFinding(H.householdId, { kind: "duplicate_charge", severity: "high", firstSeen: yesterday, payload: { amount: 42, dates: ["2026-12-17", "2026-12-17"] } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    const text = morningText(f, { greeting: "Morning, team.", senderName: null, tone: "blunt" });
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Morning, team.");
+    expect(lines[1]).toBe("Week: $138 of $350. $212 left.");
+    expect(lines[2]).toBe("Yesterday: Possible double charge: $42 twice on Dec 17.");
+    expect(lines[3]).toMatch(/^Bank has not updated in/);
+    expect(lines[4]).toMatch(/^Bank has not updated in/);
+    expect(lines[5]).toBe("+1 more in H2");
+    expect(lines[6]).toBe("Do first: Check the card for the double charge.");
+    expect(lines.at(-1)).toBe("H2");
+    expect(text.length).toBeLessThanOrEqual(480);
+  });
+
+  it("with no week amount and nothing over, the win is 'Nothing went over yesterday.' (never invented)", async () => {
+    mocks.cap = null;
+    await makeFinding(H.householdId, { kind: "bank_stale", severity: "watch", firstSeen: new Date("2026-12-17T18:00:00Z"), payload: { quietHours: 120 } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    expect(morningText(f, { greeting: null, senderName: null }).split("\n").slice(0, 2)).toEqual([
+      "Nothing went over yesterday.",
+      "Yesterday: Bank has not updated in 5 days. Numbers may be old.",
+    ]);
+  });
+
+  it("no win when the week is over: the week line follows the to-do instead", async () => {
+    mocks.spend.total = 390;
+    await makeFinding(H.householdId, { kind: "bank_stale", severity: "watch", firstSeen: new Date("2026-12-17T18:00:00Z"), payload: { quietHours: 120 } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    expect(morningText(f, { greeting: null, senderName: null }).split("\n")).toEqual([
+      "Yesterday: Bank has not updated in 5 days. Numbers may be old.",
+      "Do first: Reconnect the bank in H2.",
+      "Week: $390 of $350. $40 over.",
+      "H2",
+    ]);
+  });
+
+  it("a quiet finding is left out of the morning text and the open count", async () => {
+    await makeFinding(H.householdId, { kind: "bank_stale", firstSeen: new Date("2026-12-17T18:00:00Z"), payload: { summary: "x", facts: { quiet: true, quietHours: 90 } } });
+    await makeFinding(H.householdId, { kind: "bank_stale", firstSeen: new Date("2026-12-10T18:00:00Z"), payload: { summary: "x", facts: { quiet: true, quietHours: 90 } } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    expect(f.went).toEqual([]);
+    expect(f.stillOpen).toBe(0);
+  });
+
+  it("the to-do and win follow the 480 rule and the tone, and the clean day stays one line", async () => {
+    const yesterday = new Date("2026-12-17T18:00:00Z");
+    for (let i = 0; i < 6; i++) await makeFinding(H.householdId, { kind: "duplicate_charge", severity: "high", firstSeen: yesterday, payload: { amount: 40 + i, dates: ["2026-12-17", "2026-12-17"] } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    for (const tone of ["blunt", "snarky", "plain"]) {
+      const t = morningText(f, { greeting: "g".repeat(80), senderName: "n".repeat(40), tone });
+      expect(t.length, tone).toBeLessThanOrEqual(480);
+      expect(t.split("\n").at(-1)).toBe(`H2, for ${"n".repeat(40)}`);
+    }
+    expect(morningText(f, { greeting: null, senderName: null, tone: "plain" })).toContain("Next step: check the card for the double charge.");
+    expect(morningText({ ...f, went: [], stillOpen: 0 }, { greeting: null, senderName: null }).split("\n")).toEqual(["Clean day yesterday. $212 of $350 left this week.", "H2"]);
   });
 
   it("findings that are resolved or dismissed are not news", async () => {

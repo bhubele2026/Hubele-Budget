@@ -17,6 +17,8 @@ ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS quiet_end text NOT NULL DEFA
 ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS morning_at text NOT NULL DEFAULT '07:00';
 ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS greeting text;
 ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS sender_name text;
+ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS tone text NOT NULL DEFAULT 'blunt';
+ALTER TABLE recap_settings ADD COLUMN IF NOT EXISTS volume text NOT NULL DEFAULT 'all';
 
 DO $$
 BEGIN
@@ -26,6 +28,20 @@ BEGIN
   ) THEN
     ALTER TABLE recap_settings
       ADD CONSTRAINT recap_settings_greeting_len_check CHECK (greeting is null or char_length(greeting) <= 80);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'recap_settings_tone_check' AND conrelid = 'recap_settings'::regclass
+  ) THEN
+    ALTER TABLE recap_settings
+      ADD CONSTRAINT recap_settings_tone_check CHECK (tone in ('blunt', 'snarky', 'plain'));
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'recap_settings_volume_check' AND conrelid = 'recap_settings'::regclass
+  ) THEN
+    ALTER TABLE recap_settings
+      ADD CONSTRAINT recap_settings_volume_check CHECK (volume in ('all', 'morning'));
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -56,6 +72,7 @@ CREATE TABLE IF NOT EXISTS watch_text_queue (
   household_id uuid NOT NULL,
   finding_id uuid NOT NULL,
   user_id text NOT NULL,
+  step integer NOT NULL DEFAULT 0,
   status text NOT NULL DEFAULT 'held',
   created_at timestamptz NOT NULL DEFAULT now(),
   sent_delivery_id uuid,
@@ -67,6 +84,6 @@ CREATE TABLE IF NOT EXISTS watch_text_queue (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS watch_text_queue_finding_user_uq
-  ON watch_text_queue (finding_id, user_id);
+  ON watch_text_queue (finding_id, user_id, step);
 CREATE INDEX IF NOT EXISTS watch_text_queue_user_status_idx
   ON watch_text_queue (user_id, status);

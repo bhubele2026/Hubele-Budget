@@ -71,6 +71,16 @@ describe("alert texts", () => {
     expect(q.every((r) => r.status === "sent" && r.sentDeliveryId === row!.id)).toBe(true);
   });
 
+  it("an alert follows the member's tone, with the same figures", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A, { tone: "snarky" });
+    await verifyMember(H.householdId, H.spouse, PHONE_B, { tone: "plain" });
+    const f = await makeFinding(H.householdId, { kind: "category_acceleration", payload: { categoryId: null, spentMtd: 210, planned: 500, projected: 620, overBy: 120 } });
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    const body = (to: string) => sentSms.find((m) => m.to === to)!.body;
+    expect(body(PHONE_A)).toBe("A category: $210 so far, on pace for $620 of $500 this month. $120 over. This one is sprinting.\nH2");
+    expect(body(PHONE_B)).toBe("A category is on pace for $620 against its $500 this month, $120 over. $210 is spent so far.\nH2");
+  });
+
   it("each member gets their own text with their own greeting", async () => {
     await verifyMember(H.householdId, H.owner, PHONE_A, { greeting: "Heads up." });
     await verifyMember(H.householdId, H.spouse, PHONE_B, { greeting: "Hey Sam." });
@@ -233,6 +243,134 @@ describe("alert texts", () => {
     await deliverNewFindings(H.householdId, [f.id], NOON);
     expect(sentSms[0]!.body).toContain("Dining: $210 so far, on pace for $620 of $500 this month. $120 over.");
     await db.delete(budgetCategoriesTable).where(eq(budgetCategoriesTable.id, cat!.id));
+  });
+});
+
+describe("volume, quiet findings and steps", () => {
+  const SERIOUS = [
+    dup(),
+    { kind: "bank_stale", severity: "watch", payload: { quietHours: 120 } },
+    { kind: "shortfall_before_income", severity: "high", payload: { lowestUntilPayday: 120, cashBuffer: 200, shortBy: 80, lowestDate: "2026-12-22" } },
+  ];
+
+  it("'morning only' holds every alert, the serious kinds too, for the morning text", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A, { volume: "morning" });
+    await verifyMember(H.householdId, H.spouse, PHONE_B);
+    const fs = [];
+    for (const over of SERIOUS) fs.push(await makeFinding(H.householdId, over as never));
+    const out = await deliverNewFindings(H.householdId, fs.map((f) => f.id), NOON);
+    expect(out.sent).toBe(1); // only the spouse, who left it on "every alert"
+    expect(sentSms.map((m) => m.to)).toEqual([PHONE_B]);
+    const q = await queueOf(H.owner);
+    expect(q).toHaveLength(3);
+    expect(q.every((r) => r.status === "held")).toBe(true);
+    expect((await queueOf(H.spouse)).every((r) => r.status === "sent")).toBe(true);
+  });
+
+  it("the held alerts then ride in the morning text, once", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A, { volume: "morning" });
+    const f = await makeFinding(H.householdId, dup({ firstSeen: new Date("2026-12-17T18:00:00Z") }));
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    expect(sentSms).toHaveLength(0);
+    const { runMorning } = await import("../lib/watch/morning");
+    await runMorning(H.householdId, new Date("2026-12-18T13:00:00Z"));
+    expect(sentSms).toHaveLength(1);
+    expect(sentSms[0]!.body).toContain("Possible double charge: $42 twice on Dec 17.");
+    expect((await queueOf(H.owner))[0]!.status).toBe("folded");
+  });
+
+  it("switching to 'every alert' texts the next finding again", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A, { volume: "morning" });
+    const a = await makeFinding(H.householdId, dup());
+    await deliverNewFindings(H.householdId, [a.id], NOON);
+    await db.update(recapSettingsTable).set({ volume: "all" }).where(eq(recapSettingsTable.userId, H.owner));
+    const b = await makeFinding(H.householdId, dup());
+    await deliverNewFindings(H.householdId, [b.id], NOON);
+    expect(sentSms).toHaveLength(1);
+  });
+
+  it("a quiet finding (facts.quiet) is never texted: not as an alert, not held", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    const quiet = await makeFinding(H.householdId, { kind: "bank_stale", payload: { summary: "x", facts: { quiet: true, quietHours: 90 } } });
+    const loud = await makeFinding(H.householdId, dup());
+    await deliverNewFindings(H.householdId, [quiet.id, loud.id], NOON);
+    expect(sentSms).toHaveLength(1);
+    expect(sentSms[0]!.body).not.toContain("Bank");
+    expect((await queueOf(H.owner)).map((r) => r.findingId)).toEqual([loud.id]);
+  });
+
+  it("a finding without step or quiet reads as step 0, not quiet", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    const f = await makeFinding(H.householdId, dup());
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    expect((await queueOf(H.owner))[0]!.step).toBe(0);
+  });
+
+  it("the queue keeps the finding's step, and a repeat of the same step is never texted twice", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    const f = await makeFinding(H.householdId, { kind: "category_acceleration", payload: { summary: "x", facts: { step: 2, categoryId: null, spentMtd: 210, planned: 500, projected: 620, overBy: 120 } } });
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    expect(sentSms).toHaveLength(1);
+    const q = await queueOf(H.owner);
+    expect(q).toHaveLength(1);
+    expect(q[0]!.step).toBe(2);
+  });
+
+  it("a further step of the same finding is a new text; the same step is not", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    const f = await makeFinding(H.householdId, dup());
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    await db.update(agentFindingsTable).set({ payload: { amount: 42, dates: ["2026-12-17", "2026-12-17"], step: 1 } }).where(eq(agentFindingsTable.id, f.id));
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    await deliverNewFindings(H.householdId, [f.id], NOON);
+    expect(sentSms).toHaveLength(2);
+    expect((await queueOf(H.owner)).map((r) => r.step).sort()).toEqual([0, 1]);
+  });
+});
+
+describe("LESS and MORE", () => {
+  const send = (body: string, from = PHONE_A) => processInbound({ providerMessageId: `SM${Math.random().toString(16).slice(2)}`, fromE164: from, body });
+  const volumeOf = (u: string) => db.select().from(recapSettingsTable).where(eq(recapSettingsTable.userId, u)).then((r) => r[0]!.volume);
+
+  it("LESS sets the morning text only, MORE sets every alert; each gets one line back", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    expect(await send("less")).toBe("volume");
+    expect(await volumeOf(H.owner)).toBe("morning");
+    expect(sentSms.at(-1)!.body).toBe("H2: morning text only. Alerts will wait for it. Reply MORE for every alert.");
+    expect(await send(" More. ")).toBe("volume");
+    expect(await volumeOf(H.owner)).toBe("all");
+    expect(sentSms.at(-1)!.body).toBe("H2: every alert, plus the morning text. Reply LESS for the morning text only.");
+    expect(sentSms).toHaveLength(2);
+  });
+
+  it("changes only the sender's own number, and only when not stopped", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    await verifyMember(H.householdId, H.spouse, PHONE_B);
+    await send("LESS");
+    expect(await volumeOf(H.spouse)).toBe("all");
+    await send("STOP");
+    _resetFakeSmsForTests();
+    expect(await send("LESS", PHONE_A)).not.toBe("volume");
+    await send("START");
+    expect(await send("MORE")).toBe("volume");
+  });
+
+  it("an unknown number or a longer message is not a volume change", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    expect(await send("LESS", "+15555550199")).toBe("unknown_sender");
+    expect(await send("less please")).toBe("unhandled");
+    expect(await volumeOf(H.owner)).toBe("all");
+  });
+
+  it("HELP names LESS, MORE and OK, and STOP still works as before", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A);
+    await send("help");
+    expect(sentSms.at(-1)!.body).toMatch(/LESS.*MORE.*OK.*Reply STOP/);
+    expect(sentSms.at(-1)!.body.length).toBeLessThanOrEqual(320);
+    expect(await send("STOP")).toBe("stop");
+    const [s] = await db.select().from(recapSettingsTable).where(eq(recapSettingsTable.userId, H.owner));
+    expect(s!.optedOutAt).not.toBeNull();
   });
 });
 

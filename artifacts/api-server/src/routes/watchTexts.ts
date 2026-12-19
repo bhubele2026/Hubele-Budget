@@ -31,6 +31,7 @@ import { getSmsConfig } from "../lib/sms";
 import { last4, normalizeUsPhone } from "../lib/sms/phone";
 import { sendSms } from "../lib/sms/send";
 import { CONSENT_TEXT, CONSENT_TEXT_VERSION, testBody, verificationBody } from "../recap/messages";
+import { toTone, toVolume } from "../lib/watch/words";
 import { ensureHouseholdTextSettings, ensureTextSettings, isTextable } from "../lib/watch/settings";
 
 // (Watch W2) The member's own text settings, phone verification, test text and the last texts to them, plus the
@@ -98,6 +99,8 @@ async function view(s: RecapSettings, isOwner: boolean) {
     morningAt: s.morningAt,
     greeting: s.greeting,
     senderName: s.senderName,
+    tone: toTone(s.tone),
+    volume: toVolume(s.volume),
     mode: getSmsConfig().mode,
     consentText: CONSENT_TEXT,
     isOwner,
@@ -149,6 +152,8 @@ router.put("/watch/texts", requireAuth, async (req, res): Promise<void> => {
     ...(b.morningAt !== undefined ? { morningAt: b.morningAt } : {}),
     ...(b.greeting !== undefined ? { greeting: cleanText(b.greeting) } : {}),
     ...(b.senderName !== undefined ? { senderName: cleanText(b.senderName) } : {}),
+    ...(b.tone !== undefined ? { tone: b.tone } : {}),
+    ...(b.volume !== undefined ? { volume: b.volume } : {}),
   });
   res.json(UpdateWatchTextsResponse.parse(await view(row, isOwner)));
 });
@@ -314,6 +319,8 @@ async function memberView(householdId: string, userId: string, selfId: string) {
     alertsOn: s?.alertsOn ?? true,
     greeting: s?.greeting ?? null,
     senderName: s?.senderName ?? null,
+    tone: toTone(s?.tone),
+    volume: toVolume(s?.volume),
   };
 }
 
@@ -335,6 +342,8 @@ router.get("/watch/texts/members", requireAuth, async (req, res): Promise<void> 
       alertsOn: s.alertsOn,
       greeting: s.greeting,
       senderName: s.senderName,
+      tone: toTone(s.tone),
+      volume: toVolume(s.volume),
     }))
     .sort((a, b) => Number(b.isYou) - Number(a.isYou) || a.firstName.localeCompare(b.firstName));
   res.json(ListWatchTextMembersResponse.parse(out));
@@ -345,9 +354,9 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
   if (!isOwner) return fail(res, 403, "Only the household owner can do this.", "owner_only");
   const params = UpdateWatchTextMemberParams.safeParse(req.params);
   const body = UpdateWatchTextMemberBody.safeParse(req.body ?? {});
-  const extra = Object.keys((req.body ?? {}) as object).filter((k) => k !== "greeting" && k !== "senderName");
+  const extra = Object.keys((req.body ?? {}) as object).filter((k) => k !== "greeting" && k !== "senderName" && k !== "tone" && k !== "volume");
   if (!params.success || !body.success || extra.length) {
-    return fail(res, 400, "Only the greeting and the name can be set here.", "invalid_body");
+    return fail(res, 400, "Only the greeting, the name, the tone and the volume can be set here.", "invalid_body");
   }
   const target = params.data.userId;
   const [member] = await db
@@ -360,6 +369,8 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
   await update(current, {
     ...(b.greeting !== undefined ? { greeting: cleanText(b.greeting) } : {}),
     ...(b.senderName !== undefined ? { senderName: cleanText(b.senderName) } : {}),
+    ...(b.tone !== undefined ? { tone: b.tone } : {}),
+    ...(b.volume !== undefined ? { volume: b.volume } : {}),
   });
   res.json(UpdateWatchTextMemberResponse.parse(await memberView(householdId, target, userId)));
 });

@@ -10891,7 +10891,7 @@ components:
     WatchTexts:
       type: object
       additionalProperties: false
-      required: [phoneLast4, verified, stopped, alertsOn, morningOn, quietStart, quietEnd, morningAt, greeting, senderName, mode, consentText, isOwner, deliveries]
+      required: [phoneLast4, verified, stopped, alertsOn, morningOn, quietStart, quietEnd, morningAt, greeting, senderName, tone, volume, mode, consentText, isOwner, deliveries]
       properties:
         phoneLast4: { type: ["string", "null"] }
         verified: { type: boolean }
@@ -10903,6 +10903,8 @@ components:
         morningAt: { type: string, description: "HH:MM household time" }
         greeting: { type: ["string", "null"] }
         senderName: { type: ["string", "null"] }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
         mode: { type: string, enum: [live, preview] }
         consentText: { type: string }
         isOwner: { type: boolean }
@@ -10919,6 +10921,8 @@ components:
         morningAt: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
         greeting: { type: ["string", "null"], maxLength: 80 }
         senderName: { type: ["string", "null"], maxLength: 40 }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
 
     WatchTestTextResult:
       type: object
@@ -10957,7 +10961,7 @@ components:
     WatchTextMember:
       type: object
       additionalProperties: false
-      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName]
+      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName, tone, volume]
       properties:
         userId: { type: string }
         firstName: { type: string }
@@ -10966,6 +10970,8 @@ components:
         alertsOn: { type: boolean }
         greeting: { type: ["string", "null"] }
         senderName: { type: ["string", "null"] }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
 
     WatchTextMemberList:
       type: array
@@ -10977,6 +10983,8 @@ components:
       properties:
         greeting: { type: ["string", "null"], maxLength: 80 }
         senderName: { type: ["string", "null"], maxLength: 40 }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
 
     WatchMorning:
       type: object

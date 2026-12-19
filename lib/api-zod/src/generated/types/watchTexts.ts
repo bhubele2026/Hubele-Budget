@@ -7,6 +7,8 @@
  */
 import type { WatchTextDelivery } from "./watchTextDelivery";
 import type { WatchTextsMode } from "./watchTextsMode";
+import type { WatchTextsTone } from "./watchTextsTone";
+import type { WatchTextsVolume } from "./watchTextsVolume";
 
 export interface WatchTexts {
   /** @nullable */
@@ -26,6 +28,8 @@ export interface WatchTexts {
   greeting: string | null;
   /** @nullable */
   senderName: string | null;
+  tone: WatchTextsTone;
+  volume: WatchTextsVolume;
   mode: WatchTextsMode;
   consentText: string;
   isOwner: boolean;

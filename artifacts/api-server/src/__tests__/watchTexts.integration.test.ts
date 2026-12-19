@@ -107,6 +107,8 @@ describe("my settings", () => {
       morningAt: "07:00",
       greeting: null,
       senderName: null,
+      tone: "blunt",
+      volume: "all",
       mode: "preview",
       isOwner: true,
       deliveries: [],
@@ -143,6 +145,14 @@ describe("my settings", () => {
     expect(cleared.json).toMatchObject({ greeting: null, senderName: null });
     // The 80 and 40 character limits are accepted.
     expect((await call(asOwner(H1), "PUT", "/watch/texts", { greeting: "g".repeat(80), senderName: "s".repeat(40) })).status).toBe(200);
+  });
+
+  it("a member changes their own tone; an unknown tone is refused", async () => {
+    expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone: "snarky" })).json.tone).toBe("snarky");
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.tone).toBe("snarky");
+    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.tone).toBe("blunt");
+    for (const tone of ["mean", "", 3]) expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone })).status).toBe(400);
+    expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone: "plain" })).json.tone).toBe("plain");
   });
 
   it("household scoping: one member's change never shows on another member or household", async () => {
@@ -318,6 +328,31 @@ describe("the owner writes how the bot greets each member", () => {
     // Their phone and toggles are untouched.
     const [row] = await db.select().from(recapSettingsTable).where(eq(recapSettingsTable.userId, H1.spouse));
     expect(row).toMatchObject({ phoneE164: PHONE_B, alertsOn: false });
+  });
+
+  it("a member changes their own volume; the owner sets another's; a non-owner cannot", async () => {
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.volume).toBe("all");
+    expect((await call(asSpouse(H1), "PUT", "/watch/texts", { volume: "morning" })).json.volume).toBe("morning");
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.volume).toBe("morning");
+    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.volume).toBe("all");
+    for (const volume of ["few", "", 1]) expect((await call(asSpouse(H1), "PUT", "/watch/texts", { volume })).status).toBe(400);
+    const set = await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { volume: "all" });
+    expect(set.json.volume).toBe("all");
+    expect((await call(asOwner(H1), "GET", "/watch/texts/members")).json.find((m: any) => m.userId === H1.spouse).volume).toBe("all");
+    expect((await call(asSpouse(H1), "PUT", `/watch/texts/members/${H1.owner}`, { volume: "morning" })).status).toBe(403);
+    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.volume).toBe("all");
+  });
+
+  it("the owner sets another member's tone, a non-owner cannot", async () => {
+    const put = await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { tone: "snarky" });
+    expect(put.status).toBe(200);
+    expect(put.json.tone).toBe("snarky");
+    expect((await call(asOwner(H1), "GET", "/watch/texts/members")).json.find((m: any) => m.userId === H1.spouse).tone).toBe("snarky");
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.tone).toBe("snarky");
+    expect((await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { tone: "mean" })).status).toBe(400);
+    expect((await call(asSpouse(H1), "PUT", `/watch/texts/members/${H1.owner}`, { tone: "snarky" })).status).toBe(403);
+    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.tone).toBe("blunt");
+    expect((await call(asOwner(H1), "PUT", `/watch/texts/members/${H2.owner}`, { tone: "plain" })).status).toBe(404);
   });
 
   it("never takes a phone or a toggle for another member", async () => {

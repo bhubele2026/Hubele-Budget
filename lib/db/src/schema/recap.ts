@@ -53,6 +53,10 @@ export const recapSettingsTable = pgTable(
     // How the bot opens a text to THIS member (typed in Settings, sent as typed), and who it speaks for.
     greeting: text("greeting"),
     senderName: text("sender_name"),
+    // How the bot talks to this member: blunt (default), snarky, plain.
+    tone: text("tone").notNull().default("blunt"),
+    // all = every alert plus the morning text; morning = only the morning text (alerts wait for it).
+    volume: text("volume").notNull().default("all"),
     consentTextVersion: text("consent_text_version"),
     consentedAt: timestamp("consented_at", { withTimezone: true }),
     optedOutAt: timestamp("opted_out_at", { withTimezone: true }),
@@ -63,6 +67,8 @@ export const recapSettingsTable = pgTable(
     householdUserUq: uniqueIndex("recap_settings_household_user_uq").on(t.householdId, t.userId),
     phoneIdx: index("recap_settings_phone_idx").on(t.phoneE164),
     greetingLen: check("recap_settings_greeting_len_check", sql`${t.greeting} is null or char_length(${t.greeting}) <= 80`),
+    toneCheck: check("recap_settings_tone_check", sql`${t.tone} in ('blunt', 'snarky', 'plain')`),
+    volumeCheck: check("recap_settings_volume_check", sql`${t.volume} in ('all', 'morning')`),
     senderLen: check("recap_settings_sender_len_check", sql`${t.senderName} is null or char_length(${t.senderName}) <= 40`),
   }),
 );
@@ -191,13 +197,15 @@ export const watchTextQueueTable = pgTable(
       .notNull()
       .references(() => agentFindingsTable.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull(),
+    // The finding's escalation step (0 heads-up, 1 over, 2+ each further $20); a new step is texted again.
+    step: integer("step").notNull().default(0),
     // held (waiting for the morning text) | sent (in an alert text) | folded (in a morning text) | skipped
     status: text("status").notNull().default("held"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     sentDeliveryId: uuid("sent_delivery_id"),
   },
   (t) => ({
-    findingUserUq: uniqueIndex("watch_text_queue_finding_user_uq").on(t.findingId, t.userId),
+    findingUserUq: uniqueIndex("watch_text_queue_finding_user_uq").on(t.findingId, t.userId, t.step),
     userStatusIdx: index("watch_text_queue_user_status_idx").on(t.userId, t.status),
     statusCheck: check("watch_text_queue_status_check", sql`${t.status} in ('held', 'sent', 'folded', 'skipped')`),
   }),

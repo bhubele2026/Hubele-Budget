@@ -63,7 +63,7 @@ describe("0100_recap_sms.sql", () => {
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(16 + 7 + 9 + 15 + 1 + 8 + 7);
+      expect(scratch.cols.length).toBe(16 + 9 + 9 + 15 + 1 + 9 + 7);
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx.map((r) => r.def)).toEqual(pub.idx.map((r) => r.def));
       expect(scratch.cons.map((r) => `${r.tbl} ${r.conname} ${r.contype} ${r.def}`)).toEqual(

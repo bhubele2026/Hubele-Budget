@@ -7526,6 +7526,17 @@ export interface WatchTextDelivery {
      */
     body: string | null;
 }
+export type WatchTextsTone = (typeof WatchTextsTone)[keyof typeof WatchTextsTone];
+export declare const WatchTextsTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type WatchTextsVolume = (typeof WatchTextsVolume)[keyof typeof WatchTextsVolume];
+export declare const WatchTextsVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
 export type WatchTextsMode = (typeof WatchTextsMode)[keyof typeof WatchTextsMode];
 export declare const WatchTextsMode: {
     readonly live: "live";
@@ -7549,11 +7560,24 @@ export interface WatchTexts {
     greeting: string | null;
     /** @nullable */
     senderName: string | null;
+    tone: WatchTextsTone;
+    volume: WatchTextsVolume;
     mode: WatchTextsMode;
     consentText: string;
     isOwner: boolean;
     deliveries: WatchTextDelivery[];
 }
+export type UpdateWatchTextsBodyTone = (typeof UpdateWatchTextsBodyTone)[keyof typeof UpdateWatchTextsBodyTone];
+export declare const UpdateWatchTextsBodyTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type UpdateWatchTextsBodyVolume = (typeof UpdateWatchTextsBodyVolume)[keyof typeof UpdateWatchTextsBodyVolume];
+export declare const UpdateWatchTextsBodyVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
 export interface UpdateWatchTextsBody {
     alertsOn?: boolean;
     morningOn?: boolean;
@@ -7573,6 +7597,8 @@ export interface UpdateWatchTextsBody {
      * @nullable
      */
     senderName?: string | null;
+    tone?: UpdateWatchTextsBodyTone;
+    volume?: UpdateWatchTextsBodyVolume;
 }
 export type WatchTestTextResultMode = (typeof WatchTestTextResultMode)[keyof typeof WatchTestTextResultMode];
 export declare const WatchTestTextResultMode: {
@@ -7611,6 +7637,17 @@ export interface ConfirmWatchTextVerificationBody {
     /** @maxLength 12 */
     code: string;
 }
+export type WatchTextMemberTone = (typeof WatchTextMemberTone)[keyof typeof WatchTextMemberTone];
+export declare const WatchTextMemberTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type WatchTextMemberVolume = (typeof WatchTextMemberVolume)[keyof typeof WatchTextMemberVolume];
+export declare const WatchTextMemberVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
 export interface WatchTextMember {
     userId: string;
     firstName: string;
@@ -7621,8 +7658,21 @@ export interface WatchTextMember {
     greeting: string | null;
     /** @nullable */
     senderName: string | null;
+    tone: WatchTextMemberTone;
+    volume: WatchTextMemberVolume;
 }
 export type WatchTextMemberList = WatchTextMember[];
+export type UpdateWatchTextMemberBodyTone = (typeof UpdateWatchTextMemberBodyTone)[keyof typeof UpdateWatchTextMemberBodyTone];
+export declare const UpdateWatchTextMemberBodyTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type UpdateWatchTextMemberBodyVolume = (typeof UpdateWatchTextMemberBodyVolume)[keyof typeof UpdateWatchTextMemberBodyVolume];
+export declare const UpdateWatchTextMemberBodyVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
 export interface UpdateWatchTextMemberBody {
     /**
      * @maxLength 80
@@ -7634,6 +7684,8 @@ export interface UpdateWatchTextMemberBody {
      * @nullable
      */
     senderName?: string | null;
+    tone?: UpdateWatchTextMemberBodyTone;
+    volume?: UpdateWatchTextMemberBodyVolume;
 }
 export type WatchMorningItemStatus = (typeof WatchMorningItemStatus)[keyof typeof WatchMorningItemStatus];
 export declare const WatchMorningItemStatus: {
