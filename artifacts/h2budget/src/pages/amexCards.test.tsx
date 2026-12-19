@@ -37,6 +37,7 @@ vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
 }));
 vi.mock("@/lib/useRuleActionUndo", () => ({ useRuleActionUndo: () => () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => true }));
+vi.mock("@/hooks/use-card-names", () => ({ useCardNames: () => ({ inLabel: (l: string) => l }) }));
 
 const card = (id: string, name: string, mask: string, owed: string, debtId: string | null) => ({
   accountId: id, name, mask, institution: "Issuer", brand: "silver", cadence: "weekly", debtLinked: !!debtId, debtId, owed,

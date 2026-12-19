@@ -239,19 +239,20 @@ export function PayThisFridayCard({
               </button>
             ) : null}
           </div>
-          <div className="mt-1">
+          {/* ONE grid for the list: the name column is as wide as the longest name (every row on the same edges), the bar keeps at least 80 px and takes the rest. */}
+          <div className="mt-1 grid grid-cols-[max-content_minmax(0,max-content)_minmax(80px,1fr)_max-content] gap-x-1.5">
             {shown.map((w, i) => (
               <div
                 key={w.date}
                 data-testid={`avalanche-week-${w.date}`}
-                className="grid grid-cols-[3.5rem_minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3 py-1.5 text-body"
+                className="grid grid-cols-subgrid col-span-4 items-center py-1.5 text-body"
               >
                 <span className="text-secondary-ink">{shortDay(w.date)}</span>
-                <span className="truncate text-foreground">{weekCardLabel(w, cardNames.savedName)}</span>
+                <span className="truncate text-foreground" title={weekCardLabel(w, cardNames.savedName)}>{weekCardLabel(w, cardNames.savedName)}</span>
                 <span className="h-1.5 rounded-full bg-track" aria-hidden>
                   <GrowFill pct={max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0} index={i} className="bg-brand-fill" />
                 </span>
-                <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(w.paid)}</span>
+                <span className="fig text-right font-medium text-foreground">{whole(w.paid)}</span>
               </div>
             ))}
           </div>
