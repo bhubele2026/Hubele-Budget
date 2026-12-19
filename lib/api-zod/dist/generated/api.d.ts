@@ -15210,6 +15210,103 @@ export declare const GetWhatsNewReadsResponse: zod.ZodObject<{
     }[];
 }>;
 /**
+ * Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes a short answer, and code checks every figure, date and count in it against the tool results before it is returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money. One question per 3 seconds per person (429 with Retry-After).
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export declare const askWatchBodyQuestionMax = 300;
+export declare const AskWatchBody: zod.ZodObject<{
+    question: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    question: string;
+}, {
+    question: string;
+}>;
+export declare const AskWatchResponse: zod.ZodObject<{
+    answer: zod.ZodString;
+    mode: zod.ZodEnum<["ai", "fixed"]>;
+    figuresUsed: zod.ZodArray<zod.ZodObject<{
+        cents: zod.ZodNumber;
+        display: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        cents: number;
+        display: string;
+    }, {
+        cents: number;
+        display: string;
+    }>, "many">;
+    toolsUsed: zod.ZodArray<zod.ZodString, "many">;
+    capped: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    mode: "ai" | "fixed";
+    answer: string;
+    figuresUsed: {
+        cents: number;
+        display: string;
+    }[];
+    toolsUsed: string[];
+    capped: boolean;
+}, {
+    mode: "ai" | "fixed";
+    answer: string;
+    figuresUsed: {
+        cents: number;
+        display: string;
+    }[];
+    toolsUsed: string[];
+    capped: boolean;
+}>;
+/**
+ * Only this person's, in this household, newest first. Read-only.
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export declare const GetWatchAskHistoryResponse: zod.ZodObject<{
+    items: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        question: zod.ZodString;
+        answer: zod.ZodString;
+        mode: zod.ZodEnum<["ai", "fixed"]>;
+        capped: zod.ZodBoolean;
+        channel: zod.ZodEnum<["app", "sms"]>;
+        createdAt: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        mode: "ai" | "fixed";
+        id: string;
+        createdAt: string;
+        channel: "sms" | "app";
+        question: string;
+        answer: string;
+        capped: boolean;
+    }, {
+        mode: "ai" | "fixed";
+        id: string;
+        createdAt: string;
+        channel: "sms" | "app";
+        question: string;
+        answer: string;
+        capped: boolean;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    items: {
+        mode: "ai" | "fixed";
+        id: string;
+        createdAt: string;
+        channel: "sms" | "app";
+        question: string;
+        answer: string;
+        capped: boolean;
+    }[];
+}, {
+    items: {
+        mode: "ai" | "fixed";
+        id: string;
+        createdAt: string;
+        channel: "sms" | "app";
+        question: string;
+        answer: string;
+        capped: boolean;
+    }[];
+}>;
+/**
  * @summary List all invitations (owner only).
  */
 export declare const ListInvitationsResponseItem: zod.ZodObject<{

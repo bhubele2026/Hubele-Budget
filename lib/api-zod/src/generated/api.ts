@@ -7888,6 +7888,51 @@ export const GetWhatsNewReadsResponse = zod.object({
 });
 
 /**
+ * Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes a short answer, and code checks every figure, date and count in it against the tool results before it is returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money. One question per 3 seconds per person (429 with Retry-After).
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export const askWatchBodyQuestionMax = 300;
+
+export const AskWatchBody = zod.object({
+  question: zod.string().min(1).max(askWatchBodyQuestionMax),
+});
+
+export const AskWatchResponse = zod.object({
+  answer: zod.string(),
+  mode: zod.enum(["ai", "fixed"]),
+  figuresUsed: zod
+    .array(
+      zod.object({
+        cents: zod.number().describe("Integer cents"),
+        display: zod.string().describe("Whole dollars"),
+      }),
+    )
+    .describe("The tool figures the answer used"),
+  toolsUsed: zod.array(zod.string()),
+  capped: zod
+    .boolean()
+    .describe("True when the daily AI cap stopped the model for this question"),
+});
+
+/**
+ * Only this person's, in this household, newest first. Read-only.
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export const GetWatchAskHistoryResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      question: zod.string(),
+      answer: zod.string(),
+      mode: zod.enum(["ai", "fixed"]),
+      capped: zod.boolean(),
+      channel: zod.enum(["app", "sms"]),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary List all invitations (owner only).
  */
 export const ListInvitationsResponseItem = zod.object({

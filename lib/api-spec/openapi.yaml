@@ -47,6 +47,8 @@ tags:
     description: (S4) The banking review — one bank account's period and what was not in the plan.
   - name: review
     description: (F2) Proposed fixes — evidence-backed corrections the owner applies himself; nothing is written.
+  - name: watch
+    description: "(W5) Watch - ask H2 a question about the household's own money. Also tagged features (lazy pages only)."
   - name: whats-new
     description: >-
       (WN) The household's What's new notes: who has pressed "I've read this", recorded per person on the
@@ -2402,6 +2404,45 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WhatsNewReadReport" }
         "403": { description: Not the household's owner }
+
+  # ── (W5) Watch: ask a question about the household's own money ──
+  /watch/ask:
+    post:
+      operationId: askWatch
+      tags: [watch, features]
+      summary: (W5) Ask H2 a question about the household's money
+      description: >-
+        Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes
+        a short answer, and code checks every figure, date and count in it against the tool results before it is
+        returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed
+        answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money.
+        One question per 3 seconds per person (429 with Retry-After).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchAskInput" }
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchAskAnswer" }
+        "400": { description: The question is empty or longer than 300 characters }
+        "429": { description: Too many questions too fast }
+
+  /watch/ask/history:
+    get:
+      operationId: getWatchAskHistory
+      tags: [watch, features]
+      summary: (W5) The signed-in person's last 20 questions and answers
+      description: Only this person's, in this household, newest first. Read-only.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchAskHistory" }
 
   /invitations:
     get:
@@ -7531,6 +7572,51 @@ components:
               readers:
                 type: array
                 items: { $ref: "#/components/schemas/WhatsNewReader" }
+    WatchAskInput:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 300 }
+    WatchAskFigure:
+      type: object
+      required: [cents, display]
+      properties:
+        cents: { type: integer, description: Integer cents }
+        display: { type: string, description: Whole dollars, formatted }
+    WatchAskAnswer:
+      type: object
+      required: [answer, mode, figuresUsed, toolsUsed, capped]
+      properties:
+        answer: { type: string }
+        mode: { type: string, enum: [ai, fixed] }
+        figuresUsed:
+          type: array
+          description: The tool figures the answer used
+          items: { $ref: "#/components/schemas/WatchAskFigure" }
+        toolsUsed:
+          type: array
+          items: { type: string }
+        capped:
+          type: boolean
+          description: True when the daily AI cap stopped the model for this question
+    WatchAskHistoryItem:
+      type: object
+      required: [id, question, answer, mode, capped, channel, createdAt]
+      properties:
+        id: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        mode: { type: string, enum: [ai, fixed] }
+        capped: { type: boolean }
+        channel: { type: string, enum: [app, sms] }
+        createdAt: { type: string }
+    WatchAskHistory:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WatchAskHistoryItem" }
     UiPreferences:
       type: object
       description: Per-user (not per-household) UI preferences for the signed-in user.

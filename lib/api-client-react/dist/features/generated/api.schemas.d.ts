@@ -4214,6 +4214,55 @@ export interface WhatsNewReadReport {
     /** Every must-read note, newest first */
     updates: WhatsNewReadReportUpdatesItem[];
 }
+export interface WatchAskInput {
+    /**
+     * @minLength 1
+     * @maxLength 300
+     */
+    question: string;
+}
+export interface WatchAskFigure {
+    /** Integer cents */
+    cents: number;
+    /** Whole dollars */
+    display: string;
+}
+export type WatchAskAnswerMode = (typeof WatchAskAnswerMode)[keyof typeof WatchAskAnswerMode];
+export declare const WatchAskAnswerMode: {
+    readonly ai: "ai";
+    readonly fixed: "fixed";
+};
+export interface WatchAskAnswer {
+    answer: string;
+    mode: WatchAskAnswerMode;
+    /** The tool figures the answer used */
+    figuresUsed: WatchAskFigure[];
+    toolsUsed: string[];
+    /** True when the daily AI cap stopped the model for this question */
+    capped: boolean;
+}
+export type WatchAskHistoryItemMode = (typeof WatchAskHistoryItemMode)[keyof typeof WatchAskHistoryItemMode];
+export declare const WatchAskHistoryItemMode: {
+    readonly ai: "ai";
+    readonly fixed: "fixed";
+};
+export type WatchAskHistoryItemChannel = (typeof WatchAskHistoryItemChannel)[keyof typeof WatchAskHistoryItemChannel];
+export declare const WatchAskHistoryItemChannel: {
+    readonly app: "app";
+    readonly sms: "sms";
+};
+export interface WatchAskHistoryItem {
+    id: string;
+    question: string;
+    answer: string;
+    mode: WatchAskHistoryItemMode;
+    capped: boolean;
+    channel: WatchAskHistoryItemChannel;
+    createdAt: string;
+}
+export interface WatchAskHistory {
+    items: WatchAskHistoryItem[];
+}
 /**
  * The signed-in person's light/dark pick (kept per person in
 user_ui_preferences). auto = follow the device, and the clock where
