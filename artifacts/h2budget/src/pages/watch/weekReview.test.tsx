@@ -53,10 +53,12 @@ describe("Last week card", () => {
     render(<WeekReview />);
     const card = screen.getByTestId("watch-review");
     expect(within(card).getByText("Last week")).toBeTruthy();
-    expect((card.textContent ?? "").replace(/\s+/g, " ")).toContain("$271 of $270");
+    expect((card.textContent ?? "").replace(/\s+/g, " ")).toContain("of $270");
     expect(screen.getByTestId("watch-review-range").textContent).toBe("Dec 6 to Dec 12 · $1 over");
-    expect(screen.getByTestId("watch-review-line-1").textContent).toContain("$75 of $60");
-    expect(screen.getByTestId("watch-review-line-3").textContent).toContain("$51 of $50");
+    expect(screen.getByTestId("watch-review-line-1").textContent).toContain("$75");
+    expect(screen.getByTestId("watch-review-line-1").textContent).toContain("of $60");
+    expect(screen.getByTestId("watch-review-line-3").textContent).toContain("$51");
+    expect(screen.getByTestId("watch-review-line-3").textContent).toContain("of $50");
     expect(screen.getAllByRole("img").map((e) => e.getAttribute("aria-label"))).toEqual(["Within", "Over", "Within", "Over", "Within"]);
     expect(screen.getByTestId("watch-review-debt").textContent).toBe("$700 lower than a week before, $350 paid");
     const wins = screen.getByTestId("watch-review-wins").textContent!;

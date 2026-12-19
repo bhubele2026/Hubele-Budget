@@ -1,7 +1,6 @@
 import type { EnvelopeRow } from "@/lib/envelopeOver";
 import { piecesSource } from "@/components/details/piecesSource";
-import { monthWord } from "@/pages/budget/monthMath";
-import { cardsOwedPieces, overLineBreakdown, overLinesPieces } from "./spending";
+import { cardsOwedPieces, overLineBreakdown } from "./spending";
 import { debtBalancePieces, payoffOrderPieces } from "./debt";
 
 /**
@@ -24,19 +23,6 @@ export function owedSource(...[cards, total, labelOf]: Owed) {
   });
 }
 
-export function overListSource(month: string, rows: readonly EnvelopeRow[], nameOf: (n: string) => string) {
-  return piecesSource({
-    id: `overview-over-${month}`,
-    title: `Over budget in ${monthWord(month, "long")}`,
-    noun: { one: "line", many: "lines" },
-    empty: "Nothing over.",
-    pieces: overLinesPieces(rows, nameOf),
-    labelHead: "Line",
-    subHead: "Spent of planned",
-    amountHead: "Over",
-  });
-}
-
 export function overLineSource(month: string, r: EnvelopeRow, nameOf: (n: string) => string) {
   return piecesSource({
     id: `overview-over-line-${month}-${r.id}`,
@@ -48,13 +34,13 @@ export function overLineSource(month: string, r: EnvelopeRow, nameOf: (n: string
   });
 }
 
-export function debtLeftSource(...[debts, nameOf]: Balances) {
+export function debtLeftSource(debts: Balances[0], nameOf: Balances[1], figure?: number | null) {
   return piecesSource({
     id: "debt-left",
     title: "What is left, by debt",
     noun: { one: "debt", many: "debts" },
     empty: "Nothing left.",
-    pieces: debtBalancePieces(debts, nameOf),
+    pieces: debtBalancePieces(debts, nameOf, figure),
     labelHead: "Debt",
     subHead: "Rate",
     amountHead: "Left",

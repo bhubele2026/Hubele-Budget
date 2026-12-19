@@ -230,8 +230,18 @@ router.get("/watch/week-rows", requireAuth, async (req, res): Promise<void> => {
   }
   if (ids.length === 0 || ids.length > 60 || !ids.every((x) => UUID_RE.test(x))) return void bad();
   const asOfRaw = q(req.query.asOf);
-  const asOf = asOfRaw ? new Date(asOfRaw) : undefined;
+  let asOf = asOfRaw ? new Date(asOfRaw) : undefined;
   if (asOf && Number.isNaN(asOf.getTime())) return void bad();
+  // A week line's figure is the one the latest look STORED (the run `GET /watch` reads the strip from); "since the look" is that run's time.
+  if (!asOf && reviewLine === undefined) {
+    const recent = await db
+      .select({ ranAt: watchRunsTable.ranAt, detail: watchRunsTable.detail })
+      .from(watchRunsTable)
+      .where(eq(watchRunsTable.householdId, req.householdId!))
+      .orderBy(desc(watchRunsTable.ranAt))
+      .limit(WATCH_RUNS_SHOWN);
+    asOf = recent.find((r) => (r.detail as { week?: unknown } | null)?.week !== undefined)?.ranAt;
+  }
   res.json(await buildWeekRows(req.householdId!, { start, end, categoryIds: ids, figure, asOf }));
 });
 

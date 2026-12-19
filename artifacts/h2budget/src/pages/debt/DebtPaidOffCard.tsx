@@ -86,7 +86,7 @@ export function DebtPaidOffCard({
   const details = useDetails();
   const names = useCardNames();
   const loadSources = () => import("@/lib/clickIn/overviewSources");
-  const openLeft = (el: HTMLElement) => void loadSources().then((m) => details.open(m.debtLeftSource(p.debts, names.debtName), el));
+  const openLeft = (el: HTMLElement) => void loadSources().then((m) => details.open(m.debtLeftSource(p.debts, names.debtName, p.totalBalance), el));
   const openOrder = (el: HTMLElement) => {
     const monthIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-15`;
     const ids = weeklyOn ? (wk?.payoffs ?? []).map((x) => x.debtId) : p.payoffOrder.map((d) => d.id);

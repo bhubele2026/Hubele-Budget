@@ -186,6 +186,7 @@ export function ForecastScreen({
           data-testid="forecast-lowest-open"
         >
           <BigNumber
+            as="span"
             data-testid="forecast-lowest"
             value={lowShown ? whole(lowest) : "—"}
             unit={lowShown && proj?.lowestDate ? shortDate(proj.lowestDate) : undefined}

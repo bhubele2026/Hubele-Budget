@@ -80,7 +80,7 @@ describe("Overview Cards card: click-in", () => {
   it("the week total opens the rows without navigating; the footer is the total", async () => {
     wrap(<CardsCard />);
     const open = screen.getByTestId("overview-cards-week-open");
-    expect(open.getAttribute("aria-label")).toBe("Show the 2 charges this week");
+    expect(open.textContent ?? "").toContain("Show the 2 charges this week"); // the name is the visible figure, then what opens it (WCAG 2.5.3)
     expect(screen.getByTestId("overview-cards-week").textContent).toBe("Jan 6 – 12 · $1,604");
     fireEvent.click(open);
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());

@@ -138,7 +138,7 @@ export default function DetailsPopup({
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-line px-6 py-3 text-label" data-testid="details-footer">
             <span className="text-secondary-ink" data-testid="details-cap">
-              {data?.capped ? `Showing the largest ${data.rows.length} of ${data.count}` : (data?.note ?? "")}
+              {[data?.capped ? `Showing the largest ${data.rows.filter((r) => !r.id.startsWith("adj:")).length} of ${data.count}` : null, data?.note].filter(Boolean).join(" · ")}
             </span>
             <span className="fig font-medium text-foreground" data-testid="details-total">
               {data ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : "\u00a0"}

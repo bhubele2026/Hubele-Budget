@@ -73,7 +73,6 @@ export default function OverviewChecking() {
         {/* One structure whether or not the parts are ready (so the number never re-mounts and rolls twice): until they are, the button is off. */}
         <button
           type="button"
-          aria-label="Show what makes up the checking balance"
           disabled={!canOpen}
           onClick={(e) => setAsk((a) => ({ n: (a?.n ?? 0) + 1, el: e.currentTarget }))}
           onPointerEnter={() => void importDetails()}
@@ -82,11 +81,13 @@ export default function OverviewChecking() {
           data-testid="overview-checking-open"
         >
           <BigNumber
+            as="span"
             value={shown == null ? "—" : whole(shown)}
             unit={updating ? "Updating…" : s ? "today" : null}
             tone={s && !updating && shown != null && Number(shown) < 0 ? "bad" : "ink"}
             data-testid="overview-checking-value"
           />
+          <span className="sr-only">, show what makes up the checking balance</span>
         </button>
         <div className="mt-3 flex min-h-7 flex-wrap gap-2" data-testid="overview-checking-chips">
           {match?.state === "matches" ? (

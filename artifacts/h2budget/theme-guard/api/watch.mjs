@@ -39,12 +39,18 @@ export const watchRecord = (q) => ({ from: q?.get?.("from") ?? "2026-11-04", to:
 export const watchLearned = { counts: { merchants: 84, categories: 14, lines: 9, repeatMerchants: 6, yearly: 3 }, computedAt: "2026-11-10T09:00:00.000Z", weeksCovered: 26, expected: [], loweredKinds: [] };
 export const watchFixes = { debtFreeMonth: "2029-03", skipped: null, fixes: [] };
 
-// (Click-in 2b) The rows behind a stored week figure: invented charges that add up to the figure asked for.
+// (Click-in 2b) The rows behind a stored week figure: invented charges that add up to the figure asked for. The Dining line is the
+// capped case (130 small charges, the largest 100 sent), with the "since the look" line the real answer keeps.
 export function watchWeekRows(q) {
   const figure = Number(q.get("figure") ?? 0);
-  const first = Math.round((figure * 0.6) * 100) / 100;
-  const rest = Math.round((figure - first) * 100) / 100;
+  const period = { from: q.get("start") ?? "2026-11-08", to: q.get("end") ?? "2026-11-14" };
   const row = (id, date, name, amount) => ({ id, date, name, accountName: "Everyday Card", mask: "4417", categoryName: "Groceries", pending: false, amount: amount.toFixed(2) });
+  if ((q.get("categoryIds") ?? "").includes("c-dine")) {
+    const rows = Array.from({ length: 100 }, (_, i) => row(`t-dn${i}`, `2026-11-${String(8 + (i % 3)).padStart(2, "0")}`, `Corner Cafe ${i + 1}`, 0.3));
+    return { period, total: figure.toFixed(2), liveTotal: figure.toFixed(2), count: 130, capped: true, limit: 100, note: "3 charges came in since the look.", rows };
+  }
+  const first = Math.round(figure * 0.6 * 100) / 100;
+  const rest = Math.round((figure - first) * 100) / 100;
   const rows = figure > 0 ? [row("t-wr1", "2026-11-09", "Corner Market", first), row("t-wr2", "2026-11-08", "Fresh Basket", rest)] : [];
-  return { period: { start: q.get("start") ?? "2026-11-08", end: q.get("end") ?? "2026-11-14" }, total: figure.toFixed(2), liveTotal: figure.toFixed(2), count: rows.length, capped: false, limit: 200, note: null, rows };
+  return { period, total: figure.toFixed(2), liveTotal: figure.toFixed(2), count: rows.length, capped: false, limit: 100, note: null, rows };
 }

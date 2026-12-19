@@ -46,4 +46,12 @@ describe("pieces pop-up", () => {
     await waitFor(() => expect(screen.getByTestId("details-empty").textContent).toBe("No cards."));
     expect(screen.getByTestId("details-total").textContent).toBe("0 rows · $0.00");
   });
+  it("the figure button's accessible name contains the visible figure, then says what opens (WCAG 2.5.3)", () => {
+    wrap([piece("a", "Blue ••7731", "4462.00")]);
+    const fig = screen.getByTestId("fig");
+    const name = (fig.textContent ?? "").replace(/\s+/g, " ");
+    expect(name.startsWith("$13,203")).toBe(true);
+    expect(name).toContain("Show the cards");
+    expect(fig.getAttribute("aria-label")).toBeNull(); // no label that replaces the visible text
+  });
 });

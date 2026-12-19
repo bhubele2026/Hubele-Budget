@@ -7,7 +7,7 @@ import { forecastItems, balancePieces, inOutPieces } from "@/pages/forecast/fore
 import { piecesCents, toCents, fromCents } from "@/components/details/piecesSource";
 import { checkingPieces } from "./checking";
 import { debtBalancePieces, monthlyPayPieces, payoffOrderPieces, weekTargetPieces } from "./debt";
-import { cardsOwedPieces, overLineBreakdown, overLinesPieces } from "./spending";
+import { cardsOwedPieces, overLineBreakdown } from "./spending";
 import { recordSpentPieces } from "./watch";
 
 // Invented names and figures only. Each test proves: the pieces add up to the figure the owning function gives, to the cent.
@@ -100,9 +100,19 @@ describe("spending pieces", () => {
     ).overRows;
     expect(rows.map((r) => r.name)).toEqual(["Dining", "Fuel"]);
     for (const r of rows) expect(total(overLineBreakdown(r))).toBe(toCents(r.over));
-    const list = overLinesPieces(rows, (n) => n);
-    expect(total(list)).toBe(toCents(rows.reduce((s, r) => s + r.over, 0)));
     expect(envelopesFromLines).toBeTypeOf("function");
+  });
+  it("what is left and the month's pay carry an honest line for a gap, only when there is one", () => {
+    const base = total(debtBalancePieces(DEBTS, nameOf));
+    expect(debtBalancePieces(DEBTS, nameOf, base / 100).some((p) => p.key === "unplaced")).toBe(false);
+    const off = debtBalancePieces(DEBTS, nameOf, base / 100 + 12.34);
+    expect(off.find((p) => p.key === "unplaced")!.value).toBe("12.34");
+    expect(total(off)).toBe(base + 1234);
+    const t = [{ id: "d1", name: "A", minPayment: 25, extraForTarget: 100 }, { id: "d2", name: "B", minPayment: 40, extraForTarget: 0 }];
+    expect(monthlyPayPieces(t, 100, (s) => s, 165).some((p) => p.key === "unplaced")).toBe(false);
+    const gap = monthlyPayPieces(t, 100, (s) => s, 170.5);
+    expect(gap.find((p) => p.key === "unplaced")!.value).toBe("5.50");
+    expect(total(gap)).toBe(17050);
   });
   it("cards owed add up to the summary's total; a gap is one line", () => {
     const cards = [
@@ -133,6 +143,11 @@ describe("forecast pieces", () => {
     // closes: 1/10 954.80, 1/11 -245.20, 1/12 1854.80, 1/14 1766.40
     expect(total(balancePieces(proj, items, "2030-01-11"))).toBe(toCents(start - 45.2 - 1200));
     expect(total(balancePieces(proj, items, "9999-12-31"))).toBe(toCents(start + 2100 - 1200 - 88.4 - 45.2));
+  });
+  it("an item reads as the page's own list reads it: the avalanche payment is short, nothing is cut", () => {
+    const five = { date: "2030-01-13", label: "Avalanche payment \u2192 Harbor Card + Maple Card + Cedar Loan + Birch Loan + Atlas Card", amount: -620, kind: "bill", itemId: "avalanche:extra", dragged: false, occurrenceDate: "2030-01-13" } as never;
+    const out = inOutPieces(forecastItems([five], []), "out");
+    expect(out[0]!.label).toBe("Avalanche \u2192 5 debts");
   });
   it("empty case: no items is only the starting balance", () => {
     expect(balancePieces(proj, [], "9999-12-31")).toHaveLength(1);

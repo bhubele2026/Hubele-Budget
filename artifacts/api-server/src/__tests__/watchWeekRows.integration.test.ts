@@ -256,7 +256,7 @@ describe("the rows behind the figure clicked", () => {
 
   it("an empty line is an empty list that still adds up", async () => {
     const r = await buildWeekRows(hh, { ...WEEK, categoryIds: [cat.Hobbies!], figure: 0 });
-    expect(r.count).toBe(r.rows.length);
+    expect(r.count).toBe(r.rows.filter((x) => !x.id.startsWith("adj:")).length);
     expect(r.rows.reduce((t, x) => t + cents(x.amount), 0)).toBe(0);
     expect(r.total).toBe("0.00");
   });
@@ -272,6 +272,21 @@ describe("the rows behind the figure clicked", () => {
     expect(cents(adj.amount)).toBe(-3000);
     expect(r.rows.reduce((t, x) => t + cents(x.amount), 0)).toBe(cents(stored));
     expect(r.note).toBe("30.00 more since the look.");
+  });
+
+  it("count is every row that matches (not the rows sent, not the adj:look line); a capped answer still carries the note", async () => {
+    const facts = await buildSpendingFacts(hh, WEEK.start, WEEK.end);
+    const live = facts.byCategory.find((c) => c.categoryId === cat.Dining)!.total;
+    const all = await buildWeekRows(hh, { ...WEEK, categoryIds: [cat.Dining!], figure: live });
+    expect(all.count).toBeGreaterThan(1);
+    const capped = await buildWeekRows(hh, { ...WEEK, categoryIds: [cat.Dining!], figure: live - 30, limit: 1 });
+    const real = capped.rows.filter((x) => !x.id.startsWith("adj:"));
+    expect(capped.capped).toBe(true);
+    expect(real).toHaveLength(1);
+    expect(capped.count).toBe(all.count); // every matching row, however many were sent
+    expect(capped.rows.some((x) => x.id === "adj:look")).toBe(true);
+    expect(capped.total).toBe((live - 30).toFixed(2)); // the footer is still the true figure
+    expect(capped.note).toBe("30.00 more since the look.");
   });
 
   it("a charge created after the look is counted in the note", async () => {
@@ -308,6 +323,20 @@ describe("GET /watch/week-rows", () => {
     ]) {
       expect((await call(bad)).status, bad).toBe(400);
     }
+  });
+
+  it("with no asOf, 'since the look' is the latest run that STORED a week, not a newer run that failed", async () => {
+    const { watchRunsTable: runs } = await import("@workspace/db");
+    await db.insert(runs).values([
+      { householdId: hh, ranAt: new Date("2020-01-01T00:00:00Z"), trigger: "hourly", detail: { week: { start: WEEK.start, end: WEEK.end, weeklyAmount: 350, lines: [] } } },
+      { householdId: hh, ranAt: new Date("2099-01-01T00:00:00Z"), trigger: "hourly", detail: { error: "bank sync failed" } },
+    ] as never);
+    const facts = await buildSpendingFacts(hh, WEEK.start, WEEK.end);
+    const live = facts.byCategory.find((c) => c.categoryId === cat.Dining)!.total;
+    const r = await call(`/watch/week-rows?start=${WEEK.start}&end=${WEEK.end}&categoryIds=${cat.Dining}&figure=${live}`);
+    expect(r.status).toBe(200);
+    // Every charge was created after 2020, so they all came in since that look; had the 2099 error run been used, none would have.
+    expect(r.body.note).toMatch(/came in since the look/);
   });
 
   it("a Last week line is asked for by its place in the stored review", async () => {

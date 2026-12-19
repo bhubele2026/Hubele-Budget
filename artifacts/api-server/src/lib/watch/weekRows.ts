@@ -118,7 +118,7 @@ export async function buildWeekRows(householdId: string, q: WeekRowsQuery) {
     period: { from: facts.range.start, to: facts.range.end },
     total: money(figureCents),
     liveTotal: money(liveCents),
-    count: rows.length,
+    count: list.length, // every row that matches, not the ones sent and not the adj:look line
     capped: list.length > shown.length,
     limit,
     note,

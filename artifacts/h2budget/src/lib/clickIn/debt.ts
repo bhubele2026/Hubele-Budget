@@ -15,7 +15,7 @@ const monthWord = (iso: string): string => {
  * (`inPayoffPopulation`, `effectiveDebtBalance`), one piece each, the largest first; a debt with nothing left is not a line.
  * Names come from the one card-name function (`useCardNames().debtName`).
  */
-export function debtBalancePieces(debts: readonly Debt[] | null | undefined, nameOf: (d: Debt) => string): DetailsPiece[] {
+export function debtBalancePieces(debts: readonly Debt[] | null | undefined, nameOf: (d: Debt) => string, figure?: number | null): DetailsPiece[] {
   const out: Array<{ d: Debt; cents: number }> = [];
   for (const d of debts ?? []) {
     if (!inPayoffPopulation(d)) continue;
@@ -24,7 +24,13 @@ export function debtBalancePieces(debts: readonly Debt[] | null | undefined, nam
     out.push({ d, cents });
   }
   out.sort((a, b) => b.cents - a.cents || nameOf(a.d).localeCompare(nameOf(b.d)));
-  return out.map(({ d, cents }) => piece(d.id, nameOf(d), fromCents(cents), aprText(d.apr)));
+  const parts = out.map(({ d, cents }) => piece(d.id, nameOf(d), fromCents(cents), aprText(d.apr)));
+  // The figure the card shows is this same sum; a cent it does not carry is one honest line, never a footer that disagrees.
+  if (figure != null) {
+    const gap = toCents(figure) - piecesCents(parts);
+    if (gap !== 0) parts.push(piece("unplaced", "Not placed", fromCents(gap)));
+  }
+  return parts;
 }
 
 function aprText(apr: string | number | null | undefined): string | null {
@@ -85,6 +91,7 @@ export function monthlyPayPieces(
   targets: ReadonlyArray<{ id: string; name: string; minPayment: number; extraForTarget: number }>,
   extra: number,
   nameOf: (saved: string) => string,
+  figure?: number | null,
 ): DetailsPiece[] {
   const out: DetailsPiece[] = [];
   targets.forEach((t, i) => {
@@ -93,6 +100,10 @@ export function monthlyPayPieces(
     const x = targets.length > 1 ? t.extraForTarget : extra;
     if (toCents(x) !== 0) out.push(piece(`${t.id}-extra-${i}`, `${name} extra`, x));
   });
+  if (figure != null) {
+    const gap = toCents(figure) - piecesCents(out);
+    if (gap !== 0) out.push(piece("unplaced", "Not placed", fromCents(gap)));
+  }
   return out;
 }
 

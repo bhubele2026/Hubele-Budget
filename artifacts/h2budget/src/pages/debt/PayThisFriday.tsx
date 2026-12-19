@@ -163,7 +163,7 @@ export function PayThisFridayRow({ className }: { className?: string }) {
                 className="-ml-2 px-2 disabled:cursor-default disabled:hover:bg-transparent"
                 data-testid="pay-friday-amount-open"
               >
-                <BigNumber size="medium" value={cents(s.amount)} data-testid="pay-friday-amount" />
+                <BigNumber as="span" size="medium" value={cents(s.amount)} data-testid="pay-friday-amount" />
               </Clickable>
               <span className="text-body text-secondary-ink" data-testid="pay-friday-debt">
                 {s.debtWords}

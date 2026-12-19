@@ -15,10 +15,6 @@ export function overLineBreakdown(r: Pick<EnvelopeRow, "id" | "plan" | "spent" |
   return [piece(`${r.id}-spent`, "Spent", fromCents(spentCents)), piece(`${r.id}-plan`, "Planned", fromCents(-planPart))];
 }
 
-export function overLinesPieces(rows: readonly EnvelopeRow[], nameOf: (n: string) => string): DetailsPiece[] {
-  return rows.map((r) => piece(r.id, nameOf(r.name), r.over, `${whole(r.spent)} of ${whole(r.plan)}`));
-}
-
 /**
  * ⭐ (click-in 2b) WHAT IS OWED ON THE CARDS, per card (`summary.scope.cards[].owed`). The summary's total is those cards
  * added up when every card has a balance, and the anchor's own figure otherwise; a difference is one "Not on these cards" line.

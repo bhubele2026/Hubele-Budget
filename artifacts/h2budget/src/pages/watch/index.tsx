@@ -137,13 +137,11 @@ export default function WatchPage() {
 
   const onAnswer = (id: string, a: "expected" | "dismiss") => answer.mutate({ id, data: { answer: a } });
 
-  // ⭐ Click-in 2b: a week figure opens the rows the look STORED it from (same window, same rule, `GET /watch/week-rows`); a
+  // ⭐ Click-in 2b: a week figure opens the rows the look STORED it from (same window, same rule, `GET /watch/week-rows`; the server dates "since the look" by the run that stored the week); a
   // record day's spent-this-week opens that day's recorded lines. Read-only.
   const details = useDetails();
-  // The look the week lines came from: the latest run that did not fail.
-  const lookAt = (data?.runs ?? []).find((r) => r.error == null)?.ranAt ?? null;
   const weekSource = (title: string, figure: number, categoryIds: readonly string[]) =>
-    data?.week ? watchWeekRowsSource({ title, start: data.week.start, end: data.week.end, figure, categoryIds, asOf: lookAt }) : null;
+    data?.week ? watchWeekRowsSource({ title, start: data.week.start, end: data.week.end, figure, categoryIds }) : null;
 
   return (
     <div className="grid-12" data-testid="page-watch">

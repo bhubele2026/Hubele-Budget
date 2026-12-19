@@ -1,6 +1,7 @@
 import type { CashSignal } from "@workspace/api-client-react";
 import type { BankDayRow, KindedEvent } from "@/lib/forecastEventKinds";
 import { shortDate } from "@/lib/dates";
+import { shortEventLabel } from "@/lib/forecastEventKinds";
 import type { DetailsPiece } from "@/components/details/types";
 import { piece, toCents } from "@/components/details/piecesSource";
 
@@ -15,7 +16,7 @@ type Item = { key: string; date: string; label: string; amount: number };
 
 export const forecastItems = (kinded: readonly KindedEvent[], bank: readonly BankDayRow[]): Item[] =>
   [
-    ...kinded.map((e, i) => ({ key: `p${i}`, date: e.date, label: e.label, amount: e.amount })),
+    ...kinded.map((e, i) => ({ key: `p${i}`, date: e.date, label: shortEventLabel(e), amount: e.amount })), // the name the page's own list shows
     ...bank.map((b, i) => ({ key: `b${i}`, date: b.date, label: b.label, amount: b.amount })),
   ]
     .filter((it) => toCents(it.amount) !== 0)
