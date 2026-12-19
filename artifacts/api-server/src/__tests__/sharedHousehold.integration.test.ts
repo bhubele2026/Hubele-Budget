@@ -5,6 +5,10 @@ import { eq, inArray } from "drizzle-orm";
 const OWNER_ID = `owner-${process.pid}-${randomUUID().slice(0, 8)}`;
 const MEMBER_ID = `member-${process.pid}-${randomUUID().slice(0, 8)}`;
 const STRANGER_ID = `stranger-${process.pid}-${randomUUID().slice(0, 8)}`;
+const OTHER_OWNER_ID = `otherowner-${process.pid}-${randomUUID().slice(0, 8)}`;
+const GUEST_ID = `guest-${process.pid}-${randomUUID().slice(0, 8)}`;
+const GUEST_EMAIL = `guest-${process.pid}-${randomUUID().slice(0, 6)}@example.test`;
+const OTHER_OWNER_EMAIL = `otherowner-${process.pid}-${randomUUID().slice(0, 6)}@example.test`;
 const OWNER_EMAIL = `owner-${process.pid}-${randomUUID().slice(0, 6)}@example.test`;
 const MEMBER_EMAIL = `member-${process.pid}-${randomUUID().slice(0, 6)}@example.test`;
 const STRANGER_EMAIL = `stranger-${process.pid}-${randomUUID().slice(0, 6)}@example.test`;
@@ -16,7 +20,10 @@ process.env.OWNER_EMAIL = OWNER_EMAIL;
 // MEMBER_EMAIL is in this set; STRANGER_EMAIL is NOT — that's the
 // invitation gate that proves uninvited Clerk accounts can't see
 // household data.
-const acceptedInvitations = new Set<string>([MEMBER_EMAIL.toLowerCase()]);
+// Value = the invitation's `publicMetadata` (undefined = an older, unstamped invitation).
+const acceptedInvitations = new Map<string, Record<string, unknown> | undefined>([
+  [MEMBER_EMAIL.toLowerCase(), undefined],
+]);
 
 vi.mock("@clerk/express", () => ({
   clerkClient: {
@@ -33,6 +40,8 @@ vi.mock("@clerk/express", () => ({
           [OWNER_ID]: OWNER_EMAIL,
           [MEMBER_ID]: MEMBER_EMAIL,
           [STRANGER_ID]: STRANGER_EMAIL,
+          [OTHER_OWNER_ID]: OTHER_OWNER_EMAIL,
+          [GUEST_ID]: GUEST_EMAIL,
         };
         const email = map[id];
         if (!email) throw new Error("not found");
@@ -49,8 +58,9 @@ vi.mock("@clerk/express", () => ({
           if (opts.status !== "accepted") return { data: [] };
           if ((opts.offset ?? 0) > 0) return { data: [] };
           return {
-            data: Array.from(acceptedInvitations).map((emailAddress) => ({
+            data: Array.from(acceptedInvitations).map(([emailAddress, publicMetadata]) => ({
               emailAddress,
+              ...(publicMetadata ? { publicMetadata } : {}),
             })),
           };
         },
@@ -73,7 +83,7 @@ import {
 } from "../middlewares/requireAuth";
 
 async function cleanupAll(): Promise<void> {
-  const ids = [OWNER_ID, MEMBER_ID, STRANGER_ID];
+  const ids = [OWNER_ID, MEMBER_ID, STRANGER_ID, OTHER_OWNER_ID, GUEST_ID];
   await db
     .delete(transactionsTable)
     .where(inArray(transactionsTable.userId, ids));
@@ -95,6 +105,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  acceptedInvitations.delete(GUEST_EMAIL.toLowerCase());
   _resetHouseholdCacheForTests();
   await cleanupAll();
 });
@@ -252,5 +263,33 @@ describe("(#623) shared household data model", () => {
       .from(householdsTable)
       .where(eq(householdsTable.id, ownerHouseholdId));
     expect(ownerHouseholds).toHaveLength(1);
+  });
+
+  // (Owner, 2026-12-18) An accepted invitation joins the household that SENT it (its stamp), never another one.
+  it("an invitation stamped for household B puts the guest in household B, not the configured owner's household A", async () => {
+    const ownerReq = await callRequireAuthAs(OWNER_ID);
+    const otherReq = await callRequireAuthAs(OTHER_OWNER_ID);
+    expect(otherReq.householdId).not.toBe(ownerReq.householdId);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), { householdId: otherReq.householdId });
+
+    const guestReq = await callRequireAuthAs(GUEST_ID);
+    expect(guestReq.householdId).toBe(otherReq.householdId);
+    expect(guestReq.householdOwnerId).toBe(OTHER_OWNER_ID);
+    expect(guestReq.householdId).not.toBe(ownerReq.householdId);
+  });
+
+  it("an invitation stamped for a household that does not exist joins nobody's household (own, isolated)", async () => {
+    await callRequireAuthAs(OWNER_ID);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), { householdId: randomUUID() });
+    const guestReq = await callRequireAuthAs(GUEST_ID);
+    expect(guestReq.householdOwnerId).toBe(GUEST_ID);
+  });
+
+  it("an older unstamped invitation still joins the configured owner's household", async () => {
+    const ownerReq = await callRequireAuthAs(OWNER_ID);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), undefined);
+    const guestReq = await callRequireAuthAs(GUEST_ID);
+    expect(guestReq.householdId).toBe(ownerReq.householdId);
+    expect(guestReq.householdOwnerId).toBe(OWNER_ID);
   });
 });

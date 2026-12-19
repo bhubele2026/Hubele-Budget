@@ -4,6 +4,14 @@ import { clerk, setupClerkTestingToken } from "@clerk/testing/playwright";
 import { createClerkClient } from "@clerk/backend";
 import { db, householdsTable, householdMembersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { STAND_IN_COOKIE, idForEmail } from "../stand-in/identity";
+
+/**
+ * With `E2E_AUTH_STAND_IN=1` (the one-command run, `pnpm run e2e`) nobody signs in to a real service: the e2e API and web
+ * builds carry a test-only stand-in (e2e/stand-in) that reads WHO from one cookie. createTestUser makes up an email,
+ * signInAndOpen sets that cookie. Without the flag everything below goes through the real sign-in service as before.
+ */
+const STAND_IN = process.env.E2E_AUTH_STAND_IN === "1";
 
 /**
  * (#623) Bootstraps a real household + member row for a Clerk-provisioned
@@ -47,10 +55,13 @@ export async function provisionTestHousehold(
 const clerkSecret = process.env.CLERK_SECRET_KEY!;
 const clerkPub = process.env.CLERK_PUBLISHABLE_KEY!;
 
-export const clerkBackend = createClerkClient({
-  secretKey: clerkSecret,
-  publishableKey: clerkPub,
-});
+// Not created under the stand-in: there is no key, and nothing may reach the real service.
+export const clerkBackend = STAND_IN
+  ? (undefined as never)
+  : createClerkClient({
+      secretKey: clerkSecret,
+      publishableKey: clerkPub,
+    });
 
 export type ProvisionedUser = {
   userId: string;
@@ -67,6 +78,12 @@ export async function createTestUser(
   // satisfy the new-device verification step Clerk shows after the password
   // step in test instances.
   const suffix = Math.random().toString(36).slice(2, 10);
+  if (STAND_IN) {
+    const email = `${prefix}-${suffix}@example.test`;
+    const userId = idForEmail(email);
+    registry.push(userId);
+    return { userId, email, password: "stand-in" };
+  }
   const email = `${prefix}-${suffix}+clerk_test@example.com`;
   const password = `Pw-${suffix}-${Math.random().toString(36).slice(2, 8)}!A1`;
   const user = await clerkBackend.users.createUser({
@@ -80,6 +97,7 @@ export async function createTestUser(
 }
 
 export async function cleanupTestUsers(registry: string[]): Promise<void> {
+  if (STAND_IN) return; // no accounts to delete; the rows live only in the local test database
   for (const id of registry) {
     try {
       await clerkBackend.users.deleteUser(id);
@@ -102,6 +120,16 @@ export async function signInAndOpen(
   page.on("console", (msg) => {
     if (msg.type() === "error") console.log("[console.error]", msg.text());
   });
+  if (STAND_IN) {
+    // Signed in = this cookie, read by the stand-ins in the e2e API and web builds (same origin, so the page and
+    // `page.request` calls both carry it).
+    const base = new URL(String(process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:5173"));
+    await page.context().addCookies([
+      { name: STAND_IN_COOKIE, value: encodeURIComponent(email), url: base.origin },
+    ]);
+    await page.goto(path);
+    return;
+  }
   await setupClerkTestingToken({ page });
   // Navigate to /sign-in so a Clerk-aware page is mounted; clerk.signIn
   // drives Clerk's JS API directly and bypasses the new-device email

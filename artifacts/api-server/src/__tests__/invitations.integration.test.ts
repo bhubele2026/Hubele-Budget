@@ -6,7 +6,12 @@ import express from "express";
 const OWNER_USER = `owner-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
 const NON_OWNER_USER = `member-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
 
+// A second household whose owner-level caller carries the same configured owner email (the only way past
+// `requireOwner`): the household stamp is what must keep the two apart.
+const OTHER_OWNER_USER = `other-owner-${process.pid}-${Date.now()}-${randomUUID().slice(0, 8)}`;
+
 let currentUserId = OWNER_USER;
+let TEST_HOUSEHOLD_ID_OTHER: string;
 let TEST_HOUSEHOLD_ID_OWNER: string;
 let TEST_HOUSEHOLD_ID_MEMBER: string;
 process.env.OWNER_EMAIL = "owner@example.com";
@@ -29,6 +34,9 @@ vi.mock("../middlewares/requireAuth", () => ({
     if (currentUserId === OWNER_USER) {
       req.householdId = TEST_HOUSEHOLD_ID_OWNER;
       req.householdOwnerId = OWNER_USER;
+    } else if (currentUserId === OTHER_OWNER_USER) {
+      req.householdId = TEST_HOUSEHOLD_ID_OTHER;
+      req.householdOwnerId = OTHER_OWNER_USER;
     } else {
       req.householdId = TEST_HOUSEHOLD_ID_MEMBER;
       req.householdOwnerId = NON_OWNER_USER;
@@ -46,9 +54,9 @@ vi.mock("@clerk/express", () => ({
   clerkClient: {
     users: {
       getUser: async (userId: string) => {
-        if (userId === OWNER_USER) {
+        if (userId === OWNER_USER || userId === OTHER_OWNER_USER) {
           return {
-            id: OWNER_USER,
+            id: userId,
             primaryEmailAddressId: "e1",
             emailAddresses: [{ id: "e1", emailAddress: "owner@example.com" }],
             firstName: "Owner",
@@ -122,7 +130,7 @@ let server: Server;
 let baseUrl: string;
 
 async function cleanup() {
-  for (const u of [OWNER_USER, NON_OWNER_USER]) {
+  for (const u of [OWNER_USER, NON_OWNER_USER, OTHER_OWNER_USER]) {
     await db.delete(profilesTable).where(eq(profilesTable.id, u));
   }
 }
@@ -132,6 +140,8 @@ beforeAll(async () => {
   TEST_HOUSEHOLD_ID_OWNER = _ho.householdId;
   const _hm = await createTestHousehold(NON_OWNER_USER);
   TEST_HOUSEHOLD_ID_MEMBER = _hm.householdId;
+  const _hx = await createTestHousehold(OTHER_OWNER_USER);
+  TEST_HOUSEHOLD_ID_OTHER = _hx.householdId;
   await cleanup();
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
@@ -229,6 +239,8 @@ describe("Owner-only invitation endpoints", () => {
     });
     expect(typeof createInvitationCalls[0].redirectUrl).toBe("string");
     expect(String(createInvitationCalls[0].redirectUrl)).toMatch(/sign-up$/);
+    // Stamped with the inviting household.
+    expect(createInvitationCalls[0].publicMetadata).toEqual({ householdId: TEST_HOUSEHOLD_ID_OWNER });
   });
 
   it("rejects invalid email payloads with 400", async () => {
@@ -270,6 +282,9 @@ describe("Owner-only invitation endpoints", () => {
 
   it("owner can revoke a pending invitation", async () => {
     currentUserId = OWNER_USER;
+    listInvitationsResult = [
+      { id: "inv-zzz", emailAddress: "z@example.com", status: "pending", createdAt: 1, updatedAt: 2 },
+    ];
     const res = await fetch(`${baseUrl}/invitations/inv-zzz`, {
       method: "DELETE",
     });
@@ -478,5 +493,110 @@ describe("Invitation endpoints with no safe public URL", () => {
     expect(String(createInvitationCalls[0].redirectUrl)).toBe(
       "https://h2budget.example.com/sign-up",
     );
+  });
+});
+
+
+/**
+ * (Owner, 2026-12-18) Invitations are scoped to the household that sent them. The sign-in service holds one list for the
+ * whole instance; the stamp (`publicMetadata.householdId`) says whose each one is.
+ */
+describe("Invitations are scoped to the household", () => {
+  const mk = (id: string, publicMetadata?: Record<string, unknown>) => ({
+    id,
+    emailAddress: `${id}@example.com`,
+    status: "pending",
+    createdAt: 1,
+    updatedAt: 2,
+    ...(publicMetadata ? { publicMetadata } : {}),
+  });
+  const seed = () => {
+    listInvitationsResult = [
+      mk("inv-a", { householdId: TEST_HOUSEHOLD_ID_OWNER }),
+      mk("inv-b", { householdId: TEST_HOUSEHOLD_ID_OTHER }),
+      mk("inv-old"),
+    ];
+  };
+
+  it("a new invitation from the second household carries that household's stamp", async () => {
+    currentUserId = OTHER_OWNER_USER;
+    const res = await fetch(`${baseUrl}/invitations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "guest@example.com" }),
+    });
+    expect(res.status).toBe(201);
+    expect(createInvitationCalls[0].publicMetadata).toEqual({ householdId: TEST_HOUSEHOLD_ID_OTHER });
+  });
+
+  it("the list shows only this household's invitations (plus the legacy ones, for the owner's own household)", async () => {
+    seed();
+    currentUserId = OWNER_USER;
+    const mine = (await (await fetch(`${baseUrl}/invitations`)).json()) as Array<{ id: string }>;
+    expect(mine.map((i) => i.id).sort()).toEqual(["inv-a", "inv-old"]);
+    // The response never carries the stamp.
+    expect(JSON.stringify(mine)).not.toContain("householdId");
+  });
+
+  it("a second household's owner-level caller sees its own, never household A's", async () => {
+    seed();
+    currentUserId = OTHER_OWNER_USER;
+    const theirs = (await (await fetch(`${baseUrl}/invitations`)).json()) as Array<{ id: string }>;
+    expect(theirs.map((i) => i.id)).not.toContain("inv-a");
+    expect(theirs.map((i) => i.id)).toContain("inv-b");
+  });
+
+  it("a second household's owner-level caller cannot revoke household A's invitation (404, nothing revoked)", async () => {
+    seed();
+    currentUserId = OTHER_OWNER_USER;
+    const res = await fetch(`${baseUrl}/invitations/inv-a`, { method: "DELETE" });
+    expect(res.status).toBe(404);
+    expect(revokeInvitationCalls).toEqual([]);
+    // An id that exists nowhere answers the same way, so nothing reveals A's invitation.
+    const none = await fetch(`${baseUrl}/invitations/inv-nowhere`, { method: "DELETE" });
+    expect(none.status).toBe(404);
+    expect(await none.json()).toEqual(await (await fetch(`${baseUrl}/invitations/inv-a`, { method: "DELETE" })).json());
+    // Its own can be revoked.
+    const own = await fetch(`${baseUrl}/invitations/inv-b`, { method: "DELETE" });
+    expect(own.status).toBe(200);
+    expect(revokeInvitationCalls).toEqual(["inv-b"]);
+  });
+
+  it("a second household's owner-level caller cannot resend household A's invitation (404, nothing created or revoked)", async () => {
+    seed();
+    currentUserId = OTHER_OWNER_USER;
+    const res = await fetch(`${baseUrl}/invitations/inv-a/resend`, { method: "POST" });
+    expect(res.status).toBe(404);
+    expect(revokeInvitationCalls).toEqual([]);
+    expect(createInvitationCalls).toEqual([]);
+  });
+
+  it("resend keeps working for the household's own invitation and re-stamps it", async () => {
+    seed();
+    currentUserId = OWNER_USER;
+    const res = await fetch(`${baseUrl}/invitations/inv-a/resend`, { method: "POST" });
+    expect(res.status).toBe(201);
+    expect(revokeInvitationCalls).toEqual(["inv-a"]);
+    expect(createInvitationCalls[0]).toMatchObject({
+      emailAddress: "inv-a@example.com",
+      publicMetadata: { householdId: TEST_HOUSEHOLD_ID_OWNER },
+    });
+  });
+
+  // Legacy rule: an unstamped invitation is the configured owner's (the account whose email is OWNER_EMAIL, in the
+  // household it owns). Here two accounts carry that email only because the test needs a second caller past
+  // `requireOwner`; in the live app the email is one account, so no second household can claim a legacy invitation.
+  it("legacy (unstamped) invitations: the configured owner can list, revoke and resend them; a non-owner cannot reach them", async () => {
+    seed();
+    currentUserId = NON_OWNER_USER;
+    expect((await fetch(`${baseUrl}/invitations/inv-old`, { method: "DELETE" })).status).toBe(403);
+    expect((await fetch(`${baseUrl}/invitations/inv-old/resend`, { method: "POST" })).status).toBe(403);
+    expect(revokeInvitationCalls).toEqual([]);
+    currentUserId = OWNER_USER;
+    expect((await fetch(`${baseUrl}/invitations/inv-old`, { method: "DELETE" })).status).toBe(200);
+    expect(revokeInvitationCalls).toEqual(["inv-old"]);
+    const re = await fetch(`${baseUrl}/invitations/inv-old/resend`, { method: "POST" });
+    expect(re.status).toBe(201);
+    expect(createInvitationCalls[0]).toMatchObject({ publicMetadata: { householdId: TEST_HOUSEHOLD_ID_OWNER } });
   });
 });

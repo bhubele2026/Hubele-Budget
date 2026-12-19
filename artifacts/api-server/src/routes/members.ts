@@ -95,7 +95,7 @@ router.get("/members", requireOwner, async (req: Request, res: Response): Promis
  * carry a Clerk-specific 4xx code we ignore via best-effort), but a
  * page fetch error or non-already-revoked revoke error aborts.
  */
-async function revokeAllInvitationsForEmail(email: string): Promise<number> {
+async function revokeAllInvitationsForEmail(email: string, householdId: string | undefined): Promise<number> {
   const target = email.toLowerCase().trim();
   if (!target) return 0;
   const statuses = ["pending", "accepted"] as const;
@@ -118,6 +118,10 @@ async function revokeAllInvitationsForEmail(email: string): Promise<number> {
       if (!page || page.length === 0) break;
       for (const inv of page) {
         if (inv.emailAddress?.toLowerCase().trim() !== target) continue;
+        // (Owner, 2026-12-18) Another household's invitation to the same address is not ours to revoke. An older,
+        // unstamped one is (only the configured owner could send those).
+        const stamp = (inv as { publicMetadata?: Record<string, unknown> | null }).publicMetadata?.householdId;
+        if (typeof stamp === "string" && stamp && householdId && stamp !== householdId) continue;
         try {
           await clerkClient.invitations.revokeInvitation(inv.id);
           revoked++;
@@ -192,7 +196,7 @@ router.delete(
       // pending invitations still acting as a re-join bootstrap.
       if (targetEmail) {
         try {
-          await revokeAllInvitationsForEmail(targetEmail);
+          await revokeAllInvitationsForEmail(targetEmail, req.householdId);
         } catch (revokeErr) {
           const re = revokeErr as { message?: string };
           res.status(502).json({

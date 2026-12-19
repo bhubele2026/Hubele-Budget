@@ -4,6 +4,7 @@ import {
   createTestUser,
   signInAndOpen,
 } from "./helpers/clerk";
+import { expectChaseRegister, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #187:
@@ -94,13 +95,18 @@ function isoDay(offsetDays: number): string {
 }
 
 test.describe("Transactions bulk re-categorize preview (#187)", () => {
-  test("toast says 'Move N past payments into <cat>?' and the Show-matches dialog lists the affected transactions, then Apply re-categorizes them", async ({
+  // FIXME (retired flow): since the categorizer rebuild (PR-A) a hand pick on a Register row no longer repoints a
+  // mapping rule or offers "Move N past payments into <cat>?": the server answers `ruleAction.kind = "none"` and no
+  // `repointedRules`, so this toast (and its Show-matches / Apply / Undo) never appears from this page. The follow-up
+  // now lives on Needs you ("Apply to N similar", moves nothing until pressed). Rewrite against that flow, or retire.
+  test.fixme("toast says 'Move N past payments into <cat>?' and the Show-matches dialog lists the affected transactions, then Apply re-categorizes them", async ({
     page,
   }) => {
-    const { email, password } = await createTestUser(
+    const { userId, email, password } = await createTestUser(
       "txn-bulk-recat-187",
       provisionedUserIds,
     );
+    await provisionChaseBank(userId);
 
     // Land on the Transactions page so the user is provisioned in the DB
     // and the deep-link `?month=` param scopes the view to the current
@@ -115,9 +121,7 @@ test.describe("Transactions bulk re-categorize preview (#187)", () => {
 
     // The Transactions route renders as "Chase" — that's the page-under-test
     // (the user's checking activity, day by day).
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // --- Seed deterministic categories + rule + transactions via the API.
     // The trigger row is uncategorized so its picker reads "Uncategorized";
@@ -195,9 +199,7 @@ test.describe("Transactions bulk re-categorize preview (#187)", () => {
 
     // Reload so the page picks up the seeded rows in its initial query.
     await page.goto(`/transactions?month=${monthStart}`);
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const triggerRow = page.getByTestId(`row-tx-${trigger.id}`);
     await expect(triggerRow).toBeVisible({ timeout: 15_000 });

@@ -2,15 +2,14 @@ import { test, expect } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import {
   db,
-  budgetCategoriesTable,
   transactionsTable,
 } from "@workspace/db";
 import {
   cleanupTestUsers,
   createTestUser,
   signInAndOpen,
-  provisionTestHousehold,
 } from "./helpers/clerk";
+import { expectChaseRegister, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #740.
@@ -64,7 +63,7 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
       "txn-pending-categorize-740",
       provisionedUserIds,
     );
-    const householdId = await provisionTestHousehold(userId);
+    const { householdId, plaidAccountId } = await provisionChaseBank(userId);
     seededUserIds.push(userId);
 
     const suffix = Math.random().toString(36).slice(2, 8);
@@ -84,6 +83,8 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
         description,
         amount: "-5.25",
         source: "plaid:chase",
+        account: "Total Checking",
+        plaidAccountId,
         plaidTransactionId: `e2e-pend-${suffix}`,
         pending: true,
       })
@@ -92,9 +93,7 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
     const context = await browser.newContext();
     const page = await context.newPage();
     await signInAndOpen(page, email, password, "/transactions");
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // Row is inside the pinned Pending group (the data-testid is unique
     // to the pinned-pending block — posted-day groups are keyed by date).
@@ -104,28 +103,16 @@ test.describe("Pending-row categorize affordances on /transactions (#740)", () =
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute("data-pending", "true");
 
-    // Categories are lazily provisioned the first time the budget
-    // endpoint is hit, which the /transactions page does on mount.
-    // Poll the db (instead of a single-shot query) so a slow first
-    // provision doesn't flake the spec — the page may have rendered
-    // the pending row before the parallel categories request settled.
-    const deadline = Date.now() + 10_000;
-    let allCategories: Array<{ id: string; name: string }> = [];
-    while (Date.now() < deadline) {
-      allCategories = await db
-        .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
-        .from(budgetCategoriesTable)
-        .where(eq(budgetCategoriesTable.userId, userId));
-      if (allCategories.length > 0) break;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    expect(allCategories.length).toBeGreaterThan(0);
-    const targetCategory =
-      allCategories.find((c) => /grocer/i.test(c.name)) ??
-      allCategories.find(
-        (c) => !/transfer|ignore|uncategorized/i.test(c.name),
-      ) ??
-      allCategories[0];
+    // A budget read no longer provisions anything: the household's categories (and the system ones) are seeded by
+    // the first category WRITE. Make one, then reload so the picker lists it.
+    const created = await page.request.post("/api/budget/categories", {
+      data: { name: `Groceries740-${suffix}`, kind: "expense", groupName: "Food" },
+    });
+    expect(created.ok()).toBe(true);
+    const targetCategory = (await created.json()) as { id: string; name: string };
+    await page.goto("/transactions");
+    await expectChaseRegister(page);
+    await expect(page.getByTestId("group-pending").getByTestId(`row-tx-${seeded.id}`)).toBeVisible({ timeout: 15_000 });
 
     // Pre-state: the row's category picker (the shared account row's
     // CategoryPicker — C9 repair; the old CategorizeChip and its
