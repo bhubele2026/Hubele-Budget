@@ -12,6 +12,7 @@ import { Chip, cents, whole } from "@/ui";
 import { addDaysISO } from "@/lib/householdDay";
 import { groupTxnsByCategory } from "@/lib/splitParts";
 import { dayWord } from "./monthMath";
+import { FigInline, type Fig } from "./rows";
 import { input as inputControl, btnSm, btnLink, btnLinkDanger, btnSecondarySm } from "@/ui";
 
 /** How many charges an opened row lists. One more is asked for, so a cut list is known and said on screen. */
@@ -54,6 +55,8 @@ export function OpenRow(props: {
   /** False while the row is closing: its details glide shut (height + fade) and `onClosed` says when it is gone. */
   open?: boolean;
   onClosed?: () => void;
+  /** (click-in 2) The Spent chip opens the charges behind it. */
+  spentFig?: Fig;
 }) {
   const { line } = props;
   const cardNames = useCardNames();
@@ -105,7 +108,9 @@ export function OpenRow(props: {
             <PlanField key={`${line.categoryId}-${line.plannedAmount}`} planned={planned} saving={props.planSaving} onSet={(amount) => props.onSetPlan({ categoryId: line.categoryId, amount })} />
           )}
           <span className="ml-auto flex flex-wrap items-center gap-2">
-            <Chip>Spent {whole(line.actualAmount)}</Chip>
+            <FigInline fig={props.spentFig} className="rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25">
+              <Chip>Spent {whole(line.actualAmount)}</Chip>
+            </FigInline>
             <Chip data-testid="open-count">{loading ? "…" : capped ? `Newest ${CHARGE_CAP} shown` : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}</Chip>
           </span>
         </div>

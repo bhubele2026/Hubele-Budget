@@ -36,6 +36,13 @@ import { NeedsYou } from "./banking/NeedsYou";
 import { CheckExplain } from "./banking/CheckExplain";
 import { dayWords } from "./banking/words";
 import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { flowRowsSource, plannedSource } from "@/components/details/clickInSources";
+import type { RowsSource } from "@/components/details/types";
+
+/** (click-in 2) The page's one opener, as a pair a figure can use. */
+type Opener = { open: (s: RowsSource, t?: HTMLElement | null) => void; warm: (s: RowsSource) => void };
 
 /**
  * ⭐ BANKING › RECONCILE (Stage 3) — one page that answers "does H2 agree with the bank, and what is left for us?".
@@ -118,7 +125,11 @@ function BankAndH2({
   onRange,
   banks,
   onAccount,
+  account,
+  details,
 }: {
+  account: string;
+  details: Opener;
   d: BankingReview;
   range: { from: string; to: string };
   pending: number | null;
@@ -204,14 +215,26 @@ function BankAndH2({
             ))}
           </select>
           <div className="flex gap-8">
-          <div data-testid="br-in-cell">
-            <Label>In · {span}</Label>
-            <div className="mt-2"><MediumNumber value={cents(d.cashFlow.moneyIn).replace(/\.\d\d$/, "")} /></div>
-          </div>
-          <div data-testid="br-out-cell">
-            <Label>Out · {span}</Label>
-            <div className="mt-2"><MediumNumber value={cents(d.cashFlow.moneyOut).replace(/\.\d\d$/, "")} /></div>
-          </div>
+          {(["in", "out"] as const).map((dir) => {
+            const make = () => flowRowsSource({ account: account || undefined, from: range.from, to: range.to, dir, title: dir === "in" ? `Money in · ${span.toLowerCase()}` : `Money out · ${span.toLowerCase()}` });
+            const figure = dir === "in" ? d.cashFlow.moneyIn : d.cashFlow.moneyOut;
+            return (
+              <div key={dir} data-testid={`br-${dir}-cell`}>
+                <Label>{dir === "in" ? "In" : "Out"} · {span}</Label>
+                <div className="mt-2">
+                  <Clickable
+                    label={`Show the ${dir === "in" ? "deposits" : "payments"} behind ${cents(figure).replace(/\.\d\d$/, "")} ${dir === "in" ? "in" : "out"}`}
+                    onOpen={(t) => details.open(make(), t)}
+                    onWarm={() => details.warm(make())}
+                    className="-mx-2 min-h-0 min-w-0 px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
+                    data-testid={`br-${dir}-button`}
+                  >
+                    <MediumNumber value={cents(figure).replace(/\.\d\d$/, "")} />
+                  </Clickable>
+                </div>
+              </div>
+            );
+          })}
           </div>
         </div>
       </div>
@@ -245,7 +268,7 @@ export function PlannedBar({ done, upcoming, late, total }: { done: number; upco
 }
 
 /** Planned this month: done of total, what is late with Skip, Close <month>. */
-function PlannedCard({ d }: { d: BankingReview }) {
+function PlannedCard({ d, account, to, details }: { d: BankingReview; account: string; to: string; details: Opener }) {
   const pm = d.plannedMonth;
   const qc = useQueryClient();
   const write = useUpsertForecastResolution();
@@ -307,6 +330,8 @@ function PlannedCard({ d }: { d: BankingReview }) {
     }
   };
 
+  const bucketSource = (bucket: "done" | "skipped" | "notIn" | "late", title: string) =>
+    plannedSource({ account: account || undefined, to, bucket, title, expectedCount: pm ? pm[bucket] : undefined });
   const late = (pm?.lateItems ?? []).filter((l) => !gone.has(l.key));
   const shown = late.slice(0, 5);
   return (
@@ -322,13 +347,35 @@ function PlannedCard({ d }: { d: BankingReview }) {
       {pm ? (
         <>
           <div className="mt-3" data-testid="br-planned-done">
-            <BigNumber value={String(pm.done)} unit={`of ${pm.total} done`} />
+            <Clickable
+              label={`Show the ${pm.done} planned items that are done`}
+              onOpen={(t) => details.open(bucketSource("done", `Done in ${monthName}`), t)}
+              onWarm={() => details.warm(bucketSource("done", `Done in ${monthName}`))}
+              className="-mx-2 min-h-0 min-w-0 px-2"
+              data-testid="br-done-button"
+            >
+              <BigNumber value={String(pm.done)} unit={`of ${pm.total} done`} />
+            </Clickable>
           </div>
           <PlannedBar done={pm.done} upcoming={pm.upcoming} late={pm.late} total={pm.total} />
           <div className="mt-3 flex flex-wrap gap-2" data-testid="br-planned-chips">
-            <Chip data-testid="br-skipped">Skipped {pm.skipped}</Chip>
-            <Chip tone={pm.notIn > 0 ? "bad" : "plain"} data-testid="br-notin">Not in {pm.notIn}</Chip>
-            <Chip tone={pm.late > 0 ? "bad" : "plain"} data-testid="br-late">Late {pm.late}</Chip>
+            {(
+              [
+                { key: "skipped", word: "Skipped", n: pm.skipped, bad: false, testId: "br-skipped" },
+                { key: "notIn", word: "Not in", n: pm.notIn, bad: pm.notIn > 0, testId: "br-notin" },
+                { key: "late", word: "Late", n: pm.late, bad: pm.late > 0, testId: "br-late" },
+              ] as const
+            ).map((c) => (
+              <Clickable
+                key={c.key}
+                label={`Show the ${c.n} planned ${c.n === 1 ? "item" : "items"}: ${c.word.toLowerCase()}`}
+                onOpen={(t) => details.open(bucketSource(c.key, `${c.word} in ${monthName}`), t)}
+                onWarm={() => details.warm(bucketSource(c.key, `${c.word} in ${monthName}`))}
+                className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
+              >
+                <Chip tone={c.bad ? "bad" : "plain"} data-testid={c.testId}>{c.word} {c.n}</Chip>
+              </Clickable>
+            ))}
           </div>
           {shown.length > 0 ? (
             <table className={cn(table, "mt-5")} data-testid="br-late-table">
@@ -420,6 +467,7 @@ export default function BankingReconcilePage() {
   // The native <details> stays open while the glide plays shut, then closes (Collapse's onClosed).
   const [itemsShown, setItemsShown] = useState(false);
   const rise = useRise();
+  const details = useDetails();
 
   return (
     <div className="space-y-4" data-testid="banking-review">
@@ -438,6 +486,8 @@ export default function BankingReconcilePage() {
           }}
           banks={banks}
           onAccount={setAccount}
+          account={accountParam}
+          details={details}
         />
       )}
       {d === undefined && !q.isError ? null : (
@@ -445,7 +495,7 @@ export default function BankingReconcilePage() {
           <div className="min-w-0 space-y-4">
             <NeedsYou planned={d?.planned} hrefOfTx={hrefOfTx} />
           </div>
-          {d ? <PlannedCard d={d} /> : null}
+          {d ? <PlannedCard d={d} account={accountParam} to={range.to} details={details} /> : null}
         </div>
       )}
       {d ? (
@@ -479,6 +529,7 @@ export default function BankingReconcilePage() {
           </Collapse>
         </details>
       ) : null}
+      {details.node}
     </div>
   );
 }

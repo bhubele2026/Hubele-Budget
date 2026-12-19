@@ -73,6 +73,12 @@ vi.mock("@workspace/api-client-react/features", () => ({
     return { data: o?.query?.enabled === false ? undefined : summary(p), isPlaceholderData: false, isError: false };
   },
   useSetAmexCardPayoffMode: () => ({ mutate: vi.fn(), isPending: false }),
+  getGetAmexNeedsYouRowsQueryKey: () => ["/api/amex/needs-you-rows"],
+  getAmexNeedsYouRows: async () => {
+    state.asked.push({ needsYou: true });
+    const row = (id: string, name: string, amount: string) => ({ id, key: id, date: "2026-12-16", name, description: name, accountName: "Gold", mask: "1111", categoryId: null, categoryName: null, pending: false, amount });
+    return { total: "75.00", count: 3, capped: false, rows: [row("n1", "Corner Cafe", "40.00"), row("n2", "Green Grocer", "25.00"), row("n3", "Pharmacy", "10.00")] };
+  },
   getGetAmexSummaryRowsQueryKey: (p: unknown) => ["/api/amex/summary/rows", p],
   getAmexSummaryRows: async (p: { bucket: string; day?: string }) => {
     state.asked.push(p);
@@ -286,5 +292,46 @@ describe("Cards page: click into every figure (click-in 1)", () => {
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
     // 4 rows said by the figure → 4 rows landed → the same height.
     expect(body.style.height).toBe(reserved);
+  });
+});
+
+
+describe("Cards page: owed and needs-you click in (click-in 2)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T18:00:00Z"));
+    window.history.replaceState(null, "", "/amex");
+    state.asked.length = 0;
+    state.needs = 3;
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("the owed figure opens the cards it is made of; they add up to it; Escape closes and focus returns", async () => {
+    renderPage();
+    const open = screen.getByTestId("cards-owed-open");
+    open.focus();
+    fireEvent.click(open);
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-figure").textContent).toBe("$10,500");
+    expect(screen.getByTestId("details-total").textContent).toBe("2 rows · $10,500.00");
+    const sum = within(dialog()).getAllByTestId(/^details-piece-amount-/).reduce((t, c) => t + Math.round(Number((c.textContent ?? "").replace(/[$,]/g, "")) * 100), 0);
+    expect(sum).toBe(1_050_000);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("the needs-you chip opens the charges that need you; the count is the chip's", async () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("cards-needs-you-open"));
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(state.asked.some((a) => "needsYou" in a)).toBe(true);
+    expect(screen.getByTestId("details-figure").textContent).toBe("3");
+    expect(screen.getAllByTestId(/^details-row-/)).toHaveLength(3);
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
   });
 });

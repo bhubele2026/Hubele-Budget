@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, within, act } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /**
@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
  * inbox vs Not in the plan.
  */
 const h = vi.hoisted(() => ({
+  flowAsked: [] as Array<Record<string, unknown>>,
   review: undefined as Record<string, unknown> | undefined,
   pages: {} as Record<string, unknown>,
   calls: [] as Array<Record<string, unknown>>,
@@ -76,6 +77,21 @@ vi.mock("@workspace/api-client-react/features", async (orig) => ({
     }
     const key = `${params.bucket}|${params.kind ?? ""}|${params.cursor ?? ""}`;
     return { ...h.review, page: h.pages[key] ?? { bucket: params.bucket, kind: params.kind ?? null, rows: [], nextCursor: null, limit: 25 } };
+  },
+  // (click-in 2) the rows behind In, Out and the planned chips; each answers with the figure it was asked for.
+  getGetBankingFlowRowsQueryKey: (p: unknown) => ["/api/banking/flow-rows", p],
+  getBankingFlowRows: async (p: { dir: string }) => {
+    h.flowAsked.push(p);
+    const row = (id: string, name: string, amount: string) => ({ id, key: id, date: "2026-10-05", name, description: name, accountName: "Cedar Checking", mask: "0001", categoryId: null, categoryName: "Cat", pending: false, amount });
+    return p.dir === "in"
+      ? { total: "2425.00", count: 2, capped: false, rows: [row("i1", "Employer", "2000.00"), row("i2", "Refund", "425.00")] }
+      : { total: "2219.19", count: 2, capped: false, rows: [row("o1", "Landlord", "2000.00"), row("o2", "Cafe", "219.19")] };
+  },
+  getGetBankingPlannedRowsQueryKey: (p: unknown) => ["/api/banking/planned-rows", p],
+  getBankingPlannedRows: async (p: { bucket: string }) => {
+    h.flowAsked.push(p);
+    const n = p.bucket === "late" ? 2 : 1;
+    return { bucket: p.bucket, month: "2026-10", count: n, total: String(n), pieces: Array.from({ length: n }, (_, i) => ({ id: `${p.bucket}${i}`, label: `Item ${i + 1}`, dueDate: "2026-10-0" + (i + 2), planned: "-25.00", state: p.bucket === "late" ? "on_curve" : "matched" })) };
   },
   undoForecastResolution: async (id: string, body: unknown) => {
     h.undos.push({ id, body });
@@ -549,5 +565,48 @@ describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
     mount();
     const d = screen.getByTestId("br-planned-items") as HTMLDetailsElement;
     expect(d.open).toBe(false);
+  });
+});
+
+
+describe("Banking: click into In, Out and the planned chips (click-in 2)", () => {
+  const popup = () => screen.getByTestId("details-popup");
+  const cents = (t: string | null) => Math.round(Number((t ?? "").replace(/[$,]/g, "")) * 100);
+  it("In and Out open the deposits and payments; the footer is the figure on the cell; Escape closes and focus returns", async () => {
+    h.flowAsked.length = 0;
+    mount();
+    for (const [dir, shown, total] of [["in", "$2,425", "2425.00"], ["out", "$2,219", "2219.19"]] as const) {
+      const open = screen.getByTestId(`br-${dir}-button`);
+      expect(open.textContent).toBe(shown);
+      open.focus();
+      fireEvent.click(open);
+      await screen.findByTestId("details-table");
+      expect(h.flowAsked.at(-1)).toMatchObject({ dir });
+      expect(screen.getByTestId("details-figure").textContent).toBe(shown);
+      expect(screen.getByTestId("details-total").textContent).toBe(`2 rows · $${Number(total).toLocaleString("en-US", { minimumFractionDigits: 2 })}`);
+      const sum = within(popup()).getAllByTestId(/^details-amount-/).reduce((t, c) => t + cents(c.textContent), 0);
+      expect(sum).toBe(cents(total));
+      fireEvent.keyDown(popup(), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+      expect(document.activeElement).toBe(open);
+    }
+  });
+
+  it("the done number and each chip open the planned items behind their count", async () => {
+    h.review = review({
+      plannedMonth: { month: "2026-10", total: 7, done: 1, skipped: 1, notIn: 1, late: 2, upcoming: 2, lateItems: [] },
+    });
+    h.flowAsked.length = 0;
+    mount();
+    for (const [id, count, bucket] of [["br-done-button", 1, "done"], ["br-skipped", 1, "skipped"], ["br-notin", 1, "notIn"], ["br-late", 2, "late"]] as const) {
+      const el = screen.getByTestId(id);
+      fireEvent.click(el.closest("button") ?? el);
+      await screen.findByTestId("details-pieces");
+      expect(h.flowAsked.at(-1)).toMatchObject({ bucket });
+      expect(screen.getByTestId("details-figure").textContent).toBe(String(count));
+      expect(within(popup()).getAllByTestId(/^details-piece-amount-/)).toHaveLength(count);
+      fireEvent.keyDown(popup(), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { GhostDiv } from "@/components/ui/skeleton";
@@ -6,6 +6,7 @@ import { TxDrawer, type DrawerRow } from "@/pages/banking/TxDrawer";
 import { ChoiceChips, Chip, cents, td, tdNum, th, whole } from "@/ui";
 import { shortDate } from "@/lib/dates";
 import { nameWithMask } from "@/lib/accountIdentity";
+import { PiecesTable } from "./PiecesTable";
 import type { DetailsRow, RowsSource } from "./types";
 import "./details.css";
 
@@ -35,16 +36,23 @@ export default function DetailsPopup({
   open,
   onOpenChange,
   returnFocusTo,
+  onSwap,
 }: {
   source: RowsSource;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   returnFocusTo: HTMLElement | null;
+  /** (click-in 2) A piece's rows, or Back: the same frame shows the other list. */
+  onSwap?: (source: RowsSource) => void;
 }) {
   const q = useQuery({ ...source.query, enabled: open });
   const data = q.data;
   const [sort, setSort] = useState<Sort>("amount");
   const [opened, setOpened] = useState<DrawerRow | null>(null);
+  const pieces = source.view === "pieces";
+  const moneyFigure = source.figure !== "count";
+  // The frame stays when a piece opens its rows (or Back): only the list changes, so the order starts fresh.
+  useEffect(() => setSort("amount"), [source.id]);
   const reserved = Math.min(Math.max(source.expectedCount ?? DEFAULT_ROWS, 1), MAX_ROWS);
   const rows = useMemo(() => {
     const list = [...(data?.rows ?? [])];
@@ -53,7 +61,8 @@ export default function DetailsPopup({
     return list;
   }, [data, sort]);
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
-  const shownRows = data ? Math.min(Math.max(data.rows.length, 1), MAX_ROWS) : reserved;
+  const listLength = pieces ? (data?.pieces?.length ?? 0) : (data?.rows.length ?? 0);
+  const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
   const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
   const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
   // The row editor is a sheet on top: while it is up the pop-up keeps its place behind it.
@@ -75,11 +84,16 @@ export default function DetailsPopup({
         >
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-6 pb-4 pr-14 pt-6">
             <div className="min-w-0">
+              {source.back && onSwap ? (
+                <button type="button" onClick={() => onSwap(source.back!)} className="press mb-1 block rounded-control text-micro font-medium text-brand-navy hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40" data-testid="details-back">
+                  ‹ Back to {source.back.title}
+                </button>
+              ) : null}
               <DialogTitle data-testid="details-title">{source.title}</DialogTitle>
               <DialogDescription asChild>
                 <div className="mt-2 flex items-baseline gap-2.5">
                   <span className="fig text-medium font-medium tracking-figure text-foreground" data-testid="details-figure">
-                    {data ? whole(data.total) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
+                    {data ? (moneyFigure ? whole(data.total) : String(data.count)) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
                   </span>
                   <span className="fig text-label text-secondary-ink" data-testid="details-count">
                     {data ? `${data.count} ${noun(data.count)}` : "\u00a0"}
@@ -87,15 +101,17 @@ export default function DetailsPopup({
                 </div>
               </DialogDescription>
             </div>
-            <ChoiceChips<Sort> ariaLabel="Order" options={SORTS} value={sort} onChange={setSort} />
+            {pieces ? null : <ChoiceChips<Sort> ariaLabel="Order" options={SORTS} value={sort} onChange={setSort} />}
           </div>
 
           <div className="relative overflow-y-auto border-t border-brand-line" style={{ height: bodyHeight, maxHeight: "min(60vh, 28rem)" }} data-testid="details-body">
             {data ? (
-              data.rows.length === 0 ? (
+              listLength === 0 ? (
                 <p className="px-6 py-8 text-center text-body text-neutral-600" data-testid="details-empty">
                   {source.empty}
                 </p>
+              ) : pieces ? (
+                <PiecesTable pieces={data.pieces ?? []} columns={source.columns ?? { amount: "Amount" }} onDrill={(next) => onSwap?.(next.back ? next : { ...next, back: source })} />
               ) : (
                 <table className="details-rows-in w-full border-collapse" data-testid="details-table">
                   <thead>
@@ -109,7 +125,7 @@ export default function DetailsPopup({
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <RowLine key={r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} />
+                      <RowLine key={r.key ?? r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} />
                     ))}
                   </tbody>
                 </table>
@@ -160,8 +176,24 @@ function drawerRowOf(r: DetailsRow, source: RowsSource): DrawerRow {
 
 function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
+  if (row.kind === "adjustment") {
+    // A labelled line that makes the rows add up: not a transaction, so no editor.
+    return (
+      <tr style={{ height: ROW_PX }} data-testid={`details-row-${row.key ?? row.id}`}>
+        <td className={`${td} !py-1 pl-6`} />
+        <td className={`${td} w-full max-w-0 !py-1`} title={row.name}>
+          <span className="block truncate text-secondary-ink">{row.name}</span>
+        </td>
+        <td className={`${td} hidden sm:table-cell`} />
+        <td className={`${td} hidden md:table-cell`} />
+        <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.key ?? row.id}`}>
+          {cents(row.amount)}
+        </td>
+      </tr>
+    );
+  }
   return (
-    <tr className="hover:bg-chrome-hover" style={{ height: ROW_PX }} data-testid={`details-row-${row.id}`}>
+    <tr className="hover:bg-chrome-hover" style={{ height: ROW_PX }} data-testid={`details-row-${row.key ?? row.id}`}>
       <td className={`${td} whitespace-nowrap !py-1 pl-6 text-secondary-ink`}>{shortDate(row.date)}</td>
       <td className={`${td} w-full max-w-0 !py-1`}>
         <div className="flex min-w-0 items-center gap-2">
@@ -182,7 +214,7 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
         <Chip>{nameWithMask(row.accountName, row.mask)}</Chip>
       </td>
       <td className={`${td} hidden whitespace-nowrap !py-1 text-secondary-ink md:table-cell`}>{row.categoryName ?? "Not filed"}</td>
-      <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.id}`}>
+      <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.key ?? row.id}`}>
         {cents(row.amount)}
       </td>
     </tr>

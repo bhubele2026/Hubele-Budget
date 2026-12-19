@@ -49,7 +49,7 @@ export function useDetails(): {
     <>
       {source ? (
         <Suspense fallback={null}>
-          <DetailsPopup key={source.id} source={source} open={isOpen} onOpenChange={setIsOpen} returnFocusTo={trigger.current} />
+          <DetailsPopup source={source} open={isOpen} onOpenChange={setIsOpen} returnFocusTo={trigger.current} onSwap={setSource} />
         </Suspense>
       ) : null}
       {txRow ? (

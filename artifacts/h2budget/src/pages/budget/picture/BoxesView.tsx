@@ -2,10 +2,11 @@ import { GRAPH } from "@/lib/chartTokens";
 import { boxLayout, boxesHeadline } from "./boxesModel";
 import { AsTable, Heading, Swatch, useTip, useWidth } from "./shared";
 import { usd, usdCents, type Picture } from "./words";
+import { lineRows, pop, type PictureOpen } from "./pictureClick";
 
 const GAP = 2; // the surface gap between boxes, in px
 
-export default function BoxesView({ picture }: { picture: Picture }) {
+export default function BoxesView({ picture, details }: { picture: Picture; details?: PictureOpen }) {
   const [ref, w] = useWidth<HTMLDivElement>();
   const { box, node, marks } = useTip();
   const head = boxesHeadline(picture);
@@ -29,12 +30,13 @@ export default function BoxesView({ picture }: { picture: Picture }) {
             return (
               <div
                 key={r.id}
-                role="img"
-                aria-label={`${r.name}: ${tip}`}
+                role={details ? "button" : "img"}
+                aria-label={details ? `${r.name}: ${tip}. Show the charges` : `${r.name}: ${tip}`}
                 {...marks(r.name, tip)}
+                {...pop(details, () => lineRows(picture.monthStart, r.id, r.name))}
                 data-box={r.name}
                 data-over={over ? "" : undefined}
-                className="absolute overflow-hidden rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/60"
+                className={`absolute overflow-hidden rounded-[4px] ${details ? "cursor-pointer hover:brightness-95" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/60`}
                 style={{ left: r.x + GAP / 2, top: r.y + GAP / 2, width: Math.max(0, r.w - GAP), height: Math.max(0, r.h - GAP), background: over ? GRAPH.orange : GRAPH.quiet }}
               >
                 {t.name ? (

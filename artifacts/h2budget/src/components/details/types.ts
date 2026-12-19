@@ -12,7 +12,28 @@ import type { AmexSummaryRow } from "@workspace/api-client-react/features";
 export type DetailsRow = Pick<
   AmexSummaryRow,
   "id" | "date" | "name" | "accountName" | "mask" | "categoryName" | "pending" | "amount"
->;
+> & {
+  /** Unique in the list when `id` is not (a split row appears once per part). */
+  key?: string;
+  /** A labelled line that makes the rows add up. It is not a transaction: no editor. */
+  kind?: "adjustment";
+};
+
+/**
+ * ⭐ (click-in 2) A PIECE: one part of a figure that is a balance or a plan number (not a sum of transactions), labelled in
+ * plain words, with its amount. The pieces add up to the figure. `drill` opens the rows behind that piece (a line's charges).
+ */
+export interface DetailsPiece {
+  id: string;
+  label: string;
+  /** One quiet line under the label ("Due Dec 5", "paid so far"). */
+  note?: string;
+  /** Dollars, signed as the figure counts it. */
+  amount: string;
+  /** A second figure beside the amount (the plan beside what was paid; what was paid beside the plan). */
+  side?: string | null;
+  drill?: RowsSource;
+}
 
 export interface DetailsAnswer {
   /** Dollars, two decimals, the sum of ALL the rows behind the figure. */
@@ -20,6 +41,8 @@ export interface DetailsAnswer {
   count: number;
   capped: boolean;
   rows: ReadonlyArray<DetailsRow>;
+  /** (click-in 2) The pieces of a plan or balance figure; the source says `view: "pieces"`. */
+  pieces?: ReadonlyArray<DetailsPiece>;
 }
 
 export interface RowsSource {
@@ -35,11 +58,21 @@ export interface RowsSource {
   rowSign: 1 | -1;
   /** How many rows the figure said it has, when the clicker knows: the frame reserves exactly that height before the rows land. */
   expectedCount?: number;
+  /** (click-in 2) "pieces": the answer lists labelled parts of a plan or balance figure, not transactions. Default "rows". */
+  view?: "rows" | "pieces";
+  /** (click-in 2) What the header's big figure is: the dollars (default) or the count (a chip that counts items). */
+  figure?: "money" | "count";
+  /** (click-in 2) For pieces: name the amount column ("Paid", "Owed"), and the side column when pieces carry one. */
+  columns?: { amount: string; side?: string };
+  /** (click-in 2) The pop-up this one opened from: a "Back" button returns to it. */
+  back?: RowsSource;
   /** The one query behind the figure (a react-query options object). */
   query: {
     queryKey: QueryKey;
     queryFn: () => Promise<DetailsAnswer>;
     staleTime?: number;
     gcTime?: number;
+    /** A source built from figures the page already holds answers at once: the frame never shows a skeleton first. */
+    initialData?: DetailsAnswer;
   };
 }
