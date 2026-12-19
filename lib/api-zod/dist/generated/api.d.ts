@@ -5184,6 +5184,354 @@ export declare const DeleteRecurringItemParams: zod.ZodObject<{
     id: string;
 }>;
 /**
+ * Read-only. Assembled from the same functions the pages use (the Budget month view, the weekly split, the spending facts the spine's week reads); nothing is counted a second way. Take-home is the month view's own income bucket, so income-looking deposits filed elsewhere (Savings) and anything excluded from the budget never appear. Omitted `month` is the household's current month.
+ * @summary The Budget page's Picture card (funnel, river, boxes, calendar) for one month
+ */
+export declare const getBudgetPictureQueryMonthRegExp: RegExp;
+export declare const GetBudgetPictureQueryParams: zod.ZodObject<{
+    month: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    month?: string | undefined;
+}, {
+    month?: string | undefined;
+}>;
+export declare const GetBudgetPictureResponse: zod.ZodObject<{
+    monthStart: zod.ZodString;
+    monthEnd: zod.ZodString;
+    today: zod.ZodString;
+    takeHome: zod.ZodObject<{
+        amount: zod.ZodString;
+        paychecks: zod.ZodArray<zod.ZodObject<{
+            categoryId: zod.ZodString;
+            name: zod.ZodString;
+            amount: zod.ZodString;
+        }, "strip", zod.ZodTypeAny, {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }, {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        amount: string;
+        paychecks: {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }[];
+    }, {
+        amount: string;
+        paychecks: {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }[];
+    }>;
+    funnel: zod.ZodObject<{
+        takeHome: zod.ZodString;
+        planTotal: zod.ZodString;
+        leftOver: zod.ZodString;
+        toCardsAndLoans: zod.ZodString;
+        layers: zod.ZodArray<zod.ZodObject<{
+            key: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "savings"]>;
+            lineCount: zod.ZodNumber;
+            plan: zod.ZodString;
+            paid: zod.ZodString;
+            over: zod.ZodString;
+            leftAfter: zod.ZodString;
+        }, "strip", zod.ZodTypeAny, {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }, {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        takeHome: string;
+        planTotal: string;
+        leftOver: string;
+        toCardsAndLoans: string;
+        layers: {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }[];
+    }, {
+        takeHome: string;
+        planTotal: string;
+        leftOver: string;
+        toCardsAndLoans: string;
+        layers: {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }[];
+    }>;
+    lines: zod.ZodArray<zod.ZodObject<{
+        categoryId: zod.ZodString;
+        name: zod.ZodString;
+        kind: zod.ZodString;
+        groupName: zod.ZodString;
+        sourceKind: zod.ZodString;
+        planSource: zod.ZodString;
+        group: zod.ZodEnum<["weekly", "everyday", "bills", "cards", "savings", "income", "system"]>;
+        plan: zod.ZodString;
+        actual: zod.ZodString;
+        over: zod.ZodString;
+        noBudget: zod.ZodBoolean;
+        weekly: zod.ZodBoolean;
+        extraToDebt: zod.ZodBoolean;
+        inPlan: zod.ZodBoolean;
+    }, "strip", zod.ZodTypeAny, {
+        categoryId: string;
+        name: string;
+        kind: string;
+        actual: string;
+        weekly: boolean;
+        plan: string;
+        over: string;
+        groupName: string;
+        sourceKind: string;
+        planSource: string;
+        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        noBudget: boolean;
+        extraToDebt: boolean;
+        inPlan: boolean;
+    }, {
+        categoryId: string;
+        name: string;
+        kind: string;
+        actual: string;
+        weekly: boolean;
+        plan: string;
+        over: string;
+        groupName: string;
+        sourceKind: string;
+        planSource: string;
+        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        noBudget: boolean;
+        extraToDebt: boolean;
+        inPlan: boolean;
+    }>, "many">;
+    calendar: zod.ZodObject<{
+        weeklyAmount: zod.ZodNullable<zod.ZodString>;
+        weeks: zod.ZodArray<zod.ZodObject<{
+            start: zod.ZodString;
+            end: zod.ZodString;
+            started: zod.ZodBoolean;
+            complete: zod.ZodBoolean;
+            total: zod.ZodNullable<zod.ZodString>;
+            target: zod.ZodNullable<zod.ZodString>;
+            diff: zod.ZodNullable<zod.ZodString>;
+            days: zod.ZodArray<zod.ZodObject<{
+                date: zod.ZodString;
+                inMonth: zod.ZodBoolean;
+                spend: zod.ZodNullable<zod.ZodString>;
+            }, "strip", zod.ZodTypeAny, {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }, {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }>, "many">;
+        }, "strip", zod.ZodTypeAny, {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }, {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        weeks: {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }[];
+        weeklyAmount: string | null;
+    }, {
+        weeks: {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }[];
+        weeklyAmount: string | null;
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    today: string;
+    monthStart: string;
+    monthEnd: string;
+    takeHome: {
+        amount: string;
+        paychecks: {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }[];
+    };
+    funnel: {
+        takeHome: string;
+        planTotal: string;
+        leftOver: string;
+        toCardsAndLoans: string;
+        layers: {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }[];
+    };
+    lines: {
+        categoryId: string;
+        name: string;
+        kind: string;
+        actual: string;
+        weekly: boolean;
+        plan: string;
+        over: string;
+        groupName: string;
+        sourceKind: string;
+        planSource: string;
+        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        noBudget: boolean;
+        extraToDebt: boolean;
+        inPlan: boolean;
+    }[];
+    calendar: {
+        weeks: {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }[];
+        weeklyAmount: string | null;
+    };
+}, {
+    today: string;
+    monthStart: string;
+    monthEnd: string;
+    takeHome: {
+        amount: string;
+        paychecks: {
+            amount: string;
+            categoryId: string;
+            name: string;
+        }[];
+    };
+    funnel: {
+        takeHome: string;
+        planTotal: string;
+        leftOver: string;
+        toCardsAndLoans: string;
+        layers: {
+            paid: string;
+            plan: string;
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            lineCount: number;
+            over: string;
+            leftAfter: string;
+        }[];
+    };
+    lines: {
+        categoryId: string;
+        name: string;
+        kind: string;
+        actual: string;
+        weekly: boolean;
+        plan: string;
+        over: string;
+        groupName: string;
+        sourceKind: string;
+        planSource: string;
+        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        noBudget: boolean;
+        extraToDebt: boolean;
+        inPlan: boolean;
+    }[];
+    calendar: {
+        weeks: {
+            started: boolean;
+            total: string | null;
+            target: string | null;
+            start: string;
+            end: string;
+            complete: boolean;
+            diff: string | null;
+            days: {
+                date: string;
+                inMonth: boolean;
+                spend: string | null;
+            }[];
+        }[];
+        weeklyAmount: string | null;
+    };
+}>;
+/**
  * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
  * @summary How the weekly everyday amount is split across expense categories
  */
@@ -5207,24 +5555,24 @@ export declare const GetWeeklySplitResponse: zod.ZodObject<{
     valid: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
     valid: boolean;
-    effectiveFrom: string | null;
-    weeklyItemId: string | null;
-    weeklyAmount: string | null;
     lines: {
         amount: string;
         categoryId: string;
         categoryName: string;
     }[];
+    weeklyAmount: string | null;
+    effectiveFrom: string | null;
+    weeklyItemId: string | null;
 }, {
     valid: boolean;
-    effectiveFrom: string | null;
-    weeklyItemId: string | null;
-    weeklyAmount: string | null;
     lines: {
         amount: string;
         categoryId: string;
         categoryName: string;
     }[];
+    weeklyAmount: string | null;
+    effectiveFrom: string | null;
+    weeklyItemId: string | null;
 }>;
 /**
  * (WSPLIT) Replaces the household's lines in one transaction. The lines must add up exactly to the weekly everyday item's amount, each above zero, each category once, each an expense category of this household. Refused with 400 and a `code` (`no_weekly_item`, `invalid_split`, `not_expense_category`, `item_not_splittable`) otherwise; nothing is written.
@@ -5273,24 +5621,24 @@ export declare const SetWeeklySplitResponse: zod.ZodObject<{
     valid: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
     valid: boolean;
-    effectiveFrom: string | null;
-    weeklyItemId: string | null;
-    weeklyAmount: string | null;
     lines: {
         amount: string;
         categoryId: string;
         categoryName: string;
     }[];
+    weeklyAmount: string | null;
+    effectiveFrom: string | null;
+    weeklyItemId: string | null;
 }, {
     valid: boolean;
-    effectiveFrom: string | null;
-    weeklyItemId: string | null;
-    weeklyAmount: string | null;
     lines: {
         amount: string;
         categoryId: string;
         categoryName: string;
     }[];
+    weeklyAmount: string | null;
+    effectiveFrom: string | null;
+    weeklyItemId: string | null;
 }>;
 export declare const ListCategoriesResponseItem: zod.ZodObject<{
     id: zod.ZodString;
@@ -5520,12 +5868,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         sortOrder: number;
         groupName: string;
         sourceKind: "manual" | "auto_bills" | "auto_debts";
+        planSource: "income" | "debts" | "bills" | "unbacked";
         plannedAmount: string;
         actualAmount: string;
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
-        planSource: "income" | "debts" | "bills" | "unbacked";
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -5555,12 +5903,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         sortOrder: number;
         groupName: string;
         sourceKind: "manual" | "auto_bills" | "auto_debts";
+        planSource: "income" | "debts" | "bills" | "unbacked";
         plannedAmount: string;
         actualAmount: string;
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
-        planSource: "income" | "debts" | "bills" | "unbacked";
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -5684,12 +6032,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -5719,12 +6067,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -5756,12 +6104,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -5796,12 +6144,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6102,12 +6450,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         sortOrder: number;
         groupName: string;
         sourceKind: "manual" | "auto_bills" | "auto_debts";
+        planSource: "income" | "debts" | "bills" | "unbacked";
         plannedAmount: string;
         actualAmount: string;
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
-        planSource: "income" | "debts" | "bills" | "unbacked";
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6140,12 +6488,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6249,12 +6597,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         sortOrder: number;
         groupName: string;
         sourceKind: "manual" | "auto_bills" | "auto_debts";
+        planSource: "income" | "debts" | "bills" | "unbacked";
         plannedAmount: string;
         actualAmount: string;
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
-        planSource: "income" | "debts" | "bills" | "unbacked";
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6287,12 +6635,12 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             sortOrder: number;
             groupName: string;
             sourceKind: "manual" | "auto_bills" | "auto_debts";
+            planSource: "income" | "debts" | "bills" | "unbacked";
             plannedAmount: string;
             actualAmount: string;
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
-            planSource: "income" | "debts" | "bills" | "unbacked";
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6694,7 +7042,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "person" | "seed" | "script" | "system";
+        actorKind: "system" | "person" | "seed" | "script";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -6715,7 +7063,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "person" | "seed" | "script" | "system";
+        actorKind: "system" | "person" | "seed" | "script";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -6739,7 +7087,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "person" | "seed" | "script" | "system";
+        actorKind: "system" | "person" | "seed" | "script";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -6764,7 +7112,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "person" | "seed" | "script" | "system";
+        actorKind: "system" | "person" | "seed" | "script";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -7925,6 +8273,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -7936,13 +8291,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }, {
             amount: string;
             basis: "plan" | "stored_amount";
@@ -7953,6 +8301,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -7964,13 +8319,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }>, "many">>;
         overdueOutsideForecast: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
             planKey: zod.ZodString;
@@ -8215,6 +8563,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -8226,13 +8581,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }[] | undefined;
         overdueOutsideForecast?: {
             amount: string;
@@ -8378,6 +8726,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -8389,13 +8744,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }[] | undefined;
         overdueOutsideForecast?: {
             amount: string;
@@ -8709,6 +9057,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -8720,13 +9075,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }[] | undefined;
         overdueOutsideForecast?: {
             amount: string;
@@ -8987,6 +9335,13 @@ export declare const GetForecastResponse: zod.ZodObject<{
             planKey: string;
             paid?: string | undefined;
             carried?: string | undefined;
+            cards?: {
+                mode: "debt_plan" | "in_full" | null;
+                amount: string;
+                name: string | null;
+                mask: string | null;
+                accountId: string;
+            }[] | undefined;
             storedAmount?: string | undefined;
             incurred?: string | undefined;
             carriedFrom?: {
@@ -8998,13 +9353,6 @@ export declare const GetForecastResponse: zod.ZodObject<{
             carriedTo?: string | null | undefined;
             allowanceLeft?: string | undefined;
             cappedByBalance?: string | undefined;
-            cards?: {
-                mode: "debt_plan" | "in_full" | null;
-                amount: string;
-                name: string | null;
-                mask: string | null;
-                accountId: string;
-            }[] | undefined;
         }[] | undefined;
         overdueOutsideForecast?: {
             amount: string;
@@ -9682,6 +10030,13 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         planKey: string;
         paid?: string | undefined;
         carried?: string | undefined;
+        cards?: {
+            mode: "debt_plan" | "in_full" | null;
+            amount: string;
+            name: string | null;
+            mask: string | null;
+            accountId: string;
+        }[] | undefined;
         storedAmount?: string | undefined;
         incurred?: string | undefined;
         carriedFrom?: {
@@ -9693,13 +10048,6 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         carriedTo?: string | null | undefined;
         allowanceLeft?: string | undefined;
         cappedByBalance?: string | undefined;
-        cards?: {
-            mode: "debt_plan" | "in_full" | null;
-            amount: string;
-            name: string | null;
-            mask: string | null;
-            accountId: string;
-        }[] | undefined;
     }, {
         amount: string;
         basis: "plan" | "stored_amount";
@@ -9710,6 +10058,13 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         planKey: string;
         paid?: string | undefined;
         carried?: string | undefined;
+        cards?: {
+            mode: "debt_plan" | "in_full" | null;
+            amount: string;
+            name: string | null;
+            mask: string | null;
+            accountId: string;
+        }[] | undefined;
         storedAmount?: string | undefined;
         incurred?: string | undefined;
         carriedFrom?: {
@@ -9721,13 +10076,6 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         carriedTo?: string | null | undefined;
         allowanceLeft?: string | undefined;
         cappedByBalance?: string | undefined;
-        cards?: {
-            mode: "debt_plan" | "in_full" | null;
-            amount: string;
-            name: string | null;
-            mask: string | null;
-            accountId: string;
-        }[] | undefined;
     }>, "many">>;
     overdueOutsideForecast: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         planKey: zod.ZodString;
@@ -9972,6 +10320,13 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         planKey: string;
         paid?: string | undefined;
         carried?: string | undefined;
+        cards?: {
+            mode: "debt_plan" | "in_full" | null;
+            amount: string;
+            name: string | null;
+            mask: string | null;
+            accountId: string;
+        }[] | undefined;
         storedAmount?: string | undefined;
         incurred?: string | undefined;
         carriedFrom?: {
@@ -9983,13 +10338,6 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         carriedTo?: string | null | undefined;
         allowanceLeft?: string | undefined;
         cappedByBalance?: string | undefined;
-        cards?: {
-            mode: "debt_plan" | "in_full" | null;
-            amount: string;
-            name: string | null;
-            mask: string | null;
-            accountId: string;
-        }[] | undefined;
     }[] | undefined;
     overdueOutsideForecast?: {
         amount: string;
@@ -10135,6 +10483,13 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         planKey: string;
         paid?: string | undefined;
         carried?: string | undefined;
+        cards?: {
+            mode: "debt_plan" | "in_full" | null;
+            amount: string;
+            name: string | null;
+            mask: string | null;
+            accountId: string;
+        }[] | undefined;
         storedAmount?: string | undefined;
         incurred?: string | undefined;
         carriedFrom?: {
@@ -10146,13 +10501,6 @@ export declare const GetForecastCashSignalResponse: zod.ZodObject<{
         carriedTo?: string | null | undefined;
         allowanceLeft?: string | undefined;
         cappedByBalance?: string | undefined;
-        cards?: {
-            mode: "debt_plan" | "in_full" | null;
-            amount: string;
-            name: string | null;
-            mask: string | null;
-            accountId: string;
-        }[] | undefined;
     }[] | undefined;
     overdueOutsideForecast?: {
         amount: string;
@@ -14285,19 +14633,19 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        monthEnd: string;
         bills: string;
         debtMin: string;
         totalOutflow: string;
-        monthEnd: string;
     }, {
         active: number;
         net: string;
         monthStart: string;
         income: string;
+        monthEnd: string;
         bills: string;
         debtMin: string;
         totalOutflow: string;
-        monthEnd: string;
     }>;
 }, "strip", zod.ZodTypeAny, {
     income: {
@@ -14323,10 +14671,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        monthEnd: string;
         bills: string;
         debtMin: string;
         totalOutflow: string;
-        monthEnd: string;
     };
     bills: {
         actualAmount: string;
@@ -14382,10 +14730,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        monthEnd: string;
         bills: string;
         debtMin: string;
         totalOutflow: string;
-        monthEnd: string;
     };
     bills: {
         actualAmount: string;
@@ -15641,13 +15989,13 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
             achievedOn: zod.ZodString;
         }, "strip", zod.ZodTypeAny, {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }, {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }>, "many">;
         next: zod.ZodUnion<[zod.ZodObject<{
@@ -15655,12 +16003,12 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
             label: zod.ZodString;
             estimatedMonth: zod.ZodString;
         }, "strip", zod.ZodTypeAny, {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         }, {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         }>, zod.ZodNull]>;
         upcoming: zod.ZodArray<zod.ZodObject<{
@@ -15673,55 +16021,55 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }, {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
         next: {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         } | null;
         achieved: {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }[];
         upcoming: {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }[];
     }, {
         next: {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         } | null;
         achieved: {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }[];
         upcoming: {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }[];
@@ -15783,21 +16131,21 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
     }[];
     milestones: {
         next: {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         } | null;
         achieved: {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }[];
         upcoming: {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }[];
@@ -15837,21 +16185,21 @@ export declare const GetDebtPlanResponse: zod.ZodObject<{
     }[];
     milestones: {
         next: {
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
         } | null;
         achieved: {
             debtId: string | null;
-            label: string;
             key: string;
+            label: string;
             achievedOn: string;
         }[];
         upcoming: {
             debtId: string | null;
             kind: "debt_paid_off" | "first_card_zero" | "percent_paid";
-            label: string;
             key: string;
+            label: string;
             estimatedMonth: string;
             monthIndex: number;
         }[];
@@ -15964,7 +16312,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -15982,7 +16330,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16005,7 +16353,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16028,7 +16376,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16078,7 +16426,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16096,7 +16444,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16119,7 +16467,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16142,7 +16490,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16169,7 +16517,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16193,7 +16541,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16220,7 +16568,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16244,7 +16592,7 @@ export declare const GetMetricsResponse: zod.ZodObject<{
             discretionaryWtd: number | null;
             discretionaryMtd: number | null;
             weeklyCap: number | null;
-            withinPlan: "tight" | "over" | "yes" | null;
+            withinPlan: "over" | "tight" | "yes" | null;
             confirmedPaymentsMtd: number;
             milestonesReached: number;
             uncategorizedCount: number | null;
@@ -16570,6 +16918,15 @@ export declare const GetSpineResponse: zod.ZodObject<{
         nextOn: string | null;
     }>, zod.ZodNull]>;
 }, "strip", zod.ZodTypeAny, {
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     asOf: string;
     debt: {
         newChargesMtd: number;
@@ -16642,20 +16999,20 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
-    savings: {
-        name: string;
-        held: string;
-        goalId: string;
-        spendable: string | null;
-        short: string | null;
-        perPaycheck: string;
-        nextOn: string | null;
-    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
     } | undefined;
 }, {
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     asOf: string;
     debt: {
         newChargesMtd: number;
@@ -16728,15 +17085,6 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
-    savings: {
-        name: string;
-        held: string;
-        goalId: string;
-        spendable: string | null;
-        short: string | null;
-        perPaycheck: string;
-        nextOn: string | null;
-    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
@@ -16841,16 +17189,16 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         unavailableReason: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"no_snapshot">, zod.ZodLiteral<"not_snapshot_account">, zod.ZodLiteral<null>]>>;
     }, "strip", zod.ZodTypeAny, {
         today: string | null;
-        asOf: string | null;
         start: string | null;
         end: string | null;
+        asOf: string | null;
         unavailableReason: "no_snapshot" | "not_snapshot_account" | null;
         reading?: string | null | undefined;
     }, {
         today: string | null;
-        asOf: string | null;
         start: string | null;
         end: string | null;
+        asOf: string | null;
         unavailableReason: "no_snapshot" | "not_snapshot_account" | null;
         reading?: string | null | undefined;
     }>;
@@ -16953,6 +17301,7 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         itemId: string;
         actual: string | null;
         planned: string | null;
+        key: string;
         difference: string | null;
         label: string;
         occurrenceDate: string;
@@ -16962,7 +17311,6 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         hook: "monthly" | "weekly" | null;
         carriedTo: string | null;
         dayDelta: number | null;
-        key: string;
         direction: "in" | "out";
         scheduledDate: string;
         fate: "matched" | "carried" | "partial" | "skipped" | "missed" | "paid_on_evidence" | "suggested" | "on_curve" | "overdue_outside" | "income_not_arrived" | "outside_window" | "not_due";
@@ -16978,6 +17326,7 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         itemId: string;
         actual: string | null;
         planned: string | null;
+        key: string;
         difference: string | null;
         label: string;
         occurrenceDate: string;
@@ -16987,7 +17336,6 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         hook: "monthly" | "weekly" | null;
         carriedTo: string | null;
         dayDelta: number | null;
-        key: string;
         direction: "in" | "out";
         scheduledDate: string;
         fate: "matched" | "carried" | "partial" | "skipped" | "missed" | "paid_on_evidence" | "suggested" | "on_curve" | "overdue_outside" | "income_not_arrived" | "outside_window" | "not_due";
@@ -17018,16 +17366,16 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }, {
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
         total: number;
@@ -17041,9 +17389,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }[];
     }, {
         total: number;
@@ -17057,9 +17405,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }[];
     }>, zod.ZodNull]>>;
     notInPlan: zod.ZodObject<{
@@ -17226,10 +17574,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -17239,10 +17587,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -17262,10 +17610,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -17318,10 +17666,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -17752,10 +18100,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -17900,10 +18248,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18197,10 +18545,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18210,10 +18558,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18233,10 +18581,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18289,10 +18637,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18723,10 +19071,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -18871,10 +19219,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19168,10 +19516,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19181,10 +19529,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19204,10 +19552,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19260,10 +19608,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19694,10 +20042,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -19842,10 +20190,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20139,10 +20487,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20152,10 +20500,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20175,10 +20523,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20231,10 +20579,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20665,10 +21013,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -20813,10 +21161,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21110,10 +21458,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21123,10 +21471,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21146,10 +21494,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21202,10 +21550,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21636,10 +21984,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21784,10 +22132,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -21934,10 +22282,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22083,10 +22431,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22232,10 +22580,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22381,10 +22729,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22530,10 +22878,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22680,10 +23028,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22829,10 +23177,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -22978,10 +23326,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23127,10 +23475,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23276,10 +23624,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23725,10 +24073,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23738,10 +24086,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23761,10 +24109,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23817,10 +24165,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23879,10 +24227,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23941,10 +24289,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -23999,9 +24347,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
     };
     balance: {
         today: string | null;
-        asOf: string | null;
         start: string | null;
         end: string | null;
+        asOf: string | null;
         unavailableReason: "no_snapshot" | "not_snapshot_account" | null;
         reading?: string | null | undefined;
     };
@@ -24010,6 +24358,7 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         itemId: string;
         actual: string | null;
         planned: string | null;
+        key: string;
         difference: string | null;
         label: string;
         occurrenceDate: string;
@@ -24019,7 +24368,6 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         hook: "monthly" | "weekly" | null;
         carriedTo: string | null;
         dayDelta: number | null;
-        key: string;
         direction: "in" | "out";
         scheduledDate: string;
         fate: "matched" | "carried" | "partial" | "skipped" | "missed" | "paid_on_evidence" | "suggested" | "on_curve" | "overdue_outside" | "income_not_arrived" | "outside_window" | "not_due";
@@ -24078,10 +24426,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24227,10 +24575,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24376,10 +24724,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24525,10 +24873,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24674,10 +25022,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24873,10 +25221,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -24936,9 +25284,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }[];
     } | null | undefined;
 }, {
@@ -24952,9 +25300,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
     };
     balance: {
         today: string | null;
-        asOf: string | null;
         start: string | null;
         end: string | null;
+        asOf: string | null;
         unavailableReason: "no_snapshot" | "not_snapshot_account" | null;
         reading?: string | null | undefined;
     };
@@ -24963,6 +25311,7 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         itemId: string;
         actual: string | null;
         planned: string | null;
+        key: string;
         difference: string | null;
         label: string;
         occurrenceDate: string;
@@ -24972,7 +25321,6 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
         hook: "monthly" | "weekly" | null;
         carriedTo: string | null;
         dayDelta: number | null;
-        key: string;
         direction: "in" | "out";
         scheduledDate: string;
         fate: "matched" | "carried" | "partial" | "skipped" | "missed" | "paid_on_evidence" | "suggested" | "on_curve" | "overdue_outside" | "income_not_arrived" | "outside_window" | "not_due";
@@ -25031,10 +25379,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25180,10 +25528,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25329,10 +25677,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25478,10 +25826,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25627,10 +25975,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                     expected: string | null;
                     actual: string | null;
                     planned: string | null;
+                    key: string;
                     difference: string | null;
                     label: string;
                     dayDelta: number | null;
-                    key: string;
                     direction: "in" | "out";
                     scheduledDate: string;
                     eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25826,10 +26174,10 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
                 expected: string | null;
                 actual: string | null;
                 planned: string | null;
+                key: string;
                 difference: string | null;
                 label: string;
                 dayDelta: number | null;
-                key: string;
                 direction: "in" | "out";
                 scheduledDate: string;
                 eventKind: "income" | "hook" | "debt" | "bill" | null;
@@ -25889,9 +26237,9 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
             dueDate: string;
             itemId: string;
             planned: string | null;
+            key: string;
             label: string;
             occurrenceDate: string;
-            key: string;
         }[];
     } | null | undefined;
 }>;
@@ -27138,6 +27486,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 planKey: string;
             } | null;
         }[];
+        key: string;
         action: {
             code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
@@ -27150,7 +27499,6 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         };
         truncated: boolean;
         rowCount: number;
-        key: string;
         evidence: {
             value: string;
             field: "category" | "bill_suggestion" | "pfc_primary" | "pfc_detailed" | "name_match" | "amount_match" | "same_amount_rows";
@@ -27185,6 +27533,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 planKey: string;
             } | null;
         }[];
+        key: string;
         action: {
             code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
@@ -27197,7 +27546,6 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         };
         truncated: boolean;
         rowCount: number;
-        key: string;
         evidence: {
             value: string;
             field: "category" | "bill_suggestion" | "pfc_primary" | "pfc_detailed" | "name_match" | "amount_match" | "same_amount_rows";
@@ -27236,6 +27584,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 planKey: string;
             } | null;
         }[];
+        key: string;
         action: {
             code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
@@ -27248,7 +27597,6 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         };
         truncated: boolean;
         rowCount: number;
-        key: string;
         evidence: {
             value: string;
             field: "category" | "bill_suggestion" | "pfc_primary" | "pfc_detailed" | "name_match" | "amount_match" | "same_amount_rows";
@@ -27292,6 +27640,7 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
                 planKey: string;
             } | null;
         }[];
+        key: string;
         action: {
             code: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
             target: {
@@ -27304,7 +27653,6 @@ export declare const GetReviewProposalsResponse: zod.ZodObject<{
         };
         truncated: boolean;
         rowCount: number;
-        key: string;
         evidence: {
             value: string;
             field: "category" | "bill_suggestion" | "pfc_primary" | "pfc_detailed" | "name_match" | "amount_match" | "same_amount_rows";
@@ -27424,15 +27772,15 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     }, {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     }>;
     rows: zod.ZodArray<zod.ZodObject<{
@@ -28677,9 +29025,9 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     dryRun: true;
     proposal: {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     };
     learnsMemory: boolean;
@@ -28846,9 +29194,9 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     dryRun: true;
     proposal: {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     };
     learnsMemory: boolean;
@@ -28979,15 +29327,15 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     }, {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     }>;
     rows: zod.ZodArray<zod.ZodObject<{
@@ -29208,9 +29556,9 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     appliedAt: string;
     proposal: {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     };
     applicationId: string;
@@ -29263,9 +29611,9 @@ export declare const ApplyReviewProposalResponse: zod.ZodUnion<[zod.ZodObject<{
     appliedAt: string;
     proposal: {
         kind: "transfer" | "bill_match" | "loan_payment" | "income_category" | "same_payment";
+        key: string;
         action: "file_as_bill_payment" | "file_as_debt_payment" | "file_as_transfer" | "confirm_bill_match" | "file_under_income_category" | "link_same_payment";
         label: string;
-        key: string;
         proposalHash: string;
     };
     applicationId: string;
@@ -29330,23 +29678,23 @@ export declare const GetWatchResponse: zod.ZodObject<{
             spent: number;
         }>, "many">>;
     }, "strip", zod.ZodTypeAny, {
-        weeklyAmount: number | null;
         lines: {
             amount: number;
             categoryId: string;
             name: string;
             spent: number;
         }[] | null;
+        weeklyAmount: number | null;
         start: string;
         end: string;
     }, {
-        weeklyAmount: number | null;
         lines: {
             amount: number;
             categoryId: string;
             name: string;
             spent: number;
         }[] | null;
+        weeklyAmount: number | null;
         start: string;
         end: string;
     }>>;
@@ -29487,13 +29835,13 @@ export declare const GetWatchResponse: zod.ZodObject<{
         findingsOpen: number;
     }[];
     week: {
-        weeklyAmount: number | null;
         lines: {
             amount: number;
             categoryId: string;
             name: string;
             spent: number;
         }[] | null;
+        weeklyAmount: number | null;
         start: string;
         end: string;
     } | null;
@@ -29542,13 +29890,13 @@ export declare const GetWatchResponse: zod.ZodObject<{
         findingsOpen: number;
     }[];
     week: {
-        weeklyAmount: number | null;
         lines: {
             amount: number;
             categoryId: string;
             name: string;
             spent: number;
         }[] | null;
+        weeklyAmount: number | null;
         start: string;
         end: string;
     } | null;
@@ -30158,12 +30506,12 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 label: zod.ZodString;
             }, "strip", zod.ZodTypeAny, {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             }, {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             }>, zod.ZodNull]>;
             neverFlag: zod.ZodBoolean;
         }, "strip", zod.ZodTypeAny, {
@@ -30176,13 +30524,13 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }, {
@@ -30195,13 +30543,13 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }>, "many">;
@@ -30216,17 +30564,17 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     }, {
         facts: {
             id: string;
@@ -30238,17 +30586,17 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     }>, "many">;
     total: zod.ZodNumber;
     lastLearnedAt: zod.ZodNullable<zod.ZodDate>;
@@ -30265,17 +30613,17 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     }[];
     lastLearnedAt: Date | null;
 }, {
@@ -30291,17 +30639,17 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
                 type: "person" | "category" | "debt" | "bill" | "store";
-                label: string;
                 key: string;
+                label: string;
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     }[];
     lastLearnedAt: Date | null;
 }>;
@@ -30322,32 +30670,32 @@ export declare const TeachBrainFactBody: zod.ZodObject<{
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     }, {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     }>>;
     neverFlag: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
     kind: "taught" | "decision";
     statement: string;
-    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     about?: {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     } | undefined;
     neverFlag?: boolean | undefined;
 }, {
     kind: "taught" | "decision";
     statement: string;
-    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     about?: {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     } | undefined;
     neverFlag?: boolean | undefined;
 }>;
@@ -30370,12 +30718,12 @@ export declare const PatchBrainFactBody: zod.ZodObject<{
 }, "strip", zod.ZodTypeAny, {
     statement?: string | undefined;
     pinned?: boolean | undefined;
-    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     neverFlag?: boolean | undefined;
 }, {
     statement?: string | undefined;
     pinned?: boolean | undefined;
-    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     neverFlag?: boolean | undefined;
 }>;
 export declare const patchBrainFactResponseAboutOneKeyMax = 120;
@@ -30405,12 +30753,12 @@ export declare const PatchBrainFactResponse: zod.ZodObject<{
         label: zod.ZodString;
     }, "strip", zod.ZodTypeAny, {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     }, {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     }>, zod.ZodNull]>;
     neverFlag: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
@@ -30423,13 +30771,13 @@ export declare const PatchBrainFactResponse: zod.ZodObject<{
         until: Date;
     } | null;
     since: Date;
-    topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     origin: "learned" | "taught" | "decision";
     authorName: string | null;
     about: {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     } | null;
     neverFlag: boolean;
 }, {
@@ -30442,13 +30790,13 @@ export declare const PatchBrainFactResponse: zod.ZodObject<{
         until: Date;
     } | null;
     since: Date;
-    topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
+    topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
     origin: "learned" | "taught" | "decision";
     authorName: string | null;
     about: {
         type: "person" | "category" | "debt" | "bill" | "store";
-        label: string;
         key: string;
+        label: string;
     } | null;
     neverFlag: boolean;
 }>;
@@ -30969,15 +31317,15 @@ export declare const GetCategorizationSettingsResponse: zod.ZodObject<{
             target: zod.ZodNumber;
         }, "strip", zod.ZodTypeAny, {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }, {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }>, "many">;
         accuracy: zod.ZodObject<{
@@ -31028,9 +31376,9 @@ export declare const GetCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31051,9 +31399,9 @@ export declare const GetCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31180,9 +31528,9 @@ export declare const GetCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31248,9 +31596,9 @@ export declare const GetCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31355,15 +31703,15 @@ export declare const UpdateCategorizationSettingsResponse: zod.ZodObject<{
             target: zod.ZodNumber;
         }, "strip", zod.ZodTypeAny, {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }, {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }>, "many">;
         accuracy: zod.ZodObject<{
@@ -31414,9 +31762,9 @@ export declare const UpdateCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31437,9 +31785,9 @@ export declare const UpdateCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31566,9 +31914,9 @@ export declare const UpdateCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
@@ -31634,9 +31982,9 @@ export declare const UpdateCategorizationSettingsResponse: zod.ZodObject<{
         verified: number;
         requirements: {
             target: number;
+            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             label: string;
             current: number;
-            key: "ai" | "judged" | "owner_switch" | "accuracy" | "holding" | "floor";
             met: boolean;
         }[];
         accuracy: {
