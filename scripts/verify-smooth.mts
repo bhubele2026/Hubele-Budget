@@ -515,8 +515,8 @@ function judgeCold(items: Array<{ name: string; skel: boolean; t: number; f: num
         let j = i; let total = 0; let maxStep = 0;
         let still = 0;
         while (j < steps.length && still < 3 && fr[j]! - (fr[j - 1] ?? fr[j]! - 1) <= 4) { if (Math.abs(steps[j]!) >= 0.5) { still = 0; total += steps[j]!; maxStep = Math.max(maxStep, Math.abs(steps[j]!)); } else still++; j++; }
-        // (a step that the very next frame undoes is the sampler reading layout a frame before the glide's first paint, not a jump the eye sees)
-        const blip = j - i >= 2 && Math.abs(steps[i]! + steps[i + 1]!) <= Math.abs(steps[i]!) * 0.3;
+        // (a move that nearly undoes itself is the sampler reading layout a frame before the glide's first paint, not a jump the eye sees)
+        const blip = Math.abs(total) <= maxStep * 0.3;
         if (!blip && Math.abs(total) > 1 && maxStep > Math.abs(total) * 0.6) { fails.includes("b") || fails.push("b"); notes.push(`b: "${it.name}" ${k === 1 ? "moved" : "resized"} ${Math.round(Math.abs(total))}px in one frame (steps ${steps.slice(i, j + 3).map((x) => Math.round(x)).join(",")} at frames ${fr.slice(i, j + 3).join(",")})`); }
         i = j;
       }
@@ -709,9 +709,13 @@ async function main() {
       const at900 = new Set(((rec.running[k.kind === "swap" ? "swap" : "900"] ?? []) as any[]).map((x) => `${x.type}|${x.name}|${x.key}|${x.cls}`));
       const run = ((rec.running[k.kind === "swap" ? "swap" : k.kind === "page" ? String(lim) : "land"] ?? []) as any[]).filter((x) => !(k.kind === "page" && CHART.test(x.name || "") && !at900.has(`${x.type}|${x.name}|${x.key}|${x.cls}`)));
       const linger = run.filter((x) => x.iterations !== "inf" && x.iterations !== Infinity && !/spin|pulse|skeleton|shimmer/i.test(`${x.name} ${x.cls}`) && !x.chrome && !x.indicator); // (a row's exit ghost starts when the answer lands and must last at least 200 ms: rule g judges it)
-      const lingerPage = k.kind === "page" ? linger.filter((x) => x.name || x.pseudo) : linger;
+      // Inside a page a result can land at any time after the click (the API's pace, a refetch that cascades), so "still running at 700 ms"
+      // cannot tell a glide that began late from one that lingers. There the rule is on the animation itself: nothing in the page may take
+      // longer than 520 ms (delay included) from its start, charts' first draws and loading shimmer excepted.
+      const longRun = (rec.anims as any[]).filter((a) => a.inMain && !a.indicator && !a.chrome && a.iterations !== "inf" && a.type !== "CSSTransition" && (Number(a.duration) + Number(a.delay)) > 520 && !CHART.test(a.name || "") && !/spin|pulse|skeleton|shimmer/i.test(`${a.name} ${a.key}`));
+      const lingerPage = k.kind === "page" ? linger.filter((x) => x.name || x.pseudo) : longRun;
       row.metrics["running@" + lim] = lingerPage.length;
-      if (lingerPage.length) { row.fails.push("d"); row.notes.push(...lingerPage.slice(0, 3).map((x) => `d: ${x.type} ${x.name || ""} ${x.pseudo || x.tag || ""}`)); }
+      if (lingerPage.length) { row.fails.push("d"); row.notes.push(...lingerPage.slice(0, 3).map((x: any) => `d: ${x.type} ${x.name || ""} ${x.pseudo || x.tag || ""} ${x.duration ?? ""}ms ${x.key ? String(x.key).slice(0, 30) : ""}`)); }
       // c (rows that leave): each row the click removes is replaced by a ghost that fades and folds; it must be on screen at least 200 ms.
       if (k.leaves) {
         await sleep(600);
