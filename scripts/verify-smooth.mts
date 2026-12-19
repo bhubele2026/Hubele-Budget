@@ -346,6 +346,8 @@ const CLICKS: Click[] = [
   { id: "watch-brain-open", name: "Watch: What H2 knows, open a topic", kind: "push", route: "/watch", act: (c) => c.click(TP("brain-topic-toggle")) },
   { id: "watch-brain-close", name: "Watch: What H2 knows, close a topic", kind: "push", route: "/watch", setup: async (c) => { await c.click(TP("brain-topic-toggle")); await c.settle(); }, act: (c) => c.click(TP("brain-topic-toggle")) },
   { id: "set-texts-toggle", name: "Settings: Texts card toggle", kind: "in", route: "/settings", act: (c) => c.click(T("texts-morning")) },
+  { id: "cards-details-open", name: "Cards: click into a figure (details pop-up)", kind: "in", overlay: true, route: "/amex", act: (c) => c.click(T("cards-charged-open")) },
+  { id: "cards-details-close", name: "Cards: details pop-up close", kind: "in", overlay: true, route: "/amex", setup: async (c) => { await c.click(T("cards-charged-open")); await c.settle(); }, act: (c) => c.key("Escape") },
   // ── Settings
   { id: "set-toggle", name: "Settings: Auto-categorize toggle", kind: "in", route: "/settings", act: (c) => c.click(T("auto-file")) },
   { id: "set-whats-new", name: "Settings: What's new Open", kind: "push", overlay: true, route: "/settings", act: (c) => c.click(T("settings-whats-new")) },
