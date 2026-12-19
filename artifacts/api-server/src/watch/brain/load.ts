@@ -1,4 +1,5 @@
 import { PLANNED_ITEM_FRACTION_PERCENT } from "../../monitor/detectors/repeatUnplanned";
+import { loadDebtNamer } from "../../lib/debtNames";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
 import {
@@ -253,6 +254,8 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
   const debts = await guarded(failed, "debts", householdId, async (): Promise<BrainData["debts"]> => {
     const rows = await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId));
     const netted = await withPendingPayments(householdId, rows);
+    // A card is named the way the pages name it ("Platinum ••4410"): one function, `debtDisplayName`.
+    const debtName = await loadDebtNamer(householdId, ownerUserId);
     let totalCents = 0;
     for (const d of netted) if (inPayoffPopulation(d)) totalCents += toCents(effectiveDebtBalance(d));
     const target = resolveAvalancheTargetDebt(netted);
@@ -273,10 +276,10 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       }
     }
     return {
-      rows: netted.map((d) => ({ id: d.id, name: d.name, balanceCents: toCents(effectiveDebtBalance(d)), apr: Number(d.apr) || 0, active: (d.status ?? "active") === "active" })),
+      rows: netted.map((d) => ({ id: d.id, name: debtName(d), balanceCents: toCents(effectiveDebtBalance(d)), apr: Number(d.apr) || 0, active: (d.status ?? "active") === "active" })),
       totalCents,
       payoffPct: payoffPct(netted),
-      target: target ? { id: target.id, name: target.name } : null,
+      target: target ? { id: target.id, name: debtName(target) } : null,
       plan,
     };
   });

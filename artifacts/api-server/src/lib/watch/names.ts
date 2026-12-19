@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { budgetCategoriesTable, db, debtsTable, goalsTable, recurringItemsTable } from "@workspace/db";
 import type { LineFinding, LineNames } from "./words";
+import { loadDebtNamer } from "../debtNames";
 
 // (Watch W2) A finding keeps ids, not names. These read the NAMES of the categories, bills, goals and cards a set of
 // findings points at, from the household's own tables, so a line can say "Dining" and not "a category". Names only:
@@ -49,11 +50,13 @@ export async function loadNames(householdId: string, findings: readonly LineFind
       : [],
     debt.length
       ? db
-          .select({ id: debtsTable.id, name: debtsTable.name })
+          .select({ id: debtsTable.id, name: debtsTable.name, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId })
           .from(debtsTable)
           .where(and(eq(debtsTable.householdId, householdId), inArray(debtsTable.id, debt)))
       : [],
   ]);
   const map = (rows: Array<{ id: string; name: string }>) => new Map(rows.map((r) => [r.id, r.name]));
-  return { categories: map(c), items: map(i), goals: map(g), debts: map(d) };
+  // A card is named the way the pages name it (`debtDisplayName`, via `loadDebtNamer`): "Platinum ••4410", never the saved name.
+  const namer = d.length ? await loadDebtNamer(householdId) : null;
+  return { categories: map(c), items: map(i), goals: map(g), debts: map(d.map((r) => ({ id: r.id, name: namer ? namer(r) : r.name }))) };
 }
