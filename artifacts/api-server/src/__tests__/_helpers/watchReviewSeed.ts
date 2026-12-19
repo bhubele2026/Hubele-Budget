@@ -93,11 +93,12 @@ export async function seedReviewHousehold(ownerId: string, opts: { lines?: reado
     });
   if (rows.length) await db.insert(transactionsTable).values(rows);
 
-  await db.insert(debtsTable).values([
+  const debtRows = await db.insert(debtsTable).values([
     { userId: ownerId, householdId, name: "Harbor Card", balance: "3200.00", originalBalance: "4000.00", apr: "0.2399", minPayment: "90.00", status: "active", dueDay: 18 },
     { userId: ownerId, householdId, name: "Cedar Auto Loan", balance: "8400.00", originalBalance: "9000.00", apr: "0.0699", minPayment: "260.00", status: "active", dueDay: 22 },
     { userId: ownerId, householdId, name: "Cedar Store Card", balance: "700.00", originalBalance: "900.00", apr: "0.2", minPayment: "35.00", status: "active", dueDay: 9 },
-  ]);
+  ]).returning({ id: debtsTable.id });
+  const debtIds = debtRows.map((r) => r.id);
 
   // The nightly record, the Saturday before through the week's Saturday: the debt total falls $100 a day (or rises).
   const sign = opts.debtFalls === false ? 1 : -1;
@@ -106,7 +107,7 @@ export async function seedReviewHousehold(ownerId: string, opts: { lines?: reado
     await db.insert(householdMetricsDailyTable).values({
       householdId,
       asOf: date,
-      metrics: { totalDebtEffective: 12000 + sign * i * 100, debtPaidDownGenuineMtd: 400 + i * 50, newChargesMtd: 120, interestChargedMtd: 80 },
+      metrics: { totalDebtEffective: 12000 + sign * i * 100, debtPaidDownGenuineMtd: 400 + i * 50, newChargesMtd: 120, interestChargedMtd: 80, watch: { debtIds, debtOwing: debtIds } },
     });
   }
   return { householdId, ownerId, weekStart, weekEnd, today, cat, accountId };

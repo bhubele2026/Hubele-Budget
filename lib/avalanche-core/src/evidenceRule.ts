@@ -56,6 +56,7 @@ import type { MovementClassification, MovementRow } from "./householdMoney";
 import {
   categoryDirectionConflict,
   creditAmount,
+  namesPersonToPersonRail,
   onCardAccount,
   spendAmount,
   type SpendContext,
@@ -104,9 +105,6 @@ const P2P_CAPABLE_DETAILED: ReadonlySet<string> = new Set([
   "TRANSFER_OUT_ACCOUNT_TRANSFER",
   "TRANSFER_OUT_OTHER_TRANSFER_OUT",
 ]);
-
-/** Person-to-person payment rails, as whole words of a description (normalized). */
-const P2P_RAILS: readonly (readonly string[])[] = [["zelle"], ["venmo"], ["cashapp"], ["cash", "app"], ["square", "cash"]];
 
 export type EvidenceClass = "known_purchase" | "confirmed_payment" | "unresolved";
 
@@ -250,16 +248,7 @@ export function pfcOf(row: Pick<EvidenceRow, "pfcPrimary" | "pfcDetailed" | "car
   return { primary: cPrimary, detailed: cDetailed };
 }
 
-/** Does the description name a person-to-person rail (Zelle, Venmo, Cash App) as whole words? */
-export function namesPersonToPersonRail(description: string | null | undefined): boolean {
-  const words = (description ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ");
-  for (let i = 0; i < words.length; i += 1) {
-    for (const rail of P2P_RAILS) {
-      if (rail.every((w, j) => words[i + j] === w)) return true;
-    }
-  }
-  return false;
-}
+export { namesPersonToPersonRail }; // moved to spendingRule.ts (rule 9b reads it too)
 
 const TRANSFER_DETAIL: Readonly<Record<string, string>> = {
   TRANSFER_OUT_SAVINGS: "savings",

@@ -1,4 +1,5 @@
 import { PLANNED_ITEM_FRACTION_PERCENT } from "../../monitor/detectors/repeatUnplanned";
+import { loadDebtNamer } from "../../lib/debtNames";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
 import {
@@ -253,6 +254,8 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
   const debts = await guarded(failed, "debts", householdId, async (): Promise<BrainData["debts"]> => {
     const rows = await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId));
     const netted = await withPendingPayments(householdId, rows);
+    // A card is named the way the pages name it ("Platinum ••4410"): one function, `debtDisplayName`.
+    const debtName = await loadDebtNamer(householdId, ownerUserId);
     let totalCents = 0;
     for (const d of netted) if (inPayoffPopulation(d)) totalCents += toCents(effectiveDebtBalance(d));
     const target = resolveAvalancheTargetDebt(netted);
@@ -273,10 +276,10 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       }
     }
     return {
-      rows: netted.map((d) => ({ id: d.id, name: d.name, balanceCents: toCents(effectiveDebtBalance(d)), apr: Number(d.apr) || 0, active: (d.status ?? "active") === "active" })),
+      rows: netted.map((d) => ({ id: d.id, name: debtName(d), balanceCents: toCents(effectiveDebtBalance(d)), apr: Number(d.apr) || 0, active: (d.status ?? "active") === "active" })),
       totalCents,
       payoffPct: payoffPct(netted),
-      target: target ? { id: target.id, name: target.name } : null,
+      target: target ? { id: target.id, name: debtName(target) } : null,
       plan,
     };
   });
@@ -319,6 +322,7 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
         debtId: debtProgressSnapshotsTable.debtId,
         name: debtsTable.name,
         type: debtsTable.type,
+        plaidAccountId: debtsTable.plaidAccountId,
         status: debtsTable.status,
         charges: sql<string>`coalesce(sum(${debtProgressSnapshotsTable.newCharges}), 0)`,
         days: sql<number>`count(distinct ${debtProgressSnapshotsTable.asOf})::int`,
@@ -326,12 +330,13 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       .from(debtProgressSnapshotsTable)
       .innerJoin(debtsTable, and(eq(debtsTable.id, debtProgressSnapshotsTable.debtId), eq(debtsTable.householdId, householdId)))
       .where(and(eq(debtProgressSnapshotsTable.householdId, householdId), gte(debtProgressSnapshotsTable.asOf, since), lte(debtProgressSnapshotsTable.asOf, todayISO)))
-      .groupBy(debtProgressSnapshotsTable.debtId, debtsTable.name, debtsTable.type, debtsTable.status);
+      .groupBy(debtProgressSnapshotsTable.debtId, debtsTable.name, debtsTable.type, debtsTable.plaidAccountId, debtsTable.status);
     const cardRows = rows.filter((r) => {
       const t = (r.type ?? "").toLowerCase();
       return (r.status ?? "active") === "active" && (t === "" || t.includes("credit") || t.includes("card"));
     });
-    return { days: Math.max(0, ...cardRows.map((r) => r.days)), rows: cardRows.map((r) => ({ debtId: r.debtId, name: r.name, cents: toCents(r.charges) })) };
+    const cardName = await loadDebtNamer(householdId, ownerUserId);
+    return { days: Math.max(0, ...cardRows.map((r) => r.days)), rows: cardRows.map((r) => ({ debtId: r.debtId, name: cardName(r), cents: toCents(r.charges) })) };
   });
 
   // ── repeat charges on no plan: the Watch's own findings ─────────────────

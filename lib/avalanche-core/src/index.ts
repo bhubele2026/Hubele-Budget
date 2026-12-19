@@ -1005,6 +1005,8 @@ export {
 
 // (Watch W1) The one "over budget" rule, shared by the Overview card and the Watch checks.
 export * from "./envelopeOver";
+export * from "./debtBasis";
+export * from "./categoryGroup";
 export * from "./plainDate";
 
 // (Watch W3) What is normal: the statistics the Watch learns from a household's own history.
@@ -1034,3 +1036,16 @@ export {
   type CutRun,
   type CutRunOptions,
 } from "./affordScenario";
+
+export {
+  NO_CARD_PREFS,
+  cardShortName,
+  cardTitle,
+  debtDisplayName,
+  mask as accountMask,
+  nameWithMask as accountNameWithMask,
+  productName as cardProductName,
+  type CardNamePrefs,
+  type CardRef,
+  type DebtNameInput,
+} from "./cardName";

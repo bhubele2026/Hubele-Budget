@@ -35,6 +35,19 @@ describe("plan line wording (W4)", () => {
 describe("which rows a figure opens (W4)", () => {
   const tx = (over: Record<string, unknown>) =>
     ({ amount: "-10", source: "plaid", isTransfer: false, categoryId: null, description: "STORE", debtId: null, isExternalCardPayment: false, pfcDetailed: null, ...over }) as never;
+  it("⭐ (2026-12-19) a wallet purchase (web id: alone) filed on a line with a purchase PFC is a purchase, as the server counts it; a fuel PREPAY, no PFC, Uncategorized, a transfer PFC or a transfer word stay other charges", () => {
+    const cats = [
+      { id: "fuel", name: "Fuel", kind: "expense" },
+      { id: "u", name: "Uncategorized", kind: "expense", excludeFromBudget: true },
+    ] as never;
+    const fuel = { description: "WALLET PURCHASE FUELCO WEB ID: X7", categoryId: "fuel", pfcDetailed: "TRANSPORTATION_GAS" };
+    expect(amexRowKind(tx(fuel), cats)).toBe("purchase");
+    expect(amexRowKind(tx({ ...fuel, pfcDetailed: null }), cats)).toBe("other_charge");
+    expect(amexRowKind(tx({ ...fuel, categoryId: "u" }), cats)).toBe("other_charge");
+    expect(amexRowKind(tx({ ...fuel, pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" }), cats)).toBe("other_charge");
+    expect(amexRowKind(tx({ ...fuel, description: "WALLET TRANSFER FUELCO WEB ID: X7" }), cats)).toBe("other_charge");
+    expect(amexRowKind(tx({ ...fuel, description: "MURPHY FUELCO PREPAY 7134" }), cats)).toBe("other_charge");
+  });
   it("purchase, payment, refund and other credit land in their own figure", () => {
     const purchase = amexRowKind(tx({}), []);
     const payment = amexRowKind(tx({ amount: "200", description: "AUTOPAY PAYMENT THANK YOU" }), []);

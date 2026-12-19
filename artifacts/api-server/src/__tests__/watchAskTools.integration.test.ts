@@ -17,8 +17,8 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, debtsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, debtsTable, householdMetricsDailyTable } from "@workspace/db";
+import { and, eq } from "drizzle-orm";
 import { effectiveDebtBalance } from "@workspace/avalanche-core";
 import spineRouter from "../routes/spine";
 import budgetRouter, { prepareBudgetCategories, prepareBudgetMonth } from "../routes/budget";
@@ -220,15 +220,34 @@ describe("debts", () => {
 });
 
 describe("daily_record", () => {
-  it("first and last stored day = GET /metrics", async () => {
+  it("counts only full record days; first and last = GET /metrics; a change is stated across one basis only", async () => {
     const from = addDaysISO(S.today, -10);
-    const r = (await dailyRecord(ctx, { from, to: S.today }) as { raw: { days: number; first: { date: string; totalDebt: { cents: number } }; last: { date: string; totalDebt: { cents: number }; paidDownMtd: { cents: number } }; debtDown: { cents: number } } }).raw;
     const api = await get<{ rows: Array<{ asOf: string; metrics: { totalDebtEffective: number; debtPaidDownGenuineMtd: number } }> }>(`/metrics?from=${from}&to=${S.today}`);
-    expect(r.days).toBe(api.rows.length);
-    expect([r.first.date, r.first.totalDebt.cents]).toEqual([api.rows[0]!.asOf, c(api.rows[0]!.metrics.totalDebtEffective)]);
+    // ⭐ (fix pass 3) The seeded rows are nightly snapshots with no Watch part: not record days, so none is counted.
+    const none = (await dailyRecord(ctx, { from, to: S.today }) as { raw: { days: number; first: unknown; debtDown: unknown } }).raw;
+    expect([none.days, none.first, none.debtDown]).toEqual([0, null, null]);
+    const stamp = async (date: string, watch: Record<string, unknown>) => {
+      const [row] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, S.householdId), eq(householdMetricsDailyTable.asOf, date)));
+      const m = row!.metrics as Record<string, unknown>;
+      await db.update(householdMetricsDailyTable).set({ metrics: { ...m, watch: { bankBalance: 1000, ...watch } } }).where(eq(householdMetricsDailyTable.id, row!.id));
+    };
+    const firstRow = api.rows[0]!;
     const last = api.rows[api.rows.length - 1]!;
-    expect([r.last.date, r.last.totalDebt.cents, r.last.paidDownMtd.cents]).toEqual([last.asOf, c(last.metrics.totalDebtEffective), c(last.metrics.debtPaidDownGenuineMtd)]);
-    expect(r.debtDown.cents).toBe(c(api.rows[0]!.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
+    await stamp(firstRow.asOf, { debtIds: ["a", "b"], debtOwing: ["a", "b"] });
+    await stamp(last.asOf, { debtIds: ["a", "b"], debtOwing: ["a", "b"] });
+    const same = (await dailyRecord(ctx, { from, to: S.today }) as { raw: { days: number; first: { date: string; totalDebt: { cents: number } }; last: { date: string; totalDebt: { cents: number }; paidDownMtd: { cents: number } }; debtDown: { cents: number } } }).raw;
+    expect(same.days).toBe(2);
+    expect([same.first.date, same.first.totalDebt.cents]).toEqual([firstRow.asOf, c(firstRow.metrics.totalDebtEffective)]);
+    expect([same.last.date, same.last.totalDebt.cents, same.last.paidDownMtd.cents]).toEqual([last.asOf, c(last.metrics.totalDebtEffective), c(last.metrics.debtPaidDownGenuineMtd)]);
+    expect(same.debtDown.cents).toBe(c(firstRow.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
+    await stamp(last.asOf, { debtIds: ["a", "b", "new"], debtOwing: ["a", "b", "new"] }); // a loan was added: a different basis
+    expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: unknown } }).raw.debtDown).toBeNull();
+    // b was paid off between the two days: as production writes it, b owes on day 1 and is archived (noted as paid off) on the last day
+    await stamp(firstRow.asOf, { debtIds: ["a", "b"], debtOwing: ["a", "b"], debtPaidOff: [] });
+    await stamp(last.asOf, { debtIds: ["a"], debtOwing: ["a"], debtPaidOff: ["b"] });
+    expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: { cents: number } } }).raw.debtDown.cents).toBe(c(firstRow.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
+    await stamp(last.asOf, { debtIds: ["a"], debtOwing: ["a"], debtPaidOff: [] }); // b left while it still owed, and is not paid off: not a win
+    expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: unknown } }).raw.debtDown).toBeNull();
     expect(await dailyRecord(ctx, { from: addDaysISO(S.today, -200), to: S.today })).toContain("range_too_long");
   });
 });

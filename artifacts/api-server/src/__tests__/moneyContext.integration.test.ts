@@ -264,10 +264,10 @@ describe("loadMoneyContext — pending pairs, and a match carried across them (r
 });
 
 describe("loadMoneyContext — categories, in the shape classifyMovement reads (review L1)", () => {
-  it("categoriesById carries name, debt link and kind; debtCategoryIds and the uncategorized ids follow", async () => {
+  it("categoriesById carries name, debt link, kind and whether the Budget gives it a line; debtCategoryIds and the uncategorized ids follow", async () => {
     const ctx = await loadMoneyContext(TEST_HOUSEHOLD_ID, SEPT);
-    expect(ctx.categoriesById.get(DEBT_CAT)).toEqual({ name: "Card Payoff", debtId: DEBT_ID, kind: "expense" });
-    expect(ctx.categoriesById.get(INCOME_CAT)).toEqual({ name: "Paycheck", debtId: null, kind: "income" });
+    expect(ctx.categoriesById.get(DEBT_CAT)).toEqual({ name: "Card Payoff", debtId: DEBT_ID, kind: "expense", excludeFromBudget: false });
+    expect(ctx.categoriesById.get(INCOME_CAT)).toEqual({ name: "Paycheck", debtId: null, kind: "income", excludeFromBudget: false });
     expect([...ctx.debtCategoryIds]).toEqual([DEBT_CAT]);
     expect([...ctx.filingCtx.uncategorizedIds]).toEqual([UNCATEGORIZED_CAT]);
     expect(ctx.tier2PairedTxnIds.size).toBe(0);

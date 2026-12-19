@@ -8,6 +8,7 @@ import * as ai from "./assistant.mjs";
 import * as st from "./settingsData.mjs";
 import { whatsNewMe } from "./whatsNew.mjs";
 import { autoDone, needsYou } from "./needsYou.mjs";
+import { watch, watchFixes, watchLearned, watchRecord } from "./watch.mjs";
 
 /** GET: pathname → (query) => body */
 export const GET_EXACT = {
@@ -41,6 +42,10 @@ export const GET_EXACT = {
   // The agent
   "/api/agent/findings": () => ai.findings,
   "/api/agent/actions": () => ai.actions,
+  "/api/watch": () => watch,
+  "/api/watch/record": (q) => watchRecord(q),
+  "/api/watch/learned": () => watchLearned,
+  "/api/watch/fixes": () => watchFixes,
   ...st.GET_EXACT,
 };
 /** GET with a path parameter: [RegExp, (match, query) => body | undefined (→ 404)] */

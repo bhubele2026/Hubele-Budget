@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
 import {
   db,
   forecastResolutionsTable,
@@ -525,6 +526,8 @@ export async function buildBankingReview(
   const expiredCountedCents = expiredCounted.reduce((sum, r) => sum + toCents(r.amount), 0);
   const replacedOf = (id: string): string | null => register.byId.get(id)?.replacedPendingId ?? null;
   const answerIds = new Set<string>();
+  // (2026-12-19) The split parts' categories, for rule 9b's "filed on a spending line" exception.
+  const splitParts = expandSplits(counted, await loadSplitsByTxn(householdId, { from: range.start, to: range.end }));
   for (const r of counted) {
     answerIds.add(r.id);
     const p = replacedOf(r.id);
@@ -604,7 +607,7 @@ export async function buildBankingReview(
     const replacedPending = money2.supersede.replacedBy.get(r.id);
     const asCounted = effectiveFiling(r, replacedPending, money2.filingCtx);
     // ⭐ (Stage 9) Placed as an untagged row: a charge is sorted when its category is confirmed, never by a tag.
-    const m = classifyMovement(asCounted, money2, { explain: true });
+    const m = classifyMovement({ ...asCounted, splitCategoryIds: splitParts.get(r.id)?.map((p) => p.categoryId) ?? null }, money2, { explain: true });
     const kind = bankReviewKindOf(m.coverage);
     // (F2) The evidence rule, on the same row and classification. ⭐ (Task 6, A2)
     // Read BEFORE the placement: an unresolved row is Unclear (rule 2u), as

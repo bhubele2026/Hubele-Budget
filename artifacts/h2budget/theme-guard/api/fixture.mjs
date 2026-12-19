@@ -72,7 +72,7 @@ const CATS = [
   ["cat-pets", "Pets", "expense", "Family"],
   ["cat-travel", "Travel", "expense", "Family"],
   ["cat-debt", "Debt payments", "expense", "Debt"],
-  ["cat-home-repair", "Home & garden", "expense", "Home"],
+  ["cat-home-repair", "Home Maintenance & Warranty Plans", "expense", "Home"],
   ["cat-uncat", "Uncategorized", "expense", "Other"],
 ];
 export const categories = CATS.map(([id, name, kind, groupName], i) => ({
@@ -216,11 +216,13 @@ const AVALANCHE_ORDER = [
   ["Harbor Auto Loan", 13400],
   ["Summit Student Loan", 21750],
 ];
+// The week's money goes to five debts: the label is long enough to need "Avalanche → 5 debts" in a list.
+const AVALANCHE_ALSO = ["Orchard Rewards Card ••8842", "Granite Store Card", "Lantern Credit Line", "Cobalt Platinum ••3311"];
 let AVALANCHE = null; // [{date, amount, target}]
 function avalancheEvents(from, to) {
   return (AVALANCHE ?? [])
     .filter((a) => a.date >= from && a.date <= to)
-    .map((a) => ({ date: a.date, itemId: "avalanche:extra", label: `Avalanche payment → ${a.target}`, kind: "expense", amount: -a.amount }));
+    .map((a) => ({ date: a.date, itemId: "avalanche:extra", label: `Avalanche payment → ${[a.target, ...AVALANCHE_ALSO].join(" + ")}`, kind: "expense", amount: -a.amount }));
 }
 
 // ── answers (resolutions) and the special past-due cases ────────────────────

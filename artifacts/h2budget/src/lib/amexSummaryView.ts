@@ -66,7 +66,7 @@ export function amexPlanLine(plan: AmexSummary["planLink"]): AmexPlanLine | null
 /** A row's place on the card's ledger, by the server's own rule (classification only). */
 export function amexRowKind(t: Transaction, categories: readonly Category[] | undefined): CardRowKind | null {
   const ctx: SpendContext = {
-    categoriesById: new Map((categories ?? []).map((c) => [c.id, { name: c.name, debtId: null, kind: c.kind }])),
+    categoriesById: new Map((categories ?? []).map((c) => [c.id, { name: c.name, debtId: null, kind: c.kind, excludeFromBudget: c.excludeFromBudget }])),
     debtCategoryIds: new Set(),
   };
   return classifyCardCredit(

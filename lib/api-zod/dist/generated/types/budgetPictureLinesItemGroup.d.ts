@@ -14,7 +14,6 @@ export declare const BudgetPictureLinesItemGroup: {
     readonly everyday: "everyday";
     readonly bills: "bills";
     readonly cards: "cards";
-    readonly savings: "savings";
     readonly income: "income";
     readonly system: "system";
 };

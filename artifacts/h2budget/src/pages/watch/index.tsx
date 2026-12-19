@@ -7,6 +7,7 @@ import { GlideHeight } from "@/components/collapse";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import {
   useAnswerWatchFinding,
   useGetWatch,
@@ -32,6 +33,7 @@ import {
   recordRowsNewestFirst,
   seenWords,
   seriesOf,
+  debtSeriesOf,
   severityMark,
   SEVERITY_WORD,
 } from "@/lib/watchView";
@@ -54,6 +56,11 @@ function SeverityDot({ severity }: { severity: string }) {
   return <span aria-hidden className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${cls}`} data-testid={`watch-severity-${mark}`} />;
 }
 
+/** The one "9 lines over, $3,410" finding (its facts carry `kind: "over_lines"`). */
+function isOverLinesFinding(f: WatchFinding): boolean {
+  return f.kind === "monthly_line" && (f.facts as Record<string, unknown> | null)?.kind === "over_lines";
+}
+
 function FindingRow({ f, onAnswer, busy }: { f: WatchFinding; onAnswer: (id: string, answer: "expected" | "dismiss") => void; busy: boolean }) {
   return (
     <li ref={rowExitRef} className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid={`watch-open-${f.id}`}>
@@ -61,7 +68,14 @@ function FindingRow({ f, onAnswer, busy }: { f: WatchFinding; onAnswer: (id: str
       <div className="min-w-0 flex-1">
         <div className="text-body text-foreground">
           <span className="sr-only">{SEVERITY_WORD[severityMark(f.severity)]}. </span>
-          {f.summary}
+          {/* (Fix pass 3) Budget already lists every over line; the Watch keeps ONE line for them, and it opens Budget. */}
+          {isOverLinesFinding(f) ? (
+            <Link href="/budget" className="underline-offset-2 hover:underline" data-testid={`watch-open-budget-${f.id}`}>
+              {f.summary}
+            </Link>
+          ) : (
+            f.summary
+          )}
         </div>
         <div className="mt-0.5 text-micro text-secondary-ink">
           {f.merchant ? `${f.merchant} · ` : ""}First seen {seenWords(f.firstSeen)}
@@ -117,7 +131,7 @@ export default function WatchPage() {
   const bankFallback = lookChecking == null ? latestWith((d) => d.bankBalance) : null;
   const debtFallback = lookDebt == null ? latestWith((d) => d.debtTotal) : null;
   const bankSeries = seriesOf(days, (d) => (d.date === today && lookChecking != null ? lookChecking : d.bankBalance));
-  const debtSeries = seriesOf(days, (d) => (d.date === today && lookDebt != null ? lookDebt : d.debtTotal));
+  const debtSeries = debtSeriesOf(days, (d) => (d.date === today && lookDebt != null ? lookDebt : d.debtTotal));
 
   const onAnswer = (id: string, a: "expected" | "dismiss") => answer.mutate({ id, data: { answer: a } });
 

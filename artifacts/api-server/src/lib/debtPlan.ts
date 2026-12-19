@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { withDebtNames } from "./debtNames";
 import {
   avalancheSettingsTable,
   db,
@@ -57,7 +58,7 @@ function currentMonthKey(todayISO: string): string {
 
 /** The household's debts as the plan reads them (netted), plus the simulator's participants. */
 export async function loadPlanDebts(householdId: string): Promise<{ all: PlanDebt[]; sim: PlanDebt[] }> {
-  const rows = await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId));
+  const rows = await withDebtNames(householdId, null, await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)));
   const netted = await withPendingPayments(householdId, rows);
   const all: PlanDebt[] = netted
     .map((d) => ({
@@ -435,9 +436,11 @@ async function computeHeadlineInternals(
       .from(debtMilestonesTable)
       .where(eq(debtMilestonesTable.householdId, householdId)),
   ]);
-  const achieved = achievedRows.sort(
-    (a, b) => a.achievedOn.localeCompare(b.achievedOn) || a.key.localeCompare(b.key),
-  );
+  // A "<debt> paid off" milestone is stored with the debt's saved name; it is shown by the card's one name (display only).
+  const shownName = new Map(debts.all.map((d) => [d.id, d.name] as const));
+  const achieved = achievedRows
+    .map((a) => (a.key.startsWith("debt_zero:") && a.debtId && shownName.has(a.debtId) ? { ...a, label: `${shownName.get(a.debtId)} paid off` } : a))
+    .sort((a, b) => a.achievedOn.localeCompare(b.achievedOn) || a.key.localeCompare(b.key));
   const achievedKeys = new Set(achieved.map((a) => a.key));
   const sim = simulate({
     debts: debts.sim,

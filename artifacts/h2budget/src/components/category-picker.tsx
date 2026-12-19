@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CATEGORY_DELETED, CATEGORY_NONE } from "@/lib/categoryLabel";
 import { CategoryChooser } from "@/components/category-chooser";
 import type { PickerCategory, Direction } from "@/lib/categoryGroups";
+import { useSavedCardName } from "@/lib/savedCardNames";
 import { cn } from "@/lib/utils";
 
 export function defaultRememberPattern(description: string): string {
@@ -60,6 +61,7 @@ export function CategoryPicker({
     return () => window.clearTimeout(t);
   }, [picked, value]);
   const shownValue = picked !== undefined ? picked : value;
+  const savedName = useSavedCardName();
   const loading = categories === undefined;
   const list = categories ?? [];
   const uncategorizedCat = list.find((c) => c.name === "Uncategorized");
@@ -96,7 +98,7 @@ export function CategoryPicker({
     onChange(v, pattern ? pattern : null);
   };
 
-  const shownName = offered?.find((o) => o.id === (current === noneValue && !uncategorizedCat ? NONE_VALUE : current))?.name ?? "";
+  const shownName = savedName(offered?.find((o) => o.id === (current === noneValue && !uncategorizedCat ? NONE_VALUE : current))?.name ?? "");
   return (
     <CategoryChooser
       value={current === noneValue && !uncategorizedCat ? NONE_VALUE : current}

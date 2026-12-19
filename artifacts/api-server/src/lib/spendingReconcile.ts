@@ -25,13 +25,16 @@
 //   debtPayments         A's rows that pay a debt (rule 2 debt tag, rule 4 debt line).
 //   excludedNames        A's rows in a category the rule excludes by name
 //                        (Transfer, Ignore, Reimbursement, …; rule 5).
-//   bankNoise            A's rows with a bank-noise description (rule 9b).
+//   bankNoise            A's rows with a bank-noise description that rule 9b keeps
+//                        out: not a purchase by Plaid's own category, or reading as
+//                        a payment (a row filed on a line that passes both is spend).
 //   splitsOutsideLines   SIGNED: a split row's parts counted by A less what B
 //                        counts of the same row — normally ≤ 0, the parts of a
 //                        purchase filed outside the expense lines.
 //   uncategorized        B's purchases with no category (or a deleted one).
-//   parkedUncategorized  B's purchases parked in a category with no budget line
-//                        (the system Uncategorized).
+//   parkedUncategorized  B's unsplit purchases parked in a category with no budget
+//                        line (the system Uncategorized). A split row's parts are
+//                        in splitsOutsideLines, whatever its own category.
 //   refundsNetted        what refunds took off B (A never nets them).
 //   unexplained          must be 0: the part no term explains. It is A as the
 //                        Budget page computes it (`aggregateBudgetMonth`) less
@@ -60,6 +63,8 @@ export interface ReconcileRow extends BudgetMonthRow {
   occurredOn: string;
   plaidAccountId: string | null;
   pfcDetailed: string | null;
+  /** Plaid's primary category: read by rule 9b's exception beside the detailed one. */
+  pfcPrimary?: string | null;
 }
 
 export type ReconcileTerm =
@@ -140,7 +145,9 @@ export function reconcileMonthSpend(
     }
 
     // ── B: the one spending rule, as buildSpendingFacts applies it.
-    const c = classifyOutflow(t, spendCtx);
+    // (2026-12-19) The row as `buildSpendingFacts` hands the rule: with its split parts' categories.
+    const rt = { ...t, splitCategoryIds: parts?.map((p) => p.categoryId) ?? null };
+    const c = classifyOutflow(rt, spendCtx);
     const whole = spendCents(row.source, centsOf(row.amount));
     switch (c.kind) {
       case "spend": {
@@ -174,8 +181,8 @@ export function reconcileMonthSpend(
         terms.splitsOutsideLines += inLines;
         if (
           c.kind === "not_outflow" &&
-          !isRealIncome(t, spendCtx) &&
-          classifyRefund(t, spendCtx, { isCardAccount: onCardAccount(t, cardAccountIds) })
+          !isRealIncome(rt, spendCtx) &&
+          classifyRefund(rt, spendCtx, { isCardAccount: onCardAccount(t, cardAccountIds) })
         ) {
           add(refundByAcct, netAccountOf(t), Math.round(creditAmount(t) * 100));
         }

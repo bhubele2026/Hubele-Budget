@@ -98,13 +98,23 @@ describe("forecastEventKinds", () => {
 
 describe("(Readable forecast) the avalanche payment, short names, in / out, the next days", () => {
   it("the weekly avalanche extra is a debt payment, even when the debt it pays is a card", async () => {
-    const { classifyEvent: classify, shortEventLabel, AVALANCHE_EXTRA_ID } = await import("./forecastEventKinds");
+    const { classifyEvent: classify, shortEventLabel, fullEventLabel, AVALANCHE_EXTRA_ID } = await import("./forecastEventKinds");
     expect(classify({ label: "Avalanche payment → Maple Card", amount: -620, itemId: AVALANCHE_EXTRA_ID }, new Map())).toBe("debt");
     expect(classify({ label: "Avalanche payment → Harbor Auto Loan", amount: -620, itemId: "avalanche:extra" }, new Map())).toBe("debt");
     // Anything else keeps its kind.
     expect(classify({ label: "Maple card payment", amount: -40, itemId: "m" }, new Map())).toBe("card");
     expect(shortEventLabel({ label: "Avalanche payment → Maple Card", itemId: "avalanche:extra" })).toBe("Avalanche → Maple Card");
     expect(shortEventLabel({ label: "Rent", itemId: "rent" })).toBe("Rent");
+    // ⭐ (fix pass 3, item 10) more than two debts: the row says how many; the whole list is the hover text
+    const five = { label: "Avalanche payment → Harbor Card + Maple Card + Cedar Loan + Birch Loan + Atlas Card", itemId: "avalanche:extra" };
+    expect(shortEventLabel(five)).toBe("Avalanche → 5 debts");
+    expect(fullEventLabel(five)).toBe("Avalanche → Harbor Card + Maple Card + Cedar Loan + Birch Loan + Atlas Card");
+    // two debts still read by name (edge), three do not
+    const two = { label: "Avalanche payment → Harbor Card + Maple Card", itemId: "avalanche:extra" };
+    expect(shortEventLabel(two)).toBe("Avalanche → Harbor Card + Maple Card");
+    expect(fullEventLabel(two)).toBeNull();
+    expect(shortEventLabel({ label: "Avalanche payment → A + B + C", itemId: "avalanche:extra" })).toBe("Avalanche → 3 debts");
+    expect(fullEventLabel({ label: "Rent", itemId: "rent" })).toBeNull();
   });
 
   it("in / out by day group exactly as the day panel does", async () => {

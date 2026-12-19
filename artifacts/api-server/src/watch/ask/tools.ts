@@ -1,4 +1,6 @@
 import * as z from "zod/v4";
+import { expandSplits, loadSplitsByTxn } from "../../lib/categorizer/splits";
+import { loadDebtNamer, loadLabelNamer } from "../../lib/debtNames";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -8,7 +10,8 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { debtBasisLabels, effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { basisDayOf, isFullRecordDay } from "../../lib/watch/recordDays";
 import type { AgentTool } from "../../ai/provider";
 import { buildBudgetMonthView } from "../../routes/budget";
 import { shapeDebts } from "../../routes/debts";
@@ -277,7 +280,7 @@ export interface StoreSpend {
 /** Rows that the one spending rule calls household spending, in a range (optionally those whose text holds every word). */
 async function spendRows(householdId: string, from: string, to: string, words: string[], limit: number): Promise<{ spend: Array<{ id: string; date: string; merchant: string; cents: number }>; hitCap: boolean }> {
   const cats = await db
-    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget })
     .from(budgetCategoriesTable)
     .where(eq(budgetCategoriesTable.householdId, householdId));
   const sctx = spendContextOf(cats);
@@ -300,6 +303,7 @@ async function spendRows(householdId: string, from: string, to: string, words: s
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
+      pfcPrimary: transactionsTable.pfcPrimary,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
       plaidAccountId: transactionsTable.plaidAccountId,
     })
@@ -309,11 +313,12 @@ async function spendRows(householdId: string, from: string, to: string, words: s
     .limit(limit);
   const supersede = await findSupersededPendingForRange(householdId, from, to);
   const twins = (await loadPaymentTwins(householdId, from, to)).skipIds;
+  const splitParts = expandSplits(rows, await loadSplitsByTxn(householdId, { from, to }));
   const spend: Array<{ id: string; date: string; merchant: string; cents: number }> = [];
   for (const row of rows) {
     if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
     const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-    if (classifyOutflow(t, sctx).kind !== "spend") continue;
+    if (classifyOutflow({ ...t, splitCategoryIds: splitParts.get(row.id)?.map((p) => p.categoryId) ?? null }, sctx).kind !== "spend") continue;
     spend.push({
       id: row.id,
       date: row.occurredOn,
@@ -441,6 +446,7 @@ export async function bills(ctx: AskContext): Promise<ToolResult<Bills>> {
   const today = householdTodayISO();
   const b = new Builder("bills", today);
   const todayD = todayDate();
+  const labelName = await loadLabelNamer(ctx.householdId, ctx.ownerUserId);
   const [summary, cash] = await Promise.all([
     buildBillsSummary(ctx.householdId, ctx.ownerUserId),
     computeCashSignalDetailed(ctx.householdId, ctx.ownerUserId, { horizonDays: 90 }),
@@ -466,7 +472,7 @@ export async function bills(ctx: AskContext): Promise<ToolResult<Bills>> {
     dueThisMonth: b.n(billsDueCount),
     month: { done: b.n(planned.done), late: b.n(planned.late), upcoming: b.n(planned.upcoming), total: b.n(planned.total) },
     late: lateBills.slice(0, MAX_ROWS).map((l) => ({
-      name: b.name(l.label),
+      name: b.name(labelName(l.label)),
       dueDate: b.d(l.dueDate),
       planned: l.planned === null ? null : b.m(Math.abs(cents(l.planned))),
     })),
@@ -546,7 +552,8 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
   ]);
   const plan = await computeDebtPlan(ctx.householdId, ctx.ownerUserId, cashD.signal);
   const active = shaped.filter((d) => inPayoffPopulation(d));
-  const balances = active.map((d) => ({ name: d.name, cents: Math.round(effectiveDebtBalance(d) * 100) }));
+  const debtName = await loadDebtNamer(ctx.householdId, ctx.ownerUserId);
+  const balances = active.map((d) => ({ name: debtName(d), cents: Math.round(effectiveDebtBalance(d) * 100) }));
   const pct = payoffPct(shaped);
   const monthKey = today.slice(0, 7);
   const rest = plan.planned60d.filter((p) => p.date.slice(0, 7) === monthKey);
@@ -616,7 +623,16 @@ export async function dailyRecord(ctx: AskContext, input: { from: string; to: st
         lte(householdMetricsDailyTable.asOf, input.to),
       ),
     )
-    .orderBy(asc(householdMetricsDailyTable.asOf));
+    .orderBy(asc(householdMetricsDailyTable.asOf))
+    .then((all) => all.filter(isFullRecordDay));
+  // Only full record days count (the hourly watch's), and the change is stated across ONE basis (`debtBasisLabels`).
+  const labels = debtBasisLabels(rows.map(basisDayOf));
+  const labelOf = new Map(rows.map((r, i) => [r, labels[i] ?? null] as const));
+  const sameDebtSet = (a: (typeof rows)[number], z: (typeof rows)[number]): boolean => {
+    if (a === z) return true;
+    const x = labelOf.get(a) ?? null;
+    return x !== null && x === (labelOf.get(z) ?? null);
+  };
   const point = (r: (typeof rows)[number]): DailyPoint => {
     const m = r.metrics as { totalDebtEffective?: number | null; debtPaidDownGenuineMtd?: number; newChargesMtd?: number };
     return {
@@ -634,7 +650,9 @@ export async function dailyRecord(ctx: AskContext, input: { from: string; to: st
     days: b.n(rows.length),
     first,
     last,
-    debtDown: first?.totalDebt && last?.totalDebt ? b.m(first.totalDebt.cents - last.totalDebt.cents) : null,
+    // A change in the debt total is stated only when both days sum the SAME debts (a loan added or paid off in between
+    // is a change of basis, not a change in debt). A day with no recorded debt set is unknown, so no change is stated.
+    debtDown: first?.totalDebt && last?.totalDebt && sameDebtSet(rows[0]!, rows[rows.length - 1]!) ? b.m(first.totalDebt.cents - last.totalDebt.cents) : null,
   };
   return {
     out: b.finish({

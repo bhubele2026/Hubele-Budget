@@ -223,6 +223,7 @@ async function buildSpendingFactsUncached(
         name: budgetCategoriesTable.name,
         debtId: budgetCategoriesTable.debtId,
         kind: budgetCategoriesTable.kind,
+        excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
       })
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId)),
@@ -231,11 +232,11 @@ async function buildSpendingFactsUncached(
 
   const categoriesById = new Map<
     string,
-    { name: string; debtId: string | null; kind: string }
+    { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }
   >();
   const debtCategoryIds = new Set<string>();
   for (const c of cats) {
-    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind });
+    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget });
     if (c.debtId) debtCategoryIds.add(c.id);
   }
   const ctx: SpendContext = { categoriesById, debtCategoryIds };
@@ -254,6 +255,7 @@ async function buildSpendingFactsUncached(
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
+      pfcPrimary: transactionsTable.pfcPrimary,
       pending: transactionsTable.pending,
       // (round 4, review H1/H2) THE signal `effectiveFiling` decides hand-vs-
       // automatic and transfer inheritance from.
@@ -358,7 +360,8 @@ async function buildSpendingFactsUncached(
     // wherever the posted row (inserted bare by sync) lacks its own. The same
     // helper the Budget month uses, so both pages file the row alike.
     const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-    const tx: SpendTxn = t;
+    // (2026-12-19) The split parts' categories, for rule 9b's "filed on a spending line" exception.
+    const tx: SpendTxn = { ...t, splitCategoryIds: splitParts.get(row.id)?.map((p) => p.categoryId) ?? null };
     const spend = spendAmount(tx);
 
     if (paymentTwinIds.has(row.id)) {

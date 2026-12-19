@@ -17,7 +17,6 @@ export const BudgetPictureLinesItemGroup = {
   everyday: "everyday",
   bills: "bills",
   cards: "cards",
-  savings: "savings",
   income: "income",
   system: "system",
 } as const;

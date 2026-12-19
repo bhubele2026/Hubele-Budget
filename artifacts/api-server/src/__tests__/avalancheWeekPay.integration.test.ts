@@ -251,7 +251,7 @@ describe("POST /avalanche/weekly/pay", () => {
     expect(week).toMatchObject({ date: FRIDAY, answered: false });
     expect(week.due).toBeGreaterThan(1000);
     // This Friday clears Card A and puts the rest on Card B (the bank's).
-    expect(week.targets.map((t: { name: string }) => t.name)).toEqual(["Card A", "Card B"]);
+    expect(week.targets.map((t: { name: string }) => t.name)).toEqual(["Card A", "Card B ••0002"]);
     expect(week.targets[0]).toMatchObject({ debtId: ids.a, amount: 1000, paidOff: true });
     const toB = week.targets[1].amount as number;
 
@@ -304,9 +304,11 @@ describe("POST /avalanche/weekly/pay", () => {
       id: res.body.payment.id,
       date: FRIDAY,
       total: week.due,
-      targets: res.body.payment.targets,
+      // The stored record keeps the saved names (matching reads them); the panel prints the card's one name, like the weeks list.
+      targets: res.body.payment.targets.map((t: { debtId: string; name: string }) => (t.debtId === ids.b ? { ...t, name: "Card B ••0002" } : t)),
       undoable: true,
     });
+    expect(plan.weeks.flatMap((w: { targets: Array<{ debtId: string; name: string }> }) => w.targets).find((t: { debtId: string }) => t.debtId === ids.b).name).toBe("Card B ••0002");
   });
 
   it("(F1 item 7) the claim is filed in the Avalanche payment envelope, not the paid debt's own line", async () => {

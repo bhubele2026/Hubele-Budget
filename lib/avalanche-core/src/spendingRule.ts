@@ -36,12 +36,26 @@ export interface SpendTxn {
   isExternalCardPayment: boolean;
   /** Plaid `personal_finance_category.detailed` (rule 8). */
   pfcDetailed: string | null;
+  /** Plaid `personal_finance_category.primary`; read only by the bank-noise exception (rule 9b). */
+  pfcPrimary?: string | null;
+  /**
+   * The category ids of the row's splits, when the splits add up to the row
+   * (`expandSplits`). Read only by the bank-noise exception: a row whose own
+   * category is not a spending line still counts when a part is on one.
+   */
+  splitCategoryIds?: readonly string[] | null;
 }
 
 export interface SpendContext {
   categoriesById: Map<
     string,
-    { name: string; debtId: string | null; kind: string }
+    {
+      name: string;
+      debtId: string | null;
+      kind: string;
+      /** The category has no Budget line (the system Uncategorized, Transfer, Ignore). Optional: see `hasSpendingLine`. */
+      excludeFromBudget?: boolean;
+    }
   >;
   debtCategoryIds: Set<string>;
 }
@@ -484,6 +498,93 @@ export function isDebtCategory(
   return !!cat?.debtId;
 }
 
+/** Exact name of the household's system parking category (budgetSeed). */
+const SYSTEM_UNCATEGORIZED_NAME = "Uncategorized";
+
+/** Person-to-person payment rails, as whole words of a description (normalized). */
+const P2P_RAILS: readonly (readonly string[])[] = [["zelle"], ["venmo"], ["cashapp"], ["cash", "app"], ["square", "cash"]];
+
+/** Does the description name a person-to-person rail (Zelle, Venmo, Cash App) as whole words? */
+export function namesPersonToPersonRail(description: string | null | undefined): boolean {
+  const words = (description ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ");
+  for (let i = 0; i < words.length; i += 1) {
+    for (const rail of P2P_RAILS) {
+      if (rail.every((w, j) => words[i + j] === w)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Is this category a spending line on the Budget? The Budget's own test (not
+ * income, not excluded from the Budget) with rule 4 and 5's semantics: never a
+ * debt-linked category, never an excluded-name one (Ignore, Transfer,
+ * Reimbursement...). Where a builder does not carry `excludeFromBudget`, the
+ * system Uncategorized category is known by its name.
+ */
+function hasSpendingLine(id: string | null | undefined, ctx: SpendContext): boolean {
+  const cat = id ? ctx.categoriesById.get(id) : undefined;
+  if (!cat) return false;
+  if (cat.kind === "income") return false;
+  if (cat.excludeFromBudget === true) return false;
+  if (cat.debtId || ctx.debtCategoryIds.has(id!)) return false;
+  if (isExcludedCategoryName(cat.name)) return false;
+  return cat.name !== SYSTEM_UNCATEGORIZED_NAME;
+}
+
+/** Plaid categories that say the money moved without buying anything. */
+const NOT_A_PURCHASE_PFC = /^(LOAN_PAYMENTS|TRANSFER_OUT|TRANSFER_IN|BANK_FEES|INCOME)/;
+
+/**
+ * Does the bank's own category say purchase? A Plaid category must be present
+ * (primary or detailed) and neither may be a loan payment, a transfer, a bank
+ * fee or income. No Plaid category: no.
+ */
+function bankSaysPurchase(tx: Pick<SpendTxn, "pfcPrimary" | "pfcDetailed">): boolean {
+  const p = (tx.pfcPrimary ?? "").trim().toUpperCase();
+  const d = (tx.pfcDetailed ?? "").trim().toUpperCase();
+  if (!p && !d) return false;
+  return !NOT_A_PURCHASE_PFC.test(p) && !NOT_A_PURCHASE_PFC.test(d);
+}
+
+/**
+ * Is the row filed on a spending line? With split parts (the splits add up to
+ * the row): EVERY part must sit on one and the parent's own category is
+ * ignored. Without: the row's own category.
+ */
+function filedOnSpendingLine(tx: Pick<SpendTxn, "categoryId" | "splitCategoryIds">, ctx: SpendContext): boolean {
+  const parts = tx.splitCategoryIds ?? [];
+  if (parts.length > 0) return parts.every((id) => hasSpendingLine(id, ctx));
+  return hasSpendingLine(tx.categoryId, ctx);
+}
+
+/** The noise patterns a description matches. */
+const noisePatternsIn = (description: string): string[] => {
+  const d = (description ?? "").toLowerCase();
+  return TRANSFER_PAYMENT_PATTERNS.filter((p) => d.includes(p));
+};
+
+/** Whole words that make a row a transfer or a loan, whatever else it says. */
+const NOT_A_PURCHASE_WORDS: ReadonlySet<string> = new Set(["transfer", "loan", "ln"]);
+
+/**
+ * ⭐ A row that matches a bank-noise pattern (rule 9b) is a purchase only when
+ * ALL hold: the ONLY pattern it matches is `web id:` (a purchase paid through a
+ * wallet or a payment network carries one; every other pattern stays noise
+ * whatever the row says), (a) it is filed on a spending line, (b) the bank's
+ * own category says purchase, (c) the description does not read as a payment,
+ * name a person-to-person rail or contain the whole word TRANSFER, LOAN or LN.
+ * Otherwise it is bank noise, as it always was. `categoryProvisional` is
+ * deliberately not read: the Budget counts a provisional filing on its line.
+ */
+function noisePatternRowIsPurchase(tx: SpendTxn, ctx: SpendContext): boolean {
+  const hits = noisePatternsIn(tx.description);
+  if (hits.length === 0 || hits.some((p) => p !== "web id:")) return false;
+  if (!filedOnSpendingLine(tx, ctx) || !bankSaysPurchase(tx)) return false;
+  if (readsAsPayment(tx.description) || namesPersonToPersonRail(tx.description)) return false;
+  return !normalizeDescription(tx.description).split(" ").some((w) => NOT_A_PURCHASE_WORDS.has(w));
+}
+
 export type OutflowKind =
   | "not_outflow"
   | "transfer"
@@ -537,7 +638,10 @@ const out = (
  *   6. income category                                 → income
  *   8. Plaid PFC LOAN_PAYMENTS_CREDIT_CARD_PAYMENT     → card payment
  *   9. `CARD_PAYMENT_PATTERNS`                         → card payment
- *   9b. bank-noise patterns (ACH PMT, WEB ID:, …)      → bank noise
+ *   9b. bank-noise patterns (ACH PMT, WEB ID:, …), unless the
+ *       only pattern is `web id:` AND the row is filed on a
+ *       spending line AND Plaid says purchase AND it does not
+ *       read as a payment, a P2P rail, a transfer or a loan → bank noise
  *   10. otherwise                                      → spend
  *
  * A category id that no longer resolves (the category was deleted) is treated
@@ -576,7 +680,9 @@ export function classifyOutflow(
     return out("card_payment", "9-card-payment-pattern");
   }
 
-  if (matchesTransferPattern(tx.description)) {
+  // 9b: a noise-pattern row is spend only under `noisePatternRowIsPurchase`
+  // (web id: alone, filed on a spending line, Plaid says purchase, not a payment).
+  if (matchesTransferPattern(tx.description) && !noisePatternRowIsPurchase(tx, ctx)) {
     return out("bank_noise", "9b-bank-noise");
   }
 
@@ -739,7 +845,10 @@ export function isRefundCandidate(
   }
   if (NOT_A_REFUND_PFC.test((tx.pfcDetailed ?? "").toUpperCase())) return false;
   if (matchesCardPaymentPattern(tx.description)) return false;
-  if (matchesTransferPattern(tx.description)) return false;
+  // The mirror of rule 9b's exception (`noisePatternRowIsPurchase`): a credit
+  // that carries only `web id:`, filed on a spending line, whose Plaid
+  // category says purchase, is money back from a purchase, not bank noise.
+  if (matchesTransferPattern(tx.description) && !noisePatternRowIsPurchase(tx, ctx)) return false;
   if (readsAsPayment(tx.description)) return false;
   return true;
 }

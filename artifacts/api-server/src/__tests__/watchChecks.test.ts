@@ -8,7 +8,7 @@ import { runWatchChecks, WATCH_CHECKS } from "../monitor/detectors";
 import { detectWeeklyLine, overStep } from "../monitor/detectors/weeklyLine";
 import { detectWeeklyTotal } from "../monitor/detectors/weeklyTotal";
 import { detectMonthlyLine } from "../monitor/detectors/monthlyLine";
-import { detectRepeatUnplanned, similarAmount } from "../monitor/detectors/repeatUnplanned";
+import { detectRepeatUnplanned, similarAmount, steadySpacing } from "../monitor/detectors/repeatUnplanned";
 import { detectNewSubscription } from "../monitor/detectors/newSubscription";
 import { detectBigCharge } from "../monitor/detectors/bigCharge";
 import { detectBillLate } from "../monitor/detectors/billLate";
@@ -170,42 +170,46 @@ describe("monthly_line", () => {
   });
   const run = (lines: MonthLineLike[], weekly: string[] = []) => asFindings(detectMonthlyLine(facts({ monthLines: lines, weeklyCategoryIds: weekly })));
 
-  it("pins over: at the plan is quiet, $1.00 over fires (the $1 floor)", () => {
+  it("pins over: at the plan is quiet, over the plan is ONE finding that carries the count and the dollars", () => {
     expect(run([ml("m1", "Fun", "100.00", "100.00")])).toEqual([]);
     const f = run([ml("m1", "Fun", "100.00", "101.00")]);
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ kind: "monthly_line", severity: "watch", dedupeKey: "monthly_line:m1:2026-12" });
+    expect(f[0]).toMatchObject({ kind: "monthly_line", severity: "watch", dedupeKey: "monthly_line:over:2026-12" });
+    expect(f[0]!.payload.summary).toBe("1 line over, $1");
+    expect(f[0]!.payload.facts).toMatchObject({ kind: "over_lines", month: "2026-12", count: 1, total: 1 });
   });
 
-  it("never says '$0 over' (the $1 floor) and never judges a line with no budget", () => {
-    expect(run([ml("m1", "Fun", "100.00", "100.99")])).toEqual([]);
-    expect(run([ml("m1", "Fun", "100.00", "101.00")])).toHaveLength(1);
-    expect(run([ml("m1", "Gifts", "0.00", "30.10")])).toEqual([]);
-  });
-
-  it("leaves out weekly-split lines, debt payments, the extra-to-debt line and income", () => {
-    const f = run(
-      [
-        ml("w1", "Line A", "10.00", "99.00"),
-        ml("d1", "Card minimum", "10.00", "99.00", { planSource: "debts" }),
-        ml("x1", "Avalanche payment", "10.00", "99.00"),
-        ml("i1", "Paycheck", "10.00", "99.00", { kind: "income", planSource: "income" }),
-        ml("m2", "Fun", "10.00", "99.00"),
-      ],
-      ["w1"],
-    );
-    expect(ids(f)).toEqual(["monthly_line:m2:2026-12"]);
-  });
-
-  it("⭐ parity: the finding's figures equal `summarizeEnvelopes` on the same lines", () => {
-    const lines = [ml("m1", "Fun", "120.00", "187.45"), ml("m2", "Gifts", "90.00", "130.10")];
-    const card = summarizeEnvelopes(envelopesFromLines(lines)).overRows;
+  it("⭐ many over lines are ONE finding, never one per line (BEFORE: 3 findings; AFTER: 1)", () => {
+    const lines = [ml("m1", "Fun", "100.00", "187.45"), ml("m2", "Gifts", "90.00", "130.10"), ml("m3", "Gas", "50.00", "52.00"), ml("m4", "Rent", "900.00", "900.00")];
     const f = run(lines);
-    expect(f).toHaveLength(card.length);
-    for (const c of card) {
-      const mine = f.find((x) => (x.payload.facts as Record<string, unknown>).categoryId === c.id)!;
-      expect(mine.payload.facts).toMatchObject({ spent: c.spent, plan: c.plan, over: c.over });
-    }
+    expect(f).toHaveLength(1);
+    expect(f[0]!.payload.summary).toBe("3 lines over, $130");
+    expect(f[0]!.payload.facts).toMatchObject({ count: 3, total: 129.55 });
+  });
+
+  it("counts what Budget counts: a line with no budget, a weekly-fed line and a debt line are over lines too; income and the extra-to-debt line are not", () => {
+    const lines = [
+      ml("w1", "Line A", "10.00", "99.00"),
+      ml("d1", "Card minimum", "10.00", "99.00", { planSource: "debts" }),
+      ml("x1", "Avalanche payment", "10.00", "99.00"),
+      ml("i1", "Paycheck", "10.00", "99.00", { kind: "income", planSource: "income" }),
+      ml("g1", "Gifts", "0.00", "30.10"),
+      ml("m2", "Fun", "10.00", "99.00"),
+    ];
+    const card = summarizeEnvelopes(envelopesFromLines(lines, new Set(["w1"])));
+    const f = run(lines, ["w1"]);
+    expect(f).toHaveLength(1);
+    expect(f[0]!.payload.facts).toMatchObject({ count: card.overCount, total: card.overTotal });
+    expect(card.overCount).toBe(4);
+  });
+
+  it("⭐ parity: the count and the dollars equal `summarizeEnvelopes` on the same lines, to the cent", () => {
+    const lines = [ml("m1", "Fun", "120.00", "187.45"), ml("m2", "Gifts", "90.00", "130.10")];
+    const card = summarizeEnvelopes(envelopesFromLines(lines));
+    const f = run(lines);
+    expect(f).toHaveLength(1);
+    expect(f[0]!.payload.facts).toMatchObject({ count: card.overCount, total: card.overTotal });
+    expect(card.overTotal).toBe(107.55);
   });
 
   it("skips when the budget month has no lines", () => {
@@ -217,20 +221,48 @@ describe("repeat_unplanned", () => {
   const ch = (id: string, date: string, spend: number, signature = "cedar bakery club", over: object = {}) => ({ id, date, spend, signature, categoryId: null, ...over });
   const run = (w: Partial<WatchFacts>) => asFindings(detectRepeatUnplanned(facts(w)));
 
-  it("pins the amount rule: within 10% or $2", () => {
-    expect(similarAmount(100, 110)).toBe(true);
-    expect(similarAmount(100, 110.01)).toBe(false);
-    expect(similarAmount(10, 12)).toBe(true);
-    expect(similarAmount(10, 12.01)).toBe(false);
-    expect(similarAmount(300, 330.01)).toBe(false);
+  it("pins the amount rule: the same amount, within $1", () => {
+    expect(similarAmount(100, 101)).toBe(true);
+    expect(similarAmount(100, 101.01)).toBe(false);
+    expect(similarAmount(47, 46)).toBe(true);
+    expect(similarAmount(47, 45.99)).toBe(false);
+    // the old 10% / $2 reach is gone: a $30 and a $31.50 charge are two different charges
+    expect(similarAmount(30, 31.5)).toBe(false);
+    expect(similarAmount(100, 110)).toBe(false);
   });
 
-  it("fires on one charge in each of the last two months at a similar amount", () => {
-    const f = run({ charges: [ch("t1", "2026-10-09", 30), ch("t2", "2026-11-09", 31.5)] });
+  it("pins the spacing rule: the gap is the earlier month's length, give or take 3 days", () => {
+    expect(steadySpacing("2026-10-09", "2026-11-09")).toBe(true);
+    expect(steadySpacing("2026-10-09", "2026-11-12")).toBe(true);
+    expect(steadySpacing("2026-10-09", "2026-11-13")).toBe(false);
+    expect(steadySpacing("2026-10-09", "2026-11-06")).toBe(true);
+    expect(steadySpacing("2026-10-09", "2026-11-05")).toBe(false);
+    // gap in days against the earlier month's length: neighbours across a month end are not a month apart
+    expect(steadySpacing("2026-10-31", "2026-11-01")).toBe(false); // one day apart: neighbours, not a month
+    expect(steadySpacing("2026-10-30", "2026-11-02")).toBe(false);
+    expect(steadySpacing("2026-10-15", "2026-11-14")).toBe(true);
+    expect(steadySpacing("2027-01-31", "2027-02-28")).toBe(true);
+    expect(steadySpacing("2026-10-04", "2026-11-20")).toBe(false);
+  });
+
+  it("fires on one charge in each of the last two months at the same amount on a steady spacing", () => {
+    const f = run({ charges: [ch("t1", "2026-10-09", 30), ch("t2", "2026-11-10", 30.75)] });
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ kind: "repeat_unplanned", severity: "info", dedupeKey: `repeat_unplanned:${shortHash("cedar bakery club")}` });
-    expect(f[0]!.payload.summary).toBe("A charge of about $32 came in October and November and is on no plan.");
-    expect(f[0]!.payload.facts).toMatchObject({ amounts: [30, 31.5], months: ["2026-10", "2026-11"] });
+    expect(f[0]!.payload.summary).toBe("A charge of about $31 came in October and November and is on no plan.");
+    expect(f[0]!.payload.facts).toMatchObject({ amounts: [30, 30.75], months: ["2026-10", "2026-11"] });
+  });
+
+  it("two restaurant visits are not a repeat charge: near misses on the amount and on the spacing", () => {
+    // $47.00 and $47.40: the same amount; Oct 4 then Nov 20: not steady -> quiet
+    expect(run({ charges: [ch("t1", "2026-10-04", 47), ch("t2", "2026-11-20", 47.4)] })).toEqual([]);
+    // steady spacing but $2.50 apart: a different amount
+    expect(run({ charges: [ch("t1", "2026-10-09", 47), ch("t2", "2026-11-09", 49.5)] })).toEqual([]);
+    // $1.01 apart and 4 days off: both just outside
+    expect(run({ charges: [ch("t1", "2026-10-09", 47), ch("t2", "2026-11-09", 48.01)] })).toEqual([]);
+    expect(run({ charges: [ch("t1", "2026-10-09", 47), ch("t2", "2026-11-13", 47)] })).toEqual([]);
+    // right on both edges: $1.00 apart, 3 days off
+    expect(run({ charges: [ch("t1", "2026-10-09", 47), ch("t2", "2026-11-12", 48)] })).toHaveLength(1);
   });
 
   it("is quiet for one month only, a different amount, a plan that covers it, or an answered one", () => {
@@ -242,7 +274,7 @@ describe("repeat_unplanned", () => {
   });
 
   it("is quiet when an active recurring item sits in the charge's category at about its size (15%)", () => {
-    const base = { charges: [ch("t1", "2026-10-09", 140, "elec co 8841", { categoryId: "c-util" }), ch("t2", "2026-11-09", 144, "elec co 8841", { categoryId: "c-util" })] };
+    const base = { charges: [ch("t1", "2026-10-09", 140, "elec co 8841", { categoryId: "c-util" }), ch("t2", "2026-11-09", 140.5, "elec co 8841", { categoryId: "c-util" })] };
     expect(run({ ...base, plannedItems: [{ categoryId: "c-util", amount: 142 }] })).toEqual([]);
     // 15% of $100 is $15: $115 is in, $115.01 is out.
     const edge = (spend: number) => run({ charges: [ch("t1", "2026-10-09", spend, "elec co 8841", { categoryId: "c-util" }), ch("t2", "2026-11-09", spend, "elec co 8841", { categoryId: "c-util" })], plannedItems: [{ categoryId: "c-util", amount: 100 }] });
@@ -264,6 +296,7 @@ describe("repeat_unplanned", () => {
 
   it("never carries the merchant string", () => {
     const f = run({ charges: [ch("t1", "2026-10-09", 30), ch("t2", "2026-11-09", 31)] });
+    expect(f).toHaveLength(1);
     expect(JSON.stringify(f)).not.toContain("cedar bakery");
   });
 });
@@ -415,8 +448,8 @@ describe("card_creep", () => {
     expect(run(900, 1000)).toEqual([]);
   });
 
-  it("skips under 7 days of snapshots", () => {
-    expect(detectCardCreep(facts({}))).toEqual({ skipped: "no card has a balance snapshot from 7 days ago yet" });
+  it("with no bank-fed card the check still RAN (an old finding closes on the next look)", () => {
+    expect(detectCardCreep(facts({}))).toEqual([]);
   });
 });
 

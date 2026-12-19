@@ -302,6 +302,7 @@ export async function loadRuleContext(householdId: string): Promise<RuleContext>
         name: budgetCategoriesTable.name,
         debtId: budgetCategoriesTable.debtId,
         kind: budgetCategoriesTable.kind,
+        excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
       })
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId)),
