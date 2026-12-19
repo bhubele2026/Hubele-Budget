@@ -39,7 +39,7 @@ const SCENARIOS: Record<string, WeeklyPlanInput> = {
 
 const SNAP = new URL("./__fixtures__/avalancheWeeklyBefore.json", import.meta.url);
 const strip = (plan: ReturnType<typeof planWeeklyAvalanche>) => {
-  const { totalInterest: _t, ...rest } = plan as typeof plan & { totalInterest?: number };
+  const { totalInterest: _t, debtSeries: _d, ...rest } = plan as typeof plan & { totalInterest?: number; debtSeries?: unknown };
   return { ...rest, weeks: rest.weeks.map(({ owedAfter: _o, ...w }: typeof rest.weeks[number] & { owedAfter?: number }) => w) };
 };
 

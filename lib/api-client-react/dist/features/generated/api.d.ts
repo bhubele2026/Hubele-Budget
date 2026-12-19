@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -113,6 +113,34 @@ export type GetAvalancheWeeklyQueryError = ErrorType<unknown>;
  */
 export declare function useGetAvalancheWeekly<TData = Awaited<ReturnType<typeof getAvalancheWeekly>>, TError = ErrorType<unknown>>(options?: {
     query?: UseQueryOptions<Awaited<ReturnType<typeof getAvalancheWeekly>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * A read of the SAME weekly plan `/avalanche/weekly` returns (`loadWeeklyAvalanchePlan`): per debt, what it
+owes after each payment day (the debts of one week add up to that week's `owedAfter`), the debt's payoff
+day, and the first payment day the plan aims the extra at it. Nothing is recomputed. With the monthly
+cadence: no weeks and no debts.
+
+ * @summary What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+ */
+export declare const getGetAvalancheWeeklyPictureUrl: () => string;
+export declare const getAvalancheWeeklyPicture: (options?: RequestInit) => Promise<AvalancheWeeklyPicture>;
+export declare const getGetAvalancheWeeklyPictureQueryKey: () => readonly ["/api/avalanche/weekly/picture"];
+export declare const getGetAvalancheWeeklyPictureQueryOptions: <TData = Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetAvalancheWeeklyPictureQueryResult = NonNullable<Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>>;
+export type GetAvalancheWeeklyPictureQueryError = ErrorType<unknown>;
+/**
+ * @summary What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+ */
+export declare function useGetAvalancheWeeklyPicture<TData = Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>, TError, TData>;
     request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

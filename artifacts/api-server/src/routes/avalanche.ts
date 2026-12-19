@@ -17,7 +17,7 @@ import { loadPaymentTwins } from "../lib/paymentTwins";
 import { AVALANCHE_PAYMENT_GROUP, AVALANCHE_PAYMENT_LEGACY_NAME, AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { PayAvalancheWeekBody, UpdateAvalancheSettingsBody } from "@workspace/api-zod";
 import { cadenceOf, loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
-import { weeklyShare } from "../lib/avalancheWeekly";
+import { payoffDayByDebt, weeklyShare } from "../lib/avalancheWeekly";
 import {
   WeekPayRefusal,
   lastAvalanchePayment,
@@ -630,6 +630,44 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
     lastPaid,
   };
 }
+
+/**
+ * ⭐ The Debt page's Picture, weekly cadence: a READ of the same plan `weeklyResponse` returns, with what each debt
+ * owes after each payment day. Nothing here is computed; `debtSeries` is the planner's own `left` per debt, and the
+ * payoff day and the first day the extra lands on a debt come from the plan's own `payoffs` and `targets`.
+ */
+async function weeklyPictureResponse(householdId: string, ownerUserId: string) {
+  const [row] = await db.select().from(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, ownerUserId));
+  const { cadence } = cadenceOf(row);
+  const plan = cadence === "weekly" ? await loadWeeklyAvalanchePlan(householdId, ownerUserId) : null;
+  if (!plan) {
+    return { cadence, today: householdTodayISO(), weeks: [], debts: [], debtFreeDate: null, ranOutOfTime: false };
+  }
+  const payoffOn = payoffDayByDebt(plan);
+  return {
+    cadence,
+    today: plan.todayISO,
+    weeks: plan.weeks.map((w) => w.date),
+    debts: plan.debtSeries.map((d) => {
+      const first = plan.weeks.findIndex((w) => w.targets.some((t) => t.debtId === d.debtId && t.amount > 0));
+      return {
+        debtId: d.debtId,
+        name: d.name,
+        apr: d.apr,
+        balance: d.balance,
+        owed: d.owed,
+        firstExtraWeek: first < 0 ? null : first,
+        payoffDate: payoffOn.get(d.debtId) ?? null,
+      };
+    }),
+    debtFreeDate: plan.debtFreeDate,
+    ranOutOfTime: plan.ranOutOfTime,
+  };
+}
+
+router.get("/avalanche/weekly/picture", requireAuth, async (req, res): Promise<void> => {
+  res.json(await weeklyPictureResponse(req.householdId!, req.householdOwnerId!));
+});
 
 router.get("/avalanche/weekly", requireAuth, async (req, res): Promise<void> => {
   res.json(await weeklyResponse(req.householdId!, req.householdOwnerId!));

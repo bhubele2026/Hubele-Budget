@@ -2630,6 +2630,49 @@ export const GetAvalancheWeeklyResponse = zod.object({
 });
 
 /**
+ * A read of the SAME weekly plan `/avalanche/weekly` returns (`loadWeeklyAvalanchePlan`): per debt, what it
+owes after each payment day (the debts of one week add up to that week's `owedAfter`), the debt's payoff
+day, and the first payment day the plan aims the extra at it. Nothing is recomputed. With the monthly
+cadence: no weeks and no debts.
+
+ * @summary What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+ */
+export const GetAvalancheWeeklyPictureResponse = zod.object({
+  cadence: zod.enum(["monthly", "weekly"]),
+  today: zod.string().describe("The household's today (YYYY-MM-DD)"),
+  weeks: zod
+    .array(zod.string())
+    .describe("Every payment day from today (empty with the monthly cadence)."),
+  debts: zod.array(
+    zod.object({
+      debtId: zod.string(),
+      name: zod.string(),
+      apr: zod.number().describe("Decimal APR (0.2999 = 29.99%)."),
+      balance: zod.number().describe("What the plan starts from (today"),
+      owed: zod
+        .array(zod.number())
+        .describe(
+          "What the debt owes after each entry of `weeks`, same order.",
+        ),
+      firstExtraWeek: zod
+        .number()
+        .nullable()
+        .describe(
+          "Index into `weeks` of the first payment day that puts extra on this debt; null when none does.",
+        ),
+      payoffDate: zod
+        .string()
+        .nullable()
+        .describe(
+          "The day the plan pays this debt off; null when it never does.",
+        ),
+    }),
+  ),
+  debtFreeDate: zod.string().nullable(),
+  ranOutOfTime: zod.boolean(),
+});
+
+/**
  * Any household member. Only with the weekly cadence, for a payment day in
 the current plan that is not answered yet and has something due. In one
 transaction: answers the week `matched` (as POST /forecast/resolutions

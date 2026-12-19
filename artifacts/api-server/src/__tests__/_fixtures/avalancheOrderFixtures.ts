@@ -240,7 +240,8 @@ export function computePure(f: OrderFixture, legacy = false) {
   const range = debtFreeRange(f.debts, f.extraPerMonth, 120, { startISO: START_ISO, ...L });
   const sorted = (sortDebts as any)(f.debts, ...(legacy ? ["avalanche"] : [])).map((x: SimDebt) => x.id);
   const needs = legacy ? (findExtraForPayoff as any)(f.debts, "avalanche", 60) : findExtraForPayoff(f.debts, 60);
-  const weekly = planWeeklyAvalanche({
+  // `debtSeries` is a later, additive reading of the same run (the Debt page's Picture); the digests pin the plan itself.
+  const { debtSeries: _series, ...weekly } = planWeeklyAvalanche({
     debts: weeklyDebtsFor(f),
     monthlyTarget: f.weekly.monthlyTarget,
     weekday: f.weekly.weekday,

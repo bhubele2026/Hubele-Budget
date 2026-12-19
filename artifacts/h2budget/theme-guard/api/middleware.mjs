@@ -14,6 +14,7 @@
 //   x-guard-me-delay: <ms>             GET /api/me waits that long
 import * as fx from "./fixture.mjs";
 import * as home from "./home.mjs";
+import { weeklyPicture } from "./weeklyPicture.mjs";
 import { GET_EXACT, GET_PATTERNS, QUIET_EMPTY, WRITES } from "./routes.mjs";
 
 /**
@@ -69,6 +70,7 @@ const GET = {
   "/api/spine": () => home.spine(),
   "/api/settings": () => home.settings,
   "/api/avalanche/weekly": () => home.avalancheWeekly(),
+  "/api/avalanche/weekly/picture": () => weeklyPicture,
   "/api/me": () => meBody(),
   "/api/me/ui-preferences": () => uiPrefs,
   "/api/budget/categories": () => fx.categories,

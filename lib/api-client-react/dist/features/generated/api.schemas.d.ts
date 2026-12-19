@@ -3268,6 +3268,42 @@ export interface AvalancheWeeklyPlan {
     /** The household's latest "We paid it" not undone; null when there is none. */
     lastPaid: AvalancheWeeklyLastPaid | null;
 }
+export interface AvalancheWeeklyPictureDebt {
+    debtId: string;
+    name: string;
+    /** Decimal APR (0.2999 = 29.99%). */
+    apr: number;
+    /** What the plan starts from (today */
+    balance: number;
+    /** What the debt owes after each entry of `weeks`, same order. */
+    owed: number[];
+    /**
+     * Index into `weeks` of the first payment day that puts extra on this debt; null when none does.
+     * @nullable
+     */
+    firstExtraWeek: number | null;
+    /**
+     * The day the plan pays this debt off; null when it never does.
+     * @nullable
+     */
+    payoffDate: string | null;
+}
+export type AvalancheWeeklyPictureCadence = (typeof AvalancheWeeklyPictureCadence)[keyof typeof AvalancheWeeklyPictureCadence];
+export declare const AvalancheWeeklyPictureCadence: {
+    readonly monthly: "monthly";
+    readonly weekly: "weekly";
+};
+export interface AvalancheWeeklyPicture {
+    cadence: AvalancheWeeklyPictureCadence;
+    /** The household's today (YYYY-MM-DD) */
+    today: string;
+    /** Every payment day from today (empty with the monthly cadence). */
+    weeks: string[];
+    debts: AvalancheWeeklyPictureDebt[];
+    /** @nullable */
+    debtFreeDate: string | null;
+    ranOutOfTime: boolean;
+}
 export interface AvalancheWeekPayInput {
     /** The payment day to close (YYYY-MM-DD) */
     date: string;

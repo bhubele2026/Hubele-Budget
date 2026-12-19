@@ -1889,3 +1889,29 @@ html[data-motion="lite"] .bar-rise { transition: none; }
     margin-block: -6px;
   }
 }
+
+/* ── THE DEBT PICTURE (Debt page: Mountain and Race) ─────────────────────────
+   One block, appended. The blue steps are the owner-approved ramp (design/redesign/built/graphs); dark has its own
+   steps and its own pair for the race (--dp-ra the minimum-only step, --dp-rb the extra-payment step). The two
+   --dp-ink values are the text that sits on a dark step and on a light step. Charts read these, never a hex. */
+:root {
+  --dp-s1: #19315b;
+  --dp-s2: #2b4a80;
+  --dp-s3: #4468a6;
+  --dp-s4: #6a8cc4;
+  --dp-s5: #98b3de;
+  --dp-s6: #c6d5ef;
+  --dp-ra: #98b3de;
+  --dp-rb: #2b4a80;
+  --dp-gap: hsl(var(--card));
+}
+html[data-theme="dark"] {
+  --dp-s1: #34548c;
+  --dp-s2: #4b6fab;
+  --dp-s3: #6185c0;
+  --dp-s4: #819fd4;
+  --dp-s5: #a9bfe5;
+  --dp-s6: #d3def3;
+  --dp-ra: #3d609c;
+  --dp-rb: #a9bfe5;
+}

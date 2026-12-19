@@ -274,6 +274,36 @@ describe("AVAL-W — weekly cadence on the forecast", () => {
     expect(loanMins).toEqual(["2026-12-03", "2027-01-03", "2027-02-03", "2027-03-03"]);
   });
 
+  it("GET /avalanche/weekly/picture is a reading of that same plan: per-debt balances tie to owedAfter, payoffs and debt-free day match", async () => {
+    await seed("weekly");
+    const { body: plan } = await call("GET", "/avalanche/weekly");
+    const { status, body: pic } = await call("GET", "/avalanche/weekly/picture");
+    expect(status).toBe(200);
+    expect(pic).toMatchObject({ cadence: "weekly", today: "2026-11-10", debtFreeDate: plan.debtFreeDate, ranOutOfTime: false });
+    expect(pic.weeks).toEqual(plan.weeks.map((w: { date: string }) => w.date));
+    expect(pic.debts).toHaveLength(7);
+    // Month 0: today's total debt; every week: the debts add up to the plan's owedAfter.
+    expect(pic.debts.reduce((t: number, d: { balance: number }) => t + d.balance, 0)).toBe(
+      DEBTS.reduce((t, d) => t + Number(d.balance), 0),
+    );
+    plan.weeks.forEach((w: { owedAfter: number }, i: number) => {
+      const sum = pic.debts.reduce((t: number, d: { owed: number[] }) => t + d.owed[i], 0);
+      expect(Math.abs(sum - w.owedAfter)).toBeLessThan(0.02);
+    });
+    for (const p of plan.payoffs as Array<{ debtId: string; date: string }>) {
+      expect(pic.debts.find((d: { debtId: string }) => d.debtId === p.debtId).payoffDate).toBe(p.date);
+    }
+    // The first debt the plan aims at gets the extra from the first week.
+    expect(pic.debts.find((d: { debtId: string }) => d.debtId === debtId.a).firstExtraWeek).toBe(0);
+  });
+
+  it("GET /avalanche/weekly/picture on the monthly cadence has no weeks and no debts", async () => {
+    await seed("monthly");
+    const { status, body: pic } = await call("GET", "/avalanche/weekly/picture");
+    expect(status).toBe(200);
+    expect(pic).toMatchObject({ cadence: "monthly", weeks: [], debts: [], debtFreeDate: null });
+  });
+
   it("GET /avalanche/weekly is the plan on the curve: every occurrence is a week's due, with its targets and payoffs", async () => {
     await seed("weekly");
     const { status, body: plan } = await call("GET", "/avalanche/weekly");
