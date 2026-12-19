@@ -1,0 +1,4175 @@
+{
+  "plat week": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "425.00",
+            "count": 7
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "425.00",
+      "count": 7
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-05",
+        "amount": "60.00",
+        "count": 1
+      },
+      {
+        "date": "2026-10-06",
+        "amount": "160.00",
+        "count": 2
+      },
+      {
+        "date": "2026-10-07",
+        "amount": "205.00",
+        "count": 4
+      },
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "15.00",
+      "count": 1
+    },
+    "payments": {
+      "amount": "200.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "10.00",
+      "count": 1
+    },
+    "otherCharges": {
+      "amount": "5.00",
+      "count": 1
+    },
+    "notMine": {
+      "amount": "300.00",
+      "count": 1
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-04": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-04",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-05": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "60.00",
+            "count": 1
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-05",
+      "to": "2026-10-05",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "60.00",
+      "count": 1
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-05",
+        "amount": "60.00",
+        "count": 1
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-06": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "160.00",
+            "count": 2
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-06",
+      "to": "2026-10-06",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "160.00",
+      "count": 2
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-06",
+        "amount": "160.00",
+        "count": 2
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "5.00",
+      "count": 1
+    },
+    "notMine": {
+      "amount": "300.00",
+      "count": 1
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-07": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "205.00",
+            "count": 4
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-07",
+      "to": "2026-10-07",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "205.00",
+      "count": 4
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-07",
+        "amount": "205.00",
+        "count": 4
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-08": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-08",
+      "to": "2026-10-08",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "15.00",
+      "count": 1
+    },
+    "payments": {
+      "amount": "200.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "10.00",
+      "count": 1
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-09": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-09",
+      "to": "2026-10-09",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "plat 2026-10-10": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-plat-1001",
+      "name": "Everyday Plat",
+      "mask": "1001",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-10",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "842.10",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "gold week": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "250.00",
+            "count": 1
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "250.00",
+      "count": 1
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-05",
+        "amount": "250.00",
+        "count": 1
+      },
+      {
+        "date": "2026-10-06",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-07",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "100.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-04": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-04",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-05": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "250.00",
+            "count": 1
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-05",
+      "to": "2026-10-05",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "250.00",
+      "count": 1
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-05",
+        "amount": "250.00",
+        "count": 1
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-06": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-06",
+      "to": "2026-10-06",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-06",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-07": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-07",
+      "to": "2026-10-07",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-07",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "100.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-08": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-08",
+      "to": "2026-10-08",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-09": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-09",
+      "to": "2026-10-09",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "gold 2026-10-10": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-gold-2002",
+      "name": "Platinum",
+      "mask": "2002",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-10",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "1234.56",
+      "statement": "1100.00",
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": {
+        "debtId": "<id>",
+        "name": "Amex Gold",
+        "balance": "1234.56",
+        "source": "plaid",
+        "asOf": null
+      }
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "debt",
+      "payoff": null,
+      "payoffDate": null,
+      "basis": null,
+      "debtId": "<id>",
+      "name": "Amex Gold",
+      "minimum": "35.00",
+      "avalancheRank": 1,
+      "status": "active"
+    },
+    "limitations": []
+  },
+  "blue week": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-05",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-06",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-07",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-04": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-04",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-05": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-05",
+      "to": "2026-10-05",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-05",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-06": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-06",
+      "to": "2026-10-06",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-06",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-07": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-07",
+      "to": "2026-10-07",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-07",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-08": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-08",
+      "to": "2026-10-08",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-09": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-09",
+      "to": "2026-10-09",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "blue 2026-10-10": {
+    "scope": {
+      "kind": "card",
+      "accountId": "s5-amex-blue-3003",
+      "name": "Blue Cash",
+      "mask": "3003",
+      "institution": "American Express",
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-10",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": null,
+      "statement": null,
+      "asOf": null,
+      "source": "missing",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "monthly_hook",
+      "payoff": "150.00",
+      "payoffDate": "2026-10-28",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all week": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "250.00",
+            "count": 1
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "425.00",
+            "count": 7
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "675.00",
+      "count": 8
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-05",
+        "amount": "310.00",
+        "count": 2
+      },
+      {
+        "date": "2026-10-06",
+        "amount": "160.00",
+        "count": 2
+      },
+      {
+        "date": "2026-10-07",
+        "amount": "205.00",
+        "count": 4
+      },
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "15.00",
+      "count": 1
+    },
+    "payments": {
+      "amount": "300.00",
+      "count": 2
+    },
+    "otherCredits": {
+      "amount": "10.00",
+      "count": 1
+    },
+    "otherCharges": {
+      "amount": "5.00",
+      "count": 1
+    },
+    "notMine": {
+      "amount": "300.00",
+      "count": 1
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-04": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-04",
+      "to": "2026-10-04",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-05": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "250.00",
+            "count": 1
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "60.00",
+            "count": 1
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-05",
+      "to": "2026-10-05",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "310.00",
+      "count": 2
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-05",
+        "amount": "310.00",
+        "count": 2
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-06": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "160.00",
+            "count": 2
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-06",
+      "to": "2026-10-06",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "160.00",
+      "count": 2
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-06",
+        "amount": "160.00",
+        "count": 2
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "5.00",
+      "count": 1
+    },
+    "notMine": {
+      "amount": "300.00",
+      "count": 1
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-07": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "205.00",
+            "count": 4
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-07",
+      "to": "2026-10-07",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "205.00",
+      "count": 4
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-07",
+        "amount": "205.00",
+        "count": 4
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "100.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-08": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-08",
+      "to": "2026-10-08",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "15.00",
+      "count": 1
+    },
+    "payments": {
+      "amount": "200.00",
+      "count": 1
+    },
+    "otherCredits": {
+      "amount": "10.00",
+      "count": 1
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-09": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-09",
+      "to": "2026-10-09",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all 2026-10-10": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "0.00",
+            "count": 0
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-10-10",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "payments": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCredits": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "otherCharges": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "notMine": {
+      "amount": "0.00",
+      "count": 0
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  },
+  "all long": {
+    "scope": {
+      "kind": "all",
+      "accountId": null,
+      "name": null,
+      "mask": null,
+      "institution": null,
+      "cards": [
+        {
+          "accountId": "s5-amex-blue-3003",
+          "name": "Blue Cash",
+          "mask": "3003",
+          "institution": "American Express",
+          "brand": "blue",
+          "cadence": "monthly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": null,
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_monthly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "45.00",
+            "count": 1
+          }
+        },
+        {
+          "accountId": "s5-amex-gold-2002",
+          "name": "Platinum",
+          "mask": "2002",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": true,
+          "debtId": "<id>",
+          "owed": "1234.56",
+          "payoffMode": {
+            "mode": "debt_plan",
+            "source": "default",
+            "reason": "debt_active"
+          },
+          "paidAs": {
+            "effectiveMode": "debt_plan",
+            "source": "default_debt_active"
+          },
+          "payDown": {
+            "available": true,
+            "reason": null
+          },
+          "defaultMode": {
+            "mode": "debt_plan",
+            "reason": "debt_active"
+          },
+          "purchases": {
+            "amount": "250.00",
+            "count": 1
+          }
+        },
+        {
+          "accountId": "s5-amex-plat-1001",
+          "name": "Everyday Plat",
+          "mask": "1001",
+          "institution": "American Express",
+          "brand": "silver",
+          "cadence": "weekly",
+          "debtLinked": false,
+          "debtId": null,
+          "owed": "842.10",
+          "payoffMode": {
+            "mode": "in_full",
+            "source": "default",
+            "reason": "no_debt"
+          },
+          "paidAs": {
+            "effectiveMode": "in_full_weekly",
+            "source": "default_no_debt"
+          },
+          "payDown": {
+            "available": false,
+            "reason": "no_debt"
+          },
+          "defaultMode": {
+            "mode": "in_full",
+            "reason": "no_debt"
+          },
+          "purchases": {
+            "amount": "425.00",
+            "count": 7
+          }
+        }
+      ]
+    },
+    "period": {
+      "from": "2026-09-01",
+      "to": "2026-10-10",
+      "timezone": "America/Chicago"
+    },
+    "owed": {
+      "current": "2076.66",
+      "statement": null,
+      "asOf": "2026-10-08T07:00:00.000Z",
+      "source": "plaid",
+      "tracked": null
+    },
+    "purchases": {
+      "amount": "720.00",
+      "count": 9
+    },
+    "purchasesByDay": [
+      {
+        "date": "2026-09-01",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-02",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-03",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-05",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-06",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-07",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-10",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-11",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-12",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-13",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-14",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-15",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-16",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-17",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-18",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-19",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-20",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-21",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-22",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-23",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-24",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-25",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-26",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-27",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-28",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-29",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-09-30",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-01",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-02",
+        "amount": "45.00",
+        "count": 1
+      },
+      {
+        "date": "2026-10-03",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-04",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-05",
+        "amount": "310.00",
+        "count": 2
+      },
+      {
+        "date": "2026-10-06",
+        "amount": "160.00",
+        "count": 2
+      },
+      {
+        "date": "2026-10-07",
+        "amount": "205.00",
+        "count": 4
+      },
+      {
+        "date": "2026-10-08",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-09",
+        "amount": "0.00",
+        "count": 0
+      },
+      {
+        "date": "2026-10-10",
+        "amount": "0.00",
+        "count": 0
+      }
+    ],
+    "refunds": {
+      "amount": "15.00",
+      "count": 1
+    },
+    "payments": {
+      "amount": "300.00",
+      "count": 2
+    },
+    "otherCredits": {
+      "amount": "10.00",
+      "count": 1
+    },
+    "otherCharges": {
+      "amount": "5.00",
+      "count": 1
+    },
+    "notMine": {
+      "amount": "300.00",
+      "count": 1
+    },
+    "planLink": {
+      "kind": "weekly_hook",
+      "payoff": "200.00",
+      "payoffDate": "2026-10-10",
+      "basis": "stored_amount",
+      "debtId": null,
+      "name": null,
+      "minimum": null,
+      "avalancheRank": null,
+      "status": null
+    },
+    "limitations": []
+  }
+}

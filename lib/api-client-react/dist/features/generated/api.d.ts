@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -325,6 +325,30 @@ export type GetAmexSummaryQueryError = ErrorType<void>;
  */
 export declare function useGetAmexSummary<TData = Awaited<ReturnType<typeof getAmexSummary>>, TError = ErrorType<void>>(params: GetAmexSummaryParams, options?: {
     query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexSummary>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 1) The rows a figure on GET /amex/summary is made of, largest first. They come out of the SAME classification pass the summary tallies (`classifyCardRows`), so `total` and `count` equal the summary's `purchases` / `payments` / `refunds` for the same card and period (or the day's entry in `purchasesByDay`, or the summary of that one day) to the cent. `total` and `count` are for ALL matching rows; `rows` holds at most `limit` of them and `capped` says some were left out. Read-only.
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+export declare const getGetAmexSummaryRowsUrl: (params: GetAmexSummaryRowsParams) => string;
+export declare const getAmexSummaryRows: (params: GetAmexSummaryRowsParams, options?: RequestInit) => Promise<AmexSummaryRows>;
+export declare const getGetAmexSummaryRowsQueryKey: (params?: GetAmexSummaryRowsParams) => readonly ["/api/amex/summary/rows", ...GetAmexSummaryRowsParams[]];
+export declare const getGetAmexSummaryRowsQueryOptions: <TData = Awaited<ReturnType<typeof getAmexSummaryRows>>, TError = ErrorType<void>>(params: GetAmexSummaryRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexSummaryRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getAmexSummaryRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetAmexSummaryRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getAmexSummaryRows>>>;
+export type GetAmexSummaryRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+export declare function useGetAmexSummaryRows<TData = Awaited<ReturnType<typeof getAmexSummaryRows>>, TError = ErrorType<void>>(params: GetAmexSummaryRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexSummaryRows>>, TError, TData>;
     request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

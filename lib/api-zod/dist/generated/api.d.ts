@@ -12604,6 +12604,143 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
     };
     limitations: string[];
 }>;
+/**
+ * (Click-in 1) The rows a figure on GET /amex/summary is made of, largest first. They come out of the SAME classification pass the summary tallies (`classifyCardRows`), so `total` and `count` equal the summary's `purchases` / `payments` / `refunds` for the same card and period (or the day's entry in `purchasesByDay`, or the summary of that one day) to the cent. `total` and `count` are for ALL matching rows; `rows` holds at most `limit` of them and `capped` says some were left out. Read-only.
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+export declare const getAmexSummaryRowsQueryAccountIdMax = 128;
+export declare const getAmexSummaryRowsQueryFromMax = 10;
+export declare const getAmexSummaryRowsQueryToMax = 10;
+export declare const getAmexSummaryRowsQueryDayMax = 10;
+export declare const getAmexSummaryRowsQueryLimitDefault = 100;
+export declare const getAmexSummaryRowsQueryLimitMax = 100;
+export declare const GetAmexSummaryRowsQueryParams: zod.ZodObject<{
+    accountId: zod.ZodString;
+    from: zod.ZodString;
+    to: zod.ZodString;
+    bucket: zod.ZodEnum<["purchases", "payments", "refunds"]>;
+    day: zod.ZodOptional<zod.ZodString>;
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    from: string;
+    to: string;
+    limit: number;
+    accountId: string;
+    bucket: "refunds" | "purchases" | "payments";
+    day?: string | undefined;
+}, {
+    from: string;
+    to: string;
+    accountId: string;
+    bucket: "refunds" | "purchases" | "payments";
+    limit?: number | undefined;
+    day?: string | undefined;
+}>;
+export declare const GetAmexSummaryRowsResponse: zod.ZodObject<{
+    bucket: zod.ZodEnum<["purchases", "payments", "refunds"]>;
+    period: zod.ZodObject<{
+        from: zod.ZodString;
+        to: zod.ZodString;
+        day: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        from: string;
+        to: string;
+        day: string | null;
+    }, {
+        from: string;
+        to: string;
+        day: string | null;
+    }>;
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountId: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountId: string;
+        accountName: string;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountId: string;
+        accountName: string;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountId: string;
+        accountName: string;
+    }[];
+    period: {
+        from: string;
+        to: string;
+        day: string | null;
+    };
+    bucket: "refunds" | "purchases" | "payments";
+    capped: boolean;
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountId: string;
+        accountName: string;
+    }[];
+    period: {
+        from: string;
+        to: string;
+        day: string | null;
+    };
+    bucket: "refunds" | "purchases" | "payments";
+    capped: boolean;
+}>;
 export declare const ListWeeklySettlementsQueryParams: zod.ZodObject<{
     weekStart: zod.ZodOptional<zod.ZodString>;
 }, "strip", zod.ZodTypeAny, {
@@ -15656,22 +15793,22 @@ export declare const AskWatchResponse: zod.ZodObject<{
     capped: zod.ZodBoolean;
 }, "strip", zod.ZodTypeAny, {
     mode: "ai" | "fixed";
+    capped: boolean;
     answer: string;
     figuresUsed: {
         cents: number;
         display: string;
     }[];
     toolsUsed: string[];
-    capped: boolean;
 }, {
     mode: "ai" | "fixed";
+    capped: boolean;
     answer: string;
     figuresUsed: {
         cents: number;
         display: string;
     }[];
     toolsUsed: string[];
-    capped: boolean;
 }>;
 /**
  * Only this person's, in this household, newest first. Read-only.
@@ -15690,38 +15827,38 @@ export declare const GetWatchAskHistoryResponse: zod.ZodObject<{
         mode: "ai" | "fixed";
         id: string;
         createdAt: string;
+        capped: boolean;
         channel: "sms" | "app";
         question: string;
         answer: string;
-        capped: boolean;
     }, {
         mode: "ai" | "fixed";
         id: string;
         createdAt: string;
+        capped: boolean;
         channel: "sms" | "app";
         question: string;
         answer: string;
-        capped: boolean;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     items: {
         mode: "ai" | "fixed";
         id: string;
         createdAt: string;
+        capped: boolean;
         channel: "sms" | "app";
         question: string;
         answer: string;
-        capped: boolean;
     }[];
 }, {
     items: {
         mode: "ai" | "fixed";
         id: string;
         createdAt: string;
+        capped: boolean;
         channel: "sms" | "app";
         question: string;
         answer: string;
-        capped: boolean;
     }[];
 }>;
 /**
@@ -17127,8 +17264,8 @@ export declare const GetBankingReviewQueryParams: zod.ZodObject<{
     kind?: "income" | "other" | "spending" | "card_payment" | "debt_payment" | "transfer" | "refund" | undefined;
     limit?: number | undefined;
     cursor?: string | undefined;
-    rowsPerBucket?: number | undefined;
     bucket?: "amountDifference" | "timingDifference" | "confirmedUnplanned" | "uncertain" | "unmatched" | undefined;
+    rowsPerBucket?: number | undefined;
 }>;
 export declare const getBankingReviewResponseCashFlowPendingCountMin = 0;
 export declare const GetBankingReviewResponse: zod.ZodObject<{

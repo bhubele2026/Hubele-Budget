@@ -27,6 +27,7 @@ import type {
   AmexAnchorInput,
   AmexCardPayoffMode,
   AmexSummary,
+  AmexSummaryRows,
   AmexWeeklyPayoff,
   AppliedCorrection,
   AppliedCorrections,
@@ -115,6 +116,7 @@ import type {
   ForecastSettings,
   ForecastSettingsInput,
   GetAmexSummaryParams,
+  GetAmexSummaryRowsParams,
   GetAmexWeeklyPayoffParams,
   GetBankingAutoDoneParams,
   GetBankingNeedsYouParams,
@@ -7665,6 +7667,104 @@ export function useGetAmexSummary<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAmexSummaryQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 1) The rows a figure on GET /amex/summary is made of, largest first. They come out of the SAME classification pass the summary tallies (`classifyCardRows`), so `total` and `count` equal the summary's `purchases` / `payments` / `refunds` for the same card and period (or the day's entry in `purchasesByDay`, or the summary of that one day) to the cent. `total` and `count` are for ALL matching rows; `rows` holds at most `limit` of them and `capped` says some were left out. Read-only.
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+export const getGetAmexSummaryRowsUrl = (params: GetAmexSummaryRowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/amex/summary/rows?${stringifiedParams}`
+    : `/api/amex/summary/rows`;
+};
+
+export const getAmexSummaryRows = async (
+  params: GetAmexSummaryRowsParams,
+  options?: RequestInit,
+): Promise<AmexSummaryRows> => {
+  return customFetch<AmexSummaryRows>(getGetAmexSummaryRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAmexSummaryRowsQueryKey = (
+  params?: GetAmexSummaryRowsParams,
+) => {
+  return [`/api/amex/summary/rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAmexSummaryRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAmexSummaryRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetAmexSummaryRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAmexSummaryRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAmexSummaryRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAmexSummaryRows>>
+  > = ({ signal }) => getAmexSummaryRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAmexSummaryRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAmexSummaryRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAmexSummaryRows>>
+>;
+export type GetAmexSummaryRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+
+export function useGetAmexSummaryRows<
+  TData = Awaited<ReturnType<typeof getAmexSummaryRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetAmexSummaryRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAmexSummaryRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAmexSummaryRowsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

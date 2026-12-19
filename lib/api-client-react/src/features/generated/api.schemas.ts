@@ -6576,6 +6576,68 @@ export interface AmexSummary {
   limitations: string[];
 }
 
+export type AmexSummaryRowsBucket =
+  (typeof AmexSummaryRowsBucket)[keyof typeof AmexSummaryRowsBucket];
+
+export const AmexSummaryRowsBucket = {
+  purchases: "purchases",
+  payments: "payments",
+  refunds: "refunds",
+} as const;
+
+export type AmexSummaryRowsPeriod = {
+  from: string;
+  to: string;
+  /**
+   * The one day asked for, or null for the whole period.
+   * @nullable
+   */
+  day: string | null;
+};
+
+export interface AmexSummaryRow {
+  /** The transaction's id (opens it in the editor). */
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** The merchant as H2 shows it (a person's rename wins). */
+  name: string;
+  /** What the bank sent. */
+  description: string;
+  /** The card's Plaid account_id. */
+  accountId: string;
+  accountName: string;
+  /**
+   * The card's last digits.
+   * @nullable
+   */
+  mask: string | null;
+  /** @nullable */
+  categoryId: string | null;
+  /**
+   * The category, "Split" when filed in parts, null when not filed.
+   * @nullable
+   */
+  categoryName: string | null;
+  pending: boolean;
+  /** Dollars, two decimals, as the bucket counts it. */
+  amount: string;
+}
+
+export interface AmexSummaryRows {
+  bucket: AmexSummaryRowsBucket;
+  period: AmexSummaryRowsPeriod;
+  /** Dollars, two decimals: the sum of ALL matching rows, not only the returned ones. */
+  total: string;
+  /** How many rows match (all of them). */
+  count: number;
+  /** True when more rows match than `limit`; `rows` then holds the largest. */
+  capped: boolean;
+  limit: number;
+  /** The largest first (ties: newest first). */
+  rows: AmexSummaryRow[];
+}
+
 export interface WeeklySettlement {
   id: string;
   weekStart: string;
@@ -9607,6 +9669,49 @@ export type GetAmexSummaryParams = {
    */
   to: string;
 };
+
+export type GetAmexSummaryRowsParams = {
+  /**
+   * As on GET /amex/summary — an Amex card's Plaid account_id, or "all".
+   * @minLength 1
+   * @maxLength 128
+   */
+  accountId: string;
+  /**
+   * First day, YYYY-MM-DD, inclusive (as the summary).
+   * @maxLength 10
+   */
+  from: string;
+  /**
+   * Last day, YYYY-MM-DD, inclusive (as the summary).
+   * @maxLength 10
+   */
+  to: string;
+  /**
+   * Which figure — purchases, payments or refunds.
+   */
+  bucket: GetAmexSummaryRowsBucket;
+  /**
+   * One day inside [from, to], YYYY-MM-DD; only that day's rows.
+   * @maxLength 10
+   */
+  day?: string;
+  /**
+   * Most rows to return (default 100, at most 100).
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type GetAmexSummaryRowsBucket =
+  (typeof GetAmexSummaryRowsBucket)[keyof typeof GetAmexSummaryRowsBucket];
+
+export const GetAmexSummaryRowsBucket = {
+  purchases: "purchases",
+  payments: "payments",
+  refunds: "refunds",
+} as const;
 
 export type PreviewWorkbookImportBody = {
   file: Blob;
