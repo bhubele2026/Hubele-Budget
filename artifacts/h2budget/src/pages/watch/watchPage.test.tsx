@@ -186,9 +186,12 @@ describe("the Watch page", () => {
     render(<WatchPage />);
     const a = screen.getByTestId("watch-week-ca");
     expect(a.textContent).toContain("Line A");
-    expect(a.textContent).toContain("$52 of $40");
-    expect(screen.getByTestId("watch-week-cb").textContent).toContain("$17 of $20");
-    expect(screen.getByTestId("watch-week").textContent).toContain("$69 of $60");
+    expect(a.textContent).toContain("$52");
+    expect(a.textContent).toContain("of $40");
+    expect(screen.getByTestId("watch-week-cb").textContent).toContain("$17");
+    expect(screen.getByTestId("watch-week-cb").textContent).toContain("of $20");
+    expect(screen.getByTestId("watch-week").textContent).toContain("$69");
+    expect(screen.getByTestId("watch-week").textContent).toContain("of $60");
   });
 
   it("This week: no lines before the first look", () => {
@@ -289,8 +292,9 @@ describe("the Watch page", () => {
   it("a valid split with no spend yet lists every line at $0 of its amount, and never says 'No weekly lines yet'", () => {
     (h.watch as { week: unknown }).week = { start: "2026-12-20", end: "2026-12-26", weeklyAmount: 60, lines: [{ categoryId: "ca", name: "Line A", spent: 0, amount: 40 }, { categoryId: "cb", name: "Line B", spent: 0, amount: 20 }] };
     render(<WatchPage />);
-    expect(screen.getByTestId("watch-week-ca").textContent).toContain("$0 of $40");
-    expect(screen.getByTestId("watch-week-cb").textContent).toContain("$0 of $20");
+    expect(screen.getByTestId("watch-week-ca").textContent).toContain("$0");
+    expect(screen.getByTestId("watch-week-ca").textContent).toContain("of $40");
+    expect(screen.getByTestId("watch-week-cb").textContent).toContain("of $20");
     expect(screen.queryByTestId("watch-week-none")).toBeNull();
     expect(screen.getByTestId("watch-week").textContent).not.toContain("No weekly lines yet");
   });

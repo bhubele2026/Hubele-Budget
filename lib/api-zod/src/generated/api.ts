@@ -12666,6 +12666,102 @@ export const GetWatchRecordResponse = zod.object({
 });
 
 /**
+ * (Click-in 2b) The parts of a stored weekly figure: the spending facts' own category shares for the week's window (the same pass that made the figure, so the same rule), added up for the given categories. `total` is the stored figure that was clicked (`figure`); `liveTotal` is what the rows add up to now. When they differ, one "Changed since the look" row carries the difference so the rows still add up to `total`, and `note` says so in one short line. Read-only.
+ * @summary The rows behind a week figure the Watch stores (a weekly line, the week's total, a Last week line)
+ */
+export const getWatchWeekRowsQueryStartMax = 10;
+
+export const getWatchWeekRowsQueryEndMax = 10;
+
+export const getWatchWeekRowsQueryCategoryIdsMax = 2400;
+
+export const getWatchWeekRowsQueryReviewLineMax = 3;
+
+export const getWatchWeekRowsQueryFigureMax = 24;
+
+export const getWatchWeekRowsQueryAsOfMax = 40;
+
+export const GetWatchWeekRowsQueryParams = zod.object({
+  start: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryStartMax)
+    .describe("The week's first day, YYYY-MM-DD."),
+  end: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryEndMax)
+    .describe("The week's last day, YYYY-MM-DD (at most 8 days from start)."),
+  categoryIds: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryCategoryIdsMax)
+    .optional()
+    .describe(
+      "Comma-separated category ids (one weekly line, or every line for the week's total). Give this or `reviewLine`.",
+    ),
+  reviewLine: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryReviewLineMax)
+    .optional()
+    .describe(
+      'A line of the stored Last week review, by its place (\"0\", \"1\" ...), or \"all\" for its total; `start` must be that review\'s week. Used where the review\'s response names no category.',
+    ),
+  figure: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryFigureMax)
+    .describe("The stored figure that was clicked, in dollars."),
+  asOf: zod.coerce
+    .string()
+    .max(getWatchWeekRowsQueryAsOfMax)
+    .optional()
+    .describe(
+      "When the look that stored the figure ran (ISO time); rows created after it are counted in `note` as having come in since.",
+    ),
+});
+
+export const GetWatchWeekRowsResponse = zod.object({
+  period: zod.object({
+    from: zod.string(),
+    to: zod.string(),
+  }),
+  total: zod
+    .string()
+    .describe("Dollars, two decimals: the stored figure that was clicked."),
+  liveTotal: zod
+    .string()
+    .describe(
+      "Dollars, two decimals: what the rows add up to now (all of them, not only the returned ones).",
+    ),
+  count: zod.number(),
+  capped: zod
+    .boolean()
+    .describe(
+      "True when more rows match than `limit`; `rows` then holds the largest.",
+    ),
+  limit: zod.number(),
+  note: zod
+    .string()
+    .nullable()
+    .describe("One short line when the rows changed since the look."),
+  rows: zod.array(
+    zod.object({
+      id: zod
+        .string()
+        .describe(
+          "The transaction's id (opens it in the editor); `adj:` ids are not transactions.",
+        ),
+      date: zod.string().describe("YYYY-MM-DD"),
+      name: zod.string(),
+      accountName: zod.string(),
+      mask: zod.string().nullable(),
+      categoryName: zod.string().nullable(),
+      pending: zod.boolean(),
+      amount: zod
+        .string()
+        .describe("Dollars, two decimals; a refund is negative."),
+    }),
+  ),
+});
+
+/**
  * @summary Look at the budget now (owner only)
  */
 export const RunWatchResponse = zod.object({

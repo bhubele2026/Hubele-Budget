@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { TxDrawer, type DrawerRow } from "@/pages/banking/TxDrawer";
+import { PiecesTable } from "./PiecesTable";
 import { ChoiceChips, Chip, cents, td, tdNum, th, whole } from "@/ui";
 import { shortDate } from "@/lib/dates";
 import { nameWithMask } from "@/lib/accountIdentity";
@@ -53,7 +54,8 @@ export default function DetailsPopup({
     return list;
   }, [data, sort]);
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
-  const shownRows = data ? Math.min(Math.max(data.rows.length, 1), MAX_ROWS) : reserved;
+  const listLength = data ? (data.pieces ? data.pieces.length : data.rows.length) : 0;
+  const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
   const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
   const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
   // The row editor is a sheet on top: while it is up the pop-up keeps its place behind it.
@@ -87,15 +89,17 @@ export default function DetailsPopup({
                 </div>
               </DialogDescription>
             </div>
-            <ChoiceChips<Sort> ariaLabel="Order" options={SORTS} value={sort} onChange={setSort} />
+            {source.pieces ? null : <ChoiceChips<Sort> ariaLabel="Order" options={SORTS} value={sort} onChange={setSort} />}
           </div>
 
           <div className="relative overflow-y-auto border-t border-brand-line" style={{ height: bodyHeight, maxHeight: "min(60vh, 28rem)" }} data-testid="details-body">
             {data ? (
-              data.rows.length === 0 ? (
+              listLength === 0 ? (
                 <p className="px-6 py-8 text-center text-body text-neutral-600" data-testid="details-empty">
                   {source.empty}
                 </p>
+              ) : data.pieces ? (
+                <PiecesTable pieces={data.pieces} labelHead={source.labelHead} subHead={source.subHead} amountHead={source.amountHead} rowPx={ROW_PX} />
               ) : (
                 <table className="details-rows-in w-full border-collapse" data-testid="details-table">
                   <thead>
@@ -134,7 +138,7 @@ export default function DetailsPopup({
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-line px-6 py-3 text-label" data-testid="details-footer">
             <span className="text-secondary-ink" data-testid="details-cap">
-              {data?.capped ? `Showing the largest ${data.rows.length} of ${data.count}` : ""}
+              {[data?.capped ? `Showing the largest ${data.rows.filter((r) => !r.id.startsWith("adj:")).length} of ${data.count}` : null, data?.note].filter(Boolean).join(" · ")}
             </span>
             <span className="fig font-medium text-foreground" data-testid="details-total">
               {data ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : "\u00a0"}
@@ -165,6 +169,11 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
       <td className={`${td} whitespace-nowrap !py-1 pl-6 text-secondary-ink`}>{shortDate(row.date)}</td>
       <td className={`${td} w-full max-w-0 !py-1`}>
         <div className="flex min-w-0 items-center gap-2">
+          {row.id.startsWith("adj:") ? (
+            <span className="min-w-0 truncate text-left font-medium text-secondary-ink" title={row.name}>
+              {row.name}
+            </span>
+          ) : (
           <button
             ref={ref}
             type="button"
@@ -175,6 +184,7 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
           >
             {row.name}
           </button>
+          )}
           {row.pending ? <Chip className="shrink-0">Pending</Chip> : null}
         </div>
       </td>

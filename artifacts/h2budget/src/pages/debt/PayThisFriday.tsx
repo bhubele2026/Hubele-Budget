@@ -25,6 +25,11 @@ import { fmtPct } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, GrowFill, Label, btn, btnSecondary, cents, whole } from "@/ui";
 import { shortDate } from "@/lib/dates";
 import { useCardNames } from "@/hooks/use-card-names";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { piecesSource } from "@/components/details/piecesSource";
+import { weekFigureAndTargets, weekTargetPieces } from "@/lib/clickIn/debt";
+import type { DetailsPiece } from "@/components/details/types";
 
 const MIN = 60_000;
 /** How many upcoming payments the card can list. */
@@ -90,6 +95,27 @@ export function usePayThisFriday() {
 }
 export type PayThisFridayState = ReturnType<typeof usePayThisFriday>;
 
+/**
+ * ⭐ Click-in 2b: the Friday figures open what the payment is made of, per debt (the server's own `targets`; they add up to the
+ * figure clicked, to the cent). One opener for the row, the card's big amount and each "Next" week.
+ */
+function usePayPieces(s: PayThisFridayState) {
+  const details = useDetails();
+  const names = useCardNames();
+  const open = (el: HTMLElement | null, key: string, title: string, pieces: DetailsPiece[], amountHead = "Pays") =>
+    details.open(
+      piecesSource({ id: `pay-${key}`, title, noun: { one: "debt", many: "debts" }, empty: "Nothing to pay.", pieces, labelHead: "Debt", subHead: "", amountHead }),
+      el,
+    );
+  const thisWeek = () => {
+    const f = weekFigureAndTargets(s.week, s.paidHere);
+    return f ? weekTargetPieces(f.targets, f.figure, names.savedName) : [];
+  };
+  const forWeek = (w: { date: string; paid: number; targets: Array<{ debtId: string; name: string; amount: number; paidOff: boolean }> }) =>
+    weekTargetPieces(w.targets, w.paid, names.savedName);
+  return { details, thisWeek, forWeek, open };
+}
+
 /** The paid chip (the latest press) and its Undo. Nothing when no press is on record. */
 function PaidAndUndo({ s }: { s: PayThisFridayState }) {
   if (!s.lastPaid) return null;
@@ -116,9 +142,12 @@ function stateWords(s: PayThisFridayState): string | null {
  */
 export function PayThisFridayRow({ className }: { className?: string }) {
   const s = usePayThisFriday();
+  const click = usePayPieces(s);
   if (s.cadence !== "weekly") return null;
   const day = s.dayWord;
+  const pieces = click.thisWeek();
   return (
+    <>
     <Card className={className} data-testid="pay-friday-row">
       {s.loading ? (
         <Skeleton className="h-10 w-full" />
@@ -127,7 +156,15 @@ export function PayThisFridayRow({ className }: { className?: string }) {
           <div className="min-w-0">
             <Label>Pay this {day}</Label>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-              <BigNumber size="medium" value={cents(s.amount)} data-testid="pay-friday-amount" />
+              <Clickable
+                label={`Show what makes up the ${cents(s.amount)} to pay`}
+                disabled={pieces.length === 0}
+                onOpen={(el) => click.open(el, "row", `Pay this ${day}`, click.thisWeek())}
+                className="-ml-2 px-2 disabled:cursor-default disabled:hover:bg-transparent"
+                data-testid="pay-friday-amount-open"
+              >
+                <BigNumber as="span" size="medium" value={cents(s.amount)} data-testid="pay-friday-amount" />
+              </Clickable>
               <span className="text-body text-secondary-ink" data-testid="pay-friday-debt">
                 {s.debtWords}
               </span>
@@ -142,6 +179,8 @@ export function PayThisFridayRow({ className }: { className?: string }) {
         </div>
       )}
     </Card>
+    {click.details.node}
+    </>
   );
 }
 
@@ -157,9 +196,10 @@ export function PayThisFridayCard({
 }: {
   chips: ReactNode;
   below?: ReactNode;
-  monthly: { amount: number; debtWords: string; apr: string | null; pays: Array<{ id: string; name: string; onPay: () => void }> } | null;
+  monthly: { amount: number; debtWords: string; apr: string | null; pays: Array<{ id: string; name: string; onPay: () => void }>; pieces?: DetailsPiece[] } | null;
 }) {
   const s = usePayThisFriday();
+  const click = usePayPieces(s);
   const cardNames = useCardNames();
   const [all, setAll] = useState(false);
   const weekly = s.cadence === "weekly";
@@ -169,11 +209,13 @@ export function PayThisFridayCard({
   const shown = all ? s.next : s.next.slice(0, NEXT_LIST_SHOWN);
   const max = Math.max(0, ...s.next.map((w) => w.paid));
   const amountText = cents(amount);
+  const bigPieces = weekly ? click.thisWeek() : (monthly?.pieces ?? []);
   const dot = amountText.lastIndexOf(".");
   const mainPart = dot > 0 ? amountText.slice(0, dot) : amountText;
   const centsPart = dot > 0 ? amountText.slice(dot) : "";
 
   return (
+    <>
     <Card data-testid="pay-friday-card">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <Label>{weekly ? `Pay this ${s.dayWord}` : "Pay this month"}</Label>
@@ -189,6 +231,13 @@ export function PayThisFridayCard({
       ) : (
         <div className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
+            <Clickable
+              label={`Show what makes up the ${amountText} to pay`}
+              disabled={bigPieces.length === 0}
+              onOpen={(el) => click.open(el, "card", weekly ? `Pay this ${s.dayWord}` : "Pay this month", bigPieces, weekly ? "Pays" : "Pay")}
+              className="-ml-2 px-2 disabled:cursor-default disabled:hover:bg-transparent"
+              data-testid="pay-friday-amount-open"
+            >
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1" data-testid="pay-friday-amount">
               <span className="fig text-[2.75rem] font-medium leading-none tracking-figure text-foreground sm:text-big">
                 {/* To the cent: the whole dollars big, the cents the same size in the grey of a unit. */}
@@ -197,6 +246,7 @@ export function PayThisFridayCard({
               </span>
               {s.week ? <span className="text-label text-secondary-ink">{shortDay(s.week.date)}</span> : null}
             </div>
+            </Clickable>
             <div className="mt-1 text-body font-medium text-foreground" data-testid="pay-friday-debt">
               {debtWords}
               {apr ? <span className="font-normal text-secondary-ink"> · {apr}</span> : null}
@@ -252,12 +302,21 @@ export function PayThisFridayCard({
                 <span className="h-1.5 rounded-full bg-track" aria-hidden>
                   <GrowFill pct={max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0} index={i} className="bg-brand-fill" />
                 </span>
-                <span className="fig text-right font-medium text-foreground">{whole(w.paid)}</span>
+                <Clickable
+                  label={`Show what makes up the ${cents(w.paid)} on ${shortDay(w.date)}`}
+                  onOpen={(el) => click.open(el, `next-${w.date}`, `Pay ${shortDay(w.date)}`, click.forWeek(w))}
+                  className="!min-h-0 -mr-2 justify-end px-2"
+                  data-testid={`avalanche-week-open-${w.date}`}
+                >
+                  <span className="fig text-right font-medium text-foreground">{whole(w.paid)}</span>
+                </Clickable>
               </div>
             ))}
           </div>
         </div>
       ) : null}
     </Card>
+    {click.details.node}
+    </>
   );
 }

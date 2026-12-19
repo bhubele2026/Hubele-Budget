@@ -19,6 +19,11 @@ import { fmtMonth } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, Label, whole } from "@/ui";
 import { useGetAvalancheWeekly } from "@workspace/api-client-react/features";
 import { usePayoffPlan } from "./usePayoffPlan";
+import { useCardNames } from "@/hooks/use-card-names";
+import { Clickable } from "@/components/details/Clickable";
+import { DetailsHost } from "@/components/details/DetailsHost";
+import { useDetails } from "@/components/details/useDetails";
+import { weeklyGoneOn } from "@/lib/clickIn/debt";
 
 const PayoffLine = lazy(() => import("./PayoffLine"));
 
@@ -76,7 +81,22 @@ export function DebtPaidOffCard({
   }
   const pct = p.payoffPct;
 
+  // ⭐ Click-in 2b: "left" and the debt count open each debt's balance; the debt-free chip opens the plan's payoff order,
+  // each debt with the month it is gone. Both lists add up to the same "left" figure (`remainingDebtTotal`).
+  const details = useDetails();
+  const names = useCardNames();
+  const loadSources = () => import("@/lib/clickIn/overviewSources");
+  const openLeft = (el: HTMLElement) => void loadSources().then((m) => details.open(m.debtLeftSource(p.debts, names.debtName, p.totalBalance), el));
+  const openOrder = (el: HTMLElement) => {
+    const monthIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-15`;
+    const ids = weeklyOn ? (wk?.payoffs ?? []).map((x) => x.debtId) : p.payoffOrder.map((d) => d.id);
+    const goneOn = weeklyOn ? weeklyGoneOn(wk) : (id: string) => (p.killById.get(id) ? monthIso(p.killById.get(id)!.date) : null);
+    void loadSources().then((m) => details.open(m.debtOrderSource(!!weeklyOn, p.debts, ids, goneOn, names.debtName), el));
+  };
+  const chipBtn = `!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 ${hero ? "focus-visible:ring-hero-ink/60" : ""}`;
+
   return (
+    <>
     <Card hero={hero} className={`flex flex-col ${className ?? ""}`} data-testid="avalanche-hero">
       <Label>Debt paid off</Label>
       <div className="mt-2 flex items-baseline gap-2.5">
@@ -84,14 +104,28 @@ export function DebtPaidOffCard({
           <BigNumber value={pct != null ? `${Math.round(pct)}%` : "—"} />
         </span>
         {p.debts ? (
-          <span className={`text-label ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`} data-testid="avalanche-left">
-            {whole(p.totalBalance)} left
-          </span>
+          <Clickable
+            label="Show what is left on each debt"
+            onOpen={openLeft}
+            onWarm={() => void loadSources()}
+            className={`!min-h-0 -mx-2 px-2 ${hero ? "hover:bg-hero-chip focus-visible:ring-hero-ink/60" : ""}`}
+            data-testid="avalanche-left-open"
+          >
+            <span className={`text-label ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`} data-testid="avalanche-left">
+              {whole(p.totalBalance)} left
+            </span>
+          </Clickable>
         ) : null}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {waiting ? null : <Chip data-testid="avalanche-debt-free-hint">{free ? `Debt-free ${free}` : "No payoff date"}</Chip>}
-        <Chip>{open} {open === 1 ? "debt" : "debts"}</Chip>
+        {waiting ? null : (
+          <Clickable label="Show the order the plan pays the debts off" onOpen={openOrder} onWarm={() => void loadSources()} className={chipBtn} data-testid="avalanche-debt-free-open">
+            <Chip data-testid="avalanche-debt-free-hint">{free ? `Debt-free ${free}` : "No payoff date"}</Chip>
+          </Clickable>
+        )}
+        <Clickable label="Show what is left on each debt" onOpen={openLeft} onWarm={() => void loadSources()} className={chipBtn} data-testid="avalanche-debts-open">
+          <Chip>{open} {open === 1 ? "debt" : "debts"}</Chip>
+        </Clickable>
         {interest != null ? <Chip data-testid="avalanche-interest-left">Interest left {whole(interest)}</Chip> : null}
       </div>
       <div className="mt-5 min-h-[220px] flex-1">
@@ -104,6 +138,9 @@ export function DebtPaidOffCard({
         ) : null}
       </div>
     </Card>
+    {/* In a card that navigates (the Overview's), a click inside the pop-up must never reach it. */}
+    <DetailsHost node={details.node} />
+    </>
   );
 }
 

@@ -18,6 +18,11 @@ import {
 import { Sparkline } from "@/components/viz/Sparkline";
 import Brain from "./brain/Brain";
 import WeekReview from "./WeekReview";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { piecesSource } from "@/components/details/piecesSource";
+import { watchWeekRowsSource } from "@/components/details/watchRowsSource";
+import { recordSpentPieces } from "@/lib/clickIn/watch";
 
 // This morning and Ask H2 ride the page's own chunk graph, never the landing path; each is its own small lazy piece.
 const MorningRead = lazy(() => import("./MorningRead").then((m) => ({ default: m.MorningRead })));
@@ -135,6 +140,12 @@ export default function WatchPage() {
 
   const onAnswer = (id: string, a: "expected" | "dismiss") => answer.mutate({ id, data: { answer: a } });
 
+  // ⭐ Click-in 2b: a week figure opens the rows the look STORED it from (same window, same rule, `GET /watch/week-rows`; the server dates "since the look" by the run that stored the week); a
+  // record day's spent-this-week opens that day's recorded lines. Read-only.
+  const details = useDetails();
+  const weekSource = (title: string, figure: number, categoryIds: readonly string[]) =>
+    data?.week ? watchWeekRowsSource({ title, start: data.week.start, end: data.week.end, figure, categoryIds }) : null;
+
   return (
     <div className="grid-12" data-testid="page-watch">
       <Card className="span-12" data-testid="watch-head">
@@ -186,7 +197,27 @@ export default function WatchPage() {
         {answer.isError ? <div className="mt-2 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
-      <Card title="This week" aside={weekLines && weekSpent != null && weekCap != null ? `${whole(weekSpent)} of ${whole(weekCap)}` : undefined} className="span-12" data-testid="watch-week">
+      <Card
+        title="This week"
+        aside={
+          weekLines && weekSpent != null && weekCap != null ? (
+            <>
+              <Clickable
+                label={`Show the charges behind the ${whole(weekSpent)} spent this week`}
+                onOpen={(el) => details.open(weekSource("Spent this week", weekSpent, weekLines.map((l) => l.categoryId))!, el)}
+                onWarm={() => details.warm(weekSource("Spent this week", weekSpent, weekLines.map((l) => l.categoryId))!)}
+                className="!min-h-0 !min-w-0 -mr-1 px-1.5"
+                data-testid="watch-week-total-open"
+              >
+                {whole(weekSpent)}
+              </Clickable>{" "}
+              of {whole(weekCap)}
+            </>
+          ) : undefined
+        }
+        className="span-12"
+        data-testid="watch-week"
+      >
         <GlideHeight>
         {weekLines && weekLines.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
@@ -198,7 +229,16 @@ export default function WatchPage() {
                   <div className="flex items-baseline justify-between gap-3 text-body">
                     <span className="text-foreground">{l.name}</span>
                     <span className={`fig text-label ${over ? "text-bad" : "text-secondary-ink"}`}>
-                      {whole(l.spent)} of {whole(l.amount)}
+                      <Clickable
+                        label={`Show the charges behind ${l.name}, ${whole(l.spent)} this week`}
+                        onOpen={(el) => details.open(weekSource(`${l.name}, this week`, l.spent, [l.categoryId])!, el)}
+                        onWarm={() => details.warm(weekSource(`${l.name}, this week`, l.spent, [l.categoryId])!)}
+                        className="!min-h-0 !min-w-0 -mr-0.5 inline-flex px-1"
+                        data-testid={`watch-week-open-${l.categoryId}`}
+                      >
+                        {whole(l.spent)}
+                      </Clickable>{" "}
+                      of {whole(l.amount)}
                     </span>
                   </div>
                   <div className="mt-1.5 h-1.5 w-full rounded-full bg-track" role="img" aria-label={over ? "Over" : "Within"}>
@@ -264,7 +304,39 @@ export default function WatchPage() {
                     <tr key={d.date} data-testid={`watch-day-${d.date}`}>
                       <td className={`${td} whitespace-nowrap`}>{shortDate(d.date)}</td>
                       <td className={tdNum}>{d.bankBalance != null ? whole(d.bankBalance) : "—"}</td>
-                      <td className={tdNum}>{d.weeklySpent != null ? whole(d.weeklySpent) : "—"}</td>
+                      <td className={tdNum}>
+                        {d.weeklySpent != null ? (
+                          (() => {
+                            const lines = d.date === today && weekLines ? weekLines : d.weeklyLines;
+                            const parts = recordSpentPieces(lines, d.weeklySpent);
+                            const src = () =>
+                              piecesSource({
+                                id: `watch-record-spent-${d.date}`,
+                                title: `Spent this week, ${shortDate(d.date)}`,
+                                noun: { one: "line", many: "lines" },
+                                empty: "No weekly lines.",
+                                pieces: parts ?? [],
+                                labelHead: "Line",
+                                subHead: "Weekly amount",
+                              });
+                            return parts ? (
+                              <Clickable
+                                label={`Show the weekly lines behind ${whole(d.weeklySpent)} spent, ${shortDate(d.date)}`}
+                                onOpen={(el) => details.open(src(), el)}
+                                onWarm={() => details.warm(src())}
+                                className="!min-h-0 !min-w-0 -mr-1 inline-flex px-1"
+                                data-testid={`watch-day-spent-open-${d.date}`}
+                              >
+                                {whole(d.weeklySpent)}
+                              </Clickable>
+                            ) : (
+                              whole(d.weeklySpent)
+                            );
+                          })()
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className={tdNum}>{d.debtTotal != null ? whole(d.debtTotal) : "—"}</td>
                       <td className={tdNum}>{d.avalancheMtd != null ? whole(d.avalancheMtd) : "—"}</td>
                       <td className={tdNum}>{d.needsYou != null ? d.needsYou : "—"}</td>
@@ -305,6 +377,7 @@ export default function WatchPage() {
           </ul>
         )}
       </Card>
+      {details.node}
     </div>
   );
 }

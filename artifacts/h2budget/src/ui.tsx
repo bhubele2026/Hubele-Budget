@@ -405,18 +405,21 @@ export function BigNumber(props: {
   tone?: "ink" | "bad";
   size?: "big" | "medium";
   className?: string;
+  /** Inside a button (phrasing content only): a span that lays out like the div. */
+  as?: "div" | "span";
   "data-testid"?: string;
 }) {
+  const Tag = props.as ?? "div";
   const medium = props.size === "medium";
   const hero = useHero();
   const ink = props.tone === "bad" ? (hero ? "text-brand-orange" : "text-bad") : hero ? "text-hero-ink" : "text-foreground";
   return (
-    <div className={`flex items-baseline gap-2.5 ${props.className ?? ""}`} data-testid={props["data-testid"]}>
+    <Tag className={`flex items-baseline gap-2.5 ${props.className ?? ""}`} data-testid={props["data-testid"]}>
       <span className={`fig font-medium tracking-figure ${medium ? "text-medium" : "text-big"} ${ink}`}>
         <SettleRoll value={props.value} />
       </span>
       {props.unit != null ? <span className={`text-label ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>{props.unit}</span> : null}
-    </div>
+    </Tag>
   );
 }
 /** The 30 px step on its own: `<MediumNumber value="$1,881" unit="Capital One" />`. */
@@ -507,7 +510,8 @@ export function BarRow(props: {
   amount: ReactNode;
   tone?: "over" | "money" | "ink";
   index?: number;
-  onClick?: () => void;
+  /** Gets the button, so a pop-up can return focus to it. */
+  onClick?: (trigger: HTMLElement) => void;
   /** Inside a `RankedBars` list: the rows share the list's columns (one grid, the same edges on every row). */
   shared?: boolean;
   "data-testid"?: string;
@@ -537,7 +541,7 @@ export function BarRow(props: {
     : "grid-cols-[fit-content(70%)_minmax(2.5rem,1fr)_auto] gap-3 sm:gap-4";
   return (
     <Tag
-      {...(props.onClick ? { type: "button" as const, onClick: props.onClick } : {})}
+      {...(props.onClick ? { type: "button" as const, onClick: (e: MouseEvent<HTMLElement>) => props.onClick?.(e.currentTarget) } : {})}
       data-testid={props["data-testid"]}
       className={`grid w-full items-center rounded-control py-1.5 text-left text-body ${layout} ${props.onClick ? "press hover:bg-chrome-hover" : ""}`}
     >
