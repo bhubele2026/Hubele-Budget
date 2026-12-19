@@ -558,7 +558,7 @@ function SavingsCard() {
   const add = Number(sv.perPaycheck);
   return (
     <Card data-testid="forecast-savings">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
         <Label>Savings</Label>
         <button
           type="button"
@@ -601,7 +601,10 @@ function LateCard() {
   const n = useReconcileLate();
   return (
     <Card data-testid="forecast-late">
-      <Label>Late</Label>
+      {/* The three figure cards sit in one row: each label row is the height of On's date field, so labels and figures line up. */}
+      <div className="flex min-h-8 items-center">
+        <Label>Late</Label>
+      </div>
       <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} unit={n == null ? undefined : "off the line"} />
       <Link href="/banking" className="press mt-2 inline-block text-label font-medium text-brand-navy hover:underline" data-testid="link-reconcile">
         Reconcile →
