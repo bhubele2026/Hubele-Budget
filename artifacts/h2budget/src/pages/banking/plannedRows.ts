@@ -1,5 +1,5 @@
 import { hookPeriodOf } from "@workspace/avalanche-core";
-import type { BucketEntry, PlanLine, Resolution } from "@/lib/forecastMatch";
+import { isBankTxn, type BankLine, type BucketEntry, type PlanLine, type Resolution } from "@/lib/forecastMatch";
 import { hookLineOf, hookOwedStatus, type HookPayoffLine } from "@/lib/forecastHooks";
 import type { ResolvedBankRow } from "@/lib/forecastRegister";
 
@@ -106,16 +106,33 @@ export function listedPlanState(row: PlanLine, hook: HookPayoffLine | undefined,
 }
 
 /**
- * (Fix 2, item 3) A past everyday-hook row with nothing on the forecast closes itself when its period ends (the hook
- * cadence's own period end, Saturday for a weekly one). At read time only: nothing is written. It stays while its period
- * is still running, while the forecast takes anything for it, and when a bank row paid it. A hook whose cadence the
- * signal does not name is read as monthly (the longer period, so it never closes early).
+ * (Fix 2, item 3) A past WEEKLY Weekly Spend row with nothing on the forecast closes itself when its week ends (the
+ * Saturday). At read time only: nothing is written. It stays while its week is still running, while the forecast takes
+ * anything for it, when a bank row paid it, and when its purchases were carried on: a carried row
+ * stays listed. A monthly hook row never closes, and a cadence nothing names is never read as weekly.
  */
 export function hookRowClosed(p: PlanLine, hook: HookPayoffLine | undefined, cadence: "weekly" | "monthly" | undefined, today: string): boolean {
   if (!p.hookCurve || p.hookCurve.onCurve) return false;
   if (hook?.paidOnEvidence) return false;
-  const occurrence = p.originalDate ?? p.date;
-  return hookPeriodOf(cadence ?? hook?.cadence ?? "monthly", occurrence).end < today;
+  if (hookOwedStatus(hook) === "carried") return false;
+  if ((cadence ?? hook?.cadence) !== "weekly") return false;
+  return hookPeriodOf("weekly", p.originalDate ?? p.date).end < today;
+}
+
+/**
+ * "Match" on an open plan row: the bank rows a person can say paid it. Unanswered rows of the page's account only, in the
+ * plan's direction (a bill is money out, income is money in). Order: the rows with the plan's exact amount, then those
+ * within 14 days of the plan's date, then the rest; newest first inside each group.
+ */
+export function matchBankRowsFor(allBank: readonly BankLine[], plan: PlanLine, checkingPlaidAccountIds: Set<string>): BankLine[] {
+  const face = plan.plannedAmount ?? plan.amount;
+  const out = face < 0;
+  const faceCents = Math.round(Math.abs(face) * 100);
+  const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+  const tier = (b: BankLine) => (Math.round(Math.abs(b.amount) * 100) === faceCents ? 0 : Math.abs(day(b.date) - day(plan.date)) <= 14 ? 1 : 2);
+  return allBank
+    .filter((b) => b.status === "pending_bank" && isBankTxn(b.txn, checkingPlaidAccountIds) && !b.txn.expiredHold && !b.txn.expiredPair && b.amount !== 0 && b.amount < 0 === out)
+    .sort((a, b) => tier(a) - tier(b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : a.txn.id < b.txn.id ? -1 : 1));
 }
 
 /** What a plan's chip would say for amount: the unpaid remainder when the server counts the plan paid in part. */
@@ -139,8 +156,8 @@ export function buildPlannedRows(opts: {
   month: string;
   /** The household's today, `YYYY-MM-DD`. */
   today: string;
-  /** `<itemId>|<occurrenceDate>` of the occurrences the card counts late in `month` (`plannedMonth.lateItems`). */
-  lateKeys: ReadonlySet<string>;
+  /** `<itemId>|<occurrenceDate>` of the occurrences the card counts late in `month` (`plannedMonth.lateItems`). `null`: the review could not be read, so the list's own rule stands: a row due before today and still open, in the picked month, reads Late. */
+  lateKeys: ReadonlySet<string> | null;
   /** Each hook item's cadence (`hookCadenceByItem`). */
   hookCadence?: ReadonlyMap<string, "weekly" | "monthly">;
 }): PlannedRow[] {
@@ -158,7 +175,7 @@ export function buildPlannedRows(opts: {
       date: p.date,
       label: p.label,
       amount: openPlanAmount(p),
-      state: listedPlanState(p, hook, { late: !isEarlier && opts.lateKeys.has(planOccurrenceKey(p)), earlier: isEarlier }),
+      state: listedPlanState(p, hook, { late: !isEarlier && (opts.lateKeys ? opts.lateKeys.has(planOccurrenceKey(p)) : p.status === "pending_plan" && p.date < opts.today), earlier: isEarlier }),
       plan: p,
       hook,
     };

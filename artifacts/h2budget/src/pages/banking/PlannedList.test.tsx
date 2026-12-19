@@ -30,14 +30,14 @@ vi.mock("@/components/ui/action-toast", () => ({
   toastWithActions: (o: { title?: unknown; description?: unknown; actions: readonly Action[] }) => toastActions(o),
 }));
 const undoMock = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => undefined));
-const reviewState = vi.hoisted(() => ({ late: [] as Array<{ itemId: string; occurrenceDate: string }>, params: [] as unknown[] }));
+const reviewState = vi.hoisted(() => ({ late: [] as Array<{ itemId: string; occurrenceDate: string }>, params: [] as unknown[], error: false }));
 vi.mock("@workspace/api-client-react/features", () => ({
   undoForecastResolution: undoMock,
   getGetBankingReviewQueryKey: (p: unknown) => ["/api/banking/review", p],
   // The card's own late items for the month (`plannedMonth.lateItems`): the list reads Late from them.
   useGetBankingReview: (params: unknown) => {
     reviewState.params.push(params);
-    return { data: { plannedMonth: { lateItems: reviewState.late } }, isPending: false, isError: false };
+    return reviewState.error ? { data: undefined, isPending: false, isError: true } : { data: { plannedMonth: { lateItems: reviewState.late } }, isPending: false, isError: false };
   },
 }));
 
@@ -193,6 +193,7 @@ beforeEach(() => {
   state.forecastParams = [];
   reviewState.late = [];
   reviewState.params = [];
+  reviewState.error = false;
   writeId.value = "new-id";
   upsertMutate.mockClear();
   deleteMutate.mockClear();
@@ -465,5 +466,130 @@ describe("Planned items: Late is the card's count; a month shows its own rows (f
   it("no Earlier header when nothing is older", () => {
     renderList();
     expect(has("planned-earlier-head")).toBe(false);
+  });
+});
+
+describe("Planned items: Match an open plan to a bank row", () => {
+  const MORE = [
+    txn("b-near-old", "2026-05-09", "CORNER GAS", "-47.20"),
+    txn("b-near-new", "2026-05-12", "HARBOR MART", "-61.00"),
+    txn("b-exact", "2026-05-13", "STREAM CO", "-50.00"),
+    txn("b-far", "2026-04-12", "OLD STORE", "-33.00"),
+    txn("b-in", "2026-05-12", "REFUND", "900.00"),
+  ];
+  const withMore = () => {
+    state.bundle = {
+      ...BUNDLE,
+      events: [...BUNDLE.events, { itemId: "phone", date: "2026-05-06", label: "Phone", kind: "expense", amount: -70 }, { itemId: "wages", date: "2026-05-20", label: "Wages", kind: "income", amount: 900 }, { itemId: "oldbill", date: "2026-04-20", label: "Old bill", kind: "expense", amount: -45 }],
+      transactions: [...BUNDLE.transactions, ...MORE],
+    };
+  };
+  const optionIds = () => Array.from(document.querySelectorAll("[data-testid='planned-match-option']")).map((o) => o.getAttribute("data-txn"));
+
+  it("shows on open Planned, Late and Earlier rows only, not on answered rows or suggested pairs", () => {
+    withMore();
+    reviewState.late = [{ itemId: "phone", occurrenceDate: "2026-05-06" }];
+    renderList();
+    expect(row("plan-row-phone-2026-05-06").getAttribute("data-state")).toBe("late");
+    expect(has("match-plan-phone-2026-05-06")).toBe(true);
+    expect(has("match-plan-netflix-2026-05-15")).toBe(true);
+    expect(row("plan-row-oldbill-2026-04-20").getAttribute("data-state")).toBe("earlier");
+    expect(has("match-plan-oldbill-2026-04-20")).toBe(true);
+    // Suggested, part paid, and every answered row: none.
+    for (const id of ["water-2026-05-20", "rent-2026-05-22", "insurance-2026-05-10", "rent2-2026-05-13"]) expect(has(`match-plan-${id}`)).toBe(false);
+    expect(document.querySelectorAll("[data-testid^='planned-row-'] button").length).toBeGreaterThan(0);
+    expect(document.querySelectorAll("[data-testid^='planned-row-'] [data-testid^='match-plan-']").length).toBe(0);
+  });
+
+  it("lists unanswered same-direction rows: exact amount, then within 14 days, then the rest, newest first", () => {
+    withMore();
+    renderList();
+    fireEvent.click(row("match-plan-netflix-2026-05-15"));
+    // Money out only (the refund is in), answered rows (gym, rent2, ...) never; b-far is 33 days off.
+    // Unanswered rows a suggestion points at are still unanswered, so they list too (newest first inside a group).
+    expect(optionIds()).toEqual(["b-exact", "t-rent", "b-near-new", "t-water", "t-ins", "b-near-old", "b-far"]);
+    const ids = optionIds();
+    expect(ids[0]).toBe("b-exact");
+    expect(ids.indexOf("b-near-new")).toBeLessThan(ids.indexOf("b-near-old"));
+    expect(ids.indexOf("b-near-old")).toBeLessThan(ids.indexOf("b-far"));
+    expect(ids).not.toContain("b-in");
+    expect(ids).not.toContain("t-gym");
+    expect(ids).not.toContain("t-np");
+    expect(row("planned-match-picker").textContent).toContain("HARBOR MART");
+  });
+
+  it("income matches money in", () => {
+    withMore();
+    renderList();
+    fireEvent.click(row("match-plan-wages-2026-05-20"));
+    expect(optionIds()).toEqual(["b-in"]);
+  });
+
+  it("choosing a row writes the same matched answer Needs you does, with that plan and that row, and the row leaves", async () => {
+    withMore();
+    renderList();
+    fireEvent.click(row("match-plan-netflix-2026-05-15"));
+    fireEvent.click(document.querySelector("[data-txn='b-near-old']")!);
+    await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
+    expect(upsertMutate).toHaveBeenLastCalledWith({ data: { status: "matched", recurringItemId: "netflix", occurrenceDate: "2026-05-15", matchedTxnId: "b-near-old" } });
+    expect(has("plan-row-netflix-2026-05-15")).toBe(false);
+    await waitFor(() => expect(toastActions).toHaveBeenCalled());
+    expect((toastActions.mock.calls[0][0] as { title: string }).title).toContain("Matched to Netflix");
+  });
+
+  it("an Earlier row can be matched too, on its own occurrence date", async () => {
+    withMore();
+    renderList();
+    fireEvent.click(row("match-plan-oldbill-2026-04-20"));
+    fireEvent.click(document.querySelector("[data-txn='b-far']")!);
+    await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
+    expect(upsertMutate).toHaveBeenLastCalledWith({ data: { status: "matched", recurringItemId: "oldbill", occurrenceDate: "2026-04-20", matchedTxnId: "b-far" } });
+  });
+
+  it("says so when there is nothing to match", () => {
+    state.bundle = { ...BUNDLE, transactions: [] };
+    renderList();
+    fireEvent.click(row("match-plan-netflix-2026-05-15"));
+    expect(row("planned-match-none").textContent).toBe("No bank rows to match.");
+  });
+});
+
+describe("Planned items: the household's month, and a failed review", () => {
+  it("uses the household's day for the month list and the review range when the browser is already in the next month", () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo";
+    try {
+      vi.setSystemTime(new Date("2026-05-31T20:00:00Z")); // Tokyo: June 1; the household (Central): May 31
+      state.bundle = { ...BUNDLE, today: "2026-05-31" };
+      renderList();
+      const select = screen.getByTestId("planned-month") as HTMLSelectElement;
+      expect(select.value).toBe("2026-05");
+      expect(Array.from(select.options).map((o) => o.value)).toEqual(["2026-05", "2026-04", "2026-03", "2026-02", "2026-01", "2025-12"]);
+      for (const p of reviewState.params as Array<{ from: string; to: string }>) expect(p.from <= p.to).toBe(true);
+      expect(reviewState.params[reviewState.params.length - 1]).toMatchObject({ from: "2026-05-01", to: "2026-05-31" });
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
+
+  const lateBundle = () => {
+    state.bundle = { ...BUNDLE, events: [...BUNDLE.events, { itemId: "phone", date: "2026-05-06", label: "Phone", kind: "expense", amount: -70 }] };
+  };
+
+  it("with the review answered, Late is the card's: nothing counted, nothing late", () => {
+    lateBundle();
+    renderList();
+    expect(row("plan-row-phone-2026-05-06").getAttribute("data-state")).toBe("planned");
+  });
+
+  it("when the review request fails, the list's own rule reads a past open row of the month Late", () => {
+    lateBundle();
+    reviewState.error = true;
+    renderList();
+    expect(row("plan-row-phone-2026-05-06").getAttribute("data-state")).toBe("late");
+    // Today's and later rows are not late; the page still shows rows, no error banner.
+    expect(row("plan-row-netflix-2026-05-15").getAttribute("data-state")).toBe("planned");
+    expect(has("planned-error")).toBe(false);
   });
 });

@@ -32,8 +32,10 @@ import { withResolutionWrite } from "@/lib/forecastResolutionCache";
 import { householdToday, monthBounds } from "@/lib/householdDay";
 import { AmountDifference, curveLabel, DayDelta, RemainderNote, type SuggestionAnswer } from "@/pages/forecast/probablyPaidText";
 import { dayWords } from "./words";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { BankLine } from "@/lib/forecastMatch";
 import { useCardNames } from "@/hooks/use-card-names";
-import { buildPlannedRows, skippedInMonth, STATE_TONE, STATE_WORD, type PlannedRow } from "./plannedRows";
+import { buildPlannedRows, matchBankRowsFor, skippedInMonth, STATE_TONE, STATE_WORD, type PlannedRow } from "./plannedRows";
 
 /**
  * ⭐ BANKING › RECONCILE › "PLANNED ITEMS" — a plain list: date, item, amount, state, and what a person can do to it.
@@ -49,12 +51,18 @@ import { buildPlannedRows, skippedInMonth, STATE_TONE, STATE_WORD, type PlannedR
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthWords = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const monthOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+/** The month `n` months before `YYYY-MM`. */
+const monthBack = (m: string, n: number) => {
+  const total = Number(m.slice(0, 4)) * 12 + (Number(m.slice(5, 7)) - 1) - n;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
+};
+/** The household's month (its own day, not the browser's). */
+const householdMonth = () => householdToday().slice(0, 7);
 
 function usePlannedData(month: string) {
   const horizonDays = storedHorizon() ?? DEFAULT_HORIZON;
   const today = useMemo(() => new Date(), []);
-  const lastMonth = monthOf(new Date(today.getFullYear(), today.getMonth() - 1, 1));
+  const lastMonth = monthBack(householdMonth(), 1);
   const deferredMonth = useDeferredValue(month);
   // (Round 3) The register's data starts at the first of last month; an older month asks the server to start there.
   const fromMonth = deferredMonth < lastMonth ? deferredMonth : undefined;
@@ -68,10 +76,17 @@ function usePlannedData(month: string) {
   const { data: resolvedExtra } = useGetAvalancheExtra();
   // (Fix 2, item 3) ONE definition of Late: the card's. The review for this month says which occurrences it counts late.
   const todayIso = data?.today ?? householdToday();
-  const reviewTo = monthBounds(`${deferredMonth}-01`).end > todayIso ? todayIso : monthBounds(`${deferredMonth}-01`).end;
-  const reviewParams = { from: `${deferredMonth}-01`, to: reviewTo, rowsPerBucket: 1 };
+  const reviewFrom = `${deferredMonth}-01`;
+  const reviewEnd = monthBounds(reviewFrom).end;
+  // Never a range that runs backwards (a month the household has not reached yet).
+  const reviewTo = reviewEnd > todayIso ? (todayIso < reviewFrom ? reviewFrom : todayIso) : reviewEnd;
+  const reviewParams = { from: reviewFrom, to: reviewTo, rowsPerBucket: 1 };
   const review = useGetBankingReview(reviewParams, { query: { queryKey: getGetBankingReviewQueryKey(reviewParams), staleTime: 60_000 } });
-  const lateKeys = useMemo(() => new Set((review.data?.plannedMonth?.lateItems ?? []).map((l) => `${l.itemId}|${l.occurrenceDate}`)), [review.data]);
+  // A failed review must never hide lateness: with no answer from the server, the list's own rule reads Late (`null`).
+  const lateKeys = useMemo(
+    () => (review.isError ? null : new Set((review.data?.plannedMonth?.lateItems ?? []).map((l) => `${l.itemId}|${l.occurrenceDate}`))),
+    [review.data, review.isError],
+  );
 
   const model = useMemo(() => {
     if (!data) return null;
@@ -112,16 +127,15 @@ function usePlannedData(month: string) {
       lateKeys,
       hookCadence: hookCadenceByItem(hookSignal),
     });
-    return { rows, register, closed: closedMonths.has(deferredMonth), hookSignal };
+    return { rows, register, closed: closedMonths.has(deferredMonth), hookSignal, checkingIds };
   }, [data, cashProjection, debts, recurringItems, avaSettings?.manualExtra, resolvedExtra?.amount, deferredMonth, today, lateKeys]);
 
   return { model, isPending: (data === undefined && !forecastQuery.isError) || (review.isPending && !review.isError), isError: forecastQuery.isError, switching: deferredMonth !== month };
 }
 
 export default function PlannedList() {
-  const today = useMemo(() => new Date(), []);
-  const thisMonth = monthOf(today);
-  const months = useMemo(() => Array.from({ length: 6 }, (_, i) => monthOf(new Date(today.getFullYear(), today.getMonth() - i, 1))), [today]);
+  const thisMonth = useMemo(householdMonth, []);
+  const months = useMemo(() => Array.from({ length: 6 }, (_, i) => monthBack(thisMonth, i)), [thisMonth]);
   const [month, setMonth] = useState(thisMonth);
   const { model, isPending, isError, switching } = usePlannedData(month);
   const qc = useQueryClient();
@@ -129,6 +143,7 @@ export default function PlannedList() {
   const del = useDeleteForecastResolution();
   const [moveTarget, setMoveTarget] = useState<{ target: MoveTarget; itemId: string; occurrenceDate: string; blank: boolean } | null>(null);
   // Rows answered a moment ago leave the list at once; a failed write puts them back.
+  const [matchFor, setMatchFor] = useState<PlanLine | null>(null);
   const [gone, setGone] = useState<Set<string>>(() => new Set());
 
   const refresh = () => void qc.invalidateQueries();
@@ -252,6 +267,37 @@ export default function PlannedList() {
     );
   };
 
+  /** "Match": a bank row paid this open plan. The same write Needs you makes for a picked plan (`status: "matched"`). */
+  const matchPlan = async (p: PlanLine, b: BankLine) => {
+    const rowKey = `${p.itemId}-${p.date}`;
+    setMatchFor(null);
+    hide(rowKey);
+    try {
+      const r = await upsert.mutateAsync({ data: { status: "matched", recurringItemId: p.itemId, occurrenceDate: p.originalDate ?? p.date, matchedTxnId: b.txn.id } });
+      refresh();
+      toastWithActions({
+        title: `Matched to ${p.label || "the plan"} · ${dayWords(p.date)}`,
+        duration: 15_000,
+        actions: [
+          {
+            label: "Undo",
+            altText: `Undo: matched to ${p.label}`,
+            onClick: () => {
+              void undoForecastResolution(r.id, { restore: r.replaced ?? [] }).then(() => {
+                show(rowKey);
+                refresh();
+              });
+            },
+            "data-testid": "toast-undo-match",
+          },
+        ],
+      });
+    } catch (e) {
+      show(rowKey);
+      toast({ title: "Couldn't save that answer. It's still in the list.", description: (e as Error).message, variant: "destructive" });
+    }
+  };
+
   const saveMove = async (date: string) => {
     if (!moveTarget) return;
     try {
@@ -337,6 +383,7 @@ export default function PlannedList() {
                     ? setMoveTarget({ target: { label: b.label, date: b.date, amount: b.amount }, itemId: b.recurringItemId, occurrenceDate: b.occurrenceDate, blank: true })
                     : undefined
                 }
+                onMatch={setMatchFor}
                 onSkipPlan={skipPlan}
                 onMissed={markMissed}
                 onSkipEntry={(b) =>
@@ -355,6 +402,7 @@ export default function PlannedList() {
           </tbody>
         </table>
       )}
+      <MatchPicker plan={matchFor} bankRows={matchFor && model ? matchBankRowsFor(model.register.allBank, matchFor, model.checkingIds) : []} onClose={() => setMatchFor(null)} onPick={(b) => matchFor && void matchPlan(matchFor, b)} />
       <MoveOccurrenceDialog
         target={moveTarget?.target ?? null}
         initialDate={moveTarget?.blank ? "" : undefined}
@@ -372,6 +420,7 @@ function Row({
   partialLocked,
   onMove,
   onSetNewDate,
+  onMatch,
   onSkipPlan,
   onMissed,
   onSkipEntry,
@@ -383,6 +432,7 @@ function Row({
   partialLocked: boolean;
   onMove: (p: PlanLine) => void;
   onSetNewDate: (b: NonNullable<PlannedRow["entry"]>) => void;
+  onMatch: (p: PlanLine) => void;
   onSkipPlan: (p: PlanLine) => void;
   onMissed: (p: PlanLine) => void;
   onSkipEntry: (b: NonNullable<PlannedRow["entry"]>) => void;
@@ -397,6 +447,8 @@ function Row({
   const canMove = !!p && !offCurveSuggestion && !hasRemainder && (p.status === "pending_plan" || p.status === "future" || p.status === "partial");
   const open = !!p && (p.status === "pending_plan" || p.status === "future");
   const canMissed = !!p && !offCurveSuggestion && open;
+  // Match: an open plan row (Planned, Late, Earlier) the forecast takes something for; not an answered row, not a hook row off the curve.
+  const canMatch = !!p && open && !pp && r.amount !== null && (r.state === "planned" || r.state === "late" || r.state === "earlier");
   const canSkip = !!p && !offCurveSuggestion && open && !partialLocked;
   const canPartial = !!p && !!pp && canRecordPartial(p, pp);
   const partialFirst = !!pp && pp.needsReview === "partial" && canPartial;
@@ -480,6 +532,11 @@ function Row({
               Move
             </button>
           ) : null}
+          {p && canMatch ? (
+            <button type="button" className={btn} onClick={() => onMatch(p)} data-testid={`match-plan-${testKey}`} title="Say which bank row paid this">
+              Match
+            </button>
+          ) : null}
           {p && canMissed ? (
             <button type="button" className={btn} onClick={() => onMissed(p)} data-testid={`mark-missed-${testKey}`}>
               Mark missed
@@ -508,5 +565,45 @@ function Row({
         </div>
       </td>
     </tr>
+  );
+}
+
+/** "Match" on an open plan: which unanswered bank row paid it. Exact amount first, then within 14 days, then the rest. */
+function MatchPicker({ plan, bankRows, onClose, onPick }: { plan: PlanLine | null; bankRows: readonly BankLine[]; onClose: () => void; onPick: (b: BankLine) => void }) {
+  const { inLabel } = useCardNames();
+  return (
+    <Dialog open={plan != null} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto" data-testid="planned-match-picker">
+        <DialogHeader>
+          <DialogTitle>Which bank row paid this?</DialogTitle>
+          <DialogDescription>{plan ? `${inLabel(plan.label)} · ${cents(Math.abs(plan.plannedAmount ?? plan.amount))} · ${dayWords(plan.date)}` : ""}</DialogDescription>
+        </DialogHeader>
+        {bankRows.length ? (
+          <ul className="divide-y divide-brand-line" data-testid="planned-match-options">
+            {bankRows.map((b) => (
+              <li key={b.txn.id}>
+                <button
+                  type="button"
+                  className="press flex min-h-10 w-full items-center justify-between gap-3 rounded-control px-1 py-2 text-left text-body text-brand-navy hover:bg-platinum-3"
+                  onClick={() => onPick(b)}
+                  data-testid="planned-match-option"
+                  data-txn={b.txn.id}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{inLabel(b.txn.description || "—")}</span>
+                    <span className="block text-micro text-neutral-600">{dayWords(b.date)}</span>
+                  </span>
+                  <span className="fig shrink-0 text-label">{cents(Math.abs(b.amount))}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={emptyNote} data-testid="planned-match-none">
+            No bank rows to match.
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
