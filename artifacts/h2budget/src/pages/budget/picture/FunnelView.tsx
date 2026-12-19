@@ -46,9 +46,9 @@ export default function FunnelView({ picture }: { picture: Picture }) {
   const spMid = (spoutTop(s) + spoutEnd(s)) / 2;
   const [at, setAt] = useState<number | null>(null);
 
-  const levels = useMemo(() => m.stages.map((x) => (x.plan > 0 ? x.level : 0)), [m]);
-  const has = useMemo(() => m.stages.map((x) => x.plan > 0), [m]);
-  const dollarsText = m.stages.map((x) => usd(x.plan));
+  const levels = useMemo(() => m.stages.map((x) => x.level), [m]);
+  const has = useMemo(() => m.stages.map(() => true), [m]);
+  const dollarsText = m.stages.map((x) => usd(x.shown));
   const wordsAt = useMemo(() => dollarsText.map((t, i) => dollarsAt(s, i, t.length)), [s, dollarsText.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the one clock: it draws straight into the SVG; React never renders a frame ──
@@ -239,14 +239,14 @@ export default function FunnelView({ picture }: { picture: Picture }) {
               {m.stages.map((st, i) => {
                 const over = st.over > 0;
                 const title = st.name;
-                const body = `${usd(st.plan)} planned · paid ${usd(st.paid)} so far${over ? ` · over by ${usd(st.over)}` : ` · ${usd(st.leftAfter)} left after`}`;
+                const body = `${st.noPlan ? "no plan" : `${usd(st.plan)} planned`} · paid ${usd(st.paid)} so far${over ? ` · over by ${usd(st.over)}` : ` · ${usd(st.leftAfter)} left after`}`;
                 const mk = marks(title, body);
                 return (
                   <div
                     key={st.key}
                     {...mk}
                     role="group"
-                    aria-label={`${st.name}: ${usd(st.plan)} planned, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
+                    aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
                     className="absolute inset-x-0 z-10 flex rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
                     style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}
                     data-stage={st.key}

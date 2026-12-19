@@ -1,6 +1,6 @@
 import type { Picture } from "./words";
 import { overSentence, overSummary } from "./boxesModel";
-import { toCents, usd } from "./words";
+import { countWord, toCents, usd } from "./words";
 
 export type FunnelKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
 
@@ -16,6 +16,10 @@ export interface FunnelStage {
   /** How full the glass stands: paid as a share of plan, 0 to 1 (1 rests just under the rim). */
   level: number;
   over: number;
+  /** Spending with no plan behind it: the glass is drawn full with an orange rim and says so. */
+  noPlan: boolean;
+  /** The dollars on the glass: the plan, or what was spent when there is no plan. */
+  shown: number;
   leftAfter: number;
   /** "$4,250 left after" or "Over by $X" */
   rightFigure: string;
@@ -44,12 +48,15 @@ const dollars = (c: number): number => c / 100;
 
 export function funnelModel(p: Picture): FunnelModel {
   const takeC = toCents(p.funnel.takeHome);
-  const stages = p.funnel.layers.map((l): FunnelStage => {
+  // A layer with no plan and nothing paid has nothing to draw: it gets no glass and no row. The "left after" chain is the server's
+  // running figure, which an empty layer leaves unchanged, so it stays right for the layers shown.
+  const stages = p.funnel.layers.filter((l) => toCents(l.plan) > 0 || toCents(l.paid) > 0).map((l): FunnelStage => {
     const planC = toCents(l.plan);
     const paidC = toCents(l.paid);
     const overC = toCents(l.over);
     const afterC = toCents(l.leftAfter);
     const key = l.key as FunnelKey;
+    const noPlan = planC <= 0;
     const pct = takeC > 0 ? Math.round((planC / takeC) * 100) : 0;
     return {
       key,
@@ -57,11 +64,13 @@ export function funnelModel(p: Picture): FunnelModel {
       share: `${pct}% of take-home`,
       plan: dollars(planC),
       paid: dollars(paidC),
-      level: planC > 0 ? Math.min(1, Math.max(0, paidC / planC)) : 0,
+      level: noPlan ? 1 : Math.min(1, Math.max(0, paidC / planC)),
       over: dollars(overC),
+      noPlan,
+      shown: dollars(noPlan ? paidC : planC),
       leftAfter: dollars(afterC),
       rightFigure: overC > 0 ? `Over by ${usd(dollars(overC))}` : `${usd(dollars(afterC))} left after`,
-      rightSub: `paid ${usd(dollars(paidC))} so far`,
+      rightSub: noPlan ? `No plan · paid ${usd(dollars(paidC))} so far` : `paid ${usd(dollars(paidC))} so far`,
     };
   });
   const leftC = toCents(p.funnel.leftOver);
@@ -82,7 +91,7 @@ export function funnelModel(p: Picture): FunnelModel {
     toCardsAndLoans: dollars(toCents(p.funnel.toCardsAndLoans)),
     leftOver: dollars(leftC),
     headline,
-    description: `This month's plan in ${stages.length === 5 ? "five" : stages.length === 6 ? "six" : "four"} layers, the same groups as the River. Each glass fills as that layer is paid.`,
+    description: `This month's plan in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid.`,
     spoutWords: leftC >= 0 ? "left over" : "short",
   };
 }
