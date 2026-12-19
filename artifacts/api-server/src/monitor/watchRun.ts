@@ -8,6 +8,7 @@ import { runWatchChecks, type CheckDetail } from "./detectors";
 import { loadMonitorFacts } from "./facts";
 import { upsertFindings, type FindingEvent } from "./store";
 import { learnFromAnswers } from "./learn/expected";
+import { deliverNewFindings } from "../lib/watch/deliver";
 import type { FindingKind, MonitorFacts } from "./types";
 
 // (Watch W1) ONE LOOK at one household's budget: read what is already stored once, run every check, upsert the
@@ -120,13 +121,24 @@ async function look(
   const result = await db.transaction((tx) =>
     upsertFindings(tx, householdId, findings, ranKinds as FindingKind[], now, { watch: true, quiet, maxNew: MAX_NEW_PER_RUN }),
   );
+  // (Watch W2) Tell the household's members what is new, re-opened or a step worse (never a plain refresh). The
+  // look's first run marked its findings quiet, and `deliverNewFindings` drops those. Every text leaves through
+  // the one SMS door, with the member's quiet hours, daily limit, volume and verified number applied there. A failure to
+  // text never fails the look.
+  const toTell = result.events.filter((e) => e.event !== "bump").map((e) => e.finding.id);
+  let texts: { sent: number; held: number; skipped: number } = { sent: 0, held: 0, skipped: 0 };
+  try {
+    texts = await deliverNewFindings(householdId, toTell, now);
+  } catch (err) {
+    logger.error({ err, householdId }, "watch: alert delivery after a look failed");
+  }
   const [open] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(agentFindingsTable)
     .where(and(eq(agentFindingsTable.householdId, householdId), isNull(agentFindingsTable.resolvedAt), isNull(agentFindingsTable.dismissedAt)));
 
   // Start today's record the day the Watch ships, and on any day no nightly pass has written one yet.
-  const out: WatchRunResult["detail"] = { ...detail, deferred: result.deferred, quiet, learning: { suppressed: learning.suppressed.length, lowered: learning.lowered.length } };
+  const out: WatchRunResult["detail"] = { ...detail, deferred: result.deferred, quiet, sent: texts.sent, held: texts.held, learning: { suppressed: learning.suppressed.length, lowered: learning.lowered.length } };
   // What the page shows beside the findings, so the strip and the findings are one look: this week's lines and the
   // bank balance with its as-of time, and the avalanche's next payment day for the next look to judge.
   if (facts.watch) {

@@ -204,7 +204,7 @@ const MAKERS: Record<string, Maker> = {
     const line = nm(f.line);
     if (!needAll(spent, amount, line)) return null;
     const over = num(f.over);
-    if (over !== null && over > 0) return `${line}: ${dollars(spent!)} of ${dollars(amount!)}. ${dollars(over)} over. Nothing left until Sunday.`;
+    if (over !== null && over > 0) return `${line}: ${dollars(spent!)} of ${dollars(amount!)}. ${dollars(over)} over.`;
     return `${line}: ${dollars(spent!)} of ${dollars(amount!)} this week. ${dollars(Math.max(0, amount! - spent!))} left.`;
   },
   weekly_total: (f) => {
@@ -421,7 +421,7 @@ const JABS: Record<string, (f: Facts) => string> = {
   weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "The week still has days in it." : "Steady. Do not get cocky."),
   monthly_line: (f) => (f.noBudget === true ? "It could use a number." : "That line had a number for a reason."),
   repeat_unplanned: () => "A new regular. The plan was not told.",
-  new_subscription: () => "Welcome to the family, I guess.",
+  new_subscription: () => "The household just got bigger. Nobody voted.",
   big_charge: () => "The plan was not consulted.",
   card_creep: () => "The card is growing on its own.",
 };
@@ -542,12 +542,29 @@ const TODO: Record<string, readonly [blunt: string, plain: string]> = {
 };
 
 /** The ONE thing to do, from the most important finding. Fixed wording; the same facts in every tone (none are quoted). */
-export function todoLine(findings: readonly Pick<LineFinding, "kind">[], tone: Tone = "blunt"): string | null {
+export function todoLine(
+  findings: readonly Pick<LineFinding, "kind">[],
+  tone: Tone = "blunt",
+  opts: { turnDay?: string; lines?: number } = {},
+): string | null {
   const top = findings[0];
   if (!top) return null;
+  // Weekly lines: said ONCE, with the day the week turns (the line texts themselves carry no instruction).
+  if (top.kind === "weekly_line" && opts.turnDay) {
+    const many = (opts.lines ?? 1) > 1;
+    return tone === "plain"
+      ? `Next step: hold spending on ${many ? "those lines" : "that line"} until ${opts.turnDay}.`
+      : `Do first: Hold ${many ? "those lines" : "that line"} until ${opts.turnDay}.`;
+  }
   const t = TODO[top.kind];
   if (!t) return tone === "plain" ? "Next step: open H2 and look." : "Do first: open H2 and look.";
   return tone === "plain" ? `Next step: ${t[1]}` : `Do first: ${t[0]}`;
+}
+
+/** Dollars over an amount, from the finding's own stored facts (`over` or `overBy`); 0 when it carries none. */
+export function overDollars(finding: Pick<LineFinding, "payload">): number {
+  const f = factsOf(finding.payload);
+  return Math.max(0, num(f.over) ?? num(f.overBy) ?? 0);
 }
 
 /** True when the findings include something that went over an amount. */

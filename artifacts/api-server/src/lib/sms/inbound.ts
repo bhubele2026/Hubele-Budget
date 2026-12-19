@@ -13,7 +13,7 @@ import { answerLastAlert, isExpectedReply } from "../watch/replies";
 // about a message we sent. Both are called by routes/sms.ts after the
 // X-Twilio-Signature check passed.
 
-export type InboundAction = "stop" | "start" | "help" | "expected" | "volume" | "ambiguous" | "duplicate" | "unhandled" | "unknown_sender";
+export type InboundAction = "stop" | "start" | "help" | "expected" | "volume" | "taught" | "asked" | "capped" | "ambiguous" | "duplicate" | "unhandled" | "unknown_sender";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const START_WORDS = new Set(["START", "UNSTOP", "YES"]);
@@ -80,7 +80,7 @@ export async function recordSmsInbound(input: {
 }
 
 /** Verified settings rows for this number, of people who are STILL members: the people a text from it can speak for. */
-async function verifiedRowsFor(fromE164: string): Promise<RecapSettings[]> {
+export async function verifiedRowsFor(fromE164: string): Promise<RecapSettings[]> {
   const rows = await db
     .select({ s: recapSettingsTable })
     .from(recapSettingsTable)
@@ -204,8 +204,8 @@ async function handleInbound(input: { providerMessageId: string; fromE164: strin
     }
   }
 
-  // Anything else from a verified number goes to the sms.inbound queue; the
-  // handler records it as "unhandled" (two-way texting is a later package).
+  // Anything else from a verified number goes to the sms.inbound queue: the handler answers it ("remember ..." teaches
+  // the Brain, anything else is a question for Ask H2) and finishes the audit row. Until then the row says "unhandled".
   await emit(QUEUES.smsInbound, { providerMessageId, fromE164, body }, { singletonKey: providerMessageId });
   // The audit row says so whether or not the queue is reachable.
   await finishInbound(providerMessageId, "unhandled", first.userId);
