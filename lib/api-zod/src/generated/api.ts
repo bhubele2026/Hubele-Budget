@@ -3216,6 +3216,194 @@ export const GetBudgetPictureResponse = zod.object({
 });
 
 /**
+ * (Click-in 2) The rows `GET /budget/months/{monthStart}` adds a figure up from, largest first. They come out of the SAME read of the month's ledger (`readBudgetMonthSpend`: one snapshot, one pending/posted pairing, one filing, one split expansion), so `total` equals the figure to the cent: an expense line's `actualAmount` (a refund on it counts nowhere), an income line's, or the sum over the lines asked for. A split row appears once per part. `total` and `count` are for ALL the rows; `rows` holds at most `limit` and `capped` says some were left out. Read-only.
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+export const getBudgetMonthRowsPathMonthStartMax = 10;
+
+export const GetBudgetMonthRowsParams = zod.object({
+  monthStart: zod.coerce.string().max(getBudgetMonthRowsPathMonthStartMax),
+});
+
+export const getBudgetMonthRowsQueryCategoryIdsMax = 4000;
+
+export const getBudgetMonthRowsQueryLimitDefault = 100;
+export const getBudgetMonthRowsQueryLimitMax = 100;
+
+export const GetBudgetMonthRowsQueryParams = zod.object({
+  scope: zod
+    .enum(["expenses", "income"])
+    .optional()
+    .describe(
+      '\"expenses\" = every expense line (the headline Spent), \"income\" = every income line (the Income chip). Omit it and name the lines with `categoryIds`.',
+    ),
+  categoryIds: zod.coerce
+    .string()
+    .max(getBudgetMonthRowsQueryCategoryIdsMax)
+    .optional()
+    .describe("Comma-separated category ids (one line, or a group's lines)."),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getBudgetMonthRowsQueryLimitMax)
+    .default(getBudgetMonthRowsQueryLimitDefault),
+});
+
+export const GetBudgetMonthRowsResponse = zod.object({
+  monthStart: zod.string(),
+  total: zod.string().describe("Dollars"),
+  count: zod.number(),
+  capped: zod.boolean(),
+  limit: zod.number(),
+  rows: zod.array(
+    zod
+      .object({
+        kind: zod.enum(["adjustment"]).optional(),
+        id: zod
+          .string()
+          .describe("The transaction's id (opens it in the editor)."),
+        key: zod
+          .string()
+          .describe(
+            "Unique in the answer (a split row appears once per part).",
+          ),
+        date: zod.string().describe("YYYY-MM-DD"),
+        name: zod
+          .string()
+          .describe("The merchant as H2 shows it (a person's rename wins)."),
+        description: zod.string().describe("What the bank sent."),
+        accountName: zod.string(),
+        mask: zod.string().nullable(),
+        categoryId: zod.string().nullable(),
+        categoryName: zod.string().nullable(),
+        pending: zod.boolean(),
+        amount: zod
+          .string()
+          .describe("Dollars, two decimals, as the figure counts it."),
+      })
+      .describe(
+        "One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.",
+      ),
+  ),
+});
+
+/**
+ * (Click-in 2) The lines `GET /budget/picture`'s layer figures are summed from, placed by the same `layerOf`: `plan` and `paid` equal the layer's `plan` and `paid` to the cent (`cards` = the minimums and the extra payment together). Read-only.
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+export const getBudgetLayerLinesQueryMonthRegExp = new RegExp(
+  "^\\d{4}-(0[1-9]|1[0-2])$",
+);
+
+export const GetBudgetLayerLinesQueryParams = zod.object({
+  month: zod.coerce
+    .string()
+    .regex(getBudgetLayerLinesQueryMonthRegExp)
+    .describe("YYYY-MM"),
+  layer: zod.enum([
+    "bills",
+    "minimums",
+    "everyday",
+    "weekly",
+    "extra",
+    "cards",
+  ]),
+});
+
+export const GetBudgetLayerLinesResponse = zod.object({
+  monthStart: zod.string(),
+  layer: zod.enum([
+    "bills",
+    "minimums",
+    "everyday",
+    "weekly",
+    "extra",
+    "cards",
+  ]),
+  count: zod.number(),
+  plan: zod.string().describe("Dollars; the sum of the pieces' plans."),
+  paid: zod.string().describe("Dollars; the sum of the pieces' paid."),
+  pieces: zod.array(
+    zod.object({
+      categoryId: zod.string(),
+      name: zod.string(),
+      plan: zod.string(),
+      paid: zod.string(),
+      over: zod.string(),
+      noBudget: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * (Click-in 2) A calendar day is the weekly lines' spending that day on the household spending rule (the change in the week's running figure, net of refunds). The rows are the shares of that same pass dated that day; a refund not netted in full is one labelled `adjustment` row, so `total` is the day's figure to the cent. Read-only.
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+export const getBudgetPictureDayRowsQueryMonthRegExp = new RegExp(
+  "^\\d{4}-(0[1-9]|1[0-2])$",
+);
+export const getBudgetPictureDayRowsQueryDateMax = 10;
+
+export const getBudgetPictureDayRowsQueryLimitDefault = 100;
+export const getBudgetPictureDayRowsQueryLimitMax = 100;
+
+export const GetBudgetPictureDayRowsQueryParams = zod.object({
+  month: zod.coerce
+    .string()
+    .regex(getBudgetPictureDayRowsQueryMonthRegExp)
+    .describe(
+      "YYYY-MM, the month the picture shows (it decides which lines are weekly).",
+    ),
+  date: zod.coerce
+    .string()
+    .max(getBudgetPictureDayRowsQueryDateMax)
+    .describe("YYYY-MM-DD, a day of a week the calendar shows."),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getBudgetPictureDayRowsQueryLimitMax)
+    .default(getBudgetPictureDayRowsQueryLimitDefault),
+});
+
+export const GetBudgetPictureDayRowsResponse = zod.object({
+  date: zod.string(),
+  total: zod.string(),
+  count: zod.number(),
+  capped: zod.boolean(),
+  limit: zod.number(),
+  rows: zod.array(
+    zod
+      .object({
+        kind: zod.enum(["adjustment"]).optional(),
+        id: zod
+          .string()
+          .describe("The transaction's id (opens it in the editor)."),
+        key: zod
+          .string()
+          .describe(
+            "Unique in the answer (a split row appears once per part).",
+          ),
+        date: zod.string().describe("YYYY-MM-DD"),
+        name: zod
+          .string()
+          .describe("The merchant as H2 shows it (a person's rename wins)."),
+        description: zod.string().describe("What the bank sent."),
+        accountName: zod.string(),
+        mask: zod.string().nullable(),
+        categoryId: zod.string().nullable(),
+        categoryName: zod.string().nullable(),
+        pending: zod.boolean(),
+        amount: zod
+          .string()
+          .describe("Dollars, two decimals, as the figure counts it."),
+      })
+      .describe(
+        "One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.",
+      ),
+  ),
+});
+
+/**
  * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
  * @summary How the weekly everyday amount is split across expense categories
  */
@@ -6841,6 +7029,58 @@ export const GetAmexSummaryRowsResponse = zod.object({
       }),
     )
     .describe("The largest first (ties: newest first)."),
+});
+
+/**
+ * (Click-in 2) The charges on a card's own ledger that wait for a match or a category: the very ids `countNeedsYouSplit` counts `card` from (the spine's `reviewCountCard`), listed largest first. `count` equals the chip. `total` is the signed sum of the amounts, money out negative. Read-only.
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+export const getAmexNeedsYouRowsQueryLimitDefault = 100;
+export const getAmexNeedsYouRowsQueryLimitMax = 100;
+
+export const GetAmexNeedsYouRowsQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getAmexNeedsYouRowsQueryLimitMax)
+    .default(getAmexNeedsYouRowsQueryLimitDefault),
+});
+
+export const GetAmexNeedsYouRowsResponse = zod.object({
+  total: zod.string(),
+  count: zod.number(),
+  capped: zod.boolean(),
+  limit: zod.number(),
+  rows: zod.array(
+    zod
+      .object({
+        kind: zod.enum(["adjustment"]).optional(),
+        id: zod
+          .string()
+          .describe("The transaction's id (opens it in the editor)."),
+        key: zod
+          .string()
+          .describe(
+            "Unique in the answer (a split row appears once per part).",
+          ),
+        date: zod.string().describe("YYYY-MM-DD"),
+        name: zod
+          .string()
+          .describe("The merchant as H2 shows it (a person's rename wins)."),
+        description: zod.string().describe("What the bank sent."),
+        accountName: zod.string(),
+        mask: zod.string().nullable(),
+        categoryId: zod.string().nullable(),
+        categoryName: zod.string().nullable(),
+        pending: zod.boolean(),
+        amount: zod
+          .string()
+          .describe("Dollars, two decimals, as the figure counts it."),
+      })
+      .describe(
+        "One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.",
+      ),
+  ),
 });
 
 export const ListWeeklySettlementsQueryParams = zod.object({
@@ -11385,6 +11625,114 @@ export const GetBankingReviewResponse = zod
   .describe(
     '(S4) One bank account\'s period: balance, cash in and out, the plan occurrences due in it, and every counted row placed exactly once — in one of the five \"not in the plan\" buckets or as planned. Money is a two-decimal string, signed (negative is money out) unless named in \/ out. See GET \/banking\/review for the rules.',
   );
+
+/**
+ * (Click-in 2) The rows `GET /banking/review`'s `cashFlow.moneyIn` / `moneyOut` are summed from: the same ledger SQL (the same register, overrides and filter), listed, largest first. `total` equals the figure to the cent; `count` and `total` are for ALL the rows, `rows` the largest `limit`. Read-only.
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+export const getBankingFlowRowsQueryAccountMax = 64;
+
+export const getBankingFlowRowsQueryFromMax = 10;
+
+export const getBankingFlowRowsQueryToMax = 10;
+
+export const getBankingFlowRowsQueryLimitDefault = 100;
+export const getBankingFlowRowsQueryLimitMax = 100;
+
+export const GetBankingFlowRowsQueryParams = zod.object({
+  account: zod.coerce
+    .string()
+    .max(getBankingFlowRowsQueryAccountMax)
+    .optional(),
+  from: zod.coerce.string().max(getBankingFlowRowsQueryFromMax),
+  to: zod.coerce.string().max(getBankingFlowRowsQueryToMax),
+  dir: zod.enum(["in", "out"]),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getBankingFlowRowsQueryLimitMax)
+    .default(getBankingFlowRowsQueryLimitDefault),
+});
+
+export const GetBankingFlowRowsResponse = zod.object({
+  dir: zod.enum(["in", "out"]),
+  period: zod.object({
+    from: zod.string(),
+    to: zod.string(),
+  }),
+  total: zod.string(),
+  count: zod.number(),
+  capped: zod.boolean(),
+  limit: zod.number(),
+  rows: zod.array(
+    zod
+      .object({
+        kind: zod.enum(["adjustment"]).optional(),
+        id: zod
+          .string()
+          .describe("The transaction's id (opens it in the editor)."),
+        key: zod
+          .string()
+          .describe(
+            "Unique in the answer (a split row appears once per part).",
+          ),
+        date: zod.string().describe("YYYY-MM-DD"),
+        name: zod
+          .string()
+          .describe("The merchant as H2 shows it (a person's rename wins)."),
+        description: zod.string().describe("What the bank sent."),
+        accountName: zod.string(),
+        mask: zod.string().nullable(),
+        categoryId: zod.string().nullable(),
+        categoryName: zod.string().nullable(),
+        pending: zod.boolean(),
+        amount: zod
+          .string()
+          .describe("Dollars, two decimals, as the figure counts it."),
+      })
+      .describe(
+        "One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.",
+      ),
+  ),
+});
+
+/**
+ * (Click-in 2) The month's planned items `GET /banking/review`'s `plannedMonth` counts a chip from (done, skipped, not in, late), from the same placing (`classifyPlannedMonth`): `count` equals the chip. `total` is the signed sum of the planned amounts. Empty for an account that has no plan. Read-only.
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+export const getBankingPlannedRowsQueryAccountMax = 64;
+
+export const getBankingPlannedRowsQueryToMax = 10;
+
+export const GetBankingPlannedRowsQueryParams = zod.object({
+  account: zod.coerce
+    .string()
+    .max(getBankingPlannedRowsQueryAccountMax)
+    .optional(),
+  to: zod.coerce
+    .string()
+    .max(getBankingPlannedRowsQueryToMax)
+    .describe("Any day of the month (the review's period end)."),
+  bucket: zod.enum(["done", "skipped", "notIn", "late"]),
+});
+
+export const GetBankingPlannedRowsResponse = zod.object({
+  bucket: zod.enum(["done", "skipped", "notIn", "late"]),
+  month: zod.string().describe("YYYY-MM"),
+  count: zod.number(),
+  total: zod
+    .string()
+    .describe("The signed sum of the planned amounts (money in is positive)."),
+  pieces: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      dueDate: zod.string(),
+      planned: zod.string().nullable(),
+      state: zod.string().describe("The plan's own word for where it stands."),
+    }),
+  ),
+});
 
 /**
  * After the bank auto-sort did what it was sure of: `match` items are the bank rows still waiting for a match (exactly what the Review badge counts: this household month, the forecast's account, in the forecast, no deciding answer); `category` items are the categorization review queue, one per charge. A charge on both is one `match` item whose reason mentions the category. `count` is the figure every badge shows (the spine's reviewCount, GET /forecast/review-count, the banking review's badgeCount). Items are newest first and capped at `limit`; `truncated` says when the cap cut the list (otherwise count = items.length). A match suggestion's `planOccurrenceId` is `<recurringItemId>|<occurrenceDate>` (answer it with POST /forecast/resolutions); a category suggestion's `reviewItemId` is the queue decision (POST /categorization/review/{decisionId}/accept). Read-only.

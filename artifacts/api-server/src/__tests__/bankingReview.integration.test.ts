@@ -39,6 +39,7 @@ vi.mock("../middlewares/requireAuth", () => ({
 import {
   db,
   budgetCategoriesTable,
+  categoryDecisionsTable,
   debtsTable,
   forecastResolutionsTable,
   forecastSettingsTable,
@@ -52,6 +53,7 @@ import bankingRouter from "../routes/banking";
 import transactionsLedgerRouter from "../routes/transactionsLedger";
 import forecastRouter from "../routes/forecast";
 import spineRouter from "../routes/spine";
+import clickInRowsRouter from "../routes/clickInRows";
 import { computeReviewCount } from "../lib/reviewCount";
 import { buildForecastLedger } from "../lib/forecastLedger";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -80,7 +82,7 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-for (const r of [bankingRouter, transactionsLedgerRouter, forecastRouter, spineRouter]) app.use(r);
+for (const r of [bankingRouter, transactionsLedgerRouter, forecastRouter, spineRouter, clickInRowsRouter]) app.use(r);
 
 let server: Server;
 let baseUrl = "";
@@ -709,5 +711,99 @@ describe("S4 · GET /banking/review — another account", () => {
     expect(r.cashFlow).toMatchObject({ count: 2, net: "501.20" });
     // The badge is the household's, whatever account is reviewed. (S6: 16 → 15, the Shell pair once; G1 item 2: 12.)
     expect(r.reviewInbox.badgeCount).toBe(12);
+  });
+});
+
+// ⭐ (click-in 2) The rows behind Banking's In / Out figures, the Planned card's chips, and Cards' "needs you" chip.
+describe("click-in 2 · the rows behind a Banking figure add up to it, to the cent", () => {
+  const cents2 = (v: string) => Math.round(Number(v) * 100);
+  const RANGES = ["from=2026-10-01&to=2026-10-14", "from=2026-08-01&to=2026-10-14", "from=2026-09-01&to=2026-09-30", "from=2026-10-11&to=2026-10-12"];
+
+  it("⭐ In and Out: rows total == cashFlow.moneyIn / moneyOut for every range and both accounts; sum(rows) == total", async () => {
+    let listed = 0;
+    for (const base of [...RANGES, ...RANGES.map((r) => `account=${acct.savings.rowId}&${r}`)]) {
+      const r = await review(base);
+      for (const [dir, figure] of [["in", r.cashFlow.moneyIn], ["out", r.cashFlow.moneyOut]] as const) {
+        const rows = await get(`/banking/flow-rows?${base}&dir=${dir}`);
+        expect(rows.total, `${base} ${dir}`).toBe(figure);
+        expect(rows.rows.reduce((t: number, x: Json) => t + cents2(x.amount), 0), `${base} ${dir} sum`).toBe(cents2(figure));
+        expect(rows.count).toBe(rows.rows.length);
+        expect(rows.capped).toBe(false);
+        listed += rows.count;
+      }
+    }
+    expect(listed).toBeGreaterThan(10);
+  });
+
+  it("a pending row its posted row replaced is in neither list; a capped list keeps the full total", async () => {
+    const base = "from=2026-10-01&to=2026-10-14";
+    const r = await review(base);
+    const out = await get(`/banking/flow-rows?${base}&dir=out&limit=3`);
+    expect(out.total).toBe(r.cashFlow.moneyOut);
+    expect(out.capped).toBe(out.count > 3);
+    expect(out.rows.length).toBeLessThanOrEqual(3);
+    const all = [...(await get(`/banking/flow-rows?${base}&dir=out`)).rows, ...(await get(`/banking/flow-rows?${base}&dir=in`)).rows];
+    expect(all.filter((x: Json) => x.id === row.shellPending)).toEqual([]);
+    expect(r.cashFlow.supersededExcluded).toBeGreaterThan(0);
+  });
+
+  it("⭐ the Planned chips: items == the chip's count, and a late item is a late item", async () => {
+    let seen = 0;
+    for (const base of ["from=2026-10-01&to=2026-10-14", "from=2026-09-01&to=2026-09-30", "from=2026-10-11&to=2026-10-12"]) {
+      const r = await review(base);
+      const pm = r.plannedMonth;
+      expect(pm).not.toBeNull();
+      const to = base.split("to=")[1]!;
+      for (const [bucket, n] of [["done", pm.done], ["skipped", pm.skipped], ["notIn", pm.notIn], ["late", pm.late]] as const) {
+        const rows = await get(`/banking/planned-rows?to=${to}&bucket=${bucket}`);
+        expect(rows.count, `${base} ${bucket}`).toBe(n);
+        expect(rows.pieces).toHaveLength(n);
+        seen += n;
+        if (bucket === "late") expect(rows.pieces.map((p: Json) => p.id).sort()).toEqual(pm.lateItems.map((l: Json) => l.key).sort());
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("another account has no plan: the planned list is empty, as the card is", async () => {
+    const rows = await get(`/banking/planned-rows?account=${acct.savings.rowId}&to=2026-10-14&bucket=done`);
+    expect(rows).toMatchObject({ count: 0, pieces: [], total: "0.00" });
+  });
+
+  it("⭐ Cards' needs-you chip: the rows == the spine's reviewCountCard (with a card charge waiting for its category)", async () => {
+    const before = await get("/amex/needs-you-rows");
+    expect(before.count).toBe((await get("/spine")).reviewCountCard);
+    const [decision] = await db
+      .insert(categoryDecisionsTable)
+      .values({
+        householdId: HH,
+        transactionId: row.cardCharge!,
+        source: "memory",
+        categoryId: cat.dining ?? null,
+        previousCategoryId: null,
+        confidence: "0.750",
+        band: "provisional",
+        explanation: "H2's best guess.",
+        inputHash: `ci2-${randomUUID().slice(0, 8)}`,
+        createdAt: new Date("2026-10-13T09:00:00-05:00"),
+      })
+      .returning({ id: categoryDecisionsTable.id });
+    try {
+      const spine = await get("/spine");
+      const rows = await get("/amex/needs-you-rows");
+      expect(rows.count).toBe(spine.reviewCountCard);
+      expect(rows.count).toBe(before.count + 1);
+      expect(rows.rows.map((x: Json) => x.id)).toContain(row.cardCharge);
+      expect(rows.rows.length).toBe(Math.min(rows.count, 100));
+      expect(rows.rows.reduce((t: number, x: Json) => t + cents2(x.amount), 0)).toBe(cents2(rows.total));
+    } finally {
+      await db.delete(categoryDecisionsTable).where(eq(categoryDecisionsTable.id, decision!.id));
+    }
+  });
+
+  it("refuses a bad day or direction", async () => {
+    for (const path of ["/banking/flow-rows?from=2026-10-01&to=nope&dir=in", "/banking/flow-rows?from=2026-10-01&to=2026-10-14&dir=sideways", "/banking/flow-rows?from=2026-10-14&to=2026-10-01&dir=in", "/banking/planned-rows?to=2026-10-14&bucket=upcoming"]) {
+      expect((await call(path)).status, path).toBe(400);
+    }
   });
 });

@@ -1,14 +1,10 @@
 import { Router, type IRouter } from "express";
 import { and, eq, ne, sql, asc, desc, lt, gte, inArray, isNull, notInArray } from "drizzle-orm";
-import { findSupersededPendingForRange } from "../lib/supersededPending";
-import { uncategorizedCategoryIds } from "../lib/pendingFiling";
-import { aggregateBudgetMonth } from "../lib/budgetActuals";
-import { loadPaymentTwins, withSkipped } from "../lib/paymentTwins";
-import { patchRows, patchSupersede, type CorrectionOverlay } from "../lib/correctionOverlay";
+import { readBudgetMonthSpend } from "../lib/budgetMonthSpend";
+import type { CorrectionOverlay } from "../lib/correctionOverlay";
 import { reconcileMonthSpend, type MonthSpendReconciliation } from "../lib/spendingReconcile";
 import { TRACKING_START } from "../lib/spendingFacts";
 import { todayDate } from "../lib/billsSummary";
-import { expandSplits, loadSplitsByTxn } from "../lib/categorizer/splits";
 import {
   db,
   avalancheSettingsTable,
@@ -2101,94 +2097,9 @@ export async function buildBudgetMonthView(
       }
     }
 
-    const monthEndStr = monthEndExclusive(monthStart);
-
-    // ⭐ (PR-D, owner decisions 6 and 14) A PENDING PURCHASE COUNTS ONCE, AND A
-    // POSTED ROW CARRIES THE FILING OF THE PENDING ROW IT REPLACED — Spending's
-    // rule, from the same two helpers.
-    //   - "When they post, replace the pending version and adjust for the final
-    //     amount": a $40 pending charge that posts at $48 is $48, not $88. A
-    //     replaced pending row counts in NO figure below.
-    //   - Sync inserts the posted row bare (no category, no allowance flag). It
-    //     counts under the pending row's filing wherever it lacks its own
-    //     (`effectiveFiling`, review H1); a posted row filed on its own keeps
-    //     its own (review M2). Read-time only — nothing is written.
-    //   - Pairs come from `findSupersededPendingForRange`: the whole-ledger
-    //     answer for rows in this month, read from a window around it, and
-    //     skipped when no pending row is in reach (review M3).
-    //
-    // ⚠️ ONE SNAPSHOT (review NIT6): the pending-row check, the pairing and the
-    // month's rows are read in one REPEATABLE READ, read-only transaction, so a
-    // sync landing mid-read cannot pair rows the totals never saw.
-    //
-    // Bank-style sources (Plaid bank, manual, import): NEGATIVE amounts are
-    // spend, POSITIVE are inflow. Amex (`source='amex'`, Task #93/#130): the
-    // reverse. Transfers are excluded from both. Arithmetic: `budgetActuals.ts`.
-    const snapshot = await db.transaction(
-      async (tx) => {
-        const supersede = await findSupersededPendingForRange(
-          householdId,
-          monthStart,
-          addDaysISO(monthEndStr, -1),
-          tx,
-        );
-        const monthRows = await tx
-          .select({
-            id: transactionsTable.id,
-            description: transactionsTable.description,
-            source: transactionsTable.source,
-            amount: transactionsTable.amount,
-            pending: transactionsTable.pending,
-            isTransfer: transactionsTable.isTransfer,
-            isExternalCardPayment: transactionsTable.isExternalCardPayment,
-            categoryId: transactionsTable.categoryId,
-            debtId: transactionsTable.debtId,
-            // (round 4, review H1/H2) THE signal `effectiveFiling` decides
-            // hand-vs-automatic and transfer inheritance from.
-            isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-            // (WP6) What the one spending rule reads beside the filing, so the
-            // month's reconciliation with household spending uses these rows.
-            occurredOn: transactionsTable.occurredOn,
-            plaidAccountId: transactionsTable.plaidAccountId,
-            pfcDetailed: transactionsTable.pfcDetailed,
-            pfcPrimary: transactionsTable.pfcPrimary,
-          })
-          .from(transactionsTable)
-          .where(
-            and(
-              eq(transactionsTable.householdId, householdId),
-              sql`${transactionsTable.occurredOn} >= ${monthStart}`,
-              sql`${transactionsTable.occurredOn} < ${monthEndStr}`,
-            ),
-          );
-        // ⭐ (F1 item 3) A hand-recorded payment and the bank's row for it are one
-        // payment: the bank twin counts nowhere here (`lib/paymentTwins.ts`), so
-        // the month's Spent, every line and the reconciliation count it once,
-        // under the envelope the hand-recorded payment was filed in.
-        const twins = await loadPaymentTwins(householdId, monthStart, addDaysISO(monthEndStr, -1), tx);
-        // (Q2) A dry run reads the rows and the pairs' filing as a proposed fix would leave them.
-        return {
-          supersede: withSkipped(patchSupersede(supersede, opts.overlay), twins.skipIds),
-          monthRows: patchRows(monthRows, opts.overlay),
-        };
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
-    // (round 4) A hand filing on a pending row beats an automatic one on its
-    // posted row, decided from the stored `isTransferUserOverridden` flag —
-    // never by re-reading mapping rules (review H1).
-    const uncategorizedIds = uncategorizedCategoryIds(allCats);
-    // (PR-A) Category totals of split rows come from their splits.
-    const splitParts = expandSplits(
-      snapshot.monthRows,
-      await loadSplitsByTxn(householdId, { from: monthStart, to: addDaysISO(monthEndStr, -1) }),
-    );
-    const monthSpend = aggregateBudgetMonth(
-      snapshot.monthRows,
-      snapshot.supersede,
-      { uncategorizedIds },
-      splitParts,
-    );
+    // ⭐ (click-in 2) The month's one read of its ledger (pending pairs, filing, splits, one pass of `aggregateBudgetMonth`),
+    // now in `lib/budgetMonthSpend.ts` so the rows behind a figure come from the same read. Moved unchanged.
+    const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
     const replacedInMonth = monthSpend.replacedPendingIds;
 
     type SourceBucket = { source: string; count: number; amount: number };

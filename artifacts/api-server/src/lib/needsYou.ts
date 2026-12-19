@@ -148,18 +148,52 @@ export interface NeedsYouCounts {
   other: number;
 }
 
-/** How many of these charges sit on a card's own ledger (`isCardLedgerRow`: a credit account, or a card ledger source). */
-async function countCardRows(householdId: string, ids: string[]): Promise<number> {
-  if (ids.length === 0) return 0;
+/** Which of these charges sit on a card's own ledger (`isCardLedgerRow`: a credit account, or a card ledger source). */
+async function cardRowsOf(householdId: string, ids: string[]) {
+  if (ids.length === 0) return [];
   const rows = await db
-    .select({ source: transactionsTable.source, type: plaidAccountsTable.type })
+    .select({
+      id: transactionsTable.id,
+      source: transactionsTable.source,
+      type: plaidAccountsTable.type,
+      occurredOn: transactionsTable.occurredOn,
+      description: transactionsTable.description,
+      amount: transactionsTable.amount,
+      pending: transactionsTable.pending,
+      categoryId: transactionsTable.categoryId,
+      plaidAccountId: transactionsTable.plaidAccountId,
+    })
     .from(transactionsTable)
     .leftJoin(
       plaidAccountsTable,
       and(eq(plaidAccountsTable.accountId, transactionsTable.plaidAccountId), eq(plaidAccountsTable.householdId, householdId)),
     )
     .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, ids)));
-  return rows.filter((r) => isCardLedgerRow(r.source, r.type)).length;
+  return rows.filter((r) => isCardLedgerRow(r.source, r.type));
+}
+
+/** How many of these charges sit on a card's own ledger. */
+async function countCardRows(householdId: string, ids: string[]): Promise<number> {
+  return (await cardRowsOf(householdId, ids)).length;
+}
+
+/**
+ * ⭐ (click-in 2) THE CHARGES BEHIND CARDS' "needs you" CHIP: the very list `countNeedsYouSplit` counts `card` from (the
+ * same ids, the same card test), with what the row editor and the pop-up need. Newest first; the caller sizes and caps.
+ */
+export async function listNeedsYouCardRows(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}) {
+  const { matchIds, categoryIds } = await readNeedsYouIds(householdId, ownerUserId, opts);
+  const rows = await cardRowsOf(householdId, [...matchIds, ...categoryIds]);
+  return rows.map((r) => ({
+    id: r.id,
+    date: r.occurredOn,
+    description: r.description ?? "",
+    plaidAccountId: r.plaidAccountId,
+    categoryId: r.categoryId,
+    pending: r.pending === true,
+    // Signed as the register shows money: out is negative. A card-ledger row of source `amex` stores a charge as positive.
+    cents: (r.source === "amex" ? -1 : 1) * Math.round((Number(r.amount) || 0) * 100),
+  }));
 }
 
 /**

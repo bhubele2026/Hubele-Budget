@@ -38,8 +38,22 @@ export interface CategoryActual {
   sources: Map<string, { count: number; spend: number; inflow: number }>;
 }
 
+/**
+ * ⭐ (click-in 2) ONE ROW'S SHARE of ONE category's actual, in cents, exactly as it was added in `byCategory`. A row filed whole has
+ * one share; a split row has one per part. The rows behind a Budget figure are these, so a figure and its rows cannot differ.
+ */
+export interface BudgetShare {
+  rowId: string;
+  categoryId: string;
+  spend: number;
+  inflow: number;
+  pending: boolean;
+}
+
 export interface BudgetMonthSpend {
   byCategory: Map<string, CategoryActual>;
+  /** Every share that went into `byCategory`, in the order the rows were read. */
+  shares: BudgetShare[];
   /** Pending rows in the month a posted row replaced: counted nowhere. Sorted. */
   replacedPendingIds: string[];
   /** Posted rows counted under a category they do not store. Sorted by id. */
@@ -69,6 +83,7 @@ export function aggregateBudgetMonth(
   splitParts: ReadonlyMap<string, readonly { categoryId: string; amount: string }[]> = new Map(),
 ): BudgetMonthSpend {
   const byCategory = new Map<string, CategoryActual>();
+  const shareList: BudgetShare[] = [];
   const replacedPendingIds: string[] = [];
   const inheritedCategories: { transactionId: string; categoryId: string }[] = [];
 
@@ -115,10 +130,11 @@ export function aggregateBudgetMonth(
       s.inflow += inflow;
       a.sources.set(row.source, s);
       byCategory.set(categoryId, a);
+      shareList.push({ rowId: row.id, categoryId, spend, inflow, pending: row.pending });
     }
   }
 
   replacedPendingIds.sort();
   inheritedCategories.sort((a, b) => a.transactionId.localeCompare(b.transactionId));
-  return { byCategory, replacedPendingIds, inheritedCategories };
+  return { byCategory, shares: shareList, replacedPendingIds, inheritedCategories };
 }

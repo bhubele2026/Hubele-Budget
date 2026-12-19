@@ -158,6 +158,34 @@ function toCents(n: number): number {
   return Math.round(n * 100);
 }
 
+/** ⭐ (click-in 2) One share of one category's spending, or one refund netted off it (`collect`). Whole cents, positive. */
+export interface SpendingShare {
+  kind: "spend" | "refund";
+  txId: string;
+  date: string;
+  categoryId: string;
+  cents: number;
+  description: string;
+  plaidAccountId: string | null;
+  pending: boolean;
+  /** The account the refund nets against (`netAccountOf`). */
+  netAccount: string;
+}
+
+/**
+ * ⭐ (click-in 2) The shares `buildSpendingFacts` adds up for a range, listed: the same pass (it is the facts' own
+ * function, not a copy), so a figure read from `byCategory` and these shares cannot disagree. Not kept in the ledger cache.
+ */
+export async function buildSpendingShares(
+  householdId: string,
+  rangeStart: string,
+  rangeEnd: string,
+): Promise<{ facts: SpendingFacts; shares: SpendingShare[] }> {
+  const shares: SpendingShare[] = [];
+  const facts = await buildSpendingFactsUncached(householdId, rangeStart, rangeEnd, { collect: (e) => shares.push(e) });
+  return { facts, shares };
+}
+
 function topByTotal<T extends { total: number }>(arr: T[], n: number): T[] {
   return [...arr].sort((a, b) => b.total - a.total).slice(0, n);
 }
@@ -190,6 +218,11 @@ async function buildSpendingFactsUncached(
      * `findSupersededPending`. Omitted, they are read here for this range.
      */
     supersede?: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds">;
+    /**
+     * ⭐ (click-in 2) Told of every share this pass puts into `byCategory` (a purchase) or takes off it (a refund netted
+     * on its category), as it does it. Reads nothing more and changes nothing; `buildSpendingShares` is its only caller.
+     */
+    collect?: (e: SpendingShare) => void;
   } = {},
 ): Promise<SpendingFacts> {
   // (PR2) The default window is the household's last 30 days, ending on the
@@ -393,7 +426,10 @@ async function buildSpendingFactsUncached(
             const shares = parts
               ? parts.map((p) => ({ cid: p.categoryId, cents: toCents(creditAmount({ amount: p.amount, source: t.source })) }))
               : [{ cid: t.categoryId as string, cents: toCents(creditAmount(tx)) }];
-            for (const sh of shares) addIn(catRefundByAcct, acct, sh.cid, sh.cents);
+            for (const sh of shares) {
+              addIn(catRefundByAcct, acct, sh.cid, sh.cents);
+              opts.collect?.({ kind: "refund", txId: row.id, date: t.occurredOn, categoryId: sh.cid, cents: sh.cents, description: t.description ?? "", plaidAccountId: t.plaidAccountId ?? null, pending: row.pending, netAccount: acct });
+            }
           }
         }
       }
@@ -454,6 +490,7 @@ async function buildSpendingFactsUncached(
         cat.txnCount += 1;
         byCat.set(sh.cid, cat);
         addIn(catSpendByAcct, acct, sh.cid, toCents(sh.spend));
+        opts.collect?.({ kind: "spend", txId: row.id, date: t.occurredOn, categoryId: sh.cid, cents: toCents(sh.spend), description: t.description ?? "", plaidAccountId: t.plaidAccountId ?? null, pending: row.pending, netAccount: acct });
       }
 
       const name = cleanMerchant(t.description) || "Unknown";
