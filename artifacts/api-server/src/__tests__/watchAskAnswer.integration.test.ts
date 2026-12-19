@@ -192,7 +192,7 @@ describe("AI off: the fixed questions", () => {
     ["What's our next bill?", /Next bill: .+ \$\d[\d,]* on [A-Z][a-z]{2} \d{1,2}\./],
     ["are any bills late?", /(Late: Cedar Rent \$1,200 \(due [A-Z][a-z]{2} 2\)|Nothing is late\.)/],
     ["what subscriptions do we pay", /Repeat charges: Streamly \$15/],
-    ["how much debt do we have", /^\$11,600 left across 2 debts, \d+(\.\d)?% paid off\./],
+    ["how much debt do we have", /^\$11,600 owed across 2 debts, \d+(\.\d)?% paid off\./],
     ["when are we debt free?", /^Debt-free (in|between) [A-Z][a-z]{2} \d{4}/],
     ["what is our cash low point", /Lowest point \$[\d,-]+ on [A-Z][a-z]{2} \d{1,2}/],
     ["What did we spend at Harbor Market this month?", /^\$48 at Harbor Market this month, 1 charge\./],
@@ -260,7 +260,7 @@ describe("usage, channel, history", () => {
     const rows = await db.select().from(aiUsageTable).where(eq(aiUsageTable.householdId, HH));
     expect(rows).toHaveLength(3); // two tool turns + the answer
     expect(new Set(rows.map((r) => r.task))).toEqual(new Set(["chat"]));
-    expect(new Set(rows.map((r) => r.promptVersion))).toEqual(new Set(["chat.v1"]));
+    expect(new Set(rows.map((r) => r.promptVersion))).toEqual(new Set(["chat.v2"]));
     expect(rows.every((r) => r.runId)).toBe(true);
     expect(rows.every((r) => Number(r.costUsd) === 0)).toBe(true);
   });
@@ -273,7 +273,7 @@ describe("usage, channel, history", () => {
     expect(fakeToolLoops[0]!.maxIterations).toBe(4);
     const long = shapeAnswer("x ".repeat(400), "sms");
     expect(long.length).toBeLessThanOrEqual(320);
-    expect(long.endsWith("…")).toBe(true);
+    expect(long.endsWith("...")).toBe(true);
     expect(shapeAnswer("a\nb\nc\nd\ne\nf\ng\nh", "app").split("\n")).toHaveLength(6);
   });
   it("the question is cut at 300 characters", async () => {

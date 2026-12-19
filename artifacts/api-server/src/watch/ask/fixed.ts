@@ -14,7 +14,10 @@ import {
   type ToolResult,
   type WeekStanding,
 } from "./tools";
-import type { ToolOut } from "./figures";
+import { maskName, type ToolOut } from "./figures";
+
+/** A name as printed: digit runs of 3 or more hidden, the same form the guard cuts names out in. */
+const nm = maskName;
 
 // (W5) THE FIXED-QUESTION ANSWERER: no model. A small keyword matcher picks one
 // of a handful of questions; the answer is fixed wording filled by code from the
@@ -37,6 +40,8 @@ export type Intent =
   | "week";
 
 export interface FixedAnswer {
+  /** Words the member typed (a store) that the answer echoes: code-written text, allowed through the guard on the fixed path only. */
+  userNames?: string[];
   intent: Intent;
   answer: string;
   outs: ToolOut[];
@@ -101,8 +106,8 @@ function weekLines(w: WeekStanding): string[] {
     .slice(0, 4)
     .map((l) =>
       l.over.cents > 0
-        ? `${l.name}: over by ${l.over.display} of ${l.amount.display}.`
-        : `${l.name}: ${l.left.display} left of ${l.amount.display}.`,
+        ? `${nm(l.name)}: over by ${l.over.display} of ${l.amount.display}.`
+        : `${nm(l.name)}: ${l.left.display} left of ${l.amount.display}.`,
     );
 }
 
@@ -124,7 +129,7 @@ function monthOverList(m: BudgetMonth): string[] {
   const over = m.lines.filter((l) => l.over.cents > 0).slice(0, 5);
   if (over.length === 0) return ["Nothing is over this month."];
   return [
-    `Over this month: ${over.map((l) => `${l.name} ${l.over.display}`).join(", ")}.`,
+    `Over this month: ${over.map((l) => `${nm(l.name)} ${l.over.display}`).join(", ")}.`,
     `${m.overTotal.display} over in all, ${plural(m.overCount, "line", "lines")}. Spent ${m.spent.display} of ${m.plan.display} planned.`,
   ];
 }
@@ -152,7 +157,8 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
     tools.push(r.out.tool);
     return r.raw;
   };
-  const done = (intent: Intent, lines: string[]): FixedAnswer => ({ intent, answer: lines.join("\n"), outs, tools });
+  const userNames: string[] = [];
+  const done = (intent: Intent, lines: string[]): FixedAnswer => ({ intent, answer: lines.join("\n"), outs, tools, userNames });
 
   let intent = detect(question);
 
@@ -168,18 +174,18 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
       if (wl) {
         lines.push(
           wl.over.cents > 0
-            ? `${wl.name} this week: over by ${wl.over.display} of ${wl.amount.display}.`
-            : `${wl.name} this week: ${wl.left.display} left of ${wl.amount.display}. Spent ${wl.spent.display}.`,
+            ? `${nm(wl.name)} this week: over by ${wl.over.display} of ${wl.amount.display}.`
+            : `${nm(wl.name)} this week: ${wl.left.display} left of ${wl.amount.display}. Spent ${wl.spent.display}.`,
         );
       }
       const ml = m.lines.find((l) => l.name === hit);
       if (ml) {
         lines.push(
           ml.noBudget
-            ? `${ml.name} this month: spent ${ml.spent.display}, no budget set.`
+            ? `${nm(ml.name)} this month: spent ${ml.spent.display}, no budget set.`
             : ml.over.cents > 0
-              ? `${ml.name} this month: over by ${ml.over.display}. Spent ${ml.spent.display} of ${ml.plan.display}.`
-              : `${ml.name} this month: ${ml.left.display} left. Spent ${ml.spent.display} of ${ml.plan.display}.`,
+              ? `${nm(ml.name)} this month: over by ${ml.over.display}. Spent ${ml.spent.display} of ${ml.plan.display}.`
+              : `${nm(ml.name)} this month: ${ml.left.display} left. Spent ${ml.spent.display} of ${ml.plan.display}.`,
         );
       }
       return done("line", lines);
@@ -192,13 +198,15 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
   switch (intent) {
     case "store": {
       const store = storeFrom(question)!;
+      userNames.push(maskName(store));
       const p = storePeriod(question, today);
       const r = await storeSpend(ctx, { store, from: p.from, to: p.to });
       if (typeof r === "string") return null;
       const s = use(r);
-      if (s.count === 0) return done("store", [`No charges at ${store} ${p.label}.`]);
+      if (s.count === 0) return done("store", [`No charges at ${maskName(store)} ${p.label}.`]);
       return done("store", [
-        `${s.total.display} at ${store} ${p.label}, ${plural(s.count, "charge", "charges")}.`,
+        `${s.total.display} at ${maskName(store)} ${p.label}, ${plural(s.count, "charge", "charges")}.`,
+        ...(s.truncated ? [`Only the most recent ${s.rows} charges could be read; the total covers those.`] : []),
         ...s.recent.slice(0, 3).map((c) => `${day(c.date)}: ${c.amount.display}`),
       ]);
     }
@@ -215,30 +223,31 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
     }
     case "debt_total": {
       const d = use(await debts(ctx));
-      const lines = [`${d.total.display} left across ${plural(d.debtCount, "debt", "debts")}.`];
-      if (d.payoffPct !== null) lines[0] = `${d.total.display} left across ${plural(d.debtCount, "debt", "debts")}, ${d.payoffPct}% paid off.`;
-      lines.push(...d.debts.slice(0, 3).map((x) => `${x.name}: ${x.balance.display}`));
+      const lines = [`${d.total.display} owed across ${plural(d.debtCount, "debt", "debts")}.`];
+      if (d.payoffPct !== null) lines[0] = `${d.total.display} owed across ${plural(d.debtCount, "debt", "debts")}, ${d.payoffPct}% paid off.`;
+      lines.push(...d.debts.slice(0, 3).map((x) => `${nm(x.name)}: ${x.balance.display}`));
       return done("debt_total", lines);
     }
     case "subscriptions": {
       const r = use(await repeatCharges(ctx));
       const lines = [`Planned bills run ${r.plannedMonthly.display} a month.`];
-      if (r.planned.length > 0) lines.push(`Biggest: ${r.planned.slice(0, 3).map((p) => `${p.name} ${p.monthly.display}`).join(", ")}.`);
+      if (r.planned.length > 0) lines.push(`Biggest: ${r.planned.slice(0, 3).map((p) => `${nm(p.name)} ${p.monthly.display}`).join(", ")}.`);
       lines.push(
         r.repeats.length > 0
-          ? `Repeat charges: ${r.repeats.slice(0, 4).map((x) => `${x.merchant} ${x.amount.display}`).join(", ")}.`
+          ? `Repeat charges: ${r.repeats.slice(0, 4).map((x) => `${nm(x.merchant)} ${x.amount.display}`).join(", ")}.`
           : "No repeat charges found beyond the plan.",
       );
+      if (r.truncated) lines.push(`Based on the most recent ${r.rows} charges; the lists are cut.`);
       return done("subscriptions", lines);
     }
     case "bills": {
       const b = use(await bills(ctx));
       const lines: string[] = [];
-      lines.push(b.nextBill ? `Next bill: ${b.nextBill.name} ${b.nextBill.amount.display} on ${day(b.nextBill.dueDate)}.` : "No bill is coming up.");
+      lines.push(b.nextBill ? `Next bill: ${nm(b.nextBill.name)} ${b.nextBill.amount.display} on ${day(b.nextBill.dueDate)}.` : "No bill is coming up.");
       if (b.nextBill) lines.push(`${plural(b.dueThisMonth, "bill", "bills")} still due this month.`);
       lines.push(
         b.late.length > 0
-          ? `Late: ${b.late.slice(0, 4).map((l) => `${l.name}${l.planned ? ` ${l.planned.display}` : ""} (due ${day(l.dueDate)})`).join(", ")}.`
+          ? `Late: ${b.late.slice(0, 4).map((l) => `${nm(l.name)}${l.planned ? ` ${l.planned.display}` : ""} (due ${day(l.dueDate)})`).join(", ")}.`
           : "Nothing is late.",
       );
       return done("bills", lines);

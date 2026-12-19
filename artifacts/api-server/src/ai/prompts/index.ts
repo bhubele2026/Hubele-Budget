@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { logger } from "../../lib/logger";
 import type { AiTask } from "../config";
 import { categorizeV1 } from "./categorize.v1";
-import { chatV1, smsQuestionV1 } from "./chat.v1";
+import { chatV2, smsQuestionV2 } from "./chat.v2";
 
 // (AI-0) Versioned prompts. Each task maps version keys ("v1", "v2", …) to a
 // prompt; the newest runs unless AI_PROMPT_<TASK> names another version (an
@@ -26,8 +26,8 @@ export const PROMPTS: PromptRegistry = {
   // (AI-1) The categorization prompt.
   categorize: { v1: categorizeV1 },
   // (W5) The Ask prompts: the app's chat and a text's question.
-  chat: { v1: chatV1 },
-  sms_question: { v1: smsQuestionV1 },
+  chat: { v2: chatV2 },
+  sms_question: { v2: smsQuestionV2 },
 };
 
 function versionNumber(key: string): number {
