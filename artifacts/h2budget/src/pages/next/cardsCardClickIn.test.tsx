@@ -32,8 +32,8 @@ vi.mock("@workspace/api-client-react/features", async (orig) => ({
     return {
       bucket: "purchases", period: { from: "2030-01-06", to: "2030-01-12", day: null }, limit: 100, total: "1604.00", count: 2, capped: false,
       rows: [
-        { id: "a1", date: "2030-01-09", name: "Hardware Barn", description: "HARDWARE BARN", accountId: "k1", accountName: "Blue", mask: "1006", categoryId: null, categoryName: "Home", pending: false, amount: "1204.00" },
-        { id: "a2", date: "2030-01-10", name: "Corner Cafe", description: "CORNER CAFE", accountId: "k2", accountName: "Plat", mask: "2007", categoryId: null, categoryName: null, pending: true, amount: "400.00" },
+        { id: "a1", date: "2030-01-09", name: "Hardware Barn", description: "HARDWARE BARN", accountId: "k1", accountName: "Blue", mask: "7731", categoryId: null, categoryName: "Home", pending: false, amount: "1204.00" },
+        { id: "a2", date: "2030-01-10", name: "Corner Cafe", description: "CORNER CAFE", accountId: "k2", accountName: "Plat", mask: "4410", categoryId: null, categoryName: null, pending: true, amount: "400.00" },
       ],
     };
   },
@@ -50,8 +50,8 @@ const amexSummary = () => ({
   scope: {
     kind: "all", accountId: null, name: null, mask: null, institution: null,
     cards: [
-      { accountId: "k1", name: "Blue Card", mask: "1006", owed: "4462.00" },
-      { accountId: "k2", name: "Plat Card", mask: "2007", owed: "8741.00" },
+      { accountId: "k1", name: "Blue Card", mask: "7731", owed: "4462.00" },
+      { accountId: "k2", name: "Plat Card", mask: "4410", owed: "8741.00" },
     ],
   },
   period: { from: "2030-01-06", to: "2030-01-12", timezone: "America/Chicago" },
@@ -100,7 +100,7 @@ describe("Overview Cards card: click-in", () => {
     await waitFor(() => expect(screen.getByTestId("tx-drawer")).toBeTruthy());
     expect(h.navigate).not.toHaveBeenCalled();
     expect(screen.getByTestId("tx-drawer-name").textContent).toBe("Hardware Barn");
-    expect(screen.getByTestId("tx-drawer-meta").textContent).toContain("Blue Card ••1006");
+    expect(screen.getByTestId("tx-drawer-meta").textContent).toContain("Blue Card ••7731");
   });
 
   it("the card itself still opens Cards (blank space inside it, and Enter on it)", async () => {
