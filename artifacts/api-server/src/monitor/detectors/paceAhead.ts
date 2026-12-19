@@ -10,20 +10,20 @@ import { WEEKLY_WARN_FRACTION } from "./weeklyLine";
 // line by 10% or more. It needs 4 full weeks of history for the line (the baseline holds no shape before that) and
 // skips a day so early in the week that the usual share is under 20% (a projection from a sliver is noise).
 //
-// ⭐ NEVER DOUBLE-TEXT WITH W1's HEADS-UP (`weekly_line:<line>:<week>:warn`). One finding per line per week from the
-// pair, whichever speaks first:
-//   * the heads-up is already open for this line and week            -> pace_ahead stays quiet;
+// ⭐ ONE OPEN FINDING PER LINE PER WEEK, across this check and `weekly_line` (whose one key per line and week is
+// `weekly_line:<line>:<week>`, stepping 0 = heads-up at 80%, 1 = over, 2+ = each further $20):
+//   * a `weekly_line` finding already exists for this line and week -> pace_ahead stays quiet;
 //   * the heads-up would fire this run (80% spent) and pace_ahead is not open yet -> the heads-up owns it;
-//   * pace_ahead is open and the 80% line is crossed later -> `runWatchChecks` drops the heads-up (`dropSharedHeadsUp`)
-//     and pace_ahead keeps its one finding, until the line goes over (then weekly_line "over" speaks, high, and
-//     pace_ahead clears by itself).
+//   * pace_ahead is open and the 80% line is crossed -> `runWatchChecks` drops the step-0 heads-up
+//     (`dropSharedHeadsUp`) and pace_ahead keeps its one finding;
+//   * the line goes over -> `weekly_line` step 1 is created (high) and pace_ahead, no longer firing, closes.
 
 export const PACE_OVER_PERCENT = 110;
 export const PACE_MIN_WEEKS = 4;
 export const PACE_MIN_SHARE = 0.2;
 
 export const paceKey = (categoryId: string, weekStart: string): string => `pace_ahead:${categoryId}:${weekStart}`;
-export const warnKey = (categoryId: string, weekStart: string): string => `weekly_line:${categoryId}:${weekStart}:warn`;
+export const lineKey = (categoryId: string, weekStart: string): string => `weekly_line:${categoryId}:${weekStart}`;
 
 export function detectPaceAhead(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
@@ -48,7 +48,7 @@ export function detectPaceAhead(facts: MonitorFacts): CheckResult {
     const projectedC = Math.round(spent / share);
     if (projectedC * 100 < plan * PACE_OVER_PERCENT) continue;
     const mine = paceKey(l.categoryId, w.week.start);
-    if (open.has(warnKey(l.categoryId, w.week.start))) continue;
+    if (open.has(lineKey(l.categoryId, w.week.start))) continue;
     if (spent >= plan * WEEKLY_WARN_FRACTION && !open.has(mine)) continue;
     const runsOut = dayItRunsOut(projectedC / 100, row.plan, b.shares!, day + 1) ?? 6;
     out.push({

@@ -1,4 +1,4 @@
-import { addMonthsISO } from "@workspace/avalanche-core";
+import { addMonthsISO, plainDay } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
 import { shortHash } from "../hash";
 import { needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
@@ -32,7 +32,7 @@ export function detectRenewalAhead(facts: MonitorFacts): CheckResult {
       dedupeKey: `renewal_ahead:${y.hash}:${renews}`,
       severity: "info",
       confidence: "estimate",
-      payload: withSummary(`A charge from ${y.date} likely renews around ${renews}, about ${say(y.amount)}.`, {
+      payload: withSummary(`A charge from ${plainDay(y.date)} likely renews around ${plainDay(renews)}, about ${say(y.amount)}.`, {
         merchantHash: y.hash,
         txnIds: [y.txnId],
         amount: y.amount,

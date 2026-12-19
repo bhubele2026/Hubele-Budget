@@ -7,6 +7,7 @@ import { writeDailyMetrics } from "../lib/metricsSnapshot";
 import { runWatchChecks, type CheckDetail } from "./detectors";
 import { loadMonitorFacts } from "./facts";
 import { upsertFindings, type FindingEvent } from "./store";
+import { learnFromAnswers } from "./learn/expected";
 import type { FindingKind, MonitorFacts } from "./types";
 
 // (Watch W1) ONE LOOK at one household's budget: read what is already stored once, run every check, upsert the
@@ -96,7 +97,14 @@ async function look(
   handedFacts: MonitorFacts | undefined,
 ): Promise<WatchRunResult> {
   const facts = handedFacts ?? (await loadMonitorFacts(householdId, ownerUserId, todayISO, now, { watch: true }));
-  const { findings, ranKinds, detail } = runWatchChecks(facts);
+  const checked = runWatchChecks(facts);
+  const { ranKinds, detail } = checked;
+  // (Watch W3) What a member already answered: an "expected" rule drops the same thing next time, and a kind they keep
+  // dismissing speaks one step softer. Nothing protected (late bills, cash under the cushion, shortfalls, the debt pace,
+  // an actual weekly overage) is dropped or lowered. A dropped finding counts as not seen. The order is: the Brain's
+  // never-flag filter (inside `upsertFindings`), then this, then the cap of 8 and the quiet marking, then the write.
+  const learning = await learnFromAnswers(householdId, checked.findings, now);
+  const findings = learning.kept;
 
   // A household's first look, and the one after a look that held findings back, is catch-up: what it creates is
   // marked quiet and never texted.
@@ -118,7 +126,7 @@ async function look(
     .where(and(eq(agentFindingsTable.householdId, householdId), isNull(agentFindingsTable.resolvedAt), isNull(agentFindingsTable.dismissedAt)));
 
   // Start today's record the day the Watch ships, and on any day no nightly pass has written one yet.
-  const out: WatchRunResult["detail"] = { ...detail, deferred: result.deferred, quiet };
+  const out: WatchRunResult["detail"] = { ...detail, deferred: result.deferred, quiet, learning: { suppressed: learning.suppressed.length, lowered: learning.lowered.length } };
   // What the page shows beside the findings, so the strip and the findings are one look: this week's lines and the
   // bank balance with its as-of time, and the avalanche's next payment day for the next look to judge.
   if (facts.watch) {

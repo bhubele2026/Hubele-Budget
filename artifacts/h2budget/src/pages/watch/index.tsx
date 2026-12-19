@@ -27,6 +27,7 @@ import {
   SEVERITY_WORD,
 } from "@/lib/watchView";
 import { BigNumber, Card, ChoiceChips, GrowFill, Label, btnLink, btnSecondary, emptyNote, table, td, tdNum, th, whole } from "@/ui";
+import { Learned } from "./learned/Learned";
 
 const MIN = 60_000;
 const WATCH_CACHE = { staleTime: 2 * MIN, gcTime: 30 * MIN } as const;
@@ -181,6 +182,8 @@ export default function WatchPage() {
           </div>
         )}
       </Card>
+
+      <Learned findings={open} />
 
       <Card
         title="Record"

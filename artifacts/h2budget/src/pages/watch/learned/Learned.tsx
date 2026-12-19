@@ -53,7 +53,7 @@ export function Learned(props: { findings: readonly WatchFinding[] }) {
   const known = l ? l.counts.merchants + l.counts.categories + l.counts.lines : 0;
 
   return (
-    <div className="grid gap-4" data-testid="watch-learned">
+    <div className="span-12 grid gap-4" data-testid="watch-learned">
       <Card title="What H2 has learned" aside={l?.computedAt ? `Learned ${relativeTime(l.computedAt)}` : undefined} data-testid="watch-learned-counts">
         {hasData(state) && l && known > 0 ? (
           <div className="grid grid-cols-3 gap-4">

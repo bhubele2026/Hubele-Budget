@@ -1,3 +1,4 @@
+import { plainDay } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 import { addDays, needLearned } from "./learnedHelpers";
@@ -24,7 +25,7 @@ export function detectFeesInterest(facts: MonitorFacts): CheckResult {
         dedupeKey: `fees_interest:${p.debtId}:${p.asOf}:fee`,
         severity: "watch",
         confidence: "confirmed",
-        payload: withSummary(`${p.name}: a fee of ${say(p.fees)} posted on ${p.asOf}.`, { debtId: p.debtId, debt: p.name, date: p.asOf, fees: p.fees, amount: p.fees }),
+        payload: withSummary(`${p.name}: a fee of ${say(p.fees)} posted on ${plainDay(p.asOf)}.`, { debtId: p.debtId, debt: p.name, date: p.asOf, fees: p.fees, amount: p.fees }),
       });
     }
     if (cents(p.interest) > 0) {
@@ -33,7 +34,7 @@ export function detectFeesInterest(facts: MonitorFacts): CheckResult {
         dedupeKey: `fees_interest:${p.debtId}:${p.asOf}:interest`,
         severity: "info",
         confidence: "confirmed",
-        payload: withSummary(`${p.name}: interest of ${say(p.interest)} posted on ${p.asOf}.`, { debtId: p.debtId, debt: p.name, date: p.asOf, interest: p.interest, amount: p.interest }),
+        payload: withSummary(`${p.name}: interest of ${say(p.interest)} posted on ${plainDay(p.asOf)}.`, { debtId: p.debtId, debt: p.name, date: p.asOf, interest: p.interest, amount: p.interest }),
       });
     }
   }

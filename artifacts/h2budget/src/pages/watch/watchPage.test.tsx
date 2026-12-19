@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: (a: { predicate?: (q: { queryKey: unknown[] }) => boolean }) => h.invalidations.push(a) }),
 }));
 
+vi.mock("./learned/Learned", () => ({ Learned: () => <div data-testid="learned-stub" /> }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-12-19" }));
 vi.mock("@workspace/api-client-react/features", () => ({

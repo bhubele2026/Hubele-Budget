@@ -17,10 +17,10 @@ import type { CategoryBaseline, LineBaseline, MerchantBaseline, YearlyBaseline }
 //   * a category's weekly and monthly spend, and a weekly line's spend on each day, are `buildSpendingFacts` of that
 //     range (the function the spine's week and the Reports read), so transfers, card payments, payment twins, expired
 //     holds, refunds and splits are counted exactly as the pages count them;
-//   * a merchant's charges are the rows `buildSpendingFacts` would call spend: each stored row goes through the same
-//     steps (`effectiveFiling` for what a pending row passed on, the payment twins, `classifyOutflow`, `spendAmount`),
-//     and its merchant is `merchantSignature` (how `duplicate_charge` compares), stored only as a short hash.
-// The one capped read is the merchant rows (13 months, narrow columns, newest first, `ROW_CAP`): the cap is reported.
+//   * a merchant's charges are `buildSpendingFacts`' own `spendRows` from the tracking start (2026-05-01) on, and its
+//     merchant is `merchantSignature` (how `duplicate_charge` compares), stored only as a short hash;
+//   * only the history BEFORE the tracking start (which the pages do not count, and a yearly renewal needs) is read from
+//     stored rows, once, capped (`ROW_CAP`, newest kept, the cap is reported), through the same spend steps.
 // Nothing here calls Plaid, a model or writes money data: it writes `watch_baselines` only.
 
 export const WINDOW_DAYS = 180;
@@ -45,6 +45,7 @@ export const BASELINE_KIND = {
   line: "line",
 } as const;
 
+type Charge = { id: string; date: string; amount: number; categoryId: string | null };
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 async function inChunks<T, R>(items: readonly T[], fn: (x: T) => Promise<R>): Promise<R[]> {
@@ -90,14 +91,6 @@ export async function computeBaselineRows(
   if (!firstDate) return { rows, truncated: false, firstDate };
   const yesterday = addDaysISO(todayISO, -1);
   const spendFloor = firstDate < TRACKING_START ? TRACKING_START : firstDate;
-
-  // ── the household's categories, for names the checks never need but the spend rule does ──
-  const cats = await db
-    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
-    .from(budgetCategoriesTable)
-    .where(eq(budgetCategoriesTable.householdId, householdId));
-  const categoriesById = new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }]));
-  const ctx: SpendContext = { categoriesById, debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)) };
 
   // ── ranges: full weeks (Sun..Sat) before this one, full months before this one ──
   const thisWeek = weekBounds(todayISO);
@@ -171,45 +164,65 @@ export async function computeBaselineRows(
     }
   }
 
-  // ── merchants: the stored rows, 13 months, through the app's own spend steps ──
+  // ── merchants: 13 months of purchases ──
+  // From the tracking start on, the pages' own purchases (`buildSpendingFacts`' spendRows: the one purchase rule). Before
+  // it the pages count nothing, so the older history (the yearly renewals' source) is the one capped read of stored rows,
+  // run through the same spend steps.
   const rawFrom = addMonthsISO(todayISO, -13);
-  const raw = await db
-    .select({
-      id: transactionsTable.id,
-      occurredOn: transactionsTable.occurredOn,
-      description: transactionsTable.description,
-      amount: transactionsTable.amount,
-      categoryId: transactionsTable.categoryId,
-      isTransfer: transactionsTable.isTransfer,
-      source: transactionsTable.source,
-      debtId: transactionsTable.debtId,
-      isExternalCardPayment: transactionsTable.isExternalCardPayment,
-      pfcDetailed: transactionsTable.pfcDetailed,
-      isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-    })
-    .from(transactionsTable)
-    .where(and(eq(transactionsTable.householdId, householdId), gte(transactionsTable.occurredOn, rawFrom), lte(transactionsTable.occurredOn, yesterday)))
-    .orderBy(sql`${transactionsTable.occurredOn} desc`, asc(transactionsTable.id))
-    .limit(ROW_CAP + 1);
-  const truncated = raw.length > ROW_CAP;
-  const txns = truncated ? raw.slice(0, ROW_CAP) : raw;
-  const filingCtx: FilingContext = { uncategorizedIds: uncategorizedCategoryIds(cats) };
-  const twins = (await loadPaymentTwins(householdId, rawFrom, yesterday)).skipIds;
-
-  type Charge = { id: string; date: string; amount: number; categoryId: string | null };
   const bySig = new Map<string, Charge[]>();
-  for (const row of txns) {
-    if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
-    const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-    const tx: SpendTxn = t;
-    if (classifyOutflow(tx, ctx).kind !== "spend") continue;
-    const spend = spendAmount(tx);
-    if (!(spend > 0)) continue;
-    const sig = merchantSignature(row.description);
-    if (sig === "") continue;
+  const add = (desc: string, c: Charge): void => {
+    const sig = merchantSignature(desc);
+    if (sig === "") return;
     const list = bySig.get(sig) ?? [];
-    list.push({ id: row.id, date: t.occurredOn, amount: r2(spend), categoryId: t.categoryId });
+    list.push(c);
     bySig.set(sig, list);
+  };
+  let truncated = false;
+  if (spendFloor <= yesterday) {
+    const history = await buildSpendingFacts(householdId, rawFrom < spendFloor ? spendFloor : rawFrom, yesterday, spendOpts);
+    const posted = history.spendRows.filter((r) => !r.pending && r.spend > 0); // oldest first; a held charge changes id when it posts
+    truncated = posted.length > ROW_CAP;
+    for (const r of truncated ? posted.slice(posted.length - ROW_CAP) : posted) add(r.description, { id: r.id, date: r.date, amount: r2(r.spend), categoryId: r.categoryId });
+  }
+  const preEnd = addDaysISO(TRACKING_START, -1) < yesterday ? addDaysISO(TRACKING_START, -1) : yesterday;
+  if (rawFrom <= preEnd) {
+    const cats = await db
+      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+      .from(budgetCategoriesTable)
+      .where(eq(budgetCategoriesTable.householdId, householdId));
+    const ctx: SpendContext = {
+      categoriesById: new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }])),
+      debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)),
+    };
+    const old = await db
+      .select({
+        id: transactionsTable.id,
+        occurredOn: transactionsTable.occurredOn,
+        description: transactionsTable.description,
+        amount: transactionsTable.amount,
+        categoryId: transactionsTable.categoryId,
+        isTransfer: transactionsTable.isTransfer,
+        source: transactionsTable.source,
+        debtId: transactionsTable.debtId,
+        isExternalCardPayment: transactionsTable.isExternalCardPayment,
+        pfcDetailed: transactionsTable.pfcDetailed,
+        isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
+      })
+      .from(transactionsTable)
+      .where(and(eq(transactionsTable.householdId, householdId), gte(transactionsTable.occurredOn, rawFrom), lte(transactionsTable.occurredOn, preEnd)))
+      .orderBy(sql`${transactionsTable.occurredOn} desc`, asc(transactionsTable.id))
+      .limit(ROW_CAP + 1);
+    if (old.length > ROW_CAP) truncated = true;
+    const filingCtx: FilingContext = { uncategorizedIds: uncategorizedCategoryIds(cats) };
+    const twins = (await loadPaymentTwins(householdId, rawFrom, preEnd)).skipIds;
+    for (const row of old.slice(0, ROW_CAP)) {
+      if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
+      const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
+      const tx: SpendTxn = t;
+      if (classifyOutflow(tx, ctx).kind !== "spend") continue;
+      const spend = spendAmount(tx);
+      if (spend > 0) add(row.description, { id: row.id, date: t.occurredOn, amount: r2(spend), categoryId: t.categoryId });
+    }
   }
 
   const windowStart = addDaysISO(todayISO, -WINDOW_DAYS);

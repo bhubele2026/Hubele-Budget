@@ -31,7 +31,7 @@ export function detectPriceCreep(facts: MonitorFacts): CheckResult {
     if (coveredHashes.has(m.hash)) continue;
     const series = new Map<string, { id: string; date: string; amount: number }>();
     for (const c of m.charges) series.set(c.id, c);
-    for (const c of w.charges) if (!c.paysDebt && c.signature !== "" && shortHash(c.signature) === m.hash) series.set(c.id, { id: c.id, date: c.date, amount: c.spend });
+    for (const c of w.charges) if (c.signature !== "" && shortHash(c.signature) === m.hash) series.set(c.id, { id: c.id, date: c.date, amount: c.spend });
     const sorted = [...series.values()].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
     const latest = sorted[0];
     if (!latest || latest.date < since || planned.has(latest.id)) continue;

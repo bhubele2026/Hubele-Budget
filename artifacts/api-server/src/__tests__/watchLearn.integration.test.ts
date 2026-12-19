@@ -408,18 +408,18 @@ describe("learning from answers", () => {
 
   it("⭐ three dismissals of a kind in 30 days lower it one step (an overage speaks as watch, not high)", async () => {
     const dismissed = (i: number) => ({
-      householdId: HH, kind: "weekly_line", dedupeKey: `weekly_line:old-${i}:2026-11-29:over1`, severity: "high", confidence: "confirmed", payload: { summary: "x", facts: {} },
+      householdId: HH, kind: "weekly_line", dedupeKey: `weekly_line:old-${i}:2026-11-29`, severity: "high", confidence: "confirmed", payload: { summary: "x", facts: {} },
       firstSeen: new Date("2026-12-01T12:00:00Z"), lastSeen: new Date("2026-12-01T12:00:00Z"), dismissedAt: new Date("2026-12-10T12:00:00Z"), answer: "dismiss",
     });
     await db.insert(agentFindingsTable).values([dismissed(1), dismissed(2)]);
     await t1("HOLLOW C NOW1", 25, "2026-12-16", cat.c); // Line C: $30 of $20, over
     await look(undefined, undefined, 240_000);
-    let over = (await ofKind("weekly_line")).find((f) => f.dedupeKey === `weekly_line:${cat.c}:${WEEK.start}:over1`)!;
+    let over = (await ofKind("weekly_line")).find((f) => f.dedupeKey === `weekly_line:${cat.c}:${WEEK.start}`)!;
     expect(over.severity).toBe("high"); // two dismissals are not enough
     await db.insert(agentFindingsTable).values([dismissed(3)]);
     await db.delete(agentFindingsTable).where(eq(agentFindingsTable.id, over.id));
     const run = await look(undefined, undefined, 300_000);
-    over = (await ofKind("weekly_line")).find((f) => f.dedupeKey === `weekly_line:${cat.c}:${WEEK.start}:over1`)!;
+    over = (await ofKind("weekly_line")).find((f) => f.dedupeKey === `weekly_line:${cat.c}:${WEEK.start}`)!;
     expect(over.severity).toBe("watch");
     expect((run.detail.learning as any).lowered).toBeGreaterThanOrEqual(1);
   });

@@ -26,12 +26,16 @@ function watch(over: Partial<WatchFacts> = {}): WatchFacts {
     weeklyCategoryIds: [],
     lateItems: [],
     charges: [],
+    avalanche: null,
+    debtTotal: null,
+    budgetedCategoryIds: [],
+    plannedItems: [],
     plannedTxnIds: [],
     plannedSignatures: [],
     subscriptionCategoryIds: [],
     answeredRepeatHashes: [],
     subscriptionFirstSeen: [],
-    debt: { weekly: false, payDate: null, payDateAnswered: false, planMonthly: null, avalancheMtd: null },
+    debt: { weekly: false, nextWeek: null, missedWeek: null },
     snapshots: { days: 0, cards: [] },
     ...over,
   };
@@ -125,19 +129,21 @@ describe("pace_ahead", () => {
     expect(detectPaceAhead(sat)).toEqual([]);
   });
 
-  it("⭐ never doubles with W1's 80% heads-up: it yields to an open heads-up, and to one that fires this run", () => {
-    // heads-up already open for this line and week
-    expect(run(60, { openKeys: ["weekly_line:c-a:2026-12-13:warn"] })).toEqual([]);
+  it("⭐ one open finding per line per week: it yields to any open weekly_line, and to a heads-up that fires this run", () => {
+    // a weekly_line finding (one key per line and week) is already open for this line and week
+    expect(run(60, { openKeys: ["weekly_line:c-a:2026-12-13"] })).toEqual([]);
     // 85% spent: the heads-up fires this run and pace_ahead is not open -> the heads-up owns the line
     expect(run(85)).toEqual([]);
-    // pace_ahead already open: it stays, and `dropSharedHeadsUp` removes the heads-up of the same line and week
+    // pace_ahead already open: it stays, and `dropSharedHeadsUp` removes the step-0 heads-up of the same line and week
     const f = run(85, { openKeys: ["pace_ahead:c-a:2026-12-13"] });
     expect(f).toHaveLength(1);
-    const warn: Finding = { kind: "weekly_line", dedupeKey: "weekly_line:c-a:2026-12-13:warn", severity: "watch", confidence: "confirmed", payload: { summary: "x", facts: { categoryId: "c-a", weekStart: "2026-12-13" } } };
-    const other: Finding = { ...warn, dedupeKey: "weekly_line:c-b:2026-12-13:warn", payload: { summary: "y", facts: { categoryId: "c-b", weekStart: "2026-12-13" } } };
-    const over: Finding = { ...warn, dedupeKey: "weekly_line:c-a:2026-12-13:over1", severity: "high" };
-    const kept = dropSharedHeadsUp([...f, warn, other, over]);
-    expect(kept.map((x) => x.dedupeKey).sort()).toEqual(["pace_ahead:c-a:2026-12-13", "weekly_line:c-a:2026-12-13:over1", "weekly_line:c-b:2026-12-13:warn"]);
+    const step0: Finding = { kind: "weekly_line", dedupeKey: "weekly_line:c-a:2026-12-13", severity: "watch", confidence: "confirmed", payload: { summary: "x", facts: { categoryId: "c-a", weekStart: "2026-12-13", step: 0 } } };
+    const other: Finding = { ...step0, dedupeKey: "weekly_line:c-b:2026-12-13", payload: { summary: "y", facts: { categoryId: "c-b", weekStart: "2026-12-13", step: 0 } } };
+    const over: Finding = { ...step0, severity: "high", payload: { summary: "z", facts: { categoryId: "c-a", weekStart: "2026-12-13", step: 1 } } };
+    expect(dropSharedHeadsUp([...f, step0, other]).map((x) => x.dedupeKey).sort()).toEqual(["pace_ahead:c-a:2026-12-13", "weekly_line:c-b:2026-12-13"]);
+    // once the line is over, weekly_line step 1 is created, never dropped (and pace_ahead stops firing, so it closes)
+    expect(dropSharedHeadsUp([...f, over]).map((x) => x.dedupeKey).sort()).toEqual(["pace_ahead:c-a:2026-12-13", "weekly_line:c-a:2026-12-13"]);
+    expect(run(105, { openKeys: ["pace_ahead:c-a:2026-12-13"] })).toEqual([]);
   });
 
   it("runWatchChecks applies the drop and records the check as ran", () => {
@@ -148,14 +154,14 @@ describe("pace_ahead", () => {
     const r = runWatchChecks(f);
     const keys = r.findings.map((x) => x.dedupeKey);
     expect(keys).toContain("pace_ahead:c-a:2026-12-13");
-    expect(keys).not.toContain("weekly_line:c-a:2026-12-13:warn");
+    expect(keys).not.toContain("weekly_line:c-a:2026-12-13");
     expect(r.detail.pace_ahead).toMatchObject({ status: "ran", found: 1 });
   });
 });
 
 describe("big_charge, learned", () => {
   const sig = "cedar pharmacy";
-  const charge = (spend: number, over: Record<string, unknown> = {}) => ({ id: "t-now", date: "2026-12-15", spend, signature: sig, categoryId: "cat-x", paysDebt: false, ...over });
+  const charge = (spend: number, over: Record<string, unknown> = {}) => ({ id: "t-now", date: "2026-12-15", spend, signature: sig, categoryId: "cat-x", ...over });
   const run = (spend: number, l: Partial<LearnedFacts> | null, c: Record<string, unknown> = {}) =>
     asFindings(detectBigCharge(facts({ charges: [charge(spend, c)] }, l)));
   const store = (amounts: number[], selfIn = false) => {
@@ -167,11 +173,16 @@ describe("big_charge, learned", () => {
     return m;
   };
 
+  it("no baseline: a $100+ charge inside a budgeted line is left to the line check; outside every line it fires", () => {
+    expect(asFindings(detectBigCharge(facts({ charges: [charge(150)], budgetedCategoryIds: ["cat-x"] }, null)))).toEqual([]);
+    expect(asFindings(detectBigCharge(facts({ charges: [charge(150)], budgetedCategoryIds: ["cat-y"] }, null)))).toHaveLength(1);
+  });
+
   it("with no baseline at all it is the flat $100: $99.99 quiet, $100 fires (W1's rule, unchanged)", () => {
     expect(run(99.99, null)).toEqual([]);
     const f = run(100, null);
     expect(f).toHaveLength(1);
-    expect(f[0]!.payload.summary).toBe("A charge of $100 on 2026-12-15 is on no plan.");
+    expect(f[0]!.payload.summary).toBe("A charge of $100 on Dec 15 is not in any budget line.");
     expect(f[0]!.payload.facts).toMatchObject({ basis: "flat", amount: 100 });
   });
 
@@ -182,7 +193,7 @@ describe("big_charge, learned", () => {
     const f = run(65, L); // exactly $40 over
     expect(f).toHaveLength(1);
     expect(f[0]!.payload.facts).toMatchObject({ basis: "merchant", usual: 25, p90: 30, sample: 5, merchantHash: shortHash(sig) });
-    expect(f[0]!.payload.summary).toBe("A charge of $65 on 2026-12-15 is well above this store's usual $25.");
+    expect(f[0]!.payload.summary).toBe("A charge of $65 on Dec 15 is well above this store's usual $25.");
   });
 
   it("the learned rule beats the flat one both ways: a $120 charge at a $115 store is normal; a $75 one at a $25 store is not", () => {
@@ -266,7 +277,7 @@ describe("price_creep", () => {
 
   it("uses a newer charge from the hourly read as the latest", () => {
     const base = merchant(sig, [20, 20, 20, 20], { monthsCharged: 3 });
-    const f = asFindings(detectPriceCreep(facts({ charges: [{ id: "new", date: "2026-12-15", spend: 25, signature: sig, categoryId: null, paysDebt: false }] }, { merchants: { [hash]: base } })));
+    const f = asFindings(detectPriceCreep(facts({ charges: [{ id: "new", date: "2026-12-15", spend: 25, signature: sig, categoryId: null }] }, { merchants: { [hash]: base } })));
     expect(f).toHaveLength(1);
     expect(f[0]!.payload.facts).toMatchObject({ amount: 25, txnIds: ["new"] });
   });
@@ -286,7 +297,7 @@ describe("renewal_ahead", () => {
     }
     const f = asFindings(run([y("2025-12-28")]));
     expect(f[0]).toMatchObject({ kind: "renewal_ahead", severity: "info", dedupeKey: "renewal_ahead:abc1234567:2026-12-28" });
-    expect(f[0]!.payload.summary).toBe("A charge from 2025-12-28 likely renews around 2026-12-28, about $60.");
+    expect(f[0]!.payload.summary).toBe("A charge from Dec 28 likely renews around Dec 28, about $60.");
     expect(f[0]!.payload.facts).toMatchObject({ amount: 59.99, renewsOn: "2026-12-28" });
   });
 
@@ -361,7 +372,7 @@ describe("fees_interest", () => {
       ["fees_interest:d-1:2026-12-16:fee", "watch"],
       ["fees_interest:d-1:2026-12-16:interest", "info"],
     ]);
-    expect(f.find((x) => x.severity === "watch")!.payload.summary).toBe("Harbor Card: a fee of $35 posted on 2026-12-16.");
+    expect(f.find((x) => x.severity === "watch")!.payload.summary).toBe("Harbor Card: a fee of $35 posted on Dec 16.");
     expect(f.find((x) => x.severity === "info")!.payload.facts).toMatchObject({ interest: 14.2, amount: 14.2 });
   });
 
@@ -373,6 +384,28 @@ describe("fees_interest", () => {
 
   it("skips when no debt has a feed that records interest or fees (a 0 there means not recorded)", () => {
     expect(run([post({ fees: 35 })], { debtFeedExists: false })).toEqual({ skipped: "no debt has a feed that records interest or fees" });
+  });
+});
+
+describe("plain dates in every learned kind", () => {
+  it("no summary of the six W3 kinds or the learned big_charge carries an ISO date (ISO stays in facts)", () => {
+    const sig = "cedar zoo";
+    const f = facts(
+      {
+        week: { start: "2026-12-13", end: "2026-12-19", weeklyAmount: 100, lines: [{ categoryId: "c-a", name: "Line A", amount: 100, spent: 50 }] },
+        charges: [{ id: "t-now", date: "2026-12-15", spend: 90, signature: sig, categoryId: "cat-x" }],
+      },
+      {
+        merchants: { [shortHash(sig)]: merchant(sig, [20, 22, 25, 21]) },
+        yearly: [{ hash: "abc1234567", date: "2025-12-28", amount: 59.99, txnId: "t-year", categoryId: "cat-s" }],
+        debtPostings: [{ debtId: "d-1", name: "Harbor Card", asOf: "2026-12-16", interest: 14.2, fees: 35 }],
+        lines: { "c-a": { categoryId: "c-a", shares: [0, 0.1, 0.2, 0.3, 0.5, 0.8, 1], shapeWeeks: 8, overWeeks: 4, habitWeeks: 6, avgOvershoot: 12, plan: 100 } },
+      },
+    );
+    const r = runWatchChecks(f);
+    const mine = r.findings.filter((x) => ["big_charge", "pace_ahead", "renewal_ahead", "fees_interest", "line_habit", "price_creep", "category_trend"].includes(x.kind));
+    expect(mine.map((x) => x.kind)).toEqual(expect.arrayContaining(["big_charge", "renewal_ahead", "fees_interest", "line_habit"]));
+    for (const x of mine) expect(String(x.payload.summary), x.kind).not.toMatch(/\d{4}-\d{2}/);
   });
 });
 

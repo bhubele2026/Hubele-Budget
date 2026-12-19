@@ -13,7 +13,7 @@ import { isSkip, type CheckResult } from "./watchHelpers";
 import { detectCategoryTrend } from "./categoryTrend";
 import { detectFeesInterest } from "./feesInterest";
 import { detectLineHabit } from "./lineHabit";
-import { detectPaceAhead, paceKey, warnKey } from "./paceAhead";
+import { detectPaceAhead, paceKey } from "./paceAhead";
 import { detectPriceCreep } from "./priceCreep";
 import { detectRenewalAhead } from "./renewalAhead";
 import { detectBankStale } from "./bankStale";
@@ -59,18 +59,18 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
 ];
 
 /**
- * (Watch W3) One finding per line per week from the heads-up pair: when `pace_ahead` speaks for a line this week,
- * the 80% heads-up for the same line and week is dropped (its twin is already telling the household). The "over"
- * finding is never dropped.
+ * (Watch W3) One open finding per line per week across the pair. While `pace_ahead` speaks for a line this week, the
+ * step-0 heads-up (80%) of the same line and week is not created. Step 1 and up (over) is never dropped: it is created,
+ * and `pace_ahead`, which no longer fires once the line is over, closes.
  */
 export function dropSharedHeadsUp(findings: Finding[]): Finding[] {
   const pace = new Set(findings.filter((f) => f.kind === "pace_ahead").map((f) => f.dedupeKey));
   if (pace.size === 0) return findings;
   return findings.filter((f) => {
-    if (f.kind !== "weekly_line" || f.severity === "high") return true;
-    const facts = ((f.payload.facts ?? {}) as { categoryId?: string; weekStart?: string });
-    if (!facts.categoryId || !facts.weekStart) return true;
-    return !(f.dedupeKey === warnKey(facts.categoryId, facts.weekStart) && pace.has(paceKey(facts.categoryId, facts.weekStart)));
+    if (f.kind !== "weekly_line") return true;
+    const facts = (f.payload.facts ?? {}) as { categoryId?: string; weekStart?: string; step?: number };
+    if (!facts.categoryId || !facts.weekStart || (facts.step ?? 0) >= 1) return true;
+    return !pace.has(paceKey(facts.categoryId, facts.weekStart));
   });
 }
 
