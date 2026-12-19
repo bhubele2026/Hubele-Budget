@@ -177,6 +177,7 @@ beforeAll(async () => {
   };
   await bank("shopOne", "2026-10-12", "TINY SHOP ONE", "-14.76", { categoryId: cat.shopping });
   await bank("shopTwo", "2026-10-12", "TINY SHOP TWO", "-9.99", { categoryId: cat.dining, categoryProvisional: true });
+  await bank("provNoDec", "2026-10-13", "TINY SHOP FOUR", "-6.40", { categoryId: cat.shopping, categoryProvisional: true });
   await bank("noCat", "2026-10-13", "TINY SHOP THREE", "-7.25");
   await bank("storage", "2026-10-12", "PAYMENT 7731", "-42.00");
   await bank("rebateOut", "2026-10-11", "REBATE OUT", "-15.50", { categoryId: cat.shopping });
@@ -233,6 +234,13 @@ describe("a row is asked about a match only when it is planned", () => {
     expect(it?.reason).toMatch(/category/i);
   });
 
+  it("(2c) a provisional category with no decision: kind category, reason says H2 is unsure (not 'no category')", async () => {
+    const it = itemOf(await needsYou(), row.provNoDec!);
+    expect(it?.kind).toBe("category");
+    expect(it?.reason).toBe("H2 isn't sure of the category.");
+    expect(itemOf(await needsYou(), row.noCat!)?.reason).toBe("No category yet. Pick one.");
+  });
+
   it("(3) a plan of exactly its amount and direction: kind match, offered that plan", async () => {
     const it = itemOf(await needsYou(), row.storage!);
     expect(it?.kind).toBe("match");
@@ -267,14 +275,14 @@ describe("a row is asked about a match only when it is planned", () => {
     ]);
     // storage, fuel and the pair in question are matches; shopTwo and noCat are category rows.
     expect(n.items.map((i: Json) => `${i.kind}:${i.txId}`).sort()).toEqual(
-      [`match:${row.storage}`, `match:${row.fuel}`, `match:${row.stale}`, `category:${row.shopTwo}`, `category:${row.noCat}`].sort(),
+      [`match:${row.storage}`, `match:${row.fuel}`, `match:${row.stale}`, `category:${row.shopTwo}`, `category:${row.noCat}`, `category:${row.provNoDec}`].sort(),
     );
-    expect(n.count).toBe(5);
-    expect(spine.reviewCount).toBe(5);
+    expect(n.count).toBe(6);
+    expect(spine.reviewCount).toBe(6);
     expect(spine.reviewCountCard + spine.reviewCountOther).toBe(spine.reviewCount);
-    expect(rc.count).toBe(5);
-    expect(review.reviewInbox.badgeCount).toBe(5);
+    expect(rc.count).toBe(6);
+    expect(review.reviewInbox.badgeCount).toBe(6);
     expect(review.reviewInbox.unresolvedInRange).toBe(3); // the three match rows; the category row is not "to match"
-    expect(await computeReviewCount(HH, OWNER)).toBe(5);
+    expect(await computeReviewCount(HH, OWNER)).toBe(6);
   });
 });

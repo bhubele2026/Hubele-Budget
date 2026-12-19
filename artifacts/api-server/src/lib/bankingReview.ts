@@ -791,7 +791,12 @@ export async function buildBankingReview(
   // ⭐ (G1 item 2) "Charges to match" counts the planned ones only, as Needs you does (`plannedRowTest`): a charge no planned
   // item has the amount and direction of is not asked for a match.
   const isPlannedRow = plannedRowTest(cash.ledger);
-  const unresolvedInRange = counted.filter((r) => inForecast(r, today) && !resolved(r.id) && (isPlannedRow(r) || statusesOf(r.id).some((st) => st === NEEDS_REVIEW_STATUS || st === NEEDS_REVIEW_PARTIAL_STATUS))).length;
+  // The row's own answers, or the replaced pending row's when it has none (the carry `resolved` reads).
+  const carriedStatuses = (id: string): string[] => {
+    const own = statusesOf(id);
+    return own.length > 0 ? own : statusesOf(replacedOf(id));
+  };
+  const unresolvedInRange = counted.filter((r) => inForecast(r, today) && !resolved(r.id) && (isPlannedRow(r) || carriedStatuses(r.id).some((st) => st === NEEDS_REVIEW_STATUS || st === NEEDS_REVIEW_PARTIAL_STATUS))).length;
   const placedNet = summary.netCents;
 
   return {

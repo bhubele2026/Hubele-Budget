@@ -82,6 +82,11 @@ export interface NeedsYouReadOpts {
 }
 
 async function readNeedsYouIds(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}) {
+  // A caller's ledger may be a derived promise nobody else awaits (when no row is waiting, or an earlier read fails first):
+  // wrap it once, before the first await, and mark it handled, so a failed build never ends as an unhandled rejection.
+  // Where it IS awaited below, the real error still surfaces to the request.
+  const ledgerP = opts.ledger === undefined ? undefined : Promise.resolve(opts.ledger);
+  ledgerP?.catch(() => {});
   const unanswered = await readUnresolvedBankRows(householdId, ownerUserId);
   // ⭐ (G1 item 2) A row is asked about a match only when it is a planned one: a planned item has its amount to the cent and
   // its direction (`plannedRowTest`), or its pair is in question (`pairInQuestion`). The rest are not planned: no match question (nothing is written; the row stays
@@ -90,8 +95,8 @@ async function readNeedsYouIds(householdId: string, ownerUserId: string, opts: N
   let ledger: NeedsYouLedger | null = null;
   let waiting = unanswered;
   if (unanswered.rows.length > 0) {
-    ledger = opts.ledger
-      ? await opts.ledger
+    ledger = ledgerP
+      ? await ledgerP
       : (await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS })).ledger;
     const planned = plannedRowTest(ledger);
     waiting = { ...unanswered, rows: unanswered.rows.filter((r) => r.pairInQuestion || planned(r)) };
@@ -117,7 +122,7 @@ async function readNeedsYouIds(householdId: string, ownerUserId: string, opts: N
   const unsureRows =
     droppedIds.length > 0
       ? await db
-          .select({ id: transactionsTable.id })
+          .select({ id: transactionsTable.id, categoryId: transactionsTable.categoryId })
           .from(transactionsTable)
           .where(
             and(
@@ -129,8 +134,9 @@ async function readNeedsYouIds(householdId: string, ownerUserId: string, opts: N
       : [];
   const decided = new Set(rows.map((r) => r.id));
   const unsureOnlyIds = unsureRows.map((r) => r.id).filter((id) => !decided.has(id) && !pairIds.includes(id));
+  const unsureHasCategory = new Set(unsureRows.filter((r) => r.categoryId !== null).map((r) => r.id));
   const categoryIds = [...rows.map((r) => r.id), ...unsureOnlyIds];
-  return { waiting, ledger, matchIds, pairIds, categoryIds, unsureOnlyIds, categoryOnly: categoryIds.length };
+  return { waiting, ledger, matchIds, pairIds, categoryIds, unsureOnlyIds, unsureHasCategory, categoryOnly: categoryIds.length };
 }
 
 export interface NeedsYouCounts {
@@ -233,7 +239,7 @@ export async function computeNeedsYou(
   opts: { limit?: number; since?: string } = {},
 ): Promise<NeedsYou> {
   const limit = Math.min(Math.max(1, opts.limit ?? NEEDS_YOU_DEFAULT_LIMIT), NEEDS_YOU_MAX_LIMIT);
-  const { waiting, ledger, matchIds, pairIds, unsureOnlyIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
+  const { waiting, ledger, matchIds, pairIds, unsureOnlyIds, unsureHasCategory, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
   const throughDate = waiting.today;
   const since = opts.since ?? addDaysISO(throughDate, -7);
   const count = matchIds.length + categoryOnly;
@@ -345,7 +351,7 @@ export async function computeNeedsYou(
       .from(transactionsTable)
       .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, unsureOnlyIds)));
     for (const t of dates) {
-      drafts.push({ id: `category:${t.id}`, txId: t.id, date: t.occurredOn, kind: "category", suggestion: null, reason: "No category yet. Pick one." });
+      drafts.push({ id: `category:${t.id}`, txId: t.id, date: t.occurredOn, kind: "category", suggestion: null, reason: unsureHasCategory.has(t.id) ? "H2 isn't sure of the category." : "No category yet. Pick one." });
     }
   }
   drafts.sort(

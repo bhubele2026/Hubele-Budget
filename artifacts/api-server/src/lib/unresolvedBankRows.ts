@@ -175,7 +175,11 @@ async function readUnresolvedBankRowsUncached(
     if (countsNowhere(supersede, t.id)) continue;
     if (confirmedPairIds.has(t.id)) continue;
     if (resolved(t.id)) continue;
-    rows.push({ ...t, pairInQuestion: (answersByTxn.get(t.id) ?? []).some((st) => st === NEEDS_REVIEW_STATUS || st === NEEDS_REVIEW_PARTIAL_STATUS) });
+    // The row's own answers, or the replaced pending row's when it has none (the same carry `resolved` reads).
+    const own = answersByTxn.get(t.id) ?? [];
+    const replacedPending = supersede.replacedBy.get(t.id);
+    const carried = own.length > 0 ? own : replacedPending ? (answersByTxn.get(replacedPending.id) ?? []) : [];
+    rows.push({ ...t, pairInQuestion: carried.some((st) => st === NEEDS_REVIEW_STATUS || st === NEEDS_REVIEW_PARTIAL_STATUS) });
   }
   rows.sort((a, b) => (a.occurredOn < b.occurredOn ? 1 : a.occurredOn > b.occurredOn ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   return { today, from: monthStart, to: monthEnd, checkingExternalId: checkingExternalId ?? null, rows };
