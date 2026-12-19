@@ -82,3 +82,22 @@ describe("D. numbers with no ASCII digit", () => {
     good("Caf\u00e9 and na\u00efve are Latin.");
   });
 });
+
+
+describe("E. over a budget line and owed on a debt are different meanings", () => {
+  it("refuses a debt word beside an over-budget figure", () => {
+    bad("You are $40 owed.");
+    bad("$40 past due.");
+    bad("$40 overdrawn.");
+    good("$40 over.");
+    good("You are $40 short this week.");
+  });
+  it("refuses a budget word beside a debt balance", () => {
+    const b = new Builder("debts", "2026-12-18");
+    const total = b.m(1160000); // $11,600
+    const D = knownOf([b.finish({ total })]);
+    expect(checkAnswer("$11,600 owed across the debts.", D).ok).toBe(true);
+    expect(checkAnswer("$11,600 over.", D).ok).toBe(false);
+    expect(checkAnswer("$11,600 left.", D).ok).toBe(false);
+  });
+});

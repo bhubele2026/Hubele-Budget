@@ -37,8 +37,8 @@ import { maskName, type Money, type ToolOut } from "./figures";
 //     ("Dining is $1,200 over" with $1,200 taken from rent);
 //   - a sign flip or a left/over swap passes ("$40 left" when it is $40 over), except for the one
 //     cheap check below: where a figure appears under exactly one meaning in the results
-//     (spent; in hand = left, remaining, under, to spare, ahead, available, saved; in the red =
-//     over, short, behind, owed, past due, overdrawn), a word of another meaning within 3 words of
+//     (spent; in hand = left, remaining, under, to spare, ahead, available, saved; over budget =
+//     over, short, behind; a debt = owed, past due, overdrawn), a word of another meaning within 3 words of
 //     it, either side, is refused when no word beside it agrees ("over $71" for a spent figure);
 //   - a true figure in a false claim passes ("you are debt free" next to a real date);
 //   - names, ordering and plain-language claims ("the biggest", "improving") are not checked.
@@ -59,20 +59,22 @@ export interface Known {
   labels: Map<number, Set<string>>;
 }
 
-// Three meanings a figure can carry, and the words that say each. A figure the results show under exactly one meaning
+// Four meanings a figure can carry, and the words that say each. Over a budget line and owed on a debt are different
+// facts, so they are different meanings: "$40 past due" must not stand in for "$40 over". A figure the results show under exactly one meaning
 // may not sit beside a word of another (up to 3 words away, any punctuation between, either side).
-type Label = "spent" | "hand" | "red" | "other";
+type Label = "spent" | "hand" | "red" | "debt" | "other";
 const LABEL_GROUP: Record<string, Exclude<Label, "other">> = {
   spent: "spent",
   left: "hand", remaining: "hand", under: "hand", spare: "hand", ahead: "hand", available: "hand", saved: "hand",
-  over: "red", short: "red", behind: "red", owed: "red", pastdue: "red", overdrawn: "red",
+  over: "red", short: "red", behind: "red",
+  owed: "debt", pastdue: "debt", overdrawn: "debt",
 };
 
 function labelOf(tool: string, key: string): Label {
   if (key === "spent") return "spent";
   if (key === "left") return "hand";
   if (key === "over" || key === "overTotal") return "red";
-  if (tool === "debts" && (key === "total" || key === "balance")) return "red"; // owed
+  if (tool === "debts" && (key === "total" || key === "balance")) return "debt"; // owed
   return "other";
 }
 
@@ -242,7 +244,7 @@ export function checkAnswer(answer: string, k: Known): GuardResult {
   // A "$" figure the patterns above could not read whole ("$71.000", "$1,2345") is not a figure a tool gave.
   s = blank(s, /\$\s?[.,]*\d[\d.,]*/g, (m) => missing.push(m[0]!.trim()));
 
-  // The label check: a figure the results show under exactly one meaning (spent / in hand / in the red) is refused when
+  // The label check: a figure the results show under exactly one meaning (spent / in hand / over budget / a debt) is refused when
   // the nearest meaning-word on a side of it belongs to another meaning and no word beside it agrees with it.
   // A word between two figures stops at the next figure and at a sentence end, so "Spent $71, left $79" is judged per figure.
   moneyAt.sort((a, b) => a.start - b.start);
