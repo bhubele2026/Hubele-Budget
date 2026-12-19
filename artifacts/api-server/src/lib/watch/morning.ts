@@ -10,7 +10,11 @@ import { sendSms } from "../sms/send";
 import { inQuietHours, localMinutes, minutesOf } from "./clock";
 import { loadNames } from "./names";
 import { ensureHouseholdTextSettings, isTextable } from "./settings";
-import { CLEAN_DAY_JAB, alertLines, bySeverity, composeText, dollars, findingStep, hasOverKind, isQuietFinding, toTone, todoLine, type LineNames, type Tone } from "./words";
+import { OVER_FLOOR_DOLLARS } from "../../monitor/detectors/weeklyLine";
+import { smsName } from "../sms/sanitize";
+import { latestLookWeek, type LookWeek } from "./weekLines";
+import { CLEAN_DAY_JAB, SERIOUS_KINDS, alertLines, bySeverity, composeText, dollars, findingStep, hasOverKind, isQuietFinding, overDollars, toTone, todoLine, type LineFinding, type LineNames, type Tone } from "./words";
+import { SEVERITY_RANK, type FindingSeverity } from "../../monitor/types";
 
 /** The most problem lines one morning text carries; the rest are "+N more in H2". */
 export const MORNING_MAX_LINES = 3;
@@ -39,6 +43,11 @@ export interface MorningFacts {
   stillOpen: number;
   /** The week so far (Sunday to Saturday). `cap` and what follows are null when the household has no weekly amount. */
   week: { start: string; end: string; spent: number; cap: number | null; left: number | null; over: number | null };
+  /**
+   * The weekly lines of the latest look (what the Watch page's "This week" strip shows), when that look's week is
+   * this one or the one that ended yesterday. Absent or null before a look, or with no weekly split.
+   */
+  weekLines?: LookWeek | null;
 }
 
 const asFinding = (f: AgentFinding): MorningFinding => ({
@@ -91,11 +100,15 @@ export async function morningFacts(householdId: string, today: string, userId?: 
     buildSpendingFacts(householdId, start, end),
     householdOwner(householdId).then((o) => (o ? readWeeklyHookItem(householdId, o) : null)),
   ]);
+  const look = await latestLookWeek(householdId);
+  // A look from an older week says nothing about today or yesterday.
+  const weekLines = look && look.end >= yesterday ? look : null;
   const spent = Math.round(spend.householdSpend.total * 100) / 100;
   const cap = hook ? hook.amountCents / 100 : null;
   return {
     date: today,
     yesterday,
+    weekLines,
     went: bySeverity(went.map(asFinding)),
     stillOpen: open.filter((f) => !wentIds.has(f.id) && !isQuietFinding(f.payload)).length,
     week: {
@@ -121,20 +134,91 @@ export interface MorningSettings {
   tone?: string | null;
 }
 
+export interface Problem {
+  finding: LineFinding;
+  over: number;
+  serious: boolean;
+  /** Made from the look's weekly lines, not a finding: it speaks of this week, not of yesterday. */
+  fromWeek: boolean;
+  order: number;
+}
+
+const rank = (s: string | null | undefined) => SEVERITY_RANK[(s ?? "info") as FindingSeverity] ?? 0;
+
+/** The weekly line a finding speaks of, when it is a weekly_line finding. */
+function weeklyLineCategory(f: MorningFinding): string | null {
+  const p = f.payload as { facts?: { categoryId?: unknown } } | null;
+  return f.kind === "weekly_line" && typeof p?.facts?.categoryId === "string" ? p.facts.categoryId : null;
+}
+
+/**
+ * What goes wrong, in the order it is told: serious alerts first (a late bill, cash under the cushion, a missed plan
+ * payment cannot be measured in dollars over, and they come first), then the biggest dollars over, then severity.
+ * Every weekly line that is over joins from the look's lines (the Watch page's strip); its own finding is not told twice.
+ */
+export function morningProblems(facts: MorningFacts): Problem[] {
+  const over = (facts.weekLines?.lines ?? []).filter((l) => l.over >= OVER_FLOOR_DOLLARS);
+  const overIds = new Set(over.map((l) => l.categoryId));
+  const fromFindings: Problem[] = facts.went
+    .filter((f) => {
+      const cat = weeklyLineCategory(f);
+      return cat === null || !overIds.has(cat);
+    })
+    .map((f, i) => ({ finding: f, over: overDollars(f), serious: SERIOUS_KINDS.has(f.kind), fromWeek: false, order: i }));
+  const fromLines: Problem[] = over.map((l, i) => ({
+    finding: { kind: "weekly_line", severity: "high", payload: { facts: { categoryId: l.categoryId, line: l.name, spent: l.spent, amount: l.amount, over: l.over, step: 1 } } },
+    over: l.over,
+    serious: false,
+    fromWeek: true,
+    order: fromFindings.length + i,
+  }));
+  return [...fromFindings, ...fromLines].sort(
+    (a, b) => Number(b.serious) - Number(a.serious) || b.over - a.over || rank(b.finding.severity) - rank(a.finding.severity) || a.order - b.order,
+  );
+}
+
+/**
+ * A win that happened, from the figures: the week that ended yesterday finishing under (its total, or the line with the
+ * most room left), or this week's total under its amount once the week is under way. Null when nothing like that is true.
+ */
+export function morningWin(facts: MorningFacts, tone: Tone): string | null {
+  const wl = facts.weekLines;
+  if (wl && wl.end === facts.yesterday) {
+    const lines = wl.lines.filter((l) => l.amount > 0);
+    const spent = lines.reduce((t, l) => t + Math.round(l.spent * 100), 0);
+    const cap = lines.reduce((t, l) => t + Math.round(l.amount * 100), 0);
+    if (lines.length && spent < cap && (cap - spent) / 100 >= OVER_FLOOR_DOLLARS) {
+      return `Last week finished ${dollars((cap - spent) / 100)} under.`;
+    }
+    const best = lines.filter((l) => l.over === 0 && l.amount - l.spent >= OVER_FLOOR_DOLLARS).sort((a, b) => b.amount - b.spent - (a.amount - a.spent))[0];
+    if (best) return `${smsName(best.name)} finished the week ${dollars(best.amount - best.spent)} under.`;
+    return null;
+  }
+  const { week } = facts;
+  // The first morning of a week has spent nothing yet: that is not a win.
+  if (week.cap !== null && week.start !== facts.date && !(week.over && week.over > 0) && week.spent > 0) {
+    return tone === "plain"
+      ? `This week is ${dollars(week.spent)} of ${dollars(week.cap)}, ${dollars(week.left ?? 0)} left.`
+      : `Week: ${dollars(week.spent)} of ${dollars(week.cap)}. ${dollars(week.left ?? 0)} left.`;
+  }
+  return null;
+}
+
 /** The fixed wording around the day's facts. Pure: the same facts and settings always give the same text. */
 export function morningText(facts: MorningFacts, settings: MorningSettings, ctx: { names?: LineNames } = {}): string {
   const { week } = facts;
   const tone: Tone = toTone(settings.tone);
-  const lines = alertLines(facts.went, { names: ctx.names, todayISO: facts.date, tone });
-  // W1: per-line over. Once the Watch's shared weekly-line maths is on this branch, each weekly line that is
-  // over joins `lines` here (its weekly_line finding already does, through `went`).
+  const problemList = morningProblems(facts);
+  const ordered = problemList.map((p) => p.finding);
+  const lines = alertLines(ordered, { names: ctx.names, todayISO: facts.date, tone });
+  const weekOver = week.cap !== null && week.over !== null && week.over > 0;
   const weekLine =
     week.cap === null
       ? null
-      : week.over !== null && week.over > 0
+      : weekOver
         ? tone === "plain"
-          ? `This week is ${dollars(week.spent)} of ${dollars(week.cap)}, ${dollars(week.over)} over.`
-          : `Week: ${dollars(week.spent)} of ${dollars(week.cap)}. ${dollars(week.over)} over.`
+          ? `This week is ${dollars(week.spent)} of ${dollars(week.cap)}, ${dollars(week.over!)} over.`
+          : `Week: ${dollars(week.spent)} of ${dollars(week.cap)}. ${dollars(week.over!)} over.`
         : tone === "plain"
           ? `This week is ${dollars(week.spent)} of ${dollars(week.cap)}, ${dollars(week.left ?? 0)} left.`
           : `Week: ${dollars(week.spent)} of ${dollars(week.cap)}. ${dollars(week.left ?? 0)} left.`;
@@ -143,26 +227,21 @@ export function morningText(facts: MorningFacts, settings: MorningSettings, ctx:
   if (lines.length === 0) {
     const head = tone === "plain" ? "No problems yesterday." : "Clean day yesterday.";
     const base =
-      week.cap !== null && !(week.over && week.over > 0)
+      week.cap !== null && !weekOver
         ? `${head} ${dollars(week.left ?? 0)} of ${dollars(week.cap)} left this week.`
         : `${head}${weekLine ? ` ${weekLine}` : ""}`;
     const clean = tone === "snarky" ? `${base} ${CLEAN_DAY_JAB}` : base;
     return composeText({ greeting: settings.greeting, lines: [clean], tail: open ? [open] : [], senderName: settings.senderName });
   }
   // Order, every tone: greeting, ONE win when there is one, what went wrong (at most 3, biggest first), ONE thing to do.
-  const under = week.cap !== null && !(week.over && week.over > 0);
-  const win = under
-    ? weekLine
-    : week.cap === null || (week.over ?? 0) === 0
-      ? hasOverKind(facts.went)
-        ? null
-        : "Nothing went over yesterday."
-      : null;
-  const problems = lines.slice(0, MORNING_MAX_LINES).map((l, i) => (i === 0 ? `Yesterday: ${l}` : l));
+  // Nothing over anywhere (no over finding, no weekly line over, the week not over) is itself true, and was the win before.
+  const nothingOver = !hasOverKind(facts.went) && !problemList.some((p) => p.fromWeek) && !weekOver;
+  const win = morningWin(facts, tone) ?? (nothingOver ? "Nothing went over yesterday." : null);
+  const problems = lines.slice(0, MORNING_MAX_LINES).map((l, i) => (i === 0 && !problemList[0]!.fromWeek ? `Yesterday: ${l}` : l));
   const extra = lines.length - problems.length;
-  const todo = todoLine(facts.went, tone);
-  // The week line already played as the win when under; when over it follows the to-do.
-  const tail = [todo, under ? null : weekLine, open].filter((x): x is string => !!x);
+  const todo = todoLine(ordered, tone);
+  // When the week total is over (and it is not already one of the problem lines) it follows the to-do.
+  const tail = [todo, weekOver ? weekLine : null, open].filter((x): x is string => !!x);
   const build = (withWin: boolean) =>
     composeText({
       greeting: settings.greeting,

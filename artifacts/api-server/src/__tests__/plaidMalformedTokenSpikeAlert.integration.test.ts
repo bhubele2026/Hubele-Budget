@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
@@ -58,6 +58,13 @@ async function seedItem(
     .returning();
   return { itemRowId: row!.id, itemId: externalItemId };
 }
+
+// OWNER_EMAIL switches the texting gate on: this file sets it inside a test, so it is put back after every test.
+const ownerEmailBefore = process.env.OWNER_EMAIL;
+afterEach(() => {
+  if (ownerEmailBefore === undefined) delete process.env.OWNER_EMAIL;
+  else process.env.OWNER_EMAIL = ownerEmailBefore;
+});
 
 beforeAll(async () => {
   const _h = await createTestHousehold(TEST_USER);

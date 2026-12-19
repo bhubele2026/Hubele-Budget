@@ -1,5 +1,5 @@
 import { envelopeRow } from "@workspace/avalanche-core";
-import type { Finding, MonitorFacts } from "../types";
+import type { Finding, MonitorFacts, WatchWeekLine } from "../types";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
 // weekly_line: this week's (Sunday to Saturday) spend in each weekly split line against that line's weekly amount.
@@ -18,13 +18,18 @@ export function overStep(overCents: number): number {
   return Math.floor((overCents - 1) / (WEEKLY_OVER_STEP_DOLLARS * 100)) + 1;
 }
 
+/** One weekly line's row: the Overview card's own rule. The morning text reads the same row, never its own maths. */
+export function weekLineRow(l: WatchWeekLine) {
+  return envelopeRow({ id: l.categoryId, name: l.name, group: "everyday", plan: l.amount, spent: l.spent, weekly: true });
+}
+
 export function detectWeeklyLine(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
   if ("skipped" in w) return w;
   if (!w.week.lines) return { skipped: "no weekly split is set" };
   const out: Finding[] = [];
   for (const l of w.week.lines) {
-    const row = envelopeRow({ id: l.categoryId, name: l.name, group: "everyday", plan: l.amount, spent: l.spent, weekly: true });
+    const row = weekLineRow(l);
     const plan = cents(row.plan);
     const spent = cents(row.spent);
     const over = cents(row.over);

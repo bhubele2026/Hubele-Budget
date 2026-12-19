@@ -421,7 +421,7 @@ const JABS: Record<string, (f: Facts) => string> = {
   weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "The week still has days in it." : "Steady. Do not get cocky."),
   monthly_line: (f) => (f.noBudget === true ? "It could use a number." : "That line had a number for a reason."),
   repeat_unplanned: () => "A new regular. The plan was not told.",
-  new_subscription: () => "Welcome to the family, I guess.",
+  new_subscription: () => "The household just got bigger. Nobody voted.",
   big_charge: () => "The plan was not consulted.",
   card_creep: () => "The card is growing on its own.",
 };
@@ -548,6 +548,12 @@ export function todoLine(findings: readonly Pick<LineFinding, "kind">[], tone: T
   const t = TODO[top.kind];
   if (!t) return tone === "plain" ? "Next step: open H2 and look." : "Do first: open H2 and look.";
   return tone === "plain" ? `Next step: ${t[1]}` : `Do first: ${t[0]}`;
+}
+
+/** Dollars over an amount, from the finding's own stored facts (`over` or `overBy`); 0 when it carries none. */
+export function overDollars(finding: Pick<LineFinding, "payload">): number {
+  const f = factsOf(finding.payload);
+  return Math.max(0, num(f.over) ?? num(f.overBy) ?? 0);
 }
 
 /** True when the findings include something that went over an amount. */

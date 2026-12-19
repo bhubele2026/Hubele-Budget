@@ -24,6 +24,7 @@ import { dropFindings, dropWatchHouseholds, makeFinding, makeWatchHousehold, ver
 // gate; free text is refused or cleaned; retention. Made-up data, fictional phone numbers only.
 
 pinEnv({ SMS_PROVIDER: "fake", SMS_DAILY_SEND_CAP: "10000", SMS_WEBHOOK_BASE_URL: undefined, NODE_ENV: "test", OWNER_EMAIL: undefined });
+const ownerEmailAtStart = process.env.OWNER_EMAIL;
 
 let current: { userId: string; householdId: string; ownerId: string };
 let ownerClerkId: string | null = null;
@@ -119,7 +120,9 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  delete process.env.OWNER_EMAIL;
+  // Put OWNER_EMAIL back to what it was when this file started, not to "unset": a test here sets it, none may leak it.
+  if (ownerEmailAtStart === undefined) delete process.env.OWNER_EMAIL;
+  else process.env.OWNER_EMAIL = ownerEmailAtStart;
 });
 
 const send = (body: string, from = PHONE_A, id = `SM${Math.random().toString(16).slice(2)}`) =>

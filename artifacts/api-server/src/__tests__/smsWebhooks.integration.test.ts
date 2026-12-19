@@ -282,7 +282,7 @@ describe("inbound keywords", () => {
     expect(row!.bodyHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("anything else from a verified number is queued as sms.inbound, and the handler records it as unhandled", async () => {
+  it("anything else from a verified number is queued as sms.inbound, and the handler answers it as a question", async () => {
     await seedVerified(A, PHONE_A);
     const id = sid();
     await inbound(PHONE_A, "spent 12 coffee", id);
@@ -298,7 +298,8 @@ describe("inbound keywords", () => {
     await handleSmsInbound([{ data: _emittedForTests[0]!.data } as never]); // retry: no duplicate row
     const rows = await db.select().from(smsInboundTable).where(eq(smsInboundTable.providerMessageId, id));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ action: "unhandled", matchedUserId: A.userId });
+    expect(rows[0]).toMatchObject({ action: "asked", matchedUserId: A.userId });
+    expect(sentSms).toHaveLength(1); // one answer, not two: the retry of a finished message does nothing
     // Not production: a short preview is kept; the hash is always there.
     expect(rows[0]!.bodyPreview).toBe("spent 12 coffee");
   });
