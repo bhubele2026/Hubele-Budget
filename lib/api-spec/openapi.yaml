@@ -1898,6 +1898,59 @@ paths:
         "400": { description: "A bad date, from after to or after today, a period before tracking began or longer than 366 days, or a bad rowsPerGroup" }
         "404": { description: The card is not one of this household's Amex cards }
 
+  /amex/summary/rows:
+    get:
+      operationId: getAmexSummaryRows
+      tags: [amex, features]
+      summary: The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+      description: >-
+        (Click-in 1) The rows a figure on GET /amex/summary is made of, largest
+        first. They come out of the SAME classification pass the summary tallies
+        (`classifyCardRows`), so `total` and `count` equal the summary's
+        `purchases` / `payments` / `refunds` for the same card and period (or the
+        day's entry in `purchasesByDay`, or the summary of that one day) to the
+        cent. `total` and `count` are for ALL matching rows; `rows` holds at most
+        `limit` of them and `capped` says some were left out. Read-only.
+      parameters:
+        - in: query
+          name: accountId
+          required: true
+          description: As on GET /amex/summary — an Amex card's Plaid account_id, or "all".
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - in: query
+          name: from
+          required: true
+          description: First day, YYYY-MM-DD, inclusive (as the summary).
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: to
+          required: true
+          description: Last day, YYYY-MM-DD, inclusive (as the summary).
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: bucket
+          required: true
+          description: Which figure — purchases, payments or refunds.
+          schema: { type: string, enum: [purchases, payments, refunds] }
+        - in: query
+          name: day
+          required: false
+          description: One day inside [from, to], YYYY-MM-DD; only that day's rows.
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: limit
+          required: false
+          description: Most rows to return (default 100, at most 100).
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AmexSummaryRows" }
+        "400": { description: "A bad date, a day outside the period, or any refusal GET /amex/summary makes" }
+        "404": { description: The card is not one of this household's Amex cards }
+
 
   /weekly-settlements:
     get:
@@ -9348,6 +9401,43 @@ components:
           type: array
           description: What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped.
           items: { type: string }
+
+    AmexSummaryRows:
+      type: object
+      required: [bucket, period, total, count, capped, limit, rows]
+      properties:
+        bucket: { type: string, enum: [purchases, payments, refunds] }
+        period:
+          type: object
+          required: [from, to, day]
+          properties:
+            from: { type: string }
+            to: { type: string }
+            day: { type: [string, "null"], description: "The one day asked for, or null for the whole period." }
+        total: { type: string, description: "Dollars, two decimals: the sum of ALL matching rows, not only the returned ones." }
+        count: { type: integer, description: "How many rows match (all of them)." }
+        capped: { type: boolean, description: "True when more rows match than `limit`; `rows` then holds the largest." }
+        limit: { type: integer }
+        rows:
+          type: array
+          description: "The largest first (ties: newest first)."
+          items: { $ref: "#/components/schemas/AmexSummaryRow" }
+
+    AmexSummaryRow:
+      type: object
+      required: [id, date, name, description, accountId, accountName, mask, categoryId, categoryName, pending, amount]
+      properties:
+        id: { type: string, description: The transaction's id (opens it in the editor). }
+        date: { type: string, description: YYYY-MM-DD }
+        name: { type: string, description: The merchant as H2 shows it (a person's rename wins). }
+        description: { type: string, description: What the bank sent. }
+        accountId: { type: string, description: The card's Plaid account_id. }
+        accountName: { type: string }
+        mask: { type: [string, "null"], description: The card's last digits. }
+        categoryId: { type: [string, "null"] }
+        categoryName: { type: [string, "null"], description: 'The category, "Split" when filed in parts, null when not filed.' }
+        pending: { type: boolean }
+        amount: { type: string, description: "Dollars, two decimals, as the bucket counts it." }
 
     AmexSummaryScope:
       type: object

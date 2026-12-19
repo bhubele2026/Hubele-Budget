@@ -62,7 +62,7 @@ import { TRACKING_START } from "./spendingFacts";
 import { findSupersededPendingForRange, notCountedIdsOf } from "./supersededPending";
 
 /** A row on a card, as this summary reads it: the spending rule's fields, identity and `pending`. */
-interface CardTxn {
+export interface CardTxn {
   id: string;
   plaidAccountId: string | null;
   occurredOn: string;
@@ -184,10 +184,23 @@ function checkPeriod(from: string, to: string, todayISO: string): { from: string
   return { from, limitations: [] };
 }
 
+/** Which card(s), which period: the cards in scope for a request, as both endpoints read them. */
+export interface CardScope {
+  from: string;
+  to: string;
+  period: { from: string; limitations: string[] };
+  prefs: Record<string, unknown>;
+  roster: Awaited<ReturnType<typeof discoverAmexCards>>;
+  scopeRows: AmexCardRow[];
+  scopeIds: string[];
+  inScope: Set<string>;
+}
+
 /**
- * ⭐ `GET /amex/summary`. See the file header and the AmexSummary schema.
+ * The period's check and the cards in scope — ONE place, read by
+ * `GET /amex/summary` and `GET /amex/summary/rows` alike.
  */
-export async function buildAmexSummary(householdId: string, ownerUserId: string, q: AmexSummaryQuery) {
+export async function resolveCardScope(householdId: string, ownerUserId: string, q: AmexSummaryQuery): Promise<CardScope> {
   const todayISO = householdTodayISO();
   const period = checkPeriod(q.from, q.to, todayISO);
   const from = period.from;
@@ -211,40 +224,61 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
     scopeRows = [one];
   }
   const scopeIds = scopeRows.map((c) => c.accountId);
-  const inScope = new Set(scopeIds);
-  // (F1) How each card is paid — the hooks' own answer.
-  const modeById = new Map((await loadCardPayoffModes(householdId, ownerUserId, { preferences: prefs, roster })).map((m) => [m.accountId, m] as const));
+  return { from, to, period, prefs, roster, scopeRows, scopeIds, inScope: new Set(scopeIds) };
+}
 
-  // ── Reads that do not depend on each other.
+/** The one bucket a card row falls in. `not_mine` is the owner's "not mine" mark (the payoff leaves it out). */
+export type CardBucket = "purchase" | "other_charge" | "refund" | "payment" | "other_credit" | "not_mine";
+
+/** A counted row, its bucket, and its amount in cents as that bucket counts it (a "not mine" row: charges less credits). */
+export interface ClassifiedCardRow {
+  txn: CardTxn;
+  bucket: CardBucket;
+  cents: number;
+}
+
+/**
+ * ⭐ THE ONE CLASSIFICATION PASS. Every row on the card(s) in the period, once,
+ * in ONE bucket — `GET /amex/summary` tallies this list and `GET
+ * /amex/summary/rows` lists it, so a figure and the rows behind it cannot
+ * disagree. Nothing else decides what a purchase, refund or payment is.
+ *
+ * Out of the list: a row not on a card in scope; (PR7b) a pending charge its
+ * posted row replaced (the same charge, counted once on the posted row);
+ * ⭐ (F6 round 3) an expired hold or its reversal (`notCountedIdsOf`). Marked
+ * "not mine" is its own bucket, as the payoff leaves it out.
+ */
+export function classifyCardRows(
+  txns: readonly CardTxn[],
+  inScope: ReadonlySet<string>,
+  replacedPendingIds: ReadonlySet<string>,
+  excludedTxnIds: ReadonlySet<string>,
+  ctx: Parameters<typeof classifyCardCredit>[1],
+): ClassifiedCardRow[] {
+  const out: ClassifiedCardRow[] = [];
+  for (const t of txns) {
+    if (!t.plaidAccountId || !inScope.has(t.plaidAccountId)) continue;
+    if (replacedPendingIds.has(t.id)) continue;
+    if (excludedTxnIds.has(t.id)) {
+      out.push({ txn: t, bucket: "not_mine", cents: toCents(spendAmount(t)) - toCents(creditAmount(t)) });
+      continue;
+    }
+    const kind = classifyCardCredit(t, ctx);
+    if (kind === "purchase" || kind === "other_charge") out.push({ txn: t, bucket: kind, cents: toCents(spendAmount(t)) });
+    else if (kind === "refund" || kind === "payment" || kind === "other_credit") out.push({ txn: t, bucket: kind, cents: toCents(creditAmount(t)) });
+  }
+  return out;
+}
+
+/** The period's rows on the card(s), read (bounded to the scope and the period) and put through `classifyCardRows`. */
+export async function readClassifiedCardRows(
+  householdId: string,
+  ownerUserId: string,
+  scope: CardScope,
+): Promise<{ classified: ClassifiedCardRow[]; cash: Awaited<ReturnType<typeof computeCashSignalDetailed>> }> {
+  const { scopeIds, from, to } = scope;
   const cashRead = computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
-  const [institutions, debts, txns, replacedPendingIds, cash] = await Promise.all([
-    scopeRows.length > 0
-      ? db
-          .select({ id: plaidAccountsTable.id, institution: plaidItemsTable.institutionName })
-          .from(plaidAccountsTable)
-          .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
-          .where(
-            and(
-              eq(plaidAccountsTable.householdId, householdId),
-              inArray(
-                plaidAccountsTable.id,
-                scopeRows.map((c) => c.internalId),
-              ),
-            ),
-          )
-      : Promise.resolve([] as Array<{ id: string; institution: string | null }>),
-    db
-      .select({
-        id: debtsTable.id,
-        name: debtsTable.name,
-        status: debtsTable.status,
-        balance: debtsTable.balance,
-        apr: debtsTable.apr,
-        minPayment: debtsTable.minPayment,
-        plaidAccountId: debtsTable.plaidAccountId,
-      })
-      .from(debtsTable)
-      .where(eq(debtsTable.householdId, householdId)),
+  const [txns, replacedPendingIds, cash] = await Promise.all([
     // The period's rows on the card(s) — keyed on the external account id, as the payoff reads them.
     scopeIds.length > 0
       ? db
@@ -283,6 +317,50 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
   ]);
   // The spending rule's context for the period, with the same ledger's tier-2 pairs (this request's one cash signal).
   const ctx = await loadMoneyContext(householdId, { start: from, end: to }, { tier2PairedTxnIds: tier2PairedTxnIdsOf(cash.ledger) });
+  return { classified: classifyCardRows(txns, scope.inScope, replacedPendingIds, scope.roster.excludedTxnIds, ctx), cash };
+}
+
+/**
+ * ⭐ `GET /amex/summary`. See the file header and the AmexSummary schema.
+ */
+export async function buildAmexSummary(householdId: string, ownerUserId: string, q: AmexSummaryQuery) {
+  const scope = await resolveCardScope(householdId, ownerUserId, q);
+  const { from, to, period, prefs, roster, scopeRows, scopeIds } = scope;
+  // (F1) How each card is paid — the hooks' own answer.
+  const modeById = new Map((await loadCardPayoffModes(householdId, ownerUserId, { preferences: prefs, roster })).map((m) => [m.accountId, m] as const));
+
+  // ── Reads that do not depend on each other.
+  const [institutions, debts, { classified, cash }] = await Promise.all([
+    scopeRows.length > 0
+      ? db
+          .select({ id: plaidAccountsTable.id, institution: plaidItemsTable.institutionName })
+          .from(plaidAccountsTable)
+          .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
+          .where(
+            and(
+              eq(plaidAccountsTable.householdId, householdId),
+              inArray(
+                plaidAccountsTable.id,
+                scopeRows.map((c) => c.internalId),
+              ),
+            ),
+          )
+      : Promise.resolve([] as Array<{ id: string; institution: string | null }>),
+    db
+      .select({
+        id: debtsTable.id,
+        name: debtsTable.name,
+        status: debtsTable.status,
+        balance: debtsTable.balance,
+        apr: debtsTable.apr,
+        minPayment: debtsTable.minPayment,
+        plaidAccountId: debtsTable.plaidAccountId,
+      })
+      .from(debtsTable)
+      .where(eq(debtsTable.householdId, householdId)),
+    // ⭐ The ONE classification pass (`classifyCardRows`), shared with GET /amex/summary/rows.
+    readClassifiedCardRows(householdId, ownerUserId, scope),
+  ]);
 
   // ── Card identity (and each card's own balance).
   const institutionOf = new Map(institutions.map((r) => [r.id, r.institution ?? null]));
@@ -393,29 +471,18 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
   const purchasesByCard = new Map<string, Tally>(scopeIds.map((id) => [id, tally()]));
   // (Stage 4) The same purchases, day by day: a day's entry is the sum of that day's purchase rows.
   const purchasesByDayMap = new Map<string, Tally>();
-  for (const t of txns) {
-    if (!t.plaidAccountId || !inScope.has(t.plaidAccountId)) continue;
-    // (PR7b) A pending charge its posted row replaced is the same charge: counted once, on the posted row.
-    // ⭐ (F6 round 3) An expired hold (or its reversal) counts in no bucket (`notCountedIdsOf`).
-    if (replacedPendingIds.has(t.id)) continue;
-    // Marked "not mine": the payoff leaves it out, so its own bucket here (charges less credits).
-    if (roster.excludedTxnIds.has(t.id)) {
-      add(notMine, toCents(spendAmount(t)) - toCents(creditAmount(t)));
-      continue;
-    }
-    const kind = classifyCardCredit(t, ctx);
-    if (kind === "purchase") {
-      add(purchases, toCents(spendAmount(t)));
-      add(purchasesByCard.get(t.plaidAccountId)!, toCents(spendAmount(t)));
-      {
-        const day = purchasesByDayMap.get(t.occurredOn) ?? tally();
-        add(day, toCents(spendAmount(t)));
-        purchasesByDayMap.set(t.occurredOn, day);
-      }
-    } else if (kind === "other_charge") add(otherCharges, toCents(spendAmount(t)));
-    else if (kind === "refund") add(refunds, toCents(creditAmount(t)));
-    else if (kind === "payment") add(payments, toCents(creditAmount(t)));
-    else if (kind === "other_credit") add(otherCredits, toCents(creditAmount(t)));
+  for (const { txn: t, bucket, cents } of classified) {
+    if (bucket === "not_mine") add(notMine, cents);
+    else if (bucket === "purchase") {
+      add(purchases, cents);
+      add(purchasesByCard.get(t.plaidAccountId!)!, cents);
+      const day = purchasesByDayMap.get(t.occurredOn) ?? tally();
+      add(day, cents);
+      purchasesByDayMap.set(t.occurredOn, day);
+    } else if (bucket === "other_charge") add(otherCharges, cents);
+    else if (bucket === "refund") add(refunds, cents);
+    else if (bucket === "payment") add(payments, cents);
+    else add(otherCredits, cents);
   }
 
   // ── The plan this card answers to.

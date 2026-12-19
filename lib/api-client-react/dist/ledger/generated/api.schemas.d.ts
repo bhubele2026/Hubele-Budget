@@ -5805,6 +5805,62 @@ export interface AmexSummary {
     /** What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped. */
     limitations: string[];
 }
+export type AmexSummaryRowsBucket = (typeof AmexSummaryRowsBucket)[keyof typeof AmexSummaryRowsBucket];
+export declare const AmexSummaryRowsBucket: {
+    readonly purchases: "purchases";
+    readonly payments: "payments";
+    readonly refunds: "refunds";
+};
+export type AmexSummaryRowsPeriod = {
+    from: string;
+    to: string;
+    /**
+     * The one day asked for, or null for the whole period.
+     * @nullable
+     */
+    day: string | null;
+};
+export interface AmexSummaryRow {
+    /** The transaction's id (opens it in the editor). */
+    id: string;
+    /** YYYY-MM-DD */
+    date: string;
+    /** The merchant as H2 shows it (a person's rename wins). */
+    name: string;
+    /** What the bank sent. */
+    description: string;
+    /** The card's Plaid account_id. */
+    accountId: string;
+    accountName: string;
+    /**
+     * The card's last digits.
+     * @nullable
+     */
+    mask: string | null;
+    /** @nullable */
+    categoryId: string | null;
+    /**
+     * The category, "Split" when filed in parts, null when not filed.
+     * @nullable
+     */
+    categoryName: string | null;
+    pending: boolean;
+    /** Dollars, two decimals, as the bucket counts it. */
+    amount: string;
+}
+export interface AmexSummaryRows {
+    bucket: AmexSummaryRowsBucket;
+    period: AmexSummaryRowsPeriod;
+    /** Dollars, two decimals: the sum of ALL matching rows, not only the returned ones. */
+    total: string;
+    /** How many rows match (all of them). */
+    count: number;
+    /** True when more rows match than `limit`; `rows` then holds the largest. */
+    capped: boolean;
+    limit: number;
+    /** The largest first (ties: newest first). */
+    rows: AmexSummaryRow[];
+}
 export interface WeeklySettlement {
     id: string;
     weekStart: string;

@@ -1,11 +1,12 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, settingsTable } from "@workspace/db";
-import { GetAmexSummaryQueryParams, SetAmexCardPayoffModeBody } from "@workspace/api-zod";
+import { GetAmexSummaryQueryParams, GetAmexSummaryRowsQueryParams, SetAmexCardPayoffModeBody } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { computeWeeklyPayoff } from "../lib/amexAnchor";
 import { resolveAmexAnchor } from "../lib/amexAnchorRead";
 import { AmexSummaryError, buildAmexSummary } from "../lib/amexSummary";
+import { buildAmexRows } from "../lib/amexSummaryRows";
 import { loadCardPayoffModes, PAYOFF_MODE_PREF, type CardPayoffModeView } from "../lib/cardPayoffMode";
 
 /** (F1) A card's payoff mode as the API serves it. */
@@ -262,6 +263,34 @@ router.get("/amex/summary", requireAuth, async (req, res): Promise<void> => {
   }
   try {
     res.json(await buildAmexSummary(req.householdId!, req.householdOwnerId!, q.data));
+  } catch (err) {
+    if (err instanceof AmexSummaryError) {
+      res.status(err.status).json({ error: err.code });
+      return;
+    }
+    throw err;
+  }
+});
+
+/**
+ * ⭐ (click-in 1) The rows behind one figure of GET /amex/summary: purchases,
+ * payments or refunds for the period or one day of it, largest first. The rows
+ * come out of the summary's own classification pass (lib/amexSummaryRows).
+ * Read-only.
+ */
+router.get("/amex/summary/rows", requireAuth, async (req, res): Promise<void> => {
+  const query = (req.query ?? {}) as Record<string, unknown>;
+  if (["accountId", "from", "to", "bucket"].some((k) => typeof query[k] !== "string")) {
+    res.status(400).json({ error: "invalid_query" });
+    return;
+  }
+  const q = GetAmexSummaryRowsQueryParams.safeParse(query);
+  if (!q.success) {
+    res.status(400).json({ error: "invalid_query" });
+    return;
+  }
+  try {
+    res.json(await buildAmexRows(req.householdId!, req.householdOwnerId!, q.data));
   } catch (err) {
     if (err instanceof AmexSummaryError) {
       res.status(err.status).json({ error: err.code });

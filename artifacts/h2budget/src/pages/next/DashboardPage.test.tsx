@@ -108,8 +108,8 @@ const amexSummary = () => ({
   scope: {
     kind: "all", accountId: null, name: null, mask: null, institution: null,
     cards: [
-      { accountId: "k1", name: "Blue Card", mask: "1006", owed: "4462.00" },
-      { accountId: "k2", name: "Plat Card", mask: "2007", owed: "8741.00" },
+      { accountId: "k1", name: "Blue Card", mask: "7731", owed: "4462.00" },
+      { accountId: "k2", name: "Plat Card", mask: "4410", owed: "8741.00" },
       { accountId: "k3", name: "Gold Card", mask: "3003", owed: null },
     ],
   },
@@ -221,7 +221,7 @@ describe("Overview: the five cards, in the mockup's order", () => {
     wrap(<DashboardPage />);
     await waitFor(() => expect(screen.getByTestId("overview-cards-owed")).toBeTruthy());
     const owed = screen.getByTestId("overview-cards-owed").textContent!;
-    expect(owed).toContain("Plat Card ••2007");
+    expect(owed).toContain("Plat Card ••4410");
     expect(owed).toContain("$8,741");
     expect(owed).toContain("$4,462");
     expect(within(screen.getByTestId("overview-card-k3")).getByText("—")).toBeTruthy();
