@@ -12,8 +12,10 @@ import { pool } from "@workspace/db";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SQL_FILE = path.resolve(here, "../../../../lib/db/migrations/0100_recap_sms.sql");
+// (Watch W2) 0258 widens recap_settings and recap_deliveries and adds watch_text_queue.
+const SQL_FILE_WATCH = path.resolve(here, "../../../../lib/db/migrations/0258_watch_texts.sql");
 const SCRATCH = `ai4b_sql_check_${process.pid}`;
-const TABLES = ["recap_settings", "recap_verifications", "recap_deliveries", "sms_inbound"];
+const TABLES = ["recap_settings", "recap_verifications", "recap_deliveries", "sms_inbound", "watch_text_queue"];
 
 afterAll(async () => {
   await pool.query(`drop schema if exists ${SCRATCH} cascade`);
@@ -52,12 +54,19 @@ describe("0100_recap_sms.sql", () => {
       await client.query(`create schema ${SCRATCH}`);
       await client.query(`set search_path to ${SCRATCH}`);
       await client.query("create table households (id uuid primary key default gen_random_uuid())");
+      await client.query("create table agent_findings (id uuid primary key default gen_random_uuid())");
       await client.query(sqlText);
       await client.query(sqlText); // second run: no error, no change
+      const watchSql = readFileSync(SQL_FILE_WATCH, "utf8");
+      await client.query(watchSql);
+      await client.query(watchSql); // idempotent too
+      // (Watch W7) 0262 widens the delivery kind check to take 'review'.
+      const reviewSql = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0262_watch_week_review.sql"), "utf8");
+      await client.query(reviewSql);
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(16 + 9 + 15 + 8);
+      expect(scratch.cols.length).toBe(16 + 9 + 9 + 15 + 1 + 9 + 7);
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx.map((r) => r.def)).toEqual(pub.idx.map((r) => r.def));
       expect(scratch.cons.map((r) => `${r.tbl} ${r.conname} ${r.contype} ${r.def}`)).toEqual(

@@ -75,7 +75,7 @@ export function _setCachedOwnerUserIdForTests(id: string | null): void {
   cachedOwnerLookupAt = id ? Date.now() : 0;
 }
 
-async function resolveOwnerUserId(): Promise<string | null> {
+export async function resolveOwnerUserId(): Promise<string | null> {
   const now = Date.now();
   if (cachedOwnerUserId && now - cachedOwnerLookupAt < OWNER_CACHE_TTL_MS) {
     return cachedOwnerUserId;

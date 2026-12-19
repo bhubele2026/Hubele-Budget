@@ -5,6 +5,7 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { OwnerInvitationsSection } from "@/components/owner-invitations";
 import { BanksCard } from "./settings/BanksCard";
 import { MoneyCard } from "./settings/MoneyCard";
+import { TextsCard } from "./settings/TextsCard";
 import { AppearanceCard, DataCard } from "./settings/DataCard";
 import { partOf } from "./settings/settingsTabList";
 
@@ -43,6 +44,9 @@ export default function SettingsPage() {
       <div className="min-w-0 space-y-4">
         <div id="settings-part-money" className="scroll-mt-4">
           <MoneyCard />
+        </div>
+        <div id="settings-part-texts" className="scroll-mt-4">
+          <TextsCard />
         </div>
         <div id="settings-part-appearance" className="scroll-mt-4">
           <AppearanceCard />

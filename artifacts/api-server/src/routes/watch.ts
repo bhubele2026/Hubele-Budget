@@ -7,6 +7,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { addDaysISO, householdTodayISO } from "../lib/householdClock";
 import { SEVERITY_RANK, type FindingSeverity } from "../monitor/types";
 import { runWatch } from "../monitor/watchRun";
+import { createExpectedRule } from "../monitor/learn/expected";
 
 // (Watch W1) The Watch page's reads and its three writes. Everything is scoped by `req.householdId`; a row of another
 // household is a 404, never a 403. Nothing here computes a figure: the page shows what the hourly look and the
@@ -27,10 +28,13 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isRealDay = (s: string): boolean => DAY_RE.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const dayCount = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const money = (n: unknown): string => `$${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
+const money = (n: unknown): string => {
+  const v = Math.round(Number(n) || 0);
+  return `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US")}`;
+};
 
 /** The six monitor detectors predate the Watch: they carry figures but no summary line. */
-function legacySummary(kind: string, p: Record<string, unknown>, categoryName?: string): string {
+export function legacySummary(kind: string, p: Record<string, unknown>, categoryName?: string): string {
   switch (kind) {
     case "bill_increase":
       return "A bill came in higher than its recent payments.";
@@ -225,6 +229,8 @@ router.post("/watch/findings/:id/answer", requireAuth, async (req, res): Promise
     res.status(404).json({ error: "Not found" });
     return;
   }
+  // (Watch W3) "Expected" is also taught: a rule so the same thing is not raised again.
+  if (body.data.answer === "expected") await createExpectedRule(req.householdId!, row, req.actualUserId ?? req.userId ?? "unknown");
   res.json((await viewAll(req.householdId!, [row]))[0]);
 });
 

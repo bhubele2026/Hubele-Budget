@@ -1006,3 +1006,31 @@ export {
 // (Watch W1) The one "over budget" rule, shared by the Overview card and the Watch checks.
 export * from "./envelopeOver";
 export * from "./plainDate";
+
+// (Watch W3) What is normal: the statistics the Watch learns from a household's own history.
+export * from "./learnStats";
+export * from "./rankedFixes";
+
+// (Watch W7) The "can we afford it" evaluator, restored from before the Afford sheet was retired: the consultant (Ask) reads it.
+export {
+  AFFORD_ASSUMPTIONS,
+  AFFORD_PURCHASE_ITEM_ID,
+  AFFORD_TIGHT_PERCENT,
+  AffordInputError,
+  composeCutRun,
+  debtFreeRangeWithCut,
+  evaluateAfford,
+  simulateWithCut,
+  type AffordBaseline,
+  type AffordCategoryPlan,
+  type AffordDebtEffect,
+  type AffordDelta,
+  type AffordFigures,
+  type AffordInputErrorCode,
+  type AffordPurchase,
+  type AffordResult,
+  type AffordVerdict,
+  type CutRange,
+  type CutRun,
+  type CutRunOptions,
+} from "./affordScenario";

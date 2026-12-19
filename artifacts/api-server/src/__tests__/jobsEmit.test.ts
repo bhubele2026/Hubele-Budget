@@ -42,16 +42,20 @@ describe("emit in off mode", () => {
 });
 
 describe("queue catalogue", () => {
-  it("names the eleven program queues, each with retries, a 5-minute expiry and its own DLQ", () => {
+  it("names the twelve program queues, each with retries, a 5-minute expiry and its own DLQ", () => {
     expect([...ALL_QUEUES]).toEqual([
       "txn.arrived",
       "categorize.batch",
       "monitor.household",
       "watch.household",
+      "watch.learn",
+      "brain.learn",
       "receipt.extract",
       "sms.inbound",
       "metrics.snapshot",
       "maintenance.prune-sync-attempts",
+      "watch.morning",
+      "watch.review",
     ]);
     expect(SHARED_QUEUE_OPTIONS).toEqual({ expireInSeconds: 300, retryLimit: 3, retryBackoff: true });
     expect(queueOptions(QUEUES.metricsSnapshot)).toEqual({ ...SHARED_QUEUE_OPTIONS, deadLetter: "metrics.snapshot.dlq" });

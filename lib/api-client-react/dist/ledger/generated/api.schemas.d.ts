@@ -4214,6 +4214,55 @@ export interface WhatsNewReadReport {
     /** Every must-read note, newest first */
     updates: WhatsNewReadReportUpdatesItem[];
 }
+export interface WatchAskInput {
+    /**
+     * @minLength 1
+     * @maxLength 300
+     */
+    question: string;
+}
+export interface WatchAskFigure {
+    /** Integer cents */
+    cents: number;
+    /** Whole dollars */
+    display: string;
+}
+export type WatchAskAnswerMode = (typeof WatchAskAnswerMode)[keyof typeof WatchAskAnswerMode];
+export declare const WatchAskAnswerMode: {
+    readonly ai: "ai";
+    readonly fixed: "fixed";
+};
+export interface WatchAskAnswer {
+    answer: string;
+    mode: WatchAskAnswerMode;
+    /** The tool figures the answer used */
+    figuresUsed: WatchAskFigure[];
+    toolsUsed: string[];
+    /** True when the daily AI cap stopped the model for this question */
+    capped: boolean;
+}
+export type WatchAskHistoryItemMode = (typeof WatchAskHistoryItemMode)[keyof typeof WatchAskHistoryItemMode];
+export declare const WatchAskHistoryItemMode: {
+    readonly ai: "ai";
+    readonly fixed: "fixed";
+};
+export type WatchAskHistoryItemChannel = (typeof WatchAskHistoryItemChannel)[keyof typeof WatchAskHistoryItemChannel];
+export declare const WatchAskHistoryItemChannel: {
+    readonly app: "app";
+    readonly sms: "sms";
+};
+export interface WatchAskHistoryItem {
+    id: string;
+    question: string;
+    answer: string;
+    mode: WatchAskHistoryItemMode;
+    capped: boolean;
+    channel: WatchAskHistoryItemChannel;
+    createdAt: string;
+}
+export interface WatchAskHistory {
+    items: WatchAskHistoryItem[];
+}
 /**
  * The signed-in person's light/dark pick (kept per person in
 user_ui_preferences). auto = follow the device, and the clock where
@@ -6264,6 +6313,12 @@ export declare const WatchFindingKind: {
     readonly cash_under_cushion: "cash_under_cushion";
     readonly debt_pace: "debt_pace";
     readonly card_creep: "card_creep";
+    readonly pace_ahead: "pace_ahead";
+    readonly price_creep: "price_creep";
+    readonly renewal_ahead: "renewal_ahead";
+    readonly line_habit: "line_habit";
+    readonly category_trend: "category_trend";
+    readonly fees_interest: "fees_interest";
 };
 export type WatchFindingSeverity = (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
 export declare const WatchFindingSeverity: {
@@ -6304,6 +6359,156 @@ export interface WatchFinding {
     closedAt: string | null;
     /** @nullable */
     answer: WatchFindingAnswer;
+}
+export type BrainAboutType = (typeof BrainAboutType)[keyof typeof BrainAboutType];
+export declare const BrainAboutType: {
+    readonly store: "store";
+    readonly category: "category";
+    readonly bill: "bill";
+    readonly debt: "debt";
+    readonly person: "person";
+};
+export interface BrainAbout {
+    type: BrainAboutType;
+    /**
+     * A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+     * @maxLength 120
+     */
+    key: string;
+    /** @maxLength 80 */
+    label: string;
+}
+export type BrainFactOrigin = (typeof BrainFactOrigin)[keyof typeof BrainFactOrigin];
+export declare const BrainFactOrigin: {
+    readonly learned: "learned";
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export type BrainFactTopic = (typeof BrainFactTopic)[keyof typeof BrainFactTopic];
+export declare const BrainFactTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+/**
+ * @nullable
+ */
+export type BrainFactPrevious = {
+    statement: string;
+    until: string;
+} | null;
+export interface BrainFact {
+    id: string;
+    origin: BrainFactOrigin;
+    topic: BrainFactTopic;
+    /** A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only. */
+    statement: string;
+    pinned: boolean;
+    /**
+     * First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+     * @nullable
+     */
+    authorName: string | null;
+    since: string;
+    updatedAt: string;
+    /** @nullable */
+    previous: BrainFactPrevious;
+    about: BrainAbout | null;
+    neverFlag: boolean;
+}
+export type BrainTopicTopic = (typeof BrainTopicTopic)[keyof typeof BrainTopicTopic];
+export declare const BrainTopicTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainTopic {
+    topic: BrainTopicTopic;
+    facts: BrainFact[];
+}
+export interface BrainResponse {
+    topics: BrainTopic[];
+    total: number;
+    /** @nullable */
+    lastLearnedAt: string | null;
+}
+export type BrainTeachBodyTopic = (typeof BrainTeachBodyTopic)[keyof typeof BrainTeachBodyTopic];
+export declare const BrainTeachBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export type BrainTeachBodyKind = (typeof BrainTeachBodyKind)[keyof typeof BrainTeachBodyKind];
+export declare const BrainTeachBodyKind: {
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export interface BrainTeachBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement: string;
+    topic?: BrainTeachBodyTopic;
+    kind: BrainTeachBodyKind;
+    about?: BrainAbout;
+    neverFlag?: boolean;
+}
+export type BrainPatchBodyTopic = (typeof BrainPatchBodyTopic)[keyof typeof BrainPatchBodyTopic];
+export declare const BrainPatchBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainPatchBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement?: string;
+    pinned?: boolean;
+    topic?: BrainPatchBodyTopic;
+    neverFlag?: boolean;
+}
+export interface BrainLearnResult {
+    derived: number;
+    written: number;
+    updated: number;
+    superseded: number;
+    closed: number;
+    unchanged: number;
 }
 export type WatchRunRowTrigger = (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
 export declare const WatchRunRowTrigger: {
@@ -6433,6 +6638,141 @@ export declare const WatchAnswerBodyAnswer: {
 };
 export interface WatchAnswerBody {
     answer: WatchAnswerBodyAnswer;
+}
+export type WatchLearnedCounts = {
+    merchants: number;
+    categories: number;
+    lines: number;
+    repeatMerchants: number;
+    yearly: number;
+};
+export interface WatchExpectedRule {
+    id: string;
+    kind: string;
+    /** One plain line saying what is expected. */
+    line: string;
+    createdAt: string;
+}
+export interface WatchLearned {
+    counts: WatchLearnedCounts;
+    /** @nullable */
+    computedAt: string | null;
+    /** Full weeks the weekly normals rest on. */
+    weeksCovered: number;
+    expected: WatchExpectedRule[];
+    loweredKinds: string[];
+}
+export interface WatchForgetResult {
+    ok: boolean;
+}
+export type WatchFixKind = (typeof WatchFixKind)[keyof typeof WatchFixKind];
+export declare const WatchFixKind: {
+    readonly repeat_charge: "repeat_charge";
+    readonly line_overshoot: "line_overshoot";
+    readonly category_trend: "category_trend";
+};
+export interface WatchFix {
+    id: string;
+    kind: WatchFixKind;
+    name: string;
+    /** Dollars a month. */
+    monthly: number;
+    /** @nullable */
+    daysSooner: number | null;
+    /**
+     * Whole months sooner (the difference of the two debt-free months).
+     * @nullable
+     */
+    monthsSooner: number | null;
+    getsOutOfDebt: boolean;
+    /** @nullable */
+    interestSaved: number | null;
+    /**
+     * YYYY-MM with this amount added.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+}
+export interface WatchFixes {
+    /**
+     * The plan as set, YYYY-MM.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+    /** @nullable */
+    skipped: string | null;
+    fixes: WatchFix[];
+}
+export interface WatchWeekReviewLine {
+    name: string;
+    /** Dollars a week. */
+    amount: number;
+    /** Dollars spent that week. */
+    spent: number;
+}
+export type WatchWeekReviewWinKind = (typeof WatchWeekReviewWinKind)[keyof typeof WatchWeekReviewWinKind];
+export declare const WatchWeekReviewWinKind: {
+    readonly line_under: "line_under";
+    readonly week_under: "week_under";
+    readonly debt_down: "debt_down";
+    readonly streak: "streak";
+};
+export interface WatchWeekReviewWin {
+    kind: WatchWeekReviewWinKind;
+    /** line_under: the weekly lines at or under their amount. */
+    names?: string[];
+    /** streak: weeks in a row under (2 or more). */
+    weeks?: number;
+    /** debt_down: dollars the debt total fell. */
+    amount?: number;
+}
+export type WatchWeekReviewPlanKind = (typeof WatchWeekReviewPlanKind)[keyof typeof WatchWeekReviewPlanKind];
+export declare const WatchWeekReviewPlanKind: {
+    readonly repeat_charge: "repeat_charge";
+    readonly line_overshoot: "line_overshoot";
+    readonly category_trend: "category_trend";
+};
+export interface WatchWeekReviewPlan {
+    kind: WatchWeekReviewPlanKind;
+    name: string;
+    /** Dollars a month. */
+    monthly: number;
+    /** @nullable */
+    daysSooner: number | null;
+    /**
+     * Whole months sooner (the difference of the two debt-free months).
+     * @nullable
+     */
+    monthsSooner: number | null;
+    getsOutOfDebt: boolean;
+}
+/**
+ * @nullable
+ */
+export type WatchWeekReviewTotal = {
+    spent: number;
+    amount: number;
+} | null;
+export interface WatchWeekReview {
+    /** The Sunday the reviewed week began, YYYY-MM-DD. */
+    weekStart: string;
+    /** The Saturday it ended, YYYY-MM-DD. */
+    weekEnd: string;
+    lines: WatchWeekReviewLine[];
+    /** @nullable */
+    total: WatchWeekReviewTotal;
+    /**
+     * Dollars the debt total fell over the week (negative: it rose). Null without two nightly records.
+     * @nullable
+     */
+    debtChange: number | null;
+    /** @nullable */
+    debtPaid: number | null;
+    wins: WatchWeekReviewWin[];
+    plan: WatchWeekReviewPlan | null;
+}
+export interface WatchWeekReviewResponse {
+    review: WatchWeekReview | null;
 }
 export interface AgentFindingList {
     findings: AgentFinding[];
@@ -7704,6 +8044,193 @@ export declare const GoalDeleteResultOutcome: {
 export interface GoalDeleteResult {
     id: string;
     outcome: GoalDeleteResultOutcome;
+}
+export type WatchTextDeliveryKind = (typeof WatchTextDeliveryKind)[keyof typeof WatchTextDeliveryKind];
+export declare const WatchTextDeliveryKind: {
+    readonly scheduled: "scheduled";
+    readonly test: "test";
+    readonly verification: "verification";
+    readonly alert: "alert";
+    readonly reply: "reply";
+    readonly review: "review";
+};
+export interface WatchTextDelivery {
+    id: string;
+    at: string;
+    kind: WatchTextDeliveryKind;
+    /** previewed when the texting service is not connected; otherwise the carrier's state */
+    status: string;
+    /**
+     * The words. Null for a text sent before the words were kept.
+     * @nullable
+     */
+    body: string | null;
+}
+export type WatchTextsTone = (typeof WatchTextsTone)[keyof typeof WatchTextsTone];
+export declare const WatchTextsTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type WatchTextsVolume = (typeof WatchTextsVolume)[keyof typeof WatchTextsVolume];
+export declare const WatchTextsVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
+export type WatchTextsMode = (typeof WatchTextsMode)[keyof typeof WatchTextsMode];
+export declare const WatchTextsMode: {
+    readonly live: "live";
+    readonly preview: "preview";
+};
+export interface WatchTexts {
+    /** @nullable */
+    phoneLast4: string | null;
+    verified: boolean;
+    /** The member replied STOP: nothing is texted until they verify again or reply START */
+    stopped: boolean;
+    alertsOn: boolean;
+    morningOn: boolean;
+    /** HH:MM household time */
+    quietStart: string;
+    /** HH:MM household time */
+    quietEnd: string;
+    /** HH:MM household time */
+    morningAt: string;
+    /** @nullable */
+    greeting: string | null;
+    /** @nullable */
+    senderName: string | null;
+    tone: WatchTextsTone;
+    volume: WatchTextsVolume;
+    mode: WatchTextsMode;
+    consentText: string;
+    isOwner: boolean;
+    deliveries: WatchTextDelivery[];
+}
+export type UpdateWatchTextsBodyTone = (typeof UpdateWatchTextsBodyTone)[keyof typeof UpdateWatchTextsBodyTone];
+export declare const UpdateWatchTextsBodyTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export type UpdateWatchTextsBodyVolume = (typeof UpdateWatchTextsBodyVolume)[keyof typeof UpdateWatchTextsBodyVolume];
+export declare const UpdateWatchTextsBodyVolume: {
+    readonly all: "all";
+    readonly morning: "morning";
+};
+export interface UpdateWatchTextsBody {
+    alertsOn?: boolean;
+    morningOn?: boolean;
+    /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+    quietStart?: string;
+    /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+    quietEnd?: string;
+    /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+    morningAt?: string;
+    /**
+     * @maxLength 80
+     * @nullable
+     */
+    greeting?: string | null;
+    /**
+     * @maxLength 40
+     * @nullable
+     */
+    senderName?: string | null;
+    tone?: UpdateWatchTextsBodyTone;
+    volume?: UpdateWatchTextsBodyVolume;
+}
+export type WatchTestTextResultMode = (typeof WatchTestTextResultMode)[keyof typeof WatchTestTextResultMode];
+export declare const WatchTestTextResultMode: {
+    readonly live: "live";
+    readonly preview: "preview";
+};
+export type WatchTestTextResultStatus = (typeof WatchTestTextResultStatus)[keyof typeof WatchTestTextResultStatus];
+export declare const WatchTestTextResultStatus: {
+    readonly sent: "sent";
+    readonly previewed: "previewed";
+};
+export interface WatchTestTextResult {
+    mode: WatchTestTextResultMode;
+    status: WatchTestTextResultStatus;
+    /** @nullable */
+    deliveryId: string | null;
+}
+export interface StartWatchTextVerificationBody {
+    /** @maxLength 40 */
+    phone: string;
+}
+export type StartWatchTextVerificationResultMode = (typeof StartWatchTextVerificationResultMode)[keyof typeof StartWatchTextVerificationResultMode];
+export declare const StartWatchTextVerificationResultMode: {
+    readonly live: "live";
+    readonly preview: "preview";
+};
+export interface StartWatchTextVerificationResult {
+    sent: boolean;
+    mode: StartWatchTextVerificationResultMode;
+    expiresAt: string;
+    phoneLast4: string;
+    /** Only outside production, so a local run can finish the flow */
+    devCode?: string;
+}
+export interface ConfirmWatchTextVerificationBody {
+    /** @maxLength 12 */
+    code: string;
+}
+export type WatchTextMemberTone = (typeof WatchTextMemberTone)[keyof typeof WatchTextMemberTone];
+export declare const WatchTextMemberTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export interface WatchTextMember {
+    userId: string;
+    firstName: string;
+    isYou: boolean;
+    verified: boolean;
+    alertsOn: boolean;
+    /** @nullable */
+    greeting: string | null;
+    /** @nullable */
+    senderName: string | null;
+    tone: WatchTextMemberTone;
+}
+export type WatchTextMemberList = WatchTextMember[];
+export type UpdateWatchTextMemberBodyTone = (typeof UpdateWatchTextMemberBodyTone)[keyof typeof UpdateWatchTextMemberBodyTone];
+export declare const UpdateWatchTextMemberBodyTone: {
+    readonly blunt: "blunt";
+    readonly snarky: "snarky";
+    readonly plain: "plain";
+};
+export interface UpdateWatchTextMemberBody {
+    /**
+     * @maxLength 80
+     * @nullable
+     */
+    greeting?: string | null;
+    /**
+     * @maxLength 40
+     * @nullable
+     */
+    senderName?: string | null;
+    tone?: UpdateWatchTextMemberBodyTone;
+}
+export type WatchMorningItemStatus = (typeof WatchMorningItemStatus)[keyof typeof WatchMorningItemStatus];
+export declare const WatchMorningItemStatus: {
+    readonly drafted: "drafted";
+    readonly sent: "sent";
+    readonly failed: "failed";
+    readonly skipped: "skipped";
+    readonly previewed: "previewed";
+};
+export interface WatchMorningItem {
+    forDate: string;
+    text: string;
+    status: WatchMorningItemStatus;
+    generatedAt: string;
+}
+export interface WatchMorning {
+    morning: null | WatchMorningItem;
 }
 export type GetTransactionsLedgerParams = {
     /**

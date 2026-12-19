@@ -24,5 +24,11 @@ export declare const WatchFindingKind: {
     readonly cash_under_cushion: "cash_under_cushion";
     readonly debt_pace: "debt_pace";
     readonly card_creep: "card_creep";
+    readonly pace_ahead: "pace_ahead";
+    readonly price_creep: "price_creep";
+    readonly renewal_ahead: "renewal_ahead";
+    readonly line_habit: "line_habit";
+    readonly category_trend: "category_trend";
+    readonly fees_interest: "fees_interest";
 };
 //# sourceMappingURL=watchFindingKind.d.ts.map

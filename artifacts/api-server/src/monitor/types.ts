@@ -24,7 +24,14 @@ export type FindingKind =
   | "bill_late"
   | "cash_under_cushion"
   | "debt_pace"
-  | "card_creep";
+  | "card_creep"
+  // (Watch W3) The learned checks
+  | "pace_ahead"
+  | "price_creep"
+  | "renewal_ahead"
+  | "line_habit"
+  | "category_trend"
+  | "fees_interest";
 
 export type FindingSeverity = "info" | "watch" | "high";
 export type FindingConfidence = "estimate" | "confirmed";
@@ -176,6 +183,82 @@ export interface WatchFacts {
   snapshots: { days: number; cards: Array<{ debtId: string; name: string; today: number; weekAgo: number }> };
 }
 
+/** (Watch W3) A merchant's normal, from `watch_baselines` kind `merchant` (`monitor/learn/baselines.ts` says how). */
+export interface MerchantBaseline {
+  hash: string;
+  count: number;
+  median: number;
+  p90: number;
+  /** Usual days between charges; null with a single charge. */
+  gapDays: number | null;
+  lastAmount: number;
+  lastDate: string;
+  /** Distinct calendar months with a charge. */
+  monthsCharged: number;
+  categoryId: string | null;
+  /** Newest first, at most 60: lets a check leave one charge out of its own comparison. */
+  charges: Array<{ id: string; date: string; amount: number }>;
+}
+
+export interface CategoryBaseline {
+  categoryId: string;
+  weekly: { median: number; p75: number; p90: number; weeks: number } | null;
+  monthly: { median: number; months: Array<{ month: string; total: number }> } | null;
+}
+
+/** A weekly line's shape of the week, and how often it ended over. */
+export interface LineBaseline {
+  categoryId: string;
+  /** Usual cumulative share reached by the END of each weekday (Sun..Sat); null before 4 usable weeks. */
+  shares: number[] | null;
+  shapeWeeks: number;
+  /** Of the last `habitWeeks` full weeks, how many ended over the line's weekly amount; the average overshoot of those. */
+  overWeeks: number;
+  habitWeeks: number;
+  /** The usual week: the median of those same weeks' totals in the line's category, dollars (what the Brain says the line "usually runs"). Absent on rows stored before it was added. */
+  usualWeekly?: number;
+  avgOvershoot: number;
+  /** The weekly amount the habit was measured against. */
+  plan: number;
+}
+
+/** A merchant charged once about a year ago (11 to 13 months before today). */
+export interface YearlyBaseline {
+  hash: string;
+  date: string;
+  amount: number;
+  txnId: string;
+  categoryId: string | null;
+}
+
+export interface ExpectedRuleFacts {
+  id: string;
+  kind: string;
+  key: string;
+  amountCents: number | null;
+  tolerance: number;
+}
+
+/** (Watch W3) What the Watch has learned, read once per look. Present only on a Watch run. */
+export interface LearnedFacts {
+  /** True when the nightly pass has stored any baseline for this household. */
+  hasBaselines: boolean;
+  /** Months of stored history, counted from the household's first stored transaction (whole months). */
+  historyMonths: number;
+  /** The first stored transaction's date; null with none. */
+  firstDate: string | null;
+  merchants: Record<string, MerchantBaseline>;
+  categories: Record<string, CategoryBaseline>;
+  lines: Record<string, LineBaseline>;
+  yearly: YearlyBaseline[];
+  /** Dedupe keys of findings open now: the checks that share a family read it so they never double. */
+  openKeys: string[];
+  /** Interest and fees posted on a debt in the last 2 days, from the nightly snapshots (`debt_progress_snapshots`). */
+  debtPostings: Array<{ debtId: string; name: string; asOf: string; interest: number; fees: number }>;
+  /** True when some debt of the household has a ledger feed that records interest and fees. */
+  debtFeedExists: boolean;
+}
+
 export interface MonitorFacts {
   householdId: string;
   todayISO: string;
@@ -205,6 +288,8 @@ export interface MonitorFacts {
   weeklyLineCategoryIds?: string[];
   /** (Watch W1) Present only on a Watch run. */
   watch?: WatchFacts;
+  /** (Watch W3) Present only on a Watch run. */
+  learned?: LearnedFacts;
 }
 
 /** A Watch check that could not run: why, in plain words. */

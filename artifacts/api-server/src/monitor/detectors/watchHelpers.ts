@@ -17,7 +17,8 @@ export const dollars = (c: number): number => Math.round(c) / 100;
 
 /** "$1,240" / "$85": whole dollars, for the one-line summary only (the facts keep the cents). */
 export function say(n: number): string {
-  return `$${Math.round(n).toLocaleString("en-US")}`;
+  const r = Math.round(n);
+  return `${r < 0 ? "-" : ""}$${Math.abs(r).toLocaleString("en-US")}`;
 }
 
 /** A finding's summary line lives in its payload next to its numbers. */

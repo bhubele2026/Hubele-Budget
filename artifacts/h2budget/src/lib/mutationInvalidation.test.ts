@@ -185,3 +185,18 @@ describe("invalidateAfterWrite — the Amex summary (T4)", () => {
     expect(invalidated(qc, UNRELATED)).toBe(false);
   });
 });
+
+describe("invalidateAfterWrite — the Brain (W6)", () => {
+  it("marks what H2 knows stale after any write, and leaves an unrelated key alone", () => {
+    const qc = new QueryClient();
+    const brain = ["/api/watch/brain"];
+    for (const k of [brain, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, brain)).toBe(true);
+    expect(invalidated(qc, UNRELATED)).toBe(false);
+  });
+  it("the key is the generated client's", async () => {
+    const { WATCH_BRAIN_KEY } = await import("./mutationInvalidation");
+    expect([...WATCH_BRAIN_KEY]).toEqual((await import("@workspace/api-client-react/features")).getGetWatchBrainQueryKey());
+  });
+});

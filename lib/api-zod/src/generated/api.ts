@@ -7888,6 +7888,51 @@ export const GetWhatsNewReadsResponse = zod.object({
 });
 
 /**
+ * Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes a short answer, and code checks every figure, date and count in it against the tool results before it is returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money. One question per 3 seconds per person (429 with Retry-After).
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export const askWatchBodyQuestionMax = 300;
+
+export const AskWatchBody = zod.object({
+  question: zod.string().min(1).max(askWatchBodyQuestionMax),
+});
+
+export const AskWatchResponse = zod.object({
+  answer: zod.string(),
+  mode: zod.enum(["ai", "fixed"]),
+  figuresUsed: zod
+    .array(
+      zod.object({
+        cents: zod.number().describe("Integer cents"),
+        display: zod.string().describe("Whole dollars"),
+      }),
+    )
+    .describe("The tool figures the answer used"),
+  toolsUsed: zod.array(zod.string()),
+  capped: zod
+    .boolean()
+    .describe("True when the daily AI cap stopped the model for this question"),
+});
+
+/**
+ * Only this person's, in this household, newest first. Read-only.
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export const GetWatchAskHistoryResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.string(),
+      question: zod.string(),
+      answer: zod.string(),
+      mode: zod.enum(["ai", "fixed"]),
+      capped: zod.boolean(),
+      channel: zod.enum(["app", "sms"]),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary List all invitations (owner only).
  */
 export const ListInvitationsResponseItem = zod.object({
@@ -12247,6 +12292,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12292,6 +12343,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12401,6 +12458,12 @@ export const AnswerWatchFindingResponse = zod.object({
     "cash_under_cushion",
     "debt_pace",
     "card_creep",
+    "pace_ahead",
+    "price_creep",
+    "renewal_ahead",
+    "line_habit",
+    "category_trend",
+    "fees_interest",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   summary: zod.string().describe("One plain line with the figures."),
@@ -12419,6 +12482,383 @@ export const AnswerWatchFindingResponse = zod.object({
   answer: zod
     .union([zod.literal("expected"), zod.literal("dismiss"), zod.literal(null)])
     .nullable(),
+});
+
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export const GetWatchLearnedResponse = zod.object({
+  counts: zod.object({
+    merchants: zod.number(),
+    categories: zod.number(),
+    lines: zod.number(),
+    repeatMerchants: zod.number(),
+    yearly: zod.number(),
+  }),
+  computedAt: zod.coerce.date().nullable(),
+  weeksCovered: zod.number().describe("Full weeks the weekly normals rest on."),
+  expected: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      line: zod.string().describe("One plain line saying what is expected."),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  loweredKinds: zod.array(zod.string()),
+});
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const ForgetWatchExpectedParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ForgetWatchExpectedResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export const GetWatchFixesResponse = zod.object({
+  debtFreeMonth: zod.string().nullable().describe("The plan as set, YYYY-MM."),
+  skipped: zod.string().nullable(),
+  fixes: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum(["repeat_charge", "line_overshoot", "category_trend"]),
+      name: zod.string(),
+      monthly: zod.number().describe("Dollars a month."),
+      daysSooner: zod.number().nullable(),
+      monthsSooner: zod
+        .number()
+        .nullable()
+        .describe(
+          "Whole months sooner (the difference of the two debt-free months).",
+        ),
+      getsOutOfDebt: zod.boolean(),
+      interestSaved: zod.number().nullable(),
+      debtFreeMonth: zod
+        .string()
+        .nullable()
+        .describe("YYYY-MM with this amount added."),
+    }),
+  ),
+});
+
+/**
+ * (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week total, the debt change, the wins the data shows and the one plan line for next week. `review` is null until the first Sunday review has been written. Read-only: nothing is computed here.
+ * @summary The last Sunday week review
+ */
+export const GetWatchReviewResponse = zod.object({
+  review: zod.union([
+    zod.object({
+      weekStart: zod
+        .string()
+        .describe("The Sunday the reviewed week began, YYYY-MM-DD."),
+      weekEnd: zod.string().describe("The Saturday it ended, YYYY-MM-DD."),
+      lines: zod.array(
+        zod.object({
+          name: zod.string(),
+          amount: zod.number().describe("Dollars a week."),
+          spent: zod.number().describe("Dollars spent that week."),
+        }),
+      ),
+      total: zod
+        .object({
+          spent: zod.number(),
+          amount: zod.number(),
+        })
+        .nullable(),
+      debtChange: zod
+        .number()
+        .nullable()
+        .describe(
+          "Dollars the debt total fell over the week (negative: it rose). Null without two nightly records.",
+        ),
+      debtPaid: zod.number().nullable(),
+      wins: zod.array(
+        zod.object({
+          kind: zod.enum(["line_under", "week_under", "debt_down", "streak"]),
+          names: zod
+            .array(zod.string())
+            .optional()
+            .describe("line_under: the weekly lines at or under their amount."),
+          weeks: zod
+            .number()
+            .optional()
+            .describe("streak: weeks in a row under (2 or more)."),
+          amount: zod
+            .number()
+            .optional()
+            .describe("debt_down: dollars the debt total fell."),
+        }),
+      ),
+      plan: zod.union([
+        zod.object({
+          kind: zod.enum(["repeat_charge", "line_overshoot", "category_trend"]),
+          name: zod.string(),
+          monthly: zod.number().describe("Dollars a month."),
+          daysSooner: zod.number().nullable(),
+          monthsSooner: zod
+            .number()
+            .nullable()
+            .describe(
+              "Whole months sooner (the difference of the two debt-free months).",
+            ),
+          getsOutOfDebt: zod.boolean(),
+        }),
+        zod.null(),
+      ]),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export const getWatchBrainResponseTopicsItemFactsItemAboutOneKeyMax = 120;
+
+export const getWatchBrainResponseTopicsItemFactsItemAboutOneLabelMax = 80;
+
+export const GetWatchBrainResponse = zod.object({
+  topics: zod.array(
+    zod.object({
+      topic: zod.enum([
+        "people",
+        "income",
+        "bills",
+        "spending",
+        "stores",
+        "habits",
+        "debts",
+        "savings",
+        "goals",
+        "rules",
+        "other",
+      ]),
+      facts: zod.array(
+        zod.object({
+          id: zod.string(),
+          origin: zod.enum(["learned", "taught", "decision"]),
+          topic: zod.enum([
+            "people",
+            "income",
+            "bills",
+            "spending",
+            "stores",
+            "habits",
+            "debts",
+            "savings",
+            "goals",
+            "rules",
+            "other",
+          ]),
+          statement: zod
+            .string()
+            .describe(
+              "A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only.",
+            ),
+          pinned: zod.boolean(),
+          authorName: zod
+            .string()
+            .nullable()
+            .describe(
+              "First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.",
+            ),
+          since: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+          previous: zod
+            .object({
+              statement: zod.string(),
+              until: zod.coerce.date(),
+            })
+            .nullable(),
+          about: zod.union([
+            zod.object({
+              type: zod.enum(["store", "category", "bill", "debt", "person"]),
+              key: zod
+                .string()
+                .max(getWatchBrainResponseTopicsItemFactsItemAboutOneKeyMax)
+                .describe(
+                  "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+                ),
+              label: zod
+                .string()
+                .max(getWatchBrainResponseTopicsItemFactsItemAboutOneLabelMax),
+            }),
+            zod.null(),
+          ]),
+          neverFlag: zod.boolean(),
+        }),
+      ),
+    }),
+  ),
+  total: zod.number(),
+  lastLearnedAt: zod.coerce.date().nullable(),
+});
+
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export const teachBrainFactBodyStatementMax = 240;
+
+export const teachBrainFactBodyAboutKeyMax = 120;
+
+export const teachBrainFactBodyAboutLabelMax = 80;
+
+export const TeachBrainFactBody = zod.object({
+  statement: zod.string().min(1).max(teachBrainFactBodyStatementMax),
+  topic: zod
+    .enum([
+      "people",
+      "income",
+      "bills",
+      "spending",
+      "stores",
+      "habits",
+      "debts",
+      "savings",
+      "goals",
+      "rules",
+      "other",
+    ])
+    .optional(),
+  kind: zod.enum(["taught", "decision"]),
+  about: zod
+    .object({
+      type: zod.enum(["store", "category", "bill", "debt", "person"]),
+      key: zod
+        .string()
+        .max(teachBrainFactBodyAboutKeyMax)
+        .describe(
+          "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+        ),
+      label: zod.string().max(teachBrainFactBodyAboutLabelMax),
+    })
+    .optional(),
+  neverFlag: zod.boolean().optional(),
+});
+
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export const PatchBrainFactParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const patchBrainFactBodyStatementMax = 240;
+
+export const PatchBrainFactBody = zod.object({
+  statement: zod.string().min(1).max(patchBrainFactBodyStatementMax).optional(),
+  pinned: zod.boolean().optional(),
+  topic: zod
+    .enum([
+      "people",
+      "income",
+      "bills",
+      "spending",
+      "stores",
+      "habits",
+      "debts",
+      "savings",
+      "goals",
+      "rules",
+      "other",
+    ])
+    .optional(),
+  neverFlag: zod.boolean().optional(),
+});
+
+export const patchBrainFactResponseAboutOneKeyMax = 120;
+
+export const patchBrainFactResponseAboutOneLabelMax = 80;
+
+export const PatchBrainFactResponse = zod.object({
+  id: zod.string(),
+  origin: zod.enum(["learned", "taught", "decision"]),
+  topic: zod.enum([
+    "people",
+    "income",
+    "bills",
+    "spending",
+    "stores",
+    "habits",
+    "debts",
+    "savings",
+    "goals",
+    "rules",
+    "other",
+  ]),
+  statement: zod
+    .string()
+    .describe(
+      "A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only.",
+    ),
+  pinned: zod.boolean(),
+  authorName: zod
+    .string()
+    .nullable()
+    .describe(
+      "First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.",
+    ),
+  since: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  previous: zod
+    .object({
+      statement: zod.string(),
+      until: zod.coerce.date(),
+    })
+    .nullable(),
+  about: zod.union([
+    zod.object({
+      type: zod.enum(["store", "category", "bill", "debt", "person"]),
+      key: zod
+        .string()
+        .max(patchBrainFactResponseAboutOneKeyMax)
+        .describe(
+          "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+        ),
+      label: zod.string().max(patchBrainFactResponseAboutOneLabelMax),
+    }),
+    zod.null(),
+  ]),
+  neverFlag: zod.boolean(),
+});
+
+/**
+ * @summary Delete a taught fact or decision
+ */
+export const DeleteBrainFactParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export const MarkBrainFactWrongParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export const LearnBrainNowResponse = zod.object({
+  derived: zod.number(),
+  written: zod.number(),
+  updated: zod.number(),
+  superseded: zod.number(),
+  closed: zod.number(),
+  unchanged: zod.number(),
 });
 
 /**
@@ -14240,4 +14680,281 @@ export const UndoGoalMoveResponse = zod.object({
     createdAt: zod.string(),
     updatedAt: zod.string(),
   }),
+});
+
+/**
+ * (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have been sent.
+ * @summary My text settings, whether texting is connected, and the last 20 texts to me
+ */
+export const GetWatchTextsResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Change my text toggles, quiet hours, morning time, greeting and sign-off name
+ */
+export const updateWatchTextsBodyQuietStartRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyQuietEndRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyMorningAtRegExp = new RegExp(
+  "^([01]\\d|2[0-3]):[0-5]\\d$",
+);
+export const updateWatchTextsBodyGreetingMax = 80;
+
+export const updateWatchTextsBodySenderNameMax = 40;
+
+export const UpdateWatchTextsBody = zod.object({
+  alertsOn: zod.boolean().optional(),
+  morningOn: zod.boolean().optional(),
+  quietStart: zod
+    .string()
+    .regex(updateWatchTextsBodyQuietStartRegExp)
+    .optional(),
+  quietEnd: zod.string().regex(updateWatchTextsBodyQuietEndRegExp).optional(),
+  morningAt: zod.string().regex(updateWatchTextsBodyMorningAtRegExp).optional(),
+  greeting: zod.string().max(updateWatchTextsBodyGreetingMax).nullish(),
+  senderName: zod.string().max(updateWatchTextsBodySenderNameMax).nullish(),
+  tone: zod.enum(["blunt", "snarky", "plain"]).optional(),
+  volume: zod.enum(["all", "morning"]).optional(),
+});
+
+export const UpdateWatchTextsResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Send one test text to my verified number (at most 3 a day)
+ */
+export const SendWatchTestTextResponse = zod.object({
+  mode: zod.enum(["live", "preview"]),
+  status: zod.enum(["sent", "previewed"]),
+  deliveryId: zod.string().nullable(),
+});
+
+/**
+ * @summary Send a 6-digit code to the number the member typed
+ */
+export const startWatchTextVerificationBodyPhoneMax = 40;
+
+export const StartWatchTextVerificationBody = zod.object({
+  phone: zod.string().max(startWatchTextVerificationBodyPhoneMax),
+});
+
+export const StartWatchTextVerificationResponse = zod.object({
+  sent: zod.boolean(),
+  mode: zod.enum(["live", "preview"]),
+  expiresAt: zod.string(),
+  phoneLast4: zod.string(),
+  devCode: zod
+    .string()
+    .optional()
+    .describe("Only outside production, so a local run can finish the flow"),
+});
+
+/**
+ * @summary Confirm the code; the number is then verified
+ */
+export const confirmWatchTextVerificationBodyCodeMax = 12;
+
+export const ConfirmWatchTextVerificationBody = zod.object({
+  code: zod.string().max(confirmWatchTextVerificationBodyCodeMax),
+});
+
+export const ConfirmWatchTextVerificationResponse = zod.object({
+  phoneLast4: zod.string().nullable(),
+  verified: zod.boolean(),
+  stopped: zod
+    .boolean()
+    .describe(
+      "The member replied STOP: nothing is texted until they verify again or reply START",
+    ),
+  alertsOn: zod.boolean(),
+  morningOn: zod.boolean(),
+  quietStart: zod.string().describe("HH:MM household time"),
+  quietEnd: zod.string().describe("HH:MM household time"),
+  morningAt: zod.string().describe("HH:MM household time"),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+  volume: zod.enum(["all", "morning"]),
+  mode: zod.enum(["live", "preview"]),
+  consentText: zod.string(),
+  isOwner: zod.boolean(),
+  deliveries: zod.array(
+    zod.object({
+      id: zod.string(),
+      at: zod.string(),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
+      status: zod
+        .string()
+        .describe(
+          "previewed when the texting service is not connected; otherwise the carrier's state",
+        ),
+      body: zod
+        .string()
+        .nullable()
+        .describe(
+          "The words. Null for a text sent before the words were kept.",
+        ),
+    }),
+  ),
+});
+
+/**
+ * @summary Each member's first name, whether verified, alerts on, greeting (owner only)
+ */
+export const ListWatchTextMembersResponseItem = zod.object({
+  userId: zod.string(),
+  firstName: zod.string(),
+  isYou: zod.boolean(),
+  verified: zod.boolean(),
+  alertsOn: zod.boolean(),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+});
+export const ListWatchTextMembersResponse = zod.array(
+  ListWatchTextMembersResponseItem,
+);
+
+/**
+ * @summary Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+ */
+export const UpdateWatchTextMemberParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const updateWatchTextMemberBodyGreetingMax = 80;
+
+export const updateWatchTextMemberBodySenderNameMax = 40;
+
+export const UpdateWatchTextMemberBody = zod.object({
+  greeting: zod.string().max(updateWatchTextMemberBodyGreetingMax).nullish(),
+  senderName: zod
+    .string()
+    .max(updateWatchTextMemberBodySenderNameMax)
+    .nullish(),
+  tone: zod.enum(["blunt", "snarky", "plain"]).optional(),
+});
+
+export const UpdateWatchTextMemberResponse = zod.object({
+  userId: zod.string(),
+  firstName: zod.string(),
+  isYou: zod.boolean(),
+  verified: zod.boolean(),
+  alertsOn: zod.boolean(),
+  greeting: zod.string().nullable(),
+  senderName: zod.string().nullable(),
+  tone: zod.enum(["blunt", "snarky", "plain"]),
+});
+
+/**
+ * @summary My latest morning text (the words, and when), whether or not it was texted
+ */
+export const GetWatchMorningResponse = zod.object({
+  morning: zod.union([
+    zod.null(),
+    zod.object({
+      forDate: zod.string(),
+      text: zod.string(),
+      status: zod.enum(["drafted", "sent", "failed", "skipped", "previewed"]),
+      generatedAt: zod.string(),
+    }),
+  ]),
 });

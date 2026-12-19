@@ -1177,3 +1177,6 @@ export * from "./bankAutoSort";
 export * from "./householdDataRevisions";
 export * from "./money";
 export * from "./watch";
+export * from "./watchLearn";
+export * from "./brain";
+export * from "./watchReview";

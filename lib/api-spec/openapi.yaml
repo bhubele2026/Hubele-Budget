@@ -47,6 +47,8 @@ tags:
     description: (S4) The banking review — one bank account's period and what was not in the plan.
   - name: review
     description: (F2) Proposed fixes — evidence-backed corrections the owner applies himself; nothing is written.
+  - name: watch
+    description: "(W5) Watch - ask H2 a question about the household's own money. Also tagged features (lazy pages only)."
   - name: whats-new
     description: >-
       (WN) The household's What's new notes: who has pressed "I've read this", recorded per person on the
@@ -2403,6 +2405,45 @@ paths:
               schema: { $ref: "#/components/schemas/WhatsNewReadReport" }
         "403": { description: Not the household's owner }
 
+  # ── (W5) Watch: ask a question about the household's own money ──
+  /watch/ask:
+    post:
+      operationId: askWatch
+      tags: [watch, features]
+      summary: (W5) Ask H2 a question about the household's money
+      description: >-
+        Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes
+        a short answer, and code checks every figure, date and count in it against the tool results before it is
+        returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed
+        answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money.
+        One question per 3 seconds per person (429 with Retry-After).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchAskInput" }
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchAskAnswer" }
+        "400": { description: The question is empty or longer than 300 characters }
+        "429": { description: Too many questions too fast }
+
+  /watch/ask/history:
+    get:
+      operationId: getWatchAskHistory
+      tags: [watch, features]
+      summary: (W5) The signed-in person's last 20 questions and answers
+      description: Only this person's, in this household, newest first. Read-only.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchAskHistory" }
+
   /invitations:
     get:
       operationId: listInvitations
@@ -3055,6 +3096,183 @@ paths:
           description: Bad answer
         "404":
           description: No such finding in this household
+  /watch/learned:
+    get:
+      operationId: getWatchLearned
+      tags: [watch, features]
+      summary: What the Watch has learned about this household
+      description: >-
+        (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was
+        last computed, the active "expected" rules (one plain line each), and the finding kinds
+        lowered one step because they were dismissed 3 times in 30 days.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchLearned" }
+  /watch/learned/expected/{id}:
+    delete:
+      operationId: forgetWatchExpected
+      tags: [watch, features]
+      summary: Forget an "expected" rule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchForgetResult" }
+        "404":
+          description: No such active rule in this household
+  /watch/fixes:
+    get:
+      operationId: getWatchFixes
+      tags: [watch, features]
+      summary: Which one cut gets the household out of debt soonest
+      description: >-
+        (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount
+        added to the plan every month. Days sooner is first-of-month to first-of-month (the
+        simulation reports the debt-free month).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchFixes" }
+
+  /watch/review:
+    get:
+      operationId: getWatchReview
+      tags: [watch, features]
+      summary: The last Sunday week review
+      description: >-
+        (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week
+        total, the debt change, the wins the data shows and the one plan line for next week. `review` is null
+        until the first Sunday review has been written. Read-only: nothing is computed here.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchWeekReviewResponse" }
+
+  /watch/brain:
+    get:
+      operationId: getWatchBrain
+      tags: [watch, features]
+      summary: What H2 knows about this household
+      description: >-
+        (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what
+        members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until
+        its figures change materially. A learned fact that replaced an older one carries `previous`
+        (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainResponse" }
+  /watch/brain/facts:
+    post:
+      operationId: teachBrainFact
+      tags: [watch, features]
+      summary: Tell H2 something, or record a decision
+      description: >-
+        Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes
+        a minute a user). `about` links the fact to a store (its name), a budget category, a bill
+        (recurring item), a debt or a member by id; `neverFlag` with a store or a category means
+        the Watch does not raise findings for it again (never a late bill, cash under the cushion,
+        a shortfall, a debt behind its pace, or the weekly total).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrainTeachBody" }
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainFact" }
+        "400": { description: "Empty, too long, or about something that is not this household's" }
+        "409": { description: "The household already holds 200 facts it was told" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/facts/{id}:
+    patch:
+      operationId: patchBrainFact
+      tags: [watch, features]
+      summary: Edit a taught fact or decision, or pin or unpin any fact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrainPatchBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainFact" }
+        "400": { description: "Not editable (a learned fact's words), empty or too long" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+    delete:
+      operationId: deleteBrainFact
+      tags: [watch, features]
+      summary: Delete a taught fact or decision
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: "Deleted" }
+        "400": { description: "A learned fact is marked wrong, not deleted" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/facts/{id}/wrong:
+    post:
+      operationId: markBrainFactWrong
+      tags: [watch, features]
+      summary: Say a learned fact is wrong
+      description: >-
+        Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: "Hidden" }
+        "400": { description: "Only what H2 learned can be marked wrong" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/learn:
+    post:
+      operationId: learnBrainNow
+      tags: [watch, features]
+      summary: Learn now (owner only)
+      description: >-
+        Runs the nightly learner for this household now. It reads what is already stored; it never
+        calls the bank.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainLearnResult" }
+        "403":
+          description: Only the household owner asks H2 to learn now
 
   /agent/findings:
     get:
@@ -3685,6 +3903,141 @@ paths:
               schema: { $ref: "#/components/schemas/GoalMoveResult" }
         "400": { description: "Already undone, or undoing it would take the held balance below zero" }
         "404": { description: No such goal or move in this household }
+
+  /watch/texts:
+    get:
+      operationId: getWatchTexts
+      tags: [watch, features]
+      summary: My text settings, whether texting is connected, and the last 20 texts to me
+      description: >-
+        (Watch W2) The caller's own row only. The phone is returned as its last four digits. `mode` is "live" only when
+        the texting service is connected; otherwise "preview": nothing leaves, and the deliveries show what WOULD have
+        been sent.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+    put:
+      operationId: updateWatchTexts
+      tags: [watch, features]
+      summary: Change my text toggles, quiet hours, morning time, greeting and sign-off name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWatchTextsBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+        "400": { description: Not valid }
+
+  /watch/texts/test:
+    post:
+      operationId: sendWatchTestText
+      tags: [watch, features]
+      summary: Send one test text to my verified number (at most 3 a day)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTestTextResult" }
+        "400": { description: "Not verified, or stopped" }
+        "429": { description: Three test texts today already }
+
+  /watch/texts/verify/start:
+    post:
+      operationId: startWatchTextVerification
+      tags: [watch, features]
+      summary: Send a 6-digit code to the number the member typed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartWatchTextVerificationBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StartWatchTextVerificationResult" }
+        "400": { description: Not a US mobile number }
+        "429": { description: Five codes this hour already }
+        "502": { description: The code text could not be sent }
+
+  /watch/texts/verify/confirm:
+    post:
+      operationId: confirmWatchTextVerification
+      tags: [watch, features]
+      summary: Confirm the code; the number is then verified
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmWatchTextVerificationBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTexts" }
+        "400": { description: Wrong or expired code }
+        "429": { description: Too many wrong codes }
+
+  /watch/texts/members:
+    get:
+      operationId: listWatchTextMembers
+      tags: [watch, features]
+      summary: Each member's first name, whether verified, alerts on, greeting (owner only)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTextMemberList" }
+        "403": { description: Owner only }
+
+  /watch/texts/members/{userId}:
+    put:
+      operationId: updateWatchTextMember
+      tags: [watch, features]
+      summary: Set how the bot greets a member and who it speaks for (owner only; never the phone or the toggles)
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateWatchTextMemberBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchTextMember" }
+        "400": { description: Not valid }
+        "403": { description: Owner only }
+        "404": { description: Not a member of this household }
+
+  /watch/morning:
+    get:
+      operationId: getWatchMorning
+      tags: [watch, features]
+      summary: My latest morning text (the words, and when), whether or not it was texted
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchMorning" }
 
 components:
   schemas:
@@ -7480,6 +7833,51 @@ components:
               readers:
                 type: array
                 items: { $ref: "#/components/schemas/WhatsNewReader" }
+    WatchAskInput:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 300 }
+    WatchAskFigure:
+      type: object
+      required: [cents, display]
+      properties:
+        cents: { type: integer, description: Integer cents }
+        display: { type: string, description: Whole dollars, formatted }
+    WatchAskAnswer:
+      type: object
+      required: [answer, mode, figuresUsed, toolsUsed, capped]
+      properties:
+        answer: { type: string }
+        mode: { type: string, enum: [ai, fixed] }
+        figuresUsed:
+          type: array
+          description: The tool figures the answer used
+          items: { $ref: "#/components/schemas/WatchAskFigure" }
+        toolsUsed:
+          type: array
+          items: { type: string }
+        capped:
+          type: boolean
+          description: True when the daily AI cap stopped the model for this question
+    WatchAskHistoryItem:
+      type: object
+      required: [id, question, answer, mode, capped, channel, createdAt]
+      properties:
+        id: { type: string }
+        question: { type: string }
+        answer: { type: string }
+        mode: { type: string, enum: [ai, fixed] }
+        capped: { type: boolean }
+        channel: { type: string, enum: [app, sms] }
+        createdAt: { type: string }
+    WatchAskHistory:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WatchAskHistoryItem" }
     UiPreferences:
       type: object
       description: Per-user (not per-household) UI preferences for the signed-in user.
@@ -9768,7 +10166,7 @@ components:
         id: { type: string }
         kind:
           type: string
-          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep]
+          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep, pace_ahead, price_creep, renewal_ahead, line_habit, category_trend, fees_interest]
         severity: { type: string, enum: [info, watch, high] }
         summary: { type: string, description: One plain line with the figures. }
         facts:
@@ -9782,6 +10180,105 @@ components:
         lastSeen: { type: string, format: date-time }
         closedAt: { type: ["string", "null"], format: date-time }
         answer: { type: ["string", "null"], enum: [expected, dismiss, null] }
+
+    BrainAbout:
+      type: object
+      additionalProperties: false
+      required: [type, key, label]
+      properties:
+        type: { type: string, enum: [store, category, bill, debt, person] }
+        key:
+          type: string
+          maxLength: 120
+          description: >-
+            A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+        label: { type: string, maxLength: 80 }
+
+    BrainFact:
+      type: object
+      additionalProperties: false
+      required: [id, origin, topic, statement, pinned, authorName, since, updatedAt, previous, about, neverFlag]
+      properties:
+        id: { type: string }
+        origin: { type: string, enum: [learned, taught, decision] }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        statement:
+          type: string
+          description: >-
+            A learned fact's sentence is composed by code. A taught fact or decision is what a member
+            typed, exactly. Render it as text only.
+        pinned: { type: boolean }
+        authorName:
+          type: ["string", "null"]
+          description: >-
+            First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+        since: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        previous:
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [statement, until]
+          properties:
+            statement: { type: string }
+            until: { type: string, format: date-time }
+        about:
+          oneOf:
+            - $ref: "#/components/schemas/BrainAbout"
+            - type: "null"
+        neverFlag: { type: boolean }
+
+    BrainTopic:
+      type: object
+      additionalProperties: false
+      required: [topic, facts]
+      properties:
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        facts:
+          type: array
+          items: { $ref: "#/components/schemas/BrainFact" }
+
+    BrainResponse:
+      type: object
+      additionalProperties: false
+      required: [topics, total, lastLearnedAt]
+      properties:
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/BrainTopic" }
+        total: { type: integer }
+        lastLearnedAt: { type: ["string", "null"], format: date-time }
+
+    BrainTeachBody:
+      type: object
+      additionalProperties: false
+      required: [statement, kind]
+      properties:
+        statement: { type: string, minLength: 1, maxLength: 240 }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        kind: { type: string, enum: [taught, decision] }
+        about: { $ref: "#/components/schemas/BrainAbout" }
+        neverFlag: { type: boolean }
+
+    BrainPatchBody:
+      type: object
+      additionalProperties: false
+      properties:
+        statement: { type: string, minLength: 1, maxLength: 240 }
+        pinned: { type: boolean }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        neverFlag: { type: boolean }
+
+    BrainLearnResult:
+      type: object
+      additionalProperties: false
+      required: [derived, written, updated, superseded, closed, unchanged]
+      properties:
+        derived: { type: integer }
+        written: { type: integer }
+        updated: { type: integer }
+        superseded: { type: integer }
+        closed: { type: integer }
+        unchanged: { type: integer }
 
     WatchRunRow:
       type: object
@@ -9902,6 +10399,141 @@ components:
       required: [answer]
       properties:
         answer: { type: string, enum: [expected, dismiss] }
+
+    WatchLearned:
+      type: object
+      additionalProperties: false
+      required: [counts, computedAt, weeksCovered, expected, loweredKinds]
+      properties:
+        counts:
+          type: object
+          additionalProperties: false
+          required: [merchants, categories, lines, repeatMerchants, yearly]
+          properties:
+            merchants: { type: integer }
+            categories: { type: integer }
+            lines: { type: integer }
+            repeatMerchants: { type: integer }
+            yearly: { type: integer }
+        computedAt: { type: ["string", "null"], format: date-time }
+        weeksCovered: { type: integer, description: Full weeks the weekly normals rest on. }
+        expected:
+          type: array
+          items: { $ref: "#/components/schemas/WatchExpectedRule" }
+        loweredKinds:
+          type: array
+          items: { type: string }
+
+    WatchExpectedRule:
+      type: object
+      additionalProperties: false
+      required: [id, kind, line, createdAt]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        line: { type: string, description: One plain line saying what is expected. }
+        createdAt: { type: string, format: date-time }
+
+    WatchForgetResult:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+
+    WatchFix:
+      type: object
+      additionalProperties: false
+      required: [id, kind, name, monthly, daysSooner, monthsSooner, getsOutOfDebt, interestSaved, debtFreeMonth]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [repeat_charge, line_overshoot, category_trend] }
+        name: { type: string }
+        monthly: { type: number, description: Dollars a month. }
+        daysSooner: { type: ["integer", "null"] }
+        monthsSooner: { type: ["integer", "null"], description: Whole months sooner (the difference of the two debt-free months). }
+        getsOutOfDebt: { type: boolean }
+        interestSaved: { type: ["number", "null"] }
+        debtFreeMonth: { type: ["string", "null"], description: "YYYY-MM with this amount added." }
+
+    WatchFixes:
+      type: object
+      additionalProperties: false
+      required: [debtFreeMonth, skipped, fixes]
+      properties:
+        debtFreeMonth: { type: ["string", "null"], description: "The plan as set, YYYY-MM." }
+        skipped: { type: ["string", "null"] }
+        fixes:
+          type: array
+          items: { $ref: "#/components/schemas/WatchFix" }
+
+    WatchWeekReviewLine:
+      type: object
+      additionalProperties: false
+      required: [name, amount, spent]
+      properties:
+        name: { type: string }
+        amount: { type: number, description: Dollars a week. }
+        spent: { type: number, description: Dollars spent that week. }
+
+    WatchWeekReviewWin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [line_under, week_under, debt_down, streak] }
+        names: { type: array, items: { type: string }, description: "line_under: the weekly lines at or under their amount." }
+        weeks: { type: integer, description: "streak: weeks in a row under (2 or more)." }
+        amount: { type: number, description: "debt_down: dollars the debt total fell." }
+
+    WatchWeekReviewPlan:
+      type: object
+      additionalProperties: false
+      required: [kind, name, monthly, daysSooner, monthsSooner, getsOutOfDebt]
+      properties:
+        kind: { type: string, enum: [repeat_charge, line_overshoot, category_trend] }
+        name: { type: string }
+        monthly: { type: number, description: Dollars a month. }
+        daysSooner: { type: ["integer", "null"] }
+        monthsSooner: { type: ["integer", "null"], description: Whole months sooner (the difference of the two debt-free months). }
+        getsOutOfDebt: { type: boolean }
+
+    WatchWeekReview:
+      type: object
+      additionalProperties: false
+      required: [weekStart, weekEnd, lines, total, debtChange, debtPaid, wins, plan]
+      properties:
+        weekStart: { type: string, description: "The Sunday the reviewed week began, YYYY-MM-DD." }
+        weekEnd: { type: string, description: "The Saturday it ended, YYYY-MM-DD." }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/WatchWeekReviewLine" }
+        total:
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [spent, amount]
+          properties:
+            spent: { type: number }
+            amount: { type: number }
+        debtChange: { type: ["number", "null"], description: "Dollars the debt total fell over the week (negative: it rose). Null without two nightly records." }
+        debtPaid: { type: ["number", "null"] }
+        wins:
+          type: array
+          items: { $ref: "#/components/schemas/WatchWeekReviewWin" }
+        plan:
+          oneOf:
+            - { $ref: "#/components/schemas/WatchWeekReviewPlan" }
+            - { type: "null" }
+
+    WatchWeekReviewResponse:
+      type: object
+      additionalProperties: false
+      required: [review]
+      properties:
+        review:
+          oneOf:
+            - { $ref: "#/components/schemas/WatchWeekReview" }
+            - { type: "null" }
 
     AgentFindingList:
       type: object
@@ -10968,3 +11600,130 @@ components:
       properties:
         id: { type: string }
         outcome: { type: string, enum: [deleted, archived] }
+
+    WatchTextDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, at, kind, status, body]
+      properties:
+        id: { type: string }
+        at: { type: string }
+        kind: { type: string, enum: [scheduled, test, verification, alert, reply, review] }
+        status: { type: string, description: "previewed when the texting service is not connected; otherwise the carrier's state" }
+        body: { type: ["string", "null"], description: "The words. Null for a text sent before the words were kept." }
+
+    WatchTexts:
+      type: object
+      additionalProperties: false
+      required: [phoneLast4, verified, stopped, alertsOn, morningOn, quietStart, quietEnd, morningAt, greeting, senderName, tone, volume, mode, consentText, isOwner, deliveries]
+      properties:
+        phoneLast4: { type: ["string", "null"] }
+        verified: { type: boolean }
+        stopped: { type: boolean, description: "The member replied STOP: nothing is texted until they verify again or reply START" }
+        alertsOn: { type: boolean }
+        morningOn: { type: boolean }
+        quietStart: { type: string, description: "HH:MM household time" }
+        quietEnd: { type: string, description: "HH:MM household time" }
+        morningAt: { type: string, description: "HH:MM household time" }
+        greeting: { type: ["string", "null"] }
+        senderName: { type: ["string", "null"] }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
+        mode: { type: string, enum: [live, preview] }
+        consentText: { type: string }
+        isOwner: { type: boolean }
+        deliveries: { type: array, items: { $ref: "#/components/schemas/WatchTextDelivery" } }
+
+    UpdateWatchTextsBody:
+      type: object
+      additionalProperties: false
+      properties:
+        alertsOn: { type: boolean }
+        morningOn: { type: boolean }
+        quietStart: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        quietEnd: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        morningAt: { type: string, pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        greeting: { type: ["string", "null"], maxLength: 80 }
+        senderName: { type: ["string", "null"], maxLength: 40 }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+        volume: { type: string, enum: [all, morning] }
+
+    WatchTestTextResult:
+      type: object
+      additionalProperties: false
+      required: [mode, status, deliveryId]
+      properties:
+        mode: { type: string, enum: [live, preview] }
+        status: { type: string, enum: [sent, previewed] }
+        deliveryId: { type: ["string", "null"] }
+
+    StartWatchTextVerificationBody:
+      type: object
+      additionalProperties: false
+      required: [phone]
+      properties:
+        phone: { type: string, maxLength: 40 }
+
+    StartWatchTextVerificationResult:
+      type: object
+      additionalProperties: false
+      required: [sent, mode, expiresAt, phoneLast4]
+      properties:
+        sent: { type: boolean }
+        mode: { type: string, enum: [live, preview] }
+        expiresAt: { type: string }
+        phoneLast4: { type: string }
+        devCode: { type: string, description: "Only outside production, so a local run can finish the flow" }
+
+    ConfirmWatchTextVerificationBody:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string, maxLength: 12 }
+
+    WatchTextMember:
+      type: object
+      additionalProperties: false
+      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName, tone]
+      properties:
+        userId: { type: string }
+        firstName: { type: string }
+        isYou: { type: boolean }
+        verified: { type: boolean }
+        alertsOn: { type: boolean }
+        greeting: { type: ["string", "null"] }
+        senderName: { type: ["string", "null"] }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+
+    WatchTextMemberList:
+      type: array
+      items: { $ref: "#/components/schemas/WatchTextMember" }
+
+    UpdateWatchTextMemberBody:
+      type: object
+      additionalProperties: false
+      properties:
+        greeting: { type: ["string", "null"], maxLength: 80 }
+        senderName: { type: ["string", "null"], maxLength: 40 }
+        tone: { type: string, enum: [blunt, snarky, plain] }
+
+    WatchMorning:
+      type: object
+      additionalProperties: false
+      required: [morning]
+      properties:
+        morning:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/WatchMorningItem"
+
+    WatchMorningItem:
+      type: object
+      additionalProperties: false
+      required: [forDate, text, status, generatedAt]
+      properties:
+        forDate: { type: string }
+        text: { type: string }
+        status: { type: string, enum: [drafted, sent, failed, skipped, previewed] }
+        generatedAt: { type: string }

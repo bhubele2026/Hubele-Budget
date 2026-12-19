@@ -29,6 +29,9 @@ import {
  * - ⭐ (Watch W1) The Watch (`/api/watch`, `/api/watch/record`): a write can clear what the hourly look found, and a person's
  *   answer on a finding changes the list; the next read asks again.
  *
+ * - ⭐ (Watch W6) The Brain (`/api/watch/brain`): a note told, edited, pinned, deleted or marked wrong, and a "Learn now",
+ *   move what H2 knows; a bank write can move what the next overnight pass learns, and the page asks again.
+ *
  * - ⭐ (SAVINGS) The goals (`/api/goals…`: the list, a goal's moves and its spend candidates): paying a charge from
  *   Savings, undoing it or correcting the held amount moves what they list, and the spine's Savings with it.
  *
@@ -44,8 +47,23 @@ export const AMEX_SUMMARY_KEY = ["/api/amex/summary"] as const;
 export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
 /** (2026-11-12) Banking's Needs you list: any category or match write can settle one of its rows. */
 export const NEEDS_YOU_KEY = ["/api/banking/needs-you"] as const;
+/** (Watch W6) What H2 knows about the household: the Brain's facts. */
+export const WATCH_BRAIN_KEY = ["/api/watch/brain"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
+
+/**
+ * (Watch W3) What the Watch has learned and the ranked fix. Forgetting an "expected" rule moves no money, so it opts
+ * out of the app-wide refresh (`OWN_INVALIDATION`) and marks exactly these two stale: the list of rules, and the
+ * ranked fix (which is read from the same stored baselines). A prefix each, so any params are covered.
+ */
+export const WATCH_LEARNED_KEY = ["/api/watch/learned"] as const;
+export const WATCH_FIXES_KEY = ["/api/watch/fixes"] as const;
+
+export function invalidateWatchLearned(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: WATCH_LEARNED_KEY });
+  void queryClient.invalidateQueries({ queryKey: WATCH_FIXES_KEY });
+}
 
 export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: getGetSpineQueryKey() });
@@ -58,6 +76,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
+  // (Watch W6) The Brain's facts.
+  void queryClient.invalidateQueries({ queryKey: WATCH_BRAIN_KEY });
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL
   // (`/api/goals/<id>/moves`), so a predicate, not a prefix.
   void queryClient.invalidateQueries({
@@ -121,3 +141,12 @@ export function onWriteSuccess(
 ): void {
   if (shouldInvalidateAfterWrite(mutation.meta)) invalidateAfterWrite(queryClient);
 }
+
+/**
+ * (W5) Ask H2 (`POST /api/watch/ask`). A question moves no money and no figure, so it does NOT fire the rule above
+ * (`WATCH_ASK_META`); it marks only its own history stale. The key is the generated mutation's own.
+ */
+export const WATCH_ASK_MUTATION_KEY = ["askWatch"] as const;
+/** The signed-in person's last questions (`GET /api/watch/ask/history`). */
+export const WATCH_ASK_HISTORY_KEY = ["/api/watch/ask/history"] as const;
+export const WATCH_ASK_META = OWN_INVALIDATION;

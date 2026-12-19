@@ -3,6 +3,7 @@ import { db, householdsTable, agentRunsTable, agentActionsTable } from "@workspa
 import { logger } from "../lib/logger";
 import { DETECTED_KINDS, runDetectors } from "./detectors";
 import { loadMonitorFacts } from "./facts";
+import { onFindingsCreated } from "../lib/watch/deliver";
 import { upsertFindings } from "./store";
 import type { Finding, MonitorFacts } from "./types";
 
@@ -112,6 +113,8 @@ export async function runMonitor(householdId: string, opts: RunMonitorOptions = 
       .update(agentRunsTable)
       .set({ status: "succeeded", finishedAt: new Date(), summary })
       .where(eq(agentRunsTable.id, runId));
+    // (Watch W2) Tell the household's members about what is NEW (their own quiet hours and limits apply). Never throws.
+    await onFindingsCreated(householdId, result.created, now);
     return {
       runId,
       status: "succeeded",
