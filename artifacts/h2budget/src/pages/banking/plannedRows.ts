@@ -129,10 +129,16 @@ export function matchBankRowsFor(allBank: readonly BankLine[], plan: PlanLine, c
   const out = face < 0;
   const faceCents = Math.round(Math.abs(face) * 100);
   const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
-  const tier = (b: BankLine) => (Math.round(Math.abs(b.amount) * 100) === faceCents ? 0 : Math.abs(day(b.date) - day(plan.date)) <= 14 ? 1 : 2);
+  // The likeliest row first: the exact amount, then a row that shares a word with the plan's name, then rows within two weeks, then the rest.
+  // Inside a group the closest amount leads, then the newest.
+  const words = (text: string) => new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4));
+  const planWords = words(plan.label ?? "");
+  const sharesWord = (b: BankLine) => [...words(b.txn.description ?? "")].some((w) => planWords.has(w));
+  const off = (b: BankLine) => Math.abs(Math.round(Math.abs(b.amount) * 100) - faceCents);
+  const tier = (b: BankLine) => (off(b) === 0 ? 0 : sharesWord(b) ? 1 : Math.abs(day(b.date) - day(plan.date)) <= 14 ? 2 : 3);
   return allBank
     .filter((b) => b.status === "pending_bank" && isBankTxn(b.txn, checkingPlaidAccountIds) && !b.txn.expiredHold && !b.txn.expiredPair && b.amount !== 0 && b.amount < 0 === out)
-    .sort((a, b) => tier(a) - tier(b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : a.txn.id < b.txn.id ? -1 : 1));
+    .sort((a, b) => tier(a) - tier(b) || off(a) - off(b) || (a.date < b.date ? 1 : a.date > b.date ? -1 : a.txn.id < b.txn.id ? -1 : 1));
 }
 
 /** What a plan's chip would say for amount: the unpaid remainder when the server counts the plan paid in part. */

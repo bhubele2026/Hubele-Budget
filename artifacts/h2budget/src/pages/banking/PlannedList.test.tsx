@@ -501,16 +501,15 @@ describe("Planned items: Match an open plan to a bank row", () => {
     expect(document.querySelectorAll("[data-testid^='planned-row-'] [data-testid^='match-plan-']").length).toBe(0);
   });
 
-  it("lists unanswered same-direction rows: exact amount, then within 14 days, then the rest, newest first", () => {
+  it("lists unanswered same-direction rows: exact amount, then a shared word, then within 14 days, then the rest; the closest amount leads a group", () => {
     withMore();
     renderList();
     fireEvent.click(row("match-plan-netflix-2026-05-15"));
     // Money out only (the refund is in), answered rows (gym, rent2, ...) never; b-far is 33 days off.
-    // Unanswered rows a suggestion points at are still unanswered, so they list too (newest first inside a group).
-    expect(optionIds()).toEqual(["b-exact", "t-rent", "b-near-new", "t-water", "t-ins", "b-near-old", "b-far"]);
+    // Unanswered rows a suggestion points at are still unanswered, so they list too (the closest amount leads inside a group).
+    expect(optionIds()).toEqual(["b-exact", "b-near-old", "b-near-new", "t-ins", "t-water", "t-rent", "b-far"]);
     const ids = optionIds();
     expect(ids[0]).toBe("b-exact");
-    expect(ids.indexOf("b-near-new")).toBeLessThan(ids.indexOf("b-near-old"));
     expect(ids.indexOf("b-near-old")).toBeLessThan(ids.indexOf("b-far"));
     expect(ids).not.toContain("b-in");
     expect(ids).not.toContain("t-gym");

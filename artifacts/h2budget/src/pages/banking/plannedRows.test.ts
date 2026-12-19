@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { PlanLine } from "@/lib/forecastMatch";
-import { buildPlannedRows, hookRowClosed, planOccurrenceKey, STATE_WORD } from "./plannedRows";
+import type { BankLine } from "@/lib/forecastMatch";
+import { buildPlannedRows, hookRowClosed, matchBankRowsFor, planOccurrenceKey, STATE_WORD } from "./plannedRows";
 
 /**
  * (Fix 2, item 3) One definition of Late. Invented household, today 2026-12-18. The card ("Planned · December") counts an
@@ -125,5 +126,27 @@ describe("planned rows: a past Weekly Spend row with nothing on the forecast clo
   it("the cadence on the hook line counts when the item's own is not named", () => {
     const row = plan("spend", "2026-12-05", { hookCurve: { itemAmount: -350, onCurve: false }, amount: 0 });
     expect(hookRowClosed(row, { cadence: "weekly" } as never, undefined, TODAY)).toBe(true);
+  });
+});
+
+/**
+ * (Fix 2, review) "Match" on an open plan row: the picker's order. The likeliest bank row leads: the exact amount, then a row
+ * that shares a word with the plan's name, then rows within two weeks, then the rest; inside a group the closest amount.
+ */
+describe("matchBankRowsFor: the likeliest bank row first", () => {
+  const bank = (id: string, date: string, amount: number, description: string): BankLine =>
+    ({ kind: "bank", status: "pending_bank", date, amount, txn: { id, description, source: "manual", plaidAccountId: null } }) as unknown as BankLine;
+  const internet = plan("internet", "2026-12-08", { label: "Internet", amount: -70 });
+
+  it("puts the row named like the plan ahead of nearer dates, and the exact amount ahead of everything", () => {
+    const rows = [
+      bank("pizza", "2026-12-17", -34.75, "PIZZA CORNER"),
+      bank("grocer", "2026-12-09", -69.1, "GROCER NORTHWIND"),
+      bank("isp", "2026-12-09", -81.9, "INTERNET PROVIDER"),
+      bank("exact", "2026-11-02", -70, "CORNER SHOP"),
+      bank("old", "2026-10-01", -71, "LANTERN STORAGE"),
+      bank("refund", "2026-12-09", 70, "INTERNET PROVIDER REFUND"),
+    ];
+    expect(matchBankRowsFor(rows, internet, new Set()).map((b) => b.txn.id)).toEqual(["exact", "isp", "grocer", "pizza", "old"]);
   });
 });
