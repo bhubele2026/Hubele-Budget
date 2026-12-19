@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import {
   daySummary,
+  dueNote,
   MARKER_LABEL,
   type BankDayRow,
   type KindedEvent,
@@ -100,7 +101,6 @@ export function DayPanel({
         <Row label="Card payments" value={money(sum.outflows.card)} testid="day-out-card" />
         <Row label="Debt payments" value={money(sum.outflows.debt)} testid="day-out-debt" />
         {sum.bankOut !== 0 && <Row label="Bank activity out" value={money(sum.bankOut)} testid="day-bank-out" />}
-        {sum.carried !== 0 && <Row label="Carried" value={money(sum.carried)} testid="day-carried" />}
         <Row label="Projected close" value={money(sum.close)} tone={belowZero ? "bad" : undefined} testid="day-close" />
       </dl>
       {belowZero ? (
@@ -143,7 +143,7 @@ export function DayPanel({
                   </div>
                   <div className="mt-0.5 text-micro text-neutral-600">
                     {ev.oneTime ? "Deposit" : MARKER_LABEL[ev.kind]}
-                    {ev.curveDate ? " · Due today" : ev.dragged && ev.originalDate ? ` · past due since ${formatDate(ev.originalDate)}` : " · scheduled"}
+                    {dueNote(ev) ? ` · ${dueNote(ev)}` : ev.dragged && ev.originalDate ? ` · past due since ${formatDate(ev.originalDate)}` : " · scheduled"}
                     {locked ? " · partly paid" : ""}
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
