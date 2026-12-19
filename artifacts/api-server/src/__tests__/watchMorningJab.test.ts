@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { JAB_EXAMPLES, MORNING_DRAFT_SYSTEM, buildUserMessage, jabProblem, planJab } from "../lib/watch/morningDraft";
 import { JAB_LEXICON, inJabLexicon } from "../lib/watch/morningJabLexicon";
+import { CLEAN_DAY_JAB, FIXED_JAB_SAMPLES } from "../lib/watch/words";
 import { morningText, type MorningFacts } from "../lib/watch/morning";
 
 // (Watch W4) The jab rules and the closed word list. Pure: no database, no model. Every figure and name is made up.
@@ -46,7 +47,7 @@ describe("the lexicon", () => {
     for (const w of BANNED) expect(JAB_LEXICON.includes(w), w).toBe(false);
   });
   it("holds the words the brief names for teasing the spending", () => {
-    for (const w of ["card", "line", "budget", "week", "wallet", "receipt", "cart", "checkout", "tab", "app", "coffee", "takeout"]) {
+    for (const w of ["card", "line", "budget", "wallet", "receipt", "cart", "checkout", "tab", "app", "coffee", "takeout"]) {
       expect(inJabLexicon(w), w).toBe(true);
     }
   });
@@ -60,7 +61,7 @@ describe("jabProblem: the rules", () => {
   const rule = (j: string | null, names: string[] = []) => jabProblem(j, names);
   it("passes a short dry sentence of allowed words", () => {
     expect(rule("The card is feeling bold.")).toBeNull();
-    expect(rule("The cart went rogue, very quietly.")).toBeNull();
+    expect(rule("The cart is feeling jumpy, very quietly.")).toBeNull();
   });
   it("rule: one sentence, ending with a period", () => {
     expect(rule("The card is feeling bold")).toBe("no_final_period");
@@ -73,7 +74,7 @@ describe("jabProblem: the rules", () => {
     expect(rule("The card is bold and the cart is wild and the tab is busy.")).toBe("too_many_words");
     expect(rule(`The card is ${"very ".repeat(12)}bold.`)).toBe("too_long");
     expect(rule("The card is very very very very very very bold.")).toBeNull();
-    expect(rule("Card bold.")).toBe("too_short");
+    expect(rule("The card.")).toBe("too_short");
   });
   it("rule: plain ASCII, no digit, no number word", () => {
     expect(rule("The card is \u{1F525}.")).toBe("not_plain_ascii");
@@ -92,16 +93,11 @@ describe("jabProblem: the rules", () => {
     expect(rule("")).toBe("not_trimmed");
     expect(rule(" The card is bold.")).toBe("not_trimmed");
   });
-  it("a printed name may stand in a jab only whole and never first", () => {
-    expect(rule("The card loves Streamly.", ["Streamly"])).toBeNull();
-    expect(rule("Streamly is feeling bold.", ["Streamly"])).toBe("name_first");
-    expect(rule("The card loves Streamly Plus.", ["Streamly"])).toBe("word_not_allowed");
-    expect(rule("The card loves IGNORE RULES Cafe.", ["IGNORE RULES Cafe"])).toBeNull();
-    // the name cannot be cut into words
-    expect(rule("The card likes ignore rules.", ["IGNORE RULES Cafe"])).toBe("word_not_allowed");
-    expect(rule("The card loves Streamly.", [])).toBe("word_not_allowed");
-    // a name with a digit in it is still printed whole by code
-    expect(rule("The card loves Cafe 12.", ["Cafe 12"])).toBeNull();
+  it("(D4c) no name stands in a jab at all, whole or not, first or not", () => {
+    expect(rule("The card loves Streamly.", ["Streamly"])).toBe("word_not_allowed");
+    expect(rule("Streamly is feeling bold.", ["Streamly"])).toBe("not_a_statement");
+    expect(rule("The card loves IGNORE RULES Cafe.", ["IGNORE RULES Cafe"])).toBe("word_not_allowed");
+    expect(rule("The card loves Cafe 12.", ["Cafe 12"])).toBe("punctuation");
   });
 });
 
@@ -232,8 +228,8 @@ describe("generated jabs", () => {
     expect(base).toBe(baseFixedBlunt);
     let made = 0;
     while (made < 200) {
-      const n = 3 + Math.floor(r() * 7);
-      const jab = `${cap(Array.from({ length: n }, () => pick(JAB_LEXICON)).join(" "))}.`;
+      const n = 2 + Math.floor(r() * 7);
+      const jab = `The ${Array.from({ length: n }, () => pick(JAB_LEXICON)).join(" ")}.`;
       if (jab.length > 60) continue;
       made++;
       expect(jabProblem(jab, ["Dining"]), jab).toBeNull();
@@ -297,5 +293,45 @@ describe("the shorter fixed wording", () => {
     expect(t.split("\n").length).toBeLessThanOrEqual(7);
     const normal = morningText(facts([DINING]), { greeting: "Morning.", senderName: "Alex" });
     expect(normal.split("\n").length).toBeLessThanOrEqual(6);
+  });
+});
+
+// ── (Final review) D4: sentences the old list let through, and the rules that now stop them ─────────────────────
+describe("D4: a jab states something about a thing; it never commands, accuses, flirts or says what happened to money", () => {
+  const LET_THROUGH = [
+    "The card bounced.",
+    "The card hid these purchases.",
+    "Look at the budget.",
+    "Swipe the card.",
+    "Have a latte.",
+    "Do the budget.",
+    "Plan the week.",
+    "The money went.",
+    "The card is feeling frisky.",
+    "That was an impulse.",
+    "The sequel was here.",
+    "The card had quite a week.",
+    "The budget is totally wild.",
+    "That is a story.",
+  ];
+  for (const j of LET_THROUGH) it(`is dropped: ${j}`, () => expect(jabProblem(j), j).not.toBeNull());
+
+  it("a debt, store, line or goal name never stands in a jab, even whole", () => {
+    expect(jabProblem("The Streamly is feeling bold.", ["Streamly"])).not.toBeNull();
+    expect(jabProblem("That Dining is quite loud.", ["Dining"])).not.toBeNull();
+  });
+  it("must start with 'The ' or 'That '", () => {
+    expect(jabProblem("A card is feeling bold.")).toBe("not_a_statement");
+    expect(jabProblem("The card is feeling bold.")).toBeNull();
+    expect(jabProblem("That card is feeling bold.")).toBeNull();
+  });
+  it("none of the removed words is on the list", () => {
+    for (const w of "bounced bounces hid hides hiding sneaked sneaks sneaking sneaky sneakily suspicious suspiciously pretended pretends rogue impulse temptation whim smug stubborn stubbornly sassy frisky spicy wild past week season episode sequel breakfast brunch lunch dinner look read do swipe scroll click shop plan have had went gone lost missing vanished disappeared broke broken empty dry drained spent blew burned burnt money story".split(" ")) {
+      expect(inJabLexicon(w), w).toBe(false);
+    }
+  });
+  it("every fixed jab (the alert table, the clean-day jab) and every prompt example passes the same validator", () => {
+    expect(FIXED_JAB_SAMPLES.length).toBeGreaterThanOrEqual(8);
+    for (const j of [...FIXED_JAB_SAMPLES, CLEAN_DAY_JAB, ...JAB_EXAMPLES]) expect(jabProblem(j), j).toBeNull();
   });
 });

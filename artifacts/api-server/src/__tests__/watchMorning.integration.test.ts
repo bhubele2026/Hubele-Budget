@@ -137,7 +137,7 @@ describe("morningFacts and morningText", () => {
     expect(morningText(lineOver, { greeting: null, senderName: null, tone: "snarky" })).toBe("Nothing new yesterday. $212 of $350 left this week.\nH2");
     const atOrUnder = { ...f, weekLines: { start: f.week.start, end: f.week.end, lines: [{ categoryId: "c1", name: "Dining", amount: 100, spent: 100, over: 0 }] } };
     expect(morningText(atOrUnder, { greeting: null, senderName: null, tone: "snarky" })).toBe(
-      "Clean day yesterday. $212 of $350 left this week. Who are you and what did you do with the card.\nH2",
+      "Clean day yesterday. $212 of $350 left this week. The card is quite calm.\nH2",
     );
   });
 
@@ -212,7 +212,7 @@ describe("morningFacts and morningText", () => {
     const s = (tone: string) => morningText(f, { greeting: null, senderName: null, tone });
     expect(s("blunt")).toBe("Clean day yesterday. $212 of $350 left this week.\nH2");
     expect(s("plain")).toBe("No problems yesterday. $212 of $350 left this week.\nH2");
-    expect(s("snarky")).toBe("Clean day yesterday. $212 of $350 left this week. Who are you and what did you do with the card.\nH2");
+    expect(s("snarky")).toBe("Clean day yesterday. $212 of $350 left this week. The card is quite calm.\nH2");
     mocks.spend.total = 390;
     const over = await morningFacts(H.householdId, "2026-12-18");
     expect(morningText(over, { greeting: null, senderName: null, tone: "plain" })).toBe("Nothing new yesterday. This week is $390 of $350, $40 over.\nH2");

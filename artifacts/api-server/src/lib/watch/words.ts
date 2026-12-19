@@ -414,19 +414,31 @@ const PLAIN: Record<string, Maker> = {
 // ── snarky: the blunt line (figures first, untouched) plus one light jab about the SPENDING. ──────
 // Never about the person, never for a serious kind. A jab is a suffix, so every figure is the blunt line's.
 const JABS: Record<string, (f: Facts) => string> = {
-  bill_increase: () => "The bill got ideas.",
-  category_acceleration: () => "This one is sprinting.",
-  goal_behind: () => "The goal is waiting patiently.",
-  weekly_line: (f) => ((num(f.over) ?? 0) > 0 ? "The line was not a suggestion." : "Easy now."),
-  weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "The week still has days in it." : "Steady. Do not get cocky."),
-  monthly_line: (f) => (f.noBudget === true ? "It could use a number." : "That line had a number for a reason."),
-  repeat_unplanned: () => "A new regular. The plan was not told.",
-  new_subscription: () => "The household just got bigger. Nobody voted.",
-  big_charge: () => "The plan was not consulted.",
-  card_creep: () => "The card is growing on its own.",
+  bill_increase: () => "That number is feeling bold.",
+  category_acceleration: () => "That line is sprinting.",
+  goal_behind: () => "The wallet is very quiet about this.",
+  weekly_line: (f) => ((num(f.over) ?? 0) > 0 ? "That line is quite loud." : "That line is very calm."),
+  weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "That number is quite loud." : "That number is very calm."),
+  monthly_line: (f) => (f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
+  repeat_unplanned: () => "That card is quite busy.",
+  // (D12) The one fixed jab that is not a jab sentence: a short note, kept as the owner worded it.
+  new_subscription: () => "New member on the budget. Noted.",
+  big_charge: () => "That receipt is quite dramatic.",
+  card_creep: () => "The card is feeling restless.",
 };
 
-export const CLEAN_DAY_JAB = "Who are you and what did you do with the card.";
+/** The fixed jabs that must pass the drafted-jab validator (every one except the one the owner worded himself). */
+export const FIXED_JAB_SAMPLES: readonly string[] = (() => {
+  const facts = [{}, { over: 5 }, { noBudget: true }] as unknown as Facts[];
+  const out = new Set<string>();
+  for (const [kind, fn] of Object.entries(JABS)) {
+    if (kind === "new_subscription") continue;
+    for (const f of facts) out.add(fn(f));
+  }
+  return [...out];
+})();
+
+export const CLEAN_DAY_JAB = "The card is quite calm.";
 
 function jabFor(finding: LineFinding): string | null {
   if (SERIOUS_KINDS.has(finding.kind)) return null;

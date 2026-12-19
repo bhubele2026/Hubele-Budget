@@ -98,7 +98,8 @@ async function affordAnswer(ctx: AskContext, c: Extract<Consult, { kind: "afford
 
   const baseline = await buildAffordBaseline(ctx.householdId, ctx.ownerUserId);
   const status = baseline.positionInputs.status;
-  if (status === "no_data" || status === "not_yet") return done([], ["H2 cannot read checking yet, so it cannot say."]);
+  // "not_yet" means the forecast is already under the buffer: that is a real answer (No), not a missing reading.
+  if (status === "no_data") return done([], ["H2 cannot read checking yet, so it cannot say."]);
   let res: AffordResult;
   try {
     res = evaluateAfford(baseline, { amount: c.cents / 100, dateISO: asked });
@@ -111,10 +112,11 @@ async function affordAnswer(ctx: AskContext, c: Extract<Consult, { kind: "afford
 
   const outs: ToolOut[] = [];
   const b = new Builder("afford", today);
-  const lowest = centsOf(res.proposed.lowest);
+  // The low the verdict was decided on, and its day (the lower of the curve's and the until-payday low).
+  const lowest = centsOf(res.decidedLow.amount);
   const buffer = centsOf(baseline.positionInputs.cashBuffer);
   const cushion = lowest - buffer;
-  const lowestDate = res.proposed.lowestDate;
+  const lowestDate = res.decidedLow.dateISO;
   const cashState: State = res.verdict === "fits" ? "ok" : res.verdict === "tight" ? "tight" : "no";
 
   // The weekly line the thing belongs to, if the question names one: what that line has left this week.

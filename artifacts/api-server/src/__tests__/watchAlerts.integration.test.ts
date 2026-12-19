@@ -77,7 +77,7 @@ describe("alert texts", () => {
     const f = await makeFinding(H.householdId, { kind: "category_acceleration", payload: { categoryId: null, spentMtd: 210, planned: 500, projected: 620, overBy: 120 } });
     await deliverNewFindings(H.householdId, [f.id], NOON);
     const body = (to: string) => sentSms.find((m) => m.to === to)!.body;
-    expect(body(PHONE_A)).toBe("A category: $210 so far, on pace for $620 of $500 this month. $120 over. This one is sprinting.\nH2");
+    expect(body(PHONE_A)).toBe("A category: $210 so far, on pace for $620 of $500 this month. $120 over. That line is sprinting.\nH2");
     expect(body(PHONE_B)).toBe("A category is on pace for $620 against its $500 this month, $120 over. $210 is spent so far.\nH2");
   });
 

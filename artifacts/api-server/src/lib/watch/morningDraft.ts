@@ -33,8 +33,8 @@ export type DraftOutput = z.infer<typeof DraftOutput>;
 /** Six example jabs shown to the model; every one passes the rules (a test pins it). */
 export const JAB_EXAMPLES: readonly string[] = [
   "The card is feeling bold.",
-  "The receipt is quite a read.",
-  "The cart went rogue.",
+  "The receipt is quite dramatic.",
+  "The cart is feeling jumpy.",
   "That checkout button is very persuasive.",
   "The tab is having a party.",
   "The wallet is very quiet about this.",
@@ -67,28 +67,22 @@ const TONE_NOTE = {
  * Why a jab is refused, or null when it passes. `names` are the printed names of the line it follows: a name may stand
  * in the jab only WHOLE (as code printed it), never as loose words, so a store name cannot be cut up into a sentence.
  */
-export function jabProblem(raw: string | null, names: readonly string[] = []): string | null {
+export function jabProblem(raw: string | null, _names: readonly string[] = []): string | null {
   if (raw === null) return "no_jab";
   if (raw === "" || raw !== raw.trim()) return "not_trimmed";
   if (/[^\x20-\x7E]/.test(raw)) return "not_plain_ascii";
   if (raw.length > JAB_MAX_CHARS) return "too_long";
-  // A printed name stands for itself, only whole, and never as the first word (so it cannot read as a command).
-  let rest = raw;
-  for (const n of [...names].sort((a, b) => b.length - a.length)) {
-    if (n.length < 2) continue;
-    const re = new RegExp(`(?<![A-Za-z0-9])${escapeRe(n)}(?![A-Za-z0-9])`, "gi");
-    rest = rest.replace(re, "\u0001");
-  }
-  if (!rest.endsWith(".")) return "no_final_period";
-  const body = rest.slice(0, -1);
-  // one sentence: letters, spaces, commas and the name marker only (so no digit, no second full stop, no ? ! ; : ' -)
-  if (!/^[A-Za-z\u0001 ,]+$/.test(body)) return "punctuation";
+  if (!raw.endsWith(".")) return "no_final_period";
+  // A jab is a statement about a thing: it starts "The " or "That ", so it can never be a command.
+  if (!/^(The|That) /.test(raw)) return "not_a_statement";
+  const body = raw.slice(0, -1);
+  // one sentence: letters, spaces and commas only (so no digit, no second full stop, no ? ! ; : ' -)
+  if (!/^[A-Za-z ,]+$/.test(body)) return "punctuation";
   const words = body.split(/[\s,]+/).filter(Boolean);
   if (words.length < 3) return "too_short";
   if (words.length > JAB_MAX_WORDS) return "too_many_words";
-  if (words[0]!.startsWith("\u0001")) return "name_first";
+  // No names at all (a debt, a store, a line, a goal): every word is on the closed list or the jab is thrown away.
   for (const w of words) {
-    if (w === "\u0001") continue;
     if (!inJabLexicon(w.toLowerCase())) return "word_not_allowed";
   }
   return null;

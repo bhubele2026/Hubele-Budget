@@ -4,37 +4,42 @@
 // states a money fact (over, left, paid, free, refund), a number, a time or a history ("again", "usual", "tomorrow"),
 // a negation, an instruction, a judgement of a person or body, a finance product, or a rude word. A test pins that
 // none of those is on it. Add a word only after checking it against that test's list.
+//
+// (Final review) Also off the list: anything that says what happened to money (spent, lost, vanished, money, went),
+// accuses or flirts (sneaky, suspicious, frisky, winked), names a meal or a time (lunch, week, season, past), or reads
+// as a command or an instruction (look, read, do, swipe, plan, have). A jab must also START with "The " or "That "
+// (so it cannot be a command) and holds no name at all (morningDraft.ts).
 
 const WORDS = `
 a about across along an and around as at be been being bold boldly bravely brave breezy brightly bubbly busy by
 but calm calmly caffeinated casual casually cheerful cheerfully circus clearly cozy crispy curious dramatic
-dramatically dry drily eager eagerly fancy flashy frisky gleeful gleefully glossy glowing happily happy
-here if in into is it its jolly jumpy like lively loud loudly merrily merry mischievous noisy of on onto or past perky playful
-playfully polite politely quiet quietly quite rather restless rogue rowdy sassy shiny silly sleek slowly smooth
-smoothly smug snazzy sneaky sneakily soft softly so speedy spicy spooky stubborn stubbornly stylish suspicious
-suspiciously sunny sweet swift swiftly tasty that the theatrical there these this those through to totally
-truly unbothered unstoppable upon very was were wild wildly with zesty
+dramatically eager eagerly fancy flashy gleeful gleefully glossy glowing happily happy
+here if in into is it its jolly jumpy like lively loud loudly merrily merry mischievous noisy of on onto or perky playful
+playfully polite politely quiet quietly quite rather restless rowdy shiny silly sleek slowly smooth
+smoothly snazzy soft softly so speedy spooky stylish
+sunny sweet swift swiftly tasty that the theatrical there these this those through to totally
+truly unbothered unstoppable upon very was were with zesty
 
-budget budgets takeout persuasive app apps aisle banner basket bag bags blanket bottle box boxes breakfast brunch burger button cake calculator
-candle card cards cart carts checkout circus click clicks coffee coin coins cookie cookies couch dessert dinner
-donut donuts drama engine envelope episode espresso fireworks fries festival fridge gadget gadgets gizmo
-headline hat impulse jacket jar juice kitchen ladder lamp latte ledger line lines lunch mall menu mood money
-mood mug number numbers package packages pantry parade parcel party pillow pizza plan plans plant plot purchase
-purchases rocket receipt receipts rollercoaster salad sandwich saga scarf screen scroll season sequel shirt
-shoes shop shopping shops show snack snacks soda sofa spotlight spending spreadsheet stage sticker store stores
-story storm sweater swipe table tab taco tea temptation toy toys twist wallet wave week whim widget
-window wish
+budget budgets takeout persuasive app apps aisle banner basket bag bags blanket bottle box boxes burger button cake calculator
+candle card cards cart carts checkout circus coffee coin coins cookie cookies couch dessert
+donut donuts engine envelope espresso fireworks fries festival fridge gadget gadgets gizmo
+hat jacket jar juice kitchen ladder lamp latte ledger line lines mall menu
+mug number numbers package packages pantry parade parcel party pillow pizza plant purchase
+purchases rocket receipt receipts rollercoaster salad sandwich scarf screen shirt
+shoes snack snacks soda sofa spotlight spending spreadsheet stage sticker store stores
+storm sweater table tab taco tea toy toys wallet wave widget
+window
 
-believes bounced bounces browsed browses carried carries celebrated celebrates celebrating clicked
-clicks dances danced dancing delivered delivers demanded did dreamed dreams enjoyed enjoys feeling feels felt
-floated floats found gets getting got glided glides grabbed grabs grinned grins had has have having hid hides
-hiding hummed hums insisted insists jumped jumping jumps knocked knocks laughed laughs leapt leaps liked likes
-loaded loads loved loves made makes making marched marches ordered ordering orders packed packs picked picks
-played plays playing pretended pretends ran rolled rolling rolls rushed rushes running sailed sails sang
-shone shines showed shows sings singing slipped slips slipping sneaked sneaks sneaking spun spins spinning
-sprinted sprinting sprints strolled strolling strolls swiped swiping swipes took takes taking tapped taps
-thought thinks waved waves wanders wandered wandering wanted wants went winked winks wrapped wraps zoomed
-zooming zooms are does do doing read reads reading look looks looked seems seemed sounds sounded
+believes browsed browses celebrated celebrates celebrating
+dances danced dancing did enjoyed enjoys feeling feels felt
+floated floats gets getting got glided glides has having
+hummed hums jumped jumping jumps knocked knocks laughed laughs leapt leaps liked likes
+loved loves made makes making
+played plays playing ran rolled rolling rolls running sailed sails sang
+shone shines sings singing spun spins spinning
+sprinted sprinting sprints strolled strolling strolls tapped taps
+thought thinks waved waves wanders wandered wandering wanted wants wrapped wraps zoomed
+zooming zooms are seems seemed sounds sounded
 `;
 
 /** The allowed words: lower-case letters only, sorted, no duplicates. */

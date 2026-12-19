@@ -190,10 +190,10 @@ describe("a clean jab", () => {
 describe("a jab the rules refuse: the member's fixed text goes out, on time", () => {
   const cases: Array<[string, string | null, string]> = [
     ["a digit", "The card is feeling bold 3 times.", "validation:punctuation"],
-    ["a person", "Somebody has no self control.", "validation:word_not_allowed"],
-    ["a name", "Jordan took the card.", "validation:word_not_allowed"],
-    ["advice", "Cook at home.", "validation:word_not_allowed"],
-    ["a link", "See example.com.", "validation:punctuation"],
+    ["a person", "Somebody has no self control.", "validation:not_a_statement"],
+    ["a name", "Jordan took the card.", "validation:not_a_statement"],
+    ["advice", "Cook at home.", "validation:not_a_statement"],
+    ["a link", "See example.com.", "validation:not_a_statement"],
     ["a money claim", "The card is not over.", "validation:word_not_allowed"],
     ["too long", "The card is feeling very very very very very bold and bold and bold.", "validation:too_long"],
     ["no jab", null, "validation:no_jab"],
@@ -206,7 +206,7 @@ describe("a jab the rules refuse: the member's fixed text goes out, on time", ()
       expect(fakeCalls).toHaveLength(1);
       expect(sentSms).toHaveLength(1);
       expect(sentSms[0]!.body).toBe(want);
-      expect(want).toContain("The line was not a suggestion.");
+      expect(want).toContain("That line is quite loud.");
       const row = await stored();
       expect(row.source).toBe("template");
       expect(row.model).toBeNull();
@@ -274,7 +274,7 @@ describe("the model is not called at all", () => {
     expect(fakeCalls).toHaveLength(0);
     expect(sentSms[0]!.body).toBe(want);
     expect(sentSms[0]!.body).toContain("Rent is 8 days late.");
-    expect(sentSms[0]!.body).not.toContain("The line was not a suggestion.");
+    expect(sentSms[0]!.body).not.toContain("That line is quite loud.");
     expect(((await stored()).facts as { draft: { reason: string } }).draft.reason).toBe("serious_alert");
   });
 

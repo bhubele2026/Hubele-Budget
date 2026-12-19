@@ -329,7 +329,7 @@ describe("the morning text names each weekly line that is over", () => {
   it("snarky teases the spending, never the person; serious alerts keep the plain wording", () => {
     const blunt = morningText(facts({ went: [lateBill()] }), { greeting: null, senderName: null, tone: "blunt" });
     const snarky = morningText(facts({ went: [lateBill()] }), { greeting: null, senderName: null, tone: "snarky" });
-    expect(snarky).toContain("The line was not a suggestion.");
+    expect(snarky).toContain("That line is quite loud.");
     expect(snarky).not.toMatch(/\byou\b|\byour\b/i);
     // the serious line is the same words in both tones, and carries no jab
     const serious = (t: string) => t.split("\n").find((l) => l.includes("Water"));

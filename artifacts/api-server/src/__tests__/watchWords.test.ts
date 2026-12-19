@@ -251,9 +251,9 @@ describe("tones", () => {
 
   it("snarky keeps the blunt line first, whole, and adds one jab on the spending kinds", () => {
     const f = withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 });
-    expect(alertLine(f, ctxFor("snarky"))).toBe("Dining: $88 of $50. $38 over. The line was not a suggestion.");
+    expect(alertLine(f, ctxFor("snarky"))).toBe("Dining: $88 of $50. $38 over. That line is quite loud.");
     expect(alertLine(withFacts("big_charge", { amount: 480, date: "2026-12-03" }), ctxFor("snarky"))).toBe(
-      "Big charge: $480 on Dec 3. Not in the plan. The plan was not consulted.",
+      "Big charge: $480 on Dec 3. Not in the plan. That receipt is quite dramatic.",
     );
   });
 
@@ -285,7 +285,7 @@ describe("tones", () => {
       flat("duplicate_charge", { amount: 42, dates: ["2026-12-17", "2026-12-17"] }),
     ];
     const lines = alertLines(fs, ctxFor("snarky"));
-    expect(lines[0]).toContain("The line was not a suggestion.");
+    expect(lines[0]).toContain("That line is quite loud.");
     expect(lines[1]).toBe("Big charge: $480 on Dec 3. Not in the plan.");
     expect(lines[2]).toBe("Possible double charge: $42 twice on Dec 17.");
     // blunt and plain are never jabbed
