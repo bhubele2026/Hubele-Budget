@@ -67,28 +67,64 @@ const TABLE: Row[] = [
   ["10 · an uncategorized purchase", { categoryId: null }, "spend", "10-spend", false],
 ];
 
-// ⭐ (2026-12-19) Rule 9b judges only a row that is NOT filed on a spending
-// line. The Budget page counts a filed row on its line whatever the bank string
-// says, so household spending, the weekly figure and Watch count it too.
-describe("classifyOutflow — rule 9b only for a row not filed on a spending line", () => {
+// ⭐ (2026-12-19) Rule 9b: a noise-pattern row is spend only when ALL hold: (a) filed on a spending
+// line (itself, or a split part), (b) the bank's own category says purchase, (c) the description does
+// not read as a payment. Otherwise it is bank noise, exactly as before.
+describe("classifyOutflow — rule 9b, the purchase exception", () => {
   const noise = "WALLET PURCHASE BIGSTORE WEB ID: X1";
-  const at = (patch: Partial<SpendTxn>) => classifyOutflow({ ...base, description: noise, ...patch }, ctx);
+  const PURCHASE = { pfcPrimary: "GENERAL_MERCHANDISE", pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" };
+  const at = (patch: Partial<SpendTxn>) => classifyOutflow({ ...base, description: noise, ...PURCHASE, ...patch }, ctx);
+  const SPEND = { kind: "spend", rule: "10-spend", categorized: true };
+  const NOISE = { kind: "bank_noise", rule: "9b-bank-noise", categorized: false };
 
-  it("a noise-pattern row on an expense line is spend (categorized)", () => {
-    expect(at({ categoryId: "groceries" })).toEqual({ kind: "spend", rule: "10-spend", categorized: true });
-    expect(at({ categoryId: "misc", description: "ONLINE TRANSFER BIGSTORE" })).toEqual({ kind: "spend", rule: "10-spend", categorized: true });
+  it("a noise-pattern row on an expense line with a purchase PFC is spend (categorized)", () => {
+    expect(at({ categoryId: "groceries" })).toEqual(SPEND);
+    expect(at({ categoryId: "misc", description: "BIGSTORE ONLINE TRANSFER" })).toEqual(SPEND);
+    expect(at({ categoryId: "groceries", pfcPrimary: null, pfcDetailed: "FOOD_AND_DRINK_GROCERIES" })).toEqual(SPEND); // detailed alone is enough
+    expect(at({ categoryId: "groceries", pfcPrimary: "TRANSPORTATION", pfcDetailed: null })).toEqual(SPEND); // so is primary alone
   });
-  it("every pattern in the list is spend on an expense line", () => {
-    for (const d of ["online transfer", "ach pmt", "ach payment", "web id: 9", "credit card pmt", "autopay", "payment thank you", "card pmt", "epay", "chase credit", "bk of amer", "wells fargo card"]) {
-      // Not a card-payment pattern (rule 9) for these made-up strings.
-      if (matchesCardPaymentPattern(`BIGSTORE ${d}`)) continue;
-      expect(at({ description: `BIGSTORE ${d}` }).kind).toBe("spend");
+  it("every pattern in the list is spend on a line with a purchase PFC", () => {
+    for (const d of ["online transfer", "ach pmt", "ach payment", "web id: 9", "credit card pmt", "autopay", "payment thank you", "card pmt", "epay", "chase credit", "bk of amer", "wells fargo card", "fuelco prepay"]) {
+      const description = `BIGSTORE ${d}`;
+      const r = at({ description });
+      // Rule 9 (a card-payment pattern) and (c) (reads as a payment) still keep their rows out.
+      const out = matchesCardPaymentPattern(description) ? "card_payment" : /pmt|payment|autopay/.test(d) ? "bank_noise" : "spend";
+      expect(r.kind, d).toBe(out);
     }
   });
-  it("the same row uncategorized, with no category, or with a deleted category is still bank noise", () => {
-    expect(at({ categoryId: "uncat" })).toEqual({ kind: "bank_noise", rule: "9b-bank-noise", categorized: false });
-    expect(at({ categoryId: null }).kind).toBe("bank_noise");
-    expect(at({ categoryId: "deleted-category" }).kind).toBe("bank_noise");
+  it("(a) alone: not filed on a spending line stays bank noise", () => {
+    expect(at({ categoryId: "uncat" })).toEqual(NOISE);
+    expect(at({ categoryId: null })).toEqual(NOISE);
+    expect(at({ categoryId: "deleted-category" })).toEqual(NOISE);
+    // ...unless one of its split parts is on a spending line.
+    expect(at({ categoryId: "uncat", splitCategoryIds: ["groceries", "uncat"] })).toEqual(SPEND);
+    expect(at({ categoryId: "uncat", splitCategoryIds: ["uncat"] })).toEqual(NOISE);
+    expect(at({ categoryId: "uncat", splitCategoryIds: ["paycheck"] })).toEqual(NOISE);
+    // A category the Budget gives no line (flagged, whatever it is called) is not a line.
+    const noLine: SpendContext = { ...ctx, categoriesById: new Map([...ctx.categoriesById, ["parked", { name: "Parking", debtId: null, kind: "expense", excludeFromBudget: true }]]) };
+    expect(classifyOutflow({ ...base, description: noise, ...PURCHASE, categoryId: "parked" }, noLine).kind).toBe("bank_noise");
+  });
+  it("(b) alone: the bank's category must say purchase", () => {
+    expect(at({ pfcPrimary: null, pfcDetailed: null })).toEqual(NOISE); // no PFC
+    for (const [primary, detailed] of [
+      ["TRANSFER_OUT", "TRANSFER_OUT_ACCOUNT_TRANSFER"],
+      ["TRANSFER_IN", "TRANSFER_IN_ACCOUNT_TRANSFER"],
+      ["LOAN_PAYMENTS", "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT"],
+      ["BANK_FEES", "BANK_FEES_ATM_FEES"],
+      ["INCOME", "INCOME_WAGES"],
+    ] as const) {
+      expect(at({ pfcPrimary: primary, pfcDetailed: detailed }), primary).toEqual({ ...NOISE, categorized: false });
+      expect(at({ pfcPrimary: null, pfcDetailed: detailed }).kind, detailed).toBe("bank_noise");
+      expect(at({ pfcPrimary: primary, pfcDetailed: null }).kind, primary).toBe("bank_noise");
+    }
+    // The example from the owner: a savings transfer filed on a spending line is not spending.
+    expect(at({ categoryId: "misc", description: "ONLINE TRANSFER TO SAV ...1234", pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" }).kind).toBe("bank_noise");
+  });
+  it("(c) alone: a description that reads as a payment stays bank noise", () => {
+    for (const d of ["CREDIT UNION LOAN PAY WEB ID: 77 PMT", "SOMEBANK CREDIT CRD AUTOPAY", "ONLINE PAYMENT THANK YOU", "CITY WATER ACH PMT WEB ID: 4417", "LOAN PYMT WEB ID: 9"]) {
+      expect(at({ categoryId: "misc", description: d }).kind, d).toBe("bank_noise");
+    }
+    expect(at({ categoryId: "misc", description: "SOMEBANK CREDIT CRD AUTOPAY", pfcPrimary: null, pfcDetailed: null }).kind).toBe("bank_noise");
   });
   it("a category's provisional state is not read: the Budget counts a provisional filing on its line", () => {
     expect(at({ categoryId: "groceries", categoryProvisional: true } as Partial<SpendTxn>).kind).toBe("spend");

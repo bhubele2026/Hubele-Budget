@@ -239,9 +239,7 @@ describe("PR7 — a card payment is never spending twice", () => {
     await addTxn({ occurredOn: d, description: "CLIENT DINNER", amount: "-40.00", categoryId: cat.groceries, source: "plaid:amex" });
     await addTxn({ occurredOn: d, description: "PAYMENT 88231", amount: "-300.00", categoryId: cat.misc, pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" });
     await addTxn({ occurredOn: d, description: "APPLECARD GSBANK PAYMENT", amount: "-75.00", categoryId: cat.misc });
-    // (2026-12-19) Bank noise (rule 9b) judges only a row NOT filed on a spending line: this one has no
-    // category. Filed on Misc it would now be spend (`filedRowsCount.integration.test.ts`).
-    await addTxn({ occurredOn: d, description: "ONLINE TRANSFER TO SAV ...8801", amount: "-200.00" });
+    await addTxn({ occurredOn: d, description: "ONLINE TRANSFER TO SAV ...8801", amount: "-200.00", categoryId: cat.misc });
 
     const f = await facts(NEXT_WEEK);
     // (Stage 9) 60 + 40 categorized (the Amex dinner is ordinary spend)

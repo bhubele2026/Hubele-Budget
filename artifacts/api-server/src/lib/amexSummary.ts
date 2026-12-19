@@ -74,6 +74,7 @@ interface CardTxn {
   debtId: string | null;
   isExternalCardPayment: boolean;
   pfcDetailed: string | null;
+  pfcPrimary?: string | null;
   pending: boolean;
 }
 
@@ -259,6 +260,7 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
             debtId: transactionsTable.debtId,
             isExternalCardPayment: transactionsTable.isExternalCardPayment,
             pfcDetailed: transactionsTable.pfcDetailed,
+            pfcPrimary: transactionsTable.pfcPrimary,
             pending: transactionsTable.pending,
           })
           .from(transactionsTable)

@@ -427,6 +427,7 @@ export async function computeWeeklyPayoff(
         name: budgetCategoriesTable.name,
         debtId: budgetCategoriesTable.debtId,
         kind: budgetCategoriesTable.kind,
+        excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
       })
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId)),
@@ -463,6 +464,7 @@ export async function computeWeeklyPayoff(
             debtId: transactionsTable.debtId,
             isExternalCardPayment: transactionsTable.isExternalCardPayment,
             pfcDetailed: transactionsTable.pfcDetailed,
+        pfcPrimary: transactionsTable.pfcPrimary,
           })
           .from(transactionsTable)
           .where(
@@ -486,11 +488,11 @@ export async function computeWeeklyPayoff(
   ]);
   const categoriesById = new Map<
     string,
-    { name: string; debtId: string | null; kind: string }
+    { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }
   >();
   const debtCategoryIds = new Set<string>();
   for (const c of cats) {
-    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind });
+    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget });
     if (c.debtId) debtCategoryIds.add(c.id);
   }
   const ctx: SpendContext = { categoriesById, debtCategoryIds };
@@ -695,7 +697,7 @@ export async function readCardPeriods(
   const to = bounds[bounds.length - 1]!;
   const [cats, txnsAsStored, replacedPendingIds] = await Promise.all([
     db
-      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget })
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId)),
     db
@@ -711,6 +713,7 @@ export async function readCardPeriods(
         debtId: transactionsTable.debtId,
         isExternalCardPayment: transactionsTable.isExternalCardPayment,
         pfcDetailed: transactionsTable.pfcDetailed,
+        pfcPrimary: transactionsTable.pfcPrimary,
         pending: transactionsTable.pending,
         createdAt: transactionsTable.createdAt,
       })
@@ -729,10 +732,10 @@ export async function readCardPeriods(
     findSupersededPendingForRange(householdId, from, to).then(notCountedIdsOf),
   ]);
   const txns = patchRows(txnsAsStored, opts.overlay);
-  const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string }>();
+  const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }>();
   const debtCategoryIds = new Set<string>();
   for (const c of cats) {
-    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind });
+    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget });
     if (c.debtId) debtCategoryIds.add(c.id);
   }
   const rule = { ctx: { categoriesById, debtCategoryIds } as SpendContext, excludedTxnIds: roster.excludedTxnIds, replacedPendingIds, allCoverages: true };

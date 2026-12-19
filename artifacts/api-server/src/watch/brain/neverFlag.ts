@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, householdFactsTable, transactionsTable } from "@workspace/db";
-import { merchantSignature } from "../../lib/merchantNameExtract";
+import { storeSignature } from "../../lib/merchantNameExtract";
 import { shortHash } from "../../monitor/hash";
 import type { Finding, FindingKind } from "../../monitor/types";
 
@@ -68,7 +68,7 @@ export async function withoutNeverFlagged(tx: Tx, householdId: string, findings:
       .select({ id: transactionsTable.id, description: transactionsTable.description })
       .from(transactionsTable)
       .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, ids)));
-    for (const r of rows) sigByTxn.set(r.id, merchantSignature(r.description));
+    for (const r of rows) sigByTxn.set(r.id, storeSignature(r.description));
   }
 
   const kept: Finding[] = [];

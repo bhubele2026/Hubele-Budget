@@ -58,8 +58,9 @@ const excludedName = row({ description: "CASH TO SELF", amount: "-30.00", catego
 const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00" });
 // ⭐ (2026-12-19) A noise-pattern row FILED on an expense line is now spend, so the
 // bankNoise term is reached only by a row not filed on a spending line whose split
-// still lands $500 in an expense line (its own category: the system Uncategorized).
-const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.uncategorized });
+// still lands $500 in an expense line (its own category: the system Uncategorized, Plaid says
+// transfer). A split purchase with the same wording and a purchase PFC is spend (below).
+const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.uncategorized, pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" });
 const splitPurchase = row({ description: "BIG BOX STORE", amount: "-80.00" });
 const uncategorized = row({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null });
 const parked = row({ description: "STREET VENDOR", amount: "-15.00", categoryId: CAT.uncategorized });
@@ -125,6 +126,29 @@ describe("reconcileMonthSpend — Budget actual vs household spending to date", 
     expect(r.difference).toBe(196500);
     expect(explainedByTerms(r.terms)).toBe(r.difference);
     expect(r.unexplained).toBe(0);
+  });
+
+  it("⭐ (2026-12-19) a noise-wording split purchase (purchase PFC, not a payment) is spend by its parts; a transfer-PFC split stays bank noise", () => {
+    const wallet = row({
+      description: "WALLET PURCHASE BIGSTORE WEB ID: X1",
+      amount: "-90.00",
+      categoryId: CAT.uncategorized,
+      pfcPrimary: "GENERAL_MERCHANDISE",
+      pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES",
+    });
+    const sav = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-40.00", categoryId: CAT.uncategorized, pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" });
+    const parts = new Map([
+      [wallet.id, [{ categoryId: CAT.groceries, amount: "-60.00" }, { categoryId: CAT.misc, amount: "-30.00" }]],
+      [sav.id, [{ categoryId: CAT.misc, amount: "-40.00" }]],
+    ]);
+    const none = { replacedIds: new Set<string>(), replacedBy: new Map<string, ReplacedPending>(), expiredIds: new Set<string>() };
+    const x = reconcileMonthSpend([wallet, sav], none, filingCtx, spendCtx, parts, { today: TODAY, expenseLineIds, cardAccountIds: NO_CARDS });
+    expect(x.budgetActual).toBe(13000);
+    expect(x.householdSpendToDate).toBe(9000); // the wallet purchase, whole
+    expect(x.terms.bankNoise).toBe(4000); // only the transfer-PFC split
+    expect(x.terms.splitsOutsideLines).toBe(0);
+    expect(x.unexplained).toBe(0);
+    expect(explainedByTerms(x.terms)).toBe(x.difference);
   });
 
   it("a refund never takes an account below zero: only what was spent there is netted", () => {

@@ -36,12 +36,26 @@ export interface SpendTxn {
   isExternalCardPayment: boolean;
   /** Plaid `personal_finance_category.detailed` (rule 8). */
   pfcDetailed: string | null;
+  /** Plaid `personal_finance_category.primary`; read only by the bank-noise exception (rule 9b). */
+  pfcPrimary?: string | null;
+  /**
+   * The category ids of the row's splits, when the splits add up to the row
+   * (`expandSplits`). Read only by the bank-noise exception: a row whose own
+   * category is not a spending line still counts when a part is on one.
+   */
+  splitCategoryIds?: readonly string[] | null;
 }
 
 export interface SpendContext {
   categoriesById: Map<
     string,
-    { name: string; debtId: string | null; kind: string }
+    {
+      name: string;
+      debtId: string | null;
+      kind: string;
+      /** The category has no Budget line (the system Uncategorized, Transfer, Ignore). Optional: see `hasSpendingLine`. */
+      excludeFromBudget?: boolean;
+    }
   >;
   debtCategoryIds: Set<string>;
 }
@@ -488,16 +502,55 @@ export function isDebtCategory(
 const SYSTEM_UNCATEGORIZED_NAME = "Uncategorized";
 
 /**
- * Is the row filed on a spending line: its category resolves to an existing
- * expense category that is not the system Uncategorized one? Only read after
- * rules 1-9 have run, so a debt, excluded or income category never gets here.
- * `categoryProvisional` is deliberately not read: the Budget month counts a
- * provisional filing on its line, so this does too.
+ * Does this category have a spending line on the Budget? The Budget's own test:
+ * not an income category and not excluded from the Budget. Where a builder does
+ * not carry `excludeFromBudget`, the system Uncategorized category is known by
+ * its name.
  */
-function isFiledOnSpendingLine(
-  cat: { name: string; kind: string } | undefined,
+function hasSpendingLine(
+  cat: { name: string; kind: string; excludeFromBudget?: boolean } | undefined,
 ): boolean {
-  return !!cat && cat.kind === "expense" && cat.name !== SYSTEM_UNCATEGORIZED_NAME;
+  if (!cat) return false;
+  if (cat.kind === "income") return false;
+  if (cat.excludeFromBudget === true) return false;
+  return cat.name !== SYSTEM_UNCATEGORIZED_NAME;
+}
+
+/** Plaid categories that say the money moved without buying anything. */
+const NOT_A_PURCHASE_PFC = /^(LOAN_PAYMENTS|TRANSFER_OUT|TRANSFER_IN|BANK_FEES|INCOME)/;
+
+/**
+ * Does the bank's own category say purchase? A Plaid category must be present
+ * (primary or detailed) and neither may be a loan payment, a transfer, a bank
+ * fee or income. No Plaid category: no.
+ */
+function bankSaysPurchase(tx: Pick<SpendTxn, "pfcPrimary" | "pfcDetailed">): boolean {
+  const p = (tx.pfcPrimary ?? "").trim().toUpperCase();
+  const d = (tx.pfcDetailed ?? "").trim().toUpperCase();
+  if (!p && !d) return false;
+  return !NOT_A_PURCHASE_PFC.test(p) && !NOT_A_PURCHASE_PFC.test(d);
+}
+
+/** Is the row, or one of its splits, filed on a spending line? */
+function filedOnSpendingLine(
+  tx: Pick<SpendTxn, "splitCategoryIds">,
+  cat: Parameters<typeof hasSpendingLine>[0],
+  ctx: SpendContext,
+): boolean {
+  if (hasSpendingLine(cat)) return true;
+  return (tx.splitCategoryIds ?? []).some((id) => hasSpendingLine(ctx.categoriesById.get(id)));
+}
+
+/**
+ * ⭐ A row that matches a bank-noise pattern (rule 9b) is a purchase only when
+ * ALL hold: (a) it is filed on a spending line (itself or a split part), (b)
+ * the bank's own category says purchase, (c) the description does not read as a
+ * payment. Otherwise it is bank noise, as it always was. Only read after rules
+ * 1-9 have run. `categoryProvisional` is deliberately not read: the Budget
+ * counts a provisional filing on its line.
+ */
+function noisePatternRowIsPurchase(tx: SpendTxn, cat: Parameters<typeof hasSpendingLine>[0], ctx: SpendContext): boolean {
+  return filedOnSpendingLine(tx, cat, ctx) && bankSaysPurchase(tx) && !readsAsPayment(tx.description);
 }
 
 export type OutflowKind =
@@ -553,8 +606,9 @@ const out = (
  *   6. income category                                 → income
  *   8. Plaid PFC LOAN_PAYMENTS_CREDIT_CARD_PAYMENT     → card payment
  *   9. `CARD_PAYMENT_PATTERNS`                         → card payment
- *   9b. bank-noise patterns (ACH PMT, WEB ID:, …), only
- *       for a row NOT filed on a spending line             → bank noise
+ *   9b. bank-noise patterns (ACH PMT, WEB ID:, …), unless the
+ *       row is filed on a spending line AND Plaid says
+ *       purchase AND it does not read as a payment         → bank noise
  *   10. otherwise                                      → spend
  *
  * A category id that no longer resolves (the category was deleted) is treated
@@ -593,11 +647,10 @@ export function classifyOutflow(
     return out("card_payment", "9-card-payment-pattern");
   }
 
-  // 9b only judges a row that is NOT filed on a spending line. A row on an
-  // existing expense category (not the system Uncategorized one) that got this
-  // far is spend whatever its raw bank string says: the Budget page counts it
-  // on its line, so the spending figures must too (`isFiledOnSpendingLine`).
-  if (!isFiledOnSpendingLine(cat) && matchesTransferPattern(tx.description)) {
+  // 9b: a noise-pattern row is spend only when it is filed on a spending line,
+  // the bank's own category says purchase and it does not read as a payment
+  // (`noisePatternRowIsPurchase`); the Budget page counts such a row on its line.
+  if (matchesTransferPattern(tx.description) && !noisePatternRowIsPurchase(tx, cat, ctx)) {
     return out("bank_noise", "9b-bank-noise");
   }
 
@@ -760,7 +813,10 @@ export function isRefundCandidate(
   }
   if (NOT_A_REFUND_PFC.test((tx.pfcDetailed ?? "").toUpperCase())) return false;
   if (matchesCardPaymentPattern(tx.description)) return false;
-  if (matchesTransferPattern(tx.description)) return false;
+  // The mirror of rule 9b's exception: a noise-pattern credit filed on a
+  // spending line whose Plaid category says purchase (and that does not read as
+  // a payment, checked below) is money back from one, not bank noise.
+  if (matchesTransferPattern(tx.description) && !(filedOnSpendingLine(tx, cat, ctx) && bankSaysPurchase(tx))) return false;
   if (readsAsPayment(tx.description)) return false;
   return true;
 }

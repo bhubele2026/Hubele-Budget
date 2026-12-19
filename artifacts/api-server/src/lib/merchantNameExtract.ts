@@ -32,9 +32,31 @@ function stripNoise(s: string): string {
     .trim();
 }
 
+/**
+ * (2026-12-19) A purchase paid THROUGH a wallet or a payment network reads
+ * "WALLET PURCHASE <MERCHANT> WEB ID: X" (or "PAYPAL INST XFER <MERCHANT> ...").
+ * The store is the merchant after that prefix, never the wallet: two different
+ * merchants must not be judged as one store, and the same merchant reached
+ * through the wallet and directly is one store. Generic prefixes only.
+ */
+const WALLET_PREFIX_RE = /^\s*(?:(?:wallet|mobile) purchase|paypal inst xfer)\s+(?=\S)/i;
+export function stripWalletPrefix(rawDescription: string): string {
+  return (rawDescription ?? "").replace(WALLET_PREFIX_RE, "");
+}
+
+/**
+ * ⭐ The store a row belongs to, for Watch: `merchantSignature` of the merchant
+ * AFTER a wallet prefix (`stripWalletPrefix`). Identical to `merchantSignature`
+ * for every description without such a prefix. Merchant memory keeps using
+ * `merchantSignature`: its keys do not change.
+ */
+export function storeSignature(rawDescription: string): string {
+  return merchantSignature(stripWalletPrefix(rawDescription));
+}
+
 export function cleanMerchant(rawDescription: string): string {
   if (!rawDescription) return "";
-  const s = rawDescription.trim();
+  const s = stripWalletPrefix(rawDescription.trim()).trim();
 
   // Internal account transfers (to/from your own accounts).
   if (/online\s+transfer/i.test(s)) return "Internal transfer";

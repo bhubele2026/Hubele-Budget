@@ -2151,6 +2151,7 @@ export async function buildBudgetMonthView(
             occurredOn: transactionsTable.occurredOn,
             plaidAccountId: transactionsTable.plaidAccountId,
             pfcDetailed: transactionsTable.pfcDetailed,
+            pfcPrimary: transactionsTable.pfcPrimary,
           })
           .from(transactionsTable)
           .where(
@@ -2409,7 +2410,7 @@ export async function buildBudgetMonthView(
         snapshot.supersede,
         { uncategorizedIds },
         {
-          categoriesById: new Map(allCats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }])),
+          categoriesById: new Map(allCats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget }])),
           debtCategoryIds: new Set(allCats.filter((c) => c.debtId).map((c) => c.id)),
         },
         splitParts,

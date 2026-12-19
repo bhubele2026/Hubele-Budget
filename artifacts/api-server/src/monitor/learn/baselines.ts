@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { expandSplits, loadSplitsByTxn } from "../../lib/categorizer/splits";
 import { budgetCategoriesTable, db, transactionsTable, watchBaselinesTable } from "@workspace/db";
 import { addDaysISO, addMonthsISO, median, monthBounds, percentile, usualGapDays, usualShares, weekBounds } from "@workspace/avalanche-core";
 import { buildSpendingFacts, TRACKING_START, type SpendingFacts } from "../../lib/spendingFacts";
@@ -6,7 +7,7 @@ import { findSupersededPendingForRange } from "../../lib/supersededPending";
 import { loadPaymentTwins } from "../../lib/paymentTwins";
 import { effectiveFiling, uncategorizedCategoryIds, type FilingContext } from "../../lib/pendingFiling";
 import { classifyOutflow, spendAmount, type SpendContext, type SpendTxn } from "../../lib/spendingFilter";
-import { merchantSignature } from "../../lib/merchantNameExtract";
+import { storeSignature } from "../../lib/merchantNameExtract";
 import { loadWeeklySplit } from "../../lib/weeklySplitStore";
 import { shortHash } from "../hash";
 import type { CategoryBaseline, LineBaseline, MerchantBaseline, YearlyBaseline } from "../types";
@@ -94,11 +95,11 @@ export async function readStoredSpend(
   supersede: Awaited<ReturnType<typeof findSupersededPendingForRange>>,
 ): Promise<{ rows: Array<{ id: string; date: string; amount: number; description: string; categoryId: string | null }>; truncated: boolean }> {
   const cats = await db
-    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget })
     .from(budgetCategoriesTable)
     .where(eq(budgetCategoriesTable.householdId, householdId));
   const ctx: SpendContext = {
-    categoriesById: new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }])),
+    categoriesById: new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget }])),
     debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)),
   };
   const raw = await db
@@ -113,6 +114,7 @@ export async function readStoredSpend(
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
+      pfcPrimary: transactionsTable.pfcPrimary,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
     })
     .from(transactionsTable)
@@ -121,11 +123,12 @@ export async function readStoredSpend(
     .limit(ROW_CAP + 1);
   const filingCtx: FilingContext = { uncategorizedIds: uncategorizedCategoryIds(cats) };
   const twins = (await loadPaymentTwins(householdId, from, to)).skipIds;
+  const splitParts = expandSplits(raw, await loadSplitsByTxn(householdId, { from, to }));
   const rows: Array<{ id: string; date: string; amount: number; description: string; categoryId: string | null }> = [];
   for (const row of raw.slice(0, ROW_CAP)) {
     if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
     const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-    const tx: SpendTxn = t;
+    const tx: SpendTxn = { ...t, splitCategoryIds: splitParts.get(row.id)?.map((p) => p.categoryId) ?? null };
     if (classifyOutflow(tx, ctx).kind !== "spend") continue;
     const spend = spendAmount(tx);
     if (spend > 0) rows.push({ id: row.id, date: t.occurredOn, amount: r2(spend), description: row.description ?? "", categoryId: t.categoryId });
@@ -225,7 +228,7 @@ export async function computeBaselineRows(
   const rawFrom = addMonthsISO(todayISO, -13);
   const bySig = new Map<string, Charge[]>();
   const add = (desc: string, c: Charge): void => {
-    const sig = merchantSignature(desc);
+    const sig = storeSignature(desc);
     if (sig === "") return;
     const list = bySig.get(sig) ?? [];
     list.push(c);

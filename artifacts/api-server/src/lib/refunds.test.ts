@@ -313,3 +313,34 @@ describe("refund-link signature — markers dropped as whole words", () => {
     expect(REFUND_SIGNATURE_MARKERS).toEqual(expect.arrayContaining(["refund", "credit", "return", "rfnd"]));
   });
 });
+
+// ⭐ (2026-12-19) Rule 9b's purchase exception has an inflow mirror: a refund of a wallet purchase nets it.
+describe("a refund of a noise-pattern purchase filed on a spending line nets it", () => {
+  const PURCHASE = { pfcPrimary: "GENERAL_MERCHANDISE", pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" };
+  const buy = (over: Partial<MovementRow> = {}): MovementRow =>
+    row({ source: "plaid:chase", plaidAccountId: CHECKING, categoryId: "groceries", amount: "-75.00", description: "WALLET PURCHASE BIGSTORE WEB ID: X1", ...PURCHASE, ...over });
+  const back = (over: Partial<MovementRow> = {}): MovementRow =>
+    buy({ id: "r2", amount: "30.00", description: "WALLET PURCHASE BIGSTORE REFUND WEB ID: X1", ...over });
+  const net = (rows: MovementRow[]) =>
+    spendNetCents(rows.map((r0) => spendRowOf(r0, classifyMovement(r0, ctx()))));
+
+  it("purchase 75 counts, 30 back nets it to 45", () => {
+    expect(classifyMovement(buy(), ctx()).coverage).toBe("spending");
+    expect(classifyMovement(back(), ctx()).coverage).toBe("refund");
+    expect(classifyRefund(tx(back()), spendCtx)?.rule).toBe("refund-marker");
+    expect(net([buy(), back()])).toBe(4500);
+  });
+  it("on a card the same wording nets the card's own figure", () => {
+    // (Plaid signs: a charge is negative, money back positive, on the card as on checking.)
+    const cardBuy = buy({ source: "plaid:amex", plaidAccountId: AMEX });
+    const cardBack = back({ source: "plaid:amex", plaidAccountId: AMEX });
+    expect(classifyMovement(cardBuy, ctx()).coverage).toBe("spending");
+    expect(net([cardBuy, cardBack])).toBe(4500);
+  });
+  it("each of (a), (b), (c) failing on its own keeps the credit out", () => {
+    expect(classifyRefund(tx(back({ categoryId: null })), spendCtx)).toBeNull(); // (a) not filed on a line
+    expect(classifyRefund(tx(back({ pfcPrimary: null, pfcDetailed: null })), spendCtx)).toBeNull(); // (b) no Plaid category
+    expect(classifyRefund(tx(back({ pfcPrimary: "BANK_FEES", pfcDetailed: "BANK_FEES_ATM_FEES" })), spendCtx)).toBeNull(); // (b)
+    expect(classifyRefund(tx(back({ description: "WALLET PURCHASE BIGSTORE REFUND AUTOPAY WEB ID: X1" })), spendCtx)).toBeNull(); // (c)
+  });
+});

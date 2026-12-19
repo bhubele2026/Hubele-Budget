@@ -50,6 +50,7 @@ import { carriedPfcEvidence, effectiveFiling, uncategorizedCategoryIds, type Fil
 import { discoverAmexCards, type AmexCardCadence } from "./amexCardCadence";
 import { loadCardAccountIds } from "./cardAccounts";
 import { addDaysISO } from "./householdClock";
+import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
 import { patchRows, patchSupersede, type CorrectionOverlay } from "./correctionOverlay";
 
 export interface MoneyContextRange {
@@ -263,6 +264,7 @@ export async function loadMoneyContext(
           name: budgetCategoriesTable.name,
           debtId: budgetCategoriesTable.debtId,
           kind: budgetCategoriesTable.kind,
+          excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
         })
         .from(budgetCategoriesTable)
         .where(eq(budgetCategoriesTable.householdId, householdId)),
@@ -273,10 +275,10 @@ export async function loadMoneyContext(
   const supersede = patchSupersede(supersedeRead, opts.overlay);
 
   // The same shape `buildSpendingFacts` builds for `classifyOutflow`.
-  const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string }>();
+  const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }>();
   const debtCategoryIds = new Set<string>();
   for (const c of cats) {
-    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind });
+    categoriesById.set(c.id, { name: c.name, debtId: c.debtId, kind: c.kind, excludeFromBudget: c.excludeFromBudget });
     if (c.debtId) debtCategoryIds.add(c.id);
   }
 
@@ -356,13 +358,16 @@ export async function loadMovementRows(
         opts.where,
       ),
     );
+  // (2026-12-19) The split parts' categories, for rule 9b's "filed on a spending line" exception
+  // (the same parts `buildSpendingFacts` hands the rule).
+  const splitParts = expandSplits(txns, await loadSplitsByTxn(householdId, { from: start, to: end }));
   const rows: MovementRowRead[] = [];
   for (const row of patchRows(txns, opts.overlay)) {
     // A replaced pending row, and (F6 round 3) an expired hold or its reversal, count nowhere.
     if (countsNowhere(money.supersede, row.id)) continue;
     const replaced = money.supersede.replacedBy.get(row.id);
     const filed = effectiveFiling(row, replaced, money.filingCtx);
-    rows.push({ ...filed, carriedPfc: carriedPfcEvidence(row, replaced) });
+    rows.push({ ...filed, splitCategoryIds: splitParts.get(row.id)?.map((p) => p.categoryId) ?? null, carriedPfc: carriedPfcEvidence(row, replaced) });
   }
   return rows;
 }

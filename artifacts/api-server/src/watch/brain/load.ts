@@ -20,7 +20,7 @@ import { withPendingPayments } from "../../lib/debtPending";
 import { resolveAvalancheTargetDebt } from "../../lib/avalancheSim";
 import { loadWeeklySplit } from "../../lib/weeklySplitStore";
 import { spineSavingsOf } from "../../lib/savingsLedger";
-import { merchantSignature } from "../../lib/merchantNameExtract";
+import { merchantSignature, storeSignature } from "../../lib/merchantNameExtract";
 import { AVALANCHE_PAYMENT_NAME } from "../../lib/avalanchePaymentCategory";
 import { POSITION_HORIZON_DAYS } from "../../lib/moneyPosition";
 import { buildBudgetMonthView } from "../../routes/budget";
@@ -150,10 +150,10 @@ export function coveredBy(
  */
 export function storeRows(facts: Awaited<ReturnType<typeof buildSpendingFacts>>, covered: ReturnType<typeof coveredBy>): NonNullable<BrainData["stores"]>["rows"] {
   const by = new Map<string, { name: string; cents: number; visits: number }>();
-  for (const m of facts.byMerchant) by.set(merchantSignature(m.name), { name: m.name, cents: toCents(m.total), visits: m.count });
+  for (const m of facts.byMerchant) by.set(storeSignature(m.name), { name: m.name, cents: toCents(m.total), visits: m.count });
   for (const r of facts.spendRows) {
     if (!(r.spend > 0) || !r.categoryId) continue; // the pages' merchant totals count categorized rows only
-    const sig = merchantSignature(r.description);
+    const sig = storeSignature(r.description);
     const cur = by.get(sig);
     if (!cur) continue;
     const c = toCents(r.spend);

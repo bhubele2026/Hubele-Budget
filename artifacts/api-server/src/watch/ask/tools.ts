@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { expandSplits, loadSplitsByTxn } from "../../lib/categorizer/splits";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -277,7 +278,7 @@ export interface StoreSpend {
 /** Rows that the one spending rule calls household spending, in a range (optionally those whose text holds every word). */
 async function spendRows(householdId: string, from: string, to: string, words: string[], limit: number): Promise<{ spend: Array<{ id: string; date: string; merchant: string; cents: number }>; hitCap: boolean }> {
   const cats = await db
-    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget })
     .from(budgetCategoriesTable)
     .where(eq(budgetCategoriesTable.householdId, householdId));
   const sctx = spendContextOf(cats);
@@ -300,6 +301,7 @@ async function spendRows(householdId: string, from: string, to: string, words: s
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
+      pfcPrimary: transactionsTable.pfcPrimary,
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
       plaidAccountId: transactionsTable.plaidAccountId,
     })
@@ -309,11 +311,12 @@ async function spendRows(householdId: string, from: string, to: string, words: s
     .limit(limit);
   const supersede = await findSupersededPendingForRange(householdId, from, to);
   const twins = (await loadPaymentTwins(householdId, from, to)).skipIds;
+  const splitParts = expandSplits(rows, await loadSplitsByTxn(householdId, { from, to }));
   const spend: Array<{ id: string; date: string; merchant: string; cents: number }> = [];
   for (const row of rows) {
     if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
     const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-    if (classifyOutflow(t, sctx).kind !== "spend") continue;
+    if (classifyOutflow({ ...t, splitCategoryIds: splitParts.get(row.id)?.map((p) => p.categoryId) ?? null }, sctx).kind !== "spend") continue;
     spend.push({
       id: row.id,
       date: row.occurredOn,

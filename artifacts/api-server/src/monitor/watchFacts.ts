@@ -17,7 +17,7 @@ import { computePlannedMonth } from "../lib/plannedMonth";
 import { buildBudgetMonthView } from "../routes/budget";
 import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
-import { merchantSignature } from "../lib/merchantNameExtract";
+import { merchantSignature, storeSignature } from "../lib/merchantNameExtract";
 import { cadenceOf, loadWeeklyAvalanchePlan, SETTLING_ANSWERS } from "../lib/avalancheWeeklyPlan";
 import { withPendingPayments } from "../lib/debtPending";
 import { AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
@@ -156,7 +156,7 @@ export async function loadWatchFacts(args: {
     id: r.id,
     date: r.date,
     spend: r2(r.spend),
-    signature: merchantSignature(r.description),
+    signature: storeSignature(r.description),
     categoryId: r.categoryId,
   });
   const charges: WatchCharge[] = posted.filter((r) => r.date >= chargesFrom).map(toCharge);
@@ -183,7 +183,7 @@ export async function loadWatchFacts(args: {
   if (subSet.size > 0) {
     for (const r of posted) {
       if (!r.categoryId || !subSet.has(r.categoryId)) continue;
-      const signature = merchantSignature(r.description);
+      const signature = storeSignature(r.description);
       if (signature === "") continue;
       // `posted` is oldest first, so the first row seen for a merchant is its first charge.
       if (!first.has(signature)) first.set(signature, { signature, firstDate: r.date, txnId: r.id, spend: r2(r.spend), categoryId: r.categoryId });
