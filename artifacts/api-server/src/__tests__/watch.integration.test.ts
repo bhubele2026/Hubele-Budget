@@ -283,7 +283,8 @@ describe("one look, on invented data", () => {
     // The Watch never touches the monitor's kinds.
     expect(rows.filter((f) => ["bank_stale", "bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind"].includes(f.kind))).toEqual([]);
 
-    const [run] = await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH));
+    // The household also holds the seeded week-ago look (an `hourly` run with no checks, carrying the card readings): pick this look by its trigger, never by whatever row the table returns first.
+    const [run] = await db.select().from(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), eq(watchRunsTable.trigger, "manual")));
     expect(run).toMatchObject({ trigger: "manual", checksRun: r.checksRun, findingsNew: 8 });
     const detail = run!.detail as Record<string, any>;
     expect(detail.weekly_line).toMatchObject({ status: "ran" });
