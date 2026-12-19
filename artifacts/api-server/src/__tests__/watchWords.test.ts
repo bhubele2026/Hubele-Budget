@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FALLBACK_LINE, MAX_TEXT_LENGTH, SERIOUS_KINDS, TONES, alertLine, alertLines, bySeverity, composeText, dollars, shortDay, signOff, toTone, type Tone } from "../lib/watch/words";
+import { FALLBACK_LINE, MAX_TEXT_LENGTH, SERIOUS_KINDS, TONES, alertLine, alertLines, bySeverity, composeText, dollars, findingStep, overDollars, todoLine, shortDay, signOff, toTone, type Tone } from "../lib/watch/words";
 
 // (Watch W2) Every template pinned. All figures and names here are made up.
 
@@ -79,6 +79,18 @@ describe("the Watch's kinds ({ summary, facts } payloads)", () => {
     expect(alertLine(withFacts("monthly_line", { kind: "over_lines", count: 9, total: 3410 }))).toBe("9 lines over, $3,410.");
     expect(alertLine(withFacts("monthly_line", { kind: "over_lines", count: 1, total: 40 }))).toBe("1 line over, $40.");
   });
+  it("⭐ the one over-lines finding: its to-do opens Budget (no single line to hold), and its dollars rank it", () => {
+    const f = withFacts("monthly_line", { kind: "over_lines", count: 9, total: 3410, step: 9 });
+    for (const tone of ["blunt", "snarky", "plain"] as const) {
+      const t = todoLine([f], tone)!;
+      expect(t).toMatch(/open Budget/i);
+      expect(t).not.toMatch(/hold that line/i);
+    }
+    expect(overDollars(f)).toBe(3410);
+    expect(findingStep(f.payload)).toBe(9);
+    // a per-line monthly finding keeps its own words
+    expect(todoLine([withFacts("monthly_line", { line: "Gifts", over: 80 })], "blunt")).toMatch(/Hold that line/);
+  });
   it("repeat_unplanned", () => {
     expect(alertLine(withFacts("repeat_unplanned", { amounts: [12, 12] }))).toBe("New repeat charge: about $12 a month. Not in the plan.");
     expect(alertLine(withFacts("repeat_unplanned", { amounts: [12, 12], merchant: "Lantern Storage" }))).toBe(
@@ -111,7 +123,7 @@ describe("the Watch's kinds ({ summary, facts } payloads)", () => {
   });
   it("card_creep", () => {
     expect(alertLine(withFacts("card_creep", { debtId: "d1", today: 2400, weekAgo: 2315, rose: 85 }), { names: NAMES })).toBe(
-      "Harbor Card balance rose $85 in 7 days, to $2,400.",
+      "Harbor Card balance rose $85 in 7 days.",
     );
   });
 });

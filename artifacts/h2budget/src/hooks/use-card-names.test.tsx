@@ -45,20 +45,15 @@ describe("useCardNames", () => {
     expect(result.current.savedName("Car loan")).toBe("Car loan");
   });
 
-  it("a Forecast or planned-item label that contains a linked card's saved name reads the card title; other labels are untouched", () => {
+  it("a label that IS a linked card's saved name, or whose parts are, reads the card title; a name merely sitting inside another is untouched", () => {
     const { result } = renderHook(() => useCardNames());
-    expect(result.current.inLabel("American Express Platinum Card® ••4410 minimum")).toBe("Platinum ••4410 minimum");
+    expect(result.current.inLabel("American Express Platinum Card® ••4410")).toBe("Platinum ••4410");
     expect(result.current.inLabel("Avalanche payment → American Express Platinum Card® ••4410")).toBe("Avalanche payment → Platinum ••4410");
+    expect(result.current.inLabel("Avalanche payment → American Express Platinum Card® ••4410 + Car loan + Maple Rewards Card")).toBe("Avalanche payment → Platinum ••4410 + Car loan + Rewards Card ••5526");
     expect(result.current.inLabel("Car loan minimum")).toBe("Car loan minimum");
     expect(result.current.inLabel("Rent")).toBe("Rent");
-  });
-
-  it("⭐ EVERY linked card in a label reads its card title, not only the first (the avalanche payment to several debts)", () => {
-    const { result } = renderHook(() => useCardNames());
-    const label = "Avalanche payment → American Express Platinum Card® ••4410 + Car loan + Maple Rewards Card";
-    expect(result.current.inLabel(label)).toBe("Avalanche payment → Platinum ••4410 + Car loan + Rewards Card ••5526");
-    // a name that sits twice is replaced twice
-    expect(result.current.inLabel("Maple Rewards Card + Maple Rewards Card")).toBe("Rewards Card ••5526 + Rewards Card ••5526");
+    // the server names every label it builds; a card's saved name inside ANOTHER debt's name is never rewritten
+    expect(result.current.inLabel("Maple Rewards Card Visa Upgrade")).toBe("Maple Rewards Card Visa Upgrade");
   });
 
   it("the household's name from Settings wins on every page", () => {

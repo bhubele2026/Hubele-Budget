@@ -1,4 +1,5 @@
 import { and, eq, inArray, gte, lte } from "drizzle-orm";
+import { withDebtNames } from "./debtNames";
 import { markPairedClaims } from "./pairedClaimCash";
 import { buildLedgerSavings, type LedgerSavings } from "./savingsLedger";
 import {
@@ -571,7 +572,7 @@ async function buildForecastLedgerUntimed(
   ] = await Promise.all([
     db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId)),
     db.select().from(recurringItemsTable).where(eq(recurringItemsTable.householdId, householdId)),
-    db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+    db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)).then((rows) => withDebtNames(householdId, ownerUserId, rows)),
     readHookSettings(ownerUserId),
     db.select().from(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, ownerUserId)),
     db.select().from(forecastResolutionsTable).where(eq(forecastResolutionsTable.householdId, householdId)),

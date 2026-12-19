@@ -231,15 +231,17 @@ describe("repeat_unplanned", () => {
     expect(similarAmount(100, 110)).toBe(false);
   });
 
-  it("pins the spacing rule: the same day of the month, give or take 3 days", () => {
+  it("pins the spacing rule: the gap is the earlier month's length, give or take 3 days", () => {
     expect(steadySpacing("2026-10-09", "2026-11-09")).toBe(true);
     expect(steadySpacing("2026-10-09", "2026-11-12")).toBe(true);
     expect(steadySpacing("2026-10-09", "2026-11-13")).toBe(false);
     expect(steadySpacing("2026-10-09", "2026-11-06")).toBe(true);
     expect(steadySpacing("2026-10-09", "2026-11-05")).toBe(false);
-    // across a month end the 31st and the 1st are a day apart
-    expect(steadySpacing("2026-10-31", "2026-11-01")).toBe(true);
-    expect(steadySpacing("2026-10-30", "2026-11-02")).toBe(true);
+    // gap in days against the earlier month's length: neighbours across a month end are not a month apart
+    expect(steadySpacing("2026-10-31", "2026-11-01")).toBe(false); // one day apart: neighbours, not a month
+    expect(steadySpacing("2026-10-30", "2026-11-02")).toBe(false);
+    expect(steadySpacing("2026-10-15", "2026-11-14")).toBe(true);
+    expect(steadySpacing("2027-01-31", "2027-02-28")).toBe(true);
     expect(steadySpacing("2026-10-04", "2026-11-20")).toBe(false);
   });
 
@@ -447,7 +449,7 @@ describe("card_creep", () => {
   });
 
   it("skips under 7 days of snapshots", () => {
-    expect(detectCardCreep(facts({}))).toEqual({ skipped: "no card has two bank readings a week apart yet" });
+    expect(detectCardCreep(facts({}))).toEqual({ skipped: "no card is fed by the bank" });
   });
 });
 

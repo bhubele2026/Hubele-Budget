@@ -465,6 +465,8 @@ function Row({
   const planEvent = { label: inLabel(r.label), itemId: p?.itemId };
   const planShort = shortEventLabel(planEvent);
   const planFull = fullEventLabel(planEvent);
+  // The menu is not modal: a modal menu locks the page's pointer events and, when a dialog opens from one of its items at
+  // once, leaves them locked after the dialog closes.
   const undoId = r.undoId;
   const undoTestId = r.state === "missed" || r.state === "carried" || r.state === "still_owed" ? `missed-undo-${r.key}` : r.state === "moved" ? `rescheduled-undo-${r.key}` : r.state === "skipped" ? `skipped-undo-${r.key}` : `undo-resolution-${r.key}`;
   return (
@@ -538,7 +540,7 @@ function Row({
             </>
           ) : null}
           {p && (canMove || canMatch || canMissed || canSkip) ? (
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`More actions for ${inLabel(r.label)}`} title="More" data-testid={`plan-menu-${testKey}`}>
                   <MoreHorizontal className="h-4 w-4 text-muted-foreground" />

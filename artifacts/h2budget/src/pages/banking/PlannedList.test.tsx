@@ -387,6 +387,24 @@ describe("Planned items: what a person can do to a row", () => {
     await waitFor(() => expect(screen.queryByTestId("input-move-date")).toBeNull());
   });
 
+  it("⭐ after Move or Match is chosen from the menu and its dialog closed, the page is clickable again (no locked pointer events)", async () => {
+    renderList();
+    const locked = () => document.body.style.pointerEvents === "none";
+    fireEvent.click(row("move-plan-netflix-2026-05-15"));
+    await screen.findByTestId("input-move-date");
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    await waitFor(() => expect(screen.queryByTestId("input-move-date")).toBeNull());
+    await waitFor(() => expect(locked()).toBe(false));
+    fireEvent.click(row("match-plan-netflix-2026-05-15"));
+    await screen.findByTestId("planned-match-picker");
+    fireEvent.keyDown(screen.getByTestId("planned-match-picker"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("planned-match-picker")).toBeNull());
+    await waitFor(() => expect(locked()).toBe(false));
+    // and a row button outside any menu still takes a click
+    fireEvent.click(row("mark-missed-netflix-2026-05-15"));
+    await waitFor(() => expect(upsertMutate).toHaveBeenCalledTimes(1));
+  });
+
   it("Set new date on a Missed row opens the same dialog empty, and moves that occurrence", async () => {
     renderList();
     fireEvent.click(row("missed-set-new-date-r-miss"));

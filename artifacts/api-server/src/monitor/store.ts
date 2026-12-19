@@ -107,7 +107,15 @@ export async function upsertFindings(
   const decided = findings.map((f) => {
     const row = existing.get(f.dedupeKey);
     const autoClosed = (row?.payload as { autoClosed?: unknown } | null | undefined)?.autoClosed === true;
-    return { f, row, decision: decideFinding(row && { ...row, autoClosed }, f, now.getTime(), { reopenSelfClosed: opts.watch }) };
+    let decision = decideFinding(row && { ...row, autoClosed }, f, now.getTime(), { reopenSelfClosed: opts.watch });
+    // (Fix pass 3, S9) The one over-lines finding speaks for N lines, and its step is N. A person's answer holds for the
+    // finding as it was: when N GROWS the finding is a new one and shows again (the other kinds keep "an answer is for life").
+    if (decision === "skip" && row?.answer && f.kind === "monthly_line") {
+      const before = stepOf(row.payload);
+      const after = stepOf(f.payload);
+      if (before !== null && after !== null && after > before) decision = "refire";
+    }
+    return { f, row, decision };
   });
   // The cap on NEW findings: the highest severity first, the rest wait for the next run.
   if (opts.maxNew !== undefined) {

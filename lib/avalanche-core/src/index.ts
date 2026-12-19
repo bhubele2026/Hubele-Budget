@@ -1005,6 +1005,7 @@ export {
 
 // (Watch W1) The one "over budget" rule, shared by the Overview card and the Watch checks.
 export * from "./envelopeOver";
+export * from "./debtBasis";
 export * from "./plainDate";
 
 // (Watch W3) What is normal: the statistics the Watch learns from a household's own history.

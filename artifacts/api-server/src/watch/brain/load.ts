@@ -322,6 +322,7 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
         debtId: debtProgressSnapshotsTable.debtId,
         name: debtsTable.name,
         type: debtsTable.type,
+        plaidAccountId: debtsTable.plaidAccountId,
         status: debtsTable.status,
         charges: sql<string>`coalesce(sum(${debtProgressSnapshotsTable.newCharges}), 0)`,
         days: sql<number>`count(distinct ${debtProgressSnapshotsTable.asOf})::int`,
@@ -329,12 +330,13 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       .from(debtProgressSnapshotsTable)
       .innerJoin(debtsTable, and(eq(debtsTable.id, debtProgressSnapshotsTable.debtId), eq(debtsTable.householdId, householdId)))
       .where(and(eq(debtProgressSnapshotsTable.householdId, householdId), gte(debtProgressSnapshotsTable.asOf, since), lte(debtProgressSnapshotsTable.asOf, todayISO)))
-      .groupBy(debtProgressSnapshotsTable.debtId, debtsTable.name, debtsTable.type, debtsTable.status);
+      .groupBy(debtProgressSnapshotsTable.debtId, debtsTable.name, debtsTable.type, debtsTable.plaidAccountId, debtsTable.status);
     const cardRows = rows.filter((r) => {
       const t = (r.type ?? "").toLowerCase();
       return (r.status ?? "active") === "active" && (t === "" || t.includes("credit") || t.includes("card"));
     });
-    return { days: Math.max(0, ...cardRows.map((r) => r.days)), rows: cardRows.map((r) => ({ debtId: r.debtId, name: r.name, cents: toCents(r.charges) })) };
+    const cardName = await loadDebtNamer(householdId, ownerUserId);
+    return { days: Math.max(0, ...cardRows.map((r) => r.days)), rows: cardRows.map((r) => ({ debtId: r.debtId, name: cardName(r), cents: toCents(r.charges) })) };
   });
 
   // ── repeat charges on no plan: the Watch's own findings ─────────────────

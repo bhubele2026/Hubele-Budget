@@ -31,6 +31,9 @@ export function detectMonthlyLine(facts: MonitorFacts): CheckResult {
         month,
         count: summary.overCount,
         total: summary.overTotal,
+        // The finding's step is how many lines are over: one more line is a new step (the morning text can say so), and
+        // it shows again after a person answered it (`store.ts`).
+        step: summary.overCount,
       }),
     },
   ];

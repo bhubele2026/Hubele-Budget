@@ -2,17 +2,20 @@ import type { Finding, MonitorFacts } from "../types";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
 // card_creep (fix pass 3, item 2): a bank-fed card whose balance is $25 or more higher than it was a week ago, comparing
-// ONLY two readings the bank itself sent: a balance row written on its own day (`debt_balance_history`), one from today
-// or yesterday and one from 6 to 8 days back (`weekPair`, watchReadings.ts). A row carried forward from an older
-// reading (a debt that went 38 days without an update) is not a reading, so with no bank reading a week back there is no
-// finding. One finding per card, updated in place. Skipped until a card has such a pair.
+// ONLY two readings the bank itself sent. Each look notes every bank-fed card's balance with the stamp of the bank's own
+// last update (`watch_runs.detail.cardReadings`); a reading counts when that stamp is from the day of the look or the day
+// before, so a balance a page view re-wrote or a hand edit is never a reading (`weekPair`, watchReadings.ts). The pair
+// is today's reading and one from a look 6 to 8 days back. With no such pair there is no finding, and the check still
+// RAN (so an older open finding closes on the next look). One finding per card, updated in place.
 
 export const CARD_CREEP_DOLLARS = 25;
 
 export function detectCardCreep(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
   if ("skipped" in w) return w;
-  if (w.snapshots.cards.length === 0) return { skipped: "no card has two bank readings a week apart yet" };
+  // No bank-fed card at all: nothing to judge. Cards, but no two real bank readings a week apart (the first week after
+  // this shipped, or a card the bank has not updated): the check RAN and found nothing, so an older open finding closes.
+  if (!(w.snapshots.hasBankCards ?? w.snapshots.cards.length > 0)) return { skipped: "no card is fed by the bank" };
   const out: Finding[] = [];
   for (const c of w.snapshots.cards) {
     const rose = cents(c.today) - cents(c.weekAgo);

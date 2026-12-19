@@ -9,7 +9,8 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { debtBasisLabels, effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { basisDayOf, isFullRecordDay } from "../../lib/watch/recordDays";
 import type { AgentTool } from "../../ai/provider";
 import { buildBudgetMonthView } from "../../routes/budget";
 import { shapeDebts } from "../../routes/debts";
@@ -618,15 +619,15 @@ export async function dailyRecord(ctx: AskContext, input: { from: string; to: st
         lte(householdMetricsDailyTable.asOf, input.to),
       ),
     )
-    .orderBy(asc(householdMetricsDailyTable.asOf));
-  const debtSetOf = (r: (typeof rows)[number]): string | null => {
-    const w = (r.metrics as { watch?: { debtSet?: unknown } | null }).watch;
-    return typeof w?.debtSet === "string" ? w.debtSet : null;
-  };
+    .orderBy(asc(householdMetricsDailyTable.asOf))
+    .then((all) => all.filter(isFullRecordDay));
+  // Only full record days count (the hourly watch's), and the change is stated across ONE basis (`debtBasisLabels`).
+  const labels = debtBasisLabels(rows.map(basisDayOf));
+  const labelOf = new Map(rows.map((r, i) => [r, labels[i] ?? null] as const));
   const sameDebtSet = (a: (typeof rows)[number], z: (typeof rows)[number]): boolean => {
     if (a === z) return true;
-    const x = debtSetOf(a);
-    return x !== null && x === debtSetOf(z);
+    const x = labelOf.get(a) ?? null;
+    return x !== null && x === (labelOf.get(z) ?? null);
   };
   const point = (r: (typeof rows)[number]): DailyPoint => {
     const m = r.metrics as { totalDebtEffective?: number | null; debtPaidDownGenuineMtd?: number; newChargesMtd?: number };

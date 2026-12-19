@@ -90,29 +90,40 @@ describe("lastFullWeek", () => {
   });
 });
 
-// ── (Final review) D6: a debt added or removed mid-week is not a win or a loss ─────────────────────────────────
-describe("debtOf with per-debt balances", () => {
-  const day = (date: string, totalCents: number | null, paidMtdCents: number | null) => ({ date, totalCents, paidMtdCents });
-  const days = Array.from({ length: 8 }, (_, i) => day(`2026-12-${String(5 + i).padStart(2, "0")}`, 100000 - i * 1000, 20000 + i * 500));
-  const bal = (debtId: string, date: string, balanceCents: number) => ({ debtId, date, balanceCents });
+// ── (Final review) D6, and fix pass 3 S8/S11: a debt added or removed mid-week is not a win or a loss ───────────
+describe("debtOf with the days' debt basis", () => {
+  type Basis = { ids: string[]; owing: string[] };
+  const day = (date: string, totalCents: number | null, paidMtdCents: number | null, b?: Basis) => ({ date, totalCents, paidMtdCents, basis: { date, ...(b ?? {}) } });
+  const set = (ids: string[], owing = ids): Basis => ({ ids, owing });
+  const make = (basisOf: (date: string) => Basis | undefined) =>
+    Array.from({ length: 8 }, (_, i) => {
+      const date = `2026-12-${String(5 + i).padStart(2, "0")}`;
+      return day(date, 100000 - i * 1000, 20000 + i * 500, basisOf(date));
+    });
 
-  it("the same debts on both days: the change is the sum of each debt's own change", () => {
-    const r = debtOf(days, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 60000), bal("b", "2026-12-05", 40000), bal("a", "2026-12-12", 57000), bal("b", "2026-12-12", 38000)]);
-    expect(r).toMatchObject({ changeCents: 5000, paidCents: 3500 });
+  it("the same debts on every day: the change is the totals' difference", () => {
+    const r = debtOf(make(() => set(["a", "b"])), "2026-12-06", "2026-12-12");
+    expect(r).toMatchObject({ changeCents: 7000, paidCents: 3500 });
     expect(r.setChanged).toBeUndefined();
   });
   it("a loan ADDED mid-week: no change of the total is stated, only what was paid", () => {
-    // The total went up by a $14,000 loan, but every debt that was there is $1,000 lower.
-    const added = days.map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 100000 + 1_400_000 } : d));
-    const r = debtOf(added, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 100000), bal("a", "2026-12-12", 99000), bal("new", "2026-12-12", 1_400_000)]);
+    const added = make((d) => (d >= "2026-12-10" ? set(["a", "new"]) : set(["a"]))).map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 100000 + 1_400_000 } : d));
+    const r = debtOf(added, "2026-12-06", "2026-12-12");
     expect(r).toMatchObject({ changeCents: null, paidCents: 3500, setChanged: true });
     expect(winsOf({ ...base, lines: [], total: null, transactionCount: 0, debt: r })).toEqual([]);
   });
-  it("a card REMOVED mid-week does not read as a debt win", () => {
-    const removed = days.map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 40000 } : d));
-    const r = debtOf(removed, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 60000), bal("gone", "2026-12-05", 40000), bal("a", "2026-12-12", 40000)]);
+  it("a debt that left while still owing is a change of basis, not a win", () => {
+    const removed = make((d) => (d >= "2026-12-10" ? set(["a"]) : set(["a", "gone"]))).map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 40000 } : d));
+    const r = debtOf(removed, "2026-12-06", "2026-12-12");
     expect(r).toMatchObject({ changeCents: null, setChanged: true });
     expect(winsOf({ ...base, lines: [], total: null, transactionCount: 0, debt: r })).toEqual([]);
+  });
+  it("a debt PAID OFF (it owed nothing on its last day) leaves a real drop in debt: the change stands", () => {
+    const paidOff = make((d) => (d >= "2026-12-10" ? set(["a"]) : d === "2026-12-09" ? { ids: ["a", "p"], owing: ["a"] } : set(["a", "p"])));
+    expect(debtOf(paidOff, "2026-12-06", "2026-12-12")).toMatchObject({ changeCents: 7000 });
+  });
+  it("days with nothing noted (stored before the ids were) say nothing", () => {
+    expect(debtOf(make(() => undefined), "2026-12-06", "2026-12-12")).toMatchObject({ changeCents: null });
   });
   it("the Sunday text says only what was paid when the set of debts changed", () => {
     const f = {

@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import { withDebtNames } from "./debtNames";
 import {
   db,
   recurringItemsTable,
@@ -260,10 +261,11 @@ export async function buildBillsSummary(
     .from(recurringItemsTable)
     .where(eq(recurringItemsTable.householdId, householdId));
 
-  const debts = await db
-    .select()
-    .from(debtsTable)
-    .where(eq(debtsTable.householdId, householdId));
+  const debts = await withDebtNames(
+    householdId,
+    ownerUserId,
+    await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+  );
 
   const today = todayDate();
   // (#500) Optional ?month=YYYY-MM-01 picks which calendar month drives the

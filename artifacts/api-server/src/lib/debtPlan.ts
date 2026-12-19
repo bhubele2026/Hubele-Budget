@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { withDebtNames } from "./debtNames";
 import {
   avalancheSettingsTable,
   db,
@@ -57,7 +58,7 @@ function currentMonthKey(todayISO: string): string {
 
 /** The household's debts as the plan reads them (netted), plus the simulator's participants. */
 export async function loadPlanDebts(householdId: string): Promise<{ all: PlanDebt[]; sim: PlanDebt[] }> {
-  const rows = await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId));
+  const rows = await withDebtNames(householdId, null, await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)));
   const netted = await withPendingPayments(householdId, rows);
   const all: PlanDebt[] = netted
     .map((d) => ({

@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { withDebtNames } from "../lib/debtNames";
 import { and, eq, gte, lte, sql, ne, inArray } from "drizzle-orm";
 import {
   db,
@@ -290,10 +291,11 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
     .from(recurringItemsTable)
     .where(eq(recurringItemsTable.householdId, householdId));
 
-  const debtsList = await db
-    .select()
-    .from(debtsTable)
-    .where(eq(debtsTable.householdId, householdId));
+  const debtsList = await withDebtNames(
+    householdId,
+    ownerUserId,
+    await db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+  );
   // (F1) A card paid in full has no minimum here either (the ledger's own rule).
   const inFullDebtIds = await loadInFullDebtIds(householdId, ownerUserId);
 

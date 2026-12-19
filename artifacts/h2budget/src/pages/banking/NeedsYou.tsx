@@ -69,7 +69,8 @@ export const NEEDS_YOU_HINT = "Keys: j / k move, a or Enter OK, c change, s skip
 const NY_NAME_MIN = 220;
 /** ...and the most it grows to for a long one (px). */
 const NY_NAME_MAX = 380;
-const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(0,1fr)_var(--ny-pick,15rem)_6.5rem_3.5rem] md:gap-x-4";
+// Two rows (name and amount, then picker and OK) until the list itself is wide enough (a container query, not the window) to give the picker the width of its longest label beside the name: no picker text is clipped.
+const NY_GRID = "grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 @4xl:grid-cols-[3.5rem_minmax(0,1fr)_var(--ny-pick,15rem)_6.5rem_3.5rem] @4xl:gap-x-4";
 
 const accountOf = (i: NeedsYouItem) => nameWithMask(i.accountName, i.mask);
 /** The suggestion in words (its label is written to follow "Looks like "), else why it waits — for the drawer and the
@@ -687,7 +688,7 @@ export function NeedsYou({
             </div>
           ) : (
             <>
-              <ul ref={listRef} className="list-none p-0" data-testid="ny-items" style={pickCol ? ({ "--ny-pick": `${pickCol}px` } as CSSProperties) : undefined}>
+              <ul ref={listRef} className="@container list-none p-0" data-testid="ny-items" style={pickCol ? ({ "--ny-pick": `${pickCol}px` } as CSSProperties) : undefined}>
                 {items.map((item, i) => {
                   const here = i === cursor;
                   const amount = Number(item.amount);
@@ -721,14 +722,14 @@ export function NeedsYou({
                             {maskOf(item.mask) || item.accountName}{item.pending ? " · pending" : ""}
                           </span>
                         </div>
-                        <div className="col-start-2 row-start-2 md:col-span-1 md:col-start-auto md:row-start-auto">{picker(item)}</div>
+                        <div className="col-start-2 row-start-2 @4xl:col-span-1 @4xl:col-start-auto @4xl:row-start-auto">{picker(item)}</div>
                         <span
-                          className={cn("fig col-start-3 row-start-1 text-right text-body font-medium md:col-start-auto md:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
+                          className={cn("fig col-start-3 row-start-1 text-right text-body font-medium @4xl:col-start-auto @4xl:row-start-auto", amount > 0 ? "text-chip-good-ink" : "text-foreground")}
                           data-testid={`ny-amount-${item.id}`}
                         >
                           {cents(amount, { signed: true })}
                         </span>
-                        <div className="col-start-3 row-start-2 justify-self-end md:col-start-auto md:row-start-auto">{okButton(item, "row")}</div>
+                        <div className="col-start-3 row-start-2 justify-self-end @4xl:col-start-auto @4xl:row-start-auto">{okButton(item, "row")}</div>
                       </div>
                     </li>
                   );

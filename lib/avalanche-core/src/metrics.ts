@@ -88,6 +88,9 @@ export interface WatchDayMetrics {
    * is never read as a change in debt. Absent on a row stored before it was added.
    */
   debtSet?: string | null;
+  /** (Fix pass 3) The ids of the debts that total sums (sorted), and of those the ones that still owed money (`debtBasis.ts`). */
+  debtIds?: string[] | null;
+  debtOwing?: string[] | null;
 }
 
 export interface DailyMetrics {

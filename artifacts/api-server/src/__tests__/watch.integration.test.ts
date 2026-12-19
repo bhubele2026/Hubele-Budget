@@ -66,7 +66,6 @@ import {
   plaidItemsTable,
   budgetCategoriesTable,
   budgetLinesTable,
-  debtBalanceHistoryTable,
   debtProgressSnapshotsTable,
   plaidAccountsTable,
   agentActionsTable,
@@ -79,10 +78,14 @@ import {
   watchRunsTable,
   weeklySplitLinesTable,
 } from "@workspace/db";
-import { effectiveDebtBalance, envelopesFromLines, inPayoffPopulation, summarizeEnvelopes, type MonthLineLike } from "@workspace/avalanche-core";
+import { effectiveDebtBalance, envelopesFromLines, inPayoffPopulation, summarizeEnvelopes, weeklyCategoryIdsOf, type MonthLineLike } from "@workspace/avalanche-core";
 import { loadBrainData } from "../watch/brain/load";
 import { runWatch, ensureTodayRecord, MAX_NEW_PER_RUN } from "../monitor/watchRun";
 import { runMonitor } from "../monitor/run";
+import { loadPlanDebts } from "../lib/debtPlan";
+import { loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
+import { withDebtNames } from "../lib/debtNames";
+import { upsertFindings } from "../monitor/store";
 import { writeDailyMetrics } from "../lib/metricsSnapshot";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
 import { loadMonitorFacts } from "../monitor/facts";
@@ -216,7 +219,7 @@ beforeAll(async () => {
   // A repeat from last two months.
   await tx("MAPLE BAKERY CLUB", 30, "2026-10-09", null);
   await tx("MAPLE BAKERY CLUB", 30.5, "2026-11-10", null); // the same amount (within $1) on a steady spacing
-  // A card that crept up: $40 in 7 days, read from the bank both times (a balance row written on its own day), on a card the
+  // A card that crept up: $40 in 7 days, read from the bank both times (each reading carries the bank's own stamp from its day), on a card the
   // pages name by its account ("Platinum Card ••4410"), not by the saved debt name ("Harbor Card").
   const [pItem] = await db
     .insert(plaidItemsTable)
@@ -228,17 +231,23 @@ beforeAll(async () => {
     .returning({ id: plaidAccountsTable.id });
   const [card] = await db
     .insert(debtsTable)
-    .values({ userId: OWNER, householdId: HH, name: "Harbor Card", balance: "1040.00", apr: "0.2499", minPayment: "35.00", type: "credit_card", status: "active", balanceSource: "plaid", plaidAccountId: pAcct!.id })
+    .values({ userId: OWNER, householdId: HH, name: "Harbor Card", balance: "1040.00", apr: "0.2499", minPayment: "35.00", type: "credit_card", status: "active", balanceSource: "plaid", plaidAccountId: pAcct!.id, lastBalanceUpdate: new Date("2026-12-19T15:00:00Z") })
     .returning({ id: debtsTable.id });
   cardId = card!.id;
-  const reading = (recordedOn: string, balance: string) => ({ userId: OWNER, householdId: HH, debtId: cardId, recordedOn, balance });
-  await db.insert(debtBalanceHistoryTable).values([reading("2026-12-12", "1000.00"), reading("2026-12-19", "1040.00")]);
+  // A look seven days back noted the card's balance with the bank's own stamp from that day (the week-ago reading). It
+  // carries an `error` so the first look of the run below still counts as the household's first (quiet and capped).
+  await db.insert(watchRunsTable).values({
+    householdId: HH,
+    ranAt: new Date("2026-12-12T18:00:00Z"),
+    trigger: "hourly",
+    detail: { error: "seed", cardReadings: [{ debtId: cardId, balance: 1000, lastBalanceUpdate: "2026-12-12T15:00:00Z" }] },
+  });
 });
 
 afterAll(async () => {
   vi.useRealTimers();
   for (const h of [HH, strangerHH]) {
-    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtBalanceHistoryTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, plaidAccountsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable, plaidItemsTable]) {
+    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, plaidAccountsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable, plaidItemsTable]) {
       await db.delete(t).where(eq((t as any).householdId, h));
     }
   }
@@ -290,7 +299,7 @@ describe("one look, on invented data", () => {
 
   it("the rest wait for the next looks (also quiet); none of the first eight ranks below one that waited", async () => {
     // A past payment day the plan once listed with $92.31 due: an earlier look saw it (the plan forgets a day once it passes).
-    await db.insert(watchRunsTable).values({ householdId: HH, ranAt: new Date("2026-12-18T15:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 92.31, answered: false } } });
+    await db.insert(watchRunsTable).values({ householdId: HH, ranAt: new Date("2026-12-18T15:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 92.31, answered: false }, debtWeekAfter: { date: "2026-12-25", due: 9999999 } } });
     for (let i = 0; i < 6; i++) {
       const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
       expect(r.findingsNew).toBeLessThanOrEqual(8);
@@ -329,10 +338,12 @@ describe("one look, on invented data", () => {
   });
 
   it("⭐ monthly_line: ONE finding, and its count and dollars are `summarizeEnvelopes`' own, to the cent (what Budget shows)", async () => {
-    const view = await buildBudgetMonthView({ householdId: HH, householdOwnerId: OWNER, userId: OWNER }, "2026-12-01");
-    const lines = view.lines as unknown as MonthLineLike[];
-    const weekly = new Set(lines.filter((l) => l.plannedSource?.bills?.some((b) => b.id === weeklyItemId)).map((l) => l.categoryId));
-    const card = summarizeEnvelopes(envelopesFromLines(lines, weekly));
+    // The Budget page's own two reads, over HTTP, and its own call (`pages/budget.tsx`): the figures the page prints.
+    const monthRes = await get("/budget/months/2026-12-01");
+    const splitRes = await get("/budget/weekly-split");
+    expect([monthRes.status, splitRes.status]).toEqual([200, 200]);
+    const lines = monthRes.body.lines as MonthLineLike[];
+    const card = summarizeEnvelopes(envelopesFromLines(lines, weeklyCategoryIdsOf(lines, splitRes.body.weeklyItemId)));
     const rows = (await findings()).filter((f) => f.kind === "monthly_line");
     expect(card.overCount).toBeGreaterThan(1);
     // BEFORE (watch/ship): one finding per over line. AFTER: one line that opens Budget.
@@ -400,17 +411,52 @@ describe("one look, on invented data", () => {
     await db.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, HH), eq(forecastResolutionsTable.recurringItemId, AVALANCHE_EXTRA_EVENT_ITEM_ID)));
   });
 
-  it("⭐ the missed payment is quoted at the amount the plan showed ON that day (an earlier day's different figure is not used)", async () => {
-    // BEFORE: the finding could quote the amount an older look saw. AFTER: the latest look made on the payment day itself.
-    const older = { householdId: HH, ranAt: new Date("2026-12-17T22:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 18040, answered: false } } };
-    const onTheDay = { householdId: HH, ranAt: new Date("2026-12-18T20:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 118.4, answered: false } } };
-    const rows = await db.insert(watchRunsTable).values([older, onTheDay]).returning({ id: watchRunsTable.id });
+  // The payment-day looks of the seeded household are swapped for a test's own and put back after.
+  const withPayDayLooks = async (looks: Array<{ ranAt: string; due: number; after?: { date: string; due: number } }>, body: () => Promise<void>) => {
+    const own = (await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).filter((r) => (r.detail as any)?.debtWeek?.date === "2026-12-18");
+    await db.delete(watchRunsTable).where(inArray(watchRunsTable.id, own.map((r) => r.id)));
+    const rows = await db
+      .insert(watchRunsTable)
+      .values(looks.map((l) => ({ householdId: HH, ranAt: new Date(l.ranAt), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: l.due, answered: false }, ...(l.after ? { debtWeekAfter: l.after } : {}) } })))
+      .returning({ id: watchRunsTable.id });
     try {
-      const facts = await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true });
-      expect(facts.watch!.debt.missedWeek).toEqual({ date: "2026-12-18", due: 118.4 });
+      await body();
     } finally {
       await db.delete(watchRunsTable).where(inArray(watchRunsTable.id, rows.map((r) => r.id)));
+      await db.insert(watchRunsTable).values(own.map(({ id: _id, ...rest }) => rest));
     }
+  };
+  const missedNow = async () => (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+
+  it("⭐ the missed payment is quoted at the FIRST look made on the payment day (a later, larger figure after a deposit is not used)", async () => {
+    // BEFORE (watch/ship): the current plan figure. AFTER: what the plan said on Dec 18's first look.
+    const next = (await missedNow()).debt.nextWeek!;
+    const notRolled = { date: next.date, due: next.due }; // the next payment has not grown: not rolled in
+    await withPayDayLooks(
+      [
+        { ranAt: "2026-12-17T22:00:00Z", due: 55, after: notRolled }, // the day before: used only when none was made on the day
+        { ranAt: "2026-12-18T13:00:00Z", due: 118.4, after: notRolled }, // 7:00 in Chicago: the first look of the day
+        { ranAt: "2026-12-18T20:00:00Z", due: 18040, after: notRolled }, // after a deposit, the plan shows far more
+      ],
+      async () => expect((await missedNow()).debt.missedWeek).toEqual({ date: "2026-12-18", due: 118.4 }),
+    );
+    // No look on the day: the last look before it.
+    await withPayDayLooks([{ ranAt: "2026-12-16T22:00:00Z", due: 40, after: notRolled }, { ranAt: "2026-12-17T22:00:00Z", due: 55, after: notRolled }], async () =>
+      expect((await missedNow()).debt.missedWeek).toEqual({ date: "2026-12-18", due: 55 }),
+    );
+  });
+
+  it("⭐ a missed payment closes only when the NEXT payment grew by what was missed since the payment-day look", async () => {
+    const next = (await missedNow()).debt.nextWeek!;
+    const day = "2026-12-18T13:00:00Z";
+    // paid but unmarked, and a new paycheck changed nothing in the next payment: it stays open
+    await withPayDayLooks([{ ranAt: day, due: 118.4, after: { date: next.date, due: next.due } }], async () => expect((await missedNow()).debt.missedWeek).toMatchObject({ due: 118.4 }));
+    // it grew by less than was missed: still open
+    await withPayDayLooks([{ ranAt: day, due: 118.4, after: { date: next.date, due: next.due - 100 } }], async () => expect((await missedNow()).debt.missedWeek).toMatchObject({ due: 118.4 }));
+    // it grew by exactly what was missed (the missed money is in it): closed
+    await withPayDayLooks([{ ranAt: day, due: 118.4, after: { date: next.date, due: Math.round((next.due - 118.4) * 100) / 100 } }], async () => expect((await missedNow()).debt.missedWeek).toBeNull());
+    // a look stored before the next figure was recorded cannot be judged: closed
+    await withPayDayLooks([{ ranAt: day, due: 118.4 }], async () => expect((await missedNow()).debt.missedWeek).toBeNull());
   });
 
   it("a past avalanche extra occurrence in the planned month's late items is skipped by bill_late (one missed payment, one finding)", async () => {
@@ -892,6 +938,99 @@ describe("⭐ the pages' figures do not move", () => {
     await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     const after = await readAll();
     expect(after).toEqual(before);
+  });
+});
+
+describe("⭐ card_creep compares only two readings the bank really sent", () => {
+  const cardRuns = async () => (await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).filter((r) => (r.detail as any)?.cardReadings);
+  const swapCardRuns = async (own: Array<{ ranAt: string; balance: number; stamp: string | null }>, body: () => Promise<void>) => {
+    const old = await cardRuns();
+    await db.delete(watchRunsTable).where(inArray(watchRunsTable.id, old.map((r) => r.id)));
+    const rows = await db
+      .insert(watchRunsTable)
+      .values(own.map((o) => ({ householdId: HH, ranAt: new Date(o.ranAt), trigger: "hourly", detail: { error: "seed", cardReadings: [{ debtId: cardId, balance: o.balance, lastBalanceUpdate: o.stamp }] } })))
+      .returning({ id: watchRunsTable.id });
+    try {
+      await body();
+    } finally {
+      await db.delete(watchRunsTable).where(inArray(watchRunsTable.id, rows.map((r) => r.id)));
+      await db.insert(watchRunsTable).values(old.map(({ id: _id, ...rest }) => rest));
+    }
+  };
+
+  it("a stale value a page view recorded a week back is not a reading: no pair, and GET /debts's own history row changes nothing", async () => {
+    await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 500, stamp: "2026-11-01T15:00:00Z" }], async () => {
+      // The Debts page lists every debt and writes today's history row from the stored balance.
+      expect((await get("/debts")).status).toBe(200);
+      const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+      expect(w.snapshots.cards).toEqual([]);
+      expect(w.snapshots.hasBankCards).toBe(true);
+    });
+  });
+
+  it("two true bank readings a week apart: the pair, to the cent", async () => {
+    await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 1000.25, stamp: "2026-12-12T15:00:00Z" }], async () => {
+      const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+      expect(w.snapshots.cards).toEqual([expect.objectContaining({ debtId: cardId, today: 1040, weekAgo: 1000.25 })]);
+    });
+  });
+
+  it("a card with no valid pair still RAN the check, so an older open card_creep finding closes on the next look", async () => {
+    const [f] = await db
+      .insert(agentFindingsTable)
+      .values({ householdId: HH, kind: "card_creep", dedupeKey: "card_creep:gone-card", severity: "watch", confidence: "confirmed", payload: { summary: "Old card is $40 higher than a week ago." } })
+      .returning({ id: agentFindingsTable.id });
+    await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 500, stamp: "2026-11-01T15:00:00Z" }], async () => {
+      const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+      expect((r.detail as any).card_creep).toMatchObject({ status: "ran" });
+      const row = (await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.id, f!.id)))[0]!;
+      expect(row.resolvedAt).not.toBeNull();
+    });
+  });
+});
+
+describe("⭐ the one over-lines finding grows", () => {
+  it("N growing is a new step; an answered one shows again only when N grows", async () => {
+    const mk = (count: number) => ({
+      kind: "monthly_line" as const,
+      dedupeKey: "monthly_line:over:2099-01",
+      severity: "watch" as const,
+      confidence: "confirmed" as const,
+      payload: { summary: `${count} lines over, $10`, facts: { kind: "over_lines", month: "2099-01", count, total: 10 * count, step: count } },
+    });
+    const run = (count: number) => db.transaction((tx) => upsertFindings(tx, HH, [mk(count)], ["monthly_line"], tick(), { watch: true }));
+    const created = await run(3);
+    expect(created.events.map((e) => e.event)).toEqual(["insert"]);
+    const grew = await run(4);
+    expect(grew.events.map((e) => e.event)).toEqual(["step"]); // one more line over: a new step
+    const same = await run(4);
+    expect(same.events.map((e) => e.event)).toEqual(["bump"]);
+    // the household said "expected": it stays closed while N holds or falls, and shows again when N grows
+    const id = created.created[0]!.id;
+    await db.update(agentFindingsTable).set({ answer: "expected", resolvedAt: new Date() }).where(eq(agentFindingsTable.id, id));
+    expect((await run(4)).events).toEqual([]);
+    expect((await run(3)).events).toEqual([]);
+    const again = await run(5);
+    expect(again.events.map((e) => e.event)).toEqual(["insert"]);
+    const [row] = await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.id, id));
+    expect(row).toMatchObject({ answer: null, resolvedAt: null });
+    await db.delete(agentFindingsTable).where(eq(agentFindingsTable.id, id));
+  });
+});
+
+describe("⭐ one name for a bank-linked card on every server-built sentence", () => {
+  it("the plan's debts, the weekly plan's targets and the ledger's labels say the card's title, not its saved name", async () => {
+    const { all } = await loadPlanDebts(HH);
+    expect(all.find((d) => d.id === cardId)!.name).toBe("Platinum Card ••4410");
+    const plan = await loadWeeklyAvalanchePlan(HH, OWNER);
+    const targetNames = (plan?.weeks ?? []).flatMap((w) => w.targets.map((t) => t.name));
+    expect(targetNames.length).toBeGreaterThan(0);
+    expect(targetNames.join("|")).not.toContain("Harbor Card");
+    const named = await withDebtNames(HH, OWNER, await db.select().from(debtsTable).where(eq(debtsTable.householdId, HH)));
+    expect(named.find((d) => d.id === cardId)!.name).toBe("Platinum Card ••4410");
+    // a saved debt row is never rewritten
+    const [stored] = await db.select({ name: debtsTable.name }).from(debtsTable).where(eq(debtsTable.id, cardId));
+    expect(stored!.name).toBe("Harbor Card");
   });
 });
 

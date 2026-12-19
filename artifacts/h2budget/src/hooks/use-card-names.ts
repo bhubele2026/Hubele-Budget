@@ -16,7 +16,7 @@ export interface CardNamer {
   savedNames: ReadonlyMap<string, string>;
   /** An envelope or saved name that is a bank-linked card debt's saved name, as the card title; else the name itself. */
   savedName: (name: string) => string;
-  /** A label that CONTAINS a bank-linked card debt's saved name ("… minimum", "Avalanche → …"), with that name as the card title. */
+  /** A label that is a bank-linked card debt's saved name, or whose parts (split on " + ", " → ", " · ") each are one, with the card title. The server names every label it builds; this catches only an exact part. */
   inLabel: (label: string) => string;
 }
 
@@ -46,22 +46,15 @@ export function useCardNames(): CardNamer {
     for (const d of debts ?? []) {
       if (isCardDebt(d)) bySaved.set(d.name.trim().toLowerCase(), debtName(d));
     }
-    // Longest saved name first, so a name that sits inside another never wins.
-    const saved = (debts ?? [])
-      .filter(isCardDebt)
-      .map((d) => ({ from: d.name.trim(), to: debtName(d) }))
-      .filter((x) => x.from.length > 0 && x.from !== x.to)
-      .sort((a, b) => b.from.length - a.from.length);
-    // EVERY saved card name in the label becomes its card title ("Avalanche → A + B + C"), longest name first; a name that
-    // sits inside another never wins, and a title is never searched again.
-    const inLabel = (label: string): string => {
-      const titles: string[] = [];
-      let out = label;
-      for (const { from, to } of saved) {
-        out = out.replace(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), () => `\u0000${titles.push(to) - 1}\u0000`);
-      }
-      return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => titles[Number(i)]!);
-    };
+    // The server names a card with `debtDisplayName` in every label it builds (the forecast's minimums and avalanche
+    // payment, Bills, the Watch), so a label arrives named. What is left here is a label that IS a saved card name, or
+    // whose parts ("A + B", "A → B", "A · B") each are one: those exact parts are renamed. A saved name that merely sits
+    // inside another name is never touched.
+    const inLabel = (label: string): string =>
+      label
+        .split(/(\s\+\s|\s→\s|\s·\s)/)
+        .map((part) => bySaved.get(part.trim().toLowerCase()) ?? part)
+        .join("");
     return { prefs, debtName, savedNames: bySaved, savedName: (name) => bySaved.get(name.trim().toLowerCase()) ?? name, inLabel };
   }, [settings, items, debts]);
 }

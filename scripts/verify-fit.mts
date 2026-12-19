@@ -10,7 +10,7 @@
  *
  * FAILS on, for every page at 1280 and 1440 wide, light and dark:
  *   1. a name or label cut with "…": any visible element whose text-overflow is ellipsis (Tailwind `truncate`) and whose text is wider than its
- *      box, or whose line-clamp hides lines. A cut that is meant (a hover title carries the whole text) is listed in ALLOW with the reason.
+ *      box, a native select whose chosen text is wider than its box, or whose line-clamp hides lines. A cut that is meant (a hover title carries the whole text) is listed in ALLOW with the reason.
  *   2. a button, link or chip whose own text wraps onto a second line (the row's actions wrapping).
  *   3. sideways scroll on the page.
  * Prints PASS / FAIL lines and "N/M passed"; exits 1 on any FAIL. Stills go to OUT (default /private/tmp/claude-501/fit-shots).
@@ -88,6 +88,21 @@ const MEASURE = String.raw`(function (allow) {
     if (!txt) continue;
     if (s.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push({ kind: "cut", text: txt.slice(0, 90), where: where(el), detail: el.scrollWidth + " > " + el.clientWidth + " px" });
     else if (s.webkitLineClamp && s.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 2) out.push({ kind: "cut", text: txt.slice(0, 90), where: where(el), detail: "line-clamp hides lines" });
+  }
+  // A native <select> clips its chosen text with no sign of it in the DOM: measure the chosen option's text in the select's own font against the room inside its padding.
+  const canvas = document.createElement("canvas").getContext("2d");
+  if (canvas) {
+    for (const el of document.querySelectorAll("select")) {
+      if (!shown(el) || allowed(el)) continue;
+      const opt = el.options[el.selectedIndex];
+      const txt = opt ? (opt.textContent || "").trim() : "";
+      if (!txt) continue;
+      const s = getComputedStyle(el);
+      canvas.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily;
+      const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      const need = canvas.measureText(txt).width;
+      if (need > room + 1) out.push({ kind: "cut", text: txt.slice(0, 90), where: where(el), detail: "select text " + Math.round(need) + " > " + Math.round(room) + " px" });
+    }
   }
   for (const el of document.querySelectorAll("button, a, [role=button], [role=menuitem], .chip")) {
     if (!shown(el)) continue;

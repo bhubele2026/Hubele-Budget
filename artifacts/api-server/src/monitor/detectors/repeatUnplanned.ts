@@ -32,15 +32,16 @@ export function similarAmount(a: number, b: number): boolean {
   return Math.abs(cents(a) - cents(b)) <= REPEAT_AMOUNT_DOLLARS * 100;
 }
 
-/** Steady spacing between a charge and the next month's: the same day of the month, within `REPEAT_DAY_SLACK` days. */
+/**
+ * Steady spacing: a monthly rhythm. The gap in days between the two charges is within `REPEAT_DAY_SLACK` of the length of
+ * the earlier charge's month (Oct 9 to Nov 9 is 31 days in a 31-day month; Jan 31 to Feb 28 is 28 against 31). Two charges
+ * a day apart across a month end (Oct 31, Nov 1) are neighbours, not a month apart.
+ */
 export function steadySpacing(earlier: string, later: string): boolean {
-  const dim = (iso: string) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0)).getUTCDate();
-  const da = Number(earlier.slice(8, 10));
-  const db = Number(later.slice(8, 10));
-  const direct = Math.abs(da - db);
-  // across a month end: the 31st and the 1st are one day apart
-  const wrap = Math.min(Math.abs(da - dim(earlier) - db), Math.abs(db + dim(earlier) - da));
-  return Math.min(direct, wrap) <= REPEAT_DAY_SLACK;
+  const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+  const dim = new Date(Date.UTC(Number(earlier.slice(0, 4)), Number(earlier.slice(5, 7)), 0)).getUTCDate();
+  const gap = Math.round((day(later) - day(earlier)) / 86_400_000);
+  return Math.abs(gap - dim) <= REPEAT_DAY_SLACK;
 }
 
 /** True when an active recurring item sits in the charge's category at about its size. */

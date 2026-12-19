@@ -41,3 +41,18 @@ export async function loadDebtNamer(householdId: string, ownerUserId?: string | 
   return (d) => debtDisplayName({ name: d.name, type: d.type, plaidAccountId: d.plaidAccountId }, byRow, prefs);
 }
 
+
+/**
+ * The debt rows with `name` replaced by the debt's one display name (`debtDisplayName`), for a builder that prints it:
+ * the forecast's "<card> minimum" and "Avalanche payment → …" labels, Bills' minimum rows, the plan's debt names. Display
+ * only: the rows are copies, and nothing is written back.
+ */
+export async function withDebtNames<T extends { name: string; type?: string | null; plaidAccountId?: string | null }>(
+  householdId: string,
+  ownerUserId: string | null | undefined,
+  rows: readonly T[],
+): Promise<T[]> {
+  if (!rows.some((r) => r.plaidAccountId)) return [...rows];
+  const namer = await loadDebtNamer(householdId, ownerUserId);
+  return rows.map((r) => ({ ...r, name: namer(r) }));
+}
