@@ -64,7 +64,7 @@ describe("the six monitor kinds (flat payloads)", () => {
 describe("the Watch's kinds ({ summary, facts } payloads)", () => {
   it("weekly_line, over and not over", () => {
     expect(alertLine(withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 }))).toBe(
-      "Dining: $88 of $50. $38 over. Nothing left until Sunday.",
+      "Dining: $88 of $50. $38 over.",
     );
     expect(alertLine(withFacts("weekly_line", { line: "Dining", spent: 42, amount: 50, fraction: 0.84 }))).toBe("Dining: $42 of $50 this week. $8 left.");
   });
@@ -156,8 +156,8 @@ describe("voice", () => {
 
 describe("composeText", () => {
   it("greeting verbatim, then the lines, then the sign-off", () => {
-    const text = composeText({ greeting: "Morning, baby. Eyes up.", lines: ["Dining: $88 of $50. $38 over. Nothing left until Sunday."], senderName: "Alex" });
-    expect(text).toBe("Morning, baby. Eyes up.\nDining: $88 of $50. $38 over. Nothing left until Sunday.\nH2, for Alex");
+    const text = composeText({ greeting: "Morning, baby. Eyes up.", lines: ["Dining: $88 of $50. $38 over."], senderName: "Alex" });
+    expect(text).toBe("Morning, baby. Eyes up.\nDining: $88 of $50. $38 over.\nH2, for Alex");
   });
   it("signs 'H2' when there is no sender name, and skips an empty greeting", () => {
     expect(composeText({ greeting: null, lines: ["One."], senderName: null })).toBe("One.\nH2");
@@ -251,7 +251,7 @@ describe("tones", () => {
 
   it("snarky keeps the blunt line first, whole, and adds one jab on the spending kinds", () => {
     const f = withFacts("weekly_line", { line: "Dining", spent: 88, amount: 50, over: 38 });
-    expect(alertLine(f, ctxFor("snarky"))).toBe("Dining: $88 of $50. $38 over. Nothing left until Sunday. The line was not a suggestion.");
+    expect(alertLine(f, ctxFor("snarky"))).toBe("Dining: $88 of $50. $38 over. The line was not a suggestion.");
     expect(alertLine(withFacts("big_charge", { amount: 480, date: "2026-12-03" }), ctxFor("snarky"))).toBe(
       "Big charge: $480 on Dec 3. Not in the plan. The plan was not consulted.",
     );
