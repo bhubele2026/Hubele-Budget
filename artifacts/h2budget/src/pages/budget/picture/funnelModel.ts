@@ -1,4 +1,5 @@
 import type { Picture } from "./words";
+import { overSentence, overSummary } from "./boxesModel";
 import { toCents, usd } from "./words";
 
 export type FunnelKey = "bills" | "minimums" | "everyday" | "weekly" | "extra" | "savings";
@@ -65,12 +66,17 @@ export function funnelModel(p: Picture): FunnelModel {
     };
   });
   const leftC = toCents(p.funnel.leftOver);
+  // With lines over plan the plan's left-over alone would flatter the month: say how many lines are over, and by how much (the Boxes' own count).
+  const ov = overSummary(p);
+  const overWords = overSentence(ov.count, ov.cents, "it");
   const headline =
     takeC <= 0
       ? "No take-home is planned this month"
       : leftC >= 0
-        ? `After everything, ${usd(dollars(leftC))} of a ${usd(dollars(takeC))} month is left`
-        : `The plan runs ${usd(dollars(-leftC))} past a ${usd(dollars(takeC))} month`;
+        ? overWords
+          ? `The plan leaves ${usd(dollars(leftC))}. ${overWords}.`
+          : `After everything, ${usd(dollars(leftC))} of a ${usd(dollars(takeC))} month is left`
+        : `The plan runs ${usd(dollars(-leftC))} past a ${usd(dollars(takeC))} month${overWords ? `. ${overWords}.` : ""}`;
   return {
     stages,
     takeHome: dollars(takeC),

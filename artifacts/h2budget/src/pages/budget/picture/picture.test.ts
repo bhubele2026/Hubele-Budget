@@ -1,10 +1,10 @@
 // The Picture card's pure models, on an invented household: the river foots, boxes tile the whole area with no overlap, the calendar
 // reads Sun to Sat, the funnel's words come from the figures. No figure here is real.
 import { describe, expect, it } from "vitest";
-import { boxItems, boxLayout, boxText, boxesHeadline, squarify } from "./boxesModel";
+import { boxItems, boxLayout, boxText, boxesHeadline, overSentence, overSummary, squarify } from "./boxesModel";
 import { calendarModel, stepOf, unitOf } from "./calendarModel";
 import { funnelModel } from "./funnelModel";
-import { LABEL_SLOT, riverModel } from "./riverModel";
+import { GUTTER_MAX, LABEL_SLOT, labelPx, riverGutter, riverModel, wrapName } from "./riverModel";
 import { weekWords, type Picture, type PictureLine } from "./words";
 
 const line = (name: string, plan: number, actual: number, o: Partial<PictureLine> = {}): PictureLine => {
@@ -75,7 +75,32 @@ const PICTURE: Picture = {
 describe("funnel model", () => {
   const m = funnelModel(PICTURE);
   it("states the finding from the figures", () => {
-    expect(m.headline).toBe(`After everything, $${Math.round(9400 - PLAN).toLocaleString("en-US")} of a $9,400 month is left`);
+    // Three lines are over plan in the fixture, so the headline says so (the Boxes' own count).
+    expect(m.headline).toBe(`The plan leaves $${Math.round(9400 - PLAN).toLocaleString("en-US")}. Three lines are over it by $128 so far.`);
+  });
+  const noneOver = { ...PICTURE, lines: LINES.map((l) => ({ ...l, over: "0.00" })) };
+  const oneOver = { ...PICTURE, lines: LINES.map((l) => ({ ...l, over: l.name === "Dining" ? "81.00" : "0.00" })) };
+  it("⭐ nothing over keeps the plain wording; one over reads 'One line is over it'; many reads the count", () => {
+    const left = `$${Math.round(9400 - PLAN).toLocaleString("en-US")}`;
+    expect(funnelModel(noneOver).headline).toBe(`After everything, ${left} of a $9,400 month is left`);
+    expect(funnelModel(oneOver).headline).toBe(`The plan leaves ${left}. One line is over it by $81 so far.`);
+    expect(funnelModel(PICTURE).headline).toBe(`The plan leaves ${left}. Three lines are over it by $128 so far.`);
+  });
+  it("⭐ Funnel and Boxes give the same N and Z from the same lines", () => {
+    for (const pic of [noneOver, oneOver, PICTURE]) {
+      const { count, cents } = overSummary(pic);
+      expect(boxesHeadline(pic).overCount).toBe(count);
+      expect(boxesHeadline(pic).overC).toBe(cents);
+      const f = funnelModel(pic).headline;
+      const b = boxesHeadline(pic).headline;
+      if (count === 0) continue;
+      expect(f).toContain(overSentence(count, cents, "it")!);
+      expect(b).toBe(overSentence(count, cents, "plan"));
+    }
+  });
+  it("a plan past take-home still names the over lines", () => {
+    const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
+    expect(short.headline).toBe("The plan runs $300 past a $9,400 month. Three lines are over it by $128 so far.");
   });
   it("five stages in order, the liquid level is paid over plan, shares are of take-home", () => {
     expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Everyday spending", "Weekly spending", "Extra debt payment"]);
@@ -93,7 +118,7 @@ describe("funnel model", () => {
   });
   it("a plan past take-home says so", () => {
     const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
-    expect(short.headline).toBe("The plan runs $300 past a $9,400 month");
+    expect(funnelModel({ ...noneOver, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } }).headline).toBe("The plan runs $300 past a $9,400 month");
     expect(short.spoutWords).toBe("short");
   });
 });
@@ -211,5 +236,27 @@ describe("calendar model", () => {
   it("week words", () => {
     expect(weekWords("2026-11-29", "2026-12-05")).toBe("Nov 29 to Dec 5");
     expect(weekWords("2026-12-06", "2026-12-12")).toBe("Dec 6 to 12");
+  });
+});
+
+describe("river left gutter", () => {
+  const src = (names: string[]) => names.map((name, i) => ({ id: `src-${i}`, name, cents: 330000 }));
+  it("⭐ is sized from the longest left name, nothing is shortened, and every line fits inside the gutter", () => {
+    for (const names of [["Pay"], ["Morgan's paycheck (Sample)", "Second job", "Side work"], ["Quite a very long made-up paycheck name here (Sample)"], ["Averyveryverylongsingleworddeposit1234567"]]) {
+      const { gutter, lines } = riverGutter(src(names));
+      for (const [i, n] of names.entries()) {
+        const ls = lines.get(`src-${i}`)!;
+        expect(ls.join(" ")).toBe(n);
+        expect(ls.every((l) => !l.includes("…"))).toBe(true);
+        for (const l of ls) expect(labelPx(l) + 14).toBeLessThanOrEqual(gutter);
+      }
+    }
+  });
+  it("a name that would pass the cap wraps onto two lines; a short one stays on one", () => {
+    expect(wrapName("Morgan's paycheck (Sample)")).toEqual(["Morgan's paycheck", "(Sample)"]);
+    const { gutter, lines } = riverGutter(src(["Quite a very long made-up paycheck name here (Sample)"]));
+    expect(lines.get("src-0")!.length).toBe(2);
+    expect(gutter).toBeLessThanOrEqual(GUTTER_MAX + 20);
+    expect(riverGutter(src(["Pay"])).lines.get("src-0")).toEqual(["Pay"]);
   });
 });

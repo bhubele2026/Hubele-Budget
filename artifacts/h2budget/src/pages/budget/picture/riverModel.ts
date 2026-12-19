@@ -208,3 +208,40 @@ export function riverModel(p: Picture, height = 440): RiverModel {
     foots: inC === poolC && outC === poolC && ends.reduce((t, n) => t + n.cents, 0) === poolC,
   } as RiverModel;
 }
+
+/** What one character of a 12 px label takes, a little generous so a name is never cut (Inter, weight 500). */
+export const LABEL_CHAR_PX = 7;
+/** The gap between a left label's end and its bar, and the margin inside the card's edge. */
+const LABEL_GAP = 10;
+const LABEL_EDGE = 4;
+/** Past this a left name wraps onto two lines instead of widening the gutter. */
+export const GUTTER_MAX = 200;
+export const GUTTER_MIN = 96;
+export const labelPx = (text: string): number => Math.ceil(text.length * LABEL_CHAR_PX);
+
+/** A name on one line, or on two split at the space nearest its middle. */
+export function wrapName(name: string): string[] {
+  const spaces = [...name].map((c, i) => (c === " " ? i : -1)).filter((i) => i >= 0);
+  if (spaces.length === 0) return [name];
+  const mid = name.length / 2;
+  const at = spaces.reduce((best, i) => (Math.abs(i - mid) < Math.abs(best - mid) ? i : best), spaces[0]!);
+  return [name.slice(0, at), name.slice(at + 1)];
+}
+
+/**
+ * The left gutter, sized from the longest left label (the paychecks' names and their dollars): wide enough that no name is cut, and no
+ * name is ever shortened with "…". When the longest would pass GUTTER_MAX it wraps onto two lines (a lone word wider than that still
+ * gets the room it needs). Returns each source's lines.
+ */
+export function riverGutter(sources: Array<{ id: string; name: string; cents: number }>): { gutter: number; lines: Map<string, string[]> } {
+  const lines = new Map<string, string[]>();
+  let widest = labelPx("$0,000");
+  for (const n of sources) {
+    const one = [n.name];
+    const useLines = labelPx(n.name) + LABEL_GAP + LABEL_EDGE > GUTTER_MAX ? wrapName(n.name) : one;
+    lines.set(n.id, useLines);
+    for (const l of useLines) widest = Math.max(widest, labelPx(l));
+    widest = Math.max(widest, labelPx(`$${Math.round(n.cents / 100).toLocaleString("en-US")}`));
+  }
+  return { gutter: Math.max(GUTTER_MIN, widest + LABEL_GAP + LABEL_EDGE), lines };
+}
