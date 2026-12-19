@@ -23,8 +23,7 @@ import { useCardNames } from "@/hooks/use-card-names";
 import { Clickable } from "@/components/details/Clickable";
 import { DetailsHost } from "@/components/details/DetailsHost";
 import { useDetails } from "@/components/details/useDetails";
-import { piecesSource } from "@/components/details/piecesSource";
-import { debtBalancePieces, payoffOrderPieces, weeklyGoneOn } from "@/lib/clickIn/debt";
+import { weeklyGoneOn } from "@/lib/clickIn/debt";
 
 const PayoffLine = lazy(() => import("./PayoffLine"));
 
@@ -86,31 +85,13 @@ export function DebtPaidOffCard({
   // each debt with the month it is gone. Both lists add up to the same "left" figure (`remainingDebtTotal`).
   const details = useDetails();
   const names = useCardNames();
-  const leftSource = () =>
-    piecesSource({
-      id: "debt-left",
-      title: "What is left, by debt",
-      noun: { one: "debt", many: "debts" },
-      empty: "Nothing left.",
-      pieces: debtBalancePieces(p.debts, names.debtName),
-      labelHead: "Debt",
-      subHead: "Rate",
-      amountHead: "Left",
-    });
-  const orderSource = () => {
+  const loadSources = () => import("@/lib/clickIn/overviewSources");
+  const openLeft = (el: HTMLElement) => void loadSources().then((m) => details.open(m.debtLeftSource(p.debts, names.debtName), el));
+  const openOrder = (el: HTMLElement) => {
     const monthIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-15`;
     const ids = weeklyOn ? (wk?.payoffs ?? []).map((x) => x.debtId) : p.payoffOrder.map((d) => d.id);
     const goneOn = weeklyOn ? weeklyGoneOn(wk) : (id: string) => (p.killById.get(id) ? monthIso(p.killById.get(id)!.date) : null);
-    return piecesSource({
-      id: `debt-order-${weeklyOn ? "w" : "m"}`,
-      title: "The payoff order",
-      noun: { one: "debt", many: "debts" },
-      empty: "Nothing left.",
-      pieces: payoffOrderPieces(p.debts, ids, goneOn, names.debtName),
-      labelHead: "Debt",
-      subHead: "Gone",
-      amountHead: "Left now",
-    });
+    void loadSources().then((m) => details.open(m.debtOrderSource(!!weeklyOn, p.debts, ids, goneOn, names.debtName), el));
   };
   const chipBtn = `!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 ${hero ? "focus-visible:ring-hero-ink/60" : ""}`;
 
@@ -125,8 +106,8 @@ export function DebtPaidOffCard({
         {p.debts ? (
           <Clickable
             label="Show what is left on each debt"
-            onOpen={(el) => details.open(leftSource(), el)}
-            onWarm={() => details.warm(leftSource())}
+            onOpen={openLeft}
+            onWarm={() => void loadSources()}
             className={`!min-h-0 -mx-2 px-2 ${hero ? "hover:bg-hero-chip focus-visible:ring-hero-ink/60" : ""}`}
             data-testid="avalanche-left-open"
           >
@@ -138,11 +119,11 @@ export function DebtPaidOffCard({
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {waiting ? null : (
-          <Clickable label="Show the order the plan pays the debts off" onOpen={(el) => details.open(orderSource(), el)} onWarm={() => details.warm(orderSource())} className={chipBtn} data-testid="avalanche-debt-free-open">
+          <Clickable label="Show the order the plan pays the debts off" onOpen={openOrder} onWarm={() => void loadSources()} className={chipBtn} data-testid="avalanche-debt-free-open">
             <Chip data-testid="avalanche-debt-free-hint">{free ? `Debt-free ${free}` : "No payoff date"}</Chip>
           </Clickable>
         )}
-        <Clickable label="Show what is left on each debt" onOpen={(el) => details.open(leftSource(), el)} onWarm={() => details.warm(leftSource())} className={chipBtn} data-testid="avalanche-debts-open">
+        <Clickable label="Show what is left on each debt" onOpen={openLeft} onWarm={() => void loadSources()} className={chipBtn} data-testid="avalanche-debts-open">
           <Chip>{open} {open === 1 ? "debt" : "debts"}</Chip>
         </Clickable>
         {interest != null ? <Chip data-testid="avalanche-interest-left">Interest left {whole(interest)}</Chip> : null}

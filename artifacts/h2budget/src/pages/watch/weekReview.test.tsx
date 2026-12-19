@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render as rtlRender, screen, cleanup, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // (Watch W7) The "Last week" card from a mocked hook: the lines, the total, the debt, the wins (or "No wins"), the plan
 // line; hidden with no review; calm wording; every figure the server's.
@@ -42,15 +43,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+
+// The pop-ups use the page's query client, as in the app.
+const render = (ui: React.ReactElement, opts?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>, ...opts });
+
 describe("Last week card", () => {
   it("draws the lines, the total, the debt, the wins and the plan from the stored review", () => {
     render(<WeekReview />);
     const card = screen.getByTestId("watch-review");
     expect(within(card).getByText("Last week")).toBeTruthy();
-    expect(within(card).getByText("$271 of $270")).toBeTruthy();
+    expect((card.textContent ?? "").replace(/\s+/g, " ")).toContain("$271 of $270");
     expect(screen.getByTestId("watch-review-range").textContent).toBe("Dec 6 to Dec 12 · $1 over");
-    expect(within(screen.getByTestId("watch-review-line-1")).getByText("$75 of $60")).toBeTruthy();
-    expect(within(screen.getByTestId("watch-review-line-3")).getByText("$51 of $50")).toBeTruthy();
+    expect(screen.getByTestId("watch-review-line-1").textContent).toContain("$75 of $60");
+    expect(screen.getByTestId("watch-review-line-3").textContent).toContain("$51 of $50");
     expect(screen.getAllByRole("img").map((e) => e.getAttribute("aria-label"))).toEqual(["Within", "Over", "Within", "Over", "Within"]);
     expect(screen.getByTestId("watch-review-debt").textContent).toBe("$700 lower than a week before, $350 paid");
     const wins = screen.getByTestId("watch-review-wins").textContent!;

@@ -13,9 +13,6 @@ import { buildPicture, buildWeeklyPicture, longMonth, aprWords, type PictureData
 import { Mountain } from "./Mountain";
 import { Race } from "./Race";
 import { TableDisclosure } from "./chartKit";
-import { useDetails } from "@/components/details/useDetails";
-import { piecesSource } from "@/components/details/piecesSource";
-import { debtMarkPieces, monthPieces } from "@/lib/clickIn/picture";
 
 export type PictureView = "mountain" | "race";
 export const VIEW_KEY = "h2.debt.picture.view";
@@ -81,7 +78,6 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
   const [hidden, setHidden] = useState(0);
   const onHidden = useCallback((n: number) => setHidden(n), []);
 
-  const details = useDetails();
   const { debts, sim, settings } = plan;
   const weeklyOn = settings?.extraCadence === "weekly";
   // Weekly households: the weekly plan the page's own date comes from; monthly: the page's monthly run.
@@ -98,25 +94,6 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
     if (weeklyOn) return weekly ? buildWeeklyPicture(weekly, info) : null;
     return buildPicture(sim, info);
   }, [debts, sim, names, weeklyOn, weekly]);
-
-  // ⭐ Click-in 2b: a month of the Mountain opens each debt's balance then; a Race bar opens that debt's payments and payoff month.
-  const openMonth = (index: number, el: Element | null) => {
-    if (!p) return;
-    const m = monthPieces(p, index);
-    details.open(
-      piecesSource({ id: `picture-month-${index}-${p.totals[index]}`, title: m.title, noun: { one: "debt", many: "debts" }, empty: "Nothing left then.", pieces: m.pieces, labelHead: "Debt", subHead: index === 0 ? "" : "This month", amountHead: "Balance" }),
-      el as HTMLElement | null,
-    );
-  };
-  const openDebt = (id: string, el: Element | null) => {
-    const d = p?.debts.find((x) => x.id === id);
-    if (!d) return;
-    const m = debtMarkPieces(d);
-    details.open(
-      piecesSource({ id: `picture-debt-${id}`, title: m.title, noun: { one: "part", many: "parts" }, empty: "Nothing paid.", pieces: m.pieces, note: m.note, labelHead: "Payments", amountHead: "Total" }),
-      el as HTMLElement | null,
-    );
-  };
 
   if (weeklyOn && !weekly && wq.isLoading) return <Skeleton className="h-[520px] w-full rounded-card" />;
   if (!debts || !settings || !p) return null;
@@ -161,13 +138,12 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
           {sub}
         </p>
         <div className="mt-4">
-          {view === "mountain" ? <Mountain p={p} label={aria} onHidden={onHidden} onMonth={openMonth} /> : <Race p={p} label={aria} onDebt={openDebt} />}
+          {view === "mountain" ? <Mountain p={p} label={aria} onHidden={onHidden} /> : <Race p={p} label={aria} />}
         </div>
         <TableDisclosure label={view === "mountain" ? "the debt mountain" : "the payoff race"}>
           <PictureTable p={p} view={view} />
         </TableDisclosure>
       </div>
-      {details.node}
     </Card>
   );
 }

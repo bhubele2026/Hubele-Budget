@@ -17,16 +17,7 @@ export function stretches(d: PictureDebt): { split: number; end: number } {
   return { split: Math.min(d.firstExtraX, end), end };
 }
 
-export function Race({
-  p,
-  label,
-  onDebt,
-}: {
-  p: PictureData;
-  label: string;
-  /** (click-in 2b) A debt's bar was picked (click, Enter or Space): its balance, rate, payments and payoff month open. */
-  onDebt?: (debtId: string, trigger: Element | null) => void;
-}) {
+export function Race({ p, label }: { p: PictureData; label: string }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const { tip, bind } = useTip(frame);
@@ -98,28 +89,11 @@ export function Race({
               <text x={0} y={start + 13 + lns.length * nameLine} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
                 {aprWords(d.apr)} · {whole(d.balance)}
               </text>
-              <g
-                tabIndex={0}
-                role={onDebt ? "button" : "img"}
-                aria-label={onDebt ? `Show ${d.name}: balance, rate, payments and payoff month. ${aria}` : aria}
-                className={`outline-none hover:opacity-80 focus-visible:opacity-80 focus-visible:[&>rect]:stroke-[var(--color-foreground)] ${onDebt ? "cursor-pointer" : ""}`}
-                {...handlers}
-                {...(onDebt
-                  ? {
-                      onClick: (e: React.MouseEvent<SVGGElement>) => onDebt(d.id, e.currentTarget),
-                      onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onDebt(d.id, e.currentTarget);
-                        }
-                      },
-                    }
-                  : {})}
-              >
+              <g tabIndex={0} role="img" aria-label={aria} className="outline-none hover:opacity-80 focus-visible:opacity-80" {...handlers}>
                 {split > 0 ? <path d={bar(X(0), d.firstExtraX === null ? X(end) : X(split) - 1, y, d.firstExtraX === null)} fill="var(--dp-ra)" /> : null}
                 {d.firstExtraX !== null ? <path d={bar(split > 0 ? X(split) + 1 : X(0), X(end), y, true)} fill="var(--dp-rb)" /> : null}
                 {/* a generous invisible target so thin bars are easy to hit */}
-                <rect x={X(0)} y={y - 6} width={Math.max(1, X(end) - X(0))} height={BH + 12} fill="transparent" stroke="transparent" strokeWidth={2} />
+                <rect x={X(0)} y={y - 6} width={Math.max(1, X(end) - X(0))} height={BH + 12} fill="transparent" />
               </g>
               {end < p.xMax - 0.5 ? (
                 <text x={X(end) + 10} y={y + BH - 2} fontSize={12} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>

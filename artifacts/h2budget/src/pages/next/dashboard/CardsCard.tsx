@@ -20,8 +20,6 @@ import { GhostDiv } from "@/components/ui/skeleton";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { amexRowsSource } from "@/components/details/amexRowsSource";
-import { piecesSource } from "@/components/details/piecesSource";
-import { cardsOwedPieces } from "@/lib/clickIn/spending";
 import { nameWithMask } from "@/lib/accountIdentity";
 import { GoCard } from "./overviewParts";
 
@@ -62,16 +60,7 @@ export default function CardsCard() {
     amexRowsSource({ accountId: "all", period: first.summary, mode: "wk", bucket: "purchases", ...(summary ? { expectedCount: summary.purchases.count } : {}) });
   const weekCount = summary?.purchases.count ?? 0;
   // ⭐ Click-in 2b: what is owed opens the cards it is made of (each card's balance; the summary's own figures).
-  const owedSource = () =>
-    piecesSource({
-      id: "overview-cards-owed",
-      title: "Owed on the cards",
-      noun: { one: "card", many: "cards" },
-      empty: "No cards.",
-      pieces: cardsOwedPieces(cards, owedTotal, cardLabelOf),
-      labelHead: "Card",
-      amountHead: "Owed",
-    });
+  const loadSources = () => import("@/lib/clickIn/overviewSources");
   const cardById = useMemo(() => new Map(cards.map((c) => [c.accountId, c] as const)), [cards]);
 
   return (
@@ -81,8 +70,8 @@ export default function CardsCard() {
           owedTotal != null ? (
             <Clickable
               label="Show what is owed on each card"
-              onOpen={(el) => details.open(owedSource(), el)}
-              onWarm={() => details.warm(owedSource())}
+              onOpen={(el) => void loadSources().then((m) => details.open(m.owedSource(cards, owedTotal, cardLabelOf), el))}
+              onWarm={() => void loadSources()}
               className="!min-h-0 !min-w-0 -mr-2 px-2"
               data-testid="overview-cards-owed-open"
             >

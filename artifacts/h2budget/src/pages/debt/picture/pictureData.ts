@@ -24,11 +24,6 @@ export type PictureDebt = {
   /** x where the plan's extra payment first lands on this debt; null when it never does. */
   firstExtraX: number | null;
   firstExtraDate: Date | null;
-  /** (click-in 2b) Monthly plan only: what the plan pays this debt in each month, minimum and extra (index m = month m; 0 = today). */
-  paid?: number[];
-  /** (click-in 2b) Monthly plan only: all the minimums and all the extra the plan pays this debt, to its payoff month. */
-  minPaidTotal?: number;
-  extraPaidTotal?: number;
 };
 
 export type PictureData = {
@@ -49,8 +44,6 @@ export type PictureData = {
   debts: PictureDebt[];
   /** The sum of all layers at each point. */
   totals: number[];
-  /** (click-in 2b) A plain-word name for each point, aligned to `xs`: "Today", "March 2028", "Fri, Mar 3". */
-  labels?: string[];
 };
 
 const EPS = 0.005;
@@ -68,9 +61,6 @@ export function buildPicture(
   for (const snap of first.perDebt) {
     if (snap.startBalance <= EPS) continue;
     const series = [snap.startBalance];
-    const paid = [0];
-    let minPaidTotal = 0;
-    let extraPaidTotal = 0;
     let payoffMonth = N;
     let firstExtra: number | null = null;
     let gone = false;
@@ -78,11 +68,6 @@ export function buildPicture(
       const p = sim.months[i]!.perDebt.find((x) => x.id === snap.id);
       const end = p ? p.endBalance : 0;
       series.push(gone ? 0 : end);
-      paid.push(gone || !p ? 0 : Math.round((p.minPaid + p.extraPaid) * 100) / 100);
-      if (!gone && p) {
-        minPaidTotal += p.minPaid;
-        extraPaidTotal += p.extraPaid;
-      }
       if (p && p.extraPaid > EPS && firstExtra === null) firstExtra = i + 1;
       if (!gone && end <= EPS) {
         gone = true;
@@ -102,9 +87,6 @@ export function buildPicture(
       payoffDate: monthDates[payoffMonth - 1]!,
       firstExtraX: firstExtra === null ? null : firstExtra - 1,
       firstExtraDate: firstExtra === null ? null : monthDates[firstExtra - 1]!,
-      paid,
-      minPaidTotal: Math.round(minPaidTotal * 100) / 100,
-      extraPaidTotal: Math.round(extraPaidTotal * 100) / 100,
     });
   }
   if (debts.length === 0) return null;
@@ -120,7 +102,6 @@ export function buildPicture(
     total: sum(debts, 0),
     debts,
     totals: xs.map((_, m) => sum(debts, m)),
-    labels: xs.map((x) => (x === 0 ? "Today" : longMonth(monthDates[x - 1]!))),
   };
 }
 
@@ -179,7 +160,6 @@ export function buildWeeklyPicture(
     return vals[k - 1]! + ((vals[k]! - vals[k - 1]!) * (x - x0)) / (x1 - x0);
   };
   const free = localDate(w.debtFreeDate);
-  const start0 = localDate(w.today);
   const debts: PictureDebt[] = w.debts
     .filter((d) => d.balance > EPS && d.payoffDate)
     .map((d) => {
@@ -221,11 +201,6 @@ export function buildWeeklyPicture(
     total: sum(debts, 0),
     debts,
     totals: xs.map((_, i) => sum(debts, i)),
-    labels: xs.map((x) => {
-      if (x === 0) return "Today";
-      const d = new Date(start0.getFullYear(), start0.getMonth(), start0.getDate() + x);
-      return d.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric" });
-    }),
   };
 }
 

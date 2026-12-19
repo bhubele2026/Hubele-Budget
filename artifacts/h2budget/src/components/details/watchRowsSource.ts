@@ -1,7 +1,6 @@
 import { getGetWatchWeekRowsQueryKey, getWatchWeekRows, type GetWatchWeekRowsParams } from "@workspace/api-client-react/features";
 import type { RowsSource } from "./types";
 
-const MIN = 60_000;
 
 /**
  * ⭐ (click-in 2b) A Watch week figure as a rows source: the parts of the figure the hourly look STORED. `figure` is the number
@@ -37,8 +36,8 @@ export function watchWeekRowsSource(input: {
     query: {
       queryKey: getGetWatchWeekRowsQueryKey(params),
       queryFn: () => getWatchWeekRows(params),
-      staleTime: MIN,
-      gcTime: 10 * MIN,
+      staleTime: 0, // fresh on every open: the rows move with a sync, and the landing carries no key to invalidate
+      gcTime: 0,
     },
   };
 }

@@ -13,8 +13,6 @@ import { GoCard } from "./overviewParts";
 import { useCardNames } from "@/hooks/use-card-names";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
-import { piecesSource } from "@/components/details/piecesSource";
-import { overLineBreakdown, overLinesPieces } from "@/lib/clickIn/spending";
 
 /** The mockup shows seven; the rest are one quiet "N more" that opens Budget. */
 export const OVER_SHOWN = 7;
@@ -46,26 +44,7 @@ export default function OverBudgetCard() {
   // ⭐ Click-in 2b: the month's figure opens every line that is over, each with its over amount; one line's amount opens
   // what it spent and what it planned (over = spent - planned: the Budget page's own rule, `envelopeRow`).
   const details = useDetails();
-  const listSource = () =>
-    piecesSource({
-      id: `overview-over-${month}`,
-      title: `Over budget in ${monthWord(month, "long")}`,
-      noun: { one: "line", many: "lines" },
-      empty: "Nothing over.",
-      pieces: overLinesPieces(rows, cardNames.savedName),
-      labelHead: "Line",
-      subHead: "Spent of planned",
-      amountHead: "Over",
-    });
-  const lineSource = (r: (typeof rows)[number]) =>
-    piecesSource({
-      id: `overview-over-line-${month}-${r.id}`,
-      title: `${cardNames.savedName(r.name)}, over`,
-      noun: { one: "part", many: "parts" },
-      empty: "Nothing over.",
-      pieces: overLineBreakdown(r),
-      labelHead: "Part",
-    });
+  const loadSources = () => import("@/lib/clickIn/overviewSources");
   const shown = rows.slice(0, OVER_SHOWN);
   const more = rows.length - shown.length;
   const max = shown[0]?.over ?? 0;
@@ -75,8 +54,8 @@ export default function OverBudgetCard() {
     rows.length > 0 ? (
       <Clickable
         label={`Show the ${rows.length} ${rows.length === 1 ? "line" : "lines"} over budget`}
-        onOpen={(el) => details.open(listSource(), el)}
-        onWarm={() => details.warm(listSource())}
+        onOpen={(el) => void loadSources().then((m) => details.open(m.overListSource(month, rows, cardNames.savedName), el))}
+        onWarm={() => void loadSources()}
         className="!min-h-0 !min-w-0 -mr-2 px-2"
         data-testid="overview-over-open"
       >
@@ -96,7 +75,7 @@ export default function OverBudgetCard() {
         ) : (
           <div data-testid="overview-over-list" className={`body-in ${barGrid}`}>
             {shown.map((r, i) => (
-              <BarRow key={r.id} name={cardNames.savedName(r.name)} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} shared data-testid={`overview-over-${r.id}`} onClick={() => details.open(lineSource(r))} />
+              <BarRow key={r.id} name={cardNames.savedName(r.name)} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} shared data-testid={`overview-over-${r.id}`} onClick={() => void loadSources().then((m) => details.open(m.overLineSource(month, r, cardNames.savedName)))} />
             ))}
             {more > 0 ? (
               <Link href="/budget" className="col-span-3 mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">

@@ -103,6 +103,16 @@ describe("Overview Cards card: click-in", () => {
     expect(screen.getByTestId("tx-drawer-meta").textContent).toContain("Blue Card ••7731");
   });
 
+  it("the owed figure opens each card's balance; the footer is the owed total; no navigation", async () => {
+    wrap(<CardsCard />);
+    fireEvent.click(screen.getByTestId("overview-cards-owed-open"));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-title").textContent).toBe("Owed on the cards");
+    expect(screen.getByTestId("details-total").textContent).toBe("2 rows · $13,203.00");
+    fireEvent.click(screen.getByTestId("details-body"));
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
   it("the card itself still opens Cards (blank space inside it, and Enter on it)", async () => {
     wrap(<CardsCard />);
     fireEvent.click(screen.getByTestId("overview-cards"));

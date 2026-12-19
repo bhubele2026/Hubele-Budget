@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useSpine } from "@/hooks/useSpine";
 import { bankMatches } from "@/lib/bankMatches";
 import { shortDateOfInstant } from "@/lib/dates";
@@ -10,13 +10,12 @@ import { GhostDiv } from "@/components/ui/skeleton";
 import { useCashSignalQ } from "./queries";
 import { dayLabel } from "./shared";
 import { GoCard } from "./overviewParts";
-import { Clickable } from "@/components/details/Clickable";
-import { useDetails } from "@/components/details/useDetails";
-import { piecesSource } from "@/components/details/piecesSource";
-import { checkingPieces } from "@/lib/clickIn/checking";
 
 // The chart is its own lazy chunk (one small SVG, no chart library) behind a same-size placeholder.
 const ForecastLine = lazy(() => import("./ForecastLine"));
+// (click-in 2b) The pop-up for the Checking figure: its own chunk, fetched on hover or focus, so the landing carries only the button.
+const importDetails = () => import("./CheckingDetails");
+const CheckingDetails = lazy(importDetails);
 
 const LINE_H = "h-[190px]";
 
@@ -53,19 +52,9 @@ export default function OverviewChecking() {
   const lowDay = low?.date ? dayLabel(low.date) : null;
   const payday = nextPayday(cash.data);
 
-  // ⭐ Click-in: the Checking figure opens the parts that add up to it (the bank's reading, what rolled since, what savings holds).
-  const details = useDetails();
-  const parts = s ? checkingPieces(s) : null;
-  const checkingSource = () =>
-    piecesSource({
-      id: "overview-checking",
-      title: "Checking",
-      noun: { one: "part", many: "parts" },
-      empty: "No bank balance yet.",
-      pieces: parts?.pieces ?? [],
-      labelHead: "Part",
-      subHead: "Day",
-    });
+  // ⭐ Click-in 2b: the Checking figure opens the parts that add up to it (the bank's reading, what rolled since, what savings holds).
+  const [ask, setAsk] = useState<{ n: number; el: HTMLElement | null } | null>(null);
+  const canOpen = !!s && !updating && v?.balance != null;
 
   const proj = cash.data;
   const points = useMemo(
@@ -82,12 +71,14 @@ export default function OverviewChecking() {
       <Card hero className="h-full">
         <Label>Checking</Label>
         {/* One structure whether or not the parts are ready (so the number never re-mounts and rolls twice): until they are, the button is off. */}
-        <Clickable
-          label="Show what makes up the checking balance"
-          disabled={!parts || parts.pieces.length === 0 || updating}
-          onOpen={(el) => details.open(checkingSource(), el)}
-          onWarm={() => details.warm(checkingSource())}
-          className="-ml-2 mt-2 justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/60 disabled:cursor-default disabled:hover:bg-transparent"
+        <button
+          type="button"
+          aria-label="Show what makes up the checking balance"
+          disabled={!canOpen}
+          onClick={(e) => setAsk((a) => ({ n: (a?.n ?? 0) + 1, el: e.currentTarget }))}
+          onPointerEnter={() => void importDetails()}
+          onFocus={() => void importDetails()}
+          className="press -ml-2 mt-2 inline-flex min-h-8 rounded-control px-2 hover:bg-hero-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hero-ink/60 disabled:pointer-events-none"
           data-testid="overview-checking-open"
         >
           <BigNumber
@@ -96,7 +87,7 @@ export default function OverviewChecking() {
             tone={s && !updating && shown != null && Number(shown) < 0 ? "bad" : "ink"}
             data-testid="overview-checking-value"
           />
-        </Clickable>
+        </button>
         <div className="mt-3 flex min-h-7 flex-wrap gap-2" data-testid="overview-checking-chips">
           {match?.state === "matches" ? (
             <Chip tone="good" data-testid="overview-matches">Matches bank</Chip>
@@ -127,7 +118,11 @@ export default function OverviewChecking() {
       </Card>
     </GoCard>
     {/* Outside the card: a click inside the pop-up must never reach the card's own "go to Forecast". */}
-    {details.node}
+    {ask && s ? (
+      <Suspense fallback={null}>
+        <CheckingDetails key={ask.n} spine={s} trigger={ask.el} />
+      </Suspense>
+    ) : null}
     </>
   );
 }

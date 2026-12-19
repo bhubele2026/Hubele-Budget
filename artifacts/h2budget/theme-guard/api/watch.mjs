@@ -38,3 +38,13 @@ export const watch = {
 export const watchRecord = (q) => ({ from: q?.get?.("from") ?? "2026-11-04", to: q?.get?.("to") ?? "2026-11-10", days: [4, 5, 6, 7, 8, 9, 10].map((d, i) => day(d, i)) });
 export const watchLearned = { counts: { merchants: 84, categories: 14, lines: 9, repeatMerchants: 6, yearly: 3 }, computedAt: "2026-11-10T09:00:00.000Z", weeksCovered: 26, expected: [], loweredKinds: [] };
 export const watchFixes = { debtFreeMonth: "2029-03", skipped: null, fixes: [] };
+
+// (Click-in 2b) The rows behind a stored week figure: invented charges that add up to the figure asked for.
+export function watchWeekRows(q) {
+  const figure = Number(q.get("figure") ?? 0);
+  const first = Math.round((figure * 0.6) * 100) / 100;
+  const rest = Math.round((figure - first) * 100) / 100;
+  const row = (id, date, name, amount) => ({ id, date, name, accountName: "Everyday Card", mask: "4417", categoryName: "Groceries", pending: false, amount: amount.toFixed(2) });
+  const rows = figure > 0 ? [row("t-wr1", "2026-11-09", "Corner Market", first), row("t-wr2", "2026-11-08", "Fresh Basket", rest)] : [];
+  return { period: { start: q.get("start") ?? "2026-11-08", end: q.get("end") ?? "2026-11-14" }, total: figure.toFixed(2), liveTotal: figure.toFixed(2), count: rows.length, capped: false, limit: 200, note: null, rows };
+}

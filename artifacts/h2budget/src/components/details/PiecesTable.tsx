@@ -33,7 +33,7 @@ export function PiecesTable({
         {pieces.map((p) => (
           <tr key={p.key} style={{ height: rowPx }} data-testid={`details-piece-${p.key}`}>
             <td className={`${td} w-full max-w-0 !py-1 pl-6`}>
-              <div className="truncate font-medium text-foreground" title={p.label}>
+              <div className="line-clamp-2 whitespace-normal break-words font-medium leading-snug text-foreground" title={p.label}>
                 {p.label}
               </div>
             </td>

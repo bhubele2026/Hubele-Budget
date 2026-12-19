@@ -1,5 +1,6 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -130,6 +131,11 @@ beforeEach(() => {
   late.review = { plannedMonth: { late: 4 } };
 });
 afterEach(() => cleanup());
+
+
+// The pop-ups use the page's query client, as in the app.
+const render = (ui: React.ReactElement, opts?: Parameters<typeof rtlRender>[1]) =>
+  rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>, ...opts });
 
 describe("ForecastScreen", () => {
   it("head shows the ctx figures: lowest and its day, today, payday, ends", () => {

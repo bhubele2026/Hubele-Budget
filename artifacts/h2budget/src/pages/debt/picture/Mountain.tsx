@@ -55,18 +55,7 @@ export function mountainLayout(p: PictureData, width: number, height: number) {
   return { narrow, x0, x1, yT, yB, top, step, X, Y, layers, labelled, col, balRight: x0 - 14, hidden: layers.length - labelled.length };
 }
 
-export function Mountain({
-  p,
-  label,
-  onHidden,
-  onMonth,
-}: {
-  p: PictureData;
-  label: string;
-  onHidden?: (n: number) => void;
-  /** (click-in 2b) A point of the picture was picked (index into `p.xs`): a click on a layer opens the month at that spot, a month label or Enter opens its own. */
-  onMonth?: (index: number, trigger: Element | null) => void;
-}) {
+export function Mountain({ p, label, onHidden }: { p: PictureData; label: string; onHidden?: (n: number) => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const fonts = useFontsReady();
@@ -82,26 +71,6 @@ export function Mountain({
   for (let v = 0; v <= g.top + 1e-6; v += g.step) gridVals.push(v);
   const free = `Debt-free, ${longMonth(p.debtFreeDate)}`;
   const txt = { fontFamily: "var(--font-figure, inherit)" } as const;
-  /** The point of the picture nearest a pixel column of the frame. */
-  const nearest = (clientX: number): number => {
-    const left = frame.current?.getBoundingClientRect().left ?? 0;
-    const px = clientX - left;
-    let best = 0;
-    for (let m = 1; m < p.xs.length; m++) if (Math.abs(g.X(p.xs[m]!) - px) < Math.abs(g.X(p.xs[best]!) - px)) best = m;
-    return best;
-  };
-  /** The point whose x is closest to a tick's x (a month label). */
-  const pointOfTick = (x: number): number => {
-    let best = 0;
-    for (let m = 1; m < p.xs.length; m++) if (Math.abs(p.xs[m]! - x) < Math.abs(p.xs[best]! - x)) best = m;
-    return best;
-  };
-  const press = (index: number) => (e: React.KeyboardEvent<SVGElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onMonth?.(index, e.currentTarget);
-    }
-  };
   return (
     <div ref={frame} className="relative w-full" data-testid="picture-mountain">
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label} className="block overflow-visible">
@@ -127,14 +96,8 @@ export function Mountain({
               stroke="var(--dp-gap)"
               strokeWidth={2}
               strokeLinejoin="round"
-              className={`outline-none hover:opacity-80 focus-visible:opacity-80 focus-visible:[stroke-width:3] focus-visible:[stroke:var(--color-foreground)] ${onMonth ? "cursor-pointer" : ""}`}
+              className="outline-none hover:opacity-80 focus-visible:opacity-80"
               {...bind(title, lines)}
-              {...(onMonth
-                ? {
-                    onClick: (e: React.MouseEvent<SVGPathElement>) => onMonth(nearest(e.clientX), e.currentTarget),
-                    onKeyDown: press(d.payoffIndex),
-                  }
-                : {})}
             />
           );
         })}
@@ -162,31 +125,11 @@ export function Mountain({
             </g>
           );
         })}
-        {ticks.map((t) => {
-          const idx = pointOfTick(t.x);
-          const text = (
-            <text x={g.X(t.x)} y={g.yB + 22} textAnchor={t.x === 0 ? "start" : "middle"} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
-              {t.label}
-            </text>
-          );
-          return onMonth ? (
-            <g
-              key={t.x}
-              role="button"
-              tabIndex={0}
-              aria-label={`Show the debts in ${p.labels?.[idx] ?? t.label}`}
-              className="cursor-pointer outline-none hover:opacity-70 focus-visible:[&>rect]:stroke-[var(--color-foreground)]"
-              onClick={(e) => onMonth(idx, e.currentTarget)}
-              onKeyDown={press(idx)}
-              data-testid={`picture-tick-${t.x}`}
-            >
-              <rect x={g.X(t.x) - (t.x === 0 ? 2 : 24)} y={g.yB + 6} width={48} height={22} rx={4} fill="transparent" stroke="transparent" strokeWidth={2} />
-              {text}
-            </g>
-          ) : (
-            <g key={t.x}>{text}</g>
-          );
-        })}
+        {ticks.map((t) => (
+          <text key={t.x} x={g.X(t.x)} y={g.yB + 22} textAnchor={t.x === 0 ? "start" : "middle"} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
+            {t.label}
+          </text>
+        ))}
         <line x1={g.X(p.xMax)} x2={g.X(p.xMax)} y1={g.yT - 14} y2={g.yB} stroke="var(--color-brand-orange)" strokeWidth={2} />
         <circle cx={g.X(p.xMax)} cy={g.yB} r={5} fill="var(--color-brand-orange)" stroke="var(--dp-gap)" strokeWidth={2} />
         <text x={g.X(p.xMax) - 10} y={g.yT - 4} textAnchor="end" fontSize={13} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
