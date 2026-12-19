@@ -107,6 +107,14 @@ export function hookItemIdsOf(signal: Pick<HookSignal, "hookReserves" | "hookAmo
   return ids;
 }
 
+/** Each hook item's cadence (weekly or monthly), from the signal's own reserves and its named hooks. */
+export function hookCadenceByItem(signal: Pick<HookSignal, "hookReserves" | "hookAmountIgnored"> | null | undefined): Map<string, "weekly" | "monthly"> {
+  const out = new Map<string, "weekly" | "monthly">();
+  for (const r of signal?.hookReserves ?? []) out.set(r.recurringItemId, r.hook);
+  for (const h of signal?.hookAmountIgnored ?? []) if (!out.has(h.itemId)) out.set(h.itemId, h.cadence);
+  return out;
+}
+
 /**
  * ⭐ (Task 4, D) WHAT THE FORECAST TAKES FOR EACH HOOK OCCURRENCE — the register's figure.
  * `amountByKey`: Σ the cash signal's events for the occurrence (signed, by its own

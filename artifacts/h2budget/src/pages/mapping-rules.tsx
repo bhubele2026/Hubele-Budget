@@ -124,6 +124,9 @@ const FOCUS_PILL_DISMISSED_STORAGE_KEY =
 // which is the same as never having dismissed them.
 const FOCUS_PILL_DISMISSED_MAX = 50;
 
+/** The add-rule row's fields: 32 px tall, 13 px text, the same as every other picker and field (the shared `input` is 36 px / 14 px). */
+const ruleField = `${input.replace("py-2", "py-0").replace("text-body", "text-label")} h-8`;
+
 function focusBatchKey(ids: readonly string[]): string {
   // Sort so the URL's id ordering doesn't matter — `?focus=a,b` and
   // `?focus=b,a` are the same audit batch from the user's POV.
@@ -1801,7 +1804,7 @@ export default function MappingRulesPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={matchType} onValueChange={setMatchType}>
-              <SelectTrigger className={`${input} h-9 w-[7.5rem] py-0`} aria-label="If description match type">
+              <SelectTrigger className={`${ruleField} w-[7.5rem]`} aria-label="If description match type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -1811,7 +1814,7 @@ export default function MappingRulesPage() {
               </SelectContent>
             </Select>
             <input
-              className={`${input} h-9 w-44 py-0 md:w-52`}
+              className={`${ruleField} w-44 md:w-52`}
               placeholder="STARBUCKS"
               value={pattern}
               onChange={(e) => setPattern(e.target.value)}
@@ -1824,7 +1827,7 @@ export default function MappingRulesPage() {
             <Select value={categoryId} onValueChange={setCategoryId}>
               {/* ⚠️ Placeholder text is load-bearing: the drag/preview e2e specs locate this trigger with
                   `.filter({ hasText: "Select Category" })`. */}
-              <SelectTrigger className={`${input} h-9 w-48 py-0`} aria-label="Assign to category">
+              <SelectTrigger className={`${ruleField} w-48`} aria-label="Assign to category">
                 <SelectValue placeholder="Select Category" />
               </SelectTrigger>
               <SelectContent>
@@ -1837,7 +1840,7 @@ export default function MappingRulesPage() {
             </Select>
             <button
               type="button"
-              className={`${btn} h-9`}
+              className={`${btn} h-8 py-0 text-label`}
               onClick={handleAddRule}
               disabled={!pattern || !categoryId || createRule.isPending}
               data-testid="btn-add-rule"

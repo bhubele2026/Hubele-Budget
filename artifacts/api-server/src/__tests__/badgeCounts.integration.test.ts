@@ -48,6 +48,7 @@ import {
   plaidItemsTable,
 } from "@workspace/db";
 import forecastRouter from "../routes/forecast";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -227,9 +228,15 @@ describe("GET /forecast/review-count", () => {
       amount: "-10",
     });
 
-    const r = await fetch(`${baseUrl}/forecast/review-count`);
-    expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ count: 4 });
+    // (G1 item 2) A row is asked about only when a planned item has its amount and direction: one open plan per amount.
+    const plans = await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: ["50", "20", "10", "15", "30"], firstDue: "2026-05-28" });
+    try {
+      const r = await fetch(`${baseUrl}/forecast/review-count`);
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ count: 4 });
+    } finally {
+      await removeOpenPlans(TEST_HOUSEHOLD_ID, plans);
+    }
   });
 
   it("finds the checking account from the snapshot mask when the stored pointer is missing", async () => {
@@ -267,8 +274,13 @@ describe("GET /forecast/review-count", () => {
       source: "plaid:chase",
     });
 
-    const r = await fetch(`${baseUrl}/forecast/review-count`);
-    expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ count: 1 });
+    const plans = await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: ["40"], firstDue: "2026-05-28" });
+    try {
+      const r = await fetch(`${baseUrl}/forecast/review-count`);
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ count: 1 });
+    } finally {
+      await removeOpenPlans(TEST_HOUSEHOLD_ID, plans);
+    }
   });
 });

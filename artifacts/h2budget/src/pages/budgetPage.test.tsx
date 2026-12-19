@@ -55,7 +55,7 @@ vi.mock("wouter", () => ({
 }));
 // The card's one name is pinned in lib/cardName.test.ts and cardNamesOneName.test.tsx; this file is about something else.
 vi.mock("@/hooks/use-card-names", () => ({
-  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n }),
+  useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l.replace("Old Saved Card", "Short Card ••4410") }),
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: toastMock }) }));
 vi.mock("@workspace/api-client-react", () => ({
@@ -308,6 +308,14 @@ describe("biggest charges", () => {
     const names = within(card).getAllByText(/BIG/).map((e) => e.textContent);
     expect(names).toEqual(["BIG ONE", "BIG TWO"]);
     expect(within(card).queryByText("A PAYCHECK")).toBeNull();
+  });
+
+  it("(G2 item 9) a recorded card payment prints the card's one name, not the saved debt name", () => {
+    bigTxns.push({ id: "bp", description: "Payment — Old Saved Card", amount: "-300.00", occurredOn: "2026-05-06", categoryId: "c-rent", isTransfer: false });
+    renderPage();
+    const card = screen.getByTestId("biggest-charges");
+    expect(within(card).getByText("Payment — Short Card ••4410")).toBeTruthy();
+    expect(within(card).queryByText(/Old Saved Card/)).toBeNull();
   });
 });
 

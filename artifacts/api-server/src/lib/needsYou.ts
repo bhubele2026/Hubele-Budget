@@ -1,11 +1,13 @@
-import { and, desc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, or } from "drizzle-orm";
 import { db, budgetCategoriesTable, categoryDecisionsTable, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import { addDaysISO, isCardLedgerRow } from "@workspace/avalanche-core";
 import { loadAnnotatedRows } from "./bankLedger";
 import { OPEN_DECISION, directionConflictsOf } from "./categorizer/review";
 import { DIRECTION_EXPLANATION } from "./categorizer/direction";
 import { readUnresolvedBankRows } from "./unresolvedBankRows";
-import { planBankMatches, listAutoDone, type MatchSuggestion } from "./bankAutoSort";
+import { planBankMatches, listAutoDone, plannedRowTest, type MatchSuggestion } from "./bankAutoSort";
+import { computeCashSignalDetailed } from "./cashSignal";
+import { POSITION_HORIZON_DAYS } from "./moneyPosition";
 import { loadConfirmedPairIds } from "./paymentTwins";
 
 /**
@@ -14,10 +16,13 @@ import { loadConfirmedPairIds } from "./paymentTwins";
  * Everything H2 still needs a person for, after the auto-sort
  * (lib/bankAutoSort.ts) did what it was sure of:
  *
- *   match     the bank rows still waiting for a match — EXACTLY the rows the
- *             Review badge has always counted (`readUnresolvedBankRows`: this
- *             household month, the forecast's account, in the forecast, no
- *             deciding answer);
+ *   match     the bank rows still waiting for a match (`readUnresolvedBankRows`:
+ *             this household month, the forecast's account, in the forecast, no
+ *             deciding answer) that are PLANNED: a planned item has the row's
+ *             amount to the cent and its direction (`plannedRowTest`). Any other
+ *             row is not planned and is not asked for a match; it is on the list
+ *             only when its category is unsure (an open decision, or none or a
+ *             provisional one on the row), and then it asks for the category;
  *   category  the categorization review queue (open decisions: provisional or
  *             queued, unresolved, not undone), ONE item per charge. A charge on
  *             both lists is one item, kind "match", whose reason mentions the
@@ -70,8 +75,32 @@ export interface NeedsYou {
 }
 
 /** The ids behind the count: the match rows, and the charges only the queue holds. */
-async function readNeedsYouIds(householdId: string, ownerUserId: string) {
-  const waiting = await readUnresolvedBankRows(householdId, ownerUserId);
+type NeedsYouLedger = Awaited<ReturnType<typeof computeCashSignalDetailed>>["ledger"];
+/** The forecast ledger a caller already holds (the spine's, the banking review's): handed in so a badge never builds a second one. */
+export interface NeedsYouReadOpts {
+  ledger?: NeedsYouLedger | PromiseLike<NeedsYouLedger>;
+}
+
+async function readNeedsYouIds(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}) {
+  // A caller's ledger may be a derived promise nobody else awaits (when no row is waiting, or an earlier read fails first):
+  // wrap it once, before the first await, and mark it handled, so a failed build never ends as an unhandled rejection.
+  // Where it IS awaited below, the real error still surfaces to the request.
+  const ledgerP = opts.ledger === undefined ? undefined : Promise.resolve(opts.ledger);
+  ledgerP?.catch(() => {});
+  const unanswered = await readUnresolvedBankRows(householdId, ownerUserId);
+  // ⭐ (G1 item 2) A row is asked about a match only when it is a planned one: a planned item has its amount to the cent and
+  // its direction (`plannedRowTest`), or its pair is in question (`pairInQuestion`). The rest are not planned: no match question (nothing is written; the row stays
+  // unanswered). They stay in Needs you only through their open category decision, below. The ledger is the spine's own
+  // cached 90-day read, so a badge does not build a second one.
+  let ledger: NeedsYouLedger | null = null;
+  let waiting = unanswered;
+  if (unanswered.rows.length > 0) {
+    ledger = ledgerP
+      ? await ledgerP
+      : (await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS })).ledger;
+    const planned = plannedRowTest(ledger);
+    waiting = { ...unanswered, rows: unanswered.rows.filter((r) => r.pairInQuestion || planned(r)) };
+  }
   const matchIds = waiting.rows.map((r) => r.id);
   // ⭐ (F1 item 3) Both rows of a confirmed payment pair are answered: the queue does not hold them either.
   const pairIds = [...(await loadConfirmedPairIds(householdId, addDaysISO(waiting.today, -120), waiting.today))];
@@ -86,8 +115,28 @@ async function readNeedsYouIds(householdId: string, ownerUserId: string) {
         pairIds.length > 0 ? notInArray(categoryDecisionsTable.transactionId, pairIds) : undefined,
       ),
     );
-  const categoryIds = rows.map((r) => r.id);
-  return { waiting, matchIds, pairIds, categoryIds, categoryOnly: categoryIds.length };
+  // ⭐ (G1 item 2) A row that is not asked for a match still has its category to settle when it has none or only a provisional
+  // one (the Register's own "unsure": `!categoryId || categoryProvisional`), even with no open decision to carry it.
+  const matchSet = new Set(matchIds);
+  const droppedIds = unanswered.rows.map((r) => r.id).filter((id) => !matchSet.has(id));
+  const unsureRows =
+    droppedIds.length > 0
+      ? await db
+          .select({ id: transactionsTable.id, categoryId: transactionsTable.categoryId })
+          .from(transactionsTable)
+          .where(
+            and(
+              eq(transactionsTable.householdId, householdId),
+              inArray(transactionsTable.id, droppedIds),
+              or(isNull(transactionsTable.categoryId), eq(transactionsTable.categoryProvisional, true)),
+            ),
+          )
+      : [];
+  const decided = new Set(rows.map((r) => r.id));
+  const unsureOnlyIds = unsureRows.map((r) => r.id).filter((id) => !decided.has(id) && !pairIds.includes(id));
+  const unsureHasCategory = new Set(unsureRows.filter((r) => r.categoryId !== null).map((r) => r.id));
+  const categoryIds = [...rows.map((r) => r.id), ...unsureOnlyIds];
+  return { waiting, ledger, matchIds, pairIds, categoryIds, unsureOnlyIds, unsureHasCategory, categoryOnly: categoryIds.length };
 }
 
 export interface NeedsYouCounts {
@@ -119,15 +168,15 @@ async function countCardRows(householdId: string, ids: string[]): Promise<number
  * forecast ledger, no item detail. The split is done here, over the whole list,
  * because `items` is capped.
  */
-export async function countNeedsYouSplit(householdId: string, ownerUserId: string): Promise<NeedsYouCounts> {
-  const { matchIds, categoryIds } = await readNeedsYouIds(householdId, ownerUserId);
+export async function countNeedsYouSplit(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}): Promise<NeedsYouCounts> {
+  const { matchIds, categoryIds } = await readNeedsYouIds(householdId, ownerUserId, opts);
   const ids = [...matchIds, ...categoryIds];
   const card = await countCardRows(householdId, ids);
   return { total: ids.length, card, other: ids.length - card };
 }
 
-export async function countNeedsYou(householdId: string, ownerUserId: string): Promise<number> {
-  const { matchIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
+export async function countNeedsYou(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}): Promise<number> {
+  const { matchIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId, opts);
   return matchIds.length + categoryOnly;
 }
 
@@ -190,7 +239,7 @@ export async function computeNeedsYou(
   opts: { limit?: number; since?: string } = {},
 ): Promise<NeedsYou> {
   const limit = Math.min(Math.max(1, opts.limit ?? NEEDS_YOU_DEFAULT_LIMIT), NEEDS_YOU_MAX_LIMIT);
-  const { waiting, matchIds, pairIds, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
+  const { waiting, ledger, matchIds, pairIds, unsureOnlyIds, unsureHasCategory, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
   const throughDate = waiting.today;
   const since = opts.since ?? addDaysISO(throughDate, -7);
   const count = matchIds.length + categoryOnly;
@@ -206,7 +255,7 @@ export async function computeNeedsYou(
     occurredOn: transactionsTable.occurredOn,
   };
   const [planning, onMatchRows, queueRows, autoDone] = await Promise.all([
-    matchIds.length > 0 ? planBankMatches(householdId, ownerUserId) : Promise.resolve(null),
+    matchIds.length > 0 ? planBankMatches(householdId, ownerUserId, ledger ? { ledger } : {}) : Promise.resolve(null),
     matchIds.length > 0
       ? db
           .select(decisionCols)
@@ -294,6 +343,16 @@ export async function computeNeedsYou(
           : null,
       reason: conflict ? DIRECTION_EXPLANATION[conflict] : categoryWhy(d.source, d.explanation, d.suggestedCategoryId),
     });
+  }
+  // Rows with no category to settle and no decision to carry it: "Pick a category", no suggestion.
+  if (unsureOnlyIds.length > 0) {
+    const dates = await db
+      .select({ id: transactionsTable.id, occurredOn: transactionsTable.occurredOn })
+      .from(transactionsTable)
+      .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, unsureOnlyIds)));
+    for (const t of dates) {
+      drafts.push({ id: `category:${t.id}`, txId: t.id, date: t.occurredOn, kind: "category", suggestion: null, reason: unsureHasCategory.has(t.id) ? "H2 isn't sure of the category." : "No category yet. Pick one." });
+    }
   }
   drafts.sort(
     (a, b) =>

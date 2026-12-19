@@ -33,6 +33,7 @@ import { AddBillFromRowDialog, seedFromBankRow, type AddBillSeed } from "@/compo
 import { isTyping } from "@/lib/reviewQueue";
 import { cn } from "@/lib/utils";
 import { btnLink, btnSecondarySm, btnSm, Card, cents, CategorySelect, Chip, emptyNote } from "@/ui";
+import { useCardNames } from "@/hooks/use-card-names";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
 import { ProposedFixes } from "./ProposedFixes";
 import { getAutoDoneQueryKey, getNeedsYouQueryKey, planOccurrenceOf, useAutoDone, useNeedsYou, type AutoDoneItem, type NeedsYouItem } from "./needsYouApi";
@@ -62,7 +63,7 @@ import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
 export const NEEDS_YOU_HINT = "Keys: j / k move, a or Enter OK, c change, s skip.";
 
 /** (2026-11-12) The list's columns on a desktop — the head row and every row share this one track list. */
-const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(9rem,var(--ny-name,14rem))_minmax(15rem,1fr)_6.5rem_3.5rem] md:gap-x-4";
+const NY_GRID = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 md:grid-cols-[3.5rem_minmax(0,1fr)_var(--ny-pick,15rem)_6.5rem_3.5rem] md:gap-x-4";
 
 const accountOf = (i: NeedsYouItem) => nameWithMask(i.accountName, i.mask);
 /** The suggestion in words (its label is written to follow "Looks like "), else why it waits — for the drawer and the
@@ -236,6 +237,7 @@ export function NeedsYou({
   hrefOfTx?: (tx: Transaction) => string | null;
 }) {
   const q = useNeedsYou();
+  const cardNames = useCardNames();
   useReadyMark("h2:banking-needs-you-ready", q.data !== undefined); // (PERF-0) the list is real
   const qc = useQueryClient();
   const categories = useListCategories({ query: { queryKey: getListCategoriesQueryKey(), staleTime: 10 * 60_000, gcTime: 30 * 60_000 } });
@@ -263,25 +265,42 @@ export function NeedsYou({
   const cats: readonly Category[] = categories.data ?? [];
   const names = useMemo(() => new Map(cats.map((c) => [c.id, c.name] as const)), [cats]);
   const items = useMemo(() => (q.data?.items ?? []).filter((i) => !gone.has(i.id)), [q.data, gone]);
-  // ONE name-column width for every row: the longest name (plus its account tag) in the list, measured once, so the
-  // columns share their edges and the picker takes everything the names do not need.
-  const [nameCol, setNameCol] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const first = listRef.current?.querySelector<HTMLElement>('[data-testid^="ny-open-"]');
-    const ctx = document.createElement("canvas").getContext("2d");
-    if (!first || !ctx) return;
-    const cs = getComputedStyle(first);
-    let widest = 0;
+  // ONE picker width for every row: the widest option label any row's picker can show (category names, plan labels,
+  // the placeholder), measured once in the picker's own font; the name column takes the rest and stays on one line.
+  const [pickCol, setPickCol] = useState<number | null>(null);
+  const pickLabels = useMemo(() => {
+    const out = new Set<string>(["Pick a match", "Pick a category", "Not a planned payment"]);
+    for (const c of cats) out.add(c.name);
     for (const it of items) {
-      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const nameW = ctx.measureText(it.name).width;
-      ctx.font = `400 11px ${cs.fontFamily}`;
-      const tagW = ctx.measureText(`${it.mask ? `••${it.mask.slice(-4)}` : it.accountName}${it.pending ? " · pending" : ""}`).width;
-      widest = Math.max(widest, nameW + 6 + tagW + 4);
+      if (it.kind !== "match") continue;
+      if (it.suggestion) out.add(shortMatchLabel(it.suggestion, planned));
+      for (const p of matchCandidates(planned, it.amount)) out.add(`${p.label} · ${dayWords(p.scheduledDate)}`);
     }
-    const next = widest > 0 ? Math.ceil(widest) : null;
-    setNameCol((c) => (c === next ? c : next));
-  }, [items]);
+    return [...out];
+  }, [cats, items, planned]);
+  useLayoutEffect(() => {
+    const ul = listRef.current;
+    const sel = ul?.querySelector<HTMLElement>("select");
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ul || !sel || !ctx) return;
+    const cs = getComputedStyle(sel);
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    let widest = 0;
+    for (const l of pickLabels) widest = Math.max(widest, ctx.measureText(l).width);
+    // padding (left 1.5rem with the sure dot, right 2rem for the arrow) plus a little air.
+    const want = Math.ceil(widest) + 24 + 32 + 8;
+    const fit = () => {
+      // The names keep at least 19rem: the row's width less the other columns (day 3.5, amount 6.5, OK 3.5 rem, four 1rem gaps, 1.5rem padding each side).
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const room = ul.clientWidth - 3 * rem - (3.5 + 6.5 + 3.5 + 4) * rem - 19 * rem;
+      const next = Math.round(Math.max(12 * rem, Math.min(want, room)));
+      setPickCol((c) => (c === next ? c : next));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(ul);
+    return () => ro.disconnect();
+  }, [pickLabels, items.length]);
   const cursor = Math.min(at, Math.max(0, items.length - 1));
   const count = oneCount ?? Math.max(0, (q.data?.count ?? 0) - ((q.data?.items ?? []).length - items.length));
 
@@ -498,7 +517,7 @@ export function NeedsYou({
   }, [cursor]);
 
   const drawerRow: DrawerRow | null = opened
-    ? { id: opened.txId, date: opened.date, name: opened.name, amount: opened.amount, pending: opened.pending, accountLabel: accountOf(opened) }
+    ? { id: opened.txId, date: opened.date, name: cardNames.inLabel(opened.name), amount: opened.amount, pending: opened.pending, accountLabel: accountOf(opened) }
     : null;
 
   const okButton = (item: NeedsYouItem, where: "row" | "drawer") => {
@@ -645,7 +664,7 @@ export function NeedsYou({
             </div>
           ) : (
             <>
-              <ul ref={listRef} className="list-none p-0" data-testid="ny-items" style={nameCol ? ({ "--ny-name": `${nameCol}px` } as CSSProperties) : undefined}>
+              <ul ref={listRef} className="list-none p-0" data-testid="ny-items" style={pickCol ? ({ "--ny-pick": `${pickCol}px` } as CSSProperties) : undefined}>
                 {items.map((item, i) => {
                   const here = i === cursor;
                   const amount = Number(item.amount);
@@ -661,10 +680,11 @@ export function NeedsYou({
                     >
                       <div className={NY_GRID}>
                         <span className="fig pt-px text-label text-secondary-ink">{dayWords(item.date)}</span>
-                        <div className="min-w-0">
+                        <div className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
                           <button
                             type="button"
-                            className="max-w-full truncate text-left text-body font-medium text-foreground hover:underline"
+                            className="min-w-0 truncate text-left text-body font-medium text-foreground hover:underline"
+                            title={cardNames.inLabel(item.name)}
                             onClick={(e) => {
                               e.stopPropagation();
                               setAt(i);
@@ -672,9 +692,9 @@ export function NeedsYou({
                             }}
                             data-testid={`ny-open-${item.id}`}
                           >
-                            {item.name}
+                            {cardNames.inLabel(item.name)}
                           </button>
-                          <span className="ml-1.5 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
+                          <span className="shrink-0 text-micro text-secondary-ink" data-testid={`ny-account-${item.id}`}>
                             {maskOf(item.mask) || item.accountName}{item.pending ? " · pending" : ""}
                           </span>
                         </div>

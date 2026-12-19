@@ -55,10 +55,11 @@ import { bankFetchedAt, computeBankFreshness } from "./bankFreshness";
 import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { computeReviewCount } from "./reviewCount";
 import { computePlannedMonth } from "./plannedMonth";
+import { plannedRowTest } from "./bankAutoSort";
 import { loadMoneyContext } from "./moneyContext";
 import { carriedPfcEvidence, effectiveFiling } from "./pendingFiling";
 import { billSuggestionsOf, evidenceContextOf, evidenceView, rowEvidenceOf } from "./rowEvidence";
-import { readPausedReview } from "./oneTimeBillMove";
+import { NEEDS_REVIEW_PARTIAL_STATUS, NEEDS_REVIEW_STATUS, readPausedReview } from "./oneTimeBillMove";
 import { readBankBalanceCheck } from "./bankBalanceCheck";
 import { addDaysISO, householdTodayISO } from "./householdClock";
 import { dataAsOfOf } from "./dataAsOf";
@@ -108,7 +109,8 @@ export const BADGE_SCOPE = "this calendar month, forecast account";
 /**
  * (Q1) What `reviewInbox.unresolvedInRange` counts: THIS review's account and
  * period (`account`, `period.from`–`period.to`) — rows dated through today, or
- * flagged for the forecast, that no answer decides. Not the badge's scope.
+ * flagged for the forecast, that no answer decides and that are planned (a planned item has the row's amount and
+ * direction: `plannedRowTest`). Not the badge's scope.
  */
 export const INBOX_SCOPE = "this account · this period";
 
@@ -454,7 +456,7 @@ export async function buildBankingReview(
     cashPromise,
     loadRegister(scope),
     freshnessPromise,
-    computeReviewCount(householdId, ownerUserId),
+    computeReviewCount(householdId, ownerUserId, { ledger: cashPromise.then((c) => c.ledger) }),
     db
       .select({ tie: forecastSettingsTable.lastBankReconciliation, anchorAt: forecastSettingsTable.bankSnapshotAt })
       .from(forecastSettingsTable)
@@ -786,7 +788,15 @@ export async function buildBankingReview(
   // (S6) The badge's own rule, shared: a posted row carries its replaced pending row's answers.
   const statusesOf = (id: string | null): string[] => (id ? (answers.get(id) ?? []).map((a) => a.status) : []);
   const resolved = (id: string): boolean => rowAnswersResolve(statusesOf(id), statusesOf(replacedOf(id)));
-  const unresolvedInRange = counted.filter((r) => inForecast(r, today) && !resolved(r.id)).length;
+  // ⭐ (G1 item 2) "Charges to match" counts the planned ones only, as Needs you does (`plannedRowTest`): a charge no planned
+  // item has the amount and direction of is not asked for a match.
+  const isPlannedRow = plannedRowTest(cash.ledger);
+  // The row's own answers, or the replaced pending row's when it has none (the carry `resolved` reads).
+  const carriedStatuses = (id: string): string[] => {
+    const own = statusesOf(id);
+    return own.length > 0 ? own : statusesOf(replacedOf(id));
+  };
+  const unresolvedInRange = counted.filter((r) => inForecast(r, today) && !resolved(r.id) && (isPlannedRow(r) || carriedStatuses(r.id).some((st) => st === NEEDS_REVIEW_STATUS || st === NEEDS_REVIEW_PARTIAL_STATUS))).length;
   const placedNet = summary.netCents;
 
   return {

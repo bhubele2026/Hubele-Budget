@@ -97,7 +97,6 @@ import {
   buildEventsByDate,
   type DraggingPlanRow,
 } from "@/lib/forecastPastDue";
-import { listDateOf } from "@/lib/forecastEventKinds";
 import { computeBankReconcile, EMPTY_RECONCILE } from "@/lib/forecastReconcile";
 import { MoveOccurrenceDialog } from "@/components/move-occurrence-dialog";
 import { buildPlannedRegister, checkingAccountIds } from "@/lib/forecastRegister";
@@ -1373,13 +1372,8 @@ export default function ForecastPage({
   // whose total outflow is large enough to actually move the chart — at
   // least half the cash buffer (or $100 when no buffer is set), capped to
   // the top 5 by amount so a long horizon doesn't get peppered with dots.
-  // One date for the weekly avalanche payment due today: its Friday (`listDateOf`), as on the list and the day panel.
-  const shownEvents = (proj?.events ?? []).map((e) => {
-    const date = listDateOf(e);
-    return date === e.date ? e : { ...e, date };
-  });
   const bigBillMarkers = (() => {
-    const evs = shownEvents;
+    const evs = proj?.events ?? [];
     if (evs.length === 0 || dailySeries.length === 0) return [];
     const dailyByDate = new Map(dailySeries.map((d) => [d.rawDate, d.balance]));
     const byDate = new Map<
@@ -1422,7 +1416,7 @@ export default function ForecastPage({
   // affecting the line?" confusion.
   // (PR6) Built in lib/forecastPastDue, which also carries each event's
   // occurrence key for the tooltip's Mark missed.
-  const eventsByDate = buildEventsByDate(shownEvents);
+  const eventsByDate = buildEventsByDate(proj?.events ?? []);
 
   // (#683) Past-due plans dragging tomorrow's projection. The cash signal
   // collapses every still-pending pre-snapshot/today expense onto

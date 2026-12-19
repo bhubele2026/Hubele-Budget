@@ -65,6 +65,7 @@ import transactionsLedgerRouter from "../routes/transactionsLedger";
 import { buildBankingReview } from "../lib/bankingReview";
 import { computeCashSignal } from "../lib/cashSignal";
 import { computeReviewCount } from "../lib/reviewCount";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 
@@ -117,6 +118,8 @@ const row = (key: string, on: string, description: string, amount: string, pendi
   createdAt: createdAtStartOfHouseholdDay(on),
 });
 
+let planIds: string[] = [];
+
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
@@ -157,6 +160,11 @@ beforeAll(async () => {
     .values(rows.map(({ key: _k, ...r }) => r))
     .returning({ id: transactionsTable.id });
   rows.forEach((r, i) => (id[r.key] = out[i]!.id));
+  // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction: one open plan per amount.
+  planIds = [
+    ...(await addOpenPlans({ ...base, amounts: ["100.00", "62.40", "80.00", "45.00", "12.00"], firstDue: "2026-10-28" })),
+    ...(await addOpenPlans({ ...base, amounts: ["100.00", "1500.00", "80.00"], firstDue: "2026-10-28", kind: "income" })),
+  ];
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
   const addr = server.address();
@@ -167,6 +175,7 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   await new Promise<void>((res) => server.close(() => res()));
+  await removeOpenPlans(HH, planIds);
   await db.delete(transactionsTable).where(eq(transactionsTable.userId, OWNER));
   await db.delete(forecastSettingsTable).where(eq(forecastSettingsTable.userId, OWNER));
   await db.delete(plaidAccountsTable).where(eq(plaidAccountsTable.userId, OWNER));

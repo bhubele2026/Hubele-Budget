@@ -1,4 +1,5 @@
 import { occurrenceDateOf, type SignalEvent } from "./forecastPastDue";
+import { shortDate } from "./dates";
 import type { MarkerKind } from "./chartTokens";
 
 /**
@@ -22,12 +23,6 @@ export type KindedEvent = {
   assumption?: string | null;
   /** Income from a one-time plan (a deposit). It keeps the payday-style marker on the chart; the chip names paychecks only. */
   oneTime?: boolean;
-  /**
-   * Set only on the unpaid Friday avalanche payment (`listDateOf`): `date` is its Friday, where it is named, and
-   * this is the day the curve applies it (the next bank day). It stays out of its Friday's totals and is counted
-   * on this day as one unnamed "Carried" amount, so both days still add up.
-   */
-  curveDate?: string;
 };
 
 const CARD_WORDS = /\b(amex|american express|credit card|card payment|visa|mastercard|discover|chase card|citi)\b/i;
@@ -67,8 +62,7 @@ export function kindEvents(
   for (const e of events) {
     const amount = Number(e.amount);
     if (!Number.isFinite(amount) || amount === 0) continue;
-    // One date for the weekly avalanche payment due today: its Friday, everywhere (`listDateOf`).
-    const date = listDateOf(e);
+    const date = e.date;
     out.push({
       date,
       label: e.label,
@@ -79,7 +73,6 @@ export function kindEvents(
       originalDate: e.originalDate,
       occurrenceDate: occurrenceDateOf(e),
       assumption: e.assumption ?? null,
-      ...(date !== e.date ? { curveDate: e.date } : {}),
     });
   }
   return out;
@@ -142,7 +135,7 @@ export function kindDayItems(
     }
     if (amount === 0) continue;
     const label = it.label ?? "";
-    const date = listDateOf(it);
+    const date = it.date;
     kinded.push({
       date,
       label,
@@ -154,7 +147,6 @@ export function kindDayItems(
       occurrenceDate: occurrenceDateOf(it),
       assumption: it.assumption ?? null,
       ...(it.oneTime ? { oneTime: true } : {}),
-      ...(date !== it.date ? { curveDate: it.date } : {}),
     });
   }
   return { kinded, bank };
@@ -255,11 +247,6 @@ export type DaySummary = {
   events: KindedEvent[];
   scheduledCount: number;
   carriedForwardCount: number;
-  /**
-   * The unpaid Friday payment the curve applies on THIS day while naming it on its Friday: one unnamed amount
-   * (≤ 0), counted here so `opening + in + out + carried = close`. 0 when none.
-   */
-  carried: number;
 };
 
 /**
@@ -278,13 +265,10 @@ export function daySummary(
   const evs = events.filter((e) => e.date === date).sort((a, b) => a.amount - b.amount);
   const outflows = { bill: 0, card: 0, debt: 0 };
   let income = 0;
-  // Named on its Friday but not yet applied by the curve: left out of that day's totals (see `curveDate`).
   for (const e of evs) {
-    if (e.curveDate) continue;
     if (e.amount > 0) income += e.amount;
     else outflows[e.kind === "payday" ? "bill" : e.kind] += e.amount;
   }
-  const carried = events.filter((e) => e.curveDate === date).reduce((s, e) => s + e.amount, 0);
   const bankRows = (opts.bank ?? []).filter((b) => b.date === date).sort((a, b) => a.amount - b.amount);
   let bankIn = 0;
   let bankOut = 0;
@@ -307,7 +291,6 @@ export function daySummary(
     events: evs,
     scheduledCount: evs.filter((e) => !!e.itemId && !e.dragged).length,
     carriedForwardCount: evs.filter((e) => e.dragged).length,
-    carried,
   };
 }
 
@@ -363,10 +346,8 @@ export function inOutByDate(events: readonly KindedEvent[], bank: readonly BankD
     return s;
   };
   for (const e of events) {
-    // The unpaid Friday payment is named on its Friday but the curve applies it on `curveDate`: out there, unnamed.
-    const day = e.curveDate ?? e.date;
-    if (e.amount > 0) slot(day).moneyIn += e.amount;
-    else slot(day).moneyOut += e.amount;
+    if (e.amount > 0) slot(e.date).moneyIn += e.amount;
+    else slot(e.date).moneyOut += e.amount;
   }
   for (const b of bank) {
     if (b.amount > 0) slot(b.date).moneyIn += b.amount;
@@ -383,12 +364,18 @@ export function addDaysIso(iso: string, n: number): string {
 }
 
 /**
- * The day a LIST shows an event on. The curve moves an unpaid item due today to the next bank day so day 0 equals
- * the bank, but the weekly avalanche payment is a planned Friday payment: its list row keeps that Friday (the
- * debt page's date). The curve and the day panel are untouched.
+ * The weekly avalanche payment's quiet note: "due Dec 18", the Friday it was due, when the forecast takes the money
+ * on a different day (the next bank day). Null for every other row and for a payment taken on its own day.
  */
-export function listDateOf(e: { date: string; itemId?: string; assumption?: string | null; originalDate?: string }): string {
-  return e.itemId === AVALANCHE_EXTRA_ID && e.assumption === "due_today_not_posted" && e.originalDate ? e.originalDate : e.date;
+export function dueNote(e: { date: string; itemId?: string; originalDate?: string }): string | null {
+  if (e.itemId !== AVALANCHE_EXTRA_ID || !e.originalDate || e.originalDate === e.date) return null;
+  return `due ${shortDate(e.originalDate)}`;
+}
+
+/** A list row's name: the short label, then the due note when there is one ("Avalanche → Maple Card · due Dec 18"). */
+export function listName(e: { date: string; label: string; itemId?: string; originalDate?: string }): string {
+  const note = dueNote(e);
+  return note ? `${shortEventLabel(e)} · ${note}` : shortEventLabel(e);
 }
 
 export type UpcomingDay = {
@@ -421,18 +408,14 @@ export function upcomingDays(
   opts: { today: string; days: number; buffer: number; lowestDate?: string | null },
 ): UpcomingDay[] {
   const end = addDaysIso(opts.today, opts.days);
-  const listed = events.map((e) => {
-    const date = listDateOf(e);
-    return date === e.date ? e : { ...e, date, curveDate: e.date };
-  });
-  const totals = inOutByDate(listed, bank);
+  const totals = inOutByDate(events, bank);
   const names = new Map<string, { inn: Array<[string, number]>; out: Array<[string, number]> }>();
   const push = (date: string, label: string, amount: number) => {
     const s = names.get(date) ?? { inn: [], out: [] };
     (amount > 0 ? s.inn : s.out).push([label, Math.abs(amount)]);
     names.set(date, s);
   };
-  for (const e of listed) push(e.date, shortEventLabel(e), e.amount);
+  for (const e of events) push(e.date, listName(e), e.amount);
   for (const b of bank) push(b.date, b.label, b.amount);
   const order = (xs: Array<[string, number]>) => xs.sort((a, b) => b[1] - a[1]).map((x) => x[0]);
   const rows: UpcomingDay[] = [];
@@ -441,8 +424,7 @@ export function upcomingDays(
     const t = totals.get(d.rawDate);
     const isToday = d.rawDate === opts.today;
     const n = names.get(d.rawDate);
-    // A day that only carries the unpaid Friday payment's amount has nothing to name: no row.
-    if (!n && !isToday) continue;
+    if (!t && !isToday) continue;
     rows.push({
       date: d.rawDate,
       close: d.balance,

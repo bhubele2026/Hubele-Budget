@@ -1,3 +1,4 @@
+import { useCardNames } from "@/hooks/use-card-names";
 import { cleanChargeName } from "@/lib/cleanChargeName";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearch, useLocation } from "wouter";
@@ -208,6 +209,7 @@ export default function BudgetPage() {
     [lines],
   );
 
+  const cardNames = useCardNames();
   const bigCharges = useMemo<BigCharge[]>(() => {
     const replaced = new Set(replacedPendingIds);
     const out: BigCharge[] = [];
@@ -216,10 +218,10 @@ export default function BudgetPage() {
       const a = Number.parseFloat(t.amount) || 0;
       if (a >= 0 || t.isTransfer || replaced.has(t.id) || !isCountedSpend(t)) continue;
       if (t.occurredOn < currentMonth || t.occurredOn > monthEnd) continue;
-      out.push({ id: t.id, name: cleanChargeName(t.displayName || t.description), amount: -a });
+      out.push({ id: t.id, name: cardNames.inLabel(cleanChargeName(t.displayName || t.description)), amount: -a });
     }
     return out.sort((x, y) => y.amount - x.amount).slice(0, BIGGEST_SHOWN);
-  }, [biggestQ.data, replacedPendingIds, currentMonth, monthEnd]);
+  }, [biggestQ.data, replacedPendingIds, currentMonth, monthEnd, cardNames]);
   const biggestCapped = (biggestQ.data?.length ?? 0) >= BIGGEST_LIMIT;
 
   // ── writes ─────────────────────────────────────────────────────────────────

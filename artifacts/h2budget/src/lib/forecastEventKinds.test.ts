@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  classifyEvent, kindEvents, kindDayItems, groupMarkers, runsBelow, daySummary, stepDate, listDateOf, inOutByDate, upcomingDays,
+  classifyEvent, kindEvents, kindDayItems, groupMarkers, runsBelow, daySummary, stepDate, dueNote, listName, inOutByDate, upcomingDays,
 } from "./forecastEventKinds";
 
 const links = new Map([["car", "debt1"]]);
@@ -169,14 +169,15 @@ describe("(Readable forecast) the avalanche payment, short names, in / out, the 
     expect(s.outflows.bill).toBe(0);
   });
 
-  it("the weekly avalanche payment due today lists on its own Friday, every other moved item keeps the curve's day", () => {
-    const base = { date: "2026-12-21", originalDate: "2026-12-18", assumption: "due_today_not_posted" };
-    expect(listDateOf({ ...base, itemId: "avalanche:extra" })).toBe("2026-12-18");
-    expect(listDateOf({ ...base, itemId: "water" })).toBe("2026-12-21");
-    expect(listDateOf({ ...base, itemId: "avalanche:extra", assumption: "overdue_assumed_unpaid" })).toBe("2026-12-21");
+  it("the avalanche payment's quiet note: due <Friday>, only when the forecast takes it on another day", () => {
+    const base = { date: "2026-12-21", originalDate: "2026-12-18" };
+    expect(dueNote({ ...base, itemId: "avalanche:extra" })).toBe("due Dec 18");
+    expect(dueNote({ ...base, itemId: "avalanche:extra", date: "2026-12-18" })).toBeNull();
+    expect(dueNote({ ...base, itemId: "water" })).toBeNull();
+    expect(listName({ ...base, itemId: "avalanche:extra", label: "Avalanche payment → Maple Card" })).toBe("Avalanche → Maple Card · due Dec 18");
   });
 
-  describe("one date for the unpaid Friday avalanche payment (today = Fri 2026-12-18, fixed)", () => {
+  describe("the unpaid Friday avalanche payment is one row, on the day the curve takes it (today = Fri 2026-12-18, fixed)", () => {
     // Curve (unchanged): Fri 2,275.40 · Sat 2,275.40 · Sun 2,241.40 (-34) · Mon 1,804.00 (-1,491.40 payment, -218 minimum, +1,272 deposits).
     const series = [
       { rawDate: "2026-12-18", balance: 2275.4 },
@@ -190,52 +191,49 @@ describe("(Readable forecast) the avalanche payment, short names, in / out, the 
       { date: "2026-12-21", kind: "expense", amount: "-218.00", label: "Card minimum", itemId: "min", originalDate: "2026-12-21" },
       { date: "2026-12-21", kind: "income", amount: "1272.00", label: "Sold items", itemId: "sold", oneTime: true, originalDate: "2026-12-21" },
     ];
-    const closes = (d: string) => series.find((x) => x.rawDate === d)!.balance;
     const ties = (date: string, startingBalance: number | null = null) => {
       const { kinded } = kindDayItems(items, links);
       const p = daySummary(date, series, kinded, { startingBalance });
-      const sum = (p.opening ?? 0) + p.income + p.outflows.bill + p.outflows.card + p.outflows.debt + p.carried;
+      const sum = (p.opening ?? 0) + p.income + p.outflows.bill + p.outflows.card + p.outflows.debt;
       expect(Math.round(sum * 100)).toBe(Math.round((p.close ?? 0) * 100));
       return p;
     };
-    it("names it on the Friday only, outside Friday's totals, and both panels add up to the cent", () => {
+    it("is on the curve's day only; Friday has no row; the day's rows add up to its close", () => {
       const { kinded } = kindDayItems(items, links);
       const fri = ties("2026-12-18", 2275.4);
-      expect(fri.events.map((e) => e.itemId)).toEqual(["avalanche:extra"]);
-      expect(fri.events[0]!.curveDate).toBe("2026-12-21");
-      expect([fri.income, fri.outflows.debt, fri.outflows.bill, fri.carried]).toEqual([0, 0, 0, 0]);
+      expect(fri.events).toEqual([]);
       const mon = ties("2026-12-21");
-      expect(mon.events.map((e) => e.itemId).sort()).toEqual(["min", "sold"]);
-      expect(mon.carried).toBeCloseTo(-1491.4, 2);
+      expect(mon.events.map((e) => e.itemId).sort()).toEqual(["avalanche:extra", "min", "sold"]);
       expect(mon.opening).toBe(2241.4);
+      expect(mon.outflows.debt).toBeCloseTo(-1491.4, 2);
       // 2,241.40 − 218.00 + 1,272.00 − 1,491.40 = 1,804.00
       expect(inOutByDate(kinded).get("2026-12-18")).toBeUndefined();
       expect(inOutByDate(kinded).get("2026-12-21")?.moneyOut).toBeCloseTo(-1709.4, 2);
-      void closes;
     });
-    it("the marker is on the Friday only; every balance is the curve's own", () => {
+    it("the marker is on the curve's day; every balance is the curve's own", () => {
       const { kinded } = kindDayItems(items, links);
       const markers = groupMarkers(kinded, new Map(series.map((d) => [d.rawDate, d.balance])));
-      expect(markers.find((m) => m.date === "2026-12-18")?.events.map((e) => e.itemId)).toEqual(["avalanche:extra"]);
-      expect(markers.find((m) => m.date === "2026-12-21")?.events.map((e) => e.itemId).sort()).toEqual(["min", "sold"]);
-      expect(markers.map((m) => [m.date, m.balance])).toEqual([["2026-12-18", 2275.4], ["2026-12-20", 2241.4], ["2026-12-21", 1804]]);
+      expect(markers.find((m) => m.date === "2026-12-18")).toBeUndefined();
+      expect(markers.find((m) => m.date === "2026-12-21")?.events.map((e) => e.itemId).sort()).toEqual(["avalanche:extra", "min", "sold"]);
     });
-    it("the list has the row on Friday and none on Monday; the Monday row carries only what is named", () => {
+    it("the list has one row, named with its due date, on the curve's day", () => {
       const { kinded } = kindDayItems(items, links);
       const rows = upcomingDays(series, kinded, [], { today: "2026-12-18", days: 14, buffer: 750 });
       const fri = rows.find((r) => r.date === "2026-12-18")!;
       const mon = rows.find((r) => r.date === "2026-12-21")!;
-      expect(fri.outNames).toEqual(["Avalanche → Maple Card"]);
+      expect(fri.outNames).toEqual([]);
       expect(fri.moneyOut).toBe(0);
       expect(fri.close).toBe(2275.4);
-      expect(mon.outNames).toEqual(["Card minimum"]);
+      expect(mon.outNames).toEqual(["Avalanche → Maple Card · due Dec 18", "Card minimum"]);
       expect(mon.moneyOut).toBeCloseTo(-1709.4, 2);
       expect(mon.close).toBe(1804);
+      expect(JSON.stringify(rows)).not.toContain("Carried");
     });
-    it("the events path (no dayItems) moves it the same way", () => {
+    it("the events path (no dayItems) keeps the event's own date", () => {
       const events = [{ date: "2026-12-21", label: "Avalanche payment", amount: "-1491.40", itemId: "avalanche:extra", originalDate: "2026-12-18", assumption: "due_today_not_posted" }];
       const [k] = kindEvents(events, links);
-      expect([k!.date, k!.curveDate]).toEqual(["2026-12-18", "2026-12-21"]);
+      expect(k!.date).toBe("2026-12-21");
+      expect(k).not.toHaveProperty("curveDate");
     });
   });
 });

@@ -99,6 +99,7 @@ import amexRouter from "../routes/amex";
 import reviewProposalsRouter from "../routes/reviewProposals";
 import transactionsRouter from "../routes/transactions";
 import { findSupersededPending } from "../lib/supersededPending";
+import { addOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 
@@ -197,6 +198,9 @@ async function seed(owner: string, withHolds: boolean): Promise<void> {
     .insert(recurringItemsTable)
     .values({ ...base, name: "City Water", kind: "bill", amount: "100", frequency: "monthly", dayOfMonth: 2, anchorDate: "2026-10-02", active: "true", categoryId: cats.utilities })
     .returning();
+  // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction: one open plan per amount.
+  await addOpenPlans({ ...base, amounts: ["40.00", "30.00", "20.00", "12.00", "64.18"], firstDue: "2026-10-28" });
+  await addOpenPlans({ ...base, amounts: ["1500.00", "64.18"], firstDue: "2026-10-28", kind: "income" });
   type Spec = [key: string, on: string, desc: string, amount: string, o?: { card?: boolean; pending?: boolean; cat?: string; pfc?: [string, string] }];
   const common: Spec[] = [
     ["tavernOld", "2026-09-29", "SOME TAVERN 0042", "-40.00", { cat: "dining" }],

@@ -8,8 +8,8 @@ import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParam
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate, weekdayDate } from "@/lib/dates";
-import { addDaysIso, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
-import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
+import { addDaysIso, dueNote, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
+import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
@@ -187,17 +187,18 @@ export function ForecastScreen({
         />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-4" data-testid="forecast-lower">
+      {/* Two lists side by side, each wide enough for its longest name on one line; the single figures sit in a row under them. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,2fr)]" data-testid="forecast-lower">
         <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
         <div className="space-y-4">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
           <InOut ctx={ctx} label={horizonLabel} />
         </div>
-        <div className="space-y-4">
-          <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
-          <SavingsCard />
-          <LateCard />
-        </div>
+      </div>
+      <div className="grid gap-4 lg:auto-cols-fr lg:grid-flow-col" data-testid="forecast-figures">
+        <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
+        <SavingsCard />
+        <LateCard />
       </div>
     </div>
   );
@@ -330,7 +331,7 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; due?: boolean };
+type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; note?: string };
 
 function NextDays({
   ctx,
@@ -353,20 +354,14 @@ function NextDays({
   const rows = useMemo<DayRow[]>(() => {
     if (noCurve) return [];
     const end = addDaysIso(today, days);
-    const items = new Map<string, Array<{ name: string; amount: number; due?: boolean }>>();
-    const put = (date: string, name: string, amount: number, due?: boolean) => {
+    const items = new Map<string, Array<{ name: string; amount: number; note?: string }>>();
+    const put = (date: string, name: string, amount: number, note?: string) => {
       const list = items.get(date) ?? [];
-      list.push({ name, amount, due });
+      list.push({ name, amount, note });
       items.set(date, list);
     };
-    // The unpaid Friday payment is named on its Friday only, with "Due today": the money has not left the bank yet.
-    // The day the curve applies it gets one unnamed "Carried" row, so that day's rows still add up to its close.
-    const carried = new Map<string, number>();
-    for (const e of kinded) {
-      put(e.date, shortEventLabel(e), e.amount, !!e.curveDate);
-      if (e.curveDate) carried.set(e.curveDate, (carried.get(e.curveDate) ?? 0) + e.amount);
-    }
-    for (const [date, amount] of carried) put(date, "Carried", amount);
+    // One row per payment, on the day the curve takes the money; the avalanche payment adds a quiet "due <date>".
+    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount, dueNote(e) ?? undefined);
     for (const b of bank) put(b.date, b.label, b.amount);
     const out: DayRow[] = [];
     for (const d of ctx.dailySeries) {
@@ -376,7 +371,7 @@ function NextDays({
       // Money in first, then the larger outflows first; the day's last row carries the curve's close.
       list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
       list.forEach((it, i) =>
-        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, due: it.due }),
+        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, note: it.note }),
       );
     }
     return out;
@@ -384,7 +379,6 @@ function NextDays({
 
   return (
     <Card
-      className="lg:col-span-2"
       title={`Next ${days} days`}
       aside={
         <button
@@ -405,10 +399,10 @@ function NextDays({
         </p>
       ) : (
         <div className={days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}>
-          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4`} data-testid="next-days-list">
+          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
             <thead>
               <tr>
-                <th className={th}>Day</th>
+                <th className={`${th} w-px whitespace-nowrap`}>Day</th>
                 <th className={`${th} hidden sm:table-cell`}>
                   <span className="sr-only">Item</span>
                 </th>
@@ -430,10 +424,10 @@ function NextDays({
                     {/* A phone has no room for a column of names: the name sits under the day. */}
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
-                  <td className={`${td} hidden max-w-[20rem] sm:table-cell`}>
-                    <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 truncate">{r.name}</span>
-                      {r.due ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-today">Due today</span> : null}
+                  <td className={`${td} hidden w-full max-w-0 sm:table-cell`}>
+                    <div className="flex items-baseline gap-x-2 whitespace-nowrap">
+                      <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
+                      {r.note ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-note">· {r.note}</span> : null}
                     </div>
                   </td>
                   <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
@@ -473,7 +467,22 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
   if (rows.length === 0) return null;
   return (
     <Card title="Biggest ahead" data-testid="biggest-ahead">
-      <RankedBars rows={rows} tone="ink" />
+      {/* No bars here: a bar shrinks the name's room. One line a row: the name takes the room, the date is quiet, the amount sits right. */}
+      <div data-testid="biggest-ahead-list">
+        {rows.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            onClick={r.onClick}
+            data-testid="biggest-ahead-row"
+            className="press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-control py-1.5 text-left text-body hover:bg-chrome-hover"
+          >
+            <span className="truncate text-foreground" title={r.name}>{r.name}</span>
+            <span className="whitespace-nowrap text-label text-secondary-ink">{r.note}</span>
+            <span className="fig min-w-[3.5rem] whitespace-nowrap text-right font-medium text-foreground">{r.amount}</span>
+          </button>
+        ))}
+      </div>
     </Card>
   );
 }
@@ -549,7 +558,7 @@ function SavingsCard() {
   const add = Number(sv.perPaycheck);
   return (
     <Card data-testid="forecast-savings">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3">
         <Label>Savings</Label>
         <button
           type="button"
@@ -592,7 +601,10 @@ function LateCard() {
   const n = useReconcileLate();
   return (
     <Card data-testid="forecast-late">
-      <Label>Late</Label>
+      {/* The three figure cards sit in one row: each label row is the height of On's date field, so labels and figures line up. */}
+      <div className="flex min-h-8 items-center">
+        <Label>Late</Label>
+      </div>
       <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} unit={n == null ? undefined : "off the line"} />
       <Link href="/banking" className="press mt-2 inline-block text-label font-medium text-brand-navy hover:underline" data-testid="link-reconcile">
         Reconcile →

@@ -82,6 +82,8 @@ import budgetRouter from "../routes/budget";
 import bankingRouter from "../routes/banking";
 // (T1) The Chase ledger and its balances carry the same reading (`dataAsOf`).
 import transactionsLedgerRouter from "../routes/transactionsLedger";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
+import { readUnresolvedBankRows } from "../lib/unresolvedBankRows";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 import { householdTodayDate } from "../lib/householdClock";
@@ -1183,21 +1185,36 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
   });
 
   it("reviewCount matches /forecast/review-count", async () => {
-    const spine = await get<Spine>("/spine");
-    const badge = await get<{ count: number }>("/forecast/review-count");
+    // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction. Give each waiting row
+    // its plan (one open plan per amount and direction), so the rows the old rule counted are the ones the new rule counts.
+    const waiting = await readUnresolvedBankRows(TEST_HOUSEHOLD_ID, TEST_USER);
+    const out = [...new Set(waiting.rows.filter((r) => Number(r.amount) < 0).map((r) => Math.abs(Number(r.amount)).toFixed(2)))];
+    const into = [...new Set(waiting.rows.filter((r) => Number(r.amount) > 0).map((r) => Number(r.amount).toFixed(2)))];
+    const firstDue = addDaysISO(TODAY_ISO, 20);
+    const plans = [
+      ...(await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: out, firstDue })),
+      ...(await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: into, firstDue, kind: "income" })),
+    ];
+    try {
+      const spine = await get<Spine>("/spine");
+      const badge = await get<{ count: number }>("/forecast/review-count");
 
-    expect(spine.reviewCount).toBe(badge.count);
-    // Not vacuous, and counted by `inForecast` (2026-09-10): an unresolved
-    // checking-scoped row this month is in Review when it has already happened
-    // (whatever its flag) or is flagged for the forecast. The two flagged bills
-    // always count; "Groceries today" always counts; the unflagged purchases on
-    // the 2nd and 3rd and the manual Visa payment on the 6th count once their
-    // date has arrived — derived here so the assertion holds on any day.
-    const alreadyHappened = [2, 3, 6].filter(
-      (d) => dayThisMonth(d) <= TODAY_ISO,
-    ).length;
-    // (PR-D) + the tagged Visa bank payment seeded on the 1st (always arrived).
-    expect(spine.reviewCount).toBe(2 + 1 + 1 + alreadyHappened);
+      expect(spine.reviewCount).toBe(badge.count);
+      // Not vacuous, and counted by `inForecast` (2026-09-10): an unresolved
+      // checking-scoped row this month is in Review when it has already happened
+      // (whatever its flag) or is flagged for the forecast. The two flagged bills
+      // always count; "Groceries today" always counts; the unflagged purchases on
+      // the 2nd and 3rd and the manual Visa payment on the 6th count once their
+      // date has arrived — derived here so the assertion holds on any day.
+      const alreadyHappened = [2, 3, 6].filter(
+        (d) => dayThisMonth(d) <= TODAY_ISO,
+      ).length;
+      // (PR-D) + the tagged Visa bank payment seeded on the 1st (always arrived).
+      expect(waiting.rows.length).toBe(2 + 1 + 1 + alreadyHappened);
+      expect(spine.reviewCount).toBe(2 + 1 + 1 + alreadyHappened);
+    } finally {
+      await removeOpenPlans(TEST_HOUSEHOLD_ID, plans);
+    }
   });
 
   it("reviewCountCard + reviewCountOther are the owning count's split of the one list, and add up to reviewCount (to the unit)", async () => {

@@ -22,6 +22,7 @@ import type { Transaction } from "@workspace/api-client-react";
 vi.mock("recharts", () => import("@/test-recharts-stub"));
 vi.mock("wouter", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock("@/components/merchant-rename-popover", () => ({ MerchantRenamePopover: () => null }));
+vi.mock("@/hooks/use-card-names", () => ({ useCardNames: () => ({ inLabel: (l: string) => l.replace("Old Saved Card", "Short Card ••4410") }) }));
 
 import { LedgerPanel } from "./ledger-panel";
 import { DayGroup } from "./day-group";
@@ -283,6 +284,24 @@ describe("AccountTransactionRow", () => {
     row({ cardLabel: "Platinum Card® ••1001", cardWrap: true });
     expect(screen.getByTestId("text-card-t1").className).not.toContain("truncate");
     expect(screen.getByTestId("text-card-t1").textContent).toBe("Platinum Card® ••1001");
+  });
+
+  it("(G2 item 9) a recorded payment's name shows the card's one name; the title keeps the saved text", () => {
+    render(
+      <AccountTransactionRow
+        tx={{ ...tx, description: "Payment — Old Saved Card" } as Transaction}
+        selected={false}
+        onToggleSelect={() => {}}
+        categories={[]}
+        onCategoryChange={() => {}}
+        onQuickDate={() => {}}
+        amountNode={<span>-$12.00</span>}
+        testId="row-tx-t1"
+      />,
+    );
+    const name = screen.getByTestId("merchant-t1");
+    expect(name.textContent).toBe("Payment — Short Card ••4410");
+    expect(name.querySelector("[title]")?.getAttribute("title")).toBe("Payment — Old Saved Card");
   });
 
   it("a row with no label shows a dash and no dot (the Amex default grid)", () => {

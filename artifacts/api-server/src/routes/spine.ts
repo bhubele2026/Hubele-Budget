@@ -109,14 +109,14 @@ export async function warmSpineReads(householdId: string, ownerUserId: string, s
     if (shouldStop()) throw Object.assign(new Error("re-warm gave way to a live request"), { code: "H2_REWARM_ABORTED" });
   };
   const w = spineWindows();
-  await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: 90 });
+  const cash = await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: 90 });
   step();
   const supersede = await findSupersededPendingForRange(householdId, w.supersedeFrom, w.supersedeTo);
   step();
   await buildSpendingFacts(householdId, w.monthStartISO, w.todayISO, { supersede });
   await buildSpendingFacts(householdId, w.weekStartISO, w.weekEndISO, { supersede });
   step();
-  await computeReviewCounts(householdId, ownerUserId);
+  await computeReviewCounts(householdId, ownerUserId, { ledger: cash.ledger });
 }
 
 router.get("/spine", requireAuth, async (req, res): Promise<void> => {
@@ -153,7 +153,7 @@ router.get("/spine", requireAuth, async (req, res): Promise<void> => {
       )),
       timed("sp.bills", buildBillsSummary(householdId, ownerUserId)),
       timed("sp.debts", Promise.resolve(db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)))),
-      timed("sp.reviewCount", computeReviewCounts(householdId, ownerUserId)),
+      timed("sp.reviewCount", computeReviewCounts(householdId, ownerUserId, { ledger: cashPromise.then((c) => c.ledger) })),
       freshnessPromise,
       // (Q1) Can the balance be trusted: the check, the pending rows, the bank's
       // own figure beside H2's — on THIS request's signal and freshness.
