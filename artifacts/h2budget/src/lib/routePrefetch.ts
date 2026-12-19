@@ -34,6 +34,8 @@ export const importBills = () => import("../pages/bills");
 export const importBudget = () => import("../pages/budget");
 export const importMappingRules = () => import("../pages/mapping-rules");
 export const importSettings = () => import("../pages/settings");
+// (Watch W1) Overview › Watch: the hourly look, its findings and the day-by-day record.
+export const importWatch = () => import("../pages/watch");
 
 // ── href → importer map (keyed exactly as the nav links / routes) ────────────
 // A route may map to a shared page component (e.g. /forecast + /review both
@@ -52,6 +54,7 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/transactions": importRegister,
   "/budget": importBudget,
   "/settings": importSettings,
+  "/watch": importWatch,
   "/mapping-rules": importMappingRules,
 };
 

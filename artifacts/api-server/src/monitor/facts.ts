@@ -14,7 +14,9 @@ import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
 import { householdTodayISO } from "../lib/householdClock";
 import { merchantSignature } from "../lib/merchantNameExtract";
 import { loadGoalsWithCurrent } from "../lib/goals";
+import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { readAnsweredRows } from "../lib/supersededPending";
+import { loadWatchFacts } from "./watchFacts";
 import type { BillFacts, BillPayment, CategoryFacts, MonitorFacts, RecentRow } from "./types";
 
 // (AI-3) ONE READ of everything the detectors need, assembled once per run.
@@ -45,6 +47,7 @@ export async function loadMonitorFacts(
   ownerUserId: string,
   todayISO: string = householdTodayISO(),
   now: Date = new Date(),
+  opts: { watch?: boolean } = {},
 ): Promise<MonitorFacts> {
   const cash = await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
   const freshness = await computeBankFreshness(householdId, ownerUserId);
@@ -57,7 +60,7 @@ export async function loadMonitorFacts(
   const trailingStartRaw = monthStartBefore(month.start, TRAILING_MONTHS);
   const trailingStart = trailingStartRaw < TRACKING_START ? TRACKING_START : trailingStartRaw;
 
-  const [mtd, trailing, lines, items, resolutions, recent, goals] = await Promise.all([
+  const [mtd, trailing, lines, items, resolutions, recent, goals, split] = await Promise.all([
     buildSpendingFacts(householdId, month.start, todayISO),
     trailingStart <= prevEnd ? buildSpendingFacts(householdId, trailingStart, prevEnd) : Promise.resolve(null),
     db
@@ -119,6 +122,7 @@ export async function loadMonitorFacts(
       .orderBy(desc(transactionsTable.occurredOn))
       .limit(RECENT_ROW_CAP),
     loadGoalsWithCurrent(householdId, ownerUserId),
+    loadWeeklySplit(householdId, ownerUserId),
   ]);
 
   // Categories: this month's spend against this month's line.
@@ -221,5 +225,17 @@ export async function loadMonitorFacts(
     bills,
     recentRows,
     goals,
+    weeklyLineCategoryIds: split.valid ? split.lines.map((l) => l.categoryId) : [],
+    // (Watch W1) The extra reads the new checks make: only on a Watch run, never on the nightly monitor.
+    ...(opts.watch
+      ? {
+          watch: await loadWatchFacts({
+            householdId,
+            ownerUserId,
+            todayISO,
+            cash,
+          }),
+        }
+      : {}),
   };
 }

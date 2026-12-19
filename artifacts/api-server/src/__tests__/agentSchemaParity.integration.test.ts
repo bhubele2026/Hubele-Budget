@@ -11,7 +11,8 @@ import { pool } from "@workspace/db";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS = path.resolve(here, "../../../../lib/db/migrations");
-const FILES = ["0030_agent_runs.sql", "0070_agent_findings.sql"];
+// 0257 (Watch W1) adds agent_findings.answer and widens its kind CHECK.
+const FILES = ["0030_agent_runs.sql", "0070_agent_findings.sql", "0257_watch.sql"];
 const SCRATCH = `ai3_sql_check_${process.pid}`;
 const TABLES = ["agent_runs", "agent_actions", "agent_findings"];
 
@@ -63,7 +64,7 @@ describe("agent migrations", () => {
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(14 + 13 + 12);
+      expect(scratch.cols.length).toBe(14 + 13 + 13);
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx.map((r) => r.def)).toEqual(pub.idx.map((r) => r.def));
       expect(scratch.cons).toEqual(pub.cons);

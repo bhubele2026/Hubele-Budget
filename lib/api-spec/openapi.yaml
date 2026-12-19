@@ -2972,6 +2972,90 @@ paths:
 
 
 
+  /watch:
+    get:
+      operationId: getWatch
+      tags: [watch, features]
+      summary: The hourly Watch, last looks and what it found
+      description: >-
+        (Watch W1) The last 24 looks (newest first), the open findings, and the 20 most
+        recently closed. Read-only: nothing is computed on this request. Each finding carries
+        a one-line `summary` and a `facts` object of numbers. `texts.mode` is "off" until texting
+        is set up.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchResponse" }
+  /watch/record:
+    get:
+      operationId: getWatchRecord
+      tags: [watch, features]
+      summary: The Watch's day-by-day record
+      description: >-
+        One row per day from the daily metrics snapshot for `from`..`to` inclusive (default the
+        last 30 days ending today; at most 93 days), oldest first. A field is null where that
+        day's metrics version did not carry it. Per-debt balances are not part of it yet.
+      parameters:
+        - in: query
+          name: from
+          required: false
+          schema: { type: string }
+        - in: query
+          name: to
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchRecordResponse" }
+        "400":
+          description: Bad range (not YYYY-MM-DD, from after to, or more than 93 days)
+  /watch/run:
+    post:
+      operationId: runWatch
+      tags: [watch, features]
+      summary: Look at the budget now (owner only)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchRunResult" }
+        "403":
+          description: Only the household owner asks for a look
+  /watch/findings/{id}/answer:
+    post:
+      operationId: answerWatchFinding
+      tags: [watch, features]
+      summary: Close a finding as expected or dismissed
+      description: >-
+        "expected" closes it as resolved and records that it was expected; "dismiss" closes it
+        as dismissed. The two are kept apart.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchAnswerBody" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchFinding" }
+        "400":
+          description: Bad answer
+        "404":
+          description: No such finding in this household
+
   /agent/findings:
     get:
       operationId: listAgentFindings
@@ -9664,7 +9748,7 @@ components:
         id: { type: string }
         kind:
           type: string
-          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale]
+          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep]
         severity: { type: string, enum: [info, watch, high] }
         confidence: { type: string, enum: [estimate, confirmed] }
         payload:
@@ -9675,6 +9759,149 @@ components:
         lastSeen: { type: string, format: date-time }
         resolvedAt: { type: ["string", "null"], format: date-time }
         dismissedAt: { type: ["string", "null"], format: date-time }
+
+    WatchFinding:
+      type: object
+      additionalProperties: false
+      required: [id, kind, severity, summary, facts, merchant, firstSeen, lastSeen, closedAt, answer]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep]
+        severity: { type: string, enum: [info, watch, high] }
+        summary: { type: string, description: One plain line with the figures. }
+        facts:
+          type: object
+          additionalProperties: true
+          description: Numbers and ids only.
+        merchant:
+          type: ["string", "null"]
+          description: Read at request time from the charge the finding names; never stored on the finding.
+        firstSeen: { type: string, format: date-time }
+        lastSeen: { type: string, format: date-time }
+        closedAt: { type: ["string", "null"], format: date-time }
+        answer: { type: ["string", "null"], enum: [expected, dismiss, null] }
+
+    WatchRunRow:
+      type: object
+      additionalProperties: false
+      required: [id, ranAt, trigger, bankDataAsOf, checksRun, findingsNew, findingsOpen, error]
+      properties:
+        id: { type: string }
+        ranAt: { type: string, format: date-time }
+        trigger: { type: string, enum: [hourly, sync, manual] }
+        bankDataAsOf: { type: ["string", "null"], format: date-time }
+        error: { type: ["string", "null"], description: "Why a look could not be made; null for a look that ran." }
+        checksRun: { type: integer }
+        findingsNew: { type: integer }
+        findingsOpen: { type: integer }
+
+    WatchResponse:
+      type: object
+      additionalProperties: false
+      required: [runs, open, closed, texts, week, bank]
+      properties:
+        week:
+          description: "This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split."
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [start, end, weeklyAmount, lines]
+          properties:
+            start: { type: string }
+            end: { type: string }
+            weeklyAmount: { type: ["number", "null"] }
+            lines:
+              type: ["array", "null"]
+              items:
+                type: object
+                additionalProperties: false
+                required: [categoryId, name, amount, spent]
+                properties:
+                  categoryId: { type: string }
+                  name: { type: string }
+                  amount: { type: number }
+                  spent: { type: number }
+        bank:
+          description: "The checking balance the latest look used and when the bank was last synced (the top bar's stamp: the oldest bank). Null before the first look."
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [balance, asOf, debtTotal, avalancheMtd]
+          properties:
+            balance: { type: ["number", "null"] }
+            avalancheMtd: { type: ["number", "null"], description: "The Budget month's Avalanche payment line paid so far, as the latest look saw it (the daily record's own figure)." }
+            debtTotal: { type: ["number", "null"], description: "What is owed across every debt, netted as the Debt page nets it, as the latest look saw it." }
+            asOf: { type: ["string", "null"], format: date-time }
+        runs:
+          type: array
+          items: { $ref: "#/components/schemas/WatchRunRow" }
+        open:
+          type: array
+          items: { $ref: "#/components/schemas/WatchFinding" }
+        closed:
+          type: array
+          items: { $ref: "#/components/schemas/WatchFinding" }
+        texts:
+          type: object
+          additionalProperties: false
+          required: [mode]
+          properties:
+            mode: { type: string, enum: [off] }
+
+    WatchRecordDay:
+      type: object
+      additionalProperties: false
+      required: [date, version, bankBalance, weeklySpent, weeklyCap, weeklyLines, debtTotal, avalancheMtd, avalanchePlanMonthly, needsYou, debtFreeMonth]
+      properties:
+        date: { type: string }
+        version: { type: integer }
+        bankBalance: { type: ["number", "null"] }
+        weeklySpent: { type: ["number", "null"] }
+        weeklyCap: { type: ["number", "null"] }
+        weeklyLines:
+          type: ["array", "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [categoryId, name, spent, amount]
+            properties:
+              categoryId: { type: string }
+              name: { type: string }
+              spent: { type: number }
+              amount: { type: number }
+        debtTotal: { type: ["number", "null"] }
+        avalancheMtd: { type: ["number", "null"] }
+        avalanchePlanMonthly: { type: ["number", "null"] }
+        needsYou: { type: ["integer", "null"] }
+        debtFreeMonth: { type: ["string", "null"] }
+
+    WatchRecordResponse:
+      type: object
+      additionalProperties: false
+      required: [from, to, days]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/WatchRecordDay" }
+
+    WatchRunResult:
+      type: object
+      additionalProperties: false
+      required: [runId, checksRun, findingsOpen, findingsNew]
+      properties:
+        runId: { type: ["string", "null"] }
+        checksRun: { type: integer }
+        findingsOpen: { type: integer }
+        findingsNew: { type: integer }
+
+    WatchAnswerBody:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer: { type: string, enum: [expected, dismiss] }
 
     AgentFindingList:
       type: object

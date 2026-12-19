@@ -116,6 +116,7 @@ import type {
   GetForecastParams,
   GetMetricsParams,
   GetReportsSpendingFactsParams,
+  GetWatchRecordParams,
   Goal,
   GoalAdjustBody,
   GoalCreate,
@@ -218,6 +219,11 @@ import type {
   UpdateRecurringItemResponse,
   UpdateTransactionResponse,
   VersionInfo,
+  WatchAnswerBody,
+  WatchFinding,
+  WatchRecordResponse,
+  WatchResponse,
+  WatchRunResult,
   WeeklySettlement,
   WeeklySettlementInput,
   WeeklySplit,
@@ -11695,6 +11701,338 @@ export const useUndoAppliedReviewProposal = <
   TContext
 > => {
   return useMutation(getUndoAppliedReviewProposalMutationOptions(options));
+};
+
+/**
+ * (Watch W1) The last 24 looks (newest first), the open findings, and the 20 most recently closed. Read-only: nothing is computed on this request. Each finding carries a one-line `summary` and a `facts` object of numbers. `texts.mode` is "off" until texting is set up.
+ * @summary The hourly Watch, last looks and what it found
+ */
+export const getGetWatchUrl = () => {
+  return `/api/watch`;
+};
+
+export const getWatch = async (
+  options?: RequestInit,
+): Promise<WatchResponse> => {
+  return customFetch<WatchResponse>(getGetWatchUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchQueryKey = () => {
+  return [`/api/watch`] as const;
+};
+
+export const getGetWatchQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatch>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getWatch>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatch>>> = ({
+    signal,
+  }) => getWatch({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatch>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatch>>
+>;
+export type GetWatchQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The hourly Watch, last looks and what it found
+ */
+
+export function useGetWatch<
+  TData = Awaited<ReturnType<typeof getWatch>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getWatch>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * One row per day from the daily metrics snapshot for `from`..`to` inclusive (default the last 30 days ending today; at most 93 days), oldest first. A field is null where that day's metrics version did not carry it. Per-debt balances are not part of it yet.
+ * @summary The Watch's day-by-day record
+ */
+export const getGetWatchRecordUrl = (params?: GetWatchRecordParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/watch/record?${stringifiedParams}`
+    : `/api/watch/record`;
+};
+
+export const getWatchRecord = async (
+  params?: GetWatchRecordParams,
+  options?: RequestInit,
+): Promise<WatchRecordResponse> => {
+  return customFetch<WatchRecordResponse>(getGetWatchRecordUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchRecordQueryKey = (params?: GetWatchRecordParams) => {
+  return [`/api/watch/record`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetWatchRecordQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchRecord>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetWatchRecordParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchRecord>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchRecordQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchRecord>>> = ({
+    signal,
+  }) => getWatchRecord(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchRecord>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchRecordQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchRecord>>
+>;
+export type GetWatchRecordQueryError = ErrorType<void>;
+
+/**
+ * @summary The Watch's day-by-day record
+ */
+
+export function useGetWatchRecord<
+  TData = Awaited<ReturnType<typeof getWatchRecord>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetWatchRecordParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchRecord>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchRecordQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export const getRunWatchUrl = () => {
+  return `/api/watch/run`;
+};
+
+export const runWatch = async (
+  options?: RequestInit,
+): Promise<WatchRunResult> => {
+  return customFetch<WatchRunResult>(getRunWatchUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRunWatchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runWatch>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runWatch>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["runWatch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runWatch>>,
+    void
+  > = () => {
+    return runWatch(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunWatchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runWatch>>
+>;
+
+export type RunWatchMutationError = ErrorType<void>;
+
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export const useRunWatch = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runWatch>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runWatch>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRunWatchMutationOptions(options));
+};
+
+/**
+ * "expected" closes it as resolved and records that it was expected; "dismiss" closes it as dismissed. The two are kept apart.
+ * @summary Close a finding as expected or dismissed
+ */
+export const getAnswerWatchFindingUrl = (id: string) => {
+  return `/api/watch/findings/${id}/answer`;
+};
+
+export const answerWatchFinding = async (
+  id: string,
+  watchAnswerBody: WatchAnswerBody,
+  options?: RequestInit,
+): Promise<WatchFinding> => {
+  return customFetch<WatchFinding>(getAnswerWatchFindingUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(watchAnswerBody),
+  });
+};
+
+export const getAnswerWatchFindingMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof answerWatchFinding>>,
+    TError,
+    { id: string; data: BodyType<WatchAnswerBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof answerWatchFinding>>,
+  TError,
+  { id: string; data: BodyType<WatchAnswerBody> },
+  TContext
+> => {
+  const mutationKey = ["answerWatchFinding"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof answerWatchFinding>>,
+    { id: string; data: BodyType<WatchAnswerBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return answerWatchFinding(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AnswerWatchFindingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof answerWatchFinding>>
+>;
+export type AnswerWatchFindingMutationBody = BodyType<WatchAnswerBody>;
+export type AnswerWatchFindingMutationError = ErrorType<void>;
+
+/**
+ * @summary Close a finding as expected or dismissed
+ */
+export const useAnswerWatchFinding = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof answerWatchFinding>>,
+    TError,
+    { id: string; data: BodyType<WatchAnswerBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof answerWatchFinding>>,
+  TError,
+  { id: string; data: BodyType<WatchAnswerBody> },
+  TContext
+> => {
+  return useMutation(getAnswerWatchFindingMutationOptions(options));
 };
 
 /**

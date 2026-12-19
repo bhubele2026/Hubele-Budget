@@ -8,6 +8,7 @@ export const QUEUES = {
   txnArrived: "txn.arrived",
   categorizeBatch: "categorize.batch",
   monitorHousehold: "monitor.household",
+  watchHousehold: "watch.household",
   receiptExtract: "receipt.extract",
   smsInbound: "sms.inbound",
   metricsSnapshot: "metrics.snapshot",

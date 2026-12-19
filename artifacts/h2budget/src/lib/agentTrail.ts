@@ -74,6 +74,17 @@ export const FINDING_TITLE: Record<AgentFinding["kind"], string> = {
   goal_behind: "A goal is behind",
   limit_near: "A spending limit is close",
   bank_stale: "Bank data is out of date",
+  // (Watch W1) The hourly Watch's checks. Their full lines live on the Watch page.
+  weekly_line: "A weekly line is near or over",
+  weekly_total: "Everyday spending is near or over",
+  monthly_line: "A monthly line is over",
+  repeat_unplanned: "A repeat charge is on no plan",
+  new_subscription: "A new subscription charge",
+  big_charge: "A large charge is on no plan",
+  bill_late: "A planned item is late",
+  cash_under_cushion: "Checking may dip under the cushion",
+  debt_pace: "The avalanche is behind",
+  card_creep: "A card balance is rising",
 };
 
 /**

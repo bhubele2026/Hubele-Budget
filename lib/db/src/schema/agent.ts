@@ -121,14 +121,18 @@ export const agentFindingsTable = pgTable(
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
     surfacedInRecapId: uuid("surfaced_in_recap_id"),
+    // (Watch W1) How a person closed it: 'expected' (it was fine, and H2 may learn that)
+    // or 'dismiss'. Null while open, and when the finding cleared by itself.
+    answer: text("answer"),
   },
   (t) => ({
     householdDedupeUq: uniqueIndex("agent_findings_household_dedupe_uq").on(t.householdId, t.dedupeKey),
     householdOpenIdx: index("agent_findings_household_seen_idx").on(t.householdId, t.lastSeen),
     kindCheck: check(
       "agent_findings_kind_check",
-      sql`${t.kind} in ('bill_increase', 'category_acceleration', 'shortfall_before_income', 'duplicate_charge', 'goal_behind', 'limit_near', 'bank_stale')`,
+      sql`${t.kind} in ('bill_increase', 'category_acceleration', 'shortfall_before_income', 'duplicate_charge', 'goal_behind', 'limit_near', 'bank_stale', 'weekly_line', 'weekly_total', 'monthly_line', 'repeat_unplanned', 'new_subscription', 'big_charge', 'bill_late', 'cash_under_cushion', 'debt_pace', 'card_creep')`,
     ),
+    answerCheck: check("agent_findings_answer_check", sql`${t.answer} is null or ${t.answer} in ('expected', 'dismiss')`),
     severityCheck: check("agent_findings_severity_check", sql`${t.severity} in ('info', 'watch', 'high')`),
     confidenceCheck: check("agent_findings_confidence_check", sql`${t.confidence} in ('estimate', 'confirmed')`),
   }),

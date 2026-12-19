@@ -157,6 +157,24 @@ describe("invalidateAfterWrite — the literal keys", () => {
   });
 });
 
+describe("invalidateAfterWrite — the Watch (W1)", () => {
+  it("marks the Watch and its record stale, and leaves an unrelated key alone", () => {
+    const qc = new QueryClient();
+    const watch = ["/api/watch"];
+    const record = ["/api/watch/record", { from: "2026-12-01", to: "2026-12-19" }];
+    for (const k of [watch, record, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, watch)).toBe(true);
+    expect(invalidated(qc, record)).toBe(true);
+    expect(invalidated(qc, UNRELATED)).toBe(false);
+  });
+  it("the keys are the generated client's", async () => {
+    const api = await import("@workspace/api-client-react/features");
+    expect(api.getGetWatchQueryKey()).toEqual(["/api/watch"]);
+    expect(api.getGetWatchRecordQueryKey()[0]).toBe("/api/watch/record");
+  });
+});
+
 describe("invalidateAfterWrite — the Amex summary (T4)", () => {
   it("marks every Amex summary stale, whatever its params", () => {
     const qc = new QueryClient();

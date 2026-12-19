@@ -8,6 +8,7 @@
     "./householdTime": "./src/householdTime.ts",
     "./pendingDebt": "./src/pendingDebt.ts",
     "./freshness": "./src/freshness.ts",
-    "./whatsNew": "./src/whatsNew.ts"
+    "./whatsNew": "./src/whatsNew.ts",
+    "./envelopeOver": "./src/envelopeOver.ts"
   }
 }

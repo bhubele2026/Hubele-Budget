@@ -29138,6 +29138,475 @@ export declare const UndoAppliedReviewProposalResponse: zod.ZodObject<{
     memory: "none" | "restored" | "disabled" | "kept";
 }>;
 /**
+ * (Watch W1) The last 24 looks (newest first), the open findings, and the 20 most recently closed. Read-only: nothing is computed on this request. Each finding carries a one-line `summary` and a `facts` object of numbers. `texts.mode` is "off" until texting is set up.
+ * @summary The hourly Watch, last looks and what it found
+ */
+export declare const GetWatchResponse: zod.ZodObject<{
+    week: zod.ZodNullable<zod.ZodObject<{
+        start: zod.ZodString;
+        end: zod.ZodString;
+        weeklyAmount: zod.ZodNullable<zod.ZodNumber>;
+        lines: zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
+            categoryId: zod.ZodString;
+            name: zod.ZodString;
+            amount: zod.ZodNumber;
+            spent: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }>, "many">>;
+    }, "strip", zod.ZodTypeAny, {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    }, {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    }>>;
+    bank: zod.ZodNullable<zod.ZodObject<{
+        balance: zod.ZodNullable<zod.ZodNumber>;
+        avalancheMtd: zod.ZodNullable<zod.ZodNumber>;
+        debtTotal: zod.ZodNullable<zod.ZodNumber>;
+        asOf: zod.ZodNullable<zod.ZodDate>;
+    }, "strip", zod.ZodTypeAny, {
+        balance: number | null;
+        asOf: Date | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+    }, {
+        balance: number | null;
+        asOf: Date | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+    }>>;
+    runs: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        ranAt: zod.ZodDate;
+        trigger: zod.ZodEnum<["hourly", "sync", "manual"]>;
+        bankDataAsOf: zod.ZodNullable<zod.ZodDate>;
+        error: zod.ZodNullable<zod.ZodString>;
+        checksRun: zod.ZodNumber;
+        findingsNew: zod.ZodNumber;
+        findingsOpen: zod.ZodNumber;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        error: string | null;
+        ranAt: Date;
+        trigger: "manual" | "hourly" | "sync";
+        bankDataAsOf: Date | null;
+        checksRun: number;
+        findingsNew: number;
+        findingsOpen: number;
+    }, {
+        id: string;
+        error: string | null;
+        ranAt: Date;
+        trigger: "manual" | "hourly" | "sync";
+        bankDataAsOf: Date | null;
+        checksRun: number;
+        findingsNew: number;
+        findingsOpen: number;
+    }>, "many">;
+    open: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
+        severity: zod.ZodEnum<["info", "watch", "high"]>;
+        summary: zod.ZodString;
+        facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
+        merchant: zod.ZodNullable<zod.ZodString>;
+        firstSeen: zod.ZodDate;
+        lastSeen: zod.ZodDate;
+        closedAt: zod.ZodNullable<zod.ZodDate>;
+        answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }, {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }>, "many">;
+    closed: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
+        severity: zod.ZodEnum<["info", "watch", "high"]>;
+        summary: zod.ZodString;
+        facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
+        merchant: zod.ZodNullable<zod.ZodString>;
+        firstSeen: zod.ZodDate;
+        lastSeen: zod.ZodDate;
+        closedAt: zod.ZodNullable<zod.ZodDate>;
+        answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }, {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }>, "many">;
+    texts: zod.ZodObject<{
+        mode: zod.ZodEnum<["off"]>;
+    }, "strip", zod.ZodTypeAny, {
+        mode: "off";
+    }, {
+        mode: "off";
+    }>;
+}, "strip", zod.ZodTypeAny, {
+    bank: {
+        balance: number | null;
+        asOf: Date | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+    } | null;
+    runs: {
+        id: string;
+        error: string | null;
+        ranAt: Date;
+        trigger: "manual" | "hourly" | "sync";
+        bankDataAsOf: Date | null;
+        checksRun: number;
+        findingsNew: number;
+        findingsOpen: number;
+    }[];
+    week: {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    } | null;
+    open: {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }[];
+    closed: {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }[];
+    texts: {
+        mode: "off";
+    };
+}, {
+    bank: {
+        balance: number | null;
+        asOf: Date | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+    } | null;
+    runs: {
+        id: string;
+        error: string | null;
+        ranAt: Date;
+        trigger: "manual" | "hourly" | "sync";
+        bankDataAsOf: Date | null;
+        checksRun: number;
+        findingsNew: number;
+        findingsOpen: number;
+    }[];
+    week: {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    } | null;
+    open: {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }[];
+    closed: {
+        id: string;
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+        summary: string;
+        closedAt: Date | null;
+        severity: "high" | "info" | "watch";
+        facts: Record<string, unknown>;
+        merchant: string | null;
+        firstSeen: Date;
+        lastSeen: Date;
+        answer: "expected" | "dismiss" | null;
+    }[];
+    texts: {
+        mode: "off";
+    };
+}>;
+/**
+ * One row per day from the daily metrics snapshot for `from`..`to` inclusive (default the last 30 days ending today; at most 93 days), oldest first. A field is null where that day's metrics version did not carry it. Per-debt balances are not part of it yet.
+ * @summary The Watch's day-by-day record
+ */
+export declare const GetWatchRecordQueryParams: zod.ZodObject<{
+    from: zod.ZodOptional<zod.ZodString>;
+    to: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    from?: string | undefined;
+    to?: string | undefined;
+}, {
+    from?: string | undefined;
+    to?: string | undefined;
+}>;
+export declare const GetWatchRecordResponse: zod.ZodObject<{
+    from: zod.ZodString;
+    to: zod.ZodString;
+    days: zod.ZodArray<zod.ZodObject<{
+        date: zod.ZodString;
+        version: zod.ZodNumber;
+        bankBalance: zod.ZodNullable<zod.ZodNumber>;
+        weeklySpent: zod.ZodNullable<zod.ZodNumber>;
+        weeklyCap: zod.ZodNullable<zod.ZodNumber>;
+        weeklyLines: zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
+            categoryId: zod.ZodString;
+            name: zod.ZodString;
+            spent: zod.ZodNumber;
+            amount: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }>, "many">>;
+        debtTotal: zod.ZodNullable<zod.ZodNumber>;
+        avalancheMtd: zod.ZodNullable<zod.ZodNumber>;
+        avalanchePlanMonthly: zod.ZodNullable<zod.ZodNumber>;
+        needsYou: zod.ZodNullable<zod.ZodNumber>;
+        debtFreeMonth: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        version: number;
+        date: string;
+        bankBalance: number | null;
+        debtFreeMonth: string | null;
+        weeklyCap: number | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+        weeklySpent: number | null;
+        weeklyLines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        avalanchePlanMonthly: number | null;
+        needsYou: number | null;
+    }, {
+        version: number;
+        date: string;
+        bankBalance: number | null;
+        debtFreeMonth: string | null;
+        weeklyCap: number | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+        weeklySpent: number | null;
+        weeklyLines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        avalanchePlanMonthly: number | null;
+        needsYou: number | null;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    from: string;
+    to: string;
+    days: {
+        version: number;
+        date: string;
+        bankBalance: number | null;
+        debtFreeMonth: string | null;
+        weeklyCap: number | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+        weeklySpent: number | null;
+        weeklyLines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        avalanchePlanMonthly: number | null;
+        needsYou: number | null;
+    }[];
+}, {
+    from: string;
+    to: string;
+    days: {
+        version: number;
+        date: string;
+        bankBalance: number | null;
+        debtFreeMonth: string | null;
+        weeklyCap: number | null;
+        avalancheMtd: number | null;
+        debtTotal: number | null;
+        weeklySpent: number | null;
+        weeklyLines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        avalanchePlanMonthly: number | null;
+        needsYou: number | null;
+    }[];
+}>;
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export declare const RunWatchResponse: zod.ZodObject<{
+    runId: zod.ZodNullable<zod.ZodString>;
+    checksRun: zod.ZodNumber;
+    findingsOpen: zod.ZodNumber;
+    findingsNew: zod.ZodNumber;
+}, "strip", zod.ZodTypeAny, {
+    checksRun: number;
+    findingsNew: number;
+    findingsOpen: number;
+    runId: string | null;
+}, {
+    checksRun: number;
+    findingsNew: number;
+    findingsOpen: number;
+    runId: string | null;
+}>;
+/**
+ * "expected" closes it as resolved and records that it was expected; "dismiss" closes it as dismissed. The two are kept apart.
+ * @summary Close a finding as expected or dismissed
+ */
+export declare const AnswerWatchFindingParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const AnswerWatchFindingBody: zod.ZodObject<{
+    answer: zod.ZodEnum<["expected", "dismiss"]>;
+}, "strip", zod.ZodTypeAny, {
+    answer: "expected" | "dismiss";
+}, {
+    answer: "expected" | "dismiss";
+}>;
+export declare const AnswerWatchFindingResponse: zod.ZodObject<{
+    id: zod.ZodString;
+    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
+    severity: zod.ZodEnum<["info", "watch", "high"]>;
+    summary: zod.ZodString;
+    facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
+    merchant: zod.ZodNullable<zod.ZodString>;
+    firstSeen: zod.ZodDate;
+    lastSeen: zod.ZodDate;
+    closedAt: zod.ZodNullable<zod.ZodDate>;
+    answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+    summary: string;
+    closedAt: Date | null;
+    severity: "high" | "info" | "watch";
+    facts: Record<string, unknown>;
+    merchant: string | null;
+    firstSeen: Date;
+    lastSeen: Date;
+    answer: "expected" | "dismiss" | null;
+}, {
+    id: string;
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
+    summary: string;
+    closedAt: Date | null;
+    severity: "high" | "info" | "watch";
+    facts: Record<string, unknown>;
+    merchant: string | null;
+    firstSeen: Date;
+    lastSeen: Date;
+    answer: "expected" | "dismiss" | null;
+}>;
+/**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.
  * @summary What the proactive monitor noticed (open by default), newest first
  */
@@ -29157,7 +29626,7 @@ export declare const ListAgentFindingsQueryParams: zod.ZodObject<{
 export declare const ListAgentFindingsResponse: zod.ZodObject<{
     findings: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
-        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale"]>;
+        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
         severity: zod.ZodEnum<["info", "watch", "high"]>;
         confidence: zod.ZodEnum<["estimate", "confirmed"]>;
         payload: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -29167,46 +29636,46 @@ export declare const ListAgentFindingsResponse: zod.ZodObject<{
         dismissedAt: zod.ZodNullable<zod.ZodDate>;
     }, "strip", zod.ZodTypeAny, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
         confidence: "confirmed" | "estimate";
         severity: "high" | "info" | "watch";
-        payload: Record<string, unknown>;
         firstSeen: Date;
         lastSeen: Date;
+        payload: Record<string, unknown>;
         resolvedAt: Date | null;
         dismissedAt: Date | null;
     }, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
         confidence: "confirmed" | "estimate";
         severity: "high" | "info" | "watch";
-        payload: Record<string, unknown>;
         firstSeen: Date;
         lastSeen: Date;
+        payload: Record<string, unknown>;
         resolvedAt: Date | null;
         dismissedAt: Date | null;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     findings: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
         confidence: "confirmed" | "estimate";
         severity: "high" | "info" | "watch";
-        payload: Record<string, unknown>;
         firstSeen: Date;
         lastSeen: Date;
+        payload: Record<string, unknown>;
         resolvedAt: Date | null;
         dismissedAt: Date | null;
     }[];
 }, {
     findings: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
         confidence: "confirmed" | "estimate";
         severity: "high" | "info" | "watch";
-        payload: Record<string, unknown>;
         firstSeen: Date;
         lastSeen: Date;
+        payload: Record<string, unknown>;
         resolvedAt: Date | null;
         dismissedAt: Date | null;
     }[];
@@ -29223,7 +29692,7 @@ export declare const DismissAgentFindingParams: zod.ZodObject<{
 }>;
 export declare const DismissAgentFindingResponse: zod.ZodObject<{
     id: zod.ZodString;
-    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale"]>;
+    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
     severity: zod.ZodEnum<["info", "watch", "high"]>;
     confidence: zod.ZodEnum<["estimate", "confirmed"]>;
     payload: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -29233,22 +29702,22 @@ export declare const DismissAgentFindingResponse: zod.ZodObject<{
     dismissedAt: zod.ZodNullable<zod.ZodDate>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
     confidence: "confirmed" | "estimate";
     severity: "high" | "info" | "watch";
-    payload: Record<string, unknown>;
     firstSeen: Date;
     lastSeen: Date;
+    payload: Record<string, unknown>;
     resolvedAt: Date | null;
     dismissedAt: Date | null;
 }, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
     confidence: "confirmed" | "estimate";
     severity: "high" | "info" | "watch";
-    payload: Record<string, unknown>;
     firstSeen: Date;
     lastSeen: Date;
+    payload: Record<string, unknown>;
     resolvedAt: Date | null;
     dismissedAt: Date | null;
 }>;
@@ -29264,7 +29733,7 @@ export declare const ResolveAgentFindingParams: zod.ZodObject<{
 }>;
 export declare const ResolveAgentFindingResponse: zod.ZodObject<{
     id: zod.ZodString;
-    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale"]>;
+    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep"]>;
     severity: zod.ZodEnum<["info", "watch", "high"]>;
     confidence: zod.ZodEnum<["estimate", "confirmed"]>;
     payload: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -29274,22 +29743,22 @@ export declare const ResolveAgentFindingResponse: zod.ZodObject<{
     dismissedAt: zod.ZodNullable<zod.ZodDate>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
     confidence: "confirmed" | "estimate";
     severity: "high" | "info" | "watch";
-    payload: Record<string, unknown>;
     firstSeen: Date;
     lastSeen: Date;
+    payload: Record<string, unknown>;
     resolvedAt: Date | null;
     dismissedAt: Date | null;
 }, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
     confidence: "confirmed" | "estimate";
     severity: "high" | "info" | "watch";
-    payload: Record<string, unknown>;
     firstSeen: Date;
     lastSeen: Date;
+    payload: Record<string, unknown>;
     resolvedAt: Date | null;
     dismissedAt: Date | null;
 }>;
@@ -31643,7 +32112,7 @@ export declare const ListGoalMovesResponse: zod.ZodObject<{
     }, "strip", zod.ZodTypeAny, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31655,7 +32124,7 @@ export declare const ListGoalMovesResponse: zod.ZodObject<{
     }, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31671,7 +32140,7 @@ export declare const ListGoalMovesResponse: zod.ZodObject<{
     moves: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31686,7 +32155,7 @@ export declare const ListGoalMovesResponse: zod.ZodObject<{
     moves: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31786,7 +32255,7 @@ export declare const SpendFromGoalResponse: zod.ZodObject<{
     }, "strip", zod.ZodTypeAny, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31798,7 +32267,7 @@ export declare const SpendFromGoalResponse: zod.ZodObject<{
     }, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31894,7 +32363,7 @@ export declare const SpendFromGoalResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -31936,7 +32405,7 @@ export declare const SpendFromGoalResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32013,7 +32482,7 @@ export declare const AdjustGoalResponse: zod.ZodObject<{
     }, "strip", zod.ZodTypeAny, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32025,7 +32494,7 @@ export declare const AdjustGoalResponse: zod.ZodObject<{
     }, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32121,7 +32590,7 @@ export declare const AdjustGoalResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32163,7 +32632,7 @@ export declare const AdjustGoalResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32232,7 +32701,7 @@ export declare const UndoGoalMoveResponse: zod.ZodObject<{
     }, "strip", zod.ZodTypeAny, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32244,7 +32713,7 @@ export declare const UndoGoalMoveResponse: zod.ZodObject<{
     }, {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32340,7 +32809,7 @@ export declare const UndoGoalMoveResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;
@@ -32382,7 +32851,7 @@ export declare const UndoGoalMoveResponse: zod.ZodObject<{
     move: {
         id: string;
         amount: string;
-        kind: "paycheck" | "spent" | "adjust";
+        kind: "spent" | "paycheck" | "adjust";
         createdAt: string;
         undoneAt: string | null;
         occurrenceDate: string | null;

@@ -89,13 +89,29 @@ describe("category_acceleration", () => {
   });
   it("needs 10 days left: 9 does not fire, 10 does", () => {
     const month = (dayOfMonth: number) => ({ start: "2026-10-01", end: "2026-10-31", daysInMonth: 31, dayOfMonth, daysLeft: 31 - dayOfMonth });
-    expect(detectCategoryAcceleration(calmFacts({ month: month(22), categories: [cat(400)] }))).toHaveLength(0);
-    expect(detectCategoryAcceleration(calmFacts({ month: month(21), categories: [cat(400)] }))).toHaveLength(1);
+    expect(detectCategoryAcceleration(calmFacts({ month: month(22), categories: [cat(300)] }))).toHaveLength(0);
+    expect(detectCategoryAcceleration(calmFacts({ month: month(21), categories: [cat(300)] }))).toHaveLength(1);
   });
   it("skips bill categories, lines under $20 and categories with no spend", () => {
     expect(detectCategoryAcceleration(calmFacts({ categories: [cat(900, { isBillCategory: true })] }))).toHaveLength(0);
     expect(detectCategoryAcceleration(calmFacts({ categories: [cat(100, { planned: 19.99 })] }))).toHaveLength(0);
     expect(detectCategoryAcceleration(calmFacts({ categories: [cat(0)] }))).toHaveLength(0);
+  });
+  it("⭐ not raised for a category that is a line of the valid weekly split: the weekly checks own it", () => {
+    const f = calmFacts({ categories: [cat(100)], weeklyLineCategoryIds: ["00000000-0000-4000-8000-00000000c111"] });
+    expect(detectCategoryAcceleration(f)).toHaveLength(0);
+    // Another category, not in the split, still fires.
+    expect(detectCategoryAcceleration(calmFacts({ categories: [cat(100)], weeklyLineCategoryIds: ["00000000-0000-4000-8000-00000000c999"] }))).toHaveLength(1);
+  });
+  it("⭐ not raised for a category already over its month line: monthly_line owns it", () => {
+    // Planned 310: $311 spent is over by $1 (monthly_line's floor); $310.50 is not yet.
+    expect(detectCategoryAcceleration(calmFacts({ categories: [cat(311)] }))).toHaveLength(0);
+    expect(detectCategoryAcceleration(calmFacts({ categories: [cat(500)] }))).toHaveLength(0);
+  });
+  it("still fires for a non-weekly category on pace to go over that is not over yet", () => {
+    const [f] = detectCategoryAcceleration(calmFacts({ categories: [cat(100)], weeklyLineCategoryIds: [] }));
+    expect(f).toMatchObject({ kind: "category_acceleration" });
+    expect(detectCategoryAcceleration(calmFacts({ categories: [cat(310.5)] }))).toHaveLength(1);
   });
 });
 

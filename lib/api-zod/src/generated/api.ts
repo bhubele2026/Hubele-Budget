@@ -12166,6 +12166,262 @@ export const UndoAppliedReviewProposalResponse = zod.object({
 });
 
 /**
+ * (Watch W1) The last 24 looks (newest first), the open findings, and the 20 most recently closed. Read-only: nothing is computed on this request. Each finding carries a one-line `summary` and a `facts` object of numbers. `texts.mode` is "off" until texting is set up.
+ * @summary The hourly Watch, last looks and what it found
+ */
+export const GetWatchResponse = zod.object({
+  week: zod
+    .object({
+      start: zod.string(),
+      end: zod.string(),
+      weeklyAmount: zod.number().nullable(),
+      lines: zod
+        .array(
+          zod.object({
+            categoryId: zod.string(),
+            name: zod.string(),
+            amount: zod.number(),
+            spent: zod.number(),
+          }),
+        )
+        .nullable(),
+    })
+    .nullable()
+    .describe(
+      "This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split.",
+    ),
+  bank: zod
+    .object({
+      balance: zod.number().nullable(),
+      avalancheMtd: zod
+        .number()
+        .nullable()
+        .describe(
+          "The Budget month's Avalanche payment line paid so far, as the latest look saw it (the daily record's own figure).",
+        ),
+      debtTotal: zod
+        .number()
+        .nullable()
+        .describe(
+          "What is owed across every debt, netted as the Debt page nets it, as the latest look saw it.",
+        ),
+      asOf: zod.coerce.date().nullable(),
+    })
+    .nullable()
+    .describe(
+      "The checking balance the latest look used and when the bank was last synced (the top bar's stamp: the oldest bank). Null before the first look.",
+    ),
+  runs: zod.array(
+    zod.object({
+      id: zod.string(),
+      ranAt: zod.coerce.date(),
+      trigger: zod.enum(["hourly", "sync", "manual"]),
+      bankDataAsOf: zod.coerce.date().nullable(),
+      error: zod
+        .string()
+        .nullable()
+        .describe("Why a look could not be made; null for a look that ran."),
+      checksRun: zod.number(),
+      findingsNew: zod.number(),
+      findingsOpen: zod.number(),
+    }),
+  ),
+  open: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum([
+        "bill_increase",
+        "category_acceleration",
+        "shortfall_before_income",
+        "duplicate_charge",
+        "goal_behind",
+        "limit_near",
+        "bank_stale",
+        "weekly_line",
+        "weekly_total",
+        "monthly_line",
+        "repeat_unplanned",
+        "new_subscription",
+        "big_charge",
+        "bill_late",
+        "cash_under_cushion",
+        "debt_pace",
+        "card_creep",
+      ]),
+      severity: zod.enum(["info", "watch", "high"]),
+      summary: zod.string().describe("One plain line with the figures."),
+      facts: zod
+        .record(zod.string(), zod.unknown())
+        .describe("Numbers and ids only."),
+      merchant: zod
+        .string()
+        .nullable()
+        .describe(
+          "Read at request time from the charge the finding names; never stored on the finding.",
+        ),
+      firstSeen: zod.coerce.date(),
+      lastSeen: zod.coerce.date(),
+      closedAt: zod.coerce.date().nullable(),
+      answer: zod
+        .union([
+          zod.literal("expected"),
+          zod.literal("dismiss"),
+          zod.literal(null),
+        ])
+        .nullable(),
+    }),
+  ),
+  closed: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum([
+        "bill_increase",
+        "category_acceleration",
+        "shortfall_before_income",
+        "duplicate_charge",
+        "goal_behind",
+        "limit_near",
+        "bank_stale",
+        "weekly_line",
+        "weekly_total",
+        "monthly_line",
+        "repeat_unplanned",
+        "new_subscription",
+        "big_charge",
+        "bill_late",
+        "cash_under_cushion",
+        "debt_pace",
+        "card_creep",
+      ]),
+      severity: zod.enum(["info", "watch", "high"]),
+      summary: zod.string().describe("One plain line with the figures."),
+      facts: zod
+        .record(zod.string(), zod.unknown())
+        .describe("Numbers and ids only."),
+      merchant: zod
+        .string()
+        .nullable()
+        .describe(
+          "Read at request time from the charge the finding names; never stored on the finding.",
+        ),
+      firstSeen: zod.coerce.date(),
+      lastSeen: zod.coerce.date(),
+      closedAt: zod.coerce.date().nullable(),
+      answer: zod
+        .union([
+          zod.literal("expected"),
+          zod.literal("dismiss"),
+          zod.literal(null),
+        ])
+        .nullable(),
+    }),
+  ),
+  texts: zod.object({
+    mode: zod.enum(["off"]),
+  }),
+});
+
+/**
+ * One row per day from the daily metrics snapshot for `from`..`to` inclusive (default the last 30 days ending today; at most 93 days), oldest first. A field is null where that day's metrics version did not carry it. Per-debt balances are not part of it yet.
+ * @summary The Watch's day-by-day record
+ */
+export const GetWatchRecordQueryParams = zod.object({
+  from: zod.coerce.string().optional(),
+  to: zod.coerce.string().optional(),
+});
+
+export const GetWatchRecordResponse = zod.object({
+  from: zod.string(),
+  to: zod.string(),
+  days: zod.array(
+    zod.object({
+      date: zod.string(),
+      version: zod.number(),
+      bankBalance: zod.number().nullable(),
+      weeklySpent: zod.number().nullable(),
+      weeklyCap: zod.number().nullable(),
+      weeklyLines: zod
+        .array(
+          zod.object({
+            categoryId: zod.string(),
+            name: zod.string(),
+            spent: zod.number(),
+            amount: zod.number(),
+          }),
+        )
+        .nullable(),
+      debtTotal: zod.number().nullable(),
+      avalancheMtd: zod.number().nullable(),
+      avalanchePlanMonthly: zod.number().nullable(),
+      needsYou: zod.number().nullable(),
+      debtFreeMonth: zod.string().nullable(),
+    }),
+  ),
+});
+
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export const RunWatchResponse = zod.object({
+  runId: zod.string().nullable(),
+  checksRun: zod.number(),
+  findingsOpen: zod.number(),
+  findingsNew: zod.number(),
+});
+
+/**
+ * "expected" closes it as resolved and records that it was expected; "dismiss" closes it as dismissed. The two are kept apart.
+ * @summary Close a finding as expected or dismissed
+ */
+export const AnswerWatchFindingParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const AnswerWatchFindingBody = zod.object({
+  answer: zod.enum(["expected", "dismiss"]),
+});
+
+export const AnswerWatchFindingResponse = zod.object({
+  id: zod.string(),
+  kind: zod.enum([
+    "bill_increase",
+    "category_acceleration",
+    "shortfall_before_income",
+    "duplicate_charge",
+    "goal_behind",
+    "limit_near",
+    "bank_stale",
+    "weekly_line",
+    "weekly_total",
+    "monthly_line",
+    "repeat_unplanned",
+    "new_subscription",
+    "big_charge",
+    "bill_late",
+    "cash_under_cushion",
+    "debt_pace",
+    "card_creep",
+  ]),
+  severity: zod.enum(["info", "watch", "high"]),
+  summary: zod.string().describe("One plain line with the figures."),
+  facts: zod
+    .record(zod.string(), zod.unknown())
+    .describe("Numbers and ids only."),
+  merchant: zod
+    .string()
+    .nullable()
+    .describe(
+      "Read at request time from the charge the finding names; never stored on the finding.",
+    ),
+  firstSeen: zod.coerce.date(),
+  lastSeen: zod.coerce.date(),
+  closedAt: zod.coerce.date().nullable(),
+  answer: zod
+    .union([zod.literal("expected"), zod.literal("dismiss"), zod.literal(null)])
+    .nullable(),
+});
+
+/**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.
  * @summary What the proactive monitor noticed (open by default), newest first
  */
@@ -12196,6 +12452,16 @@ export const ListAgentFindingsResponse = zod.object({
         "goal_behind",
         "limit_near",
         "bank_stale",
+        "weekly_line",
+        "weekly_total",
+        "monthly_line",
+        "repeat_unplanned",
+        "new_subscription",
+        "big_charge",
+        "bill_late",
+        "cash_under_cushion",
+        "debt_pace",
+        "card_creep",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       confidence: zod.enum(["estimate", "confirmed"]),
@@ -12229,6 +12495,16 @@ export const DismissAgentFindingResponse = zod.object({
     "goal_behind",
     "limit_near",
     "bank_stale",
+    "weekly_line",
+    "weekly_total",
+    "monthly_line",
+    "repeat_unplanned",
+    "new_subscription",
+    "big_charge",
+    "bill_late",
+    "cash_under_cushion",
+    "debt_pace",
+    "card_creep",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   confidence: zod.enum(["estimate", "confirmed"]),
@@ -12260,6 +12536,16 @@ export const ResolveAgentFindingResponse = zod.object({
     "goal_behind",
     "limit_near",
     "bank_stale",
+    "weekly_line",
+    "weekly_total",
+    "monthly_line",
+    "repeat_unplanned",
+    "new_subscription",
+    "big_charge",
+    "bill_late",
+    "cash_under_cushion",
+    "debt_pace",
+    "card_creep",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   confidence: zod.enum(["estimate", "confirmed"]),

@@ -47,6 +47,7 @@ describe("queue catalogue", () => {
       "txn.arrived",
       "categorize.batch",
       "monitor.household",
+      "watch.household",
       "receipt.extract",
       "sms.inbound",
       "metrics.snapshot",

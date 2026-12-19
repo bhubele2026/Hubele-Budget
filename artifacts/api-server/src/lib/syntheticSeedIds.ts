@@ -26,3 +26,24 @@ export const SYNTHETIC_CHASE_SEED_ACCESS_TOKEN =
 
 export const SYNTHETIC_ITEM_ID = "seed-april-2026-chase";
 export const SYNTHETIC_ACCOUNT_ID = "seed-april-2026-chase-checking";
+
+// (#398) Sentinel access_token on the synthetic row; see `lib/plaid.ts` for the history.
+export const SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL = "synthetic-no-access";
+
+/**
+ * Identifies a synthetic seed row (the Chase placeholder that predates
+ * the user completing real Plaid OAuth — see `syntheticSeedIds.ts`).
+ * Two independent signals so cleanup of either column alone still
+ * classifies the row correctly:
+ *   - `itemId` text starts with `seed-` (matches SYNTHETIC_ITEM_ID
+ *     constants in seed scripts), OR
+ *   - `accessToken` equals SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL.
+ */
+export function isSyntheticPlaidItem(
+  item: { itemId: string | null | undefined; accessToken: string | null | undefined },
+): boolean {
+  const id = item.itemId ?? "";
+  const tok = item.accessToken ?? "";
+  return id.startsWith("seed-") || tok === SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL;
+}
+
