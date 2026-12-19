@@ -1,0 +1,7 @@
+/* ⭐ Click-in pop-up: the rows arrive INSIDE a frame that is already its final size. They fade in on the pop dial (a
+   menu's pace); nothing slides, nothing resizes. Reduced motion: the dial is 0ms, so the rows are simply there. */
+@keyframes detailsRowsIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.details-rows-in { animation: detailsRowsIn var(--dur-pop) var(--ease-out) both; }

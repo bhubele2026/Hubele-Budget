@@ -1,0 +1,190 @@
+import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { GhostDiv } from "@/components/ui/skeleton";
+import { TxDrawer, type DrawerRow } from "@/pages/banking/TxDrawer";
+import { ChoiceChips, Chip, cents, td, tdNum, th, whole } from "@/ui";
+import { shortDate } from "@/lib/dates";
+import { nameWithMask } from "@/lib/accountIdentity";
+import type { DetailsRow, RowsSource } from "./types";
+import "./details.css";
+
+/** A row of the table: 36–40 px (CLAUDE.md "compact transaction tables"). */
+const ROW_PX = 38;
+/** The table never grows past this many rows' height; more rows scroll inside the frame. */
+const MAX_ROWS = 10;
+/** The rows reserved when the clicker did not say how many there would be. */
+const DEFAULT_ROWS = 6;
+
+type Sort = "amount" | "date";
+
+const SORTS: ReadonlyArray<{ value: Sort; label: string }> = [
+  { value: "amount", label: "Largest first" },
+  { value: "date", label: "By date" },
+];
+
+/**
+ * ⭐ THE ONE CLICK-IN POP-UP (lazy chunk; `useDetails` mounts it). Title in plain words, the figure and its count, a
+ * compact table of the rows behind it, and a footer — "N rows · $total" — that is the figure clicked, to the cent. The
+ * frame opens at its final size at once; the rows fade in inside it. A row opens the transaction editor over the
+ * pop-up; a saved edit refreshes the pop-up and the card through the central write invalidation (the rows source's key
+ * is in `mutationInvalidation.ts`), never by hand.
+ */
+export default function DetailsPopup({
+  source,
+  open,
+  onOpenChange,
+  returnFocusTo,
+}: {
+  source: RowsSource;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocusTo: HTMLElement | null;
+}) {
+  const q = useQuery({ ...source.query, enabled: open });
+  const data = q.data;
+  const [sort, setSort] = useState<Sort>("amount");
+  const [opened, setOpened] = useState<DrawerRow | null>(null);
+  const reserved = Math.min(Math.max(source.expectedCount ?? DEFAULT_ROWS, 1), MAX_ROWS);
+  const rows = useMemo(() => {
+    const list = [...(data?.rows ?? [])];
+    // `rows` arrive largest first (ties newest first): "by date" is newest first, the larger first within a day.
+    if (sort === "date") list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.amount) - Number(a.amount)));
+    return list;
+  }, [data, sort]);
+  // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
+  const shownRows = data ? Math.min(Math.max(data.rows.length, 1), MAX_ROWS) : reserved;
+  const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
+  const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
+  // The row editor is a sheet on top: while it is up the pop-up keeps its place behind it.
+  const keepOpen = opened != null;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(o) => (keepOpen ? undefined : onOpenChange(o))}>
+        <DialogContent
+          data-testid="details-popup"
+          className="flex w-[calc(100vw-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0"
+          onCloseAutoFocus={(e) => {
+            // Focus goes back to the figure that opened this, not to the page's top.
+            if (returnFocusTo?.isConnected) {
+              e.preventDefault();
+              returnFocusTo.focus();
+            }
+          }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-6 pb-4 pr-14 pt-6">
+            <div className="min-w-0">
+              <DialogTitle data-testid="details-title">{source.title}</DialogTitle>
+              <DialogDescription asChild>
+                <div className="mt-2 flex items-baseline gap-2.5">
+                  <span className="fig text-medium font-medium tracking-figure text-foreground" data-testid="details-figure">
+                    {data ? whole(data.total) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
+                  </span>
+                  <span className="fig text-label text-secondary-ink" data-testid="details-count">
+                    {data ? `${data.count} ${noun(data.count)}` : "\u00a0"}
+                  </span>
+                </div>
+              </DialogDescription>
+            </div>
+            <ChoiceChips<Sort> ariaLabel="Order" options={SORTS} value={sort} onChange={setSort} />
+          </div>
+
+          <div className="relative overflow-y-auto border-t border-brand-line" style={{ height: bodyHeight, maxHeight: "min(60vh, 28rem)" }} data-testid="details-body">
+            {data ? (
+              data.rows.length === 0 ? (
+                <p className="px-6 py-8 text-center text-body text-neutral-600" data-testid="details-empty">
+                  {source.empty}
+                </p>
+              ) : (
+                <table className="details-rows-in w-full border-collapse" data-testid="details-table">
+                  <thead>
+                    <tr>
+                      <th className={`${th} pl-6`}>Date</th>
+                      <th className={th}>Name</th>
+                      <th className={`${th} hidden sm:table-cell`}>Card</th>
+                      <th className={`${th} hidden md:table-cell`}>Category</th>
+                      <th className={`${th} pr-6 text-right`}>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <RowLine key={r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} />
+                    ))}
+                  </tbody>
+                </table>
+              )
+            ) : q.isError ? (
+              <p className="px-6 py-8 text-center text-body text-neutral-600" role="alert" data-testid="details-error">
+                These rows did not load.{" "}
+                <button type="button" className="press font-medium text-brand-navy hover:underline" onClick={() => void q.refetch()}>
+                  Try again
+                </button>
+              </p>
+            ) : (
+              <GhostDiv className="px-6 pt-2" aria-busy="true" data-testid="details-loading">
+                {Array.from({ length: reserved }, (_, i) => (
+                  <div key={i} className="flex items-center" style={{ height: ROW_PX }}>
+                    <div className="skeleton h-3 w-full rounded-full" />
+                  </div>
+                ))}
+              </GhostDiv>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-line px-6 py-3 text-label" data-testid="details-footer">
+            <span className="text-secondary-ink" data-testid="details-cap">
+              {data?.capped ? `Showing the largest ${data.rows.length} of ${data.count}` : ""}
+            </span>
+            <span className="fig font-medium text-foreground" data-testid="details-total">
+              {data ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : "\u00a0"}
+            </span>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <TxDrawer row={opened} onOpenChange={(o) => !o && setOpened(null)} />
+    </>
+  );
+}
+
+function drawerRowOf(r: DetailsRow, source: RowsSource): DrawerRow {
+  return {
+    id: r.id,
+    date: r.date,
+    name: r.name,
+    amount: String(source.rowSign * Number(r.amount)),
+    pending: r.pending,
+    accountLabel: nameWithMask(r.accountName, r.mask),
+  };
+}
+
+function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <tr className="hover:bg-chrome-hover" style={{ height: ROW_PX }} data-testid={`details-row-${row.id}`}>
+      <td className={`${td} whitespace-nowrap !py-1 pl-6 text-secondary-ink`}>{shortDate(row.date)}</td>
+      <td className={`${td} w-full max-w-0 !py-1`}>
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            ref={ref}
+            type="button"
+            onClick={onOpen}
+            className="press min-w-0 truncate text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+            title={row.name}
+            aria-label={`Open ${row.name}, ${cents(row.amount)}`}
+          >
+            {row.name}
+          </button>
+          {row.pending ? <Chip className="shrink-0">Pending</Chip> : null}
+        </div>
+      </td>
+      <td className={`${td} hidden whitespace-nowrap !py-1 sm:table-cell`}>
+        <Chip>{nameWithMask(row.accountName, row.mask)}</Chip>
+      </td>
+      <td className={`${td} hidden whitespace-nowrap !py-1 text-secondary-ink md:table-cell`}>{row.categoryName ?? "Not filed"}</td>
+      <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.id}`}>
+        {cents(row.amount)}
+      </td>
+    </tr>
+  );
+}

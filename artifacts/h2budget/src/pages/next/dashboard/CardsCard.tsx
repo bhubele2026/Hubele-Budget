@@ -17,6 +17,10 @@ import { scoped, amexSummaryMatches } from "@/lib/queryState";
 import { amexFirstParams } from "@/pages/amexQueries";
 import { BarRow, Card, barGrid, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { amexRowsSource } from "@/components/details/amexRowsSource";
+import { nameWithMask } from "@/lib/accountIdentity";
 import { GoCard } from "./overviewParts";
 
 /** The mockup lists three charges. */
@@ -36,12 +40,12 @@ export default function CardsCard() {
 
   const cardNames = useCardNames();
   const charges = useMemo(() => {
-    const out: Array<{ id: string; name: string; amount: number }> = [];
+    const out: Array<{ id: string; name: string; amount: number; date: string; pending: boolean; accountId: string | null }> = [];
     for (const t of listQ.data ?? []) {
       if (t.isTransfer || !isCountedSpend(t)) continue;
       const a = displayAmount(t.amount, null, t.source);
       if (!(a < 0)) continue;
-      out.push({ id: t.id, name: cardNames.inLabel(t.displayName || t.description), amount: -a });
+      out.push({ id: t.id, name: cardNames.inLabel(t.displayName || t.description), amount: -a, date: t.occurredOn.slice(0, 10), pending: t.pending === true, accountId: t.plaidAccountId ?? null });
     }
     return out.sort((x, y) => y.amount - x.amount).slice(0, CHARGES_SHOWN);
   }, [listQ.data, cardNames]);
@@ -50,8 +54,15 @@ export default function CardsCard() {
   const period = cardsPeriodLabel("wk", first.summary);
   const owedTotal = summary?.owed.current ?? null;
   const weekTotal = summary?.purchases.amount ?? null;
+  // ⭐ Click-in: the week total opens the rows it is made of (the Cards page's own pop-up); a charge opens that transaction.
+  const details = useDetails();
+  const weekSource = () =>
+    amexRowsSource({ accountId: "all", period: first.summary, mode: "wk", bucket: "purchases", ...(summary ? { expectedCount: summary.purchases.count } : {}) });
+  const weekCount = summary?.purchases.count ?? 0;
+  const cardById = useMemo(() => new Map(cards.map((c) => [c.accountId, c] as const)), [cards]);
 
   return (
+    <>
     <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
       <Card title="Cards" aside={owedTotal != null ? `owed · ${whole(owedTotal)}` : "owed · —"} className="h-full">
         {summary == null && !raw.isError ? (
@@ -76,17 +87,49 @@ export default function CardsCard() {
         <div className="mt-5 border-t border-brand-line pt-5">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h3 className="text-title font-medium text-foreground">Charged this week</h3>
-            <div className="fig text-micro text-secondary-ink" data-testid="overview-cards-week">
-              {period} · {whole(weekTotal)}
-            </div>
+            <Clickable
+              label={`Show the ${weekCount} ${weekCount === 1 ? "charge" : "charges"} this week`}
+              onOpen={(el) => details.open(weekSource(), el)}
+              onWarm={() => details.warm(weekSource())}
+              className="-mr-2 px-2"
+              data-testid="overview-cards-week-open"
+            >
+              <span className="fig text-micro text-secondary-ink" data-testid="overview-cards-week">
+                {period} · {whole(weekTotal)}
+              </span>
+            </Clickable>
           </div>
           <div data-testid="overview-cards-charges" className={`body-in ${barGrid}`}>
             {charges.map((c, i) => (
-              <BarRow key={c.id} name={c.name} value={c.amount} max={maxCharge} amount={whole(c.amount)} tone="ink" index={i} shared />
+              <BarRow
+                key={c.id}
+                name={c.name}
+                value={c.amount}
+                max={maxCharge}
+                amount={whole(c.amount)}
+                tone="ink"
+                index={i}
+                shared
+                data-testid={`overview-charge-${c.id}`}
+                onClick={() => {
+                  const card = c.accountId ? cardById.get(c.accountId) : undefined;
+                  details.openTx({
+                    id: c.id,
+                    date: c.date,
+                    name: c.name,
+                    amount: String(-c.amount),
+                    pending: c.pending,
+                    accountLabel: card ? nameWithMask(cardLabelOf(card), card.mask) : "Card",
+                  });
+                }}
+              />
             ))}
           </div>
         </div>
       </Card>
     </GoCard>
+    {/* Outside the card: a click inside the pop-up must never reach the card's own "go to Cards". */}
+    {details.node}
+    </>
   );
 }

@@ -14,7 +14,7 @@ import {
  * - Every `/api/reports/*` aggregate: spending facts include category
  *   edits, and must refresh with the ledger even when a page only
  *   invalidates transactions.
- * - (T4) The Amex summary.
+ * - (T4) The Amex summary, and (click-in) the rows behind its figures.
  * - (T1) The banking review (`/api/banking/review`, every account and range):
  *   it shows the same balance and check as the spine.
  * - ⭐ (C5) The cash signal (`/api/forecast/cash-signal`, every horizon): a write
@@ -46,6 +46,8 @@ import {
 export const BANKING_REVIEW_KEY = ["/api/banking/review"] as const;
 /** (T4) The Amex summary: a prefix, so every param suffix is covered. */
 export const AMEX_SUMMARY_KEY = ["/api/amex/summary"] as const;
+/** (Click-in) The rows behind the Amex summary's figures (`/api/amex/summary/rows`, every card, period, bucket and day): a distinct first element, so it needs its own prefix. */
+export const AMEX_ROWS_KEY = ["/api/amex/summary/rows"] as const;
 /** (C5) The cash signal: a prefix, so every horizon and dry run is covered. */
 export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
 /** (2026-11-12) Banking's Needs you list: any category or match write can settle one of its rows. */
@@ -77,6 +79,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: NEEDS_YOU_KEY });
   // (T4) The Amex summary moves with any write too.
   void queryClient.invalidateQueries({ queryKey: AMEX_SUMMARY_KEY });
+  // (Click-in) ... and so do the rows behind its figures, whenever a pop-up has them open.
+  void queryClient.invalidateQueries({ queryKey: AMEX_ROWS_KEY });
   // (C5) The forecast's hook reserves move with a plan write (and with any spend).
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
