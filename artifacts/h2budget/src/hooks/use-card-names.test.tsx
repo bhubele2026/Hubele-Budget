@@ -53,6 +53,14 @@ describe("useCardNames", () => {
     expect(result.current.inLabel("Rent")).toBe("Rent");
   });
 
+  it("⭐ EVERY linked card in a label reads its card title, not only the first (the avalanche payment to several debts)", () => {
+    const { result } = renderHook(() => useCardNames());
+    const label = "Avalanche payment → American Express Platinum Card® ••4410 + Car loan + Maple Rewards Card";
+    expect(result.current.inLabel(label)).toBe("Avalanche payment → Platinum ••4410 + Car loan + Rewards Card ••5526");
+    // a name that sits twice is replaced twice
+    expect(result.current.inLabel("Maple Rewards Card + Maple Rewards Card")).toBe("Rewards Card ••5526 + Rewards Card ••5526");
+  });
+
   it("the household's name from Settings wins on every page", () => {
     state.settings = { preferences: { amexCardNames: { "ext-1": "Travel" } } };
     const { result } = renderHook(() => useCardNames());

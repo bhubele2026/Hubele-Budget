@@ -1,14 +1,18 @@
 // ⭐ THE CATEGORY LIST'S GROUPS. One pure function that sorts the household's categories into the picker's groups
-// from DATA, never from a category's own name:
+// from DATA, never from a category's own name. (Fix pass 3, item 7) THE PICKER READS BUDGET'S GROUPING: a category
+// sits in the picker under the group Budget puts its month line in, by the very same function
+// (`envelopesFromLines`: Bills = a bill backs the line, Everyday = no bill behind it or fed by the weekly amount,
+// Debt payments = a debt's line), so Car Payments, Gas and Subscriptions are Bills in both places and Health and Home
+// Maintenance are Everyday in both:
 //   · excludeFromBudget      → "Not spending" (Uncategorized, Transfer, Ignore: the three system rows carry it)
-//   · the weekly split       → "Weekly spending" (the split's own lines, in its own order)
+//   · the weekly split       → "Weekly spending" (the split's own lines, in its own order; Budget shows them under Everyday)
 //   · kind === "income"      → "Income"
-//   · sourceKind auto_debts  → "Cards and loans" (a card when the debt of that name is a credit card, else a loan);
-//     the Avalanche payment line is marked by its system group and leads
-//   · groupName "Savings & Debt Payoff" → "Savings"
-//   · sourceKind auto_bills, or the Housing / Insurance groups → "Bills"
-//   · anything else, and any kind it cannot place → "Everyday spending"
+//   · Budget's group         → Bills · Everyday spending · Cards and loans (Budget's "Debt payments")
+//   · no month line yet      → what the category is: a debt's category is Cards and loans, a bill's is Bills, else Everyday
+// A category's own group name ("Housing & Utilities", "Savings & Debt Payoff") decides nothing any more.
 // No money figure is computed here and no filing rule: it only orders what the app already holds.
+
+import { envelopesFromLines, weeklyCategoryIdsOf, type EnvelopeGroup, type MonthLineLike } from "@/lib/envelopeOver";
 
 export type PickerCategory = {
   id: string;
@@ -21,7 +25,7 @@ export type PickerCategory = {
   title?: string;
 };
 
-export type GroupKey = "suggested" | "weekly" | "everyday" | "bills" | "cards" | "savings" | "income" | "system";
+export type GroupKey = "suggested" | "weekly" | "everyday" | "bills" | "cards" | "income" | "system";
 
 export type PickerGroup = { key: GroupKey; label: string; items: PickerCategory[] };
 /** One entry of the open list: a group, or a closed row that opens a set of groups on click. */
@@ -33,32 +37,49 @@ export const GROUP_LABEL: Record<GroupKey, string> = {
   everyday: "Everyday spending",
   bills: "Bills",
   cards: "Cards and loans",
-  savings: "Savings",
   income: "Income",
   system: "Not spending",
 };
 
-/** The system groups the server writes (budgetSeed / avalanchePaymentCategory / budgetDebtSync). */
+/** The system group the server writes for the Avalanche payment line (avalanchePaymentCategory / budgetDebtSync). */
 export const AVALANCHE_GROUP_NAME = "Avalanche — Extra to Highest APR";
-export const SAVINGS_GROUP_NAME = "Savings & Debt Payoff";
-export const BILL_GROUP_NAMES: ReadonlySet<string> = new Set(["Housing & Utilities", "Insurance & Health"]);
 
 export type GroupContext = {
   /** The weekly split's category ids, in the split's own order (empty when there is no valid split). */
   weeklyIds?: readonly string[];
   /** Debt-linked categories carry their debt's name; a credit-card debt makes the category a card. */
   debts?: ReadonlyArray<{ name: string; type?: string | null }>;
+  /** The Budget month's lines (`GET /budget/months/:m`), and the weekly split's item: where Budget puts each category. */
+  lines?: readonly MonthLineLike[];
+  weeklyItemId?: string | null;
 };
+
+/**
+ * ⭐ WHERE BUDGET PUTS EACH CATEGORY: the group `envelopesFromLines` gives its month line (the call the Budget page
+ * makes, with the weekly set the Budget page uses). Income lines are not envelopes: they read "income".
+ */
+export function budgetGroupsOf(lines: readonly MonthLineLike[] | undefined, weeklyItemId?: string | null): ReadonlyMap<string, EnvelopeGroup | "income"> {
+  const out = new Map<string, EnvelopeGroup | "income">();
+  if (!lines || lines.length === 0) return out;
+  for (const l of lines) if (l.kind === "income" || l.planSource === "income") out.set(l.categoryId, "income");
+  for (const e of envelopesFromLines(lines, weeklyCategoryIdsOf(lines, weeklyItemId))) out.set(e.id, e.group);
+  return out;
+}
+
+/** A Budget group as the picker names it. */
+const PICKER_GROUP_OF_BUDGET: Record<EnvelopeGroup, Exclude<GroupKey, "suggested">> = { bills: "bills", everyday: "everyday", debt: "cards" };
 
 const byName = (a: PickerCategory, b: PickerCategory) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
-export function classifyCategory(c: PickerCategory, weekly: ReadonlySet<string>): Exclude<GroupKey, "suggested"> {
+export function classifyCategory(c: PickerCategory, weekly: ReadonlySet<string>, budget: ReadonlyMap<string, EnvelopeGroup | "income"> = new Map()): Exclude<GroupKey, "suggested"> {
   if (c.excludeFromBudget === true) return "system";
   if (weekly.has(c.id)) return "weekly";
   if (c.kind === "income") return "income";
+  const g = budget.get(c.id);
+  if (g) return g === "income" ? "income" : PICKER_GROUP_OF_BUDGET[g];
+  // No line in this month yet: say what the category is.
   if (c.sourceKind === "auto_debts" || c.groupName === AVALANCHE_GROUP_NAME) return "cards";
-  if (c.groupName === SAVINGS_GROUP_NAME) return "savings";
-  if (c.sourceKind === "auto_bills" || (c.groupName != null && BILL_GROUP_NAMES.has(c.groupName))) return "bills";
+  if (c.sourceKind === "auto_bills") return "bills";
   return "everyday";
 }
 
@@ -68,17 +89,18 @@ export function groupCategories(categories: readonly PickerCategory[], ctx: Grou
   const weekly = new Set(weeklyIds);
   const cardNames = new Set((ctx.debts ?? []).filter((d) => d.type === "credit_card").map((d) => d.name));
   const out: Record<Exclude<GroupKey, "suggested">, PickerCategory[]> = {
-    weekly: [], everyday: [], bills: [], cards: [], savings: [], income: [], system: [],
+    weekly: [], everyday: [], bills: [], cards: [], income: [], system: [],
   };
-  for (const c of categories) out[classifyCategory(c, weekly)].push(c);
+  const budget = budgetGroupsOf(ctx.lines, ctx.weeklyItemId);
+  for (const c of categories) out[classifyCategory(c, weekly, budget)].push(c);
   out.weekly.sort((a, b) => weeklyIds.indexOf(a.id) - weeklyIds.indexOf(b.id));
-  for (const k of ["everyday", "bills", "savings", "income", "system"] as const) out[k].sort(byName);
+  for (const k of ["everyday", "bills", "income", "system"] as const) out[k].sort(byName);
   const rank = (c: PickerCategory) => (c.groupName === AVALANCHE_GROUP_NAME ? 0 : c.sourceKind === "auto_debts" && cardNames.has(c.name) ? 1 : 2);
   out.cards.sort((a, b) => rank(a) - rank(b) || byName(a, b));
   return out;
 }
 
-const ORDER: ReadonlyArray<Exclude<GroupKey, "suggested">> = ["weekly", "everyday", "bills", "cards", "savings", "income", "system"];
+const ORDER: ReadonlyArray<Exclude<GroupKey, "suggested">> = ["weekly", "everyday", "bills", "cards", "income", "system"];
 
 export type Direction = "in" | "out";
 
@@ -116,7 +138,7 @@ export function buildEntries(
   const pick = (...keys: Array<Exclude<GroupKey, "suggested">>) => all.filter((x) => keys.includes(x.key as never));
 
   if (opts.direction === "in") {
-    const spend = pick("weekly", "everyday", "bills", "cards", "savings");
+    const spend = pick("weekly", "everyday", "bills", "cards");
     return [
       ...asEntries([...suggested, ...pick("income", "system")]),
       ...(spend.length ? [{ type: "fold", id: "fold-spending", label: "Spending and other", groups: spend } as PickerEntry] : []),
@@ -125,7 +147,7 @@ export function buildEntries(
   if (opts.direction === "out") {
     const inc = pick("income");
     return [
-      ...asEntries([...suggested, ...pick("weekly", "everyday", "bills", "cards", "savings", "system")]),
+      ...asEntries([...suggested, ...pick("weekly", "everyday", "bills", "cards", "system")]),
       ...(inc.length ? [{ type: "fold", id: "fold-income", label: "Income", groups: inc } as PickerEntry] : []),
     ];
   }
