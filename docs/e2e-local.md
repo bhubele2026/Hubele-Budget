@@ -6,14 +6,14 @@ The Playwright specs in `artifacts/h2budget/e2e/` drive the real app in a headle
 ## One command
 
     export PATH=$HOME/.local/node/bin:$PATH
-    export DATABASE_URL=postgresql://$USER@localhost:5432/h2budget_test_e2e     # a local or *_test database you made
+    export DATABASE_URL=postgresql://$USER@localhost:5432/h2budget_e2e_test     # a database on this machine whose name ends in _test
     pnpm --filter @workspace/h2budget run e2e:passing     # the specs in e2e/passing-specs.json (what CI runs)
     pnpm --filter @workspace/h2budget run e2e              # every spec in the folder (see the fix2-e2e note: most are stale)
     pnpm --filter @workspace/h2budget run e2e -- e2e/transactions-transfer-override.spec.ts    # one spec
 
-Create the database once (`createdb h2budget_test_e2e`). The run does the rest, in order:
+Create the database once (`createdb h2budget_e2e_test`). The run does the rest, in order:
 
-1. refuses a `DATABASE_URL` that is not local or `_test`, and `NODE_ENV=production`;
+1. refuses a `DATABASE_URL` that is not on this machine with a name ending in `_test`, and `NODE_ENV=production`;
 2. pushes the schema (`pnpm --filter @workspace/db run push`; the server applies the SQL migrations on boot);
 3. builds the **e2e API bundle** (`e2e/stand-in/build-api.mjs`, into `artifacts/api-server/tmp/e2e/`) and the **e2e web
    bundle** (`e2e/stand-in/vite.e2e.config.ts`, into `artifacts/h2budget/tmp/e2e/web/`), both git-ignored;
@@ -49,7 +49,7 @@ throwaway database, or drop and recreate it, if it grows.
   production API or web bundle contains the stand-in's marker strings (`H2_E2E_AUTH_STAND_IN`, `h2_e2e_user`,
   `x-h2-e2e-user`), and CI runs it after the production build with `REQUIRE_PROD_BUNDLES=1`.
 - Not startable by accident. The stand-in API throws on load unless `E2E_AUTH_STAND_IN=1`, `NODE_ENV` is not
-  `production`, and `DATABASE_URL` is local or a `_test` database (the same rule as `e2e/helpers/localOnly.ts`).
+  `production`, and `DATABASE_URL` is a local host AND a database whose name ends in `_test` (`databaseIsLocalTest` in `e2e/helpers/localOnly.ts`). It also answers 403 to any request not from a loopback address.
 - Not a new route or dependency: it adds nothing to the real app, and no package.
 
 ## CI

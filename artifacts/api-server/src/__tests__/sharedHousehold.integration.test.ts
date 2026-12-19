@@ -21,6 +21,10 @@ process.env.OWNER_EMAIL = OWNER_EMAIL;
 // invitation gate that proves uninvited Clerk accounts can't see
 // household data.
 // Value = the invitation's `publicMetadata` (undefined = an older, unstamped invitation).
+// When set, the mock answers with exactly this list, in this order (newest first, like `orderBy: "-created_at"`).
+let acceptedOverride: Array<{ emailAddress: string; publicMetadata?: Record<string, unknown> }> | null = null;
+// When true the invitation lookup throws (the sign-in service is down or times out).
+let invitationLookupFails = false;
 const acceptedInvitations = new Map<string, Record<string, unknown> | undefined>([
   [MEMBER_EMAIL.toLowerCase(), undefined],
 ]);
@@ -55,7 +59,9 @@ vi.mock("@clerk/express", () => ({
     invitations: {
       getInvitationList: vi.fn(
         async (opts: { status?: string; limit?: number; offset?: number }) => {
+          if (invitationLookupFails) throw new Error("sign-in service timed out");
           if (opts.status !== "accepted") return { data: [] };
+          if (acceptedOverride) return (opts.offset ?? 0) > 0 ? { data: [] } : { data: acceptedOverride };
           if ((opts.offset ?? 0) > 0) return { data: [] };
           return {
             data: Array.from(acceptedInvitations).map(([emailAddress, publicMetadata]) => ({
@@ -106,6 +112,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   acceptedInvitations.delete(GUEST_EMAIL.toLowerCase());
+  acceptedOverride = null;
+  invitationLookupFails = false;
   _resetHouseholdCacheForTests();
   await cleanupAll();
 });
@@ -291,5 +299,49 @@ describe("(#623) shared household data model", () => {
     const guestReq = await callRequireAuthAs(GUEST_ID);
     expect(guestReq.householdId).toBe(ownerReq.householdId);
     expect(guestReq.householdOwnerId).toBe(OWNER_ID);
+  });
+
+  it("a stamp that is not a UUID is treated as 'household not found': the guest gets their own household, not the owner's, and no error", async () => {
+    await callRequireAuthAs(OWNER_ID);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), { householdId: "not-a-uuid'; drop" });
+    const guestReq = await callRequireAuthAs(GUEST_ID);
+    expect(guestReq.householdOwnerId).toBe(GUEST_ID);
+  });
+
+  it("two accepted invitations for one person: the newest (first listed) wins", async () => {
+    const ownerReq = await callRequireAuthAs(OWNER_ID);
+    const otherReq = await callRequireAuthAs(OTHER_OWNER_ID);
+    // Newest first: the one stamped for household B, then an older one stamped for household A.
+    acceptedOverride = [
+      { emailAddress: GUEST_EMAIL, publicMetadata: { householdId: otherReq.householdId } },
+      { emailAddress: GUEST_EMAIL, publicMetadata: { householdId: ownerReq.householdId } },
+    ];
+    expect((await callRequireAuthAs(GUEST_ID)).householdId).toBe(otherReq.householdId);
+    // And the other way round: the newest names A.
+    await db.delete(householdMembersTable).where(eq(householdMembersTable.userId, GUEST_ID));
+    _resetHouseholdCacheForTests();
+    acceptedOverride = [...acceptedOverride].reverse();
+    expect((await callRequireAuthAs(GUEST_ID)).householdId).toBe(ownerReq.householdId);
+  });
+
+  it("an existing member holding a newer invitation stamped for another household stays where they are", async () => {
+    const ownerReq = await callRequireAuthAs(OWNER_ID);
+    const otherReq = await callRequireAuthAs(OTHER_OWNER_ID);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), undefined);
+    expect((await callRequireAuthAs(GUEST_ID)).householdId).toBe(ownerReq.householdId);
+    _resetHouseholdCacheForTests();
+    acceptedOverride = [{ emailAddress: GUEST_EMAIL, publicMetadata: { householdId: otherReq.householdId } }];
+    const again = await callRequireAuthAs(GUEST_ID);
+    expect(again.householdId).toBe(ownerReq.householdId);
+    expect(again.householdOwnerId).toBe(OWNER_ID);
+  });
+
+  it("the invitation lookup throws on first sign-in: the person gets their own household, never someone else's", async () => {
+    const ownerReq = await callRequireAuthAs(OWNER_ID);
+    acceptedInvitations.set(GUEST_EMAIL.toLowerCase(), undefined);
+    invitationLookupFails = true;
+    const guestReq = await callRequireAuthAs(GUEST_ID);
+    expect(guestReq.householdOwnerId).toBe(GUEST_ID);
+    expect(guestReq.householdId).not.toBe(ownerReq.householdId);
   });
 });

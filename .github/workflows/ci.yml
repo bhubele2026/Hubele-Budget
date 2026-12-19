@@ -215,7 +215,7 @@ jobs:
   # so it needs no sign-in keys: `pnpm run e2e:passing` pushes the schema, builds the e2e API + web bundles (the only
   # builds that include the stand-in), starts them on localhost against the Postgres service below, runs the specs in
   # e2e/passing-specs.json and stops them. The stand-in refuses to start unless E2E_AUTH_STAND_IN=1, NODE_ENV is not
-  # production and DATABASE_URL is local or `_test`. Still opt-in (repo variable E2E_ENABLED=true): turning it on is the
+  # production and DATABASE_URL is a local host AND named *_test. Still opt-in (repo variable E2E_ENABLED=true): turning it on is the
   # owner's call. The other specs in the folder are stale against the rebuilt screens; docs/reviews/2026-12-18-fix2-e2e.md
   # lists them, and they are not part of this job.
   e2e:

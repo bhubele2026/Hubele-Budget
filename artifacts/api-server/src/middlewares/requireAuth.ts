@@ -44,6 +44,8 @@ interface ResolvedHousehold {
 // Cleared by `_resetHouseholdCacheForTests` and by member removal
 // in routes/members.ts so a re-invited user picks up a new
 // household without a server restart.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const householdCache = new Map<string, ResolvedHousehold>();
 
 // Process-local cache of the owner's Clerk userId, looked up by
@@ -238,10 +240,14 @@ async function resolveHousehold(
     // household. A stamp that names no household joins nobody's (Branch 3), never another one.
     let ownerId: string | null = null;
     if (accepted.householdId) {
-      const [target] = await db
-        .select({ ownerUserId: householdsTable.ownerUserId })
-        .from(householdsTable)
-        .where(eq(householdsTable.id, accepted.householdId));
+      // A stamp that is not a UUID can name no household: same as "not found" (never "unstamped"), and it must not
+      // reach the uuid column compare, where Postgres would throw and fail every request from this person.
+      const [target] = UUID_RE.test(accepted.householdId)
+        ? await db
+            .select({ ownerUserId: householdsTable.ownerUserId })
+            .from(householdsTable)
+            .where(eq(householdsTable.id, accepted.householdId))
+        : [];
       ownerId = target?.ownerUserId ?? null;
     } else {
       ownerId = await resolveOwnerUserId();

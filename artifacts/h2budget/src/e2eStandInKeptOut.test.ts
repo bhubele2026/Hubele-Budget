@@ -61,7 +61,7 @@ describe("e2e sign-in stand-in stays out of production", () => {
     for (const root of roots) {
       for (const f of walk(root)) {
         if (!/\.(ts|tsx|mjs|js)$/.test(f)) continue;
-        if (f.endsWith("e2eStandInKeptOut.test.ts")) continue;
+        if (/e2eStandIn(KeptOut|Guards)\.test\.ts$/.test(f)) continue;
         if (f.includes("/dist/")) continue;
         const text = readFileSync(f, "utf8");
         for (const m of MARKERS) expect(text.includes(m), `${f} mentions ${m}`).toBe(false);

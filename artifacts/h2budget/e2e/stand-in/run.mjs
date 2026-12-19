@@ -1,10 +1,10 @@
 // ONE-COMMAND LOCAL / CI E2E RUN, against the test sign-in stand-in (no sign-in keys, no network sign-in).
 //
-//   DATABASE_URL=postgresql://<you>@localhost:5432/<a _test or local database> pnpm --filter @workspace/h2budget run e2e
+//   DATABASE_URL=postgresql://<you>@localhost:5432/<a local database named *_test> pnpm --filter @workspace/h2budget run e2e
 //   ... run e2e:passing        only the specs listed in e2e/passing-specs.json (what CI runs)
 //   ... run e2e -- <playwright args>   e.g. a spec path or --grep
 //
-// It (1) refuses a database that is not local or `_test`, (2) pushes the schema, (3) builds the e2e API bundle and the e2e web
+// It (1) refuses a database that is not local with a name ending in `_test`, (2) pushes the schema, (3) builds the e2e API bundle and the e2e web
 // bundle (stand-ins aliased in; see build-api.mjs, vite.e2e.config.ts), (4) starts the API, which also serves the web
 // build, on E2E_PORT (default 8214) and waits for it, (5) runs Playwright, (6) stops the one process it started.
 // Production builds never include the stand-in; see src/e2eStandInKeptOut.test.ts.
@@ -26,14 +26,15 @@ const db = process.env.DATABASE_URL;
 function databaseIsLocal(url) {
   try {
     const u = new URL(url);
-    if (["localhost", "127.0.0.1", "::1", "[::1]"].includes(u.hostname)) return true;
+    // The stand-in signs in whoever asks: a local host AND a database named *_test (same rule as e2e/helpers/localOnly.ts).
+    if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(u.hostname)) return false;
     return /_test$/.test(decodeURIComponent(u.pathname.replace(/^\//, "")));
   } catch {
     return false;
   }
 }
 if (!db || !databaseIsLocal(db)) {
-  console.error("Refusing to run: set DATABASE_URL to a local or _test database (it is written to and its test users are created).");
+  console.error("Refusing to run: set DATABASE_URL to a database on this machine whose name ends in _test (it is written to and its test users are created).");
   process.exit(2);
 }
 if (process.env.NODE_ENV === "production") {

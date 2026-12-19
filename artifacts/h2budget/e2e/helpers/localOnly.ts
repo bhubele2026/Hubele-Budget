@@ -26,6 +26,22 @@ export function databaseIsLocal(databaseUrl: string | undefined): boolean {
   }
 }
 
+/**
+ * The stricter rule the sign-in STAND-IN uses (it signs in whoever asks): the database host is this machine AND the
+ * database name ends in `_test`. A local database with another name, or a `_test` name on a remote host, is refused.
+ * `databaseIsLocal` above (either one) stays as it was for the other e2e tooling.
+ */
+export function databaseIsLocalTest(databaseUrl: string | undefined): boolean {
+  if (!databaseUrl) return false;
+  try {
+    const u = new URL(databaseUrl);
+    if (!LOCAL_HOSTS.has(u.hostname)) return false;
+    return /_test$/.test(decodeURIComponent(u.pathname.replace(/^\//, "")));
+  } catch {
+    return false;
+  }
+}
+
 export function baseUrlIsLocal(baseUrl: string | undefined): boolean {
   if (!baseUrl) return false;
   try {

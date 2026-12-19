@@ -5,20 +5,14 @@
  * It refuses to load unless ALL of these hold, so a copy of this bundle started by mistake cannot run against real data:
  *   - `E2E_AUTH_STAND_IN=1` is set,
  *   - `NODE_ENV` is not "production",
- *   - `DATABASE_URL` is a local or `_test` database (the same rule as `e2e/helpers/localOnly.ts`).
+ *   - `DATABASE_URL` is a local host AND a database whose name ends in `_test`.
+ * And every request must come from a loopback address (403 otherwise).
  */
-import { databaseIsLocal } from "../helpers/localOnly";
-import { STAND_IN_HEADER, STAND_IN_MARKER, emailForId, emailFromCookieHeader, idForEmail } from "./identity";
+import { STAND_IN_HEADER, emailForId, emailFromCookieHeader, idForEmail } from "./identity";
+import { isLoopbackAddress, refuseUnlessSafe } from "./guards";
 
-function refuseUnlessSafe(): void {
-  const problems: string[] = [];
-  if (process.env.E2E_AUTH_STAND_IN !== "1") problems.push("E2E_AUTH_STAND_IN=1 is not set");
-  if (process.env.NODE_ENV === "production") problems.push("NODE_ENV is production");
-  if (!databaseIsLocal(process.env.DATABASE_URL)) problems.push("DATABASE_URL is not a local or _test database");
-  if (problems.length > 0) {
-    throw new Error(`${STAND_IN_MARKER}: refusing to start the test sign-in stand-in: ${problems.join("; ")}.`);
-  }
-}
+// Refuses to load unless the environment is safe (see guards.ts), and answers 403 to any request that does not come
+// from this machine: the stand-in signs in whoever sends the cookie or header, and the API listens on every interface.
 refuseUnlessSafe();
 
 type Req = { headers?: Record<string, string | string[] | undefined> };
@@ -47,7 +41,14 @@ function userFor(id: string) {
   };
 }
 
-export const clerkMiddleware = () => (_req: unknown, _res: unknown, next: () => void) => next();
+type Res = { status: (n: number) => { json: (b: unknown) => void } };
+export const clerkMiddleware = () => (req: { socket?: { remoteAddress?: string } }, res: Res, next: () => void) => {
+  if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+    res.status(403).json({ error: "Forbidden: the test sign-in stand-in answers this machine only" });
+    return;
+  }
+  next();
+};
 export const requireAuth = () => (_req: unknown, _res: unknown, next: () => void) => next();
 
 export const getAuth = (req: Req) => {
