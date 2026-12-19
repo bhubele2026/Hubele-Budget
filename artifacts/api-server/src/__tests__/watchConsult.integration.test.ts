@@ -134,18 +134,18 @@ describe("can we afford", () => {
 });
 
 describe("what if", () => {
-  it("pay more a month: days sooner and interest saved tie to debtFreeRange's base run", async () => {
+  it("pay more a month: whole months sooner and interest saved tie to debtFreeRange's base run", async () => {
     const [debts, plan] = await Promise.all([loadPlanDebts(S.householdId), loadPlanSettings(OWNER)]);
     const startISO = householdTodayISO().slice(0, 7);
     const base = debtFreeRange(debts.sim, plan.extraMonthly, 0, { startISO }).runs[0]!;
     const more = debtFreeRange(debts.sim, plan.extraMonthly + 100, 0, { startISO }).runs[0]!;
-    const num = (m: string) => Math.round(Date.parse(`${m}-01T00:00:00Z`) / 86_400_000);
+    const num = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
     const days = num(base.debtFreeMonth!) - num(more.debtFreeMonth!);
     const saved = Math.round((base.totalInterest! - more.totalInterest!) * 100);
     expect(days).toBeGreaterThan(0);
     for (const q of ["what if we pay $100 more a month", "what if we paid an extra $100 a month"]) {
       const a = (await real(q)).answer;
-      expect(a).toContain(`Paying $100 a month more: debt-free ${days} ${days === 1 ? "day" : "days"} sooner`);
+      expect(a).toContain(`Paying $100 a month more: debt-free ${days} ${days === 1 ? "month" : "months"} sooner`);
       expect(a).toContain(`Interest saved: ${dollars(saved)}.`);
     }
   });
@@ -155,11 +155,11 @@ describe("what if", () => {
     const startISO = householdTodayISO().slice(0, 7);
     const base = debtFreeRange(debts.sim, plan.extraMonthly, 0, { startISO }).runs[0]!;
     const more = debtFreeRange(debts.sim, plan.extraMonthly + 40, 0, { startISO }).runs[0]!;
-    const num = (m: string) => Math.round(Date.parse(`${m}-01T00:00:00Z`) / 86_400_000);
+    const num = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
     const days = num(base.debtFreeMonth!) - num(more.debtFreeMonth!);
     const a = (await real("what if we cut $40 from dining")).answer;
     expect(a).toContain("Cutting $40 a month from Dining");
-    if (days > 0) expect(a).toContain(`${days} ${days === 1 ? "day" : "days"} sooner`);
+    if (days > 0) expect(a).toContain(`${days} ${days === 1 ? "month" : "months"} sooner`);
     else expect(a).toContain("does not move the debt-free month");
   });
 
@@ -194,6 +194,44 @@ describe("the refusal", () => {
     process.env.AI_ENABLED = "true";
     const r = await ask("should we invest in crypto");
     expect(r).toMatchObject({ mode: "fixed", answer: REFUSAL_LINE });
+  });
+});
+
+describe("(Final review) D10d, D11, D12", () => {
+  it("D10d: an amount said as recurring is checked once, and the answer says so", async () => {
+    const a = (await real("can we afford a $400 car payment?")).answer;
+    expect(a).toContain("Checked as one payment, not every month.");
+    expect((await real("can we afford $50?")).answer).not.toContain("Checked as one payment");
+  });
+
+  it("D10b: a what-if about savings gets the one scope line", async () => {
+    const r = await ask("What if we put $200 a month into savings?");
+    expect(r.answer).toBe("H2's what-if only covers the debt plan.");
+  });
+
+  it("D10c: ordinary things are answered, not refused", async () => {
+    for (const q of ["Can we afford the mortgage payment of $1,800", "Can we afford a $120 insurance policy renewal?", "Can we afford a new credit card bill of $200?", "Can I afford cash back at Walmart, $40?", "Can we put $50 on the new card for school shoes?"]) {
+      const a = (await real(q)).answer;
+      expect(a, q).toMatch(/^(Yes|Tight|No)\./);
+    }
+  });
+
+  it("D11: a cut is capped at the line's amount, and says so", async () => {
+    const dining = (await weekStanding(ctx)).raw.weekly!.lines.find((l) => l.name === "Dining")!;
+    const amount = dining.amount.cents;
+    const a = (await real("What if we cut $5,000 a week from dining")).answer;
+    expect(a).toContain(`Cutting ${dollars(amount)} a week from Dining`);
+    expect(a).toContain(`Dining is ${dollars(amount)} a week, so H2 counted ${dollars(amount)}.`);
+    // Under the line's amount nothing is capped.
+    const b = (await real("What if we cut $5 a week from dining")).answer;
+    expect(b).not.toContain("so H2 counted");
+  });
+
+  it("D12: 'this month's debt extra' names the month when the cut falls in a later one", async () => {
+    const { cutMonthWords } = await import("../watch/consult/answer");
+    expect(cutMonthWords("2027-01", "2026-12-19")).toBe("January's");
+    expect(cutMonthWords("2026-12", "2026-12-19")).toBe("this month's");
+    expect(cutMonthWords(null, "2026-12-19")).toBe("this month's");
   });
 });
 

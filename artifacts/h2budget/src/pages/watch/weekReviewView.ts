@@ -37,5 +37,5 @@ export function debtWords(r: WatchWeekReview): string | null {
 export function planWords(p: NonNullable<WatchWeekReview["plan"]>): string {
   const what = p.kind === "line_overshoot" ? `Keep ${p.name} to its amount: ${whole(p.monthly)} a month.` : `Cut ${p.name}: ${whole(p.monthly)} a month.`;
   if (p.getsOutOfDebt) return `${what} That puts the plan on a debt-free date.`;
-  return p.daysSooner && p.daysSooner > 0 ? `${what} Debt-free ${p.daysSooner} ${p.daysSooner === 1 ? "day" : "days"} sooner.` : what;
+  return p.monthsSooner && p.monthsSooner > 0 ? `${what} Debt-free ${p.monthsSooner} ${p.monthsSooner === 1 ? "month" : "months"} sooner.` : what;
 }

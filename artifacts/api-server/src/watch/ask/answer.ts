@@ -19,7 +19,7 @@ import { checkAnswer, knownOf } from "./guard";
 import { callsToday, getBudgetState } from "../../ai/budget";
 import { recordAsk } from "./history";
 import { makeAskTools, type AskContext } from "./tools";
-import { isConsultQuestion } from "../consult/detect";
+import { answerBreachesBoundary, isConsultQuestion, ONE_PAYMENT_LINE, REFUSAL_LINE } from "../consult/detect";
 
 // (W5) ANSWER ONE QUESTION. Two ways to answer, one result shape:
 //   AI on (and under the caps): a bounded tool loop; the model reads tool JSON
@@ -245,6 +245,13 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
           logger.warn({ ai: { task, household: hh, status: "sms_link", attempt } }, "ask: the text carries a link, address or phone number");
           break;
         }
+        if (answerBreachesBoundary(shaped)) {
+          // The model's answer reached an investment, a loan or card product, a transfer, rewards or a card to spend on:
+          // code replaces it with the fixed refusal before it is shown or texted.
+          logger.warn({ ai: { task, household: hh, attempt, status: "boundary" } }, "ask: the answer crossed the advice boundary; replaced");
+          result = { answer: REFUSAL_LINE, mode: "fixed", figuresUsed: [], toolsUsed: [], capped: false };
+          break;
+        }
         const verdict = checkAnswer(shaped, knownOf(collected));
         logger.info({ ai: { task, household: hh, attempt, guard: verdict.ok ? "ok" : "failed", missing: verdict.missing.length, tools: collected.length } }, "ask: answer checked");
         if (verdict.ok) {
@@ -263,7 +270,8 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
     }) : null;
     if (fixed) {
       const shaped = shapeAnswer(fixed.answer, channel);
-      const verdict = checkAnswer(shaped, knownOf(fixed.outs, fixed.userNames ?? []));
+      // The one fixed sentence that says "one payment" carries no figure; the guard would read its "one" as a count.
+      const verdict = checkAnswer(shaped.replace(ONE_PAYMENT_LINE, "").trim(), knownOf(fixed.outs, fixed.userNames ?? []));
       result = verdict.ok && !(channel === "sms" && smsUnsafe(shaped))
         ? { answer: shaped, mode: "fixed", figuresUsed: verdict.used, toolsUsed: uniq(fixed.tools), capped }
         : { answer: UNRELIABLE, mode: "fixed", figuresUsed: [], toolsUsed: [], capped };

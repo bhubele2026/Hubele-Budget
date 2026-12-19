@@ -15,7 +15,7 @@ import { WEEKS_PER_MONTH } from "../../monitor/learn/fixes";
 import { Builder, maskName, type Money, type ToolOut } from "../ask/figures";
 import type { FixedAnswer } from "../ask/fixed";
 import { weekStanding, type AskContext, type WeekLine } from "../ask/tools";
-import { classify, NEED_AMOUNT_LINE, REFUSAL_LINE, type Consult, type DayAsk } from "./detect";
+import { classify, NEED_AMOUNT_LINE, ONE_PAYMENT_LINE, REFUSAL_LINE, WHAT_IF_SCOPE_LINE, type Consult, type DayAsk } from "./detect";
 
 // (Watch W7) THE CONSULTANT: answers to "can we afford", "what if", "which debt first", "how did the week go", and the
 // refusal line for anything that is a product or an investment. Every answer is fixed wording filled with figures
@@ -33,6 +33,10 @@ import { classify, NEED_AMOUNT_LINE, REFUSAL_LINE, type Consult, type DayAsk } f
 const nm = maskName;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso: string): string => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`;
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "this month's" when the cut falls in the current month, else the named month ("January's"). */
+export const cutMonthWords = (ym: string | null, today: string): string =>
+  !ym || ym === today.slice(0, 7) ? "this month's" : `${LONG_MONTHS[Number(ym.slice(5, 7)) - 1]}'s`;
 const monthYear = (ym: string): string => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const centsOf = (v: string | number): number => Math.round(Number(v) * 100);
@@ -174,7 +178,8 @@ async function affordAnswer(ctx: AskContext, c: Extract<Consult, { kind: "afford
     );
   }
   const limit = cashLimits ? "checking" : `the ${nm(hit!.name)} line`;
-  out.push(`The ${overall === "ok" ? "nearer " : ""}limit is ${limit}.${cutM ? ` It would also take ${cutM.display} from this month's debt extra.` : ""}`);
+  if (c.recurring) out.push(ONE_PAYMENT_LINE);
+  out.push(`The ${overall === "ok" ? "nearer " : ""}limit is ${limit}.${cutM ? ` It would also take ${cutM.display} from ${cutMonthWords(res.debt.cutMonth, today)} debt extra.` : ""}`);
   return done(outs, out);
 }
 
@@ -188,33 +193,45 @@ async function whatIfAnswer(ctx: AskContext, c: Extract<Consult, { kind: "what_i
 
   const outs: ToolOut[] = [];
   const b = new Builder("what_if", today);
-  // A weekly amount is counted as a month the way the Best cut list counts a weekly overshoot (4.33 weeks a month).
-  const monthlyDollars = c.perWeek ? Math.round(((c.cents / 100) * WEEKS_PER_MONTH) * 100) / 100 : c.cents / 100;
   let lineName: string | null = null;
+  let cutCents = c.cents;
+  let capNote: string | null = null;
   if (c.mode === "cut") {
     const week = await weekStanding(ctx);
     outs.push(week.out);
-    lineName = namedLine(question, week.raw.weekly?.lines.map((l) => l.name) ?? []);
+    const lines = week.raw.weekly?.lines ?? [];
+    lineName = namedLine(question, lines.map((l) => l.name));
+    const hit = lineName ? lines.find((l) => l.name === lineName) : undefined;
+    if (hit) {
+      // A cut cannot be more than the line holds: counted at the line's amount, and it says so.
+      const room = c.perWeek ? hit.amount.cents : Math.round((hit.amount.cents / 100) * WEEKS_PER_MONTH) * 100;
+      if (c.cents > room) {
+        cutCents = room;
+        capNote = `${nm(hit.name)} is ${b.m(room).display} a ${c.perWeek ? "week" : "month"}, so H2 counted ${b.m(room).display}.`;
+      }
+    }
   }
+  // A weekly amount is counted as a month the way the Best cut list counts a weekly overshoot (4.33 weeks a month).
+  const monthlyDollars = c.perWeek ? Math.round(((cutCents / 100) * WEEKS_PER_MONTH) * 100) / 100 : cutCents / 100;
   const ranked = rankedFixes(debts.sim, plan.extraMonthly, [{ id: "what_if", kind: "repeat_charge", monthly: monthlyDollars }], { startISO: today.slice(0, 7) });
   const fix = ranked.fixes[0]!;
-  const said = b.m(c.cents);
+  const said = b.m(cutCents);
   const monthly = b.m(Math.round(monthlyDollars * 100));
   const base = ranked.base.debtFreeMonth ? b.mo(ranked.base.debtFreeMonth) : null;
   const after = fix.debtFreeMonth ? b.mo(fix.debtFreeMonth) : null;
-  const sooner = fix.daysSooner !== null && fix.daysSooner > 0 ? b.n(fix.daysSooner) : fix.daysSooner;
+  const sooner = fix.monthsSooner !== null && fix.monthsSooner > 0 ? b.n(fix.monthsSooner) : fix.monthsSooner;
   const saved = fix.interestSaved !== null && fix.interestSaved > 0 ? b.m(Math.round(fix.interestSaved * 100)) : null;
   const named = lineName ? b.name(lineName) : null;
   outs.unshift(
     b.finish({
       today,
       meaning:
-        "What the debt plan does if this much a month more goes to it: the debt-free month with and without it, the days sooner (first of month to first of month, the plan's month granularity) and the interest not paid.",
+        "What the debt plan does if this much a month more goes to it: the debt-free month with and without it, the whole months sooner (the difference of the two months) and the interest not paid.",
       amountAsked: said,
       perMonth: monthly,
       planDebtFreeMonth: base,
       withItDebtFreeMonth: after,
-      daysSooner: fix.daysSooner,
+      monthsSooner: fix.monthsSooner,
       interestSaved: saved,
       line: named,
     }),
@@ -231,12 +248,13 @@ async function whatIfAnswer(ctx: AskContext, c: Extract<Consult, { kind: "what_i
   } else if (!base || !after) {
     lines.push(`${subject}${asMonthly} still leaves the plan with no debt-free month.`);
   } else if (typeof sooner === "number" && sooner > 0) {
-    lines.push(`${subject}${asMonthly}: debt-free ${plural(sooner, "day", "days")} sooner, in ${monthYear(after)}. As set it is ${monthYear(base)}.`);
+    lines.push(`${subject}${asMonthly}: debt-free ${plural(sooner, "month", "months")} sooner, in ${monthYear(after)}. As set it is ${monthYear(base)}.`);
     if (saved) lines.push(`Interest saved: ${saved.display}.`);
   } else {
     lines.push(`${subject}${asMonthly} does not move the debt-free month. It stays ${monthYear(base)}.`);
     if (saved) lines.push(`Interest saved: ${saved.display}.`);
   }
+  if (capNote) lines.push(capNote);
   lines.push("It counts the amount as extra paid to the debt plan every month.");
   return done(outs, lines);
 }
@@ -300,7 +318,7 @@ async function weekReviewAnswer(ctx: AskContext): Promise<FixedAnswer> {
   const paid = f.debt.paidCents !== null && f.debt.paidCents > 0 ? b.m(f.debt.paidCents) : null;
   for (const w of f.wins) if (w.kind === "streak") b.n(w.weeks);
   const plan = f.plan
-    ? { name: b.name(f.plan.name), monthly: b.m(f.plan.monthlyCents), daysSooner: f.plan.daysSooner !== null && f.plan.daysSooner > 0 ? b.n(f.plan.daysSooner) : null }
+    ? { name: b.name(f.plan.name), monthly: b.m(f.plan.monthlyCents), monthsSooner: f.plan.monthsSooner != null && f.plan.monthsSooner > 0 ? b.n(f.plan.monthsSooner) : null }
     : null;
   const out = b.finish({
     today,
@@ -330,7 +348,7 @@ async function weekReviewAnswer(ctx: AskContext): Promise<FixedAnswer> {
   if (debtDownM) second.push(`Debt is ${debtDownM.display} lower than a week ago.${paid ? ` ${paid.display} paid.` : ""}`);
   else if (debtUp) second.push(`Debt is ${debtUp.display} higher than a week ago.`);
   else if (f.debt.setChanged && paid) second.push(`${paid.display} paid on debt.`);
-  const lastLine = plan && f.plan ? `Next week: ${f.plan.kind === "line_overshoot" ? `keep ${nm(f.plan.name)} to its amount` : `cut ${nm(f.plan.name)}`}, ${plan.monthly.display} a month.${plan.daysSooner ? ` Debt-free ${plural(plan.daysSooner, "day", "days")} sooner.` : ""}` : null;
+  const lastLine = plan && f.plan ? `Next week: ${f.plan.kind === "line_overshoot" ? `keep ${nm(f.plan.name)} to its amount` : `cut ${nm(f.plan.name)}`}, ${plan.monthly.display} a month.${plan.monthsSooner ? ` Debt-free ${plural(plan.monthsSooner, "month", "months")} sooner.` : ""}` : null;
   return done([out], [head.join(" "), second.join(" "), ...(lastLine ? [lastLine] : [])].filter((x) => x.trim() !== ""));
 }
 
@@ -342,6 +360,8 @@ export async function answerConsult(ctx: AskContext, question: string): Promise<
   switch (c.kind) {
     case "refuse":
       return done([], [REFUSAL_LINE]);
+    case "scope":
+      return done([], [WHAT_IF_SCOPE_LINE]);
     case "afford":
       return affordAnswer(ctx, c, question);
     case "what_if":

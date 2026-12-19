@@ -45,7 +45,7 @@ export const MORNING_DRAFT_SYSTEM = [
   "",
   "Rules:",
   "1. Make fun of the SPENDING or the THING (the card, the cart, the receipt, the checkout, the tab, the wallet, the coffee). Never a person.",
-  "2. Use simple, everyday words. One sentence, at most 10 words and 60 characters, ending with a period.",
+  "2. Use simple, everyday words. One sentence that STARTS with \"The\" or \"That\", at most 10 words and 60 characters, ending with a period. Never name a store, a card, a line or a goal.",
   "3. No numbers, no digits, no amounts. No people, no names, no pronouns for people (no you, your, he, she, we, they, somebody).",
   "4. No advice, no instructions, no questions, no threats, no pressure.",
   "5. No time words (no today, tomorrow, again, always, never, usual, last, next). No saying how much is left, over, under, saved, paid or owed.",

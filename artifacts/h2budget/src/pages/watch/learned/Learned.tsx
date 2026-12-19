@@ -31,11 +31,11 @@ export function monthWords(ym: string | null | undefined): string {
 }
 
 /** How much sooner, in words: days, or "out of debt" for a plan that never finished. */
-export function soonerWords(f: { daysSooner: number | null; getsOutOfDebt: boolean }): string {
+export function soonerWords(f: { monthsSooner: number | null; getsOutOfDebt: boolean }): string {
   if (f.getsOutOfDebt) return "Gets you out of debt";
-  if (f.daysSooner === null) return "";
-  if (f.daysSooner <= 0) return "Same month";
-  return `${f.daysSooner} days sooner`;
+  if (f.monthsSooner === null) return "";
+  if (f.monthsSooner <= 0) return "Same month";
+  return `${f.monthsSooner} ${f.monthsSooner === 1 ? "month" : "months"} sooner`;
 }
 
 /** "Learned from 12 weeks: 14 stores, 9 categories"; null when nothing is learned yet. */

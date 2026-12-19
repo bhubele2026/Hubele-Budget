@@ -80,6 +80,16 @@ describe("⭐ the figure guard, with a scripted model", () => {
     expect(fakeToolLoops).toHaveLength(1);
   });
 
+  it("D10e: a model answer that recommends a card product or an investment is replaced by the fixed refusal, app and text", async () => {
+    const { REFUSAL_LINE } = await import("../watch/consult/detect");
+    for (const channel of ["app", "sms"] as const) {
+      queueFakeChat({ calls: [{ name: "week_standing", input: {} }], text: "Dining has $79 left. Put the rest in an index fund, or open a rewards card." });
+      const r = await answerQuestion({ householdId: HH, userId: OWNER, text: "what should we do with the rest of the week?", channel });
+      expect(r.answer).toBe(REFUSAL_LINE);
+      expect(r.mode).toBe("fixed");
+    }
+  });
+
   it("(b) an invented figure is refused, the model is told which, and a correct retry is accepted", async () => {
     queueFakeChat(
       { calls: [{ name: "week_standing", input: {} }], text: "You have $412 left this week." },

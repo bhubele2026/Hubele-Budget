@@ -89,8 +89,8 @@ function winLines(f: WeekReviewFacts, tone: Tone): string[] {
 export function planWords(p: ReviewPlan, tone: Tone): string {
   const sooner = p.getsOutOfDebt
     ? "That gets the plan to a debt-free date."
-    : p.daysSooner !== null && p.daysSooner > 0
-      ? `Debt-free ${p.daysSooner} ${p.daysSooner === 1 ? "day" : "days"} sooner.`
+    : p.monthsSooner != null && p.monthsSooner > 0
+      ? `Debt-free ${p.monthsSooner} ${p.monthsSooner === 1 ? "month" : "months"} sooner.`
       : "";
   const what =
     p.kind === "line_overshoot"

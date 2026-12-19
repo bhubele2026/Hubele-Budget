@@ -81,7 +81,7 @@ beforeEach(async () => {
   _resetFakeSmsForTests();
   _resetSmsProviderForTests();
   plaidCalls.length = 0;
-  fixes.rows = [{ id: "repeat_charge:abc", kind: "repeat_charge", name: "Streamly", monthly: 18, daysSooner: 31, getsOutOfDebt: false, interestSaved: 54, debtFreeMonth: "2028-12" }];
+  fixes.rows = [{ id: "repeat_charge:abc", kind: "repeat_charge", name: "Streamly", monthly: 18, daysSooner: 31, monthsSooner: 1, getsOutOfDebt: false, interestSaved: 54, debtFreeMonth: "2028-12" }];
   await db.delete(watchWeekReviewsTable).where(eq(watchWeekReviewsTable.householdId, S.householdId));
   await db.delete(recapDeliveriesTable).where(eq(recapDeliveriesTable.householdId, S.householdId));
   await db.delete(recapSettingsTable).where(eq(recapSettingsTable.householdId, S.householdId));
@@ -107,7 +107,7 @@ describe("the figures", () => {
     expect(under.names).toHaveLength(3);
     expect(under.names).not.toContain("Gas");
     expect(under.names).not.toContain("Dining");
-    expect(f.plan).toMatchObject({ name: "Streamly", monthlyCents: 1800, daysSooner: 31 });
+    expect(f.plan).toMatchObject({ name: "Streamly", monthlyCents: 1800, daysSooner: 31, monthsSooner: 1 });
   });
 
   it("D7: a rent purchase is not a weekly-line purchase: a week with only that has no spending win and no streak", async () => {
@@ -311,7 +311,7 @@ describe("the page's route", () => {
     const body = (await getReview()).body.review;
     expect(body).toMatchObject({ weekStart: S.weekStart, weekEnd: S.weekEnd, total: { spent: 271, amount: 270 }, debtChange: 700, debtPaid: 350 });
     expect(body.lines).toHaveLength(5);
-    expect(body.plan).toMatchObject({ name: "Streamly", monthly: 18, daysSooner: 31 });
+    expect(body.plan).toMatchObject({ name: "Streamly", monthly: 18, daysSooner: 31, monthsSooner: 1 });
     expect(body.wins.map((w: { kind: string }) => w.kind)).toEqual(["debt_down", "line_under"]);
   });
   it("never shows another household's review", async () => {

@@ -31,6 +31,7 @@ export interface FixView {
   name: string;
   monthly: number;
   daysSooner: number | null;
+  monthsSooner: number | null;
   getsOutOfDebt: boolean;
   interestSaved: number | null;
   debtFreeMonth: string | null;
@@ -135,6 +136,7 @@ export async function loadRankedFixes(householdId: string, ownerUserId: string, 
       name: names.get(f.id) ?? "A repeat charge",
       monthly: f.monthly,
       daysSooner: f.daysSooner,
+      monthsSooner: f.monthsSooner,
       getsOutOfDebt: f.getsOutOfDebt,
       interestSaved: f.interestSaved,
       debtFreeMonth: f.debtFreeMonth,

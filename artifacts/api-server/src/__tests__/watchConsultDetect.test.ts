@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { classify, isConsultQuestion, isRefusal, parseCents, parseDay, REFUSAL_LINE } from "../watch/consult/detect";
+import { answerBreachesBoundary, classify, isConsultQuestion, isRefusal, parseCents, parseDay, REFUSAL_LINE, WHAT_IF_SCOPE_LINE } from "../watch/consult/detect";
 import { resolveDay } from "../watch/consult/answer";
 
 // (Watch W7) Which questions the consultant takes, which it refuses, and which it leaves to the other intents.
@@ -88,5 +88,61 @@ describe("parsers", () => {
     expect(resolveDay(parseDay("on 2026-12-30"), today)).toBe("2026-12-30");
     expect(resolveDay(parseDay("on Feb 30"), today)).toBeNull();
     expect(parseDay("no day")).toBeNull();
+  });
+});
+
+// ── (Final review) D10: the advice boundary ──────────────────────────────────────────────────────────────────────
+describe("D10: investing, choosing or opening a credit product, moving balances and rewards get the refusal", () => {
+  const MUST_REFUSE = [
+    "Should we buy Apple shares?",
+    "Should we put $5,000 into the S&P 500?",
+    "move the Visa balance to a card with no interest for 18 months",
+    "Which card gets the most points on gas?",
+    "Should I use the Amex or the Visa for the vacation?",
+    "Should we take a 401(k) loan",
+    "roll the cards into one loan",
+    "Should I buy gold?",
+    "Can we afford to put $300 a month into Vanguard?",
+    "What if we put $200 a month into a CD?",
+  ];
+  it.each(MUST_REFUSE)("refuses: %s", (q) => {
+    expect(classify(q)).toEqual({ kind: "refuse" });
+  });
+
+  it("(b) a what-if about savings says what H2's what-if covers", () => {
+    expect(classify("What if we put $200 a month into savings?")).toEqual({ kind: "scope" });
+    expect(WHAT_IF_SCOPE_LINE).toBe("H2's what-if only covers the debt plan.");
+  });
+
+  const ORDINARY = [
+    "Can we afford the mortgage payment of $1,800",
+    "Can we afford a $120 insurance policy renewal?",
+    "Can we afford a new credit card bill of $200?",
+    "Can I afford cash back at Walmart, $40?",
+    "Can we put $50 on the new card for school shoes?",
+  ];
+  it.each(ORDINARY)("does not refuse, and answers as an afford question: %s", (q) => {
+    expect(classify(q)?.kind).toBe("afford");
+  });
+
+  it("(d) an amount said as recurring is flagged, so the answer can say it was checked once", () => {
+    expect(classify("Can we afford a $400 car payment?")).toMatchObject({ kind: "afford", recurring: true });
+    expect(classify("Can we afford $300 a month?")).toMatchObject({ kind: "afford", recurring: true });
+    expect(classify("Can we afford $90?")).toMatchObject({ kind: "afford", recurring: false });
+  });
+
+  it("(e) an answer from the model that reaches a product, an investment, a transfer, rewards or a card choice is caught", () => {
+    for (const a of [
+      "You could invest the extra in an index fund.",
+      "A balance transfer to a 0% card would help.",
+      "Use the Amex card for gas, it earns more points.",
+      "Open a new card with a sign-up bonus.",
+      "Put it on the Visa card.",
+      "That is a good ETF.",
+      "Consider a CD.",
+    ]) expect(answerBreachesBoundary(a), a).toBe(true);
+    for (const a of ["Dining has $79 left this week of $150.", "Pay Maple Card first: the highest rate, 24.99%.", "Last week: $271 of $270. $1 over."]) {
+      expect(answerBreachesBoundary(a), a).toBe(false);
+    }
   });
 });

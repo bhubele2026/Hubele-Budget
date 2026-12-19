@@ -21,7 +21,7 @@ function facts(over: Partial<WeekReviewFacts> & { lines?: ReviewLine[]; changeCe
     transactionCount: 9,
     debt,
     wins: winsOf({ lines, total, transactionCount: 9, debt, weeksUnder: over.weeksUnder ?? 0 }),
-    plan: { id: "repeat_charge:x", kind: "repeat_charge", name: "Streamly", monthlyCents: 1800, daysSooner: 31, getsOutOfDebt: false, interestSavedCents: 5400 },
+    plan: { id: "repeat_charge:x", kind: "repeat_charge", name: "Streamly", monthlyCents: 1800, daysSooner: 31, monthsSooner: 1, getsOutOfDebt: false, interestSavedCents: 5400 },
     ...over,
   };
 }
@@ -38,7 +38,7 @@ describe("review text", () => {
         "Last week: $271 of $270. $1 over.",
         "Wins: Groceries, Fun, Home at or under.",
         "Debt is $700 lower than a week ago. $350 paid.",
-        "Next week: cut Streamly, $18 a month. Debt-free 31 days sooner.",
+        "Next week: cut Streamly, $18 a month. Debt-free 1 month sooner.",
         "Over: Dining $15, Gas $1.",
         "H2",
       ].join("\n"),
@@ -48,7 +48,7 @@ describe("review text", () => {
         "Last week: $271 of $270. $1 over. The card had a great week.",
         "Wins: Groceries, Fun, Home at or under.",
         "Debt is $700 lower than a week ago. $350 paid.",
-        "Next week: cut Streamly, $18 a month. Debt-free 31 days sooner.",
+        "Next week: cut Streamly, $18 a month. Debt-free 1 month sooner.",
         "Over: Dining $15, Gas $1. The card noticed.",
         "H2",
       ].join("\n"),
@@ -123,7 +123,7 @@ describe("review text", () => {
 
   it("the plan line never raises a budget", () => {
     for (const kind of ["repeat_charge", "line_overshoot", "category_trend"]) {
-      const w = planWords({ id: "x", kind, name: "Dining", monthlyCents: 4000, daysSooner: 12, getsOutOfDebt: false, interestSavedCents: null }, "blunt");
+      const w = planWords({ id: "x", kind, name: "Dining", monthlyCents: 4000, daysSooner: 12, monthsSooner: 2, getsOutOfDebt: false, interestSavedCents: null }, "blunt");
       expect(w).not.toMatch(/rais|increas|bump|more budget/i);
     }
   });

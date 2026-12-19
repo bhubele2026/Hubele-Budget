@@ -58,8 +58,8 @@ beforeEach(() => {
     debtFreeMonth: "2029-04",
     skipped: null,
     fixes: [
-      { id: "f1", kind: "repeat_charge", name: "HARBOR GAS", monthly: 277, daysSooner: 122, getsOutOfDebt: false, interestSaved: 410.5, debtFreeMonth: "2028-12" },
-      { id: "f2", kind: "line_overshoot", name: "Line C", monthly: 36.08, daysSooner: 0, getsOutOfDebt: false, interestSaved: 21, debtFreeMonth: "2029-04" },
+      { id: "f1", kind: "repeat_charge", name: "HARBOR GAS", monthly: 277, daysSooner: 122, monthsSooner: 4, getsOutOfDebt: false, interestSaved: 410.5, debtFreeMonth: "2028-12" },
+      { id: "f2", kind: "line_overshoot", name: "Line C", monthly: 36.08, daysSooner: 0, monthsSooner: 0, getsOutOfDebt: false, interestSaved: 21, debtFreeMonth: "2029-04" },
     ],
   };
 });
@@ -93,7 +93,7 @@ describe("the learned pieces", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("HARBOR GAS");
     expect(rows[0]!.textContent).toContain("$277");
-    expect(rows[0]!.textContent).toContain("122 days sooner");
+    expect(rows[0]!.textContent).toContain("4 months sooner");
     expect(rows[1]!.textContent).toContain("Same month");
     expect(screen.getByTestId("watch-learned-fixes").textContent).toContain("Debt-free Apr 2029");
   });
@@ -107,10 +107,12 @@ describe("the learned pieces", () => {
     expect(screen.getByTestId("line").textContent).toBe("");
   });
 
-  it("words: months, and days sooner", () => {
+  it("words: months, and whole months sooner", () => {
     expect(monthWords("2029-04")).toBe("Apr 2029");
     expect(monthWords(null)).toBe("");
-    expect(soonerWords({ daysSooner: 5, getsOutOfDebt: false })).toBe("5 days sooner");
-    expect(soonerWords({ daysSooner: null, getsOutOfDebt: true })).toBe("Gets you out of debt");
+    expect(soonerWords({ monthsSooner: 5, getsOutOfDebt: false })).toBe("5 months sooner");
+    expect(soonerWords({ monthsSooner: 1, getsOutOfDebt: false })).toBe("1 month sooner");
+    expect(soonerWords({ monthsSooner: 0, getsOutOfDebt: false })).toBe("Same month");
+    expect(soonerWords({ monthsSooner: null, getsOutOfDebt: true })).toBe("Gets you out of debt");
   });
 });

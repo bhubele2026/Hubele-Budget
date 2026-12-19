@@ -33,7 +33,7 @@ const review = {
     { kind: "debt_down", amount: 700 },
     { kind: "line_under", names: ["Groceries", "Fun", "Home"] },
   ],
-  plan: { kind: "repeat_charge", name: "Streamly", monthly: 18, daysSooner: 31, getsOutOfDebt: false },
+  plan: { kind: "repeat_charge", name: "Streamly", monthly: 18, daysSooner: 31, monthsSooner: 1, getsOutOfDebt: false },
 };
 
 beforeEach(() => {
@@ -58,7 +58,7 @@ describe("Last week card", () => {
     expect(wins).toContain("Groceries, Fun, Home finished at or under their amount.");
     expect(wins).not.toContain("Gas");
     expect(wins).not.toContain("Dining");
-    expect(screen.getByTestId("watch-review-plan").textContent).toBe("Cut Streamly: $18 a month. Debt-free 31 days sooner.");
+    expect(screen.getByTestId("watch-review-plan").textContent).toBe("Cut Streamly: $18 a month. Debt-free 1 month sooner.");
   });
 
   it("says plainly when there was no win, and names none", () => {

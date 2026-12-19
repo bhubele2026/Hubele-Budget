@@ -44,6 +44,8 @@ export interface ReviewPlan {
   name: string;
   monthlyCents: number;
   daysSooner: number | null;
+  /** Whole months sooner; absent in a review stored before it was added. */
+  monthsSooner?: number | null;
   getsOutOfDebt: boolean;
   interestSavedCents: number | null;
 }
@@ -242,6 +244,7 @@ async function topPlan(householdId: string, ownerUserId: string, today: string):
       name: f.name,
       monthlyCents: Math.round(f.monthly * 100),
       daysSooner: f.daysSooner,
+      monthsSooner: f.monthsSooner,
       getsOutOfDebt: f.getsOutOfDebt,
       interestSavedCents: f.interestSaved === null ? null : Math.round(f.interestSaved * 100),
     };

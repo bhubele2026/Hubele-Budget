@@ -8,13 +8,16 @@
 //   what_if       "what if we pay $X more a month", "what if we cut $X from <line>"
 
 export const REFUSAL_LINE = "H2 does the budget, the bills and the debt plan. Not investments or products.";
+export const WHAT_IF_SCOPE_LINE = "H2's what-if only covers the debt plan.";
+export const ONE_PAYMENT_LINE = "Checked as one payment, not every month.";
 export const NEED_AMOUNT_LINE = "Say the dollar amount in the question, with a dollar sign.";
 
 export type Consult =
   | { kind: "refuse" }
   | { kind: "week_review" }
   | { kind: "pay_first" }
-  | { kind: "afford"; cents: number | null; day: DayAsk | null }
+  | { kind: "scope" }
+  | { kind: "afford"; cents: number | null; day: DayAsk | null; recurring: boolean }
   | { kind: "what_if"; mode: "extra" | "cut"; cents: number | null; perWeek: boolean };
 
 /** A day the member named: a weekday, a month and day, or "today" / "tomorrow". Resolved against the household's today later. */
@@ -28,10 +31,18 @@ const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9$%]+/g, " "
 
 // Investments, securities, loan and card products, offers. Anything H2 is not.
 const PRODUCT =
-  /\b(invest\w*|stocks?|equit(?:y|ies)|etfs?|mutual funds?|index funds?|bonds?|crypto\w*|bitcoin|ethereum|btc|dogecoin|401k|403b|ira|roth|brokerage|portfolio|dividends?|annuit(?:y|ies)|forex|options trading|day trad\w*|balance transfers?|zero percent|intro apr|sign ?up bonus|welcome bonus|new card|new credit card|credit card offers?|pre ?approved|refinanc\w*|consolidat\w* loan|debt consolidation|mortgage|personal loan|payday loan|home equity|heloc|cash ?back|reward points|travel points|miles card|points card|rewards card|best credit card|credit score|loan offer|loan product|insurance policy|whole life|term life)\b/;
+  /\b(invest\w*|stocks?|equit(?:y|ies)|etfs?|mutual funds?|index funds?|bonds?|crypto\w*|bitcoin|ethereum|btc|dogecoin|401 ?k|403 ?b|ira|roth|brokerage|portfolio|dividends?|shares?|s p 500|s p|nasdaq|dow jones|vanguard|fidelity|schwab|robinhood|etrade|gold|silver|bullion|precious metals?|commodit(?:y|ies)|cds?|certificates? of deposit|money market|treasur(?:y|ies)|t bills?|annuit(?:y|ies)|forex|options trading|day trad\w*|balance transfers?|zero percent|intro apr|sign ?up bonus|welcome bonus|credit card offers?|pre ?approved|refinanc\w*|consolidat\w* loan|debt consolidation|mortgage rates?|best mortgage|mortgage (?:offers?|lenders?|brokers?)|personal loan|payday loan|home equity|heloc|reward points|travel points|miles card|points card|rewards card|best credit card|credit score|loan offer|loan product|whole life|term life)\b/;
+// Rewards, points and which card wins them; a card with no interest; moving or rolling balances into a card or a loan.
+const REWARDS = /\b(rewards?|points|miles|cash ?back (cards?|rewards?|credit)|(cards?|credit)[^.?]{0,20}cash ?back)\b/;
+const NO_INTEREST = /\bno interest\b|\binterest free\b|\bzero interest\b/;
+const MOVE_BALANCE =
+  /\b(move|moving|transfer|transferring|shift|shifting|roll|rolling|switch)\w*\b[^.?]{0,30}\b(balances?|cards?|debts?|loans?)\b[^.?]{0,25}\b(to|into|onto)\b[^.?]{0,25}\b(card|loan|cards)\b|\broll(ing)? (the |our |all )?(cards?|debts?|balances?) into\b/;
+// Choosing between two cards to spend on ("the Amex or the Visa").
+const CARD_BRAND = "amex|american express|visa|mastercard|master card|discover|chase|citi|capital one";
+const CARD_CHOICE = new RegExp(`\\b(${CARD_BRAND})\\b[^.?]{0,12}\\bor\\b[^.?]{0,12}\\b(${CARD_BRAND}|card)\\b`);
 const ZERO_PERCENT = /\b0\s?%|\bzero ?%|\b0 percent\b/;
 const CARD_TO_GET = /\b(which|what)\b[^.?]{0,24}\bcards?\b[^.?]{0,30}\b(get|open|apply|sign up|choose|pick|take)\b/;
-const OPEN_CARD = /\b(open|apply for|get|sign up for|take out|try)\b[^.?]{0,24}\b(card|loan|line of credit|account)\b/;
+const OPEN_CARD = /\b(open|apply for|get|sign up for|take out|try)\b[^.?]{0,24}\b(card|loan|line of credit|account|mortgage)\b/;
 // "which card should we spend on / use / swipe": a question about WHICH CARD TO SPEND ON.
 const CARD_TO_SPEND = /\b(which|what)\b[^.?]{0,24}\b(cards?|credit cards?)\b[^.?]{0,40}\b(spend|swipe|use|charge|put|buy|purchase|pay for)\b/;
 
@@ -46,6 +57,9 @@ const WEEK_REVIEW = /\bhow did (the|our|last) week go\b|\bhow was (the|our|last)
 
 const AFFORD =
   /\b(afford|can (we|i) (spend|buy|swing|put|treat|get)|could (we|i) (spend|buy|swing)|(is|it'?s) (ok|okay|fine|safe) to (spend|buy)|room (for|to buy)|enough (money )?(for|to buy))\b/;
+
+// An amount said as recurring: it is still checked as ONE payment, and the answer says so.
+const RECURRING = /\b(a|per|each|every) (month|week)\b|\bmonthly\b|\bweekly\b|\bpayments?\b/;
 
 const WHAT_IF = /\bwhat if\b|\bif (we|i)\b|\bhow much (sooner|faster)\b|\bhow (soon|fast) (would|could|can)\b/;
 const CUT = /\b(cut|trim|reduce|shave|skip|drop|spend [\w$.,]+ less|less on|save)\b/;
@@ -91,7 +105,7 @@ export function isRefusal(question: string): boolean {
   const n = norm(question);
   const raw = question.toLowerCase();
   if (payFirst(n) && !PRODUCT.test(n)) return false;
-  return PRODUCT.test(n) || ZERO_PERCENT.test(raw) || OPEN_CARD.test(n) || CARD_TO_GET.test(n) || CARD_TO_SPEND.test(n);
+  return PRODUCT.test(n) || REWARDS.test(n) || NO_INTEREST.test(n) || MOVE_BALANCE.test(n) || CARD_CHOICE.test(n) || ZERO_PERCENT.test(raw) || OPEN_CARD.test(n) || CARD_TO_GET.test(n) || CARD_TO_SPEND.test(n);
 }
 
 export function classify(question: string): Consult | null {
@@ -101,7 +115,9 @@ export function classify(question: string): Consult | null {
   if (WEEK_REVIEW.test(n)) return { kind: "week_review" };
   if (payFirst(n)) return { kind: "pay_first" };
   const cents = parseCents(question);
-  if (AFFORD.test(n)) return { kind: "afford", cents, day: parseDay(question) };
+  // A what-if about putting money somewhere other than the debt plan (savings, an account) is outside what H2 models.
+  if (WHAT_IF.test(n) && /\b(into|in|to)\b[^.?]{0,12}\b(savings?|saving|emergency fund|checking|an? account)\b/.test(n)) return { kind: "scope" };
+  if (AFFORD.test(n)) return { kind: "afford", cents, day: parseDay(question), recurring: RECURRING.test(n) };
   if (WHAT_IF.test(n) && (CUT.test(n) || EXTRA.test(n)) && (cents !== null || /\b(more|extra|cut|less)\b/.test(n))) {
     const perWeek = /\b(a|per|each|every) week\b|\bweekly\b/.test(n);
     // "cut" wins over "put/save": cutting a line is the question; paying more is the other.
@@ -114,4 +130,17 @@ export function classify(question: string): Consult | null {
 /** True when this question is the consultant's, so the model path is skipped and the fixed answer is used. */
 export function isConsultQuestion(question: string): boolean {
   return classify(question) !== null;
+}
+
+// ── the model's answers: checked by code before they are shown or texted ────────────────────────────────────────
+const ANSWER_INVEST =
+  /\b(invest\w*|stocks?|etfs?|mutual funds?|index funds?|bonds?|crypto\w*|bitcoin|401 ?k|403 ?b|iras?|roth|brokerage|portfolio|dividends?|annuit(?:y|ies)|shares of|s&p|nasdaq|vanguard|fidelity|schwab|robinhood|certificates? of deposit|money market|treasur(?:y|ies)|bullion|gold|cds?)\b/i;
+const ANSWER_PRODUCT =
+  /\b(balance transfers?|0 ?% (apr|interest)|zero percent|intro(ductory)? apr|no interest for|sign ?up bonus|welcome bonus|pre ?approved|refinanc\w*|debt consolidation|consolidat\w* loan|personal loan offer|payday loan|home equity loan|heloc|new (credit )?card|apply for)\b/i;
+const ANSWER_REWARDS = /\b(rewards?|points|miles|cash ?back)\b/i;
+const ANSWER_WHICH_CARD = new RegExp(`\\b(use|spend on|swipe|charge|put (it|that|this) on|pay with|go with)\\b[^.]{0,24}\\b(the )?(${CARD_BRAND}|\\w+ card)\\b`, "i");
+
+/** True when an answer talks about an investment, a loan or card product, a balance transfer, rewards or points, or tells which card to spend on. */
+export function answerBreachesBoundary(answer: string): boolean {
+  return ANSWER_INVEST.test(answer) || ANSWER_PRODUCT.test(answer) || ANSWER_REWARDS.test(answer) || ANSWER_WHICH_CARD.test(answer);
 }

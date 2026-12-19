@@ -26,7 +26,7 @@ export function reviewView(f: WeekReviewFacts) {
             : { kind: w.kind },
     ),
     plan: f.plan
-      ? { kind: f.plan.kind, name: f.plan.name, monthly: dollars(f.plan.monthlyCents), daysSooner: f.plan.daysSooner, getsOutOfDebt: f.plan.getsOutOfDebt }
+      ? { kind: f.plan.kind, name: f.plan.name, monthly: dollars(f.plan.monthlyCents), daysSooner: f.plan.daysSooner, monthsSooner: f.plan.monthsSooner ?? null, getsOutOfDebt: f.plan.getsOutOfDebt }
       : null,
   };
 }
