@@ -101,3 +101,23 @@ describe("what a text says about a merchant or a finding's own summary", () => {
     expect(smsName("a\u2026b")).not.toContain("\u2026");
   });
 });
+
+describe("a domain written to slip past the filter", () => {
+  it("is dropped from a name", () => {
+    for (const n of ["example .com", "example dot com", "example[.]com", "example (dot) com", "EXAMPLE . NET"]) {
+      expect(smsName(n), n).toBe(EMPTY_NAME);
+    }
+    expect(smsName("Pay at example dot com today")).toBe("Pay at today");
+  });
+  it("is refused in typed text, full-width forms included", () => {
+    for (const s of ["see example dot com", "example[.]com", "example .com", "\uFF57\uFF57\uFF57\uFF0E\uFF45\uFF58\uFF41\uFF4D\uFF50\uFF4C\uFF45\uFF0E\uFF43\uFF4F\uFF4D", "exam\u200Bple.com"]) {
+      expect(looksLikeContact(s), s).toBe(true);
+    }
+  });
+  it("does not take an ordinary sentence for a link", () => {
+    for (const s of ["You got this. Go get it.", "Do not shop. Shop less.", "No. 1 on the list", "Morning, team \u{1F485}", "Mr. and Mrs.", "Top 10 this week", "2026 is the year"]) {
+      expect(looksLikeContact(s), s).toBe(false);
+    }
+  });
+});
+

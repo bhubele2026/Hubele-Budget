@@ -14,10 +14,22 @@ const PHONE_RUN = /\+?\(?\d(?:[\s().-]*\d){6,}\)?/g;
 const DIGIT_RUN = /\d{7,}/;
 // Anything that reads as a link or an address: a scheme, www, an @, or a dotted domain (name.tld).
 const LINK_TOKEN = /(?:https?:|ftp:|www\.|@|[a-z0-9-]+\.(?:[a-z]{2,})(?![a-z0-9]))/i;
+// A domain written to slip past a filter: "name .com", "name dot com", "name[.]com", "name (dot) com". Only the
+// unmistakable endings, so a sentence that happens to end in a full stop is never taken for one.
+const OBFUSCATED_DOMAIN =
+  /[a-z0-9-]+\s*(?:\.|\[\s*\.\s*\]|\(\s*\.\s*\)|\[\s*dot\s*\]|\(\s*dot\s*\)|\sdot\s)\s*(?:com|net|org|info|biz|xyz|io|ly)(?![a-z0-9])/gi;
 
 /** True when the text holds a link, an email address or a phone-like number. */
 export function looksLikeContact(s: string): boolean {
-  return LINK_TOKEN.test(s) || DIGIT_RUN.test(s) || new RegExp(PHONE_RUN.source).test(s);
+  // Full-width and other compatibility forms are checked as the plain characters they stand for, and an invisible
+  // character cannot split a link.
+  const t = dropInvisible(s.normalize("NFKC"), false);
+  return (
+    LINK_TOKEN.test(t) ||
+    DIGIT_RUN.test(t) ||
+    new RegExp(PHONE_RUN.source).test(t) ||
+    new RegExp(OBFUSCATED_DOMAIN.source, "i").test(t)
+  );
 }
 
 function foldAscii(s: string): string {
@@ -43,11 +55,14 @@ function dropInvisible(s: string, keepJoiner: boolean): string {
 }
 
 function dropContactTokens(s: string): string {
+  // Whole tokens that hold a plain link, an address or a long digit run go first, so nothing of them is left behind
+  // (a path, a scheme). Only then the disguised spellings, which span several tokens or use brackets.
   return s
     .replace(PHONE_RUN, " ")
     .split(/\s+/)
     .filter((t) => t !== "" && !LINK_TOKEN.test(t) && !DIGIT_RUN.test(t))
-    .join(" ");
+    .join(" ")
+    .replace(OBFUSCATED_DOMAIN, " ");
 }
 
 /** A merchant, store, debt, goal or category name as it may appear in a text: ASCII, no contact details, 30 characters. */
