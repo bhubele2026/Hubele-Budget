@@ -12,6 +12,8 @@ export type BudgetPictureFunnelLayersItemKey =
 export const BudgetPictureFunnelLayersItemKey = {
   bills: "bills",
   minimums: "minimums",
+  everyday: "everyday",
   weekly: "weekly",
   extra: "extra",
+  savings: "savings",
 } as const;

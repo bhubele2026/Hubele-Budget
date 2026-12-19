@@ -11,23 +11,24 @@ const line = (name: string, plan: number, actual: number, o: Partial<PictureLine
   const over = o.extraToDebt ? 0 : Math.max(0, actual - plan);
   return {
     categoryId: `cat-${name}`, name, kind: "expense", groupName: "Everyday", sourceKind: "manual", planSource: "bills",
-    plan: plan.toFixed(2), actual: actual.toFixed(2), over: over.toFixed(2), noBudget: false, weekly: false, extraToDebt: false, inPlan: true, ...o,
+    group: "everyday", plan: plan.toFixed(2), actual: actual.toFixed(2), over: over.toFixed(2), noBudget: false, weekly: false, extraToDebt: false, inPlan: true, ...o,
   };
 };
 
 const LINES: PictureLine[] = [
-  line("Housing", 2300, 2300, { groupName: "Housing & Utilities" }),
-  line("Insurance", 610, 610, { groupName: "Insurance & Health" }),
-  line("Utilities", 540, 498, { groupName: "Housing & Utilities" }),
-  line("Phone", 250, 250, { groupName: "Housing & Utilities" }),
-  line("Streaming", 12, 12, { groupName: "Housing & Utilities" }),
-  line("Parking", 9, 9, { groupName: "Housing & Utilities" }),
-  line("Groceries", 866, 742, { weekly: true }),
-  line("Dining", 217, 298, { weekly: true }),
-  line("Fun", 130, 142, { weekly: true }),
-  line("Store card", 130, 130, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts" }),
-  line("Loan", 620, 620, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts" }),
-  line("Avalanche payment", 1250, 1250, { planSource: "debts", extraToDebt: true, groupName: "Avalanche — Extra to Highest APR" }),
+  line("Housing", 2300, 2300, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Insurance", 610, 610, { groupName: "Insurance & Health", group: "bills" }),
+  line("Utilities", 540, 498, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Phone", 250, 250, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Streaming", 12, 12, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Parking", 9, 9, { groupName: "Housing & Utilities", group: "bills" }),
+  line("Groceries", 866, 742, { weekly: true, group: "weekly" }),
+  line("Dining", 217, 298, { weekly: true, group: "weekly" }),
+  line("Fun", 130, 142, { weekly: true, group: "weekly" }),
+  line("Store card", 130, 130, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
+  line("Loan", 620, 620, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
+  line("Avalanche payment", 1250, 1250, { planSource: "debts", extraToDebt: true, groupName: "Avalanche — Extra to Highest APR", group: "cards" }),
+  line("Subscriptions", 60, 55),
   line("Hobby", 40, 75, { planSource: "unbacked", inPlan: false }),
 ];
 const sumPlan = (ls: PictureLine[]) => ls.filter((l) => l.inPlan).reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0) / 100;
@@ -54,8 +55,9 @@ const PICTURE: Picture = {
     layers: [
       { key: "bills", lineCount: 5, plan: "3721.00", paid: "3679.00", over: "0.00", leftAfter: "5679.00" },
       { key: "minimums", lineCount: 2, plan: "750.00", paid: "750.00", over: "0.00", leftAfter: "4929.00" },
-      { key: "weekly", lineCount: 3, plan: "1213.00", paid: "1182.00", over: "0.00", leftAfter: "3716.00" },
-      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2466.00" },
+      { key: "everyday", lineCount: 1, plan: "60.00", paid: "55.00", over: "0.00", leftAfter: "4869.00" },
+      { key: "weekly", lineCount: 3, plan: "1213.00", paid: "1182.00", over: "0.00", leftAfter: "3656.00" },
+      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2406.00" },
     ],
   },
   lines: LINES,
@@ -75,19 +77,19 @@ describe("funnel model", () => {
   it("states the finding from the figures", () => {
     expect(m.headline).toBe(`After everything, $${Math.round(9400 - PLAN).toLocaleString("en-US")} of a $9,400 month is left`);
   });
-  it("four stages in order, the liquid level is paid over plan, shares are of take-home", () => {
-    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Weekly spending", "Extra debt payment"]);
+  it("five stages in order, the liquid level is paid over plan, shares are of take-home", () => {
+    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Everyday spending", "Weekly spending", "Extra debt payment"]);
     expect(m.stages[0]!.level).toBeCloseTo(3679 / 3721, 6);
-    expect(m.stages[3]!.level).toBe(1);
+    expect(m.stages[4]!.level).toBe(1);
     expect(m.stages[0]!.share).toBe("40% of take-home");
     expect(m.stages[0]!.rightFigure).toBe("$5,679 left after");
     expect(m.stages[0]!.rightSub).toBe("paid $3,679 so far");
   });
   it("an over layer says Over by, a $0 plan holds no liquid", () => {
     const over = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, paid: "1300.00", over: "87.00" } : l.key === "extra" ? { ...l, plan: "0.00", paid: "0.00" } : l)) } });
-    expect(over.stages[2]!.rightFigure).toBe("Over by $87");
-    expect(over.stages[2]!.level).toBe(1);
-    expect(over.stages[3]!.level).toBe(0);
+    expect(over.stages[3]!.rightFigure).toBe("Over by $87");
+    expect(over.stages[3]!.level).toBe(1);
+    expect(over.stages[4]!.level).toBe(0);
   });
   it("a plan past take-home says so", () => {
     const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
@@ -112,11 +114,21 @@ describe("river model", () => {
     expect(m.planCents).toBe(Math.round(PLAN * 100));
   });
   it("uses the app's own groups, and minimums and extra both end in ONE Cards and loans node", () => {
-    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Weekly spending", "Minimums", "Extra debt payment", "Left over"]);
+    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Weekly spending", "Everyday spending", "Card and loan minimums", "Extra debt payment", "Left over"]);
     const cards = m.ends.filter((n) => n.name === "Cards and loans");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.cents).toBe(75000 + 125000);
     expect(m.headline).toBe("$2,000 of every $9,400 flows to cards and loans");
+  });
+  it("⭐ each funnel layer's plan is the river group of the same name, to the cent", () => {
+    const f = funnelModel(PICTURE);
+    for (const st of f.stages) {
+      const g = m.groups.find((x) => x.name === st.name);
+      expect(g, st.name).toBeTruthy();
+      expect(Math.round(st.plan * 100)).toBe(g!.cents);
+    }
+    // and every river group (bar Left over) is a funnel layer
+    expect(m.groups.filter((g) => g.name !== "Left over").map((g) => g.name).sort()).toEqual(f.stages.map((x) => x.name).sort());
   });
   it("small lines fold into Other in <group>, and no two end labels sit closer than a label slot", () => {
     const other = m.ends.find((n) => n.name === "Other in bills");

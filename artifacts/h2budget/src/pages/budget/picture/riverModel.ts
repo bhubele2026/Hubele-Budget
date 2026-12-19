@@ -1,4 +1,3 @@
-import { classifyCategory, type GroupKey } from "@/lib/categoryGroups";
 import type { Picture, PictureLine } from "./words";
 import { toCents, usd } from "./words";
 
@@ -57,12 +56,11 @@ const GROUP_NAME: Record<string, string> = { bills: "Bills", weekly: "Weekly spe
 const ORDER = ["bills", "weekly", "everyday", "savings"] as const;
 
 /**
- * The month's PLAN as a flow: paychecks → one take-home pool → groups → the lines. Groups are the app's own (`classifyCategory`);
+ * The month's PLAN as a flow: paychecks → one take-home pool → groups → the lines. Groups are the picker's own (the server's `group` on each line, the rule `classifyCategory` states);
  * a line smaller than a label slot folds into "Other in <group>". Minimums and the extra payment are two groups that end in ONE
  * "Cards and loans" node. In = out: every link is a figure from the picture, and the pool's two sides add to the same total.
  */
 export function riverModel(p: Picture, height = 440): RiverModel {
-  const weekly = new Set(p.lines.filter((l) => l.weekly).map((l) => l.categoryId));
   const inPlan = p.lines.filter((l) => l.inPlan && toCents(l.plan) > 0);
   const takeC = toCents(p.takeHome.amount);
   const planC = inPlan.reduce((t, l) => t + toCents(l.plan), 0);
@@ -74,7 +72,8 @@ export function riverModel(p: Picture, height = 440): RiverModel {
   let minimums: PictureLine[] = [];
   let extra: PictureLine[] = [];
   for (const l of inPlan) {
-    const key: GroupKey = classifyCategory({ id: l.categoryId, name: l.name, kind: l.kind, groupName: l.groupName, sourceKind: l.sourceKind }, weekly);
+    // The group is the server's (the picker's rule), the same one the Funnel's layers use.
+    const key: string = l.group;
     if (l.extraToDebt) extra = [...extra, l];
     else if (key === "cards") minimums = [...minimums, l];
     else byGroup.set(key, [...(byGroup.get(key) ?? []), l]);
@@ -89,7 +88,7 @@ export function riverModel(p: Picture, height = 440): RiverModel {
     const ls = byGroup.get(k);
     if (ls?.length) defs.push({ id: `g-${k}`, name: GROUP_NAME[k]!, tone: TONE[k]!, lines: ls, end: "lines" });
   }
-  if (minimums.length) defs.push({ id: "g-min", name: "Minimums", tone: 2, lines: minimums, end: "cards" });
+  if (minimums.length) defs.push({ id: "g-min", name: "Card and loan minimums", tone: 2, lines: minimums, end: "cards" });
   if (extra.length) defs.push({ id: "g-extra", name: "Extra debt payment", tone: 3, lines: extra, end: "cards" });
 
   const sumC = (ls: PictureLine[]) => ls.reduce((t, l) => t + toCents(l.plan), 0);

@@ -1,7 +1,7 @@
 import type { Picture } from "./words";
 import { toCents, usd } from "./words";
 
-export type FunnelKey = "bills" | "minimums" | "weekly" | "extra";
+export type FunnelKey = "bills" | "minimums" | "everyday" | "weekly" | "extra" | "savings";
 
 export interface FunnelStage {
   key: FunnelKey;
@@ -35,8 +35,10 @@ export interface FunnelModel {
 const NAME: Record<FunnelKey, string> = {
   bills: "Bills",
   minimums: "Card and loan minimums",
+  everyday: "Everyday spending",
   weekly: "Weekly spending",
   extra: "Extra debt payment",
+  savings: "Savings",
 };
 const dollars = (c: number): number => c / 100;
 
@@ -75,7 +77,7 @@ export function funnelModel(p: Picture): FunnelModel {
     toCardsAndLoans: dollars(toCents(p.funnel.toCardsAndLoans)),
     leftOver: dollars(leftC),
     headline,
-    description: "This month's plan in four layers. Each glass fills as that layer is paid.",
+    description: `This month's plan in ${stages.length === 5 ? "five" : stages.length === 6 ? "six" : "four"} layers, the same groups as the River. Each glass fills as that layer is paid.`,
     spoutWords: leftC >= 0 ? "left over" : "short",
   };
 }

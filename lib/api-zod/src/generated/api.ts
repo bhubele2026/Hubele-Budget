@@ -3141,9 +3141,7 @@ export const GetBudgetPictureResponse = zod.object({
     takeHome: zod.string(),
     planTotal: zod
       .string()
-      .describe(
-        "The four layers' plans added up (equals the Budget plan total)",
-      ),
+      .describe("The layers' plans added up (equals the Budget plan total)"),
     leftOver: zod
       .string()
       .describe(
@@ -3154,7 +3152,14 @@ export const GetBudgetPictureResponse = zod.object({
       .describe("Minimums plus extra payment, planned"),
     layers: zod.array(
       zod.object({
-        key: zod.enum(["bills", "minimums", "weekly", "extra"]),
+        key: zod.enum([
+          "bills",
+          "minimums",
+          "everyday",
+          "weekly",
+          "extra",
+          "savings",
+        ]),
         lineCount: zod.number(),
         plan: zod.string(),
         paid: zod.string().describe("Paid or spent so far this month"),
@@ -3177,6 +3182,19 @@ export const GetBudgetPictureResponse = zod.object({
       groupName: zod.string(),
       sourceKind: zod.string(),
       planSource: zod.string(),
+      group: zod
+        .enum([
+          "weekly",
+          "everyday",
+          "bills",
+          "cards",
+          "savings",
+          "income",
+          "system",
+        ])
+        .describe(
+          "The category picker's group (the River's group, the Funnel's layer)",
+        ),
       plan: zod.string(),
       actual: zod.string(),
       over: zod.string(),

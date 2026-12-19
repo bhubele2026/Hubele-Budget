@@ -1814,8 +1814,10 @@ export type BudgetPictureFunnelLayersItemKey = (typeof BudgetPictureFunnelLayers
 export declare const BudgetPictureFunnelLayersItemKey: {
     readonly bills: "bills";
     readonly minimums: "minimums";
+    readonly everyday: "everyday";
     readonly weekly: "weekly";
     readonly extra: "extra";
+    readonly savings: "savings";
 };
 export type BudgetPictureFunnelLayersItem = {
     key: BudgetPictureFunnelLayersItemKey;
@@ -1830,13 +1832,26 @@ export type BudgetPictureFunnelLayersItem = {
 };
 export type BudgetPictureFunnel = {
     takeHome: string;
-    /** The four layers' plans added up (equals the Budget plan total) */
+    /** The layers' plans added up (equals the Budget plan total) */
     planTotal: string;
     /** takeHome less planTotal (negative when the plan is more than take-home) */
     leftOver: string;
     /** Minimums plus extra payment, planned */
     toCardsAndLoans: string;
     layers: BudgetPictureFunnelLayersItem[];
+};
+/**
+ * The category picker's group (the River's group, the Funnel's layer)
+ */
+export type BudgetPictureLinesItemGroup = (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
+export declare const BudgetPictureLinesItemGroup: {
+    readonly weekly: "weekly";
+    readonly everyday: "everyday";
+    readonly bills: "bills";
+    readonly cards: "cards";
+    readonly savings: "savings";
+    readonly income: "income";
+    readonly system: "system";
 };
 export type BudgetPictureLinesItem = {
     categoryId: string;
@@ -1845,6 +1860,8 @@ export type BudgetPictureLinesItem = {
     groupName: string;
     sourceKind: string;
     planSource: string;
+    /** The category picker's group (the River's group, the Funnel's layer) */
+    group: BudgetPictureLinesItemGroup;
     plan: string;
     actual: string;
     over: string;

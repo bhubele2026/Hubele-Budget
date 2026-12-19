@@ -9,7 +9,9 @@ export type BudgetPictureFunnelLayersItemKey = (typeof BudgetPictureFunnelLayers
 export declare const BudgetPictureFunnelLayersItemKey: {
     readonly bills: "bills";
     readonly minimums: "minimums";
+    readonly everyday: "everyday";
     readonly weekly: "weekly";
     readonly extra: "extra";
+    readonly savings: "savings";
 };
 //# sourceMappingURL=budgetPictureFunnelLayersItemKey.d.ts.map

@@ -243,6 +243,7 @@ export * from "./budgetPictureFunnel";
 export * from "./budgetPictureFunnelLayersItem";
 export * from "./budgetPictureFunnelLayersItemKey";
 export * from "./budgetPictureLinesItem";
+export * from "./budgetPictureLinesItemGroup";
 export * from "./budgetPictureTakeHome";
 export * from "./budgetPictureTakeHomePaychecksItem";
 export * from "./budgetPlanBucket";

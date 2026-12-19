@@ -30,7 +30,7 @@ export default function RiverView({ picture }: { picture: Picture }) {
             ["Bills", 0],
             ["Weekly spending", 1],
             ["Everyday spending", 5],
-            ["Minimums", 2],
+            ["Card and loan minimums", 2],
             ["Extra debt payment", 3],
             ["Savings, left over, paychecks", 4],
           ].map(([name, i]) => (

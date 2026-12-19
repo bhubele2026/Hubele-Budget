@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { CHART, CHART_INK, FUNNEL } from "@/lib/chartTokens";
 import { funnelModel } from "./funnelModel";
 import {
-  N, FUNNEL_H, BAND, bandBody, bandBottom, bandTop, dollarsAt, halfAt, liquidAt, rimFront, rimOf, shapeFor, spoutEnd, spoutHalf, spoutLiquid, spoutPath, spoutTop,
+  bandBody, bandBottom, bandTop, dollarsAt, halfAt, liquidAt, rimFront, rimOf, funnelH, shapeFor, spoutEnd, spoutHalf, spoutLiquid, spoutPath, spoutTop,
 } from "./funnelGeometry";
 import { BEAT_MS, GLIDE_LEN, PUSH, easeOut, fillPlan, rockStill, stepRock, through, unit, type FillPlan, type Rock } from "./funnelMotion";
 import { AsTable, Heading, useTip, useWidth } from "./shared";
@@ -40,8 +40,8 @@ export default function FunnelView({ picture }: { picture: Picture }) {
   const L = narrow ? 88 : 188;
   const R = narrow ? 92 : 196;
   const sw = Math.max(120, w - L - R);
-  const s = useMemo(() => shapeFor(sw), [sw]);
-  const H = FUNNEL_H + (narrow ? 18 : 0);
+  const s = useMemo(() => shapeFor(sw, m.stages.length, narrow), [sw, m.stages.length, narrow]);
+  const H = funnelH(s) + (narrow ? 18 : 0);
   const sp = spoutHalf(s);
   const spMid = (spoutTop(s) + spoutEnd(s)) / 2;
   const [at, setAt] = useState<number | null>(null);
@@ -53,7 +53,7 @@ export default function FunnelView({ picture }: { picture: Picture }) {
 
   // ── the one clock: it draws straight into the SVG; React never renders a frame ──
   const svg = useRef<SVGSVGElement>(null);
-  const sim = useRef<Sim>({ st: Array.from({ length: N }, pond), raf: 0, last: 0, phase: "wait", fillT0: 0, plan: null });
+  const sim = useRef<Sim>({ st: Array.from({ length: Math.max(6, m.stages.length) }, pond), raf: 0, last: 0, phase: "wait", fillT0: 0, plan: null });
   const latest = useRef({ s, levels, has, spout: m.leftOver > 0 });
   latest.current = { s, levels, has, spout: m.leftOver > 0 };
 
@@ -248,7 +248,7 @@ export default function FunnelView({ picture }: { picture: Picture }) {
                     role="group"
                     aria-label={`${st.name}: ${usd(st.plan)} planned, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
                     className="absolute inset-x-0 z-10 flex rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
-                    style={{ top: bandTop(i) - 2, height: BAND + 6, opacity: at != null && at !== i ? 0.55 : 1, transition: stillWanted() ? "none" : "opacity 320ms ease" }}
+                    style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}
                     data-stage={st.key}
                     onPointerEnter={(e) => {
                       setAt(i);
@@ -267,12 +267,12 @@ export default function FunnelView({ picture }: { picture: Picture }) {
                   >
                     <div className="flex min-w-0 flex-none flex-col justify-center pr-3 text-right" style={{ width: L }}>
                       <span className="text-[13px] font-medium leading-tight text-foreground sm:text-body" data-row-name>{st.name}</span>
-                      <span className="fig mt-0.5 text-micro leading-tight text-secondary-ink" data-row-share>{st.share}</span>
+                      <span className="fig mt-0.5 text-micro leading-tight text-secondary-ink" data-row-share>{narrow ? st.share.replace(" of take-home", "") : st.share}</span>
                     </div>
                     <div className="min-w-0 flex-1" />
                     <div className="flex min-w-0 flex-none flex-col justify-center pl-3" style={{ width: R }}>
                       <span className="fig text-[13px] font-medium leading-tight sm:text-body" style={{ color: over ? CHART.badInk : "var(--color-foreground)" }} data-row-figure>{st.rightFigure.replace("left after", "left\u00a0after").replace("Over by", "Over\u00a0by")}</span>
-                      <span className="fig mt-0.5 text-micro leading-tight text-secondary-ink">{st.rightSub}</span>
+                      <span className="fig mt-0.5 text-micro leading-tight text-secondary-ink">{narrow ? st.rightSub.replace(" so far", "") : st.rightSub}</span>
                     </div>
                   </div>
                 );
@@ -306,8 +306,8 @@ export default function FunnelView({ picture }: { picture: Picture }) {
                   </defs>
                   {/* Dotted lines from each name to its glass, and on to its figure. */}
                   {m.stages.map((st, i) => {
-                    const y = bandTop(i) + BAND * 0.5 + 6;
-                    const wall = halfAt(s, bandTop(i) + BAND * 0.5);
+                    const y = bandTop(s, i) + s.band * 0.5 + 6;
+                    const wall = halfAt(s, bandTop(s, i) + s.band * 0.5);
                     return (
                       <g key={st.key} stroke={CHART.grid} strokeWidth={1} strokeDasharray="2 4">
                         <path d={`M-${L - 8} ${y} H${s.cx - wall - 14}`} />
@@ -402,7 +402,7 @@ export default function FunnelView({ picture }: { picture: Picture }) {
       {node}
       <AsTable
         testId="picture-funnel-table"
-        caption="This month's plan in four layers"
+        caption={`This month's plan in ${m.stages.length} layers`}
         head={["Layer", "Planned", "Paid so far", "Left after", "Over or under"]}
         rows={[
           ...m.stages.map((st) => [

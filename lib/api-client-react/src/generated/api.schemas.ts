@@ -2103,8 +2103,10 @@ export type BudgetPictureFunnelLayersItemKey =
 export const BudgetPictureFunnelLayersItemKey = {
   bills: "bills",
   minimums: "minimums",
+  everyday: "everyday",
   weekly: "weekly",
   extra: "extra",
+  savings: "savings",
 } as const;
 
 export type BudgetPictureFunnelLayersItem = {
@@ -2121,7 +2123,7 @@ export type BudgetPictureFunnelLayersItem = {
 
 export type BudgetPictureFunnel = {
   takeHome: string;
-  /** The four layers' plans added up (equals the Budget plan total) */
+  /** The layers' plans added up (equals the Budget plan total) */
   planTotal: string;
   /** takeHome less planTotal (negative when the plan is more than take-home) */
   leftOver: string;
@@ -2130,6 +2132,22 @@ export type BudgetPictureFunnel = {
   layers: BudgetPictureFunnelLayersItem[];
 };
 
+/**
+ * The category picker's group (the River's group, the Funnel's layer)
+ */
+export type BudgetPictureLinesItemGroup =
+  (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
+
+export const BudgetPictureLinesItemGroup = {
+  weekly: "weekly",
+  everyday: "everyday",
+  bills: "bills",
+  cards: "cards",
+  savings: "savings",
+  income: "income",
+  system: "system",
+} as const;
+
 export type BudgetPictureLinesItem = {
   categoryId: string;
   name: string;
@@ -2137,6 +2155,8 @@ export type BudgetPictureLinesItem = {
   groupName: string;
   sourceKind: string;
   planSource: string;
+  /** The category picker's group (the River's group, the Funnel's layer) */
+  group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
   over: string;

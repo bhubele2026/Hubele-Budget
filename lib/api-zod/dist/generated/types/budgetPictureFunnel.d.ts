@@ -8,7 +8,7 @@
 import type { BudgetPictureFunnelLayersItem } from "./budgetPictureFunnelLayersItem";
 export type BudgetPictureFunnel = {
     takeHome: string;
-    /** The four layers' plans added up (equals the Budget plan total) */
+    /** The layers' plans added up (equals the Budget plan total) */
     planTotal: string;
     /** takeHome less planTotal (negative when the plan is more than take-home) */
     leftOver: string;

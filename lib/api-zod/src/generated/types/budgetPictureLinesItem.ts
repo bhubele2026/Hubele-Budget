@@ -5,6 +5,7 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { BudgetPictureLinesItemGroup } from "./budgetPictureLinesItemGroup";
 
 export type BudgetPictureLinesItem = {
   categoryId: string;
@@ -13,6 +14,8 @@ export type BudgetPictureLinesItem = {
   groupName: string;
   sourceKind: string;
   planSource: string;
+  /** The category picker's group (the River's group, the Funnel's layer) */
+  group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
   over: string;

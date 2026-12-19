@@ -512,7 +512,7 @@ export interface LiquidShade {
   readonly glint: string;
 }
 interface FunnelPalette {
-  readonly liquid: readonly [LiquidShade, LiquidShade, LiquidShade, LiquidShade];
+  readonly liquid: readonly [LiquidShade, LiquidShade, LiquidShade, LiquidShade, LiquidShade, LiquidShade];
   readonly glass: { readonly rim: string; readonly tint: string; readonly words: string; readonly muted: string; readonly lead: string; readonly spout: string };
   readonly shade: { readonly lit: string; readonly litOpacity: number; readonly deep: string; readonly deepOpacity: number };
 }
@@ -520,7 +520,9 @@ export const FUNNEL: FunnelPalette = byTheme<FunnelPalette>(
   {
     liquid: [
       { body: "#19315b", surface: "#2c4a78", edge: "#4f6d9d", ink: "#ffffff", glint: "#ffffff" },
+      { body: "#2a4a7d", surface: "#3d5c8c", edge: "#5f7dad", ink: "#ffffff", glint: "#ffffff" },
       { body: "#3b5c8f", surface: "#4f6d9d", edge: "#7f9ac0", ink: "#ffffff", glint: "#ffffff" },
+      { body: "#7a90b0", surface: "#93a7c3", edge: "#b4c3d8", ink: "#0b1f40", glint: "#ffffff" },
       { body: "#8fa3bf", surface: "#a9bad2", edge: "#c9d5e6", ink: "#0b1f40", glint: "#ffffff" },
       { body: "#c4d0e2", surface: "#dbe4ef", edge: "#f2f5fa", ink: "#0b1f40", glint: "#19315b" },
     ],
@@ -530,7 +532,9 @@ export const FUNNEL: FunnelPalette = byTheme<FunnelPalette>(
   {
     liquid: [
       { body: "#e8eff9", surface: "#ffffff", edge: "#c3d3ea", ink: "#081633", glint: "#081633" },
+      { body: "#c4d6ee", surface: "#d5e2f4", edge: "#e0eaf7", ink: "#081633", glint: "#081633" },
       { body: "#9db8df", surface: "#b6cbea", edge: "#d5e1f3", ink: "#081633", glint: "#081633" },
+      { body: "#82a2d1", surface: "#97b3da", edge: "#bccfe9", ink: "#081633", glint: "#ffffff" },
       { body: "#6b8fc4", surface: "#7f9fcf", edge: "#a9c0e2", ink: "#081633", glint: "#ffffff" },
       { body: "#41679e", surface: "#4f74ab", edge: "#7f9fcf", ink: "#ffffff", glint: "#ffffff" },
     ],

@@ -67,10 +67,10 @@ type Picture = {
     toCardsAndLoans: string;
     layers: Array<{ key: string; lineCount: number; plan: string; paid: string; over: string; leftAfter: string }>;
   };
-  lines: Array<{ categoryId: string; name: string; plan: string; actual: string; over: string; weekly: boolean; extraToDebt: boolean; inPlan: boolean; planSource: string }>;
+  lines: Array<{ categoryId: string; name: string; plan: string; actual: string; over: string; weekly: boolean; extraToDebt: boolean; inPlan: boolean; planSource: string; group: string }>;
   calendar: {
     weeklyAmount: string | null;
-    weeks: Array<{ start: string; end: string; total: string | null; target: string | null; diff: string | null; days: Array<{ date: string; inMonth: boolean; spend: string | null }> }>;
+    weeks: Array<{ start: string; end: string; started: boolean; total: string | null; target: string | null; diff: string | null; days: Array<{ date: string; inMonth: boolean; spend: string | null }> }>;
   };
 };
 type MonthView = {
@@ -174,6 +174,8 @@ beforeAll(async () => {
     tx(MS, "PAYROLL A", "3500.00", cat["Paycheck A"]!),
     tx(TODAY, "CORNER GROCER", "-33.10", cat["Groceries"]!),
     tx(TODAY, "BISTRO TWO", "-18.40", cat["Dining"]!),
+    // A refund inside the week: a credit in Groceries with a refund word; it nets the week and the day it lands.
+    tx(TODAY, "REFUND CORNER GROCER", "20.00", cat["Groceries"]!),
   ]);
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
@@ -285,15 +287,50 @@ describe("GET /budget/picture", () => {
       expect(w.diff).toBe(((c100(w.total!) - 10000) / 100).toFixed(2));
       for (const d of w.days) if (d.date > TODAY) expect(d.spend).toBeNull();
     }
-    // The seeded spending: 120.50 + 45.25 + 600.00 on the 1st, 33.10 + 18.40 today; other categories never count.
+    // The seeded spending: 120.50 + 45.25 + 600.00 on the 1st, 33.10 + 18.40 less a 20.00 refund today; other categories never count.
     const all = p.calendar.weeks.flatMap((w) => w.days);
     const dayOf = (d: string) => all.find((x) => x.date === d)!.spend;
-    if (MS === TODAY) expect(dayOf(MS)).toBe("817.25");
+    if (MS === TODAY) expect(dayOf(MS)).toBe("797.25");
     else {
       expect(dayOf(MS)).toBe("765.75");
-      expect(dayOf(TODAY)).toBe("51.50");
+      expect(dayOf(TODAY)).toBe("31.50");
     }
     expect(all.filter((d) => d.inMonth).length).toBe(Number(MONTH.end.slice(8)));
     expect(addDaysISO(MS, 0)).toBe(MS);
+  });
+
+  it("⭐ calendar foots with a refund in the week: the days add up to the week total, which is the weekly figure net of refunds", async () => {
+    const p = await picture();
+    const wk = p.calendar.weeks.find((w) => w.start <= TODAY && TODAY <= w.end)!;
+    const facts = await buildSpendingFacts(HH, wk.start, wk.end);
+    const weeklyIds = new Set([cat["Groceries"], cat["Dining"], cat["Weekly pool"]]);
+    const budgetWeekC = facts.byCategory.filter((c) => weeklyIds.has(c.categoryId)).reduce((t, c) => t + Math.round(c.total * 100), 0);
+    // The refund is netted in (without it the week would be 20.00 higher).
+    expect(facts.refunds.total).toBeGreaterThanOrEqual(20);
+    expect(sumC(wk.days.map((d) => d.spend ?? "0"))).toBe(c100(wk.total!));
+    expect(c100(wk.total!)).toBe(budgetWeekC);
+    // And so for every started week.
+    for (const w of p.calendar.weeks.filter((x) => x.started)) expect(sumC(w.days.map((d) => d.spend ?? "0"))).toBe(c100(w.total!));
+  });
+
+  it("⭐ groups: every funnel layer's plan is the River's group of the same name, line by line", async () => {
+    const p = await picture();
+    const inPlan = p.lines.filter((l) => l.inPlan);
+    const planOf = (pred: (l: (typeof inPlan)[number]) => boolean) => sumC(inPlan.filter(pred).map((l) => l.plan));
+    const L = Object.fromEntries(p.funnel.layers.map((l) => [l.key, l]));
+    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "weekly", "extra", "savings"].filter((k) => k !== "savings" || L.savings));
+    expect(c100(L.bills!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "bills"));
+    expect(c100(L.minimums!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "cards"));
+    expect(c100(L.everyday!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "everyday"));
+    expect(c100(L.weekly!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "weekly"));
+    expect(c100(L.extra!.plan)).toBe(planOf((l) => l.extraToDebt));
+    // The picker's rule: housing lines are Bills, the weekly pool's lines are Weekly, debts are Cards and loans.
+    const g = Object.fromEntries(p.lines.map((l) => [l.name, l.group]));
+    expect(g["Rent"]).toBe("bills");
+    expect(g["Groceries"]).toBe("weekly");
+    expect(g["Test Loan"]).toBe("cards");
+    expect(g["Avalanche payment"]).toBe("cards");
+    expect(g["Hobby"]).toBe("everyday");
+    expect(g["Rainy day"]).toBe("savings");
   });
 });

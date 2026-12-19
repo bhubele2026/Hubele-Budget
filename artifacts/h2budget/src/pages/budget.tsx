@@ -171,7 +171,7 @@ export default function BudgetPage() {
     queryClient.invalidateQueries({
       predicate: (q) => {
         const k = q.queryKey?.[0];
-        return typeof k === "string" && (k.startsWith("/api/budget/months/") || k === "/api/budget/picture");
+        return typeof k === "string" && k.startsWith("/api/budget/months/");
       },
     });
   };

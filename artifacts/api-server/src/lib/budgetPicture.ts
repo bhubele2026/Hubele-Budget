@@ -20,7 +20,8 @@ import { AVALANCHE_PAYMENT_NAME } from "./avalanchePaymentCategory";
 //   take-home    = the month view's own income bucket (`planBySource.income`): the lines the Budget page calls
 //                  income. Income-looking deposits filed elsewhere (Savings) and anything excluded from the budget are
 //                  not income lines, so they never appear.
-//   funnel       = the month's PLAN in four layers: Bills, card and loan minimums, Weekly spending, Extra debt payment.
+//   funnel       = the month's PLAN in the River's groups: Bills, card and loan minimums, Everyday spending, Weekly spending,
+//                  Extra debt payment (and Savings when the plan has any).
 //                  Their plans add up to the plan total (`planBySource.plannedTotal`). Paid so far = the lines' actuals.
 //   calendar     = each day's spend in the weekly spending lines, and each Sun to Sat week's total (the spine's week:
 //                  `buildSpendingFacts` by category) against the weekly amount.
@@ -29,6 +30,24 @@ const num = (v: string | number | null | undefined): number => (v === null || v 
 const cents = (n: number): number => Math.round(n * 100);
 const d2 = (c: number): string => (c / 100).toFixed(2);
 
+/**
+ * The picker's grouping, the same rule as the web `classifyCategory` (`artifacts/h2budget/src/lib/categoryGroups.ts`), so the
+ * River's groups, the Funnel's layers and the category picker all sort a category the same way. Pinned by the picture test.
+ */
+export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "savings" | "income" | "system";
+const AVALANCHE_GROUP_NAME = "Avalanche — Extra to Highest APR";
+const SAVINGS_GROUP_NAME = "Savings & Debt Payoff";
+const BILL_GROUP_NAMES: ReadonlySet<string> = new Set(["Housing & Utilities", "Insurance & Health"]);
+export function pictureGroupOf(c: { weekly: boolean; kind: string; groupName: string | null; sourceKind: string | null; excluded: boolean }): PictureGroup {
+  if (c.excluded) return "system";
+  if (c.weekly) return "weekly";
+  if (c.kind === "income") return "income";
+  if (c.sourceKind === "auto_debts" || c.groupName === AVALANCHE_GROUP_NAME) return "cards";
+  if (c.groupName === SAVINGS_GROUP_NAME) return "savings";
+  if (c.sourceKind === "auto_bills" || (c.groupName != null && BILL_GROUP_NAMES.has(c.groupName))) return "bills";
+  return "everyday";
+}
+
 export type PictureLine = {
   categoryId: string;
   name: string;
@@ -36,6 +55,8 @@ export type PictureLine = {
   groupName: string;
   sourceKind: string;
   planSource: string;
+  /** The picker's group (the River's group, the Funnel's layer). */
+  group: PictureGroup;
   plan: string;
   actual: string;
   /** spent - plan when positive (the one over rule), "0.00" otherwise. */
@@ -47,7 +68,7 @@ export type PictureLine = {
   inPlan: boolean;
 };
 
-export type FunnelLayerKey = "bills" | "minimums" | "weekly" | "extra";
+export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra" | "savings";
 
 export async function buildBudgetPicture(
   ctx: { householdId: string; householdOwnerId: string; userId: string },
@@ -88,6 +109,7 @@ export async function buildBudgetPicture(
       groupName: l.groupName,
       sourceKind: l.sourceKind,
       planSource: l.planSource ?? "unbacked",
+      group: pictureGroupOf({ weekly, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excluded: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget === true }),
       plan: d2(cents(row.plan)),
       actual: d2(cents(row.spent)),
       over: d2(cents(row.over)),
@@ -101,19 +123,21 @@ export async function buildBudgetPicture(
 
   const takeHomeC = cents(num(view.planBySource.income.planned));
 
-  // ── funnel: the plan in four layers ──
+  // ── funnel: the plan in layers, one per River group ──
   const layerOf = (l: PictureLine): FunnelLayerKey | null => {
     if (!l.inPlan) return null;
     if (l.extraToDebt) return "extra";
-    if (l.planSource === "debts") return "minimums";
-    return l.weekly ? "weekly" : "bills";
+    switch (l.group) {
+      case "cards": return "minimums";
+      case "bills": return "bills";
+      case "weekly": return "weekly";
+      case "savings": return "savings";
+      case "everyday": return "everyday";
+      default: return null;
+    }
   };
-  const acc: Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }> = {
-    bills: { planC: 0, paidC: 0, overC: 0, n: 0 },
-    minimums: { planC: 0, paidC: 0, overC: 0, n: 0 },
-    weekly: { planC: 0, paidC: 0, overC: 0, n: 0 },
-    extra: { planC: 0, paidC: 0, overC: 0, n: 0 },
-  };
+  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra", "savings"];
+  const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
     if (!k) continue;
@@ -121,9 +145,9 @@ export async function buildBudgetPicture(
     acc[k].paidC += cents(Number(l.actual));
     acc[k].n += 1;
   }
-  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "weekly", "extra"];
   let running = takeHomeC;
-  const layers = ORDER.map((key) => {
+  // Savings is its own layer only when the plan has any in it; the other five always show.
+  const layers = ORDER.filter((k) => k !== "savings" || acc.savings.n > 0).map((key) => {
     const a = acc[key];
     running -= a.planC;
     // The extra-to-debt line is a payment the household chooses, never "over".
@@ -145,29 +169,35 @@ export async function buildBudgetPicture(
   const weekStarts: string[] = [];
   for (let d = firstSunday; d <= lastSaturday; d = addDaysISO(d, 7)) weekStarts.push(d);
   const weeklyAmountC = split.weeklyAmountCents;
-  const trackedFrom = firstSunday < TRACKING_START ? TRACKING_START : firstSunday;
-  const rangeFacts = lastSaturday >= trackedFrom ? await buildSpendingFacts(ctx.householdId, trackedFrom, lastSaturday) : null;
-  const byDay = new Map<string, number>();
-  for (const r of rangeFacts?.spendRows ?? []) {
-    if (r.categoryId && weeklyIds.has(r.categoryId) && r.spend > 0) byDay.set(r.date, (byDay.get(r.date) ?? 0) + cents(r.spend));
-  }
+  // Day amounts and the week total share ONE basis: the week total is what the Budget page's weekly figure uses
+  // (`buildSpendingFacts` by category, net of refunds), and each day is the change in that same running figure from the
+  // day before (Sunday to that day). So a refund lowers the day it lands, and the seven days add up to the week total
+  // to the cent, by construction.
+  const weeklyOf = async (from: string, to: string): Promise<number> => {
+    const f = await buildSpendingFacts(ctx.householdId, from, to);
+    return f.byCategory.reduce((t, c) => (weeklyIds.has(c.categoryId) ? t + cents(c.total) : t), 0);
+  };
   const weeks = await Promise.all(
     weekStarts.map(async (start) => {
       const end = addDaysISO(start, 6);
-      const from = start < TRACKING_START ? TRACKING_START : start;
-      const facts = end >= from && from <= today ? await buildSpendingFacts(ctx.householdId, from, end) : null;
-      const totalC = facts ? facts.byCategory.reduce((t, c) => (weeklyIds.has(c.categoryId) ? t + cents(c.total) : t), 0) : 0;
       const started = start <= today;
-      const days = Array.from({ length: 7 }, (_, i) => {
-        const date = addDaysISO(start, i);
-        const tracked = date >= TRACKING_START && date <= today;
-        return {
-          date,
-          inMonth: date >= month.start && date <= month.end,
-          // null = nothing to say (a day still to come, or before tracking began)
-          spend: tracked ? d2(byDay.get(date) ?? 0) : null,
-        };
+      const dates = Array.from({ length: 7 }, (_, i) => addDaysISO(start, i));
+      const tracked = dates.map((date) => date >= TRACKING_START && date <= today);
+      const running = await Promise.all(dates.map((date, i) => (tracked[i] ? weeklyOf(dates.find((x) => x >= TRACKING_START) ?? date, date) : Promise.resolve(0))));
+      let prev = 0;
+      const dayC = running.map((r, i) => {
+        if (!tracked[i]) return null;
+        const v = r - prev;
+        prev = r;
+        return v;
       });
+      const totalC = running.reduce((last, r, i) => (tracked[i] ? r : last), 0);
+      const days = dates.map((date, i) => ({
+        date,
+        inMonth: date >= month.start && date <= month.end,
+        // null = nothing to say (a day still to come, or before tracking began)
+        spend: dayC[i] === null ? null : d2(dayC[i]!),
+      }));
       const complete = end <= today;
       return {
         start,
