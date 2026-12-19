@@ -440,7 +440,7 @@ describe("the routes", () => {
     expect(new Date(r.body.computedAt).getTime()).toBeGreaterThan(0);
     expect(r.body.loweredKinds).toEqual(["weekly_line"]);
     expect(r.body.expected).toHaveLength(1);
-    expect(r.body.expected[0].line).toBe("A big charge: CEDAR PHARMACY, about $75 is expected.");
+    expect(r.body.expected[0].line).toBe("A big charge: Cedar Pharmacy, about $75 is expected.") // the display name every page shows, not the bank's capitals;
   });
 
   it("⭐ household scoping: another household sees nothing of ours and cannot forget our rule", async () => {
@@ -491,10 +491,10 @@ describe("the ranked fix", () => {
       expect(f.interestSaved).toBe(Math.round((page.totalInterest! - direct.totalInterest!) * 100) / 100);
     }
     // the biggest unplanned repeat (a gas station, $277 a month by its median month) leads; the pharmacy is not a repeat
-    expect(fixes[0]).toMatchObject({ kind: "repeat_charge", name: "HARBOR GAS", monthly: 277 });
+    expect(fixes[0]).toMatchObject({ kind: "repeat_charge", name: "Harbor Gas", monthly: 277 });
     const line = fixes.find((f) => f.kind === "line_overshoot");
     expect(line).toMatchObject({ name: "Line C", monthly: 27.06 }); // 10 x 5/8 x 4.33
-    expect(fixes.map((f) => f.name)).not.toContain("CEDAR PHARMACY");
+    expect(fixes.map((f) => f.name)).not.toContain("Cedar Pharmacy");
   });
 });
 
