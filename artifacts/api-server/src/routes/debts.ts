@@ -183,7 +183,7 @@ function shapeDebt(
  * statements. Each route used to assemble its own subset, so the same debt
  * could come back with or without its account context depending on the call.
  */
-async function shapeDebts(householdId: string, rows: DebtRow[]) {
+export async function shapeDebts(householdId: string, rows: DebtRow[]) {
   const accountIds = rows.map((r) => r.plaidAccountId).filter((v): v is string => !!v);
   const [{ accountById, itemById }, { pending: pendingByDebt, linked }, statementByDebt] = await Promise.all([
     loadAccountContext(householdId, accountIds),
