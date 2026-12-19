@@ -147,13 +147,30 @@ describe("my settings", () => {
     expect((await call(asOwner(H1), "PUT", "/watch/texts", { greeting: "g".repeat(80), senderName: "s".repeat(40) })).status).toBe(200);
   });
 
-  it("a member changes their own tone; an unknown tone is refused", async () => {
-    expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone: "snarky" })).json.tone).toBe("snarky");
-    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.tone).toBe("snarky");
-    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.tone).toBe("blunt");
-    for (const tone of ["mean", "", 3]) expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone })).status).toBe(400);
-    expect((await call(asSpouse(H1), "PUT", "/watch/texts", { tone: "plain" })).json.tone).toBe("plain");
+  it("the owner changes their own tone; an unknown tone is refused", async () => {
+    expect((await call(asOwner(H1), "PUT", "/watch/texts", { tone: "snarky" })).json.tone).toBe("snarky");
+    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.tone).toBe("snarky");
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.tone).toBe("blunt");
+    for (const tone of ["mean", "", 3]) expect((await call(asOwner(H1), "PUT", "/watch/texts", { tone })).status).toBe(400);
+    expect((await call(asOwner(H1), "PUT", "/watch/texts", { tone: "plain" })).json.tone).toBe("plain");
+    await call(asOwner(H1), "PUT", "/watch/texts", { tone: "blunt" });
   });
+
+  it("a member cannot set a greeting, a sender name or a tone (403); their own switches and hours still save", async () => {
+    for (const body of [{ greeting: "Hi." }, { senderName: "Sam" }, { tone: "snarky" }, { alertsOn: true, greeting: "Hi." }]) {
+      const r = await call(asSpouse(H1), "PUT", "/watch/texts", body);
+      expect(r.status).toBe(403);
+      expect(r.json).toMatchObject({ code: "owner_only" });
+    }
+    const before = (await call(asSpouse(H1), "GET", "/watch/texts")).json;
+    const after = before;
+    expect(after).toMatchObject({ greeting: null, senderName: null, tone: "blunt" });
+    const ok = await call(asSpouse(H1), "PUT", "/watch/texts", { alertsOn: true, morningOn: true, quietStart: "21:00", quietEnd: "06:30", morningAt: "07:30", volume: "morning" });
+    expect(ok.status).toBe(200);
+    expect(ok.json).toMatchObject({ alertsOn: true, morningOn: true, quietStart: "21:00", quietEnd: "06:30", morningAt: "07:30", volume: "morning" });
+    await call(asSpouse(H1), "PUT", "/watch/texts", { alertsOn: before.alertsOn, morningOn: before.morningOn, quietStart: before.quietStart, quietEnd: before.quietEnd, morningAt: before.morningAt, volume: before.volume });
+  });
+
 
   it("household scoping: one member's change never shows on another member or household", async () => {
     await call(asOwner(H1), "PUT", "/watch/texts", { greeting: "Hello from H1" });

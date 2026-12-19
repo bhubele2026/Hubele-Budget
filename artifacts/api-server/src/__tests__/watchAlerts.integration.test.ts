@@ -413,7 +413,7 @@ describe("replies", () => {
     await verifyMember(H.householdId, H.owner, PHONE_A);
     const first = await alertFor(H.owner, PHONE_A, 1);
     // Move the first alert back in time so the next one is clearly the last.
-    await db.update(recapDeliveriesTable).set({ createdAt: new Date(Date.now() - 3600_000) }).where(eq(recapDeliveriesTable.userId, H.owner));
+    await db.update(recapDeliveriesTable).set({ createdAt: new Date(NOON.getTime() - 3600_000) }).where(eq(recapDeliveriesTable.userId, H.owner));
     const second = await alertFor(H.owner, PHONE_A, 1);
     await reply("ok");
     expect((await open(second[0]!.id)).answer).toBe("expected");

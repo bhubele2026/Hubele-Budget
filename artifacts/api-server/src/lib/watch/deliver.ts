@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { agentFindingsTable, db, recapDeliveriesTable, watchTextQueueTable, type AgentFinding, type RecapSettings } from "@workspace/db";
-import { logger } from "../logger";
+import { logger, scrubbedErr } from "../logger";
 import { householdDayOf, householdTodayISO } from "../householdClock";
 import { phoneRef } from "../sms/phone";
 import { sendSms } from "../sms/send";
@@ -96,7 +96,7 @@ export async function deliverNewFindings(householdId: string, findingIds: readon
       await deliverToMember(householdId, member, findings, names, todayISO, now, result);
     } catch (err) {
       // One member's trouble never stops the next member's text, nor the monitor run that called us.
-      logger.error({ err, userRef: phoneRef(member.phoneE164 ?? member.userId) }, "watch alert delivery failed for a member");
+      logger.error({ err: scrubbedErr(err), userRef: phoneRef(member.phoneE164 ?? member.userId) }, "watch alert delivery failed for a member");
     }
   }
   return result;
@@ -174,7 +174,7 @@ export async function onFindingsCreated(householdId: string, created: ReadonlyAr
   try {
     await deliverNewFindings(householdId, created.map((f) => f.id), now);
   } catch (err) {
-    logger.error({ err, householdId }, "watch alert hook failed");
+    logger.error({ err: scrubbedErr(err), householdId }, "watch alert hook failed");
   }
 }
 

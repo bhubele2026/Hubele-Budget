@@ -5,7 +5,7 @@ import { weekEndFor, weekStartFor } from "../cashSignal";
 import { buildSpendingFacts } from "../spendingFacts";
 import { loadWeeklySplit, usableWeeklySplit } from "../weeklySplitStore";
 import { loadRankedFixes } from "../../monitor/learn/fixes";
-import { logger } from "../logger";
+import { logger, scrubbedErr } from "../logger";
 
 // (Watch W7) THE WEEK REVIEW. The figures of the last FULL week (Sunday to Saturday, the week the weekly lines use),
 // computed by code from stored data: what each weekly line spent against its amount, the week total against the
@@ -204,7 +204,7 @@ async function topPlan(householdId: string, ownerUserId: string, today: string):
       interestSavedCents: f.interestSaved === null ? null : Math.round(f.interestSaved * 100),
     };
   } catch (err) {
-    logger.warn({ err }, "week review: the ranked fixes could not be read; the review has no plan line");
+    logger.warn({ err: scrubbedErr(err) }, "week review: the ranked fixes could not be read; the review has no plan line");
     return null;
   }
 }

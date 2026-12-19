@@ -207,6 +207,33 @@ describe("Settings > Texts", () => {
     expect(screen.getByTestId("texts-recent").textContent).toContain("What would have been sent");
   });
 
+  describe("one rule above the greetings, never two", () => {
+    const rulesAbove = () => {
+      const g = screen.getByTestId("texts-greetings");
+      const prev = g.previousElementSibling as HTMLElement;
+      // A rule is the greetings' own top border, or the bottom border of the block right above it.
+      const own = g.className.includes("border-t");
+      const above = prev.className.split(" ").includes("border-b");
+      return { own, above };
+    };
+    it("with no recent texts the row above already ends in a rule: the greetings add none", () => {
+      m.view = { ...base, isOwner: true };
+      m.members = [{ userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: null, tone: "blunt" }];
+      renderCard();
+      const { own, above } = rulesAbove();
+      expect(above).toBe(true);
+      expect(own).toBe(false);
+    });
+    it("with recent texts above (no rule of their own) the greetings bring the one rule", () => {
+      m.view = { ...base, isOwner: true, deliveries: [{ id: "1", at: "2026-12-18T18:00:00Z", kind: "alert", status: "previewed", body: "x\nH2" }] };
+      m.members = [{ userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: null, tone: "blunt" }];
+      renderCard();
+      const { own, above } = rulesAbove();
+      expect(own).toBe(true);
+      expect(above).toBe(false);
+    });
+  });
+
   describe("the owner's block", () => {
     it("is hidden from a member, and the members are not even asked for", () => {
       renderCard();

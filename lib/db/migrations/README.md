@@ -80,6 +80,9 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0256 | F1 item 3 ("same payment" joins the applied-fix kinds) |
 | | | 0257 | WATCH-W1 (hourly look: watch_runs, finding answers, new kinds) |
 | | | 0258 | WATCH-W2 (the Watch's texts: per-member settings, text queue) |
+| | | 0259 | WATCH-W3 (the Watch's learned rules and facts) |
+| | | 0261 | BRAIN (household facts: what H2 knows about us) |
+| | | 0262 | WATCH-W7 (the Sunday week review) |
 
 Packages may merge out of numeric order. The runner applies any file it has not
 recorded, whatever its number, so a lower-numbered file that lands later still

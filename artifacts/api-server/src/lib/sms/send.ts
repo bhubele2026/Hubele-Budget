@@ -72,6 +72,9 @@ export async function sendSms(input: SendSmsInput, now: Date = new Date()): Prom
       // (Watch W2) The words are kept so the app can show them; a verification text's body is its code, so it is not.
       body: input.kind === "verification" ? null : input.body,
       idempotencyKey: input.idempotencyKey,
+      // The row is stamped with the `now` the caller passed, so every daily count (the global cap here, the Watch's
+      // per-member alert cap) reads one clock: the one the caller reasoned with, not the database's.
+      createdAt: now,
     })
     .onConflictDoNothing()
     .returning();

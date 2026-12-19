@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { agentRunsTable, aiUsageTable, db, householdsTable } from "@workspace/db";
-import { logger } from "../../lib/logger";
+import { logger, scrubbedErr } from "../../lib/logger";
 import { assertBudget } from "../../ai/budget";
 import { getProvider, isAiEnabled } from "../../ai/client";
 import { getTaskConfig, type AiTask } from "../../ai/config";
@@ -114,7 +114,7 @@ async function closeRun(runId: string | null, status: "succeeded" | "failed" | "
       .set({ status, finishedAt: new Date(), inputTokens: t?.input ?? 0, outputTokens: t?.output ?? 0, costUsd: Number(t?.cost ?? 0).toFixed(6), summary: summary.slice(0, 300) })
       .where(eq(agentRunsTable.id, runId));
   } catch (err) {
-    logger.warn({ err }, "ask: could not close the run row");
+    logger.warn({ err: scrubbedErr(err) }, "ask: could not close the run row");
   }
 }
 
@@ -136,7 +136,7 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
       .returning({ id: agentRunsTable.id });
     runId = run!.id;
   } catch (err) {
-    logger.warn({ err }, "ask: could not open a run row");
+    logger.warn({ err: scrubbedErr(err) }, "ask: could not open a run row");
   }
 
   let capped = false;
@@ -258,7 +258,7 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
 
   if (!result) {
     const fixed = question.length > 0 ? await answerFixed(ctx, question).catch((err) => {
-      logger.warn({ err }, "ask: the fixed answerer failed");
+      logger.warn({ err: scrubbedErr(err) }, "ask: the fixed answerer failed");
       return null;
     }) : null;
     if (fixed) {
@@ -281,7 +281,7 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
   try {
     await recordAsk({ householdId, userId, runId, question, answer: result.answer, mode: result.mode, capped: result.capped, channel, toolsUsed: result.toolsUsed });
   } catch (err) {
-    logger.warn({ err }, "ask: could not store the question");
+    logger.warn({ err: scrubbedErr(err) }, "ask: could not store the question");
   }
   await closeRun(runId, capped ? "budget_exceeded" : "succeeded", `${task}: ${result.mode}${result.capped ? " (capped)" : ""}, ${result.toolsUsed.length} tools (${result.toolsUsed.join(", ")})`);
   logger.info({ ai: { task, household: hh, mode: result.mode, capped: result.capped, tools: result.toolsUsed.length, figures: result.figuresUsed.length } }, "ask: answered");

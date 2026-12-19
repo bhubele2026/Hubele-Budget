@@ -4,7 +4,7 @@ import { addDaysISO, householdDayOf } from "../householdClock";
 import { weekEndFor, weekStartFor } from "../cashSignal";
 import { buildSpendingFacts } from "../spendingFacts";
 import { readWeeklyHookItem } from "../weeklySplitStore";
-import { logger } from "../logger";
+import { logger, scrubbedErr } from "../logger";
 import { phoneRef } from "../sms/phone";
 import { sendSms } from "../sms/send";
 import { inQuietHours, localMinutes, minutesOf } from "./clock";
@@ -104,8 +104,13 @@ export async function morningFacts(householdId: string, today: string, userId?: 
   const look = await latestLookWeek(householdId);
   // A look from an older week says nothing about today or yesterday.
   const weekLines = look && look.end >= yesterday ? look : null;
-  const spent = Math.round(spend.householdSpend.total * 100) / 100;
-  const cap = hook ? hook.amountCents / 100 : null;
+  // One week total, the Watch page's "This week" strip: the latest look's own lines summed (spent, and their amounts).
+  // Only when that look is of THIS week; before the first look of the week the spine's own figures stand in.
+  const strip = look && look.start === start && look.lines.length > 0 ? look : null;
+  const spent = strip
+    ? strip.lines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100
+    : Math.round(spend.householdSpend.total * 100) / 100;
+  const cap = strip ? strip.lines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100 : hook ? hook.amountCents / 100 : null;
   return {
     date: today,
     yesterday,
@@ -226,13 +231,16 @@ export function morningText(facts: MorningFacts, settings: MorningSettings, ctx:
   const open = facts.stillOpen > 0 ? `${facts.stillOpen} still open from earlier.` : null;
 
   if (lines.length === 0) {
-    const head = tone === "plain" ? "No problems yesterday." : "Clean day yesterday.";
+    // "Clean" is only true when the week and every weekly line are at or under: a day with nothing new in a week that is
+    // already over says "Nothing new yesterday." (every tone, no jab) and goes straight to the week.
+    const anyOver = weekOver || (facts.weekLines?.start === week.start ? facts.weekLines.lines : []).some((l) => l.over > 0);
+    const head = anyOver ? "Nothing new yesterday." : tone === "plain" ? "No problems yesterday." : "Clean day yesterday.";
     const base =
       week.cap !== null && !weekOver
         ? `${head} ${dollars(week.left ?? 0)} of ${dollars(week.cap)} left this week.`
         : `${head}${weekLine ? ` ${weekLine}` : ""}`;
-    // (W4) A drafted jab (only ever passed with the blunt wording) takes the place of the fixed one.
-    const clean = ctx.jab ? `${base} ${ctx.jab}` : tone === "snarky" ? `${base} ${CLEAN_DAY_JAB}` : base;
+    // (W4) A drafted jab (only ever passed with the blunt wording) takes the place of the fixed one; never after "Nothing new".
+    const clean = anyOver ? base : ctx.jab ? `${base} ${ctx.jab}` : tone === "snarky" ? `${base} ${CLEAN_DAY_JAB}` : base;
     return composeText({ greeting: settings.greeting, lines: [clean], tail: open ? [open] : [], senderName: settings.senderName });
   }
   // Order, every tone: greeting, ONE win when there is one, what went wrong (at most 3, biggest first), ONE thing to do.
@@ -297,7 +305,7 @@ export async function runMorning(householdId: string, now: Date = new Date()): P
       if (out.drafted) result.drafted += 1;
       if (out.sent) result.sent += 1;
     } catch (err) {
-      logger.error({ err, userRef: phoneRef(m.phoneE164 ?? m.userId) }, "watch morning text failed for a member");
+      logger.error({ err: scrubbedErr(err), userRef: phoneRef(m.phoneE164 ?? m.userId) }, "watch morning text failed for a member");
     }
   }
   return result;

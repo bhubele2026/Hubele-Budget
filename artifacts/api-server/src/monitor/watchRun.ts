@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { agentFindingsTable, db, householdMetricsDailyTable, householdsTable, watchRunsTable } from "@workspace/db";
 import { METRICS_VERSION } from "@workspace/avalanche-core";
-import { logger } from "../lib/logger";
+import { logger, scrubbedErr } from "../lib/logger";
 import { householdTodayISO } from "../lib/householdClock";
 import { writeDailyMetrics } from "../lib/metricsSnapshot";
 import { runWatchChecks, type CheckDetail } from "./detectors";
@@ -83,7 +83,7 @@ export async function runWatch(householdId: string, opts: RunWatchOptions = {}):
     await db
       .insert(watchRunsTable)
       .values({ householdId, ranAt: now, trigger, checksRun: 0, findingsOpen: 0, findingsNew: 0, detail: { error: message }, durationMs: Date.now() - started })
-      .catch((e) => logger.error({ err: e }, "watch: could not record the failure"));
+      .catch((e) => logger.error({ err: scrubbedErr(e) }, "watch: could not record the failure"));
     throw err;
   }
 }
@@ -130,7 +130,7 @@ async function look(
   try {
     texts = await deliverNewFindings(householdId, toTell, now);
   } catch (err) {
-    logger.error({ err, householdId }, "watch: alert delivery after a look failed");
+    logger.error({ err: scrubbedErr(err), householdId }, "watch: alert delivery after a look failed");
   }
   const [open] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -149,7 +149,7 @@ async function look(
   try {
     out.record = await ensureTodayRecord(householdId, ownerUserId, todayISO, facts);
   } catch (err) {
-    logger.warn({ err, householdId }, "watch: could not write today's record; continuing");
+    logger.warn({ err: scrubbedErr(err), householdId }, "watch: could not write today's record; continuing");
     out.record = { status: "failed" };
   }
 

@@ -2,7 +2,8 @@
 
 /** "$1,240": whole dollars, for a sentence only. */
 export function say(cents: number): string {
-  return `$${Math.round(cents / 100).toLocaleString("en-US")}`;
+  const r = Math.round(cents / 100);
+  return `${r < 0 ? "-" : ""}$${Math.abs(r).toLocaleString("en-US")}`;
 }
 
 export function median(values: readonly number[]): number {

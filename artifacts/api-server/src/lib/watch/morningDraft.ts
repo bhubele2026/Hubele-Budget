@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import { logger } from "../logger";
+import { logger, scrubbedErr } from "../logger";
 import { isAiEnabled } from "../../ai/client";
 import { untrusted } from "../../ai/redact";
 import { runStructured } from "../../ai/structured";
@@ -230,7 +230,7 @@ export async function draftJab(facts: MorningFacts, opts: JabOptions): Promise<J
     if (verdict !== null || jab === null) return fixed(`validation:${verdict ?? "not_checked"}`);
     return { jab, model: res.usage.model };
   } catch (err) {
-    logger.warn({ err }, "morning draft failed; using the fixed wording");
+    logger.warn({ err: scrubbedErr(err) }, "morning draft failed; using the fixed wording");
     return fixed("error");
   }
 }

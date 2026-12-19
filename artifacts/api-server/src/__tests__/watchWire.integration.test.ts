@@ -29,6 +29,25 @@ vi.mock("../jobs/emit", () => ({
   _emittedForTests: [],
 }));
 
+// The SMS door: a switch makes it throw once with a database-style error that carries the bound values (a phone number and
+// a message body), to prove the failed delivery's log line carries neither.
+const boom = vi.hoisted(() => ({ on: false }));
+vi.mock("../lib/sms/send", async (orig) => {
+  const actual = await orig<typeof import("../lib/sms/send")>();
+  return {
+    ...actual,
+    sendSms: async (...a: Parameters<typeof actual.sendSms>) => {
+      if (boom.on) {
+        const e = new Error(`Failed query: insert into "recap_deliveries" values ($1, $2)\nparams: ${a[0].to},${a[0].body}`);
+        (e as Error & { params?: unknown; detail?: string }).params = [a[0].to, a[0].body];
+        (e as Error & { detail?: string }).detail = `Key (to_e164)=(${a[0].to})`;
+        throw e;
+      }
+      return actual.sendSms(...a);
+    },
+  };
+});
+
 // Ask H2: real by default (AI is off in tests, so the fixed answerer runs); a test can hand in its own answer.
 const askState: { override: string | null; calls: number } = { override: null, calls: 0 };
 vi.mock("../watch/ask/answer", async (orig) => {
@@ -181,6 +200,31 @@ describe("the hourly look sends texts", () => {
     expect(all).not.toContain("5555550131");
     expect(all).not.toContain("5555550132");
     expect(sentSms).toHaveLength(2);
+  });
+});
+
+describe("a failed alert delivery logs no phone number and no message body", () => {
+  it("the error line is scrubbed of the bound values", async () => {
+    await verifyMember(H.householdId, H.owner, PHONE_A, { senderName: "Alex" });
+    await verifyMember(H.householdId, H.spouse, PHONE_B);
+    await firstLook();
+    const lines: string[] = [];
+    const spies = (["info", "warn", "error", "debug"] as const).map((lvl) =>
+      vi.spyOn(logger, lvl).mockImplementation(((...a: unknown[]) => void lines.push(JSON.stringify(a))) as never),
+    );
+    boom.on = true;
+    try {
+      await look("17:05", [line(CAT, "Groceries", 100, 110)]);
+    } finally {
+      boom.on = false;
+      for (const s of spies) s.mockRestore();
+    }
+    const all = lines.join("\n");
+    expect(all).toContain("watch alert delivery failed for a member");
+    expect(all).not.toContain("5555550131");
+    expect(all).not.toContain("5555550132");
+    expect(all).not.toMatch(/params:|to_e164/);
+    expect(all).not.toContain("Groceries");
   });
 });
 

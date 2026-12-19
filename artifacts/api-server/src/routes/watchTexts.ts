@@ -32,7 +32,7 @@ import { last4, normalizeUsPhone } from "../lib/sms/phone";
 import { sendSms } from "../lib/sms/send";
 import { looksLikeContact, smsFreeText } from "../lib/sms/sanitize";
 import { TEXTS_UNAVAILABLE, textsAvailable } from "../lib/watch/gate";
-import { logger } from "../lib/logger";
+import { logger, scrubbedErr } from "../lib/logger";
 import { householdTodayISO } from "../lib/householdClock";
 import { loadNames } from "../lib/watch/names";
 import { morningFacts, morningText } from "../lib/watch/morning";
@@ -161,6 +161,11 @@ router.put("/watch/texts", requireAuth, async (req, res): Promise<void> => {
   const parsed = UpdateWatchTextsBody.safeParse(req.body ?? {});
   if (!parsed.success) return fail(res, 400, "Those settings are not valid.", "invalid_body");
   const b = parsed.data;
+  // The greeting, the sender name and the tone are the household owner's to set (for each member, and for themselves).
+  // A member sets only their own number, alerts, morning text, hours and volume.
+  if (!isOwner && (b.greeting !== undefined || b.senderName !== undefined || b.tone !== undefined)) {
+    return fail(res, 403, "Only the household owner can set the greeting, the name and the tone.", "owner_only");
+  }
   if (refuseContact(res, b.greeting, b.senderName)) return;
   const current = await ensureTextSettings(householdId, userId);
   const row = await update(current, {
@@ -457,7 +462,7 @@ router.get("/watch/morning", requireAuth, async (req, res): Promise<void> => {
 // bound values in it) and answer with a stack. Log it through the one serializer and answer plainly.
 router.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => void): void => {
   if (res.headersSent) return next(err);
-  logger.error({ err }, "watch texts route failed");
+  logger.error({ err: scrubbedErr(err) }, "watch texts route failed");
   res.status(500).json({ error: "Something went wrong. Try again in a minute.", code: "server_error" });
 });
 

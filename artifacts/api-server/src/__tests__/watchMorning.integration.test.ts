@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { db, agentFindingsTable, recapDeliveriesTable, recapSettingsTable, recapsTable, watchTextQueueTable } from "@workspace/db";
+import { db, agentFindingsTable, recapDeliveriesTable, recapSettingsTable, recapsTable, watchRunsTable, watchTextQueueTable } from "@workspace/db";
 import { pinEnv } from "./_helpers/aiEnv";
 import { dropFindings, dropWatchHouseholds, makeFinding, makeWatchHousehold, verifyMember, type WatchHousehold } from "./_helpers/watchTextsFixtures";
 
@@ -54,6 +54,7 @@ beforeEach(async () => {
     await db.delete(recapDeliveriesTable).where(eq(recapDeliveriesTable.householdId, h.householdId));
     await db.delete(recapSettingsTable).where(eq(recapSettingsTable.householdId, h.householdId));
     await dropFindings(h.householdId);
+    await db.delete(watchRunsTable).where(eq(watchRunsTable.householdId, h.householdId));
   }
 });
 
@@ -110,10 +111,66 @@ describe("morningFacts and morningText", () => {
     );
   });
 
-  it("a clean day over the week's amount says how far over", async () => {
+  it("a day with nothing new in a week that is already over is NOT clean: it says so and goes to the week", async () => {
     mocks.spend.total = 390;
     const f = await morningFacts(H.householdId, "2026-12-18");
-    expect(morningText(f, { greeting: null, senderName: null })).toBe("Clean day yesterday. Week: $390 of $350. $40 over.\nH2");
+    expect(morningText(f, { greeting: null, senderName: null })).toBe("Nothing new yesterday. Week: $390 of $350. $40 over.\nH2");
+  });
+
+  it("nothing new, week over: the same opening in every tone and never a jab (fixed or drafted)", async () => {
+    mocks.spend.total = 775;
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    const s = (tone: string, jab?: string) => morningText(f, { greeting: null, senderName: null, tone }, jab ? { jab } : {});
+    expect(s("blunt")).toBe("Nothing new yesterday. Week: $775 of $350. $425 over.\nH2");
+    expect(s("snarky")).toBe("Nothing new yesterday. Week: $775 of $350. $425 over.\nH2");
+    expect(s("snarky", "Brave of the wallet.")).toBe("Nothing new yesterday. Week: $775 of $350. $425 over.\nH2");
+    expect(s("plain")).toBe("Nothing new yesterday. This week is $775 of $350, $425 over.\nH2");
+  });
+
+  it("nothing new, the week under but a weekly line over: not clean either; truly clean keeps its words and jab", async () => {
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    const lineOver = { ...f, weekLines: { start: f.week.start, end: f.week.end, lines: [{ categoryId: "c1", name: "Dining", amount: 100, spent: 100.5, over: 0.5 }] } };
+    expect(morningText(lineOver, { greeting: null, senderName: null, tone: "snarky" })).toBe("Nothing new yesterday. $212 of $350 left this week.\nH2");
+    const atOrUnder = { ...f, weekLines: { start: f.week.start, end: f.week.end, lines: [{ categoryId: "c1", name: "Dining", amount: 100, spent: 100, over: 0 }] } };
+    expect(morningText(atOrUnder, { greeting: null, senderName: null, tone: "snarky" })).toBe(
+      "Clean day yesterday. $212 of $350 left this week. Who are you and what did you do with the card.\nH2",
+    );
+  });
+
+  it("the week line is the Watch page's strip: the latest look's lines summed, not the other source", async () => {
+    // The old source said $775 (spend) of $350 (the weekly amount); the strip, the look's own lines, says $585 of $700.
+    mocks.spend.total = 775;
+    await db.delete(watchRunsTable).where(eq(watchRunsTable.householdId, H.householdId));
+    const lines = [
+      { categoryId: "c1", name: "Groceries", amount: 300.1, spent: 290.35 },
+      { categoryId: "c2", name: "Dining", amount: 200.2, spent: 150.05 },
+      { categoryId: "c3", name: "Gas", amount: 199.7, spent: 144.6 },
+    ];
+    await db.insert(watchRunsTable).values({
+      householdId: H.householdId,
+      trigger: "hourly",
+      detail: { week: { start: "2026-12-13", end: "2026-12-19", weeklyAmount: 350, lines } },
+    });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    // The page's own arithmetic (pages/watch/index.tsx): cents summed per line.
+    const stripSpent = lines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100;
+    const stripCap = lines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100;
+    expect(f.week.spent).toBe(stripSpent);
+    expect(f.week.cap).toBe(stripCap);
+    expect(f.week.spent).toBe(585);
+    // A day with something to say prints the week line itself: it carries the strip's figure to the cent.
+    await makeFinding(H.householdId, { kind: "bank_stale", severity: "watch", firstSeen: new Date("2026-12-17T18:00:00Z"), payload: { quietHours: 120 } });
+    const withProblem = await morningFacts(H.householdId, "2026-12-18");
+    const text = morningText(withProblem, { greeting: null, senderName: null });
+    expect(text).toContain(`Week: $585 of $700. $115 left.`);
+    expect(text).not.toContain("$775");
+    // A clean day carries the same figures in its own words.
+    await dropFindings(H.householdId);
+    expect(morningText(f, { greeting: null, senderName: null })).toBe("Clean day yesterday. $115 of $700 left this week.\nH2");
+    // A look of another week does not stand in for this one: the spine's figures do.
+    await db.update(watchRunsTable).set({ detail: { week: { start: "2026-12-06", end: "2026-12-12", weeklyAmount: 350, lines } } }).where(eq(watchRunsTable.householdId, H.householdId));
+    const g = await morningFacts(H.householdId, "2026-12-18");
+    expect(g.week).toMatchObject({ spent: 775, cap: 350 });
   });
 
   it("follows the member's tone: the same figures, other words", async () => {
@@ -124,8 +181,8 @@ describe("morningFacts and morningText", () => {
     expect(s("snarky")).toBe("Clean day yesterday. $212 of $350 left this week. Who are you and what did you do with the card.\nH2");
     mocks.spend.total = 390;
     const over = await morningFacts(H.householdId, "2026-12-18");
-    expect(morningText(over, { greeting: null, senderName: null, tone: "plain" })).toBe("No problems yesterday. This week is $390 of $350, $40 over.\nH2");
-    expect(morningText(over, { greeting: null, senderName: null, tone: "snarky" })).toContain("Week: $390 of $350. $40 over.");
+    expect(morningText(over, { greeting: null, senderName: null, tone: "plain" })).toBe("Nothing new yesterday. This week is $390 of $350, $40 over.\nH2");
+    expect(morningText(over, { greeting: null, senderName: null, tone: "snarky" })).toBe("Nothing new yesterday. Week: $390 of $350. $40 over.\nH2");
     mocks.spend.total = 138;
     const yesterday = new Date("2026-12-17T18:00:00Z");
     await makeFinding(H.householdId, { kind: "duplicate_charge", severity: "high", firstSeen: yesterday, payload: { amount: 42, dates: ["2026-12-17", "2026-12-17"] } });

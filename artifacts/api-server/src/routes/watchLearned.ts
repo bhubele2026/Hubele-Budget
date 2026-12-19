@@ -31,7 +31,10 @@ const KIND_WORDS: Record<string, string> = {
   duplicate_charge: "A double charge",
 };
 
-const dollars = (cents: number): string => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
+const dollars = (cents: number): string => {
+  const r = Math.round(cents / 100);
+  return `${r < 0 ? "-" : ""}$${Math.abs(r).toLocaleString("en-US")}`;
+};
 
 router.get("/watch/learned", requireAuth, async (req, res): Promise<void> => {
   const householdId = req.householdId!;

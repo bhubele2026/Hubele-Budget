@@ -42,7 +42,7 @@ describe("emit in off mode", () => {
 });
 
 describe("queue catalogue", () => {
-  it("names the eleven program queues, each with retries, a 5-minute expiry and its own DLQ", () => {
+  it("names the twelve program queues, each with retries, a 5-minute expiry and its own DLQ", () => {
     expect([...ALL_QUEUES]).toEqual([
       "txn.arrived",
       "categorize.batch",

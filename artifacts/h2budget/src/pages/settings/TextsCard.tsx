@@ -444,7 +444,11 @@ export function TextsCard() {
       ) : null}
 
       {isOwner ? (
-        <Greetings members={members.data} loading={members.isLoading} />
+        <Greetings
+          members={members.data}
+          loading={members.isLoading}
+          ruled={t.deliveries.length > 0}
+        />
       ) : null}
     </Card>
   );
@@ -484,10 +488,12 @@ function TimeSelect(props: {
 function Greetings(props: {
   members: WatchTextMember[] | undefined;
   loading: boolean;
+  /** Only the recent-texts list above has no rule of its own; the settings rows end in one already (never two). */
+  ruled: boolean;
 }) {
   return (
     <div
-      className="mt-4 border-t border-brand-line pt-3"
+      className={`mt-4 pt-3 ${props.ruled ? "border-t border-brand-line" : ""}`}
       data-testid="texts-greetings"
     >
       <h3 className="mb-2 text-label font-medium text-foreground">

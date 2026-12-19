@@ -28,10 +28,13 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isRealDay = (s: string): boolean => DAY_RE.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 const dayCount = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const money = (n: unknown): string => `$${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
+const money = (n: unknown): string => {
+  const v = Math.round(Number(n) || 0);
+  return `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US")}`;
+};
 
 /** The six monitor detectors predate the Watch: they carry figures but no summary line. */
-function legacySummary(kind: string, p: Record<string, unknown>, categoryName?: string): string {
+export function legacySummary(kind: string, p: Record<string, unknown>, categoryName?: string): string {
   switch (kind) {
     case "bill_increase":
       return "A bill came in higher than its recent payments.";

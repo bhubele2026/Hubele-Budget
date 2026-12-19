@@ -1,4 +1,4 @@
-import { logger } from "../logger";
+import { logger, scrubbedErr } from "../logger";
 import { householdDayOf } from "../householdClock";
 import { phoneRef } from "../sms/phone";
 import { sendSms } from "../sms/send";
@@ -35,7 +35,9 @@ export async function runWeekReview(householdId: string, now: Date = new Date())
 
   const members = await ensureHouseholdTextSettings(householdId);
   for (const m of members) {
-    if (!isTextable(m) || toVolume(m.volume) !== "all" || inQuietHours(now, m.quietStart, m.quietEnd)) {
+    // Verified and not stopped, with alerts or the morning text on (a member who turned both off wants no text at all),
+    // volume All, and outside their quiet hours.
+    if (!isTextable(m) || !(m.alertsOn || m.morningOn) || toVolume(m.volume) !== "all" || inQuietHours(now, m.quietStart, m.quietEnd)) {
       result.skipped += 1;
       continue;
     }
@@ -56,7 +58,7 @@ export async function runWeekReview(householdId: string, now: Date = new Date())
       else result.skipped += 1;
     } catch (err) {
       // One member's trouble never stops the next member's text.
-      logger.error({ err, userRef: phoneRef(m.phoneE164 ?? m.userId) }, "watch week review text failed for a member");
+      logger.error({ err: scrubbedErr(err), userRef: phoneRef(m.phoneE164 ?? m.userId) }, "watch week review text failed for a member");
     }
   }
   return result;

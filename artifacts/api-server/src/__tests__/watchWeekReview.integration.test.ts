@@ -210,6 +210,28 @@ describe("the Sunday job", () => {
     expect((await latestWeekReview(S.householdId))?.weekStart).toBe(S.weekStart);
   });
 
+  it("a member with alerts AND the morning text both off is not texted; either one on is enough", async () => {
+    await verifyMember(S.householdId, OWNER, PHONE_A, { volume: "all", alertsOn: false, morningOn: false });
+    await verifyMember(S.householdId, SPOUSE, PHONE_B, { volume: "all", alertsOn: false, morningOn: true });
+    const r = await runWeekReview(S.householdId, sundayEvening(S.weekEnd));
+    expect(r!.sent).toBe(1);
+    expect((await reviewDeliveries()).map((x) => x.userId)).toEqual([SPOUSE]);
+  });
+
+  it("opens with the member's greeting and signs 'H2, for <sender name>', like the morning text; at most 300 characters", async () => {
+    await verifyMember(S.householdId, OWNER, PHONE_A, { volume: "all", greeting: "Sunday, Alex.", senderName: "Sam" });
+    await verifyMember(S.householdId, SPOUSE, PHONE_B, { volume: "all", greeting: "g".repeat(80), senderName: "s".repeat(40) });
+    await runWeekReview(S.householdId, sundayEvening(S.weekEnd));
+    const by = new Map((await reviewDeliveries()).map((x) => [x.userId, x.body!]));
+    const a = by.get(OWNER)!.split("\n");
+    expect(a[0]).toBe("Sunday, Alex.");
+    expect(a.at(-1)).toBe("H2, for Sam");
+    const b = by.get(SPOUSE)!;
+    expect(b.startsWith("g".repeat(80) + "\n")).toBe(true);
+    expect(b.endsWith("H2, for " + "s".repeat(40))).toBe(true);
+    for (const body of by.values()) expect(body.length).toBeLessThanOrEqual(300);
+  });
+
   it("each member gets their own tone", async () => {
     await verifyMember(S.householdId, OWNER, PHONE_A, { volume: "all", tone: "blunt" });
     await verifyMember(S.householdId, SPOUSE, PHONE_B, { volume: "all", tone: "snarky" });
