@@ -87,9 +87,9 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("Settings > Texts", () => {
-  it("in preview it says texts are not connected and the Watch page has the alerts", () => {
+  it("in preview it says texts are not connected, nothing is sent, and the Watch page has the alerts", () => {
     renderCard();
-    expect(screen.getByTestId("texts-mode").textContent).toBe("Texts are not connected yet. Alerts show on the Watch page.");
+    expect(screen.getByTestId("texts-mode").textContent).toBe("Texts are not connected yet. Nothing is sent. Alerts show on the Watch page.");
   });
 
   it("when connected it does not say that", () => {
@@ -162,19 +162,19 @@ describe("Settings > Texts", () => {
     expect(m.update.mock.calls[4]![0]).toEqual({ data: { quietEnd: "06:30" } });
   });
 
-  it("the volume saves through the one PUT: Every alert or Morning only", () => {
+  it("the volume saves through the one PUT: All or Morning only", () => {
     renderCard();
     expect((screen.getByTestId("texts-volume") as HTMLSelectElement).value).toBe("all");
-    expect(Array.from((screen.getByTestId("texts-volume") as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(["Every alert", "Morning only"]);
+    expect(Array.from((screen.getByTestId("texts-volume") as HTMLSelectElement).options).map((o) => o.textContent)).toEqual(["All", "Morning only"]);
     fireEvent.change(screen.getByTestId("texts-volume"), { target: { value: "morning" } });
     expect(m.update.mock.calls[0]![0]).toEqual({ data: { volume: "morning" } });
   });
 
-  it("the tone saves through the one PUT", () => {
+  it("tone is the owner's call, per member: no tone control in the member's own list of settings", () => {
     renderCard();
-    expect((screen.getByTestId("texts-tone") as HTMLSelectElement).value).toBe("blunt");
-    fireEvent.change(screen.getByTestId("texts-tone"), { target: { value: "snarky" } });
-    expect(m.update.mock.calls[0]![0]).toEqual({ data: { tone: "snarky" } });
+    expect(screen.queryByTestId("texts-tone")).toBeNull();
+    expect(screen.queryByTestId("texts-greetings")).toBeNull();
+    expect(screen.queryByTestId("texts-member-tone")).toBeNull();
   });
 
   it("shows the saved times in 12-hour words", () => {

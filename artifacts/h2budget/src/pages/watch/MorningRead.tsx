@@ -27,22 +27,16 @@ function timeLabel(iso: string): string {
 export function MorningRead() {
   const q = useGetWatchMorning({ query: { queryKey: getGetWatchMorningQueryKey(), staleTime: 60_000, gcTime: 30 * 60_000 } });
   const m = q.data?.morning ?? null;
+  // Nothing written yet (or still reading): no card at all, so the page never shows an empty one.
+  if (!m) return null;
   return (
-    <Card title="Morning text" aside={m ? dayLabel(m.forDate) : undefined} data-testid="morning-read">
-      {m ? (
-        <>
-          <p className="whitespace-pre-line text-body text-foreground" data-testid="morning-read-text">
-            {m.text}
-          </p>
-          <p className="mt-2 text-micro text-secondary-ink" data-testid="morning-read-meta">
-            {STATUS[m.status] ?? m.status} · written {timeLabel(m.generatedAt)}
-          </p>
-        </>
-      ) : (
-        <p className="text-label text-secondary-ink" data-testid="morning-read-empty">
-          {q.isLoading ? "Loading" : "No morning text yet. The first one comes tomorrow morning."}
-        </p>
-      )}
+    <Card title="This morning" aside={dayLabel(m.forDate)} className="span-12" data-testid="morning-read">
+      <p className="whitespace-pre-line text-body text-foreground" data-testid="morning-read-text">
+        {m.text}
+      </p>
+      <p className="mt-2 text-micro text-secondary-ink" data-testid="morning-read-meta">
+        {STATUS[m.status] ?? m.status} · written {timeLabel(m.generatedAt)}
+      </p>
     </Card>
   );
 }

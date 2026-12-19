@@ -2,7 +2,7 @@
 // bank sends something new; this page shows when it last looked, what it found, this week's lines, and the
 // day-by-day record. It reads what the look stored (`GET /watch`, `GET /watch/record`): no figure is computed here,
 // no chart library is loaded (the sparklines are hand-drawn), and the page is a lazy chunk off the landing path.
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useAnswerWatchFinding,
@@ -13,6 +13,10 @@ import {
 } from "@workspace/api-client-react/features";
 import { Sparkline } from "@/components/viz/Sparkline";
 import Brain from "./brain/Brain";
+
+// This morning and Ask H2 ride the page's own chunk graph, never the landing path; each is its own small lazy piece.
+const MorningRead = lazy(() => import("./MorningRead").then((m) => ({ default: m.MorningRead })));
+const AskBox = lazy(() => import("./AskBox"));
 import { useOwner } from "@/hooks/useOwner";
 import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 import { householdToday } from "@/lib/householdDay";
@@ -60,10 +64,10 @@ function FindingRow({ f, onAnswer, busy }: { f: WatchFinding; onAnswer: (id: str
         </div>
       </div>
       <div className="flex shrink-0 gap-2">
-        <button type="button" className={btnLink} disabled={busy} onClick={() => onAnswer(f.id, "expected")} data-testid={`watch-expected-${f.id}`}>
+        <button type="button" className={`${btnLink} min-h-9`} disabled={busy} onClick={() => onAnswer(f.id, "expected")} data-testid={`watch-expected-${f.id}`}>
           Expected
         </button>
-        <button type="button" className={btnLink} disabled={busy} onClick={() => onAnswer(f.id, "dismiss")} data-testid={`watch-dismiss-${f.id}`}>
+        <button type="button" className={`${btnLink} min-h-9`} disabled={busy} onClick={() => onAnswer(f.id, "dismiss")} data-testid={`watch-dismiss-${f.id}`}>
           Dismiss
         </button>
       </div>
@@ -129,7 +133,7 @@ export default function WatchPage() {
           {owner === true ? (
             <button
               type="button"
-              className={btnSecondary}
+              className={`${btnSecondary} min-h-9`}
               disabled={run.isPending}
               onClick={() => run.mutate()}
               data-testid="watch-look-now"
@@ -140,6 +144,10 @@ export default function WatchPage() {
         </div>
         {run.isError ? <div className="mt-3 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
+
+      <Suspense fallback={null}>
+        <MorningRead />
+      </Suspense>
 
       <Card title="Open" aside={open.length > 0 ? `${open.length}` : undefined} className="span-12" data-testid="watch-open">
         {open.length === 0 ? (
@@ -184,12 +192,16 @@ export default function WatchPage() {
         )}
       </Card>
 
+      <Suspense fallback={null}>
+        <AskBox />
+      </Suspense>
+
       <Brain />
 
       {days.length > 0 ? (
       <Card
         title="Record"
-        aside={<ChoiceChips value={span} onChange={(v) => setSpan(v === "90" ? "90" : "30")} options={SPAN_OPTIONS} ariaLabel="Record length" />}
+        aside={<ChoiceChips value={span} onChange={(v) => setSpan(v === "90" ? "90" : "30")} options={SPAN_OPTIONS} ariaLabel="Record length" className="[&>button]:min-h-9" />}
         className="span-12"
         data-testid="watch-record"
       >
@@ -207,7 +219,7 @@ export default function WatchPage() {
               </div>
             </div>
             <div className="-mx-5 overflow-x-auto md:-mx-6">
-              <table className={table} data-testid="watch-record-table">
+              <table className={`${table} max-sm:[&_td]:px-1.5 max-sm:[&_th]:whitespace-normal max-sm:[&_th]:px-1.5 max-sm:[&_th]:leading-tight max-sm:[&_td:first-child]:pl-5 max-sm:[&_th:first-child]:pl-5 max-sm:[&_td:last-child]:pr-5 max-sm:[&_th:last-child]:pr-5`} data-testid="watch-record-table">
                 <thead>
                   <tr>
                     <th className={th}>Date</th>
@@ -221,7 +233,7 @@ export default function WatchPage() {
                 <tbody>
                   {rowsShown.map((d) => (
                     <tr key={d.date} data-testid={`watch-day-${d.date}`}>
-                      <td className={td}>{shortDate(d.date)}</td>
+                      <td className={`${td} whitespace-nowrap`}>{shortDate(d.date)}</td>
                       <td className={tdNum}>{d.bankBalance != null ? whole(d.bankBalance) : "—"}</td>
                       <td className={tdNum}>{d.weeklySpent != null ? whole(d.weeklySpent) : "—"}</td>
                       <td className={tdNum}>{d.debtTotal != null ? whole(d.debtTotal) : "—"}</td>
@@ -239,7 +251,7 @@ export default function WatchPage() {
       <Card
         title="Handled"
         aside={
-          <button type="button" className={btnLink} aria-expanded={showHandled} onClick={() => setShowHandled((v) => !v)} data-testid="watch-handled-toggle">
+          <button type="button" className={`${btnLink} min-h-9`} aria-expanded={showHandled} onClick={() => setShowHandled((v) => !v)} data-testid="watch-handled-toggle">
             {showHandled ? "Hide" : `Show ${closed.length}`}
           </button>
         }

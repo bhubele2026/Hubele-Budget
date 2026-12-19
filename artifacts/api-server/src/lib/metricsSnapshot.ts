@@ -12,6 +12,7 @@ import {
   spendRowOf,
   classifyMovement,
   computeDailyMetrics,
+  inPayoffPopulation,
   keepPointInTime,
   monthStartOf,
   weekBounds,
@@ -200,7 +201,8 @@ export async function computeMetricsForDay(
   return {
     ...computeDailyMetrics({
     ...base,
-    debts: netted.length > 0 ? netted : null,
+    // The Debt page's own population (active debts), so today's stored total is the Debt page's total.
+    debts: netted.some(inPayoffPopulation) ? netted.filter(inPayoffPopulation) : null,
     weekRows: spend.weekRows,
     monthRows: spend.monthRows,
     uncategorizedCount: facts.uncategorized.transactionCount,

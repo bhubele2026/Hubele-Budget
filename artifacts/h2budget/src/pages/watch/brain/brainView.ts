@@ -46,3 +46,10 @@ export function errorWords(err: unknown): string {
   const m = e?.data?.error;
   return typeof m === "string" && m !== "" ? m : "That did not go through. Try again.";
 }
+
+/** The order the folded topics read in; a topic not named here follows them, in the order the server sent. */
+export const TOPIC_ORDER = ["people", "income", "bills", "spending", "stores", "habits", "debts", "savings", "goals", "other"] as const;
+export const topicRank = (topic: string): number => {
+  const i = (TOPIC_ORDER as readonly string[]).indexOf(topic);
+  return i === -1 ? TOPIC_ORDER.length : i;
+};

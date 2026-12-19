@@ -22,7 +22,18 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 // (Watch W6) The Brain section has its own test (brain/brain.test.tsx); this page test does not render it.
-vi.mock("./brain/Brain", () => ({ default: () => null }));
+vi.mock("./brain/Brain", async () => {
+  const R = await import("react");
+  return { default: () => R.createElement("section", { "data-testid": "watch-brain" }, "brain") };
+});
+vi.mock("./MorningRead", async () => {
+  const R = await import("react");
+  return { MorningRead: () => R.createElement("section", { "data-testid": "morning-read" }, "morning") };
+});
+vi.mock("./AskBox", async () => {
+  const R = await import("react");
+  return { default: () => R.createElement("section", { "data-testid": "ask-box" }, "ask") };
+});
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-12-19" }));
 vi.mock("@workspace/api-client-react/features", () => ({
@@ -115,6 +126,15 @@ afterEach(() => {
 });
 
 describe("the Watch page", () => {
+  it("⭐ the page's order: Last look, This morning, Open, This week, Ask H2, What H2 knows, Record, Handled", async () => {
+    render(<WatchPage />);
+    await screen.findByTestId("ask-box");
+    await screen.findByTestId("morning-read");
+    const ids = ["watch-head", "morning-read", "watch-open", "watch-week", "ask-box", "watch-brain", "watch-record", "watch-handled"];
+    const els = ids.map((id) => screen.getByTestId(id));
+    for (let i = 1; i < els.length; i++) expect(els[i - 1]!.compareDocumentPosition(els[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, `${ids[i - 1]} before ${ids[i]}`).toBeTruthy();
+  });
+
   it("head card: when it last looked and whether it was clear, the bank data age, and Look now for the owner", () => {
     render(<WatchPage />);
     expect(screen.getByTestId("watch-last-look").textContent).toBe("Looked 3:05 PM. 2 open.");

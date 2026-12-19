@@ -33,7 +33,10 @@ import { Card, btn, btnSecondarySm, categorySelect, fieldLabel } from "@/ui";
 const CACHE = { staleTime: 30_000, gcTime: 30 * 60_000 } as const;
 const row =
   "flex items-center justify-between gap-3 border-b border-brand-line py-3 last:border-b-0";
-const control = "h-8 text-label";
+const control = "h-9 text-label";
+/** Local tap size: every control on this card is at least 36 px tall. */
+const TAP = "min-h-9";
+const SELECT = `${categorySelect} !h-9`;
 
 /** 00:00 to 23:30, half-hourly, as the server stores them. */
 const TIMES = Array.from(
@@ -196,7 +199,7 @@ export function TextsCard() {
         data-testid="texts-mode"
       >
         {preview
-          ? "Texts are not connected yet. Alerts show on the Watch page."
+          ? "Texts are not connected yet. Nothing is sent. Alerts show on the Watch page."
           : "Texts are on."}
       </p>
 
@@ -213,7 +216,7 @@ export function TextsCard() {
               </span>
               <button
                 type="button"
-                className={btnSecondarySm}
+                className={`${btnSecondarySm} ${TAP}`}
                 onClick={() => {
                   start.reset();
                   setAsking(true);
@@ -241,7 +244,7 @@ export function TextsCard() {
                   />
                   <button
                     type="button"
-                    className={btn}
+                    className={`${btn} ${TAP}`}
                     disabled={!phone.trim() || start.isPending}
                     onClick={sendCode}
                     data-testid="texts-send-code"
@@ -265,7 +268,7 @@ export function TextsCard() {
                   />
                   <button
                     type="button"
-                    className={btn}
+                    className={`${btn} ${TAP}`}
                     disabled={code.length !== 6 || confirm.isPending}
                     onClick={confirmCode}
                     data-testid="texts-confirm"
@@ -274,7 +277,7 @@ export function TextsCard() {
                   </button>
                   <button
                     type="button"
-                    className={btnSecondarySm}
+                    className={`${btnSecondarySm} ${TAP}`}
                     onClick={() => {
                       setAsking(false);
                       start.reset();
@@ -324,7 +327,7 @@ export function TextsCard() {
       ) : null}
 
       <div className={row}>
-        <Label htmlFor="texts-alerts">Text me when the budget is broken</Label>
+        <Label htmlFor="texts-alerts" className="flex min-h-9 flex-1 items-center">Text me when the budget is broken</Label>
         <Switch
           id="texts-alerts"
           checked={t.alertsOn}
@@ -334,7 +337,7 @@ export function TextsCard() {
         />
       </div>
       <div className={row}>
-        <Label htmlFor="texts-morning">Text me every morning</Label>
+        <Label htmlFor="texts-morning" className="flex min-h-9 flex-1 items-center">Text me every morning</Label>
         <Switch
           id="texts-morning"
           checked={t.morningOn}
@@ -344,35 +347,17 @@ export function TextsCard() {
         />
       </div>
       <div className={row}>
-        <Label htmlFor="texts-tone">How H2 talks to me</Label>
-        <select
-          id="texts-tone"
-          className={categorySelect}
-          value={t.tone}
-          onChange={(e) =>
-            put({ tone: e.target.value as UpdateWatchTextsBody["tone"] })
-          }
-          data-testid="texts-tone"
-        >
-          {TONE_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className={row}>
         <Label htmlFor="texts-volume">How often</Label>
         <select
           id="texts-volume"
-          className={categorySelect}
+          className={SELECT}
           value={t.volume}
           onChange={(e) =>
             put({ volume: e.target.value as UpdateWatchTextsBody["volume"] })
           }
           data-testid="texts-volume"
         >
-          <option value="all">Every alert</option>
+          <option value="all">All</option>
           <option value="morning">Morning only</option>
         </select>
       </div>
@@ -417,7 +402,7 @@ export function TextsCard() {
         </span>
         <button
           type="button"
-          className={btnSecondarySm}
+          className={`${btnSecondarySm} ${TAP}`}
           disabled={!verified || test.isPending}
           onClick={sendTest}
           data-testid="texts-test"
@@ -428,7 +413,7 @@ export function TextsCard() {
 
       {t.deliveries.length ? (
         <div className="mt-3" data-testid="texts-recent">
-          <h3 className="mb-1 text-micro font-medium text-neutral-600">
+          <h3 className="mb-1 text-micro font-medium text-secondary-ink">
             {preview ? "What would have been sent" : "Recent texts"}
           </h3>
           <ul className="divide-y divide-brand-line">
@@ -480,7 +465,7 @@ function TimeSelect(props: {
   return (
     <select
       id={props.id}
-      className={categorySelect}
+      className={SELECT}
       value={props.value}
       aria-label={props.label}
       onChange={(e) => props.onChange(e.target.value)}
@@ -568,10 +553,10 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
 
   return (
     <div
-      className="grid grid-cols-[5.5rem_minmax(0,1fr)_8.5rem_6rem] items-center gap-2 py-1.5"
+      className="grid grid-cols-2 items-center gap-2 border-b border-brand-line py-2 last:border-b-0 sm:grid-cols-[5.5rem_minmax(0,1fr)_8.5rem_6rem] sm:border-b-0 sm:py-1.5"
       data-testid="texts-greeting-row"
     >
-      <span className="truncate text-label text-foreground">
+      <span className="col-span-2 truncate text-label font-medium text-foreground sm:col-span-1 sm:font-normal">
         {m.isYou && m.firstName !== "You"
           ? `${m.firstName} (you)`
           : m.firstName}
@@ -584,7 +569,7 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
         onChange={(e) => setGreeting(e.target.value)}
         onBlur={() => commit()}
         onKeyDown={(e) => e.key === "Enter" && commit()}
-        className={control}
+        className={`${control} col-span-2 sm:col-span-1`}
         data-testid="texts-greeting"
       />
       <Input
@@ -599,7 +584,7 @@ function GreetingRow({ m }: { m: WatchTextMember }) {
         data-testid="texts-sender"
       />
       <select
-        className={categorySelect}
+        className={SELECT}
         value={tone}
         aria-label={`Tone for ${m.firstName}`}
         onChange={(e) => {

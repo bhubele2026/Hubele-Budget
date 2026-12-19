@@ -27,9 +27,15 @@ describe("MorningRead", () => {
     expect(screen.getByTestId("morning-read-meta").textContent).toBe("Previewed, not texted · written 7:00 AM");
   });
 
-  it("says so when there is none yet", () => {
+  it("renders nothing, not an empty card, when there is none yet or it is still loading", () => {
     m.data = { morning: null };
-    render(<MorningRead />);
-    expect(screen.getByTestId("morning-read-empty").textContent).toContain("No morning text yet");
+    const { container } = render(<MorningRead />);
+    expect(container.innerHTML).toBe("");
+    expect(screen.queryByTestId("morning-read")).toBeNull();
+    m.data = undefined;
+    m.loading = true;
+    const again = render(<MorningRead />);
+    expect(again.container.innerHTML).toBe("");
+    m.loading = false;
   });
 });
