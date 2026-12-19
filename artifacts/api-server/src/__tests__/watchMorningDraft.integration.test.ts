@@ -12,10 +12,15 @@ import { dropFindings, dropWatchHouseholds, makeFinding, makeWatchHousehold, ver
 pinEnv({ SMS_PROVIDER: "fake", SMS_DAILY_SEND_CAP: "10000", SMS_WEBHOOK_BASE_URL: undefined, NODE_ENV: "test", AI_ENABLED: "true", AI_PROVIDER: "fake", WATCH_MORNING_DRAFT_TIMEOUT_MS: undefined });
 
 const mocks = vi.hoisted(() => ({ spend: { total: 138 }, cap: { amountCents: 35000 } as { amountCents: number } | null }));
-vi.mock("../lib/spendingFacts", () => ({ buildSpendingFacts: vi.fn(async () => ({ householdSpend: { total: mocks.spend.total, transactionCount: 3 } })) }));
-vi.mock("../lib/weeklySplitStore", () => ({
-  readWeeklyHookItem: vi.fn(async () => (mocks.cap ? { id: "x", ...mocks.cap, categoryId: null, kind: "expense", frequency: "weekly" } : null)),
-}));
+vi.mock("../lib/watch/weekLines", async (orig) => {
+  const actual = await orig<typeof import("../lib/watch/weekLines")>();
+  return {
+    ...actual,
+    // The week figure is the latest look's own weekly lines; here one look of this week stands in for it.
+    latestLookWeek: async () =>
+      mocks.cap ? { start: "2027-01-17", end: "2027-01-23", lines: [{ categoryId: "everyday", name: "Everyday", amount: mocks.cap.amountCents / 100, spent: mocks.spend.total, over: 0 }] } : null,
+  };
+});
 let current: { userId: string; householdId: string; ownerId: string };
 vi.mock("../middlewares/requireAuth", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {

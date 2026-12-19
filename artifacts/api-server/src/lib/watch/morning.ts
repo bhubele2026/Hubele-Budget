@@ -2,8 +2,6 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { agentFindingsTable, db, householdsTable, recapsTable, watchTextQueueTable, type AgentFinding, type RecapSettings } from "@workspace/db";
 import { addDaysISO, householdDayOf } from "../householdClock";
 import { weekEndFor, weekStartFor } from "../cashSignal";
-import { buildSpendingFacts } from "../spendingFacts";
-import { readWeeklyHookItem } from "../weeklySplitStore";
 import { logger, scrubbedErr } from "../logger";
 import { phoneRef } from "../sms/phone";
 import { sendSms } from "../sms/send";
@@ -60,9 +58,8 @@ const asFinding = (f: AgentFinding): MorningFinding => ({
 });
 
 /**
- * Everything the morning text says, from the same functions the pages use: week spend is `buildSpendingFacts`
- * over the spine's own week bounds (`weekStartFor` / `weekEndFor`), the weekly amount is the weekly hook item the
- * Budget page's split starts from.
+ * Everything the morning text says, from the same figures the pages use: the week total is the latest look's own
+ * weekly lines (the Watch page's "This week" strip and the Sunday review), on the spine's week bounds.
  *
  * `userId` limits what was already told: a finding already alert-texted to this member is not "news" again.
  */
@@ -97,20 +94,15 @@ export async function morningFacts(householdId: string, today: string, userId?: 
 
   const start = weekStartFor(today);
   const end = weekEndFor(today);
-  const [spend, hook] = await Promise.all([
-    buildSpendingFacts(householdId, start, end),
-    householdOwner(householdId).then((o) => (o ? readWeeklyHookItem(householdId, o) : null)),
-  ]);
   const look = await latestLookWeek(householdId);
   // A look from an older week says nothing about today or yesterday.
   const weekLines = look && look.end >= yesterday ? look : null;
-  // One week total, the Watch page's "This week" strip: the latest look's own lines summed (spent, and their amounts).
-  // Only when that look is of THIS week; before the first look of the week the spine's own figures stand in.
+  // One week total, and it is the Watch page's "This week" strip: the latest look's OWN weekly lines, summed (spent,
+  // and their amounts). Never the household's whole spend (rent, bills and the rest are not the weekly amount's).
+  // Only a look of THIS week counts; before the week's first look there is no week figure and no week line.
   const strip = look && look.start === start && look.lines.length > 0 ? look : null;
-  const spent = strip
-    ? strip.lines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100
-    : Math.round(spend.householdSpend.total * 100) / 100;
-  const cap = strip ? strip.lines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100 : hook ? hook.amountCents / 100 : null;
+  const spent = strip ? strip.lines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100 : 0;
+  const cap = strip ? strip.lines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100 : null;
   return {
     date: today,
     yesterday,
@@ -126,11 +118,6 @@ export async function morningFacts(householdId: string, today: string, userId?: 
       over: cap === null ? null : Math.max(0, Math.round((spent - cap) * 100) / 100),
     },
   };
-}
-
-async function householdOwner(householdId: string): Promise<string | null> {
-  const [h] = await db.select({ owner: householdsTable.ownerUserId }).from(householdsTable).where(eq(householdsTable.id, householdId));
-  return h?.owner ?? null;
 }
 
 export interface MorningSettings {
@@ -163,7 +150,10 @@ function weeklyLineCategory(f: MorningFinding): string | null {
  * Every weekly line that is over joins from the look's lines (the Watch page's strip); its own finding is not told twice.
  */
 export function morningProblems(facts: MorningFacts): Problem[] {
-  const over = (facts.weekLines?.lines ?? []).filter((l) => l.over >= OVER_FLOOR_DOLLARS);
+  // Only a look whose week contains today speaks of lines to hold: a finished week's result is the win sentence's.
+  const wl = facts.weekLines;
+  const current = !!wl && wl.start <= facts.date && facts.date <= wl.end;
+  const over = (current ? wl!.lines : []).filter((l) => l.over >= OVER_FLOOR_DOLLARS);
   const overIds = new Set(over.map((l) => l.categoryId));
   const fromFindings: Problem[] = facts.went
     .filter((f) => {

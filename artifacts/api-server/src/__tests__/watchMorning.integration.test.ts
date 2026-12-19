@@ -9,18 +9,23 @@ import { dropFindings, dropWatchHouseholds, makeFinding, makeWatchHousehold, ver
 
 pinEnv({ SMS_PROVIDER: "fake", SMS_DAILY_SEND_CAP: "10000", SMS_WEBHOOK_BASE_URL: undefined, NODE_ENV: "test" });
 
-const mocks = vi.hoisted(() => ({ spend: { total: 138 }, cap: { amountCents: 35000 } as { amountCents: number } | null, calls: [] as unknown[][] }));
-vi.mock("../lib/spendingFacts", () => ({
-  buildSpendingFacts: vi.fn(async (...args: unknown[]) => {
-    mocks.calls.push(args);
-    return { householdSpend: { total: mocks.spend.total, transactionCount: 3 } };
-  }),
-}));
-vi.mock("../lib/weeklySplitStore", () => ({
-  readWeeklyHookItem: vi.fn(async () => (mocks.cap ? { id: "x", ...mocks.cap, categoryId: null, kind: "expense", frequency: "weekly" } : null)),
-}));
+// The week figure is the latest look's own weekly lines (the Watch page's strip). Most tests here only need "a look
+// of this week that spent X of Y", so that read is stood in for by these two numbers; a test can switch to the real
+// stored look with `mocks.useReal`.
+const mocks = vi.hoisted(() => ({ spend: { total: 138 }, cap: { amountCents: 35000 } as { amountCents: number } | null, useReal: false }));
+vi.mock("../lib/watch/weekLines", async (orig) => {
+  const actual = await orig<typeof import("../lib/watch/weekLines")>();
+  return {
+    ...actual,
+    latestLookWeek: async (householdId: string) => {
+      if (mocks.useReal) return actual.latestLookWeek(householdId);
+      if (!mocks.cap) return null;
+      return { start: "2026-12-13", end: "2026-12-19", lines: [{ categoryId: "everyday", name: "Everyday", amount: mocks.cap.amountCents / 100, spent: mocks.spend.total, over: 0 }] };
+    },
+  };
+});
 
-import { isMorningDue, morningFacts, morningText, runMorning } from "../lib/watch/morning";
+import { isMorningDue, morningFacts, morningProblems, morningText, runMorning } from "../lib/watch/morning";
 import { handleWatchMorning } from "../jobs/handlers/watchMorning";
 import { sentSms, _resetFakeSmsForTests, _failNextFakeSms } from "../lib/sms/fake";
 import { _resetSmsProviderForTests } from "../lib/sms";
@@ -48,7 +53,7 @@ beforeEach(async () => {
   _resetSmsProviderForTests();
   mocks.spend.total = 138;
   mocks.cap = { amountCents: 35000 };
-  mocks.calls.length = 0;
+  mocks.useReal = false;
   for (const h of [H, X]) {
     await db.delete(recapsTable).where(eq(recapsTable.householdId, h.householdId));
     await db.delete(recapDeliveriesTable).where(eq(recapDeliveriesTable.householdId, h.householdId));
@@ -95,9 +100,8 @@ describe("isMorningDue: household time, across the day boundary and the clock ch
 });
 
 describe("morningFacts and morningText", () => {
-  it("asks for the week with the spine's own bounds and says what is left", async () => {
+  it("the week is the look's own lines on the spine's week bounds, and says what is left", async () => {
     const f = await morningFacts(H.householdId, "2026-12-18");
-    expect(mocks.calls[0]!.slice(0, 3)).toEqual([H.householdId, "2026-12-13", "2026-12-19"]);
     expect(f.week).toEqual({ start: "2026-12-13", end: "2026-12-19", spent: 138, cap: 350, left: 212, over: 0 });
     expect(f.went).toEqual([]);
   });
@@ -137,9 +141,39 @@ describe("morningFacts and morningText", () => {
     );
   });
 
+  it("rent and bills are not the week: $1,100 rent + $180 groceries reads $180 of the weekly lines' amount, never $1,280", async () => {
+    mocks.useReal = true;
+    // The household spent $1,100 on rent and $180 on groceries this week; rent is no weekly line, so the look carries
+    // only the weekly lines: Groceries $180 of $200, Dining $0 of $150.
+    await db.insert(watchRunsTable).values({
+      householdId: H.householdId,
+      trigger: "hourly",
+      detail: { week: { start: "2026-12-13", end: "2026-12-19", weeklyAmount: 350, lines: [
+        { categoryId: "g", name: "Groceries", amount: 200, spent: 180 },
+        { categoryId: "d", name: "Dining", amount: 150, spent: 0 },
+      ] } },
+    });
+    await makeFinding(H.householdId, { kind: "bank_stale", severity: "watch", firstSeen: new Date("2026-12-17T18:00:00Z"), payload: { quietHours: 120 } });
+    const f = await morningFacts(H.householdId, "2026-12-18");
+    expect(f.week).toMatchObject({ spent: 180, cap: 350, left: 170 });
+    const text = morningText(f, { greeting: null, senderName: null });
+    expect(text).toContain("Week: $180 of $350. $170 left.");
+    expect(text).not.toContain("1,280");
+  });
+
+  it("a look of the week that ended yesterday names no line to hold today; it only feeds the 'last week' sentence", async () => {
+    const f = await morningFacts(H.householdId, "2026-12-20"); // a Sunday morning
+    const last = { start: "2026-12-13", end: "2026-12-19", lines: [{ categoryId: "g", name: "Groceries", amount: 100, spent: 140, over: 40 }] };
+    const sunday = { ...f, weekLines: last };
+    expect(morningProblems(sunday)).toEqual([]);
+    expect(morningText(sunday, { greeting: null, senderName: null })).not.toContain("Groceries");
+    // The same look, read on a day inside its week, does name the line.
+    const midweek = { ...f, date: "2026-12-18", yesterday: "2026-12-17", weekLines: last };
+    expect(morningProblems(midweek).map((p) => p.over)).toEqual([40]);
+  });
+
   it("the week line is the Watch page's strip: the latest look's lines summed, not the other source", async () => {
-    // The old source said $775 (spend) of $350 (the weekly amount); the strip, the look's own lines, says $585 of $700.
-    mocks.spend.total = 775;
+    mocks.useReal = true;
     await db.delete(watchRunsTable).where(eq(watchRunsTable.householdId, H.householdId));
     const lines = [
       { categoryId: "c1", name: "Groceries", amount: 300.1, spent: 290.35 },
@@ -167,10 +201,10 @@ describe("morningFacts and morningText", () => {
     // A clean day carries the same figures in its own words.
     await dropFindings(H.householdId);
     expect(morningText(f, { greeting: null, senderName: null })).toBe("Clean day yesterday. $115 of $700 left this week.\nH2");
-    // A look of another week does not stand in for this one: the spine's figures do.
+    // A look of another week does not stand in for this one: no week figure at all (never the household's whole spend).
     await db.update(watchRunsTable).set({ detail: { week: { start: "2026-12-06", end: "2026-12-12", weeklyAmount: 350, lines } } }).where(eq(watchRunsTable.householdId, H.householdId));
     const g = await morningFacts(H.householdId, "2026-12-18");
-    expect(g.week).toMatchObject({ spent: 775, cap: 350 });
+    expect(g.week).toMatchObject({ spent: 0, cap: null });
   });
 
   it("follows the member's tone: the same figures, other words", async () => {
