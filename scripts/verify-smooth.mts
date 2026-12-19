@@ -74,7 +74,7 @@ const RECORDER = String.raw`
   } catch {}
   const scroller = () => document.querySelector("[data-shell-scroller]");
   const PORTAL = '[role="dialog"],[role="menu"],[role="listbox"],[role="alertdialog"],[data-radix-popper-content-wrapper],[data-sonner-toast],[role="status"],[role="tooltip"]';
-  const INDICATOR = ".bar-pill,[data-seg-pill],.tab-underline,[data-exit-ghost]";
+  const INDICATOR = ".bar-pill,[data-seg-pill],.tab-underline,[data-exit-ghost],.go-card"; // .go-card: the tile's own 2px hover lift runs when the pointer arrives to click a figure inside it; it is the pointer, not the click
   const keyOf = (el) => (el.tagName + "|" + (el.getAttribute("data-testid") || "") + "|" + (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 50));
   const tracked = (root) => {
     const out = [];
@@ -351,6 +351,12 @@ const CLICKS: Click[] = [
   { id: "bank-plan-menu-open", name: "Banking: Planned items ··· menu opens", kind: "in", overlay: true, route: "/banking", setup: async (c) => { await c.click("summary", { text: "Planned items" }); await c.settle(); }, act: (c) => c.click(TP("plan-menu-")) },
   { id: "bank-plan-menu-close", name: "Banking: Planned items ··· menu closes", kind: "in", overlay: true, route: "/banking", setup: async (c) => { await c.click("summary", { text: "Planned items" }); await c.settle(); await c.click(TP("plan-menu-")); await c.settle(); }, act: (c) => c.key("Escape") },
   { id: "cards-details-reopen", name: "Cards: details pop-up reopens within 400 ms of closing", kind: "in", overlay: true, route: "/amex", setup: async (c) => { await c.click(T("cards-charged-open")); await c.settle(); await c.key("Escape"); await sleep(120); }, act: (c) => c.click(T("cards-charged-open")) },
+  { id: "overview-details-open", name: "Overview: click into a figure (details pop-up)", kind: "in", overlay: true, route: "/home", act: (c) => c.click(T("overview-cards-owed-open")) },
+  { id: "overview-details-close-click", name: "Overview: details pop-up closes, the next click lands", kind: "in", overlay: true, route: "/home", setup: async (c) => { await c.click(T("overview-cards-owed-open")); await c.settle(); await c.key("Escape"); await sleep(120); }, act: (c) => c.click(T("overview-cards-owed-open")) },
+  { id: "debt-details-open", name: "Debt: click into a figure (details pop-up)", kind: "in", overlay: true, route: "/debt", act: (c) => c.click(T("avalanche-left-open")) },
+  { id: "debt-details-close-click", name: "Debt: details pop-up closes, the next click lands", kind: "in", overlay: true, route: "/debt", setup: async (c) => { await c.click(T("avalanche-left-open")); await c.settle(); await c.key("Escape"); await sleep(120); }, act: (c) => c.click(T("avalanche-left-open")) },
+  { id: "forecast-details-open", name: "Forecast: click into a figure (details pop-up)", kind: "in", overlay: true, route: "/forecast", act: (c) => c.click(T("forecast-lowest-open")) },
+  { id: "forecast-details-close-click", name: "Forecast: details pop-up closes, the next click lands", kind: "in", overlay: true, route: "/forecast", setup: async (c) => { await c.click(T("forecast-lowest-open")); await c.settle(); await c.key("Escape"); await sleep(120); }, act: (c) => c.click(T("forecast-lowest-open")) },
   // ── Settings
   { id: "set-toggle", name: "Settings: Auto-categorize toggle", kind: "in", route: "/settings", act: (c) => c.click(T("auto-file")) },
   { id: "set-whats-new", name: "Settings: What's new Open", kind: "push", overlay: true, route: "/settings", act: (c) => c.click(T("settings-whats-new")) },
