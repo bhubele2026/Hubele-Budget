@@ -482,7 +482,7 @@ export default function CardsPage() {
                   <th scope="col" className={`${head} hidden sm:table-cell sm:w-24`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
                   <th scope="col" className={`${head} hidden md:table-cell md:w-32`}>Card</th>
-                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-64`}>Category</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-80`}>Category</th>
                   <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
                 </tr>
               </thead>

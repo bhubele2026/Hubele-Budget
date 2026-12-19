@@ -39,6 +39,7 @@ import { dayWords } from "./words";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { BankLine } from "@/lib/forecastMatch";
 import { useCardNames } from "@/hooks/use-card-names";
+import { FadeSwap } from "@/components/fade-swap";
 import { buildPlannedRows, matchBankRowsFor, skippedInMonth, STATE_TONE, STATE_WORD, type PlannedRow } from "./plannedRows";
 
 /**
@@ -514,7 +515,7 @@ function Row({
       </td>
       <td className={td}>
         <span className={`chip ${STATE_TONE[r.state]}`} data-testid={`planned-state-${testKey}`}>
-          {STATE_WORD[r.state]}
+          <FadeSwap value={STATE_WORD[r.state]} />
         </span>
       </td>
       <td className={td}>

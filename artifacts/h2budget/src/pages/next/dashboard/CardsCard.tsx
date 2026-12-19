@@ -63,7 +63,7 @@ export default function CardsCard() {
 
   return (
     <>
-    <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
+    <GoCard href="/amex" label="Cards" className="span-6 min-h-[298px]" data-testid="overview-cards">
       <Card title="Cards" aside={owedTotal != null ? `owed · ${whole(owedTotal)}` : "owed · —"} className="h-full">
         {summary == null && !raw.isError ? (
           <GhostDiv className="skeleton h-24 w-full rounded-control" aria-busy="true" />
