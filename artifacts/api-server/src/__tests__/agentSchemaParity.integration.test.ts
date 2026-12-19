@@ -60,10 +60,19 @@ describe("agent migrations", () => {
         await client.query(sqlText);
         await client.query(sqlText); // second run: no error, no change
       }
+      // (Watch W2) 0258 adds agent_findings.answer (the Watch's own migration adds the same column) and touches two
+      // recap tables: stand-ins for those keep this check self-contained.
+      await client.query(`create table recap_settings (id uuid primary key)`);
+      await client.query(`create table recap_deliveries (id uuid primary key)`);
+      for (const f of ["0258_watch_texts.sql"]) {
+        const sqlText = readFileSync(path.join(MIGRATIONS, f), "utf8");
+        await client.query(sqlText);
+        await client.query(sqlText);
+      }
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(14 + 13 + 12);
+      expect(scratch.cols.length).toBe(14 + 13 + 12 + 1); // + agent_findings.answer (0258)
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx.map((r) => r.def)).toEqual(pub.idx.map((r) => r.def));
       expect(scratch.cons).toEqual(pub.cons);
