@@ -27,7 +27,7 @@ describe("MorningRead", () => {
     expect(screen.getByTestId("morning-read-meta").textContent).toBe("Previewed, not texted · written 7:00 AM");
   });
 
-  it("renders nothing, not an empty card, when there is none yet or it is still loading", () => {
+  it("renders nothing, not an empty card, when there is none yet; while loading it holds the card's frame (no words)", () => {
     m.data = { morning: null };
     const { container } = render(<MorningRead />);
     expect(container.innerHTML).toBe("");
@@ -35,7 +35,9 @@ describe("MorningRead", () => {
     m.data = undefined;
     m.loading = true;
     const again = render(<MorningRead />);
-    expect(again.container.innerHTML).toBe("");
+    expect(screen.queryByTestId("morning-read")).toBeNull();
+    expect(again.container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(again.container.textContent).toBe("");
     m.loading = false;
   });
 });
