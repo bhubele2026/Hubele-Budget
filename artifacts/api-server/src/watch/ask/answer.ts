@@ -7,14 +7,16 @@ import { getTaskConfig, type AiTask } from "../../ai/config";
 import { classifyError } from "../../ai/errors";
 import { costUsd } from "../../ai/prices";
 import { resolvePrompt } from "../../ai/prompts";
-import type { AskPromptInput } from "../../ai/prompts/chat.v1";
+import type { AskPromptInput } from "../../ai/prompts/chat.v2";
 import { ref } from "../../ai/redact";
 import { AiFailure } from "../../ai/types";
 import { recordUsage, type AiUsageStatus } from "../../ai/usage";
 import type { ToolLoopResponse } from "../../ai/provider";
 import { answerFixed, FIXED_FALLBACK, UNRELIABLE } from "./fixed";
 import type { Money, ToolOut } from "./figures";
+import type { ToolGate } from "./tools";
 import { checkAnswer, knownOf } from "./guard";
+import { callsToday, getBudgetState } from "../../ai/budget";
 import { recordAsk } from "./history";
 import { makeAskTools, type AskContext } from "./tools";
 
@@ -60,11 +62,37 @@ export function shapeAnswer(text: string, channel: AskChannel): string {
     .slice(0, maxLines);
   let out = lines.join("\n");
   if (channel === "sms" && out.length > SMS_MAX_CHARS) {
-    const cut = out.slice(0, SMS_MAX_CHARS - 1);
+    const cut = out.slice(0, SMS_MAX_CHARS - 3);
     const at = cut.lastIndexOf(" ");
-    out = `${(at > 0 ? cut.slice(0, at) : cut).trimEnd()}…`;
+    out = `${(at > 0 ? cut.slice(0, at) : cut).trimEnd()}...`;
   }
   return out;
+}
+
+/**
+ * A text must carry no way off the page: a link, an email address, a phone number. The model never needs one, and
+ * a number-looking token in a text is the cheapest place to hide a figure the guard did not see.
+ */
+export function smsUnsafe(text: string): boolean {
+  const t = text.normalize("NFKC");
+  return (
+    /(?:https?|ftp|sms|tel|mailto):|www\./i.test(t) ||
+    /[\w.+-]+@[\w-]+/.test(t) ||
+    /\b[a-z0-9-]+\.(?:com|net|org|io|app|co|us|ly|me|info|biz|xyz|gl|to|link|ws)\b/i.test(t) ||
+    ((t.replace(/\$\s?\d[\d,]*(?:\.\d+)?/g, "").replace(/\d{4}-\d{2}-\d{2}/g, "").match(/\+?\d[\d\s().-]{5,}\d/g) ?? []) as string[]).some((m) => m.replace(/\D/g, "").length >= 7)
+  );
+}
+
+/** May one more model call run, given `pending` calls of this attempt that the usage table does not hold yet? */
+export async function callAllowed(householdId: string, task: AiTask, pending: number): Promise<boolean> {
+  try {
+    await assertBudget(householdId, task);
+    const cap = (await getBudgetState(householdId)).dailyCaps[task];
+    if (cap !== undefined && (await callsToday(householdId, task)) + pending + 1 > cap) return false;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const uniq = (xs: string[]): string[] => [...new Set(xs)];
@@ -114,6 +142,7 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
   let aiTried = false;
   let result: AskResult | null = null;
   const collected: ToolOut[] = [];
+  const gate: ToolGate = { calls: 0 };
 
   if (question.length > 0 && isAiEnabled()) {
     const cfg = await getTaskConfig(task);
@@ -154,6 +183,18 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
             });
           }
         };
+        let stoppedByBudget = false;
+        // The cap is checked before EVERY model call, not once per attempt: each tool round is followed by another
+        // call, and the calls of this attempt are not in the usage table yet, so they are counted here (one per tool run:
+        // an upper bound when a round runs tools in parallel).
+        gate.beforeCall = async (toolRuns) => {
+          const ok = await callAllowed(householdId, task, toolRuns);
+          if (!ok) {
+            stoppedByBudget = true;
+            ac.abort(new Error("budget"));
+          }
+          return ok;
+        };
         let res: ToolLoopResponse;
         try {
           res = await provider.runTools({
@@ -164,19 +205,32 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
             maxIterations: cfg.maxIterations,
             system: prompt.system,
             messages: prompt.build({ question, ...(correction ? { correction } : {}) }),
-            tools: makeAskTools(ctx, collected),
+            tools: makeAskTools(ctx, collected, gate),
             signal: ac.signal,
           });
         } catch (err) {
           const f = classifyError(err);
-          const kind = ac.signal.aborted ? "timeout" : f.kind;
+          const kind = stoppedByBudget ? "ok" : ac.signal.aborted ? "timeout" : f.kind;
           const turns = (err as { turns?: ToolLoopResponse["turns"] } | null)?.turns ?? [];
+          if (stoppedByBudget) {
+            if (turns.length) await ledger(turns, provider.name === "fake", "ok");
+            capped = true;
+            await recordUsage({ householdId, task, model: cfg.model, promptVersion: prompt.PROMPT_VERSION, runId, costUsd: 0, status: "budget_exceeded" });
+            break;
+          }
           if (turns.length) await ledger(turns, provider.name === "fake", kind);
           else await recordUsage({ householdId, task, model: cfg.model, promptVersion: prompt.PROMPT_VERSION, runId, costUsd: null, latencyMs: Date.now() - t0, status: kind, requestId: f.requestId ?? null });
           logger.warn({ ai: { task, household: hh, status: kind, attempt } }, "ask: model call failed");
           break;
         } finally {
           clearTimeout(timer);
+        }
+        if (stoppedByBudget) {
+          // The cap ran out mid-loop (a provider that does not throw on abort lands here): what the model wrote is not used.
+          await ledger(res.turns, res.demo, "ok");
+          capped = true;
+          await recordUsage({ householdId, task, model: cfg.model, promptVersion: prompt.PROMPT_VERSION, runId, costUsd: 0, status: "budget_exceeded" });
+          break;
         }
         const stop = res.stopReason;
         await ledger(res.turns, res.demo, stop === "refusal" ? "refusal" : stop === "max_tokens" ? "max_tokens" : "ok");
@@ -185,6 +239,10 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
           break;
         }
         const shaped = shapeAnswer(res.text, channel);
+        if (channel === "sms" && smsUnsafe(shaped)) {
+          logger.warn({ ai: { task, household: hh, status: "sms_link", attempt } }, "ask: the text carries a link, address or phone number");
+          break;
+        }
         const verdict = checkAnswer(shaped, knownOf(collected));
         logger.info({ ai: { task, household: hh, attempt, guard: verdict.ok ? "ok" : "failed", missing: verdict.missing.length, tools: collected.length } }, "ask: answer checked");
         if (verdict.ok) {
@@ -203,8 +261,8 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
     }) : null;
     if (fixed) {
       const shaped = shapeAnswer(fixed.answer, channel);
-      const verdict = checkAnswer(shaped, knownOf(fixed.outs));
-      result = verdict.ok
+      const verdict = checkAnswer(shaped, knownOf(fixed.outs, fixed.userNames ?? []));
+      result = verdict.ok && !(channel === "sms" && smsUnsafe(shaped))
         ? { answer: shaped, mode: "fixed", figuresUsed: verdict.used, toolsUsed: uniq(fixed.tools), capped }
         : { answer: UNRELIABLE, mode: "fixed", figuresUsed: [], toolsUsed: [], capped };
     } else {

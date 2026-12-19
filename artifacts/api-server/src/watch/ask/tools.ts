@@ -25,7 +25,7 @@ import { spendContextOf } from "../../lib/spendContext";
 import { findSupersededPendingForRange } from "../../lib/supersededPending";
 import { loadPaymentTwins } from "../../lib/paymentTwins";
 import { effectiveFiling, uncategorizedCategoryIds, type FilingContext } from "../../lib/pendingFiling";
-import { Builder, modelJson, toolError, type Money, type ToolOut } from "./figures";
+import { Builder, maskName, modelJson, toolError, type Money, type ToolOut } from "./figures";
 
 // (W5) THE READ TOOLS. Each one is a thin wrapper over the function the owning
 // page's endpoint calls, closed over ONE household: no input carries a household
@@ -38,6 +38,10 @@ export const MAX_RANGE_DAYS = 366;
 export const MAX_METRICS_DAYS = 93; // the same cap GET /metrics holds
 export const MAX_ROWS = 50;
 export const RECENT_CHARGES = 20;
+/** How many rows a read takes at most. Tests lower these to prove a cut is disclosed. */
+export const READ_CAPS = { store: 2000, repeat: 5000 };
+/** Tool calls one question may make; the next one gets a fixed "tool limit reached" result. */
+export const MAX_TOOL_CALLS = 12;
 
 export interface AskContext {
   householdId: string;
@@ -264,10 +268,14 @@ export interface StoreSpend {
   count: number;
   merchants: Array<{ name: string; total: Money; count: number }>;
   recent: Array<{ date: string; merchant: string; amount: Money }>;
+  /** True when the read hit its row cap: the total covers only the most recent `rows` charges. */
+  truncated: boolean;
+  /** Charges the total covers. */
+  rows: number;
 }
 
 /** Rows that the one spending rule calls household spending, in a range (optionally those whose text holds every word). */
-async function spendRows(householdId: string, from: string, to: string, words: string[], limit: number) {
+async function spendRows(householdId: string, from: string, to: string, words: string[], limit: number): Promise<{ spend: Array<{ id: string; date: string; merchant: string; cents: number }>; hitCap: boolean }> {
   const cats = await db
     .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
     .from(budgetCategoriesTable)
@@ -313,7 +321,7 @@ async function spendRows(householdId: string, from: string, to: string, words: s
       cents: Math.round(spendAmount(t) * 100),
     });
   }
-  return spend;
+  return { spend, hitCap: rows.length >= limit };
 }
 
 export async function storeSpend(ctx: AskContext, input: { store: string; from?: string | undefined; to?: string | undefined }): Promise<ToolResult<StoreSpend> | string> {
@@ -325,7 +333,7 @@ export async function storeSpend(ctx: AskContext, input: { store: string; from?:
   const words = input.store.toLowerCase().split(/\s+/).filter((w) => w.length > 0).slice(0, 4);
   if (words.length === 0) return toolError("store_spend", "no_store");
   const b = new Builder("store_spend", today);
-  const spend = await spendRows(ctx.householdId, from, to, words, 2000);
+  const { spend, hitCap } = await spendRows(ctx.householdId, from, to, words, READ_CAPS.store);
   // The text filter ran on the raw bank text; keep rows whose cleaned name or raw text still matches every word.
   const byMerchant = new Map<string, { cents: number; count: number }>();
   for (const s of spend) {
@@ -336,18 +344,21 @@ export async function storeSpend(ctx: AskContext, input: { store: string; from?:
   }
   const merchants = [...byMerchant.entries()].sort((a, c) => c[1].cents - a[1].cents || a[0].localeCompare(c[0]));
   const raw: StoreSpend = {
-    store: b.name(input.store.trim()),
+    // The model's own words, echoed back with digit runs hidden and NOT registered as a name: nothing it typed is a figure.
+    store: maskName(input.store.trim()),
     from: b.d(from),
     to: b.d(to),
     total: b.m(spend.reduce((t, s) => t + s.cents, 0)),
     count: b.n(spend.length),
     merchants: merchants.slice(0, 10).map(([name, v]) => ({ name: b.name(name), total: b.m(v.cents), count: b.n(v.count) })),
     recent: spend.slice(0, RECENT_CHARGES).map((s) => ({ date: b.d(s.date), merchant: b.name(s.merchant), amount: b.m(s.cents) })),
+    truncated: hitCap,
+    rows: b.n(spend.length),
   };
   return {
     out: b.finish({
       today,
-      meaning: "Purchases (the one spending rule) whose bank text holds the store words, in the range. recent = newest 20.",
+      meaning: `Purchases (the one spending rule) whose bank text holds the store words, in the range. recent = newest ${RECENT_CHARGES}. truncated true = the read hit its row cap, so total covers only the most recent rows charges: say so.`,
       ...raw,
     }),
     raw,
@@ -359,6 +370,10 @@ export interface RepeatCharges {
   plannedMonthly: Money;
   planned: Array<{ name: string; frequency: string; amount: Money; monthly: Money }>;
   repeats: Array<{ merchant: string; amount: Money; charges: number; months: number; lastDate: string }>;
+  /** True when a read or a list was cut (row cap, or more than MAX_ROWS entries): what is shown is the most recent / biggest `rows`. */
+  truncated: boolean;
+  /** Charges read for the repeat search. */
+  rows: number;
 }
 export const REPEAT_WINDOW_DAYS = 150;
 
@@ -366,7 +381,7 @@ export async function repeatCharges(ctx: AskContext): Promise<ToolResult<RepeatC
   const today = householdTodayISO();
   const b = new Builder("repeat_charges", today);
   const summary = await buildBillsSummary(ctx.householdId, ctx.ownerUserId);
-  const planned = summary.bills
+  const plannedAll = summary.bills
     .filter((r) => r.item.active === "true")
     .map((r) => ({
       name: r.item.name,
@@ -374,10 +389,10 @@ export async function repeatCharges(ctx: AskContext): Promise<ToolResult<RepeatC
       amount: Math.abs(cents(r.item.amount)),
       monthly: cents(r.monthlyAmount),
     }))
-    .sort((a, c) => c.monthly - a.monthly || a.name.localeCompare(c.name))
-    .slice(0, MAX_ROWS);
+    .sort((a, c) => c.monthly - a.monthly || a.name.localeCompare(c.name));
+  const planned = plannedAll.slice(0, MAX_ROWS);
   const from = addDaysISO(today, -REPEAT_WINDOW_DAYS);
-  const spend = await spendRows(ctx.householdId, from < TRACKING_START ? TRACKING_START : from, today, [], 5000);
+  const { spend, hitCap } = await spendRows(ctx.householdId, from < TRACKING_START ? TRACKING_START : from, today, [], READ_CAPS.repeat);
   const groups = new Map<string, { merchant: string; cents: number; dates: string[] }>();
   for (const s of spend) {
     const key = `${s.merchant}|${s.cents}`;
@@ -385,11 +400,11 @@ export async function repeatCharges(ctx: AskContext): Promise<ToolResult<RepeatC
     g.dates.push(s.date);
     groups.set(key, g);
   }
-  const repeats = [...groups.values()]
+  const repeatsAll = [...groups.values()]
     .map((g) => ({ ...g, months: new Set(g.dates.map((d) => d.slice(0, 7))).size, last: [...g.dates].sort().at(-1)! }))
     .filter((g) => g.dates.length >= 3 && g.months >= 3 && g.cents > 0)
-    .sort((a, c) => c.cents - a.cents || a.merchant.localeCompare(c.merchant))
-    .slice(0, MAX_ROWS);
+    .sort((a, c) => c.cents - a.cents || a.merchant.localeCompare(c.merchant));
+  const repeats = repeatsAll.slice(0, MAX_ROWS);
   const raw: RepeatCharges = {
     plannedMonthly: b.m(cents(summary.monthly.bills)),
     planned: planned.map((p) => ({ name: b.name(p.name), frequency: p.frequency, amount: b.m(p.amount), monthly: b.m(p.monthly) })),
@@ -400,11 +415,13 @@ export async function repeatCharges(ctx: AskContext): Promise<ToolResult<RepeatC
       months: b.n(g.months),
       lastDate: b.d(g.last),
     })),
+    truncated: hitCap || plannedAll.length > planned.length || repeatsAll.length > repeats.length,
+    rows: b.n(spend.length),
   };
   return {
     out: b.finish({
       today,
-      meaning: `planned = the active bills the household planned (monthly = per-month size). repeats = the same store at the same amount at least 3 times across 3 or more months in the last ${REPEAT_WINDOW_DAYS} days (found by code, not planned).`,
+      meaning: `planned = the active bills the household planned (monthly = per-month size). repeats = the same store at the same amount at least 3 times across 3 or more months in the last ${REPEAT_WINDOW_DAYS} days (found by code, not planned). truncated true = a read or a list was cut: say it covers only the most recent rows charges.`,
       ...raw,
     }),
     raw,
@@ -560,7 +577,7 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
     out: b.finish({
       today,
       meaning:
-        "total = what is left on the active debts, net of payments already made. payoffPct = share paid off. debtFree = the range of months the plan finishes in (null latestMonth = open-ended). paidThisMonth = payments the bank confirmed this month; plannedRestOfMonth = payments the plan still has between today and month end.",
+        "total = what is owed on the active debts, net of payments already made (each debt's balance is what is owed on it). payoffPct = share paid off. debtFree = the range of months the plan finishes in (null latestMonth = open-ended). paidThisMonth = payments the bank confirmed this month; plannedRestOfMonth = payments the plan still has between today and month end.",
       ...raw,
     }),
     raw,
@@ -710,12 +727,24 @@ export function askToolDefs(ctx: AskContext): AskToolDef[] {
  * The tools as the provider's loop calls them. Every result is kept in `collected` (in call order) so the guard
  * can check the answer against exactly what the model was shown. A tool that throws answers `{"error":"unavailable"}`.
  */
-export function makeAskTools(ctx: AskContext, collected: ToolOut[]): AgentTool[] {
+export interface ToolGate {
+  /** Tool calls made so far for this question (shared by the retry). */
+  calls: number;
+  /** Runs before a tool executes (the next model call follows it): the daily-cap check. Returns false to stop the question. */
+  beforeCall?: (callsSoFar: number) => Promise<boolean>;
+}
+
+export const TOOL_LIMIT_REACHED = "tool limit reached";
+
+export function makeAskTools(ctx: AskContext, collected: ToolOut[], gate: ToolGate = { calls: 0 }): AgentTool[] {
   return askToolDefs(ctx).map((t) => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema,
     run: async (input: unknown) => {
+      if (gate.calls >= MAX_TOOL_CALLS) return toolError(t.name, TOOL_LIMIT_REACHED);
+      gate.calls += 1;
+      if (gate.beforeCall && !(await gate.beforeCall(gate.calls))) return toolError(t.name, "daily limit reached");
       try {
         const r = await t.exec(input);
         if (typeof r === "string") return r;

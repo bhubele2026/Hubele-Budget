@@ -48,7 +48,7 @@ describe("dates, counts, percentages", () => {
     expect(ok("3 bills are late.").ok).toBe(true);
     expect(ok("4 bills are late.").missing).toEqual(["4"]);
     expect(ok("four bills are late.").ok).toBe(false);
-    expect(ok("three bills are late.").ok).toBe(true);
+    expect(ok("three bills are late.").ok).toBe(false); // number words are never accepted: the model writes digits
     expect(ok("34.5% paid.").ok).toBe(true);
     expect(ok("35% paid.").ok).toBe(true); // rounds to the whole percent
     expect(ok("36% paid.").ok).toBe(false);
