@@ -351,6 +351,46 @@ export function selectNextPaycheck(
   return today ?? selectPayday(todayISO, events, incomeItems);
 }
 
+/** The ledger's item id for the debt plan's discretionary extra payment ("Avalanche payment -> <debt>"). Debt minimums are `debt:<id>`. */
+export const PLAN_EXTRA_ITEM_ID = "avalanche:extra";
+
+/**
+ * (Monitor only) The lowest end-of-day balance in `computePosition`'s window, with ONE difference: the plan's own
+ * extra payment dated ON payday is read as paid after the paycheck (the household pays it by hand once the money
+ * lands; it is sized from what is left after that paycheck), so payday's balance gets it added back. Everything
+ * else is `computePosition`'s rule: payday's other bills count before the paycheck, minimums included, and a plan
+ * extra on an earlier day counts normally. Nothing in `computePosition` reads this. Null with no payday-window
+ * balance; the same date rule (first day the low is reached).
+ */
+export function lowestUntilPaydayPlanExtraAfter(
+  inputs: Pick<PositionInputs, "todayISO" | "daily" | "events" | "incomeItems">,
+): { lowest: string; date: string } | null {
+  const payday = selectPayday(inputs.todayISO, inputs.events, inputs.incomeItems);
+  const lastDay = payday ? payday.date : weekBounds(inputs.todayISO).end;
+  let paydayIncomeCents = 0;
+  let planExtraCents = 0;
+  if (payday) {
+    for (const e of inputs.events) {
+      if (e.date !== payday.date) continue;
+      if (e.kind === "income") paydayIncomeCents += toCents(e.amount) ?? 0;
+      else if (e.kind === "expense" && e.itemId === PLAN_EXTRA_ITEM_ID) planExtraCents += Math.abs(toCents(e.amount) ?? 0);
+    }
+  }
+  let lowestCents: number | null = null;
+  let lowestDate: string | null = null;
+  for (const d of inputs.daily) {
+    if (d.date < inputs.todayISO || d.date > lastDay) continue;
+    let c = toCents(d.balance);
+    if (c == null) continue;
+    if (payday && d.date === payday.date) c = c - paydayIncomeCents + planExtraCents;
+    if (lowestCents == null || c < lowestCents) {
+      lowestCents = c;
+      lowestDate = d.date;
+    }
+  }
+  return lowestCents == null || lowestDate == null ? null : { lowest: money(lowestCents), date: lowestDate };
+}
+
 /**
  * ⭐ THE MONEY POSITION. See the file header for every rule; the review note
  * (docs/reviews/2026-10-07-prb1-money-position.md) works the formulas through.
