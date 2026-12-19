@@ -12545,6 +12545,69 @@ export const GetWatchFixesResponse = zod.object({
 });
 
 /**
+ * (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week total, the debt change, the wins the data shows and the one plan line for next week. `review` is null until the first Sunday review has been written. Read-only: nothing is computed here.
+ * @summary The last Sunday week review
+ */
+export const GetWatchReviewResponse = zod.object({
+  review: zod.union([
+    zod.object({
+      weekStart: zod
+        .string()
+        .describe("The Sunday the reviewed week began, YYYY-MM-DD."),
+      weekEnd: zod.string().describe("The Saturday it ended, YYYY-MM-DD."),
+      lines: zod.array(
+        zod.object({
+          name: zod.string(),
+          amount: zod.number().describe("Dollars a week."),
+          spent: zod.number().describe("Dollars spent that week."),
+        }),
+      ),
+      total: zod
+        .object({
+          spent: zod.number(),
+          amount: zod.number(),
+        })
+        .nullable(),
+      debtChange: zod
+        .number()
+        .nullable()
+        .describe(
+          "Dollars the debt total fell over the week (negative: it rose). Null without two nightly records.",
+        ),
+      debtPaid: zod.number().nullable(),
+      wins: zod.array(
+        zod.object({
+          kind: zod.enum(["line_under", "week_under", "debt_down", "streak"]),
+          names: zod
+            .array(zod.string())
+            .optional()
+            .describe("line_under: the weekly lines at or under their amount."),
+          weeks: zod
+            .number()
+            .optional()
+            .describe("streak: weeks in a row under (2 or more)."),
+          amount: zod
+            .number()
+            .optional()
+            .describe("debt_down: dollars the debt total fell."),
+        }),
+      ),
+      plan: zod.union([
+        zod.object({
+          kind: zod.enum(["repeat_charge", "line_overshoot", "category_trend"]),
+          name: zod.string(),
+          monthly: zod.number().describe("Dollars a month."),
+          daysSooner: zod.number().nullable(),
+          getsOutOfDebt: zod.boolean(),
+        }),
+        zod.null(),
+      ]),
+    }),
+    zod.null(),
+  ]),
+});
+
+/**
  * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
  * @summary What H2 knows about this household
  */
@@ -14635,7 +14698,14 @@ export const GetWatchTextsResponse = zod.object({
     zod.object({
       id: zod.string(),
       at: zod.string(),
-      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
       status: zod
         .string()
         .describe(
@@ -14706,7 +14776,14 @@ export const UpdateWatchTextsResponse = zod.object({
     zod.object({
       id: zod.string(),
       at: zod.string(),
-      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
       status: zod
         .string()
         .describe(
@@ -14784,7 +14861,14 @@ export const ConfirmWatchTextVerificationResponse = zod.object({
     zod.object({
       id: zod.string(),
       at: zod.string(),
-      kind: zod.enum(["scheduled", "test", "verification", "alert", "reply"]),
+      kind: zod.enum([
+        "scheduled",
+        "test",
+        "verification",
+        "alert",
+        "reply",
+        "review",
+      ]),
       status: zod
         .string()
         .describe(

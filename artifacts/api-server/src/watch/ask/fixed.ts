@@ -15,6 +15,7 @@ import {
   type WeekStanding,
 } from "./tools";
 import { maskName, type ToolOut } from "./figures";
+import { answerConsult } from "../consult/answer";
 
 /** A name as printed: digit runs of 3 or more hidden, the same form the guard cuts names out in. */
 const nm = maskName;
@@ -37,7 +38,8 @@ export type Intent =
   | "cash"
   | "over"
   | "line"
-  | "week";
+  | "week"
+  | "consult";
 
 export interface FixedAnswer {
   /** Words the member typed (a store) that the answer echoes: code-written text, allowed through the guard on the fixed path only. */
@@ -159,6 +161,10 @@ export async function answerFixed(ctx: AskContext, question: string): Promise<Fi
   };
   const userNames: string[] = [];
   const done = (intent: Intent, lines: string[]): FixedAnswer => ({ intent, answer: lines.join("\n"), outs, tools, userNames });
+
+  // (W7) The consultant's questions (afford, what-if, which debt first, the week review, the refusal) come first.
+  const consulted = await answerConsult(ctx, question);
+  if (consulted) return consulted;
 
   let intent = detect(question);
 

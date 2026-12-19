@@ -13,6 +13,7 @@ import {
 } from "@workspace/api-client-react/features";
 import { Sparkline } from "@/components/viz/Sparkline";
 import Brain from "./brain/Brain";
+import WeekReview from "./WeekReview";
 
 // This morning and Ask H2 ride the page's own chunk graph, never the landing path; each is its own small lazy piece.
 const MorningRead = lazy(() => import("./MorningRead").then((m) => ({ default: m.MorningRead })));
@@ -191,6 +192,8 @@ export default function WatchPage() {
           </div>
         )}
       </Card>
+
+      <WeekReview />
 
       <Suspense fallback={null}>
         <AskBox />

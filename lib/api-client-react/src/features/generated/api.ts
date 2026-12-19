@@ -110,6 +110,7 @@ import type {
   WatchTextMember,
   WatchTextMemberList,
   WatchTexts,
+  WatchWeekReviewResponse,
   WhatsNewMe,
   WhatsNewReadInput,
   WhatsNewReadReport,
@@ -3337,6 +3338,82 @@ export function useGetWatchFixes<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetWatchFixesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week total, the debt change, the wins the data shows and the one plan line for next week. `review` is null until the first Sunday review has been written. Read-only: nothing is computed here.
+ * @summary The last Sunday week review
+ */
+export const getGetWatchReviewUrl = () => {
+  return `/api/watch/review`;
+};
+
+export const getWatchReview = async (
+  options?: RequestInit,
+): Promise<WatchWeekReviewResponse> => {
+  return customFetch<WatchWeekReviewResponse>(getGetWatchReviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchReviewQueryKey = () => {
+  return [`/api/watch/review`] as const;
+};
+
+export const getGetWatchReviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchReview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchReview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchReviewQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchReview>>> = ({
+    signal,
+  }) => getWatchReview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchReview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchReviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchReview>>
+>;
+export type GetWatchReviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The last Sunday week review
+ */
+
+export function useGetWatchReview<
+  TData = Awaited<ReturnType<typeof getWatchReview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchReview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchReviewQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

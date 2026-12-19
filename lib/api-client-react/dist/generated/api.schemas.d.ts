@@ -6698,6 +6698,72 @@ export interface WatchFixes {
     skipped: string | null;
     fixes: WatchFix[];
 }
+export interface WatchWeekReviewLine {
+    name: string;
+    /** Dollars a week. */
+    amount: number;
+    /** Dollars spent that week. */
+    spent: number;
+}
+export type WatchWeekReviewWinKind = (typeof WatchWeekReviewWinKind)[keyof typeof WatchWeekReviewWinKind];
+export declare const WatchWeekReviewWinKind: {
+    readonly line_under: "line_under";
+    readonly week_under: "week_under";
+    readonly debt_down: "debt_down";
+    readonly streak: "streak";
+};
+export interface WatchWeekReviewWin {
+    kind: WatchWeekReviewWinKind;
+    /** line_under: the weekly lines at or under their amount. */
+    names?: string[];
+    /** streak: weeks in a row under (2 or more). */
+    weeks?: number;
+    /** debt_down: dollars the debt total fell. */
+    amount?: number;
+}
+export type WatchWeekReviewPlanKind = (typeof WatchWeekReviewPlanKind)[keyof typeof WatchWeekReviewPlanKind];
+export declare const WatchWeekReviewPlanKind: {
+    readonly repeat_charge: "repeat_charge";
+    readonly line_overshoot: "line_overshoot";
+    readonly category_trend: "category_trend";
+};
+export interface WatchWeekReviewPlan {
+    kind: WatchWeekReviewPlanKind;
+    name: string;
+    /** Dollars a month. */
+    monthly: number;
+    /** @nullable */
+    daysSooner: number | null;
+    getsOutOfDebt: boolean;
+}
+/**
+ * @nullable
+ */
+export type WatchWeekReviewTotal = {
+    spent: number;
+    amount: number;
+} | null;
+export interface WatchWeekReview {
+    /** The Sunday the reviewed week began, YYYY-MM-DD. */
+    weekStart: string;
+    /** The Saturday it ended, YYYY-MM-DD. */
+    weekEnd: string;
+    lines: WatchWeekReviewLine[];
+    /** @nullable */
+    total: WatchWeekReviewTotal;
+    /**
+     * Dollars the debt total fell over the week (negative: it rose). Null without two nightly records.
+     * @nullable
+     */
+    debtChange: number | null;
+    /** @nullable */
+    debtPaid: number | null;
+    wins: WatchWeekReviewWin[];
+    plan: WatchWeekReviewPlan | null;
+}
+export interface WatchWeekReviewResponse {
+    review: WatchWeekReview | null;
+}
 export interface AgentFindingList {
     findings: AgentFinding[];
 }
@@ -7976,6 +8042,7 @@ export declare const WatchTextDeliveryKind: {
     readonly verification: "verification";
     readonly alert: "alert";
     readonly reply: "reply";
+    readonly review: "review";
 };
 export interface WatchTextDelivery {
     id: string;

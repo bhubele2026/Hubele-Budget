@@ -131,7 +131,7 @@ export const recapDeliveriesTable = pgTable(
     userCreatedIdx: index("recap_deliveries_user_created_idx").on(t.userId, t.createdAt),
     kindCheck: check(
       "recap_deliveries_kind_check",
-      sql`kind in ('scheduled', 'test', 'verification', 'alert', 'reply')`,
+      sql`kind in ('scheduled', 'test', 'verification', 'alert', 'reply', 'review')`,
     ),
     statusCheck: check(
       "recap_deliveries_status_check",

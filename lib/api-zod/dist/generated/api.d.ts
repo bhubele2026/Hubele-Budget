@@ -29861,6 +29861,188 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
     }[];
 }>;
 /**
+ * (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week total, the debt change, the wins the data shows and the one plan line for next week. `review` is null until the first Sunday review has been written. Read-only: nothing is computed here.
+ * @summary The last Sunday week review
+ */
+export declare const GetWatchReviewResponse: zod.ZodObject<{
+    review: zod.ZodUnion<[zod.ZodObject<{
+        weekStart: zod.ZodString;
+        weekEnd: zod.ZodString;
+        lines: zod.ZodArray<zod.ZodObject<{
+            name: zod.ZodString;
+            amount: zod.ZodNumber;
+            spent: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            amount: number;
+            name: string;
+            spent: number;
+        }, {
+            amount: number;
+            name: string;
+            spent: number;
+        }>, "many">;
+        total: zod.ZodNullable<zod.ZodObject<{
+            spent: zod.ZodNumber;
+            amount: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            amount: number;
+            spent: number;
+        }, {
+            amount: number;
+            spent: number;
+        }>>;
+        debtChange: zod.ZodNullable<zod.ZodNumber>;
+        debtPaid: zod.ZodNullable<zod.ZodNumber>;
+        wins: zod.ZodArray<zod.ZodObject<{
+            kind: zod.ZodEnum<["line_under", "week_under", "debt_down", "streak"]>;
+            names: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+            weeks: zod.ZodOptional<zod.ZodNumber>;
+            amount: zod.ZodOptional<zod.ZodNumber>;
+        }, "strip", zod.ZodTypeAny, {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }, {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }>, "many">;
+        plan: zod.ZodUnion<[zod.ZodObject<{
+            kind: zod.ZodEnum<["repeat_charge", "line_overshoot", "category_trend"]>;
+            name: zod.ZodString;
+            monthly: zod.ZodNumber;
+            daysSooner: zod.ZodNullable<zod.ZodNumber>;
+            getsOutOfDebt: zod.ZodBoolean;
+        }, "strip", zod.ZodTypeAny, {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        }, {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        }>, zod.ZodNull]>;
+    }, "strip", zod.ZodTypeAny, {
+        total: {
+            amount: number;
+            spent: number;
+        } | null;
+        plan: {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        } | null;
+        lines: {
+            amount: number;
+            name: string;
+            spent: number;
+        }[];
+        weekStart: string;
+        weekEnd: string;
+        debtChange: number | null;
+        debtPaid: number | null;
+        wins: {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }[];
+    }, {
+        total: {
+            amount: number;
+            spent: number;
+        } | null;
+        plan: {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        } | null;
+        lines: {
+            amount: number;
+            name: string;
+            spent: number;
+        }[];
+        weekStart: string;
+        weekEnd: string;
+        debtChange: number | null;
+        debtPaid: number | null;
+        wins: {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }[];
+    }>, zod.ZodNull]>;
+}, "strip", zod.ZodTypeAny, {
+    review: {
+        total: {
+            amount: number;
+            spent: number;
+        } | null;
+        plan: {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        } | null;
+        lines: {
+            amount: number;
+            name: string;
+            spent: number;
+        }[];
+        weekStart: string;
+        weekEnd: string;
+        debtChange: number | null;
+        debtPaid: number | null;
+        wins: {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }[];
+    } | null;
+}, {
+    review: {
+        total: {
+            amount: number;
+            spent: number;
+        } | null;
+        plan: {
+            name: string;
+            kind: "category_trend" | "repeat_charge" | "line_overshoot";
+            monthly: number;
+            daysSooner: number | null;
+            getsOutOfDebt: boolean;
+        } | null;
+        lines: {
+            amount: number;
+            name: string;
+            spent: number;
+        }[];
+        weekStart: string;
+        weekEnd: string;
+        debtChange: number | null;
+        debtPaid: number | null;
+        wins: {
+            kind: "line_under" | "week_under" | "debt_down" | "streak";
+            amount?: number | undefined;
+            weeks?: number | undefined;
+            names?: string[] | undefined;
+        }[];
+    } | null;
+}>;
+/**
  * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
  * @summary What H2 knows about this household
  */
@@ -33542,20 +33724,20 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
     deliveries: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         at: zod.ZodString;
-        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply", "review"]>;
         status: zod.ZodString;
         body: zod.ZodNullable<zod.ZodString>;
     }, "strip", zod.ZodTypeAny, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
@@ -33578,7 +33760,7 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }, {
@@ -33601,7 +33783,7 @@ export declare const GetWatchTextsResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }>;
@@ -33663,20 +33845,20 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
     deliveries: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         at: zod.ZodString;
-        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply", "review"]>;
         status: zod.ZodString;
         body: zod.ZodNullable<zod.ZodString>;
     }, "strip", zod.ZodTypeAny, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
@@ -33699,7 +33881,7 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }, {
@@ -33722,7 +33904,7 @@ export declare const UpdateWatchTextsResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }>;
@@ -33802,20 +33984,20 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
     deliveries: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         at: zod.ZodString;
-        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply"]>;
+        kind: zod.ZodEnum<["scheduled", "test", "verification", "alert", "reply", "review"]>;
         status: zod.ZodString;
         body: zod.ZodNullable<zod.ZodString>;
     }, "strip", zod.ZodTypeAny, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }, {
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
@@ -33838,7 +34020,7 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }, {
@@ -33861,7 +34043,7 @@ export declare const ConfirmWatchTextVerificationResponse: zod.ZodObject<{
         status: string;
         at: string;
         id: string;
-        kind: "alert" | "scheduled" | "test" | "verification" | "reply";
+        kind: "review" | "alert" | "scheduled" | "test" | "verification" | "reply";
         body: string | null;
     }[];
 }>;

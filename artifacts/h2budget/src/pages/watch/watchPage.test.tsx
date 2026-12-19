@@ -34,6 +34,8 @@ vi.mock("./AskBox", async () => {
   const R = await import("react");
   return { default: () => R.createElement("section", { "data-testid": "ask-box" }, "ask") };
 });
+// (Watch W7) The "Last week" card has its own test (weekReview.test.tsx).
+vi.mock("./WeekReview", () => ({ default: () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-12-19" }));
 vi.mock("@workspace/api-client-react/features", () => ({
