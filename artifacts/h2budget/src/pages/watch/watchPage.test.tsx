@@ -1,3 +1,4 @@
+import { syncStampTime } from "@/lib/syncStamp";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import React from "react";
@@ -115,7 +116,7 @@ describe("the Watch page", () => {
   it("head card: when it last looked and whether it was clear, the bank data age, and Look now for the owner", () => {
     render(<WatchPage />);
     expect(screen.getByTestId("watch-last-look").textContent).toBe("Looked 3:05 PM. 2 open.");
-    expect(screen.getByTestId("watch-bank-age").textContent).toMatch(/^Bank data /);
+    expect(screen.getByTestId("watch-bank-age").textContent).toBe(`Bank data from ${syncStampTime(new Date("2026-12-19T19:00:00.000Z"))}`);
     fireEvent.click(screen.getByTestId("watch-look-now"));
     expect(h.ran).toBe(1);
   });
@@ -208,6 +209,34 @@ describe("the Watch page", () => {
     expect(today).toContain("$17,999");
     expect(today).not.toContain("$2,401");
     expect(screen.getByTestId("watch-day-2026-12-18").textContent).toContain("$2,300");
+  });
+
+  it("⭐ the bank time is the top bar's stamp format, never 'N hours ago'; no bank time says so", () => {
+    (h.watch as { runs: Array<Record<string, unknown>> }).runs[0]!.bankDataAsOf = "2026-12-15T17:00:00.000Z";
+    const { unmount } = render(<WatchPage />);
+    expect(screen.getByTestId("watch-bank-age").textContent).toBe(`Bank data from ${syncStampTime(new Date("2026-12-15T17:00:00.000Z"))}`);
+    expect(screen.getByTestId("watch-bank-age").textContent).not.toMatch(/ago/);
+    unmount();
+    (h.watch as { runs: Array<Record<string, unknown>> }).runs[0]!.bankDataAsOf = null;
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-bank-age").textContent).toBe("No bank data yet");
+  });
+
+  it("⭐ today's row never loses a column the record has: Avalanche is the look's, else the record's, and a dash only when neither holds one", () => {
+    (h.watch as { bank: unknown }).bank = { balance: 2111, asOf: null, debtTotal: 17999, avalancheMtd: 260 };
+    const { unmount } = render(<WatchPage />);
+    expect(screen.getByTestId("watch-day-2026-12-19").textContent).toContain("$260");
+    unmount();
+    // The look holds none: the record's own figure for today stands ($120 in the fixture).
+    (h.watch as { bank: unknown }).bank = { balance: 2111, asOf: null, debtTotal: 17999, avalancheMtd: null };
+    const second = render(<WatchPage />);
+    expect(screen.getByTestId("watch-day-2026-12-19").textContent).toContain("$120");
+    second.unmount();
+    // Neither holds one: a dash.
+    const rec = h.record as { days: Array<{ date: string }> };
+    h.record = { ...rec, days: rec.days.map((d) => (d.date === "2026-12-19" ? { ...d, avalancheMtd: null } : d)) };
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-day-2026-12-19").textContent).toMatch(/—/);
   });
 
   it("with no look figure the headline says which day it is from", () => {

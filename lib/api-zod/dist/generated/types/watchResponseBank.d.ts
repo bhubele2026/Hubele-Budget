@@ -6,12 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
- * The checking balance the latest look used and when the bank last sent anything. Null before the first look.
+ * The checking balance the latest look used and when the bank was last synced (the top bar's stamp: the oldest bank). Null before the first look.
  * @nullable
  */
 export type WatchResponseBank = {
     /** @nullable */
     balance: number | null;
+    /**
+     * The Budget month's Avalanche payment line paid so far, as the latest look saw it (the daily record's own figure).
+     * @nullable
+     */
+    avalancheMtd: number | null;
     /**
      * What is owed across every debt, netted as the Debt page nets it, as the latest look saw it.
      * @nullable
@@ -19,5 +24,5 @@ export type WatchResponseBank = {
     debtTotal: number | null;
     /** @nullable */
     asOf: Date | null;
-} | null;
+} | null | null;
 //# sourceMappingURL=watchResponseBank.d.ts.map

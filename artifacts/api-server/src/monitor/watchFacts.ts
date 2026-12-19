@@ -7,6 +7,7 @@ import {
   debtProgressSnapshotsTable,
   debtsTable,
   forecastResolutionsTable,
+  plaidItemsTable,
   recurringItemsTable,
   watchRunsTable,
 } from "@workspace/db";
@@ -21,6 +22,7 @@ import { cadenceOf, loadWeeklyAvalanchePlan, SETTLING_ANSWERS } from "../lib/ava
 import { withPendingPayments } from "../lib/debtPending";
 import { AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
+import { isSyntheticPlaidItem } from "../lib/syntheticSeedIds";
 import { shortHash } from "./hash";
 import type { WatchCharge, WatchFacts, WatchWeekLine } from "./types";
 
@@ -47,7 +49,6 @@ export async function loadWatchFacts(args: {
   ownerUserId: string;
   todayISO: string;
   cash: DetailedCashSignal;
-  dataAsOf: string | null;
 }): Promise<WatchFacts> {
   const { householdId, ownerUserId, todayISO, cash } = args;
   const month = monthBounds(todayISO);
@@ -255,10 +256,19 @@ export async function loadWatchFacts(args: {
   }
   const days = new Set(snapRows.map((r) => r.asOf)).size;
 
+  // The bank-data time is the top bar's stamp, by the same rule: the OLDEST `lastSyncedAt` over the household's
+  // real bank connections, and null when any has never synced or there are none. A table read, never Plaid.
+  const bankItems = (await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.householdId, householdId))).filter(
+    (it) => !isSyntheticPlaidItem(it),
+  );
+  const syncTimes = bankItems.map((it) => (it.lastSyncedAt ? new Date(it.lastSyncedAt).getTime() : Number.NaN));
+  const bankDataAsOf =
+    bankItems.length > 0 && syncTimes.every((t) => Number.isFinite(t)) ? new Date(Math.min(...syncTimes)).toISOString() : null;
+
   return {
     bank: {
       bankToday: cash.signal.bankToday === null ? null : num(cash.signal.bankToday),
-      dataAsOf: args.dataAsOf,
+      dataAsOf: bankDataAsOf,
       lowestProjected: num(cash.signal.lowestProjected),
       lowestDate: cash.signal.lowestDate,
       cashBuffer: num(cash.signal.cashBuffer),

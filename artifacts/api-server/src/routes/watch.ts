@@ -128,10 +128,10 @@ router.get("/watch", requireAuth, async (req, res): Promise<void> => {
   );
   // The strip and the balance are the latest successful look's own, so they agree with the findings it made.
   const latest = runs.find((r) => (r.detail as { week?: unknown } | null)?.week !== undefined);
-  const ld = (latest?.detail ?? {}) as { week?: { start: string; end: string; weeklyAmount: number | null; lines: unknown[] | null }; bank?: { balance: number | null; asOf: string | null; debtTotal?: number | null } };
+  const ld = (latest?.detail ?? {}) as { week?: { start: string; end: string; weeklyAmount: number | null; lines: unknown[] | null }; bank?: { balance: number | null; asOf: string | null; debtTotal?: number | null; avalancheMtd?: number | null } };
   res.json({
     week: ld.week ?? null,
-    bank: ld.bank ? { balance: ld.bank.balance, asOf: ld.bank.asOf, debtTotal: ld.bank.debtTotal ?? null } : null,
+    bank: ld.bank ? { balance: ld.bank.balance, asOf: ld.bank.asOf, debtTotal: ld.bank.debtTotal ?? null, avalancheMtd: ld.bank.avalancheMtd ?? null } : null,
     runs: runs.map((r) => ({
       id: r.id,
       ranAt: r.ranAt.toISOString(),

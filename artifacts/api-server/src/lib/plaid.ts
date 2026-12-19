@@ -124,24 +124,9 @@ export function isAccessTokenForCurrentEnv(
  * either, so the reauth banner / "needs reconnecting" chip cannot
  * fire on a row that was never a real connection in the first place.
  */
-export const SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL = "synthetic-no-access";
-
-/**
- * Identifies a synthetic seed row (the Chase placeholder that predates
- * the user completing real Plaid OAuth — see `syntheticSeedIds.ts`).
- * Two independent signals so cleanup of either column alone still
- * classifies the row correctly:
- *   - `itemId` text starts with `seed-` (matches SYNTHETIC_ITEM_ID
- *     constants in seed scripts), OR
- *   - `accessToken` equals SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL.
- */
-export function isSyntheticPlaidItem(
-  item: { itemId: string | null | undefined; accessToken: string | null | undefined },
-): boolean {
-  const id = item.itemId ?? "";
-  const tok = item.accessToken ?? "";
-  return id.startsWith("seed-") || tok === SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL;
-}
+// (Watch W1) The sentinel and `isSyntheticPlaidItem` live in `syntheticSeedIds.ts` so the Watch can use the same rule
+// without importing the Plaid client; they are re-exported here, unchanged.
+export { SYNTHETIC_PLAID_ACCESS_TOKEN_SENTINEL, isSyntheticPlaidItem } from "./syntheticSeedIds";
 
 export function getPlaidEnv(): PlaidEnv {
   const raw = process.env.PLAID_ENV;

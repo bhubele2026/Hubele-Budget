@@ -18,7 +18,7 @@ export interface WatchResponse {
    */
   week: WatchResponseWeek;
   /**
-   * The checking balance the latest look used and when the bank last sent anything. Null before the first look.
+   * The checking balance the latest look used and when the bank was last synced (the top bar's stamp: the oldest bank). Null before the first look.
    * @nullable
    */
   bank: WatchResponseBank;

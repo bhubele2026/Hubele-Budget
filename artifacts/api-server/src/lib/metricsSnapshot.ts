@@ -226,7 +226,7 @@ async function watchDayRecord(
   cash: Awaited<ReturnType<typeof computeCashSignalDetailed>>,
   given?: WatchFacts,
 ): Promise<WatchDayMetrics> {
-  const w = given ?? (await loadWatchFacts({ householdId, ownerUserId, todayISO: today, cash, dataAsOf: null }));
+  const w = given ?? (await loadWatchFacts({ householdId, ownerUserId, todayISO: today, cash }));
   const needs = await computeReviewCounts(householdId, ownerUserId, { ledger: cash.ledger }).catch(() => null);
   let debtFreeMonth: string | null = null;
   try {

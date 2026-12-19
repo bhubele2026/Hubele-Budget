@@ -12193,6 +12193,12 @@ export const GetWatchResponse = zod.object({
   bank: zod
     .object({
       balance: zod.number().nullable(),
+      avalancheMtd: zod
+        .number()
+        .nullable()
+        .describe(
+          "The Budget month's Avalanche payment line paid so far, as the latest look saw it (the daily record's own figure).",
+        ),
       debtTotal: zod
         .number()
         .nullable()
@@ -12203,7 +12209,7 @@ export const GetWatchResponse = zod.object({
     })
     .nullable()
     .describe(
-      "The checking balance the latest look used and when the bank last sent anything. Null before the first look.",
+      "The checking balance the latest look used and when the bank was last synced (the top bar's stamp: the oldest bank). Null before the first look.",
     ),
   runs: zod.array(
     zod.object({

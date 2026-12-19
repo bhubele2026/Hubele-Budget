@@ -123,7 +123,7 @@ async function look(
   // bank balance with its as-of time, and the avalanche's next payment day for the next look to judge.
   if (facts.watch) {
     out.week = { start: facts.watch.week.start, end: facts.watch.week.end, lines: facts.watch.week.lines, weeklyAmount: facts.watch.week.weeklyAmount };
-    out.bank = { balance: facts.watch.bank.bankToday, asOf: facts.watch.bank.dataAsOf, debtTotal: facts.watch.debtTotal };
+    out.bank = { balance: facts.watch.bank.bankToday, asOf: facts.watch.bank.dataAsOf, debtTotal: facts.watch.debtTotal, avalancheMtd: facts.watch.avalanche?.mtd ?? null };
     if (facts.watch.debt.nextWeek) out.debtWeek = facts.watch.debt.nextWeek;
   }
   try {

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/popover";
 import { RefreshCw, AlertTriangle, Link2 } from "lucide-react";
 import { format, formatDistanceToNowStrict, isToday } from "date-fns";
+import { syncStampTime } from "@/lib/syncStamp";
 import { usePlaidSync, formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { PlaidReconnectButton } from "@/components/plaid-reconnect-button";
 import { findPlaidItemsNeedingReauth } from "@/components/plaid-reauth-banner";
@@ -35,7 +36,7 @@ function usePhoneNoteSlot(enabled: boolean): HTMLElement | null {
 type BankTime = { name: string; at: Date | null };
 
 /** "9:06 AM" for a sync today, "Dec 15" for an older day: the top bar's stamp and its tooltip use the same format. */
-const stampTime = (d: Date) => (isToday(d) ? format(d, "h:mm a") : format(d, "MMM d"));
+const stampTime = syncStampTime;
 
 export function SyncButton({
   size = "sm",

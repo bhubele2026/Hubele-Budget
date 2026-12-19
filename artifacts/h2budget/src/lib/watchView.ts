@@ -4,7 +4,8 @@
 
 import type { WatchFinding, WatchRecordDay, WatchRunRow } from "@workspace/api-client-react/features";
 import { householdDateOf } from "@workspace/avalanche-core/householdTime";
-import { relativeTime, stampDate } from "@/lib/dates";
+import { stampDate } from "@/lib/dates";
+import { syncStampTime } from "@/lib/syncStamp";
 
 export const HOUSEHOLD_TZ = "America/Chicago";
 
@@ -26,12 +27,11 @@ export function lastLookLine(run: Pick<WatchRunRow, "ranAt" | "findingsOpen"> & 
   return `Looked ${clockWords(run.ranAt, now)}. ${open === 0 ? "All clear." : `${open} open.`}`;
 }
 
-/** "Bank data 12 minutes ago" / "No bank data yet". */
-export function bankAgeLine(run: Pick<WatchRunRow, "bankDataAsOf"> | null | undefined, now: Date = new Date()): string {
-  const at = run?.bankDataAsOf;
-  if (!at) return "No bank data yet";
-  const words = relativeTime(at, now);
-  return words === "just now" ? "Bank data just now" : `Bank data ${words}`;
+/** "Bank data from 5:00 PM" (or "…from Dec 15"): the top bar's stamp, in its own format. "No bank data yet" when no bank has synced. */
+export function bankAgeLine(run: Pick<WatchRunRow, "bankDataAsOf"> | null | undefined): string {
+  const at = run?.bankDataAsOf ? new Date(run.bankDataAsOf) : null;
+  if (!at || Number.isNaN(at.getTime())) return "No bank data yet";
+  return `Bank data from ${syncStampTime(at)}`;
 }
 
 export type SeverityMark = "high" | "watch" | "info";

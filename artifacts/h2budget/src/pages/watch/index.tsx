@@ -101,7 +101,8 @@ export default function WatchPage() {
   // figures (the same look the findings came from). Earlier days are the daily record's, each dated in its row.
   const lookChecking = data?.bank?.balance ?? null;
   const lookDebt = data?.bank?.debtTotal ?? null;
-  const rowsShown = rows.map((d) => (d.date === today && data?.bank ? { ...d, bankBalance: lookChecking ?? d.bankBalance, debtTotal: lookDebt ?? d.debtTotal, weeklySpent: weekSpent ?? d.weeklySpent } : d));
+  const lookAvalanche = data?.bank?.avalancheMtd ?? null;
+  const rowsShown = rows.map((d) => (d.date === today && data?.bank ? { ...d, bankBalance: lookChecking ?? d.bankBalance, debtTotal: lookDebt ?? d.debtTotal, weeklySpent: weekSpent ?? d.weeklySpent, avalancheMtd: lookAvalanche ?? d.avalancheMtd } : d));
   // With no look figure, the headline falls back to the record's latest value and says which day it is from.
   const latestWith = (pick: (d: (typeof days)[number]) => number | null | undefined) => [...days].sort((a, b) => b.date.localeCompare(a.date)).find((d) => typeof pick(d) === "number") ?? null;
   const bankFallback = lookChecking == null ? latestWith((d) => d.bankBalance) : null;

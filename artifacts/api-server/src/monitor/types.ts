@@ -195,6 +195,8 @@ export interface MonitorFacts {
   recentRows: RecentRow[];
   /** (PR-C) The household's non-archived goals; absent reads as none. */
   goals?: GoalFacts[];
+  /** (Watch W1) The categories that are lines of the valid weekly split; the weekly checks own those. Absent reads as none. */
+  weeklyLineCategoryIds?: string[];
   /** (Watch W1) Present only on a Watch run. */
   watch?: WatchFacts;
 }

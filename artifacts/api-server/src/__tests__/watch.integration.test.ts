@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, ne, gte, inArray } from "drizzle-orm";
 
 const OWNER = `watch-${process.pid}-${randomUUID().slice(0, 8)}`;
 const MEMBER = `${OWNER}-member`;
@@ -63,6 +63,7 @@ import {
   db,
   agentFindingsTable,
   avalancheSettingsTable,
+  plaidItemsTable,
   budgetCategoriesTable,
   budgetLinesTable,
   debtProgressSnapshotsTable,
@@ -227,7 +228,7 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   for (const h of [HH, strangerHH]) {
-    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable]) {
+    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable, plaidItemsTable]) {
       await db.delete(t).where(eq((t as any).householdId, h));
     }
   }
@@ -844,5 +845,41 @@ describe("keeping 90 days", () => {
     const left = (await db.select({ at: watchRunsTable.ranAt }).from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).map((r) => r.at.getTime());
     expect(left).toContain(young.getTime());
     expect(left).not.toContain(old.getTime());
+  });
+});
+
+describe("⭐ the look's bank time is the top bar's stamp", () => {
+  const item = (o: { name: string; at: string | null }) => ({ userId: OWNER, householdId: HH, itemId: `item-${randomUUID()}`, accessToken: "test-token", institutionName: o.name, lastSyncedAt: o.at ? new Date(o.at) : null });
+  const runRow = async (id: string) => (await db.select().from(watchRunsTable).where(eq(watchRunsTable.id, id)))[0]!;
+
+  it("with two banks synced at different times it is the OLDER one, on the run row, in the page's data, and the look carries the Avalanche figure", async () => {
+    await db.insert(plaidItemsTable).values([item({ name: "Harbor Bank", at: "2026-12-19T17:00:00Z" }), item({ name: "Cedar Credit", at: "2026-12-19T22:30:00Z" })]);
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const run = await runRow(r.runId!);
+    expect(run.bankDataAsOf?.toISOString()).toBe("2026-12-19T17:00:00.000Z");
+    expect((run.detail as any).bank.asOf).toBe("2026-12-19T17:00:00.000Z");
+    // Earlier tests' looks sit later in time than this one; the page reads the newest, so leave only this look.
+    await db.delete(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), ne(watchRunsTable.id, r.runId!)));
+    const { body } = await get("/watch");
+    expect(body.bank.asOf).toBe("2026-12-19T17:00:00.000Z");
+    expect(body.runs[0].bankDataAsOf).toBe("2026-12-19T17:00:00.000Z");
+    // Today's row's Avalanche figure is stored with the look, equal to the daily record's.
+    const rec = await get(`/watch/record?from=${TODAY}&to=${TODAY}`);
+    expect(body.bank.avalancheMtd).not.toBeNull();
+    expect(body.bank.avalancheMtd).toBe(rec.body.days.find((d: any) => d.date === TODAY).avalancheMtd);
+  });
+
+  it("a bank never synced means no bank time, exactly as the stamp reads Not synced", async () => {
+    await db.insert(plaidItemsTable).values(item({ name: "Newly Linked", at: null }));
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const run = await runRow(r.runId!);
+    expect(run.bankDataAsOf).toBeNull();
+    expect((run.detail as any).bank.asOf).toBeNull();
+  });
+
+  it("no banks at all means no bank time", async () => {
+    await db.delete(plaidItemsTable).where(eq(plaidItemsTable.householdId, HH));
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    expect((await runRow(r.runId!)).bankDataAsOf).toBeNull();
   });
 });
