@@ -109,7 +109,9 @@ describe("every fixed intent returns a real answer with the owning function's fi
   });
   it("store", async () => {
     const today = householdTodayISO();
-    const s = (await storeSpend(ctx, { store: "Harbor Market", from: `${today.slice(0, 7)}-01`, to: today })).raw as Awaited<ReturnType<typeof storeSpend>> extends infer R ? (R extends { raw: infer T } ? T : never) : never;
+    const r = await storeSpend(ctx, { store: "Harbor Market", from: `${today.slice(0, 7)}-01`, to: today });
+    if (typeof r === "string") throw new Error(r);
+    const s = r.raw;
     for (const q of ["What did we spend at Harbor Market this month?", "how much did we spend at Harbor Market this month", "what have we spent on Harbor Market this month"]) {
       const a = (await real(q)).answer;
       expect(a).toContain(`${s.total.display} at Harbor Market this month`);
