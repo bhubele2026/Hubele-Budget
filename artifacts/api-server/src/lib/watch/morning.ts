@@ -10,6 +10,7 @@ import { sendSms } from "../sms/send";
 import { inQuietHours, localMinutes, minutesOf } from "./clock";
 import { loadNames } from "./names";
 import { ensureHouseholdTextSettings, isTextable } from "./settings";
+import { morningTextDrafted } from "./morningDraft";
 import { CLEAN_DAY_JAB, alertLines, bySeverity, composeText, dollars, findingStep, hasOverKind, isQuietFinding, toTone, todoLine, type LineNames, type Tone } from "./words";
 
 /** The most problem lines one morning text carries; the rest are "+N more in H2". */
@@ -227,10 +228,21 @@ async function morningForMember(
   if (!row) {
     const facts = await morningFacts(householdId, today, m.userId);
     const names = await loadNames(householdId, facts.went);
-    const text = morningText(facts, m, { names });
+    // (W4) The one place the words may be drafted: AI off, capped, slow or refused = the fixed text, unchanged.
+    const body = await morningTextDrafted(facts, m, { names }, { householdId, userId: m.userId });
     [row] = await db
       .insert(recapsTable)
-      .values({ householdId, userId: m.userId, forDate: today, facts, text, source: "template", status: "drafted" })
+      .values({
+        householdId,
+        userId: m.userId,
+        forDate: today,
+        facts: { ...facts, draft: { source: body.source, ...(body.reason ? { reason: body.reason } : {}) } },
+        text: body.text,
+        source: body.source === "ai" ? "model" : "template",
+        promptVersion: body.promptVersion ?? null,
+        model: body.model ?? null,
+        status: "drafted",
+      })
       .onConflictDoNothing({ target: [recapsTable.userId, recapsTable.forDate] })
       .returning();
     if (!row) {
