@@ -27,4 +27,10 @@ export const WatchFindingKind = {
   cash_under_cushion: "cash_under_cushion",
   debt_pace: "debt_pace",
   card_creep: "card_creep",
+  pace_ahead: "pace_ahead",
+  price_creep: "price_creep",
+  renewal_ahead: "renewal_ahead",
+  line_habit: "line_habit",
+  category_trend: "category_trend",
+  fees_interest: "fees_interest",
 } as const;

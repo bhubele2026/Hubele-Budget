@@ -1,0 +1,1 @@
+{"version":3,"file":"brainResponse.d.ts","sourceRoot":"","sources":["../../../src/generated/types/brainResponse.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,UAAU,EAAE,MAAM,cAAc,CAAC;AAE/C,MAAM,WAAW,aAAa;IAC5B,MAAM,EAAE,UAAU,EAAE,CAAC;IACrB,KAAK,EAAE,MAAM,CAAC;IACd,gBAAgB;IAChB,aAAa,EAAE,IAAI,GAAG,IAAI,CAAC;CAC5B"}

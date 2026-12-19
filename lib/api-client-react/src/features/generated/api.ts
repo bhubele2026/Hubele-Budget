@@ -40,6 +40,11 @@ import type {
   BankingCheckExplain,
   BankingNeedsYou,
   BankingReview,
+  BrainFact,
+  BrainLearnResult,
+  BrainPatchBody,
+  BrainResponse,
+  BrainTeachBody,
   CategorizationRunResult,
   CategorizationSettings,
   CategorizationSettingsInput,
@@ -94,6 +99,9 @@ import type {
   WatchAskHistory,
   WatchAskInput,
   WatchFinding,
+  WatchFixes,
+  WatchForgetResult,
+  WatchLearned,
   WatchMorning,
   WatchRecordResponse,
   WatchResponse,
@@ -3099,6 +3107,743 @@ export const useAnswerWatchFinding = <
   TContext
 > => {
   return useMutation(getAnswerWatchFindingMutationOptions(options));
+};
+
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export const getGetWatchLearnedUrl = () => {
+  return `/api/watch/learned`;
+};
+
+export const getWatchLearned = async (
+  options?: RequestInit,
+): Promise<WatchLearned> => {
+  return customFetch<WatchLearned>(getGetWatchLearnedUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchLearnedQueryKey = () => {
+  return [`/api/watch/learned`] as const;
+};
+
+export const getGetWatchLearnedQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchLearned>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchLearnedQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchLearned>>> = ({
+    signal,
+  }) => getWatchLearned({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchLearnedQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchLearned>>
+>;
+export type GetWatchLearnedQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What the Watch has learned about this household
+ */
+
+export function useGetWatchLearned<
+  TData = Awaited<ReturnType<typeof getWatchLearned>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchLearned>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchLearnedQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const getForgetWatchExpectedUrl = (id: string) => {
+  return `/api/watch/learned/expected/${id}`;
+};
+
+export const forgetWatchExpected = async (
+  id: string,
+  options?: RequestInit,
+): Promise<WatchForgetResult> => {
+  return customFetch<WatchForgetResult>(getForgetWatchExpectedUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getForgetWatchExpectedMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof forgetWatchExpected>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["forgetWatchExpected"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return forgetWatchExpected(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ForgetWatchExpectedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof forgetWatchExpected>>
+>;
+
+export type ForgetWatchExpectedMutationError = ErrorType<void>;
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const useForgetWatchExpected = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof forgetWatchExpected>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof forgetWatchExpected>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getForgetWatchExpectedMutationOptions(options));
+};
+
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export const getGetWatchFixesUrl = () => {
+  return `/api/watch/fixes`;
+};
+
+export const getWatchFixes = async (
+  options?: RequestInit,
+): Promise<WatchFixes> => {
+  return customFetch<WatchFixes>(getGetWatchFixesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchFixesQueryKey = () => {
+  return [`/api/watch/fixes`] as const;
+};
+
+export const getGetWatchFixesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchFixes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchFixesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchFixes>>> = ({
+    signal,
+  }) => getWatchFixes({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchFixesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchFixes>>
+>;
+export type GetWatchFixesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Which one cut gets the household out of debt soonest
+ */
+
+export function useGetWatchFixes<
+  TData = Awaited<ReturnType<typeof getWatchFixes>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchFixes>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchFixesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export const getGetWatchBrainUrl = () => {
+  return `/api/watch/brain`;
+};
+
+export const getWatchBrain = async (
+  options?: RequestInit,
+): Promise<BrainResponse> => {
+  return customFetch<BrainResponse>(getGetWatchBrainUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchBrainQueryKey = () => {
+  return [`/api/watch/brain`] as const;
+};
+
+export const getGetWatchBrainQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchBrain>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchBrain>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchBrainQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchBrain>>> = ({
+    signal,
+  }) => getWatchBrain({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchBrain>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchBrainQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchBrain>>
+>;
+export type GetWatchBrainQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What H2 knows about this household
+ */
+
+export function useGetWatchBrain<
+  TData = Awaited<ReturnType<typeof getWatchBrain>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchBrain>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchBrainQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export const getTeachBrainFactUrl = () => {
+  return `/api/watch/brain/facts`;
+};
+
+export const teachBrainFact = async (
+  brainTeachBody: BrainTeachBody,
+  options?: RequestInit,
+): Promise<BrainFact> => {
+  return customFetch<BrainFact>(getTeachBrainFactUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(brainTeachBody),
+  });
+};
+
+export const getTeachBrainFactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof teachBrainFact>>,
+    TError,
+    { data: BodyType<BrainTeachBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof teachBrainFact>>,
+  TError,
+  { data: BodyType<BrainTeachBody> },
+  TContext
+> => {
+  const mutationKey = ["teachBrainFact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof teachBrainFact>>,
+    { data: BodyType<BrainTeachBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return teachBrainFact(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TeachBrainFactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof teachBrainFact>>
+>;
+export type TeachBrainFactMutationBody = BodyType<BrainTeachBody>;
+export type TeachBrainFactMutationError = ErrorType<void>;
+
+/**
+ * @summary Tell H2 something, or record a decision
+ */
+export const useTeachBrainFact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof teachBrainFact>>,
+    TError,
+    { data: BodyType<BrainTeachBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof teachBrainFact>>,
+  TError,
+  { data: BodyType<BrainTeachBody> },
+  TContext
+> => {
+  return useMutation(getTeachBrainFactMutationOptions(options));
+};
+
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export const getPatchBrainFactUrl = (id: string) => {
+  return `/api/watch/brain/facts/${id}`;
+};
+
+export const patchBrainFact = async (
+  id: string,
+  brainPatchBody: BrainPatchBody,
+  options?: RequestInit,
+): Promise<BrainFact> => {
+  return customFetch<BrainFact>(getPatchBrainFactUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(brainPatchBody),
+  });
+};
+
+export const getPatchBrainFactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof patchBrainFact>>,
+    TError,
+    { id: string; data: BodyType<BrainPatchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof patchBrainFact>>,
+  TError,
+  { id: string; data: BodyType<BrainPatchBody> },
+  TContext
+> => {
+  const mutationKey = ["patchBrainFact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof patchBrainFact>>,
+    { id: string; data: BodyType<BrainPatchBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return patchBrainFact(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PatchBrainFactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof patchBrainFact>>
+>;
+export type PatchBrainFactMutationBody = BodyType<BrainPatchBody>;
+export type PatchBrainFactMutationError = ErrorType<void>;
+
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export const usePatchBrainFact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof patchBrainFact>>,
+    TError,
+    { id: string; data: BodyType<BrainPatchBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof patchBrainFact>>,
+  TError,
+  { id: string; data: BodyType<BrainPatchBody> },
+  TContext
+> => {
+  return useMutation(getPatchBrainFactMutationOptions(options));
+};
+
+/**
+ * @summary Delete a taught fact or decision
+ */
+export const getDeleteBrainFactUrl = (id: string) => {
+  return `/api/watch/brain/facts/${id}`;
+};
+
+export const deleteBrainFact = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteBrainFactUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBrainFactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrainFact>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteBrainFact>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteBrainFact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteBrainFact>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteBrainFact(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBrainFactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteBrainFact>>
+>;
+
+export type DeleteBrainFactMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a taught fact or decision
+ */
+export const useDeleteBrainFact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBrainFact>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteBrainFact>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteBrainFactMutationOptions(options));
+};
+
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export const getMarkBrainFactWrongUrl = (id: string) => {
+  return `/api/watch/brain/facts/${id}/wrong`;
+};
+
+export const markBrainFactWrong = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getMarkBrainFactWrongUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getMarkBrainFactWrongMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBrainFactWrong>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markBrainFactWrong>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["markBrainFactWrong"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markBrainFactWrong>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return markBrainFactWrong(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkBrainFactWrongMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markBrainFactWrong>>
+>;
+
+export type MarkBrainFactWrongMutationError = ErrorType<void>;
+
+/**
+ * @summary Say a learned fact is wrong
+ */
+export const useMarkBrainFactWrong = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markBrainFactWrong>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markBrainFactWrong>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getMarkBrainFactWrongMutationOptions(options));
+};
+
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export const getLearnBrainNowUrl = () => {
+  return `/api/watch/brain/learn`;
+};
+
+export const learnBrainNow = async (
+  options?: RequestInit,
+): Promise<BrainLearnResult> => {
+  return customFetch<BrainLearnResult>(getLearnBrainNowUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLearnBrainNowMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof learnBrainNow>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof learnBrainNow>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["learnBrainNow"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof learnBrainNow>>,
+    void
+  > = () => {
+    return learnBrainNow(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LearnBrainNowMutationResult = NonNullable<
+  Awaited<ReturnType<typeof learnBrainNow>>
+>;
+
+export type LearnBrainNowMutationError = ErrorType<void>;
+
+/**
+ * @summary Learn now (owner only)
+ */
+export const useLearnBrainNow = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof learnBrainNow>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof learnBrainNow>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLearnBrainNowMutationOptions(options));
 };
 
 /**

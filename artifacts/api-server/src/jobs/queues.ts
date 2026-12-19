@@ -9,6 +9,8 @@ export const QUEUES = {
   categorizeBatch: "categorize.batch",
   monitorHousehold: "monitor.household",
   watchHousehold: "watch.household",
+  watchLearn: "watch.learn",
+  brainLearn: "brain.learn",
   receiptExtract: "receipt.extract",
   smsInbound: "sms.inbound",
   metricsSnapshot: "metrics.snapshot",

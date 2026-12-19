@@ -8,7 +8,9 @@ import { handleCategorizeJobs } from "./handlers/categorize";
 import { METRICS_CRON, METRICS_TZ, handleMetricsSnapshot } from "./handlers/metricsSnapshot";
 import { MONITOR_CRON, MONITOR_TZ, handleMonitorJobs } from "./handlers/monitor";
 import { handleSmsInbound } from "./handlers/smsInbound";
+import { BRAIN_CRON, BRAIN_TZ, handleBrainJobs } from "./handlers/brain";
 import { WATCH_CRON, WATCH_TZ, handleWatchJobs } from "./handlers/watch";
+import { WATCH_LEARN_CRON, WATCH_LEARN_TZ, handleWatchLearn } from "./handlers/watchLearn";
 import { handleTxnArrived } from "./handlers/txnArrived";
 import { WATCH_MORNING_CRON, WATCH_MORNING_TZ, handleWatchMorning } from "./handlers/watchMorning";
 import { ALL_QUEUES, QUEUES, RETIRED_SCHEDULES, dlqName, queueOptions } from "./queues";
@@ -40,6 +42,12 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   // (Watch W1) The hourly look at each household's budget: a worker, and one fan-out tick at five past every hour.
   await boss.work(QUEUES.watchHousehold, handleWatchJobs);
   await boss.schedule(QUEUES.watchHousehold, WATCH_CRON, { fanout: true }, { tz: WATCH_TZ });
+  // (Watch W3) The nightly learning pass (baselines): a worker, and one 03:50 fan-out tick, after the nightly record.
+  await boss.work(QUEUES.watchLearn, handleWatchLearn);
+  await boss.schedule(QUEUES.watchLearn, WATCH_LEARN_CRON, { fanout: true }, { tz: WATCH_LEARN_TZ });
+  // (Watch W6) The nightly learner: what H2 knows about each household. A worker, and one 04:15 fan-out tick.
+  await boss.work(QUEUES.brainLearn, handleBrainJobs);
+  await boss.schedule(QUEUES.brainLearn, BRAIN_CRON, { fanout: true }, { tz: BRAIN_TZ });
   // (PR-E) The nightly progress snapshot: a worker, and one 03:30 fan-out tick.
   await boss.work(QUEUES.metricsSnapshot, handleMetricsSnapshot);
   await boss.schedule(QUEUES.metricsSnapshot, METRICS_CRON, { fanout: true }, { tz: METRICS_TZ });

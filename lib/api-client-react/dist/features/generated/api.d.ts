@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -909,6 +909,235 @@ export declare const useAnswerWatchFinding: <TError = ErrorType<void>, TContext 
     id: string;
     data: BodyType<WatchAnswerBody>;
 }, TContext>;
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export declare const getGetWatchLearnedUrl: () => string;
+export declare const getWatchLearned: (options?: RequestInit) => Promise<WatchLearned>;
+export declare const getGetWatchLearnedQueryKey: () => readonly ["/api/watch/learned"];
+export declare const getGetWatchLearnedQueryOptions: <TData = Awaited<ReturnType<typeof getWatchLearned>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchLearned>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchLearned>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchLearnedQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchLearned>>>;
+export type GetWatchLearnedQueryError = ErrorType<unknown>;
+/**
+ * @summary What the Watch has learned about this household
+ */
+export declare function useGetWatchLearned<TData = Awaited<ReturnType<typeof getWatchLearned>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchLearned>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Forget an "expected" rule
+ */
+export declare const getForgetWatchExpectedUrl: (id: string) => string;
+export declare const forgetWatchExpected: (id: string, options?: RequestInit) => Promise<WatchForgetResult>;
+export declare const getForgetWatchExpectedMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof forgetWatchExpected>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof forgetWatchExpected>>, TError, {
+    id: string;
+}, TContext>;
+export type ForgetWatchExpectedMutationResult = NonNullable<Awaited<ReturnType<typeof forgetWatchExpected>>>;
+export type ForgetWatchExpectedMutationError = ErrorType<void>;
+/**
+ * @summary Forget an "expected" rule
+ */
+export declare const useForgetWatchExpected: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof forgetWatchExpected>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof forgetWatchExpected>>, TError, {
+    id: string;
+}, TContext>;
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export declare const getGetWatchFixesUrl: () => string;
+export declare const getWatchFixes: (options?: RequestInit) => Promise<WatchFixes>;
+export declare const getGetWatchFixesQueryKey: () => readonly ["/api/watch/fixes"];
+export declare const getGetWatchFixesQueryOptions: <TData = Awaited<ReturnType<typeof getWatchFixes>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchFixes>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchFixes>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchFixesQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchFixes>>>;
+export type GetWatchFixesQueryError = ErrorType<unknown>;
+/**
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export declare function useGetWatchFixes<TData = Awaited<ReturnType<typeof getWatchFixes>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchFixes>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export declare const getGetWatchBrainUrl: () => string;
+export declare const getWatchBrain: (options?: RequestInit) => Promise<BrainResponse>;
+export declare const getGetWatchBrainQueryKey: () => readonly ["/api/watch/brain"];
+export declare const getGetWatchBrainQueryOptions: <TData = Awaited<ReturnType<typeof getWatchBrain>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchBrainQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchBrain>>>;
+export type GetWatchBrainQueryError = ErrorType<unknown>;
+/**
+ * @summary What H2 knows about this household
+ */
+export declare function useGetWatchBrain<TData = Awaited<ReturnType<typeof getWatchBrain>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchBrain>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export declare const getTeachBrainFactUrl: () => string;
+export declare const teachBrainFact: (brainTeachBody: BrainTeachBody, options?: RequestInit) => Promise<BrainFact>;
+export declare const getTeachBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+        data: BodyType<BrainTeachBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+    data: BodyType<BrainTeachBody>;
+}, TContext>;
+export type TeachBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof teachBrainFact>>>;
+export type TeachBrainFactMutationBody = BodyType<BrainTeachBody>;
+export type TeachBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Tell H2 something, or record a decision
+ */
+export declare const useTeachBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+        data: BodyType<BrainTeachBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof teachBrainFact>>, TError, {
+    data: BodyType<BrainTeachBody>;
+}, TContext>;
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export declare const getPatchBrainFactUrl: (id: string) => string;
+export declare const patchBrainFact: (id: string, brainPatchBody: BrainPatchBody, options?: RequestInit) => Promise<BrainFact>;
+export declare const getPatchBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+        id: string;
+        data: BodyType<BrainPatchBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+    id: string;
+    data: BodyType<BrainPatchBody>;
+}, TContext>;
+export type PatchBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof patchBrainFact>>>;
+export type PatchBrainFactMutationBody = BodyType<BrainPatchBody>;
+export type PatchBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export declare const usePatchBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+        id: string;
+        data: BodyType<BrainPatchBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof patchBrainFact>>, TError, {
+    id: string;
+    data: BodyType<BrainPatchBody>;
+}, TContext>;
+/**
+ * @summary Delete a taught fact or decision
+ */
+export declare const getDeleteBrainFactUrl: (id: string) => string;
+export declare const deleteBrainFact: (id: string, options?: RequestInit) => Promise<void>;
+export declare const getDeleteBrainFactMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+    id: string;
+}, TContext>;
+export type DeleteBrainFactMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBrainFact>>>;
+export type DeleteBrainFactMutationError = ErrorType<void>;
+/**
+ * @summary Delete a taught fact or decision
+ */
+export declare const useDeleteBrainFact: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof deleteBrainFact>>, TError, {
+    id: string;
+}, TContext>;
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export declare const getMarkBrainFactWrongUrl: (id: string) => string;
+export declare const markBrainFactWrong: (id: string, options?: RequestInit) => Promise<void>;
+export declare const getMarkBrainFactWrongMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+    id: string;
+}, TContext>;
+export type MarkBrainFactWrongMutationResult = NonNullable<Awaited<ReturnType<typeof markBrainFactWrong>>>;
+export type MarkBrainFactWrongMutationError = ErrorType<void>;
+/**
+ * @summary Say a learned fact is wrong
+ */
+export declare const useMarkBrainFactWrong: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof markBrainFactWrong>>, TError, {
+    id: string;
+}, TContext>;
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export declare const getLearnBrainNowUrl: () => string;
+export declare const learnBrainNow: (options?: RequestInit) => Promise<BrainLearnResult>;
+export declare const getLearnBrainNowMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+export type LearnBrainNowMutationResult = NonNullable<Awaited<ReturnType<typeof learnBrainNow>>>;
+export type LearnBrainNowMutationError = ErrorType<void>;
+/**
+ * @summary Learn now (owner only)
+ */
+export declare const useLearnBrainNow: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof learnBrainNow>>, TError, void, TContext>;
 /**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.
  * @summary What the proactive monitor noticed (open by default), newest first

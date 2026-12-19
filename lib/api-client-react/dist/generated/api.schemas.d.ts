@@ -6313,6 +6313,12 @@ export declare const WatchFindingKind: {
     readonly cash_under_cushion: "cash_under_cushion";
     readonly debt_pace: "debt_pace";
     readonly card_creep: "card_creep";
+    readonly pace_ahead: "pace_ahead";
+    readonly price_creep: "price_creep";
+    readonly renewal_ahead: "renewal_ahead";
+    readonly line_habit: "line_habit";
+    readonly category_trend: "category_trend";
+    readonly fees_interest: "fees_interest";
 };
 export type WatchFindingSeverity = (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
 export declare const WatchFindingSeverity: {
@@ -6353,6 +6359,156 @@ export interface WatchFinding {
     closedAt: string | null;
     /** @nullable */
     answer: WatchFindingAnswer;
+}
+export type BrainAboutType = (typeof BrainAboutType)[keyof typeof BrainAboutType];
+export declare const BrainAboutType: {
+    readonly store: "store";
+    readonly category: "category";
+    readonly bill: "bill";
+    readonly debt: "debt";
+    readonly person: "person";
+};
+export interface BrainAbout {
+    type: BrainAboutType;
+    /**
+     * A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+     * @maxLength 120
+     */
+    key: string;
+    /** @maxLength 80 */
+    label: string;
+}
+export type BrainFactOrigin = (typeof BrainFactOrigin)[keyof typeof BrainFactOrigin];
+export declare const BrainFactOrigin: {
+    readonly learned: "learned";
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export type BrainFactTopic = (typeof BrainFactTopic)[keyof typeof BrainFactTopic];
+export declare const BrainFactTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+/**
+ * @nullable
+ */
+export type BrainFactPrevious = {
+    statement: string;
+    until: string;
+} | null;
+export interface BrainFact {
+    id: string;
+    origin: BrainFactOrigin;
+    topic: BrainFactTopic;
+    /** A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only. */
+    statement: string;
+    pinned: boolean;
+    /**
+     * First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+     * @nullable
+     */
+    authorName: string | null;
+    since: string;
+    updatedAt: string;
+    /** @nullable */
+    previous: BrainFactPrevious;
+    about: BrainAbout | null;
+    neverFlag: boolean;
+}
+export type BrainTopicTopic = (typeof BrainTopicTopic)[keyof typeof BrainTopicTopic];
+export declare const BrainTopicTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainTopic {
+    topic: BrainTopicTopic;
+    facts: BrainFact[];
+}
+export interface BrainResponse {
+    topics: BrainTopic[];
+    total: number;
+    /** @nullable */
+    lastLearnedAt: string | null;
+}
+export type BrainTeachBodyTopic = (typeof BrainTeachBodyTopic)[keyof typeof BrainTeachBodyTopic];
+export declare const BrainTeachBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export type BrainTeachBodyKind = (typeof BrainTeachBodyKind)[keyof typeof BrainTeachBodyKind];
+export declare const BrainTeachBodyKind: {
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export interface BrainTeachBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement: string;
+    topic?: BrainTeachBodyTopic;
+    kind: BrainTeachBodyKind;
+    about?: BrainAbout;
+    neverFlag?: boolean;
+}
+export type BrainPatchBodyTopic = (typeof BrainPatchBodyTopic)[keyof typeof BrainPatchBodyTopic];
+export declare const BrainPatchBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainPatchBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement?: string;
+    pinned?: boolean;
+    topic?: BrainPatchBodyTopic;
+    neverFlag?: boolean;
+}
+export interface BrainLearnResult {
+    derived: number;
+    written: number;
+    updated: number;
+    superseded: number;
+    closed: number;
+    unchanged: number;
 }
 export type WatchRunRowTrigger = (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
 export declare const WatchRunRowTrigger: {
@@ -6482,6 +6638,65 @@ export declare const WatchAnswerBodyAnswer: {
 };
 export interface WatchAnswerBody {
     answer: WatchAnswerBodyAnswer;
+}
+export type WatchLearnedCounts = {
+    merchants: number;
+    categories: number;
+    lines: number;
+    repeatMerchants: number;
+    yearly: number;
+};
+export interface WatchExpectedRule {
+    id: string;
+    kind: string;
+    /** One plain line saying what is expected. */
+    line: string;
+    createdAt: string;
+}
+export interface WatchLearned {
+    counts: WatchLearnedCounts;
+    /** @nullable */
+    computedAt: string | null;
+    /** Full weeks the weekly normals rest on. */
+    weeksCovered: number;
+    expected: WatchExpectedRule[];
+    loweredKinds: string[];
+}
+export interface WatchForgetResult {
+    ok: boolean;
+}
+export type WatchFixKind = (typeof WatchFixKind)[keyof typeof WatchFixKind];
+export declare const WatchFixKind: {
+    readonly repeat_charge: "repeat_charge";
+    readonly line_overshoot: "line_overshoot";
+    readonly category_trend: "category_trend";
+};
+export interface WatchFix {
+    id: string;
+    kind: WatchFixKind;
+    name: string;
+    /** Dollars a month. */
+    monthly: number;
+    /** @nullable */
+    daysSooner: number | null;
+    getsOutOfDebt: boolean;
+    /** @nullable */
+    interestSaved: number | null;
+    /**
+     * YYYY-MM with this amount added.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+}
+export interface WatchFixes {
+    /**
+     * The plan as set, YYYY-MM.
+     * @nullable
+     */
+    debtFreeMonth: string | null;
+    /** @nullable */
+    skipped: string | null;
+    fixes: WatchFix[];
 }
 export interface AgentFindingList {
     findings: AgentFinding[];

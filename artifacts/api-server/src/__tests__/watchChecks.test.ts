@@ -429,10 +429,10 @@ describe("runWatchChecks", () => {
     expect(r.detail.cash_under_cushion).toMatchObject({ status: "ran" });
   });
 
-  it("⭐ the Watch judges ONLY its ten kinds: the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
+  it("⭐ the Watch judges ONLY its sixteen kinds (ten, and the six learned ones of W3): the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
     const r = runWatchChecks(facts({}));
     expect(Object.keys(r.detail).sort()).toEqual(
-      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total"].sort(),
+      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest"].sort(),
     );
     expect(r.ranKinds).not.toContain("bank_stale");
     expect(r.detail.weekly_line).toEqual({ status: "skipped", reason: "no weekly split is set" });

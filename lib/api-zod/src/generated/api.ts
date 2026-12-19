@@ -12292,6 +12292,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12337,6 +12343,12 @@ export const GetWatchResponse = zod.object({
         "cash_under_cushion",
         "debt_pace",
         "card_creep",
+        "pace_ahead",
+        "price_creep",
+        "renewal_ahead",
+        "line_habit",
+        "category_trend",
+        "fees_interest",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -12446,6 +12458,12 @@ export const AnswerWatchFindingResponse = zod.object({
     "cash_under_cushion",
     "debt_pace",
     "card_creep",
+    "pace_ahead",
+    "price_creep",
+    "renewal_ahead",
+    "line_habit",
+    "category_trend",
+    "fees_interest",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   summary: zod.string().describe("One plain line with the figures."),
@@ -12464,6 +12482,308 @@ export const AnswerWatchFindingResponse = zod.object({
   answer: zod
     .union([zod.literal("expected"), zod.literal("dismiss"), zod.literal(null)])
     .nullable(),
+});
+
+/**
+ * (Watch W3) How many stores, categories and weeks the Watch has a normal for and when it was last computed, the active "expected" rules (one plain line each), and the finding kinds lowered one step because they were dismissed 3 times in 30 days.
+ * @summary What the Watch has learned about this household
+ */
+export const GetWatchLearnedResponse = zod.object({
+  counts: zod.object({
+    merchants: zod.number(),
+    categories: zod.number(),
+    lines: zod.number(),
+    repeatMerchants: zod.number(),
+    yearly: zod.number(),
+  }),
+  computedAt: zod.coerce.date().nullable(),
+  weeksCovered: zod.number().describe("Full weeks the weekly normals rest on."),
+  expected: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.string(),
+      line: zod.string().describe("One plain line saying what is expected."),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+  loweredKinds: zod.array(zod.string()),
+});
+
+/**
+ * @summary Forget an "expected" rule
+ */
+export const ForgetWatchExpectedParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ForgetWatchExpectedResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * (Watch W3) The top 5 cuts, each scored by the app's own payoff simulation with that amount added to the plan every month. Days sooner is first-of-month to first-of-month (the simulation reports the debt-free month).
+ * @summary Which one cut gets the household out of debt soonest
+ */
+export const GetWatchFixesResponse = zod.object({
+  debtFreeMonth: zod.string().nullable().describe("The plan as set, YYYY-MM."),
+  skipped: zod.string().nullable(),
+  fixes: zod.array(
+    zod.object({
+      id: zod.string(),
+      kind: zod.enum(["repeat_charge", "line_overshoot", "category_trend"]),
+      name: zod.string(),
+      monthly: zod.number().describe("Dollars a month."),
+      daysSooner: zod.number().nullable(),
+      getsOutOfDebt: zod.boolean(),
+      interestSaved: zod.number().nullable(),
+      debtFreeMonth: zod
+        .string()
+        .nullable()
+        .describe("YYYY-MM with this amount added."),
+    }),
+  ),
+});
+
+/**
+ * (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until its figures change materially. A learned fact that replaced an older one carries `previous` (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+ * @summary What H2 knows about this household
+ */
+export const getWatchBrainResponseTopicsItemFactsItemAboutOneKeyMax = 120;
+
+export const getWatchBrainResponseTopicsItemFactsItemAboutOneLabelMax = 80;
+
+export const GetWatchBrainResponse = zod.object({
+  topics: zod.array(
+    zod.object({
+      topic: zod.enum([
+        "people",
+        "income",
+        "bills",
+        "spending",
+        "stores",
+        "habits",
+        "debts",
+        "savings",
+        "goals",
+        "rules",
+        "other",
+      ]),
+      facts: zod.array(
+        zod.object({
+          id: zod.string(),
+          origin: zod.enum(["learned", "taught", "decision"]),
+          topic: zod.enum([
+            "people",
+            "income",
+            "bills",
+            "spending",
+            "stores",
+            "habits",
+            "debts",
+            "savings",
+            "goals",
+            "rules",
+            "other",
+          ]),
+          statement: zod
+            .string()
+            .describe(
+              "A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only.",
+            ),
+          pinned: zod.boolean(),
+          authorName: zod
+            .string()
+            .nullable()
+            .describe(
+              "First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.",
+            ),
+          since: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+          previous: zod
+            .object({
+              statement: zod.string(),
+              until: zod.coerce.date(),
+            })
+            .nullable(),
+          about: zod.union([
+            zod.object({
+              type: zod.enum(["store", "category", "bill", "debt", "person"]),
+              key: zod
+                .string()
+                .max(getWatchBrainResponseTopicsItemFactsItemAboutOneKeyMax)
+                .describe(
+                  "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+                ),
+              label: zod
+                .string()
+                .max(getWatchBrainResponseTopicsItemFactsItemAboutOneLabelMax),
+            }),
+            zod.null(),
+          ]),
+          neverFlag: zod.boolean(),
+        }),
+      ),
+    }),
+  ),
+  total: zod.number(),
+  lastLearnedAt: zod.coerce.date().nullable(),
+});
+
+/**
+ * Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes a minute a user). `about` links the fact to a store (its name), a budget category, a bill (recurring item), a debt or a member by id; `neverFlag` with a store or a category means the Watch does not raise findings for it again (never a late bill, cash under the cushion, a shortfall, a debt behind its pace, or the weekly total).
+ * @summary Tell H2 something, or record a decision
+ */
+export const teachBrainFactBodyStatementMax = 240;
+
+export const teachBrainFactBodyAboutKeyMax = 120;
+
+export const teachBrainFactBodyAboutLabelMax = 80;
+
+export const TeachBrainFactBody = zod.object({
+  statement: zod.string().min(1).max(teachBrainFactBodyStatementMax),
+  topic: zod
+    .enum([
+      "people",
+      "income",
+      "bills",
+      "spending",
+      "stores",
+      "habits",
+      "debts",
+      "savings",
+      "goals",
+      "rules",
+      "other",
+    ])
+    .optional(),
+  kind: zod.enum(["taught", "decision"]),
+  about: zod
+    .object({
+      type: zod.enum(["store", "category", "bill", "debt", "person"]),
+      key: zod
+        .string()
+        .max(teachBrainFactBodyAboutKeyMax)
+        .describe(
+          "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+        ),
+      label: zod.string().max(teachBrainFactBodyAboutLabelMax),
+    })
+    .optional(),
+  neverFlag: zod.boolean().optional(),
+});
+
+/**
+ * @summary Edit a taught fact or decision, or pin or unpin any fact
+ */
+export const PatchBrainFactParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const patchBrainFactBodyStatementMax = 240;
+
+export const PatchBrainFactBody = zod.object({
+  statement: zod.string().min(1).max(patchBrainFactBodyStatementMax).optional(),
+  pinned: zod.boolean().optional(),
+  topic: zod
+    .enum([
+      "people",
+      "income",
+      "bills",
+      "spending",
+      "stores",
+      "habits",
+      "debts",
+      "savings",
+      "goals",
+      "rules",
+      "other",
+    ])
+    .optional(),
+  neverFlag: zod.boolean().optional(),
+});
+
+export const patchBrainFactResponseAboutOneKeyMax = 120;
+
+export const patchBrainFactResponseAboutOneLabelMax = 80;
+
+export const PatchBrainFactResponse = zod.object({
+  id: zod.string(),
+  origin: zod.enum(["learned", "taught", "decision"]),
+  topic: zod.enum([
+    "people",
+    "income",
+    "bills",
+    "spending",
+    "stores",
+    "habits",
+    "debts",
+    "savings",
+    "goals",
+    "rules",
+    "other",
+  ]),
+  statement: zod
+    .string()
+    .describe(
+      "A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only.",
+    ),
+  pinned: zod.boolean(),
+  authorName: zod
+    .string()
+    .nullable()
+    .describe(
+      "First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.",
+    ),
+  since: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+  previous: zod
+    .object({
+      statement: zod.string(),
+      until: zod.coerce.date(),
+    })
+    .nullable(),
+  about: zod.union([
+    zod.object({
+      type: zod.enum(["store", "category", "bill", "debt", "person"]),
+      key: zod
+        .string()
+        .max(patchBrainFactResponseAboutOneKeyMax)
+        .describe(
+          "A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.",
+        ),
+      label: zod.string().max(patchBrainFactResponseAboutOneLabelMax),
+    }),
+    zod.null(),
+  ]),
+  neverFlag: zod.boolean(),
+});
+
+/**
+ * @summary Delete a taught fact or decision
+ */
+export const DeleteBrainFactParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+ * @summary Say a learned fact is wrong
+ */
+export const MarkBrainFactWrongParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
+ * Runs the nightly learner for this household now. It reads what is already stored; it never calls the bank.
+ * @summary Learn now (owner only)
+ */
+export const LearnBrainNowResponse = zod.object({
+  derived: zod.number(),
+  written: zod.number(),
+  updated: zod.number(),
+  superseded: zod.number(),
+  closed: zod.number(),
+  unchanged: zod.number(),
 });
 
 /**

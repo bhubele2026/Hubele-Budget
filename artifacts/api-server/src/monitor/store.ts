@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { db, agentFindingsTable, type AgentFinding } from "@workspace/db";
+import { withoutNeverFlagged } from "../watch/brain/neverFlag";
 import { SEVERITY_RANK, type Finding, type FindingKind, type FindingSeverity } from "./types";
 
 // (AI-3) The findings ledger's rules, in one place.
@@ -91,6 +92,9 @@ export async function upsertFindings(
   const created: AgentFinding[] = [];
   const events: UpsertResult["events"] = [];
   let deferred = 0;
+  // (Watch W6) What a member said never to raise again (a store or a category) is not filed; kinds that say money is at
+  // risk are never dropped. A finding left out here is also not "seen", so an open one of the same key clears below.
+  findings = (await withoutNeverFlagged(tx, householdId, findings)).kept;
   const keys = [...new Set(findings.map((f) => f.dedupeKey))];
   const existingRows = keys.length
     ? await tx
