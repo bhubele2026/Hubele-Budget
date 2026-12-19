@@ -105,9 +105,25 @@ describe("planned rows: a past Weekly Spend row with nothing on the forecast clo
     expect(hookRowClosed(past, undefined, "weekly", TODAY)).toBe(false);
   });
 
-  it("an unnamed cadence reads as monthly, so a row never closes early", () => {
+  it("a monthly hook row never closes, however long ago it was", () => {
+    const row = plan("spend", "2026-05-05", { hookCurve: { itemAmount: -350, onCurve: false }, amount: 0 });
+    expect(hookRowClosed(row, undefined, "monthly", "2027-06-01")).toBe(false);
+  });
+
+  it("an unknown cadence never closes", () => {
     const row = plan("spend", "2026-12-05", { hookCurve: { itemAmount: -350, onCurve: false }, amount: 0 });
-    expect(hookRowClosed(row, undefined, undefined, TODAY)).toBe(false);
-    expect(hookRowClosed(row, undefined, undefined, "2027-01-01")).toBe(true);
+    expect(hookRowClosed(row, undefined, undefined, "2027-06-01")).toBe(false);
+  });
+
+  it("a weekly row the server marks carried stays listed", () => {
+    const row = plan("spend", "2026-12-05", { hookCurve: { itemAmount: -350, onCurve: false }, amount: 0 });
+    const carried = { carriedTo: "2026-12-12", cadence: "weekly" } as never;
+    expect(hookRowClosed(row, carried, "weekly", TODAY)).toBe(false);
+    expect(hookRowClosed(row, undefined, "weekly", TODAY)).toBe(true);
+  });
+
+  it("the cadence on the hook line counts when the item's own is not named", () => {
+    const row = plan("spend", "2026-12-05", { hookCurve: { itemAmount: -350, onCurve: false }, amount: 0 });
+    expect(hookRowClosed(row, { cadence: "weekly" } as never, undefined, TODAY)).toBe(true);
   });
 });
