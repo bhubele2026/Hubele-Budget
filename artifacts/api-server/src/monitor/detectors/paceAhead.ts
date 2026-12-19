@@ -68,6 +68,7 @@ export function detectPaceAhead(facts: MonitorFacts): CheckResult {
           projected: projectedC / 100,
           runsOutDay: runsOut,
           weeksUsed: b.shapeWeeks,
+          ...(b.usualWeekly !== undefined ? { usualWeek: b.usualWeekly } : {}),
         },
       ),
     });

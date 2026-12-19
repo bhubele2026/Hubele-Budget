@@ -27,7 +27,8 @@ export const WINDOW_DAYS = 180;
 export const WEEKS_BACK = 26;
 export const FULL_MONTHS_BACK = 6;
 export const SHAPE_WEEKS = 8;
-export const HABIT_WEEKS = 6;
+/** The weeks a line's habit and usual week are read over: the same last 8 full weeks the Brain's weekly-line facts use. */
+export const HABIT_WEEKS = 8;
 /** Fewer usable weeks than this and a weekly line has no shape (the pace check skips). */
 export const MIN_SHAPE_WEEKS = 4;
 export const REPEAT_MONTHS = 3;
@@ -78,6 +79,58 @@ async function firstTxnDate(householdId: string): Promise<string | null> {
     .from(transactionsTable)
     .where(eq(transactionsTable.householdId, householdId));
   return r?.d ?? null;
+}
+
+/**
+ * The household's purchases between two days read from stored rows (capped, newest kept) through the same spend steps
+ * the pages use: `effectiveFiling`, the payment twins, superseded and expired holds, `classifyOutflow`, `spendAmount`.
+ * Only the history BEFORE the tracking start comes this way (the pages count nothing there); a test holds it equal to
+ * `buildSpendingFacts().spendRows` for a window inside tracking, so the two paths cannot drift apart.
+ */
+export async function readStoredSpend(
+  householdId: string,
+  from: string,
+  to: string,
+  supersede: Awaited<ReturnType<typeof findSupersededPendingForRange>>,
+): Promise<{ rows: Array<{ id: string; date: string; amount: number; description: string; categoryId: string | null }>; truncated: boolean }> {
+  const cats = await db
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
+    .from(budgetCategoriesTable)
+    .where(eq(budgetCategoriesTable.householdId, householdId));
+  const ctx: SpendContext = {
+    categoriesById: new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }])),
+    debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)),
+  };
+  const raw = await db
+    .select({
+      id: transactionsTable.id,
+      occurredOn: transactionsTable.occurredOn,
+      description: transactionsTable.description,
+      amount: transactionsTable.amount,
+      categoryId: transactionsTable.categoryId,
+      isTransfer: transactionsTable.isTransfer,
+      source: transactionsTable.source,
+      debtId: transactionsTable.debtId,
+      isExternalCardPayment: transactionsTable.isExternalCardPayment,
+      pfcDetailed: transactionsTable.pfcDetailed,
+      isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
+    })
+    .from(transactionsTable)
+    .where(and(eq(transactionsTable.householdId, householdId), gte(transactionsTable.occurredOn, from), lte(transactionsTable.occurredOn, to)))
+    .orderBy(sql`${transactionsTable.occurredOn} desc`, asc(transactionsTable.id))
+    .limit(ROW_CAP + 1);
+  const filingCtx: FilingContext = { uncategorizedIds: uncategorizedCategoryIds(cats) };
+  const twins = (await loadPaymentTwins(householdId, from, to)).skipIds;
+  const rows: Array<{ id: string; date: string; amount: number; description: string; categoryId: string | null }> = [];
+  for (const row of raw.slice(0, ROW_CAP)) {
+    if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
+    const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
+    const tx: SpendTxn = t;
+    if (classifyOutflow(tx, ctx).kind !== "spend") continue;
+    const spend = spendAmount(tx);
+    if (spend > 0) rows.push({ id: row.id, date: t.occurredOn, amount: r2(spend), description: row.description ?? "", categoryId: t.categoryId });
+  }
+  return { rows, truncated: raw.length > ROW_CAP };
 }
 
 /** Compute every baseline for a household as rows, without writing. Pure of writes; reads only stored rows. */
@@ -157,6 +210,7 @@ export async function computeBaselineRows(
         shapeWeeks: u?.weeks ?? 0,
         overWeeks: overs.length,
         habitWeeks: last.length,
+        usualWeekly: lastTotals.length ? median(lastTotals)! : 0,
         avgOvershoot: overs.length ? r2(overs.reduce((a, t) => a + (t - plan), 0) / overs.length) : 0,
         plan,
       };
@@ -186,43 +240,9 @@ export async function computeBaselineRows(
   }
   const preEnd = addDaysISO(TRACKING_START, -1) < yesterday ? addDaysISO(TRACKING_START, -1) : yesterday;
   if (rawFrom <= preEnd) {
-    const cats = await db
-      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind })
-      .from(budgetCategoriesTable)
-      .where(eq(budgetCategoriesTable.householdId, householdId));
-    const ctx: SpendContext = {
-      categoriesById: new Map(cats.map((c) => [c.id, { name: c.name, debtId: c.debtId, kind: c.kind }])),
-      debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)),
-    };
-    const old = await db
-      .select({
-        id: transactionsTable.id,
-        occurredOn: transactionsTable.occurredOn,
-        description: transactionsTable.description,
-        amount: transactionsTable.amount,
-        categoryId: transactionsTable.categoryId,
-        isTransfer: transactionsTable.isTransfer,
-        source: transactionsTable.source,
-        debtId: transactionsTable.debtId,
-        isExternalCardPayment: transactionsTable.isExternalCardPayment,
-        pfcDetailed: transactionsTable.pfcDetailed,
-        isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
-      })
-      .from(transactionsTable)
-      .where(and(eq(transactionsTable.householdId, householdId), gte(transactionsTable.occurredOn, rawFrom), lte(transactionsTable.occurredOn, preEnd)))
-      .orderBy(sql`${transactionsTable.occurredOn} desc`, asc(transactionsTable.id))
-      .limit(ROW_CAP + 1);
-    if (old.length > ROW_CAP) truncated = true;
-    const filingCtx: FilingContext = { uncategorizedIds: uncategorizedCategoryIds(cats) };
-    const twins = (await loadPaymentTwins(householdId, rawFrom, preEnd)).skipIds;
-    for (const row of old.slice(0, ROW_CAP)) {
-      if (supersede.replacedIds.has(row.id) || supersede.expiredIds.has(row.id) || twins.has(row.id)) continue;
-      const t = effectiveFiling(row, supersede.replacedBy.get(row.id), filingCtx);
-      const tx: SpendTxn = t;
-      if (classifyOutflow(tx, ctx).kind !== "spend") continue;
-      const spend = spendAmount(tx);
-      if (spend > 0) add(row.description, { id: row.id, date: t.occurredOn, amount: r2(spend), categoryId: t.categoryId });
-    }
+    const old = await readStoredSpend(householdId, rawFrom, preEnd, supersede);
+    if (old.truncated) truncated = true;
+    for (const r of old.rows) add(r.description, { id: r.id, date: r.date, amount: r.amount, categoryId: r.categoryId });
   }
 
   const windowStart = addDaysISO(todayISO, -WINDOW_DAYS);

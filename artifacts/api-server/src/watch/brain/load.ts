@@ -1,3 +1,4 @@
+import { PLANNED_ITEM_FRACTION_PERCENT } from "../../monitor/detectors/repeatUnplanned";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { clerkClient } from "@clerk/express";
 import {
@@ -125,6 +126,49 @@ async function loadWeeks(householdId: string, todayISO: string, firstDay: string
       };
     })
     .reverse();
+}
+
+/** What a plan already covers (stage 1's covered-rows rule): the ledger's matched rows, an active plan item named like the store, or a charge in a plan item's category near its size. */
+export function coveredBy(
+  cash: Awaited<ReturnType<typeof computeCashSignalDetailed>> | null,
+  billsSummary: Awaited<ReturnType<typeof buildBillsSummary>> | null,
+): { txnIds: Set<string>; signatures: Set<string>; items: Array<{ categoryId: string; amount: number }> } {
+  const txnIds = new Set<string>();
+  if (cash) {
+    for (const m of cash.ledger.matches) txnIds.add(m.txnId);
+    for (const o of cash.ledger.planOccurrences) if ((o.fate === "matched" || o.fate === "paid_on_evidence") && o.txnId) txnIds.add(o.txnId);
+  }
+  const active = [...(billsSummary?.bills ?? []), ...(billsSummary?.income ?? [])].filter((r) => r.item.active === "true");
+  const signatures = new Set(active.map((r) => merchantSignature(r.item.name)).filter((x) => x !== ""));
+  const items = active.filter((r) => r.item.categoryId && Math.abs(Number(r.item.amount)) > 0).map((r) => ({ categoryId: r.item.categoryId as string, amount: Math.abs(Number(r.item.amount)) }));
+  return { txnIds, signatures, items };
+}
+
+/**
+ * The store list's rows: the pages' own merchant totals (`byMerchant`) less every row a plan covers (a bill is not a
+ * store; debt payments, transfers and Ignore never reach the pages' totals at all), biggest first.
+ */
+export function storeRows(facts: Awaited<ReturnType<typeof buildSpendingFacts>>, covered: ReturnType<typeof coveredBy>): NonNullable<BrainData["stores"]>["rows"] {
+  const by = new Map<string, { name: string; cents: number; visits: number }>();
+  for (const m of facts.byMerchant) by.set(merchantSignature(m.name), { name: m.name, cents: toCents(m.total), visits: m.count });
+  for (const r of facts.spendRows) {
+    if (!(r.spend > 0) || !r.categoryId) continue; // the pages' merchant totals count categorized rows only
+    const sig = merchantSignature(r.description);
+    const cur = by.get(sig);
+    if (!cur) continue;
+    const c = toCents(r.spend);
+    const isCovered =
+      covered.txnIds.has(r.id) ||
+      covered.signatures.has(sig) ||
+      covered.items.some((i) => i.categoryId === r.categoryId && Math.abs(c - toCents(i.amount)) * 100 <= toCents(i.amount) * PLANNED_ITEM_FRACTION_PERCENT);
+    if (!isCovered) continue;
+    cur.cents -= c;
+    cur.visits -= 1;
+  }
+  return [...by]
+    .filter(([, v]) => v.visits > 0 && v.cents > 0)
+    .map(([signature, v]) => ({ name: v.name, signature, cents: v.cents, visits: v.visits }))
+    .sort((a, b) => b.cents - a.cents || a.signature.localeCompare(b.signature));
 }
 
 export async function loadBrainData(householdId: string, ownerUserId: string, todayISO: string, opts: LoadOptions = {}): Promise<BrainData> {
@@ -323,7 +367,7 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       ? {
           // Days of history inside the window: the window's own days, less any before the first row.
           daysCovered: firstDay ? Math.max(0, Math.min(storeFacts.range.daysCovered, Math.round((Date.parse(`${todayISO}T00:00:00Z`) - Date.parse(`${firstDay}T00:00:00Z`)) / 86_400_000) + 1)) : 0,
-          rows: storeFacts.byMerchant.map((m) => ({ name: m.name, signature: merchantSignature(m.name), cents: toCents(m.total), visits: m.count })),
+          rows: storeRows(storeFacts, coveredBy(cash, billsSummary)),
         }
       : null,
     repeats,

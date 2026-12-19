@@ -4,8 +4,8 @@ import { render, screen, cleanup, fireEvent, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WATCH_FIXES_KEY, WATCH_LEARNED_KEY } from "@/lib/mutationInvalidation";
 
-// (Watch W3) The "What H2 has learned" section, with the generated hooks mocked: it draws what the server sent, forgets
-// a rule through the one write.
+// (Watch W3) The pieces the one "What H2 knows about us" section draws (stats line, rules, best cut), with the generated
+// hooks mocked: they draw what the server sent, forget a rule through the one write, and draw nothing when empty.
 
 const forgetMutate = vi.fn();
 let learnedData: unknown;
@@ -19,15 +19,27 @@ vi.mock("@workspace/api-client-react/features", () => ({
   useForgetWatchExpected: () => ({ mutate: forgetMutate, isPending: false }),
 }));
 
-import { Learned, monthWords, soonerWords } from "./Learned";
+import { BestCut, ExpectedRule, learnedLine, monthWords, soonerWords, useLearned } from "./Learned";
 
+function Probe() {
+  const l = useLearned();
+  return (
+    <div>
+      <div data-testid="line">{l.line ?? ""}</div>
+      {l.expected.map((r) => (
+        <ExpectedRule key={r.id} rule={r} />
+      ))}
+      <BestCut />
+    </div>
+  );
+}
 
 function mount() {
   const qc = new QueryClient();
   const spy = vi.spyOn(qc, "invalidateQueries");
   render(
     <QueryClientProvider client={qc}>
-      <Learned />
+      <Probe />
     </QueryClientProvider>,
   );
   return spy;
@@ -36,9 +48,9 @@ function mount() {
 beforeEach(() => {
   forgetMutate.mockReset();
   learnedData = {
-    counts: { merchants: 42, categories: 11, lines: 3, repeatMerchants: 4, yearly: 1 },
+    counts: { merchants: 14, categories: 9, lines: 3, repeatMerchants: 4, yearly: 1 },
     computedAt: new Date(Date.now() - 3 * 3600_000).toISOString(),
-    weeksCovered: 8,
+    weeksCovered: 12,
     loweredKinds: [],
     expected: [{ id: "r1", kind: "big_charge", line: "A big charge: CEDAR PHARMACY, about $75 is expected.", createdAt: "2026-12-16T12:00:00Z" }],
   };
@@ -53,19 +65,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("<Learned />", () => {
-  it("says how much H2 has a normal for, and when it learned it", () => {
+describe("the learned pieces", () => {
+  it("says what H2 has learned from as one line of text", () => {
     mount();
-    expect(screen.getByTestId("learned-stores").textContent).toBe("42");
-    expect(screen.getByTestId("learned-categories").textContent).toBe("11");
-    expect(screen.getByTestId("learned-weeks").textContent).toBe("8");
-    expect(screen.getByTestId("watch-learned-counts").textContent).toMatch(/Learned 3 hours? ago/);
+    expect(screen.getByTestId("line").textContent).toBe("Learned from 12 weeks: 14 stores, 9 categories");
+    expect(learnedLine({ counts: { merchants: 1, categories: 1 }, weeksCovered: 1 })).toBe("Learned from 1 week: 1 store, 1 category");
+    expect(learnedLine({ counts: { merchants: 0, categories: 0 }, weeksCovered: 0 })).toBeNull();
+    expect(learnedLine(undefined)).toBeNull();
   });
 
-  it("lists each expected rule as one line with Forget, which calls the delete and refreshes the two reads", () => {
+  it("lists each expected rule as one row with where it came from and Forget, which calls the delete and refreshes the two reads", () => {
     const spy = mount();
     const row = screen.getByTestId("expected-rule");
     expect(within(row).getByText("A big charge: CEDAR PHARMACY, about $75 is expected.")).toBeTruthy();
+    expect(row.textContent).toContain("You answered Expected");
     fireEvent.click(within(row).getByRole("button", { name: "Forget" }));
     expect(forgetMutate).toHaveBeenCalledTimes(1);
     expect(forgetMutate.mock.calls[0]![0]).toEqual({ id: "r1" });
@@ -85,19 +98,19 @@ describe("<Learned />", () => {
     expect(screen.getByTestId("watch-learned-fixes").textContent).toContain("Debt-free Apr 2029");
   });
 
-  it("says so, in few words, when nothing is learned, expected or ranked", () => {
+  it("draws nothing for an empty state: no cut block without a row, no rule row without a rule", () => {
     learnedData = { counts: { merchants: 0, categories: 0, lines: 0, repeatMerchants: 0, yearly: 0 }, computedAt: null, weeksCovered: 0, loweredKinds: [], expected: [] };
     fixesData = { debtFreeMonth: null, skipped: "no debt is in the plan", fixes: [] };
     mount();
-    expect(screen.getByText("Nothing learned yet. H2 learns overnight.")).toBeTruthy();
-    expect(screen.getByText("Nothing marked expected.")).toBeTruthy();
-    expect(screen.getByText("Nothing to rank yet.")).toBeTruthy();
+    expect(screen.queryByTestId("watch-learned-fixes")).toBeNull();
+    expect(screen.queryByTestId("expected-rule")).toBeNull();
+    expect(screen.getByTestId("line").textContent).toBe("");
   });
 
   it("words: months, and days sooner", () => {
     expect(monthWords("2029-04")).toBe("Apr 2029");
     expect(monthWords(null)).toBe("");
-    expect(soonerWords({ daysSooner: 61, getsOutOfDebt: false })).toBe("61 days sooner");
+    expect(soonerWords({ daysSooner: 5, getsOutOfDebt: false })).toBe("5 days sooner");
     expect(soonerWords({ daysSooner: null, getsOutOfDebt: true })).toBe("Gets you out of debt");
   });
 });

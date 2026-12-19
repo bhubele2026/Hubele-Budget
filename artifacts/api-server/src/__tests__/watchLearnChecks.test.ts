@@ -244,13 +244,17 @@ describe("big_charge, learned", () => {
 describe("price_creep", () => {
   const sig = "cedar gym";
   const hash = shortHash(sig);
-  const run = (latest: number, previous: number[], over: Partial<WatchFacts> = {}, m: Partial<MerchantBaseline> = {}) => {
-    const base = merchant(sig, [latest, ...previous], { monthsCharged: 3, ...m });
-    base.charges[0]!.date = "2026-12-10";
-    return detectPriceCreep(facts({ ...over }, { merchants: { [hash]: base } }));
+  // Charges newest first, `gap` days apart, the newest on 2026-12-10.
+  const series = (amounts: number[], gap: number) => {
+    const day0 = Date.parse("2026-12-10T00:00:00Z");
+    return amounts.map((a, i) => ({ id: `${sig}-${i}`, date: new Date(day0 - i * gap * 86_400_000).toISOString().slice(0, 10), amount: a }));
   };
+  const withCharges = (amounts: number[], gap: number, over: Partial<MerchantBaseline> = {}): MerchantBaseline =>
+    ({ ...merchant(sig, amounts, { monthsCharged: 3, ...over }), charges: series(amounts, gap) });
+  const run = (latest: number, previous: number[], gap = 30, over: Partial<WatchFacts> = {}) =>
+    detectPriceCreep(facts({ ...over }, { merchants: { [hash]: withCharges([latest, ...previous], gap) } }));
 
-  it("pins 8% and $1: 7.99% is quiet; 8% and under $1 is quiet; 8% and $1 fires", () => {
+  it("pins 8% and $1 on a steady monthly price: 7.95% is quiet; 8% and under $1 is quiet; 8% and $1 fires", () => {
     expect(run(21.59, [20, 20, 20, 20])).toEqual([]); // 7.95%
     expect(run(9.99, [9.25, 9.25, 9.25, 9.25])).toEqual([]); // 8% but 74 cents
     const f = asFindings(run(21.6, [20, 20, 20, 20])); // exactly 8%, $1.60
@@ -259,31 +263,60 @@ describe("price_creep", () => {
     expect(f[0]!.payload.facts).toMatchObject({ amount: 21.6, usual: 20, rise: 1.6, previousCharges: 4, merchantHash: hash });
   });
 
-  it("needs 3 previous charges and compares the median of the previous 3 to 6 (not the mean)", () => {
-    expect(run(30, [20, 20])).toEqual([]);
-    // previous 6: 10, 20, 20, 20, 20, 90 -> median 20 (a mean of 30 would hide the rise)
-    expect(asFindings(run(30, [20, 20, 20, 20, 90, 10]))).toHaveLength(1);
-    // only the previous 6 count: a 7th, older, charge is ignored
-    expect(asFindings(run(22, [20, 20, 20, 20, 20, 20, 500]))).toHaveLength(1);
+  it("a fixed $15 monthly charge that comes in at $18 raises one; so does a fixed yearly charge that rises", () => {
+    const m = asFindings(run(18, [15, 15, 15]));
+    expect(m).toHaveLength(1);
+    expect(m[0]!.payload.summary).toBe("A steady charge came in at $18, up $3 on its usual $15.");
+    const yearly = asFindings(run(70, [60, 60, 60], 365));
+    expect(yearly).toHaveLength(1);
+    expect(asFindings(run(18, [15, 15, 15], 7))).toHaveLength(1); // weekly
   });
 
-  it("leaves planned bills (bill_increase's) and one-off or occasional merchants alone, and old charges", () => {
-    expect(run(30, [20, 20, 20, 20], { plannedSignatures: [sig] })).toEqual([]);
-    expect(run(30, [20, 20, 20, 20], {}, { monthsCharged: 2 })).toEqual({ skipped: "no merchant has been charged in 3 separate months yet" });
-    const old = merchant(sig, [30, 20, 20, 20, 20], { monthsCharged: 3 });
+  it("a store with only two stable charges raises nothing (3 previous are needed)", () => {
+    const r = run(18, [15, 15]);
+    expect(Array.isArray(r) ? r : []).toEqual([]); // skipped, or an empty list: never a finding
+  });
+
+  it("a basket is not a price: variable stores raise nothing (fuel, grocer, online order, home goods, coffee, market)", () => {
+    // [latest, ...previous], newest first; each store's own made-up history, irregular amounts and spacing
+    const stores: Array<[number[], number]> = [
+      [[63, 45, 38, 52, 41], 9],
+      [[124, 118, 96, 110, 120], 7],
+      [[118, 70, 64, 75, 66], 11],
+      [[119, 83, 61, 95, 80], 13],
+      [[9, 7, 6, 8, 7], 3],
+      [[89, 64, 71, 55, 66], 6],
+    ];
+    for (const [amounts, gap] of stores) expect(run(amounts[0]!, amounts.slice(1), gap), amounts.join(",")).toEqual([]);
+    // the same steady amounts at irregular spacing are not a subscription either
+    const irregular = withCharges([18, 15, 15, 15], 30);
+    irregular.charges[1]!.date = "2026-12-01";
+    expect(detectPriceCreep(facts({}, { merchants: { [hash]: irregular } }))).toEqual([]);
+  });
+
+  it("compares the median of the previous 3 to 6 (not the mean) and ignores older ones", () => {
+    expect(asFindings(run(22, [20, 20, 20, 20, 20, 20, 500]))).toHaveLength(1); // a 7th, older, charge is ignored
+    expect(run(30, [20, 20, 20, 20, 90, 10])).toEqual([]); // not one price
+  });
+
+  it("leaves planned bills (bill_increase's) alone, and old charges", () => {
+    expect(run(30, [20, 20, 20, 20], 30, { plannedSignatures: [sig] })).toEqual([]);
+    const old = withCharges([30, 20, 20, 20, 20], 30);
+    old.charges = old.charges.map((c) => ({ ...c, date: `${c.date.slice(0, 4)}-0${Number(c.date.slice(5, 7)) % 10}-${c.date.slice(8)}` }));
     old.charges[0]!.date = "2026-10-01";
     expect(detectPriceCreep(facts({}, { merchants: { [hash]: old } }))).toEqual([]);
   });
 
   it("uses a newer charge from the hourly read as the latest", () => {
-    const base = merchant(sig, [20, 20, 20, 20], { monthsCharged: 3 });
-    const f = asFindings(detectPriceCreep(facts({ charges: [{ id: "new", date: "2026-12-15", spend: 25, signature: sig, categoryId: null }] }, { merchants: { [hash]: base } })));
+    const base = withCharges([15, 15, 15, 15], 30);
+    base.charges = base.charges.map((c, i) => ({ ...c, date: ["2026-11-14", "2026-10-15", "2026-09-15", "2026-08-16"][i]! }));
+    const f = asFindings(detectPriceCreep(facts({ charges: [{ id: "new", date: "2026-12-14", spend: 18, signature: sig, categoryId: null }] }, { merchants: { [hash]: base } })));
     expect(f).toHaveLength(1);
-    expect(f[0]!.payload.facts).toMatchObject({ amount: 25, txnIds: ["new"] });
+    expect(f[0]!.payload.facts).toMatchObject({ amount: 18, txnIds: ["new"] });
   });
 
-  it("skips when no merchant repeats yet", () => {
-    expect(detectPriceCreep(facts({}, { merchants: {} }))).toEqual({ skipped: "no merchant has been charged in 3 separate months yet" });
+  it("skips when no store has enough charges", () => {
+    expect(detectPriceCreep(facts({}, { merchants: {} }))).toEqual({ skipped: "no store has enough charges to judge a steady price yet" });
   });
 });
 
@@ -311,7 +344,7 @@ describe("renewal_ahead", () => {
 });
 
 describe("line_habit", () => {
-  const run = (overWeeks: number, habitWeeks = 6, plan = 40, linePlan = 40) =>
+  const run = (overWeeks: number, habitWeeks = 8, plan = 40, linePlan = 40) =>
     detectLineHabit(
       facts(
         { week: { start: "2026-12-13", end: "2026-12-19", weeklyAmount: 40, lines: [{ categoryId: "c-a", name: "Line A", amount: linePlan, spent: 0 }] } },
@@ -319,18 +352,18 @@ describe("line_habit", () => {
       ),
     );
 
-  it("pins 4 of 6: 3 is quiet, 4 fires, once a month", () => {
-    expect(asFindings(run(3))).toEqual([]);
-    const f = asFindings(run(4));
+  it("pins 5 of 8: 4 is quiet, 5 fires, once a month", () => {
+    expect(asFindings(run(4))).toEqual([]);
+    const f = asFindings(run(5));
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ kind: "line_habit", severity: "watch", dedupeKey: "line_habit:c-a:2026-12" });
-    expect(f[0]!.payload.summary).toBe("Line A ended over in 4 of the last 6 weeks, by about $13 on average.");
-    expect(f[0]!.payload.facts).toMatchObject({ overWeeks: 4, weeks: 6, avgOvershoot: 12.5 });
+    expect(f[0]!.payload.summary).toBe("Line A ended over in 5 of the last 8 weeks, by about $13 on average.");
+    expect(f[0]!.payload.facts).toMatchObject({ overWeeks: 5, weeks: 8, avgOvershoot: 12.5 });
   });
 
-  it("skips under 6 full weeks, and waits when the line's amount changed since the pass", () => {
-    expect(run(4, 5)).toEqual({ skipped: "fewer than 6 full weeks of history" });
-    expect(asFindings(run(5, 6, 40, 45))).toEqual([]);
+  it("skips under 8 full weeks, and waits when the line's amount changed since the pass", () => {
+    expect(run(5, 7)).toEqual({ skipped: "fewer than 8 full weeks of history" });
+    expect(asFindings(run(6, 8, 40, 45))).toEqual([]);
   });
 });
 
@@ -399,7 +432,7 @@ describe("plain dates in every learned kind", () => {
         merchants: { [shortHash(sig)]: merchant(sig, [20, 22, 25, 21]) },
         yearly: [{ hash: "abc1234567", date: "2025-12-28", amount: 59.99, txnId: "t-year", categoryId: "cat-s" }],
         debtPostings: [{ debtId: "d-1", name: "Harbor Card", asOf: "2026-12-16", interest: 14.2, fees: 35 }],
-        lines: { "c-a": { categoryId: "c-a", shares: [0, 0.1, 0.2, 0.3, 0.5, 0.8, 1], shapeWeeks: 8, overWeeks: 4, habitWeeks: 6, avgOvershoot: 12, plan: 100 } },
+        lines: { "c-a": { categoryId: "c-a", shares: [0, 0.1, 0.2, 0.3, 0.5, 0.8, 1], shapeWeeks: 8, overWeeks: 6, habitWeeks: 8, avgOvershoot: 12, plan: 100 } },
       },
     );
     const r = runWatchChecks(f);

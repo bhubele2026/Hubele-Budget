@@ -215,6 +215,8 @@ export interface LineBaseline {
   /** Of the last `habitWeeks` full weeks, how many ended over the line's weekly amount; the average overshoot of those. */
   overWeeks: number;
   habitWeeks: number;
+  /** The usual week: the median of those same weeks' totals in the line's category, dollars (what the Brain says the line "usually runs"). Absent on rows stored before it was added. */
+  usualWeekly?: number;
   avgOvershoot: number;
   /** The weekly amount the habit was measured against. */
   plan: number;

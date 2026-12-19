@@ -14,7 +14,8 @@ import { TREND_MIN_DOLLARS, TREND_PERCENT } from "../detectors/categoryTrend";
 //
 // Candidates:
 //   repeat_charge   a merchant charged in 3 or more months that no plan covers (not named like an active recurring item,
-//                   none of its charges matched to a plan, not in a bill's category): the median monthly total.
+//                   none of its charges matched to a plan, not in a bill's category, not in a weekly line's category):
+//                   the median monthly total.
 //   line_overshoot  a weekly line's average weekly overshoot over the last 6 full weeks, x 4.33 a month.
 //   category_trend  a category's monthly rise (the same 20% and $25 as the `category_trend` check).
 
@@ -65,6 +66,8 @@ export async function loadRankedFixes(householdId: string, ownerUserId: string, 
   const matchedIds = new Set(matched.map((m) => m.txnId as string));
   const catName = new Map(cats.map((c) => [c.id, c.name]));
 
+  // A store inside a weekly split line belongs to that line (its own overshoot candidate below), never to a "repeat charge".
+  const lineCategories = new Set(baselines.filter((b) => b.kind === BASELINE_KIND.line).map((b) => b.key));
   const candidates: FixCandidate[] = [];
   const names = new Map<string, string>();
   const sampleTxn = new Map<string, string>();
@@ -77,7 +80,7 @@ export async function loadRankedFixes(householdId: string, ownerUserId: string, 
       const m = s as MerchantBaseline;
       const months = repeatMonths.get(m.hash);
       if (!months || m.monthsCharged < 3 || covered.has(m.hash)) continue;
-      if (m.categoryId && billCategories.has(m.categoryId)) continue;
+      if (m.categoryId && (billCategories.has(m.categoryId) || lineCategories.has(m.categoryId))) continue;
       if (m.charges.some((c) => matchedIds.has(c.id))) continue;
       const sorted = [...months].sort((a, c) => a - c);
       const mid = sorted.length % 2 ? sorted[(sorted.length - 1) / 2]! : (sorted[sorted.length / 2 - 1]! + sorted[sorted.length / 2]!) / 2;

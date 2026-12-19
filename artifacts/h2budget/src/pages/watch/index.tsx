@@ -28,7 +28,6 @@ import {
   SEVERITY_WORD,
 } from "@/lib/watchView";
 import { BigNumber, Card, ChoiceChips, GrowFill, Label, btnLink, btnSecondary, emptyNote, table, td, tdNum, th, whole } from "@/ui";
-import { Learned } from "./learned/Learned";
 
 const MIN = 60_000;
 const WATCH_CACHE = { staleTime: 2 * MIN, gcTime: 30 * MIN } as const;
@@ -184,22 +183,16 @@ export default function WatchPage() {
         )}
       </Card>
 
-      <Learned />
-
       <Brain />
 
+      {days.length > 0 ? (
       <Card
         title="Record"
         aside={<ChoiceChips value={span} onChange={(v) => setSpan(v === "90" ? "90" : "30")} options={SPAN_OPTIONS} ariaLabel="Record length" />}
         className="span-12"
         data-testid="watch-record"
       >
-        {days.length === 0 ? (
-          <div className="py-2 text-body text-secondary-ink" data-testid="watch-record-none">
-            The record starts with the first look of the day.
-          </div>
-        ) : (
-          <>
+        <>
             <div className="mb-4 grid gap-6 md:grid-cols-2">
               <div data-testid="watch-spark-bank">
                 <Label>{bankFallback ? `Checking · ${shortDate(bankFallback.date)}` : "Checking"}</Label>
@@ -238,9 +231,9 @@ export default function WatchPage() {
                 </tbody>
               </table>
             </div>
-          </>
-        )}
+        </>
       </Card>
+      ) : null}
 
       <Card
         title="Handled"

@@ -20,7 +20,6 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: (a: { predicate?: (q: { queryKey: unknown[] }) => boolean }) => h.invalidations.push(a) }),
 }));
 
-vi.mock("./learned/Learned", () => ({ Learned: () => <div data-testid="learned-stub" /> }));
 // (Watch W6) The Brain section has its own test (brain/brain.test.tsx); this page test does not render it.
 vi.mock("./brain/Brain", () => ({ default: () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
@@ -163,6 +162,13 @@ describe("the Watch page", () => {
     (h.watch as { week: unknown }).week = null;
     render(<WatchPage />);
     expect(screen.getByTestId("watch-week-none")).toBeTruthy();
+  });
+
+  it("a page with no record days draws no Record card (an empty-state card is not shown)", () => {
+    h.record = { from: "2026-11-20", to: "2026-12-19", days: [] };
+    render(<WatchPage />);
+    expect(screen.queryByTestId("watch-record")).toBeNull();
+    expect(screen.queryByText("The record starts with the first look of the day.")).toBeNull();
   });
 
   it("Expected, Dismiss and Look now opt out of the global write rule and mark the Watch and the findings list stale", () => {

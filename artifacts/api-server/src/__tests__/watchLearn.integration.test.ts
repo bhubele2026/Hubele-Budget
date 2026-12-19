@@ -76,7 +76,8 @@ import { buildBudgetMonthView } from "../routes/budget";
 import { computeCashSignal, computeCashSignalDetailed } from "../lib/cashSignal";
 import { buildMoneyPosition, POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
 import { computeDebtPlan, loadPlanDebts, loadPlanSettings } from "../lib/debtPlan";
-import { recomputeBaselines } from "../monitor/learn/baselines";
+import { readStoredSpend, recomputeBaselines } from "../monitor/learn/baselines";
+import { findSupersededPendingForRange } from "../lib/supersededPending";
 import { handleWatchLearn } from "../jobs/handlers/watchLearn";
 import { shortHash } from "../monitor/hash";
 import { merchantSignature } from "../lib/merchantNameExtract";
@@ -203,6 +204,7 @@ beforeAll(async () => {
   for (const n of ["fuel", "misc"]) cat2[n] = await mk(HH2, OWNER2, n === "fuel" ? "Fuel" : "Odds and ends");
   await tx(HH2, OWNER2, "OLD START", 9, "2025-11-20", cat2.misc);
   await tx(HH2, OWNER2, "ANNUAL ZOO PASS", 59.99, "2025-12-28", cat2.misc);
+  for (const [m, a] of [["06", 15], ["07", 15], ["08", 15], ["09", 15], ["10", 15], ["11", 18]] as const) await tx(HH2, OWNER2, "CEDAR STREAMING", a, `2026-${m}-05`, cat2.misc);
   for (const [m, a] of [["06", 100], ["07", 100], ["08", 100], ["09", 140], ["10", 140], ["11", 140]] as const) await tx(HH2, OWNER2, "CEDAR FUEL STOP", a, `2026-${m}-05`, cat2.fuel);
 
   await recomputeBaselines(HH, OWNER, TODAY, NOW);
@@ -255,11 +257,11 @@ describe("the baselines: what is normal", () => {
   it("a weekly line's shape of the week and its habit", async () => {
     const a = (await baseline("line", cat.a))!.stats as any;
     expect(a.shares).toEqual([0.4, 0.7, 0.8, 0.9, 0.95, 1, 1]);
-    expect(a).toMatchObject({ shapeWeeks: 8, overWeeks: 0, habitWeeks: 6, plan: 100 });
+    expect(a).toMatchObject({ shapeWeeks: 8, overWeeks: 0, habitWeeks: 8, plan: 100 });
     const b = (await baseline("line", cat.b))!.stats as any;
     expect(b.shares).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.7, 1]);
     const c = (await baseline("line", cat.c))!.stats as any;
-    expect(c).toMatchObject({ overWeeks: 5, habitWeeks: 6, avgOvershoot: 10, plan: 20 });
+    expect(c).toMatchObject({ overWeeks: 5, habitWeeks: 8, avgOvershoot: 10, plan: 20 });
   });
 
   it("is idempotent, and one household's baselines never touch another's", async () => {
@@ -331,11 +333,11 @@ describe("the learned checks, end to end", () => {
     expect(JSON.stringify(creep[0])).not.toMatch(/GYM/i);
   });
 
-  it("line_habit: 5 of the last 6 weeks over, one a month", async () => {
+  it("line_habit: 5 of the last 8 weeks over, one a month", async () => {
     const habit = await ofKind("line_habit");
     expect(habit).toHaveLength(1);
     expect(habit[0]!.dedupeKey).toBe(`line_habit:${cat.c}:2026-12`);
-    expect(factsOf(habit[0]!)).toMatchObject({ overWeeks: 5, weeks: 6, avgOvershoot: 10, amount: 20 });
+    expect(factsOf(habit[0]!)).toMatchObject({ overWeeks: 5, weeks: 8, avgOvershoot: 10, amount: 20 });
   });
 
   it("⭐ fees_interest: equals the nightly debt snapshot to the cent", async () => {
@@ -368,7 +370,8 @@ describe("the learned checks, end to end", () => {
 
     const creep = await ofKind("price_creep", HH2);
     expect(creep).toHaveLength(1);
-    expect(factsOf(creep[0]!)).toMatchObject({ amount: 140, usual: 120 }); // the 180-day window starts after June's charge
+    // a steady $15 a month that came in at $18; the fuel stop (a different price each month) is not a price and raises nothing
+    expect(factsOf(creep[0]!)).toMatchObject({ amount: 18, usual: 15, merchantHash: hashOf("CEDAR STREAMING") });
     // the 13-month fixture's one-off from last November is past its date and not raised
     expect(ren.map((f) => factsOf(f).lastDate)).not.toContain("2025-11-20");
   });
@@ -490,7 +493,7 @@ describe("the ranked fix", () => {
     // the biggest unplanned repeat (a gas station, $277 a month by its median month) leads; the pharmacy is not a repeat
     expect(fixes[0]).toMatchObject({ kind: "repeat_charge", name: "HARBOR GAS", monthly: 277 });
     const line = fixes.find((f) => f.kind === "line_overshoot");
-    expect(line).toMatchObject({ name: "Line C", monthly: 36.08 }); // 10 x 5/6 x 4.33
+    expect(line).toMatchObject({ name: "Line C", monthly: 27.06 }); // 10 x 5/8 x 4.33
     expect(fixes.map((f) => f.name)).not.toContain("CEDAR PHARMACY");
   });
 });
@@ -521,5 +524,25 @@ describe("with all of it on, nothing the household sees moved", () => {
     const n = (await db.select().from(transactionsTable).where(eq(transactionsTable.householdId, HH))).length;
     await look(undefined, undefined, 480_000);
     expect((await db.select().from(transactionsTable).where(eq(transactionsTable.householdId, HH))).length).toBe(n);
+  });
+});
+
+describe("⭐ the older-history read and the pages' purchase rule are one rule", () => {
+  it("for a window inside tracking, readStoredSpend yields the same row ids and amounts as buildSpendingFacts().spendRows", async () => {
+    // The awkward rows: a transfer, a held charge, a refund-sized positive row, a card payment look-alike.
+    await db.insert(transactionsTable).values([
+      { userId: OWNER, householdId: HH, occurredOn: "2026-11-10", description: "TRANSFER TO SAVINGS", amount: "-200.00", source: "manual", pending: false, isTransfer: true },
+      { userId: OWNER, householdId: HH, occurredOn: "2026-12-10", description: "CEDAR HELD CHARGE", amount: "-33.00", source: "manual", pending: true },
+      { userId: OWNER, householdId: HH, occurredOn: "2026-11-20", description: "CEDAR REFUND", amount: "12.00", source: "manual", pending: false },
+    ]);
+    const from = "2026-10-01";
+    const to = "2026-12-15";
+    const supersede = await findSupersededPendingForRange(HH, from, to);
+    const stored = await readStoredSpend(HH, from, to, supersede);
+    const pages = await buildSpendingFacts(HH, from, to, { supersede });
+    const key = (r: { id: string; amount?: number; spend?: number }) => `${r.id}:${Math.round((r.amount ?? r.spend ?? 0) * 100)}`;
+    expect(stored.rows.length).toBeGreaterThan(20);
+    expect(stored.truncated).toBe(false);
+    expect(stored.rows.map(key).sort()).toEqual(pages.spendRows.map(key).sort());
   });
 });

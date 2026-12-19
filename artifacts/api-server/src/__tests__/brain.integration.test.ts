@@ -78,6 +78,8 @@ import { merchantSignature } from "../lib/merchantNameExtract";
 import { resolveAvalancheTargetDebt } from "../lib/avalancheSim";
 import { brainContext, figuresOf, neverFlagKeys, PROTECTED_KINDS, recallFacts, runLearner, teachFact } from "../watch/brain";
 import { loadBrainData } from "../watch/brain/load";
+import { recomputeBaselines } from "../monitor/learn/baselines";
+import { watchBaselinesTable } from "@workspace/db";
 import { median } from "../watch/brain/format";
 import { handleBrainJobs, householdsToLearn } from "../jobs/handlers/brain";
 import brainRouter, { resetBrainWriteLimit } from "../routes/watchBrain";
@@ -351,10 +353,25 @@ describe("the learner, on sixteen weeks of invented history", () => {
     expect((await factOf("subs.repeats"))!.statement).toBe("1 repeat charge on no plan, about $32 a month.");
   });
 
+  it("⭐ one figure for a weekly line: the Brain's 'usually runs' and 'over in N of 8' equal the Watch's baseline for the same line", async () => {
+    await recomputeBaselines(HH, OWNER, TODAY, NOW);
+    for (const id of [cat.grocer, cat.dining, cat.fun]) {
+      const [b] = await db.select().from(watchBaselinesTable).where(and(eq(watchBaselinesTable.householdId, HH), eq(watchBaselinesTable.kind, "line"), eq(watchBaselinesTable.key, id)));
+      const base = b!.stats as { usualWeekly: number; overWeeks: number; habitWeeks: number };
+      const d = dataOf(await factOf(`weekly.line:${id}`));
+      expect(Math.round(base.usualWeekly * 100), id).toBe(d.typicalCents);
+      expect(base.overWeeks, id).toBe(d.weeksOver);
+      expect(base.habitWeeks, id).toBe(d.weeks);
+    }
+    await db.delete(watchBaselinesTable).where(eq(watchBaselinesTable.householdId, HH)); // leave the look to the flat rule, as the next tests expect
+  });
+
   it("⭐ parity: the top stores equal the spending facts' merchants for 90 days", async () => {
     const f = await buildSpendingFacts(HH, addDaysISO(TODAY, -89), TODAY);
     const stores = dataOf(await factOf("stores.top")).stores as Array<{ name: string; cents: number; visits: number; signature: string }>;
-    expect(stores.map((s) => [s.name, s.cents, s.visits])).toEqual(f.byMerchant.slice(0, 5).map((m) => [m.name, Math.round(m.total * 100), m.count]));
+    // The pages' merchant totals, less the rows a plan covers: one $25 Cedar Hardware row is matched to a plan occurrence.
+    const expected = f.byMerchant.map((m) => [m.name, Math.round(m.total * 100) - (m.name === "Cedar Hardware" ? 2500 : 0), m.count - (m.name === "Cedar Hardware" ? 1 : 0)]);
+    expect(stores.map((s) => [s.name, s.cents, s.visits])).toEqual(expected.slice(0, 5));
     expect(stores[0]!.signature).toBe(merchantSignature(stores[0]!.name));
   });
 

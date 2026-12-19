@@ -11,11 +11,13 @@ import {
   usePatchBrainFact,
   useTeachBrainFact,
   type BrainFact,
+  type WatchExpectedRule,
 } from "@workspace/api-client-react/features";
 import { useGetBillsSummary, useListCategories, useListDebts } from "@workspace/api-client-react";
 import { useOwner } from "@/hooks/useOwner";
 import { shortDateOfInstant } from "@/lib/dates";
 import { Card, Chip, Label, btn, btnLink, btnLinkDanger, btnSecondary, input } from "@/ui";
+import { BestCut, ExpectedRule, useLearned } from "../learned/Learned";
 import { ABOUT_OPTIONS, canNeverFlag, errorWords, MAX_STATEMENT, TOPIC_TITLES, visibleRows, whoWords, type AboutKind } from "./brainView";
 
 const MIN = 60_000;
@@ -266,12 +268,34 @@ function TopicBlock({ topic, facts }: { topic: string; facts: BrainFact[] }) {
   );
 }
 
+/** A fact that says "do not flag this" (never-flag), or a rule or decision a member added: one list, with the answered "Expected" rules. */
+const isRule = (topic: string, f: BrainFact): boolean => f.neverFlag || topic === "rules";
+
+function RulesBlock({ facts, expected }: { facts: BrainFact[]; expected: WatchExpectedRule[] }) {
+  if (facts.length + expected.length === 0) return null;
+  return (
+    <section className="border-t border-brand-line pt-4" data-testid="brain-rules">
+      <Label>Rules and decisions</Label>
+      <ul className="mt-1">
+        {expected.map((r) => (
+          <ExpectedRule key={r.id} rule={r} />
+        ))}
+        {facts.map((f) => (
+          <FactRow key={f.id} f={f} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function Brain() {
   const owner = useOwner();
   const brain = useGetWatchBrain({ query: BRAIN_CACHE as never });
   const learn = useLearnBrainNow();
   const data = brain.data;
   const topics = data?.topics ?? [];
+  const learned = useLearned();
+  const ruleFacts = topics.flatMap((t) => t.facts.filter((f) => isRule(t.topic, f)));
   const learnedAny = topics.some((t) => t.facts.some((f) => f.origin === "learned"));
 
   return (
@@ -297,7 +321,9 @@ export default function Brain() {
             </div>
           ) : data?.lastLearnedAt ? (
             <div className="flex flex-wrap items-center justify-between gap-3" data-testid="brain-learned-at">
-              <div className="text-micro text-secondary-ink">Learned {shortDateOfInstant(data.lastLearnedAt)}</div>
+              <div className="text-micro text-secondary-ink" data-testid="brain-learned-line">
+                {learned.line ? `${learned.line} · ` : ""}Updated {shortDateOfInstant(data.lastLearnedAt)}
+              </div>
               {owner === true ? (
                 <button type="button" className={btnLink} disabled={learn.isPending} onClick={() => learn.mutate()} data-testid="brain-learn-now">
                   {learn.isPending ? "Learning…" : "Learn now"}
@@ -306,9 +332,12 @@ export default function Brain() {
             </div>
           ) : null}
           {learn.isError ? <div className="text-label text-bad-ink">That did not go through. Try again.</div> : null}
-          {topics.map((t) => (
-            <TopicBlock key={t.topic} topic={t.topic} facts={t.facts} />
-          ))}
+          {topics.map((t) => {
+            const rest = t.facts.filter((f) => !isRule(t.topic, f));
+            return rest.length > 0 ? <TopicBlock key={t.topic} topic={t.topic} facts={rest} /> : null;
+          })}
+          <BestCut />
+          <RulesBlock facts={ruleFacts} expected={learned.expected} />
           <TellBox />
         </div>
       )}

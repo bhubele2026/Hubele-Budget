@@ -2,13 +2,13 @@ import type { Finding, MonitorFacts } from "../types";
 import { needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 import { monthKeyOf, needLearned } from "./learnedHelpers";
 
-// line_habit: a weekly line that ended OVER its weekly amount in 4 or more of the last 6 full weeks. One finding per
+// line_habit: a weekly line that ended OVER its weekly amount in 5 or more of the last 8 full weeks (the same 8 weeks the Brain's weekly-line facts read). One finding per
 // line per month, with the count and the average overshoot of the weeks it ended over (`watch_baselines` kind `line`).
 // "Over" is the Overview card's own rule (spend above the amount, to the cent), measured against the line's amount
 // as of last night's pass; if the amount changed since, the check waits for the next pass.
 
-export const HABIT_OVER_WEEKS = 4;
-export const HABIT_WEEKS = 6;
+export const HABIT_OVER_WEEKS = 5;
+export const HABIT_WEEKS = 8;
 
 export function detectLineHabit(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);

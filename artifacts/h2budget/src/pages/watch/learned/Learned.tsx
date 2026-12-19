@@ -5,19 +5,21 @@ import {
   useForgetWatchExpected,
   useGetWatchFixes,
   useGetWatchLearned,
+  type WatchExpectedRule,
 } from "@workspace/api-client-react/features";
-import { relativeTime } from "@/lib/dates";
+import { shortDateOfInstant } from "@/lib/dates";
 import { invalidateWatchLearned, OWN_INVALIDATION } from "@/lib/mutationInvalidation";
-import { dataState, hasData } from "@/lib/queryState";
-import { Card, Label, btnLink, emptyNote, td, tdNum, th, whole } from "@/ui";
+import { Label, btnLink, td, tdNum, th, whole } from "@/ui";
 
 /**
- * (Watch W3) WHAT H2 HAS LEARNED — one section for the Watch page, mounted by the page (not here).
- *
- * No props. It reads, with generated hooks and an explicit `staleTime`: `GET /watch/learned` (how much H2 has a normal for, and the "expected" rules) and `GET /watch/fixes`
- * (the ranked cuts). The one write, "Forget", moves no money: it refreshes these two reads and nothing else.
- *
- * Every figure here arrives computed by the server; nothing is calculated in this file.
+ * (Watch W3) WHAT H2 HAS LEARNED: the pieces the one "What H2 knows about us" section (the Brain's) draws, so the page
+ * has ONE section and says nothing twice. Nothing here is a card of its own:
+ *   - `useLearned()`: the learning stats as one line ("Learned from 12 weeks: 14 stores, 9 categories") and the
+ *     "expected" rules, from `GET /watch/learned`;
+ *   - `<BestCut />`: the ranked cuts from `GET /watch/fixes`; it renders nothing without a row;
+ *   - `<ExpectedRule />`: one "do not flag this" row with its Forget (the one write; it moves no money and refreshes
+ *     these two reads only).
+ * Every figure arrives computed by the server; nothing is calculated in this file.
  */
 
 const LEARNED_CACHE = { staleTime: 5 * 60_000, gcTime: 30 * 60_000 } as const;
@@ -36,94 +38,66 @@ export function soonerWords(f: { daysSooner: number | null; getsOutOfDebt: boole
   return `${f.daysSooner} days sooner`;
 }
 
-export function Learned() {
+/** "Learned from 12 weeks: 14 stores, 9 categories"; null when nothing is learned yet. */
+export function learnedLine(l: { counts: { merchants: number; categories: number }; weeksCovered: number } | undefined): string | null {
+  if (!l || l.counts.merchants + l.counts.categories === 0) return null;
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return `Learned from ${n(l.weeksCovered, "week", "weeks")}: ${n(l.counts.merchants, "store", "stores")}, ${n(l.counts.categories, "category", "categories")}`;
+}
+
+export function useLearned() {
+  const q = useGetWatchLearned({ query: { queryKey: getGetWatchLearnedQueryKey(), ...LEARNED_CACHE } });
+  return { line: learnedLine(q.data), expected: q.data?.expected ?? [] };
+}
+
+/** One expected rule as a "do not flag this" row: what it covers, where it came from, and its own Forget. */
+export function ExpectedRule({ rule }: { rule: WatchExpectedRule }) {
   const qc = useQueryClient();
-  const learned = useGetWatchLearned({ query: { queryKey: getGetWatchLearnedQueryKey(), ...LEARNED_CACHE } });
-  const fixes = useGetWatchFixes({ query: { queryKey: getGetWatchFixesQueryKey(), ...LEARNED_CACHE } });
   const forget = useForgetWatchExpected({ mutation: { meta: OWN_INVALIDATION } });
-
-  const l = learned.data;
-  const state = dataState(learned);
-  const known = l ? l.counts.merchants + l.counts.categories + l.counts.lines : 0;
-
   return (
-    <div className="span-12 grid gap-4" data-testid="watch-learned">
-      <Card title="What H2 has learned" aside={l?.computedAt ? `Learned ${relativeTime(l.computedAt)}` : undefined} data-testid="watch-learned-counts">
-        {hasData(state) && l && known > 0 ? (
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <Label>Stores</Label>
-              <div className="fig text-medium" data-testid="learned-stores">{l.counts.merchants}</div>
-            </div>
-            <div>
-              <Label>Categories</Label>
-              <div className="fig text-medium" data-testid="learned-categories">{l.counts.categories}</div>
-            </div>
-            <div>
-              <Label>Weeks</Label>
-              <div className="fig text-medium" data-testid="learned-weeks">{l.weeksCovered}</div>
-            </div>
-          </div>
-        ) : (
-          <p className={emptyNote}>Nothing learned yet. H2 learns overnight.</p>
-        )}
-      </Card>
+    <li className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid="expected-rule">
+      <div className="min-w-0 flex-1">
+        <div className="break-words text-label text-foreground">{rule.line}</div>
+        <div className="mt-0.5 text-micro text-secondary-ink">You answered Expected · {shortDateOfInstant(rule.createdAt)}</div>
+      </div>
+      <button type="button" className={btnLink} disabled={forget.isPending} onClick={() => forget.mutate({ id: rule.id }, { onSuccess: () => invalidateWatchLearned(qc) })}>
+        Forget
+      </button>
+    </li>
+  );
+}
 
-      <Card title="Expected" data-testid="watch-learned-expected">
-        {l && l.expected.length > 0 ? (
-          <div className="-mx-5 overflow-x-auto md:-mx-6">
-            <table className="w-full">
-            <tbody>
-              {l.expected.map((r) => (
-                <tr key={r.id} data-testid="expected-rule">
-                  <td className={td}>{r.line}</td>
-                  <td className={`${td} text-right`}>
-                    <button
-                      type="button"
-                      className={btnLink}
-                      disabled={forget.isPending}
-                      onClick={() => forget.mutate({ id: r.id }, { onSuccess: () => invalidateWatchLearned(qc) })}
-                    >
-                      Forget
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className={emptyNote}>Nothing marked expected.</p>
-        )}
-      </Card>
-
-      <Card title="Best cut" aside={fixes.data?.debtFreeMonth ? `Debt-free ${monthWords(fixes.data.debtFreeMonth)}` : undefined} data-testid="watch-learned-fixes">
-        {fixes.data && fixes.data.fixes.length > 0 ? (
-          <div className="-mx-5 overflow-x-auto md:-mx-6">
-            <table className="w-full">
-            <thead>
-              <tr>
-                <th className={th}>What</th>
-                <th className={`${th} text-right`}>A month</th>
-                <th className={`${th} text-right`}>Debt-free</th>
+/** The ranked cuts: renders only with at least one row. */
+export function BestCut() {
+  const fixes = useGetWatchFixes({ query: { queryKey: getGetWatchFixesQueryKey(), ...LEARNED_CACHE } });
+  const d = fixes.data;
+  if (!d || d.fixes.length === 0) return null;
+  return (
+    <section className="border-t border-brand-line pt-4" data-testid="watch-learned-fixes">
+      <div className="flex items-baseline justify-between gap-3">
+        <Label>Best cut</Label>
+        {d.debtFreeMonth ? <span className="text-micro text-secondary-ink">Debt-free {monthWords(d.debtFreeMonth)}</span> : null}
+      </div>
+      <div className="-mx-5 overflow-x-auto md:-mx-6">
+        <table className="w-full">
+          <thead>
+            <tr>
+              <th className={th}>What</th>
+              <th className={`${th} text-right`}>A month</th>
+              <th className={`${th} text-right`}>Debt-free</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.fixes.map((f) => (
+              <tr key={f.id} data-testid="ranked-fix">
+                <td className={td}>{f.name}</td>
+                <td className={tdNum}>{whole(f.monthly)}</td>
+                <td className={tdNum}>{soonerWords(f)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {fixes.data.fixes.map((f) => (
-                <tr key={f.id} data-testid="ranked-fix">
-                  <td className={td}>{f.name}</td>
-                  <td className={tdNum}>{whole(f.monthly)}</td>
-                  <td className={tdNum}>{soonerWords(f)}</td>
-                </tr>
-              ))}
-            </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className={emptyNote}>{fixes.data?.skipped ? "Nothing to rank yet." : "No cut stands out."}</p>
-        )}
-      </Card>
-
-    </div>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

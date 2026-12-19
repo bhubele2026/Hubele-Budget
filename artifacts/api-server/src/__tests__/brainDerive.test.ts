@@ -2,6 +2,8 @@
 // Invented household "Cedar Hollow": every name and figure is made up.
 
 import { describe, it, expect } from "vitest";
+import { storeRows } from "../watch/brain/load";
+import { merchantSignature } from "../lib/merchantNameExtract";
 import {
   billsFact,
   billsHeaviestFact,
@@ -275,5 +277,30 @@ describe("helpers", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([1, 2, 3, 10])).toBe(3);
     expect(fit("a ".repeat(200)).length).toBeLessThanOrEqual(240);
+  });
+});
+
+describe("the store list leaves out what a plan covers", () => {
+  const facts = {
+    byMerchant: [
+      { name: "Hollow Rent Payment", total: 4950, count: 3, sampleCategoryName: "Bills", sampleCategoryId: "bills" },
+      { name: "Hollow Grocer", total: 770, count: 7, sampleCategoryName: "Groceries", sampleCategoryId: "grocer" },
+      { name: "Cedar Gym", total: 15, count: 1, sampleCategoryName: "Fitness", sampleCategoryId: "fit" },
+    ],
+    spendRows: [
+      { id: "r1", date: "2026-10-01", spend: 1650, description: "HOLLOW RENT PAYMENT", categoryId: "bills", pending: false },
+      { id: "r2", date: "2026-11-01", spend: 1650, description: "HOLLOW RENT PAYMENT", categoryId: "bills", pending: false },
+      { id: "r3", date: "2026-12-01", spend: 1650, description: "HOLLOW RENT PAYMENT", categoryId: "bills", pending: false },
+      { id: "g1", date: "2026-12-02", spend: 110, description: "HOLLOW GROCER", categoryId: "grocer", pending: false },
+      { id: "m1", date: "2026-12-03", spend: 15, description: "CEDAR GYM", categoryId: "fit", pending: false },
+    ],
+  } as never;
+  it("a bill matched to its plan, or named like a plan item, or at a plan item's size in its category, is not a store", () => {
+    const byLedger = storeRows(facts, { txnIds: new Set(["r1", "r2", "r3"]), signatures: new Set(), items: [] });
+    expect(byLedger.map((r) => r.name)).toEqual(["Hollow Grocer", "Cedar Gym"]);
+    const byName = storeRows(facts, { txnIds: new Set(), signatures: new Set([merchantSignature("Hollow Rent Payment")]), items: [] });
+    expect(byName.map((r) => r.name)).toEqual(["Hollow Grocer", "Cedar Gym"]);
+    const bySize = storeRows(facts, { txnIds: new Set(), signatures: new Set(), items: [{ categoryId: "bills", amount: 1650 }, { categoryId: "fit", amount: 15 }] });
+    expect(bySize.map((r) => [r.name, r.cents, r.visits])).toEqual([["Hollow Grocer", 77000, 7]]);
   });
 });

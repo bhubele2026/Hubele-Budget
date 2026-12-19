@@ -17,7 +17,12 @@ const h = vi.hoisted(() => ({
   wrong: [] as string[],
   learned: 0,
   cache: [] as Array<{ staleTime?: number; gcTime?: number } | undefined>,
+  learnedData: undefined as unknown,
+  fixesData: undefined as unknown,
+  forgot: [] as string[],
 }));
+
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: () => undefined }) }));
 
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@workspace/api-client-react/features", () => ({
@@ -29,6 +34,11 @@ vi.mock("@workspace/api-client-react/features", () => ({
   usePatchBrainFact: () => ({ mutate: (v: { id: string; data: Record<string, unknown> }, o?: { onSuccess?: () => void }) => { h.patched.push(v); o?.onSuccess?.(); }, isPending: false, isError: false, error: null }),
   useDeleteBrainFact: () => ({ mutate: (v: { id: string }) => h.deleted.push(v.id), isPending: false, isError: false, error: null }),
   useMarkBrainFactWrong: () => ({ mutate: (v: { id: string }) => h.wrong.push(v.id), isPending: false, isError: false, error: null }),
+  getGetWatchLearnedQueryKey: () => ["/api/watch/learned"],
+  getGetWatchFixesQueryKey: () => ["/api/watch/fixes"],
+  useGetWatchLearned: () => ({ data: h.learnedData, isLoading: false, isError: false }),
+  useGetWatchFixes: () => ({ data: h.fixesData, isLoading: false, isError: false }),
+  useForgetWatchExpected: () => ({ mutate: (v: { id: string }) => h.forgot.push(v.id), isPending: false }),
   useLearnBrainNow: () => ({ mutate: () => (h.learned += 1), isPending: false, isError: false }),
 }));
 vi.mock("@workspace/api-client-react", () => ({
@@ -63,6 +73,9 @@ const brain = (topics: Array<{ topic: string; facts: unknown[] }>, over: Record<
 
 beforeEach(() => {
   h.owner = true;
+  h.learnedData = { counts: { merchants: 14, categories: 9, lines: 0, repeatMerchants: 0, yearly: 0 }, computedAt: "2026-12-19T09:00:00.000Z", weeksCovered: 12, loweredKinds: [], expected: [] };
+  h.fixesData = { debtFreeMonth: null, skipped: "no debt is in the plan", fixes: [] };
+  h.forgot = [];
   h.loading = false;
   h.error = false;
   h.taught = [];
@@ -74,6 +87,51 @@ beforeEach(() => {
   h.brain = brain([{ topic: "spending", facts: [fact("a", { statement: "Groceries usually runs $185 a week; over in 2 of the last 8 weeks." })] }]);
 });
 afterEach(cleanup);
+
+describe("Brain: one section for what H2 learned, the rules and the best cut", () => {
+  afterEach(cleanup);
+  it("carries the learning stats as one line with the updated date, and no counters", () => {
+    h.brain = brain([{ topic: "spending", facts: [fact("a")] }]);
+    render(<Brain />);
+    expect(screen.getByTestId("brain-learned-line").textContent).toMatch(/^Learned from 12 weeks: 14 stores, 9 categories · Updated /);
+    expect(screen.queryByTestId("learned-stores")).toBeNull();
+  });
+
+  it("Best cut renders only with a row", () => {
+    h.brain = brain([{ topic: "spending", facts: [fact("a")] }]);
+    const { unmount } = render(<Brain />);
+    expect(screen.queryByTestId("watch-learned-fixes")).toBeNull();
+    unmount();
+    h.fixesData = { debtFreeMonth: "2029-04", skipped: null, fixes: [{ id: "f1", kind: "repeat_charge", name: "Harbor Gas", monthly: 277, daysSooner: 122, getsOutOfDebt: false, interestSaved: 1, debtFreeMonth: "2028-12" }] };
+    render(<Brain />);
+    expect(screen.getByTestId("watch-learned-fixes").textContent).toContain("Harbor Gas");
+  });
+
+  it("one list, Rules and decisions: an answered Expected rule and a never-flag note, each with its own control, and neither again under a topic", () => {
+    h.learnedData = { ...(h.learnedData as object), expected: [{ id: "r1", kind: "big_charge", line: "A big charge: Cedar Pharmacy, about $75 is expected.", createdAt: "2026-12-16T12:00:00.000Z" }] };
+    h.brain = brain([
+      { topic: "spending", facts: [fact("a")] },
+      { topic: "stores", facts: [fact("n1", { origin: "decision", topic: "stores", statement: "The hardware store is routine.", neverFlag: true, authorName: "Sam" })] },
+    ]);
+    render(<Brain />);
+    const rules = screen.getByTestId("brain-rules");
+    expect(within(rules).getByText("A big charge: Cedar Pharmacy, about $75 is expected.")).toBeTruthy();
+    expect(rules.textContent).toContain("You answered Expected");
+    expect(rules.textContent).toContain("Added by Sam");
+    fireEvent.click(within(rules).getByRole("button", { name: "Forget" }));
+    expect(h.forgot).toEqual(["r1"]);
+    fireEvent.click(within(rules).getByTestId("brain-delete-n1"));
+    expect(h.deleted).toEqual(["n1"]);
+    expect(screen.getAllByText("The hardware store is routine.")).toHaveLength(1);
+    expect(screen.queryByTestId("brain-topic-stores")).toBeNull(); // its only fact is in the rules list
+  });
+
+  it("no rules block without a rule", () => {
+    h.brain = brain([{ topic: "spending", facts: [fact("a")] }]);
+    render(<Brain />);
+    expect(screen.queryByTestId("brain-rules")).toBeNull();
+  });
+});
 
 describe("Brain", () => {
   it("reads with an explicit staleTime and gcTime", () => {
