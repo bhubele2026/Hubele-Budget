@@ -62,7 +62,7 @@ describe("agent migrations", () => {
       }
       // (Watch W2) 0258 adds agent_findings.answer (the Watch's own migration adds the same column) and touches two
       // recap tables: stand-ins for those keep this check self-contained.
-      await client.query(`create table recap_settings (id uuid primary key)`);
+      await client.query(`create table recap_settings (id uuid primary key, phone_e164 text, verified_at timestamptz, consent_text_version text)`);
       await client.query(`create table recap_deliveries (id uuid primary key)`);
       for (const f of ["0258_watch_texts.sql"]) {
         const sqlText = readFileSync(path.join(MIGRATIONS, f), "utf8");

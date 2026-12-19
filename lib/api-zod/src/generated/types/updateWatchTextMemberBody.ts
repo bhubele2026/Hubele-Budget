@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UpdateWatchTextMemberBodyTone } from "./updateWatchTextMemberBodyTone";
-import type { UpdateWatchTextMemberBodyVolume } from "./updateWatchTextMemberBodyVolume";
 
 export interface UpdateWatchTextMemberBody {
   /**
@@ -20,5 +19,4 @@ export interface UpdateWatchTextMemberBody {
    */
   senderName?: string | null;
   tone?: UpdateWatchTextMemberBodyTone;
-  volume?: UpdateWatchTextMemberBodyVolume;
 }

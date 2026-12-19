@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import { db, recapSettingsTable, recapDeliveriesTable, smsInboundTable } from "@workspace/db";
+import { db, householdMembersTable, recapSettingsTable, recapDeliveriesTable, smsInboundTable, type RecapSettings } from "@workspace/db";
 import { emit } from "../../jobs/emit";
-import { getJobsMode } from "../../jobs/boss";
 import { QUEUES } from "../../jobs/queues";
 import { HELP_REPLY, LESS_REPLY, MORE_REPLY, START_REPLY, STOP_REPLY } from "../../recap/messages";
 import { logger } from "../logger";
@@ -14,7 +13,7 @@ import { answerLastAlert, isExpectedReply } from "../watch/replies";
 // about a message we sent. Both are called by routes/sms.ts after the
 // X-Twilio-Signature check passed.
 
-export type InboundAction = "stop" | "start" | "help" | "expected" | "volume" | "unhandled" | "unknown_sender";
+export type InboundAction = "stop" | "start" | "help" | "expected" | "volume" | "ambiguous" | "duplicate" | "unhandled" | "unknown_sender";
 
 const STOP_WORDS = new Set(["STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const START_WORDS = new Set(["START", "UNSTOP", "YES"]);
@@ -32,7 +31,37 @@ export function bodyHash(body: string): string {
   return createHash("sha256").update(body.trim().toLowerCase()).digest("hex");
 }
 
-/** Audit row for an inbound text. The body itself is kept (first 160 chars) only outside production. */
+function inboundRow(input: { providerMessageId: string; fromE164: string; body: string }) {
+  return {
+    providerMessageId: input.providerMessageId,
+    fromE164: input.fromE164,
+    bodyHash: bodyHash(input.body),
+    bodyPreview: process.env.NODE_ENV !== "production" ? input.body.slice(0, 160) : null,
+  };
+}
+
+/**
+ * (Watch) The audit row is the replay guard: it is inserted FIRST, keyed on the provider message id, before any action
+ * (OK, LESS, MORE, STOP). A second delivery of the same message finds the row and does nothing. The row starts as
+ * "received" and is finished with the action taken. The body itself is kept (first 160 chars) only outside production.
+ */
+async function claimInbound(input: { providerMessageId: string; fromE164: string; body: string }): Promise<boolean> {
+  const rows = await db
+    .insert(smsInboundTable)
+    .values({ ...inboundRow(input), matchedUserId: null, action: "received" })
+    .onConflictDoNothing({ target: smsInboundTable.providerMessageId })
+    .returning({ id: smsInboundTable.id });
+  return rows.length > 0;
+}
+
+async function finishInbound(providerMessageId: string, action: InboundAction, matchedUserId: string | null): Promise<void> {
+  await db
+    .update(smsInboundTable)
+    .set({ action, matchedUserId })
+    .where(and(eq(smsInboundTable.providerMessageId, providerMessageId), eq(smsInboundTable.action, "received")));
+}
+
+/** Audit row for an inbound text (the queue handler's path): finishes the claimed row, or writes it when none exists. */
 export async function recordSmsInbound(input: {
   providerMessageId: string;
   fromE164: string;
@@ -42,23 +71,28 @@ export async function recordSmsInbound(input: {
 }): Promise<void> {
   await db
     .insert(smsInboundTable)
-    .values({
-      providerMessageId: input.providerMessageId,
-      fromE164: input.fromE164,
-      bodyHash: bodyHash(input.body),
-      bodyPreview: process.env.NODE_ENV !== "production" ? input.body.slice(0, 160) : null,
-      matchedUserId: input.matchedUserId,
-      action: input.action,
-    })
-    .onConflictDoNothing({ target: smsInboundTable.providerMessageId });
+    .values({ ...inboundRow(input), matchedUserId: input.matchedUserId, action: input.action })
+    .onConflictDoUpdate({
+      target: smsInboundTable.providerMessageId,
+      set: { action: input.action, matchedUserId: input.matchedUserId },
+      setWhere: eq(smsInboundTable.action, "received"),
+    });
 }
 
-/** Verified settings rows for this number: the people a text from it can speak for. */
-async function verifiedRowsFor(fromE164: string) {
-  return db
-    .select()
+/** Verified settings rows for this number, of people who are STILL members: the people a text from it can speak for. */
+async function verifiedRowsFor(fromE164: string): Promise<RecapSettings[]> {
+  const rows = await db
+    .select({ s: recapSettingsTable })
     .from(recapSettingsTable)
+    .innerJoin(
+      householdMembersTable,
+      and(
+        eq(householdMembersTable.userId, recapSettingsTable.userId),
+        eq(householdMembersTable.householdId, recapSettingsTable.householdId),
+      ),
+    )
     .where(and(eq(recapSettingsTable.phoneE164, fromE164), isNotNull(recapSettingsTable.verifiedAt)));
+  return rows.map((r) => r.s);
 }
 
 export async function processInbound(input: {
@@ -66,16 +100,37 @@ export async function processInbound(input: {
   fromE164: string;
   body: string;
 }): Promise<InboundAction> {
+  // Replay guard first: the same message id never acts twice.
+  if (!(await claimInbound(input))) return "duplicate";
+  try {
+    return await handleInbound(input);
+  } catch (err) {
+    // Nothing was finished: release the claim so the provider's retry can do the work.
+    await db
+      .delete(smsInboundTable)
+      .where(and(eq(smsInboundTable.providerMessageId, input.providerMessageId), eq(smsInboundTable.action, "received")));
+    throw err;
+  }
+}
+
+async function handleInbound(input: { providerMessageId: string; fromE164: string; body: string }): Promise<InboundAction> {
   const { providerMessageId, fromE164, body } = input;
   const rows = await verifiedRowsFor(fromE164);
   const first = rows[0];
   if (!first) {
     logger.info({ fromRef: phoneRef(fromE164) }, "inbound sms from an unknown number dropped");
-    await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: null, action: "unknown_sender" });
+    await finishInbound(providerMessageId, "unknown_sender", null);
     return "unknown_sender";
   }
 
   const kind = classifyInbound(body);
+  // OK, LESS and MORE change one person's settings: when two people share the number it is unclear who spoke, so
+  // nothing is done and nothing is sent. STOP and START still apply to every row on the number.
+  const refuseAmbiguous = async (): Promise<InboundAction> => {
+    logger.warn({ fromRef: phoneRef(fromE164) }, "inbound sms refused: more than one member on the number");
+    await finishInbound(providerMessageId, "ambiguous", first.userId);
+    return "ambiguous";
+  };
   const reply = (text: string) =>
     sendSms({
       householdId: first.householdId,
@@ -92,7 +147,7 @@ export async function processInbound(input: {
       .set({ optedOutAt: sql`coalesce(${recapSettingsTable.optedOutAt}, now())`, enabled: false, updatedAt: new Date() })
       .where(and(eq(recapSettingsTable.phoneE164, fromE164), isNotNull(recapSettingsTable.verifiedAt)));
     await reply(STOP_REPLY);
-    await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "stop" });
+    await finishInbound(providerMessageId, "stop", first.userId);
     return "stop";
   }
 
@@ -110,13 +165,13 @@ export async function processInbound(input: {
       .returning({ id: recapSettingsTable.id });
     // Answer only when something actually changed; a stray "yes" gets no chatter.
     if (changed.length > 0) await reply(START_REPLY);
-    await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "start" });
+    await finishInbound(providerMessageId, "start", first.userId);
     return "start";
   }
 
   if (kind === "help") {
     await reply(HELP_REPLY);
-    await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "help" });
+    await finishInbound(providerMessageId, "help", first.userId);
     return "help";
   }
 
@@ -124,6 +179,7 @@ export async function processInbound(input: {
   const volumeWord = body.trim().replace(/[.!\s]+$/g, "").toUpperCase();
   if (volumeWord === "LESS" || volumeWord === "MORE") {
     const live = rows.filter((r) => r.optedOutAt === null);
+    if (live.length > 1) return refuseAmbiguous();
     if (live.length) {
       const volume = volumeWord === "LESS" ? "morning" : "all";
       await db
@@ -131,32 +187,28 @@ export async function processInbound(input: {
         .set({ volume, updatedAt: new Date() })
         .where(and(eq(recapSettingsTable.phoneE164, fromE164), isNotNull(recapSettingsTable.verifiedAt), isNull(recapSettingsTable.optedOutAt)));
       await reply(volume === "morning" ? LESS_REPLY : MORE_REPLY);
-      await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: live[0]!.userId, action: "volume" });
+      await finishInbound(providerMessageId, "volume", live[0]!.userId);
       return "volume";
     }
   }
 
   // (Watch W2) OK / K / EXPECTED / FINE from a member who has not stopped answers their last alert text.
   if (isExpectedReply(body)) {
-    const member = rows.find((r) => r.optedOutAt === null);
+    const liveRows = rows.filter((r) => r.optedOutAt === null);
+    if (liveRows.length > 1) return refuseAmbiguous();
+    const member = liveRows[0];
     if (member) {
       await answerLastAlert({ householdId: member.householdId, userId: member.userId, toE164: fromE164, providerMessageId });
-      await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: member.userId, action: "expected" });
+      await finishInbound(providerMessageId, "expected", member.userId);
       return "expected";
     }
   }
 
   // Anything else from a verified number goes to the sms.inbound queue; the
   // handler records it as "unhandled" (two-way texting is a later package).
-  const jobId = await emit(
-    QUEUES.smsInbound,
-    { providerMessageId, fromE164, body },
-    { singletonKey: providerMessageId },
-  );
-  if (jobId === null && getJobsMode() === "on") {
-    // The queue is unreachable: keep the audit trail rather than lose the text.
-    await recordSmsInbound({ providerMessageId, fromE164, body, matchedUserId: first.userId, action: "unhandled" });
-  }
+  await emit(QUEUES.smsInbound, { providerMessageId, fromE164, body }, { singletonKey: providerMessageId });
+  // The audit row says so whether or not the queue is reachable.
+  await finishInbound(providerMessageId, "unhandled", first.userId);
   return "unhandled";
 }
 

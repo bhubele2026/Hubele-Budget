@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { ref } from "../../ai/redact";
 
 // US numbers only: A2P 10DLC (the registration this app uses) is US-only.
 // +1, then a 10-digit NANP number whose area code and exchange start 2-9.
@@ -24,9 +24,9 @@ export function last4(e164: string | null | undefined): string | null {
   return e164 ? e164.slice(-4) : null;
 }
 
-/** A short stable fingerprint for logs: lets two lines be tied together without printing the number. */
+/** A short stable fingerprint for logs: lets two lines be tied together without printing the number. Salted (AI_REF_SALT). */
 export function phoneRef(e164: string): string {
-  return createHash("sha256").update(e164).digest("hex").slice(0, 10);
+  return ref("phone", e164);
 }
 
 /** Strip anything that looks like a phone number out of a provider error before it is stored. */

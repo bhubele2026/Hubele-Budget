@@ -1,8 +1,9 @@
-import { and, eq, gte, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, recapDeliveriesTable } from "@workspace/db";
 import { logger } from "../logger";
 import { getDailySendCap, getSmsProvider, getStatusCallbackUrl } from "./index";
 import { phoneRef, scrubError } from "./phone";
+import { textsAvailable } from "../watch/gate";
 
 // (AI-4b) The one door every outbound text goes through.
 //
@@ -20,7 +21,10 @@ import { phoneRef, scrubError } from "./phone";
 //     never rethrown: callers get an outcome.
 
 export type DeliveryKind = "scheduled" | "test" | "verification" | "alert" | "reply";
-export type SendOutcome = "sent" | "duplicate" | "capped" | "failed";
+export type SendOutcome = "sent" | "duplicate" | "capped" | "failed" | "blocked";
+
+/** Verification and test texts together may use at most this many of the global daily cap: alerts and morning texts keep the rest. */
+export const SETUP_TEXTS_PER_DAY = 20;
 
 export interface SendSmsInput {
   householdId: string;
@@ -47,6 +51,12 @@ function utcDayStart(now: Date): Date {
 
 export async function sendSms(input: SendSmsInput, now: Date = new Date()): Promise<SendSmsResult> {
   const provider = getSmsProvider();
+
+  // When the app's owner is configured only the owner's household may send (compliance replies to a stopped number
+  // are the one exception: they must always go).
+  if (input.kind !== "reply" && !(await textsAvailable(input.householdId))) {
+    return { outcome: "blocked", deliveryId: null, error: "not_available" };
+  }
 
   let [row] = await db
     .insert(recapDeliveriesTable)
@@ -91,12 +101,27 @@ export async function sendSms(input: SendSmsInput, now: Date = new Date()): Prom
       .where(
         and(gte(recapDeliveriesTable.createdAt, utcDayStart(now)), ne(recapDeliveriesTable.status, "failed")),
       );
-    if (n > getDailySendCap()) {
+    const setup = input.kind === "verification" || input.kind === "test";
+    let setupOver = false;
+    if (setup) {
+      const [{ s }] = await db
+        .select({ s: sql<number>`count(*)::int` })
+        .from(recapDeliveriesTable)
+        .where(
+          and(
+            gte(recapDeliveriesTable.createdAt, utcDayStart(now)),
+            ne(recapDeliveriesTable.status, "failed"),
+            inArray(recapDeliveriesTable.kind, ["verification", "test"]),
+          ),
+        );
+      setupOver = s > Math.min(SETUP_TEXTS_PER_DAY, getDailySendCap());
+    }
+    if (setupOver || n > getDailySendCap()) {
       await db
         .update(recapDeliveriesTable)
         .set({ status: "failed", lastError: "daily_cap", updatedAt: new Date() })
         .where(eq(recapDeliveriesTable.id, row.id));
-      logger.warn({ kind: input.kind, cap: getDailySendCap() }, "sms blocked by the daily send cap");
+      logger.warn({ kind: input.kind, cap: getDailySendCap(), setupOver }, "sms blocked by the daily send cap");
       return { outcome: "capped", deliveryId: row.id, error: "daily_cap" };
     }
   }

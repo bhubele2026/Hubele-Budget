@@ -14206,7 +14206,6 @@ export const ListWatchTextMembersResponseItem = zod.object({
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
   tone: zod.enum(["blunt", "snarky", "plain"]),
-  volume: zod.enum(["all", "morning"]),
 });
 export const ListWatchTextMembersResponse = zod.array(
   ListWatchTextMembersResponseItem,
@@ -14230,7 +14229,6 @@ export const UpdateWatchTextMemberBody = zod.object({
     .max(updateWatchTextMemberBodySenderNameMax)
     .nullish(),
   tone: zod.enum(["blunt", "snarky", "plain"]).optional(),
-  volume: zod.enum(["all", "morning"]).optional(),
 });
 
 export const UpdateWatchTextMemberResponse = zod.object({
@@ -14242,7 +14240,6 @@ export const UpdateWatchTextMemberResponse = zod.object({
   greeting: zod.string().nullable(),
   senderName: zod.string().nullable(),
   tone: zod.enum(["blunt", "snarky", "plain"]),
-  volume: zod.enum(["all", "morning"]),
 });
 
 /**

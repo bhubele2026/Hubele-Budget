@@ -32876,7 +32876,6 @@ export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
     tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
-    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
@@ -32884,7 +32883,6 @@ export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32894,7 +32892,6 @@ export declare const ListWatchTextMembersResponseItem: zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>;
@@ -32907,7 +32904,6 @@ export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
     tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
-    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
@@ -32915,7 +32911,6 @@ export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32925,7 +32920,6 @@ export declare const ListWatchTextMembersResponse: zod.ZodArray<zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>, "many">;
@@ -32945,17 +32939,14 @@ export declare const UpdateWatchTextMemberBody: zod.ZodObject<{
     greeting: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     senderName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     tone: zod.ZodOptional<zod.ZodEnum<["blunt", "snarky", "plain"]>>;
-    volume: zod.ZodOptional<zod.ZodEnum<["all", "morning"]>>;
 }, "strip", zod.ZodTypeAny, {
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
     tone?: "blunt" | "snarky" | "plain" | undefined;
-    volume?: "all" | "morning" | undefined;
 }, {
     greeting?: string | null | undefined;
     senderName?: string | null | undefined;
     tone?: "blunt" | "snarky" | "plain" | undefined;
-    volume?: "all" | "morning" | undefined;
 }>;
 export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     userId: zod.ZodString;
@@ -32966,7 +32957,6 @@ export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     greeting: zod.ZodNullable<zod.ZodString>;
     senderName: zod.ZodNullable<zod.ZodString>;
     tone: zod.ZodEnum<["blunt", "snarky", "plain"]>;
-    volume: zod.ZodEnum<["all", "morning"]>;
 }, "strip", zod.ZodTypeAny, {
     userId: string;
     verified: boolean;
@@ -32974,7 +32964,6 @@ export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }, {
@@ -32984,7 +32973,6 @@ export declare const UpdateWatchTextMemberResponse: zod.ZodObject<{
     greeting: string | null;
     senderName: string | null;
     tone: "blunt" | "snarky" | "plain";
-    volume: "all" | "morning";
     firstName: string;
     isYou: boolean;
 }>;

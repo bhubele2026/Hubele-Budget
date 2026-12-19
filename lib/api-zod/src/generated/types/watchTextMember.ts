@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WatchTextMemberTone } from "./watchTextMemberTone";
-import type { WatchTextMemberVolume } from "./watchTextMemberVolume";
 
 export interface WatchTextMember {
   userId: string;
@@ -19,5 +18,4 @@ export interface WatchTextMember {
   /** @nullable */
   senderName: string | null;
   tone: WatchTextMemberTone;
-  volume: WatchTextMemberVolume;
 }

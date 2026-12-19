@@ -87,3 +87,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS watch_text_queue_finding_user_uq
   ON watch_text_queue (finding_id, user_id, step);
 CREATE INDEX IF NOT EXISTS watch_text_queue_user_status_idx
   ON watch_text_queue (user_id, status);
+
+-- Consent: a number confirmed under an older consent text is not texted until it is confirmed again, and its
+-- switches start off. Idempotent: once a row carries the current version it no longer matches.
+UPDATE recap_settings
+   SET alerts_on = false, morning_on = false
+ WHERE (phone_e164 IS NOT NULL OR verified_at IS NOT NULL)
+   AND consent_text_version IS DISTINCT FROM '2026-12-v1'
+   AND (alerts_on OR morning_on);

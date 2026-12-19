@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db, householdMembersTable, recapSettingsTable, type RecapSettings } from "@workspace/db";
+import { CONSENT_TEXT_VERSION } from "../../recap/messages";
 
 // (Watch W2) One text-settings row per member per household (`recap_settings`, made in 0100, widened in 0258).
 
@@ -36,9 +37,9 @@ export async function ensureHouseholdTextSettings(householdId: string): Promise<
     );
 }
 
-/** A member who may be texted: typed and confirmed their own number, and has not stopped. */
-export function isTextable(s: Pick<RecapSettings, "phoneE164" | "verifiedAt" | "optedOutAt">): boolean {
-  return s.phoneE164 !== null && s.verifiedAt !== null && s.optedOutAt === null;
+/** A member who may be texted: typed and confirmed their own number under the CURRENT consent text, and has not stopped. */
+export function isTextable(s: Pick<RecapSettings, "phoneE164" | "verifiedAt" | "optedOutAt" | "consentTextVersion">): boolean {
+  return s.phoneE164 !== null && s.verifiedAt !== null && s.optedOutAt === null && s.consentTextVersion === CONSENT_TEXT_VERSION;
 }
 
 /** The household's members who may be texted right now (and are still members). */
@@ -59,6 +60,7 @@ export async function textableMembers(householdId: string): Promise<RecapSetting
         isNotNull(recapSettingsTable.verifiedAt),
         isNotNull(recapSettingsTable.phoneE164),
         isNull(recapSettingsTable.optedOutAt),
+        eq(recapSettingsTable.consentTextVersion, CONSENT_TEXT_VERSION),
       ),
     );
   return rows.map((r) => r.s);

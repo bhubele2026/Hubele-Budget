@@ -8793,14 +8793,6 @@ export const WatchTextMemberTone = {
   plain: "plain",
 } as const;
 
-export type WatchTextMemberVolume =
-  (typeof WatchTextMemberVolume)[keyof typeof WatchTextMemberVolume];
-
-export const WatchTextMemberVolume = {
-  all: "all",
-  morning: "morning",
-} as const;
-
 export interface WatchTextMember {
   userId: string;
   firstName: string;
@@ -8812,7 +8804,6 @@ export interface WatchTextMember {
   /** @nullable */
   senderName: string | null;
   tone: WatchTextMemberTone;
-  volume: WatchTextMemberVolume;
 }
 
 export type WatchTextMemberList = WatchTextMember[];
@@ -8824,14 +8815,6 @@ export const UpdateWatchTextMemberBodyTone = {
   blunt: "blunt",
   snarky: "snarky",
   plain: "plain",
-} as const;
-
-export type UpdateWatchTextMemberBodyVolume =
-  (typeof UpdateWatchTextMemberBodyVolume)[keyof typeof UpdateWatchTextMemberBodyVolume];
-
-export const UpdateWatchTextMemberBodyVolume = {
-  all: "all",
-  morning: "morning",
 } as const;
 
 export interface UpdateWatchTextMemberBody {
@@ -8846,7 +8829,6 @@ export interface UpdateWatchTextMemberBody {
    */
   senderName?: string | null;
   tone?: UpdateWatchTextMemberBodyTone;
-  volume?: UpdateWatchTextMemberBodyVolume;
 }
 
 export type WatchMorningItemStatus =

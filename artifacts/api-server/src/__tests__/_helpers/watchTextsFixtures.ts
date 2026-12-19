@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, householdMembersTable, householdsTable, profilesTable, recapSettingsTable, agentFindingsTable } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
+import { CONSENT_TEXT_VERSION } from "../../recap/messages";
 import { createTestHousehold } from "./testHousehold";
 
 // (Watch W2) A household with an owner and a second member, so "the other member" and "the other household" are real.
@@ -35,10 +36,10 @@ export async function dropWatchHouseholds(hs: WatchHousehold[]): Promise<void> {
 export async function verifyMember(householdId: string, userId: string, phone: string, over: Partial<typeof recapSettingsTable.$inferInsert> = {}) {
   await db
     .insert(recapSettingsTable)
-    .values({ householdId, userId, phoneE164: phone, verifiedAt: new Date(), consentedAt: new Date(), consentTextVersion: "test", ...over })
+    .values({ householdId, userId, phoneE164: phone, verifiedAt: new Date(), consentedAt: new Date(), consentTextVersion: CONSENT_TEXT_VERSION, ...over })
     .onConflictDoUpdate({
       target: [recapSettingsTable.householdId, recapSettingsTable.userId],
-      set: { phoneE164: phone, verifiedAt: new Date(), optedOutAt: null, ...over },
+      set: { phoneE164: phone, verifiedAt: new Date(), optedOutAt: null, consentTextVersion: CONSENT_TEXT_VERSION, ...over },
     });
 }
 

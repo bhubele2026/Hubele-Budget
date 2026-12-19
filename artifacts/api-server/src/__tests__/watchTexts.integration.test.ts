@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vites
 import { createServer, type Server } from "node:http";
 import express from "express";
 import { and, eq } from "drizzle-orm";
-import { db, recapDeliveriesTable, recapSettingsTable, recapVerificationsTable } from "@workspace/db";
+import { db, recapDeliveriesTable, recapSettingsTable, recapVerificationsTable, recapsTable } from "@workspace/db";
 import { pinEnv } from "./_helpers/aiEnv";
 import { dropWatchHouseholds, makeWatchHousehold, verifyMember, type WatchHousehold } from "./_helpers/watchTextsFixtures";
 
@@ -188,7 +188,7 @@ describe("phone verification", () => {
   });
 
   it("refuses a number that is not a US mobile number", async () => {
-    for (const phone of ["12345", "+442071234567", "(055) 555-0101", ""]) {
+    for (const phone of ["12345", "+442079460123", "(055) 555-0101", ""]) {
       expect((await call(asOwner(H1), "POST", "/watch/texts/verify/start", { phone })).status).toBe(400);
     }
     expect(sentSms).toHaveLength(0);
@@ -232,10 +232,11 @@ describe("phone verification", () => {
   });
 
   it("allows 5 starts an hour; the 6th is refused", async () => {
+    const numbers = ["+15555550131", "+15555550132", "+15555550133", "+15555550134", "+15555550135", "+15555550136"];
     for (let i = 0; i < 5; i++) {
-      expect((await call(asOwner(H1), "POST", "/watch/texts/verify/start", { phone: PHONE_A })).status).toBe(200);
+      expect((await call(asOwner(H1), "POST", "/watch/texts/verify/start", { phone: numbers[i] })).status).toBe(200);
     }
-    const sixth = await call(asOwner(H1), "POST", "/watch/texts/verify/start", { phone: PHONE_A });
+    const sixth = await call(asOwner(H1), "POST", "/watch/texts/verify/start", { phone: numbers[5] });
     expect(sixth.status).toBe(429);
     expect(sentSms).toHaveLength(5);
     // Another member is not held back.
@@ -330,17 +331,17 @@ describe("the owner writes how the bot greets each member", () => {
     expect(row).toMatchObject({ phoneE164: PHONE_B, alertsOn: false });
   });
 
-  it("a member changes their own volume; the owner sets another's; a non-owner cannot", async () => {
+  it("volume is the member's own: the owner cannot set or see it on the members routes", async () => {
     expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.volume).toBe("all");
     expect((await call(asSpouse(H1), "PUT", "/watch/texts", { volume: "morning" })).json.volume).toBe("morning");
     expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.volume).toBe("morning");
     expect((await call(asOwner(H1), "GET", "/watch/texts")).json.volume).toBe("all");
     for (const volume of ["few", "", 1]) expect((await call(asSpouse(H1), "PUT", "/watch/texts", { volume })).status).toBe(400);
-    const set = await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { volume: "all" });
-    expect(set.json.volume).toBe("all");
-    expect((await call(asOwner(H1), "GET", "/watch/texts/members")).json.find((m: any) => m.userId === H1.spouse).volume).toBe("all");
+    expect((await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { volume: "all" })).status).toBe(400);
+    for (const m of (await call(asOwner(H1), "GET", "/watch/texts/members")).json) expect(m).not.toHaveProperty("volume");
+    expect((await call(asOwner(H1), "PUT", `/watch/texts/members/${H1.spouse}`, { tone: "plain" })).json).not.toHaveProperty("volume");
+    expect((await call(asSpouse(H1), "GET", "/watch/texts")).json.volume).toBe("morning");
     expect((await call(asSpouse(H1), "PUT", `/watch/texts/members/${H1.owner}`, { volume: "morning" })).status).toBe(403);
-    expect((await call(asOwner(H1), "GET", "/watch/texts")).json.volume).toBe("all");
   });
 
   it("the owner sets another member's tone, a non-owner cannot", async () => {
@@ -380,7 +381,11 @@ describe("the owner writes how the bot greets each member", () => {
 });
 
 describe("the morning read", () => {
-  it("is null until a morning text exists", async () => {
-    expect((await call(asOwner(H1), "GET", "/watch/morning")).json).toEqual({ morning: null });
+  it("is computed on demand when none is stored for today", async () => {
+    // Nothing stored: today's read is computed when asked for. It is shown, not sent and not stored.
+    const out = (await call(asOwner(H1), "GET", "/watch/morning")).json;
+    expect(out.morning).toMatchObject({ status: "drafted" });
+    expect(out.morning.text.split("\n").at(-1)).toBe("H2");
+    expect(await db.select().from(recapsTable).where(eq(recapsTable.householdId, H1.householdId))).toEqual([]);
   });
 });

@@ -11047,7 +11047,7 @@ components:
     WatchTextMember:
       type: object
       additionalProperties: false
-      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName, tone, volume]
+      required: [userId, firstName, isYou, verified, alertsOn, greeting, senderName, tone]
       properties:
         userId: { type: string }
         firstName: { type: string }
@@ -11057,7 +11057,6 @@ components:
         greeting: { type: ["string", "null"] }
         senderName: { type: ["string", "null"] }
         tone: { type: string, enum: [blunt, snarky, plain] }
-        volume: { type: string, enum: [all, morning] }
 
     WatchTextMemberList:
       type: array
@@ -11070,7 +11069,6 @@ components:
         greeting: { type: ["string", "null"], maxLength: 80 }
         senderName: { type: ["string", "null"], maxLength: 40 }
         tone: { type: string, enum: [blunt, snarky, plain] }
-        volume: { type: string, enum: [all, morning] }
 
     WatchMorning:
       type: object

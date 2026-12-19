@@ -148,16 +148,19 @@ async function deliverToMember(
     now,
   );
   if (sent.outcome === "sent" || sent.outcome === "duplicate") {
-    await db
-      .update(watchTextQueueTable)
-      .set({ status: "sent", sentDeliveryId: sent.deliveryId })
-      .where(
-        and(
-          eq(watchTextQueueTable.userId, member.userId),
-          inArray(watchTextQueueTable.findingId, batch.map((f) => f.id)),
-          eq(watchTextQueueTable.status, "held"),
-        ),
-      );
+    for (const f of batch) {
+      await db
+        .update(watchTextQueueTable)
+        .set({ status: "sent", sentDeliveryId: sent.deliveryId })
+        .where(
+          and(
+            eq(watchTextQueueTable.userId, member.userId),
+            eq(watchTextQueueTable.findingId, f.id),
+            eq(watchTextQueueTable.step, findingStep(f.payload)),
+            eq(watchTextQueueTable.status, "held"),
+          ),
+        );
+    }
     result.sent += 1;
   } else {
     // The door refused (cap, provider failure): the finding stays `held` and goes in the morning text.

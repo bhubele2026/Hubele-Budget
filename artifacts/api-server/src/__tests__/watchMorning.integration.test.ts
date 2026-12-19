@@ -279,15 +279,14 @@ describe("runMorning", () => {
     expect(sentSms).toHaveLength(0);
   });
 
-  it("morning off, unverified or stopped: no text (an unverified member still gets the day's read stored)", async () => {
+  it("morning off, unverified or stopped: no text and no draft", async () => {
     await verifyMember(H.householdId, H.owner, PHONE_A, { morningOn: false });
     await verifyMember(H.householdId, H.spouse, PHONE_B, { optedOutAt: new Date() });
     await runMorning(H.householdId, AT_0700);
     expect(sentSms).toHaveLength(0);
-    // The spouse is stopped: the read is stored for the app, never texted.
+    // Nobody who cannot be texted gets a morning text drafted: they read today's text in the app, computed on demand.
     const stored = await db.select().from(recapsTable).where(eq(recapsTable.householdId, H.householdId));
-    expect(stored.map((r) => r.userId)).toEqual([H.spouse]);
-    expect(stored[0]!.status).toBe("drafted");
+    expect(stored).toEqual([]);
 
     await db.update(recapSettingsTable).set({ phoneE164: null, verifiedAt: null, optedOutAt: null }).where(eq(recapSettingsTable.userId, H.spouse));
     await runMorning(H.householdId, AT_NOON);

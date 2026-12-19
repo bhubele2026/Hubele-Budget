@@ -1,3 +1,4 @@
+import { smsFreeText, smsName, smsSummary } from "../sms/sanitize";
 import { SEVERITY_RANK, type FindingSeverity } from "../../monitor/types";
 
 // (Watch W2) The Watch's texts: fixed, blunt wording, filled in by code.
@@ -90,7 +91,8 @@ function factsOf(payload: unknown): Facts {
 function summaryOf(payload: unknown): string | null {
   if (!isObj(payload)) return null;
   const s = payload.summary;
-  return typeof s === "string" && s.trim() ? s.trim() : null;
+  const clean = typeof s === "string" ? smsSummary(s) : "";
+  return clean === "" ? null : clean;
 }
 
 function num(v: unknown): number | null {
@@ -135,7 +137,13 @@ type Maker = (f: Facts, ctx: LineContext) => string | null;
 
 const nameOf = (m: ReadonlyMap<string, string> | undefined, id: unknown): string | null => {
   const key = str(id);
-  return key ? (m?.get(key) ?? null) : null;
+  const name = key ? m?.get(key) : undefined;
+  return name === undefined ? null : smsName(name);
+};
+/** A name read from a finding's own facts (a line, a merchant, a label): the same sanitizer as the id-resolved names. */
+const nm = (v: unknown): string | null => {
+  const s = str(v);
+  return s ? smsName(s) : null;
 };
 
 const MAKERS: Record<string, Maker> = {
@@ -193,7 +201,7 @@ const MAKERS: Record<string, Maker> = {
   weekly_line: (f) => {
     const spent = num(f.spent);
     const amount = num(f.amount);
-    const line = str(f.line);
+    const line = nm(f.line);
     if (!needAll(spent, amount, line)) return null;
     const over = num(f.over);
     if (over !== null && over > 0) return `${line}: ${dollars(spent!)} of ${dollars(amount!)}. ${dollars(over)} over. Nothing left until Sunday.`;
@@ -209,7 +217,7 @@ const MAKERS: Record<string, Maker> = {
   },
   monthly_line: (f) => {
     const spent = num(f.spent);
-    const line = str(f.line);
+    const line = nm(f.line);
     if (!needAll(spent, line)) return null;
     if (f.noBudget === true) return `${line}: ${dollars(spent!)} this month, no budget set.`;
     const plan = num(f.plan);
@@ -221,27 +229,27 @@ const MAKERS: Record<string, Maker> = {
     const amounts = Array.isArray(f.amounts) ? f.amounts.map(num).filter((n): n is number => n !== null) : [];
     const amount = amounts.length ? amounts[amounts.length - 1]! : num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     return `New repeat charge: ${who ? `${who} ` : "about "}${dollars(amount)} a month. Not in the plan.`;
   },
   new_subscription: (f) => {
     const amount = num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     const day = shortDay(f.date);
     return `New subscription charge: ${who ? `${who} ` : ""}${dollars(amount)}${day ? ` on ${day}` : ""}. Not in the plan.`;
   },
   big_charge: (f) => {
     const amount = num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     const day = shortDay(f.date);
     return `Big charge: ${who ? `${who} ` : ""}${dollars(amount)}${day ? ` on ${day}` : ""}. Not in the plan.`;
   },
   bill_late: (f, c) => {
     const due = str(f.dueDate);
     if (!due) return null;
-    const name = nameOf(c.names?.items, f.itemId) ?? str(f.label) ?? "A planned bill";
+    const name = nameOf(c.names?.items, f.itemId) ?? nm(f.label) ?? "A planned bill";
     const late = c.todayISO ? daysBetween(due, c.todayISO) : null;
     if (late !== null && late >= 1) return `${name} is ${late} ${late === 1 ? "day" : "days"} late.`;
     const day = shortDay(due);
@@ -325,7 +333,7 @@ const PLAIN: Record<string, Maker> = {
   weekly_line: (f) => {
     const spent = num(f.spent);
     const amount = num(f.amount);
-    const line = str(f.line);
+    const line = nm(f.line);
     if (!needAll(spent, amount, line)) return null;
     const over = num(f.over);
     if (over !== null && over > 0) return `${line} is ${dollars(over)} over its ${dollars(amount!)} for this week (${dollars(spent!)} spent).`;
@@ -341,7 +349,7 @@ const PLAIN: Record<string, Maker> = {
   },
   monthly_line: (f) => {
     const spent = num(f.spent);
-    const line = str(f.line);
+    const line = nm(f.line);
     if (!needAll(spent, line)) return null;
     if (f.noBudget === true) return `${line} has ${dollars(spent!)} spent this month and no budget.`;
     const plan = num(f.plan);
@@ -353,27 +361,27 @@ const PLAIN: Record<string, Maker> = {
     const amounts = Array.isArray(f.amounts) ? f.amounts.map(num).filter((n): n is number => n !== null) : [];
     const amount = amounts.length ? amounts[amounts.length - 1]! : num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     return `${who ? `A charge from ${who} of` : "A charge of about"} ${dollars(amount)} has repeated monthly and is not in the plan.`;
   },
   new_subscription: (f) => {
     const amount = num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     const day = shortDay(f.date);
     return `A new subscription charge of ${dollars(amount)}${who ? ` from ${who}` : ""}${day ? ` appeared on ${day}` : " appeared"} and is not in the plan.`;
   },
   big_charge: (f) => {
     const amount = num(f.amount);
     if (amount === null) return null;
-    const who = str(f.merchant) ?? str(f.name);
+    const who = nm(f.merchant) ?? nm(f.name);
     const day = shortDay(f.date);
     return `A charge of ${dollars(amount)}${who ? ` from ${who}` : ""}${day ? ` on ${day}` : ""} is not in the plan.`;
   },
   bill_late: (f, c) => {
     const due = str(f.dueDate);
     if (!due) return null;
-    const name = nameOf(c.names?.items, f.itemId) ?? str(f.label) ?? "A planned bill";
+    const name = nameOf(c.names?.items, f.itemId) ?? nm(f.label) ?? "A planned bill";
     const late = c.todayISO ? daysBetween(due, c.todayISO) : null;
     if (late !== null && late >= 1) return `${name} is ${late} ${late === 1 ? "day" : "days"} past due.`;
     return `${name} was due ${shortDay(due) ?? due} and has not shown up.`;
@@ -484,7 +492,7 @@ export interface ComposeInput {
 }
 
 export function signOff(senderName: string | null | undefined): string {
-  const name = senderName?.trim();
+  const name = smsFreeText(senderName);
   return name ? `H2, for ${name}` : "H2";
 }
 
@@ -493,7 +501,7 @@ export function signOff(senderName: string | null | undefined): string {
  * ones stay and the rest become "+N more in H2". The sign-off is always there: the reader must know the bot wrote it.
  */
 export function composeText(input: ComposeInput): string {
-  const greeting = input.greeting?.trim() ? input.greeting.trim() : null;
+  const greeting = smsFreeText(input.greeting) || null;
   const tail = [...(input.tail ?? [])];
   const sign = signOff(input.senderName);
   const build = (lines: string[], more: number): string =>

@@ -195,7 +195,9 @@ export async function runMorning(householdId: string, now: Date = new Date()): P
   const result: MorningRunResult = { members: 0, drafted: 0, sent: 0 };
   const members = await ensureHouseholdTextSettings(householdId);
   for (const m of members) {
-    if (!isMorningDue(now, m)) continue;
+    // Only people who can be texted get a morning text drafted and sent. Everyone else reads today's text in the app,
+    // computed when they open it (GET /watch/morning).
+    if (!isTextable(m) || !isMorningDue(now, m)) continue;
     result.members += 1;
     try {
       const out = await morningForMember(householdId, m, today, now);

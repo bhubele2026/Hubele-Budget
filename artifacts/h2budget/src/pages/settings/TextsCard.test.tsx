@@ -217,8 +217,8 @@ describe("Settings > Texts", () => {
     it("shows each member's greeting and 'Speaks for' to the owner, and saves on leaving a field", () => {
       m.view = { ...base, isOwner: true };
       m.members = [
-        { userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: "Alex", tone: "blunt", volume: "all" },
-        { userId: "u2", firstName: "Sam", isYou: false, verified: false, alertsOn: true, greeting: "Morning, Sam.", senderName: null, tone: "snarky", volume: "all" },
+        { userId: "u1", firstName: "Alex", isYou: true, verified: true, alertsOn: true, greeting: null, senderName: "Alex", tone: "blunt" },
+        { userId: "u2", firstName: "Sam", isYou: false, verified: false, alertsOn: true, greeting: "Morning, Sam.", senderName: null, tone: "snarky" },
       ];
       renderCard();
       expect(screen.getByTestId("texts-greetings").textContent).toContain("How H2 greets each of you");

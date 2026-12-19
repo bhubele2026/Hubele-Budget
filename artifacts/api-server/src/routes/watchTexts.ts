@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   db,
   householdMembersTable,
@@ -30,6 +30,12 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { getSmsConfig } from "../lib/sms";
 import { last4, normalizeUsPhone } from "../lib/sms/phone";
 import { sendSms } from "../lib/sms/send";
+import { looksLikeContact, smsFreeText } from "../lib/sms/sanitize";
+import { TEXTS_UNAVAILABLE, textsAvailable } from "../lib/watch/gate";
+import { logger } from "../lib/logger";
+import { householdTodayISO } from "../lib/householdClock";
+import { loadNames } from "../lib/watch/names";
+import { morningFacts, morningText } from "../lib/watch/morning";
 import { CONSENT_TEXT, CONSENT_TEXT_VERSION, testBody, verificationBody } from "../recap/messages";
 import { toTone, toVolume } from "../lib/watch/words";
 import { ensureHouseholdTextSettings, ensureTextSettings, isTextable } from "../lib/watch/settings";
@@ -43,6 +49,9 @@ const router: IRouter = Router();
 
 export const VERIFY_TTL_MS = 10 * 60_000;
 export const VERIFY_STARTS_PER_HOUR = 5;
+/** Per number and per household, per day, counted in the database (a restart or a second server forgets nothing). */
+export const VERIFY_STARTS_PER_NUMBER_PER_DAY = 3;
+export const VERIFY_STARTS_PER_HOUSEHOLD_PER_DAY = 10;
 export const VERIFY_MAX_ATTEMPTS = 5;
 export const TEST_SENDS_PER_DAY = 3;
 const HOUR_MS = 60 * 60_000;
@@ -72,8 +81,17 @@ function who(req: Request): { userId: string; householdId: string; isOwner: bool
 /** Free text from a text box: one line, trimmed; empty means "none". */
 function cleanText(v: string | null | undefined): string | null {
   if (v === null || v === undefined) return null;
-  const one = v.replace(/\s*[\r\n]+\s*/g, " ").trim();
+  const one = smsFreeText(v);
   return one === "" ? null : one;
+}
+
+/** A greeting or sender name with a link, an email or a phone-like number in it is refused, not quietly changed. */
+function refuseContact(res: Response, ...values: Array<string | null | undefined>): boolean {
+  if (values.some((v) => typeof v === "string" && looksLikeContact(v))) {
+    fail(res, 400, "A greeting or name cannot hold a link, an email address or a phone number.", "no_contact_details");
+    return true;
+  }
+  return false;
 }
 
 /** What a client may say about a delivery: anything that did not go through the live texting service was previewed. */
@@ -143,6 +161,7 @@ router.put("/watch/texts", requireAuth, async (req, res): Promise<void> => {
   const parsed = UpdateWatchTextsBody.safeParse(req.body ?? {});
   if (!parsed.success) return fail(res, 400, "Those settings are not valid.", "invalid_body");
   const b = parsed.data;
+  if (refuseContact(res, b.greeting, b.senderName)) return;
   const current = await ensureTextSettings(householdId, userId);
   const row = await update(current, {
     ...(b.alertsOn !== undefined ? { alertsOn: b.alertsOn } : {}),
@@ -163,6 +182,7 @@ router.post("/watch/texts/verify/start", requireAuth, async (req, res): Promise<
   const parsed = StartWatchTextVerificationBody.safeParse(req.body ?? {});
   const phone = parsed.success ? normalizeUsPhone(parsed.data.phone) : null;
   if (!phone) return fail(res, 400, "Enter a US mobile number.", "bad_phone");
+  if (!(await textsAvailable(householdId))) return fail(res, 403, TEXTS_UNAVAILABLE, "texts_unavailable");
 
   await withLock(`verify-start:${userId}`, async () => {
     const settings = await ensureTextSettings(householdId, userId);
@@ -171,6 +191,19 @@ router.post("/watch/texts/verify/start", requireAuth, async (req, res): Promise<
       .from(recapVerificationsTable)
       .where(and(eq(recapVerificationsTable.userId, userId), gte(recapVerificationsTable.createdAt, new Date(Date.now() - HOUR_MS))));
     if (n >= VERIFY_STARTS_PER_HOUR) return fail(res, 429, "Too many codes this hour. Try again later.", "too_many_starts");
+    // Per number and per household, from the table (not memory): asking for codes for other people's numbers is capped.
+    const dayAgo = new Date(Date.now() - DAY_MS);
+    const [{ perNumber }] = await db
+      .select({ perNumber: sql<number>`count(*)::int` })
+      .from(recapVerificationsTable)
+      .where(and(eq(recapVerificationsTable.phoneE164, phone), gte(recapVerificationsTable.createdAt, dayAgo)));
+    const [{ perHousehold }] = await db
+      .select({ perHousehold: sql<number>`count(*)::int` })
+      .from(recapVerificationsTable)
+      .where(and(eq(recapVerificationsTable.householdId, householdId), gte(recapVerificationsTable.createdAt, dayAgo)));
+    if (perNumber >= VERIFY_STARTS_PER_NUMBER_PER_DAY || perHousehold >= VERIFY_STARTS_PER_HOUSEHOLD_PER_DAY) {
+      return fail(res, 429, "Too many codes today. Try again tomorrow.", "too_many_starts");
+    }
 
     const now = new Date();
     // A different number is a different consent: the old one stops being texted the moment a new one is asked for.
@@ -206,15 +239,18 @@ router.post("/watch/texts/verify/start", requireAuth, async (req, res): Promise<
       body: verificationBody(code),
       idempotencyKey: `verify:${id}`,
     });
+    if (sent.outcome === "blocked") return fail(res, 403, TEXTS_UNAVAILABLE, "texts_unavailable");
     if (sent.outcome !== "sent") return fail(res, 502, "The code could not be sent. Try again in a few minutes.", "send_failed");
+    const mode = getSmsConfig().mode;
     res.json(
       StartWatchTextVerificationResponse.parse({
         sent: true,
-        mode: getSmsConfig().mode,
+        mode,
         expiresAt: expiresAt.toISOString(),
         phoneLast4: last4(phone),
-        // Outside production only: a local run or a test must be able to finish the flow. Never in production.
-        ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+        // Only outside production AND while texts are previewed (nothing real can carry the code): a local run or a
+        // test must be able to finish the flow. Never in production, never when a live provider is connected.
+        ...(process.env.NODE_ENV !== "production" && mode === "preview" ? { devCode: code } : {}),
       }),
     );
   });
@@ -259,6 +295,11 @@ router.post("/watch/texts/verify/confirm", requireAuth, async (req, res): Promis
 
     const settings = await ensureTextSettings(householdId, userId);
     // A fresh, confirmed verification is fresh consent: it also lifts an earlier STOP.
+    // Newest verification wins: anyone else verified on this number is no longer verified on it.
+    await db
+      .update(recapSettingsTable)
+      .set({ phoneE164: null, verifiedAt: null, updatedAt: new Date() })
+      .where(and(eq(recapSettingsTable.phoneE164, v.phoneE164), isNotNull(recapSettingsTable.verifiedAt), ne(recapSettingsTable.userId, userId)));
     const row = await update(settings, { phoneE164: v.phoneE164, verifiedAt: new Date(), optedOutAt: null });
     res.json(ConfirmWatchTextVerificationResponse.parse(await view(row, isOwner)));
   });
@@ -266,6 +307,7 @@ router.post("/watch/texts/verify/confirm", requireAuth, async (req, res): Promis
 
 router.post("/watch/texts/test", requireAuth, async (req, res): Promise<void> => {
   const { userId, householdId } = who(req);
+  if (!(await textsAvailable(householdId))) return fail(res, 403, TEXTS_UNAVAILABLE, "texts_unavailable");
   await withLock(`test-send:${userId}`, async () => {
     const settings = await ensureTextSettings(householdId, userId);
     if (settings.optedOutAt) return fail(res, 400, "You replied STOP. Verify your number again first.", "opted_out");
@@ -290,6 +332,7 @@ router.post("/watch/texts/test", requireAuth, async (req, res): Promise<void> =>
       body: testBody(settings.morningAt),
       idempotencyKey: `test:${userId}:${randomUUID()}`,
     });
+    if (out.outcome === "blocked") return fail(res, 403, TEXTS_UNAVAILABLE, "texts_unavailable");
     if (out.outcome !== "sent") return fail(res, 502, "The text could not be sent. Try again in a few minutes.", "send_failed");
     res.json(
       SendWatchTestTextResponse.parse({ mode, status: mode === "live" ? "sent" : "previewed", deliveryId: out.deliveryId }),
@@ -320,7 +363,6 @@ async function memberView(householdId: string, userId: string, selfId: string) {
     greeting: s?.greeting ?? null,
     senderName: s?.senderName ?? null,
     tone: toTone(s?.tone),
-    volume: toVolume(s?.volume),
   };
 }
 
@@ -343,7 +385,6 @@ router.get("/watch/texts/members", requireAuth, async (req, res): Promise<void> 
       greeting: s.greeting,
       senderName: s.senderName,
       tone: toTone(s.tone),
-      volume: toVolume(s.volume),
     }))
     .sort((a, b) => Number(b.isYou) - Number(a.isYou) || a.firstName.localeCompare(b.firstName));
   res.json(ListWatchTextMembersResponse.parse(out));
@@ -354,9 +395,9 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
   if (!isOwner) return fail(res, 403, "Only the household owner can do this.", "owner_only");
   const params = UpdateWatchTextMemberParams.safeParse(req.params);
   const body = UpdateWatchTextMemberBody.safeParse(req.body ?? {});
-  const extra = Object.keys((req.body ?? {}) as object).filter((k) => k !== "greeting" && k !== "senderName" && k !== "tone" && k !== "volume");
+  const extra = Object.keys((req.body ?? {}) as object).filter((k) => k !== "greeting" && k !== "senderName" && k !== "tone");
   if (!params.success || !body.success || extra.length) {
-    return fail(res, 400, "Only the greeting, the name, the tone and the volume can be set here.", "invalid_body");
+    return fail(res, 400, "Only the greeting, the name and the tone can be set here.", "invalid_body");
   }
   const target = params.data.userId;
   const [member] = await db
@@ -364,13 +405,13 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
     .from(householdMembersTable)
     .where(and(eq(householdMembersTable.userId, target), eq(householdMembersTable.householdId, householdId)));
   if (!member) return fail(res, 404, "That person is not a member of this household.", "not_a_member");
-  const current = await ensureTextSettings(householdId, target);
   const b = body.data;
+  if (refuseContact(res, b.greeting, b.senderName)) return;
+  const current = await ensureTextSettings(householdId, target);
   await update(current, {
     ...(b.greeting !== undefined ? { greeting: cleanText(b.greeting) } : {}),
     ...(b.senderName !== undefined ? { senderName: cleanText(b.senderName) } : {}),
     ...(b.tone !== undefined ? { tone: b.tone } : {}),
-    ...(b.volume !== undefined ? { volume: b.volume } : {}),
   });
   res.json(UpdateWatchTextMemberResponse.parse(await memberView(householdId, target, userId)));
 });
@@ -379,27 +420,45 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
 
 router.get("/watch/morning", requireAuth, async (req, res): Promise<void> => {
   const { userId, householdId } = who(req);
+  const today = householdTodayISO();
   const [row] = await db
     .select()
     .from(recapsTable)
     .where(and(eq(recapsTable.householdId, householdId), eq(recapsTable.userId, userId)))
     .orderBy(desc(recapsTable.forDate))
     .limit(1);
-  if (!row) {
-    res.json(GetWatchMorningResponse.parse({ morning: null }));
+  if (row && row.forDate >= today) {
+    const previewed = row.status === "sent" && getSmsConfig().mode !== "live";
+    res.json(
+      GetWatchMorningResponse.parse({
+        morning: {
+          forDate: row.forDate,
+          text: row.text,
+          status: previewed ? "previewed" : row.status,
+          generatedAt: row.generatedAt.toISOString(),
+        },
+      }),
+    );
     return;
   }
-  const previewed = row.status === "sent" && getSmsConfig().mode !== "live";
+  // Nothing stored for today yet (the morning job has not reached this member): compute today's read now, from the
+  // same functions the job uses. It is shown, not sent, and not stored.
+  const s = await ensureTextSettings(householdId, userId);
+  const facts = await morningFacts(householdId, today, userId);
+  const names = await loadNames(householdId, facts.went);
   res.json(
     GetWatchMorningResponse.parse({
-      morning: {
-        forDate: row.forDate,
-        text: row.text,
-        status: previewed ? "previewed" : row.status,
-        generatedAt: row.generatedAt.toISOString(),
-      },
+      morning: { forDate: today, text: morningText(facts, s, { names }), status: "drafted", generatedAt: new Date().toISOString() },
     }),
   );
+});
+
+// A failed query must not fall through to Express's default handler: it would print the error with its stack (and the
+// bound values in it) and answer with a stack. Log it through the one serializer and answer plainly.
+router.use((err: unknown, _req: Request, res: Response, next: (e?: unknown) => void): void => {
+  if (res.headersSent) return next(err);
+  logger.error({ err }, "watch texts route failed");
+  res.status(500).json({ error: "Something went wrong. Try again in a minute.", code: "server_error" });
 });
 
 export default router;
