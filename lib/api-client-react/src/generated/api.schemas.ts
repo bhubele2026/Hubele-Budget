@@ -6574,6 +6574,45 @@ export interface AmexSummary {
   limitations: string[];
 }
 
+export type WatchWeekRowsPeriod = {
+  from: string;
+  to: string;
+};
+
+export interface WatchWeekRow {
+  /** The transaction's id (opens it in the editor); `adj:` ids are not transactions. */
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  name: string;
+  accountName: string;
+  /** @nullable */
+  mask: string | null;
+  /** @nullable */
+  categoryName: string | null;
+  pending: boolean;
+  /** Dollars, two decimals; a refund is negative. */
+  amount: string;
+}
+
+export interface WatchWeekRows {
+  period: WatchWeekRowsPeriod;
+  /** Dollars, two decimals: the stored figure that was clicked. */
+  total: string;
+  /** Dollars, two decimals: what the rows add up to now (all of them, not only the returned ones). */
+  liveTotal: string;
+  count: number;
+  /** True when more rows match than `limit`; `rows` then holds the largest. */
+  capped: boolean;
+  limit: number;
+  /**
+   * One short line when the rows changed since the look.
+   * @nullable
+   */
+  note: string | null;
+  rows: WatchWeekRow[];
+}
+
 export type AmexSummaryRowsBucket =
   (typeof AmexSummaryRowsBucket)[keyof typeof AmexSummaryRowsBucket];
 
@@ -10248,6 +10287,39 @@ export const ApplyReviewProposalDryRun = {
 export type GetWatchRecordParams = {
   from?: string;
   to?: string;
+};
+
+export type GetWatchWeekRowsParams = {
+  /**
+   * The week's first day, YYYY-MM-DD.
+   * @maxLength 10
+   */
+  start: string;
+  /**
+   * The week's last day, YYYY-MM-DD (at most 8 days from start).
+   * @maxLength 10
+   */
+  end: string;
+  /**
+   * Comma-separated category ids (one weekly line, or every line for the week's total). Give this or `reviewLine`.
+   * @maxLength 2400
+   */
+  categoryIds?: string;
+  /**
+   * A line of the stored Last week review, by its place ("0", "1" ...), or "all" for its total; `start` must be that review's week. Used where the review's response names no category.
+   * @maxLength 3
+   */
+  reviewLine?: string;
+  /**
+   * The stored figure that was clicked, in dollars.
+   * @maxLength 24
+   */
+  figure: string;
+  /**
+   * When the look that stored the figure ran (ISO time); rows created after it are counted in `note` as having come in since.
+   * @maxLength 40
+   */
+  asOf?: string;
 };
 
 export type ListAgentFindingsParams = {

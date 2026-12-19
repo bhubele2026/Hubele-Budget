@@ -3,6 +3,8 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } fro
 import { agentFindingsTable, budgetCategoriesTable, db, householdMetricsDailyTable, transactionsTable, watchRunsTable, type AgentFinding } from "@workspace/db";
 import { debtBasisLabels, type DailyMetrics } from "@workspace/avalanche-core";
 import { basisDayOf, isFullRecordDay } from "../lib/watch/recordDays";
+import { buildWeekRows } from "../lib/watch/weekRows";
+import { latestWeekReview } from "../lib/watch/weekReview";
 
 export { isFullRecordDay, basisDayOf };
 import { AnswerWatchFindingBody, AnswerWatchFindingParams } from "@workspace/api-zod";
@@ -202,6 +204,45 @@ router.get("/watch/record", requireAuth, async (req, res): Promise<void> => {
   const full = rows.filter(isFullRecordDay);
   const labels = debtBasisLabels(full.map(basisDayOf));
   res.json({ from, to, days: full.map((r, i) => ({ ...recordDayOf(r), debtSet: labels[i] ?? null })) });
+});
+
+// (click-in 2b) The rows behind a week figure the Watch stores (a weekly line, the week's total, a Last week line). The window and
+// the categories are the figure's own; `figure` is the stored number that was clicked, and the answer's total is that number.
+// A Last week line names no category in its response, so it is asked for by its place in the stored review (`reviewLine`).
+router.get("/watch/week-rows", requireAuth, async (req, res): Promise<void> => {
+  const q = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : undefined);
+  const start = q(req.query.start);
+  const end = q(req.query.end);
+  const figure = Number(q(req.query.figure));
+  const reviewLine = q(req.query.reviewLine);
+  let ids = (q(req.query.categoryIds) ?? "").split(",").filter(Boolean);
+  const bad = () => res.status(400).json({ error: "invalid_query" });
+  if (!start || !end || !isRealDay(start) || !isRealDay(end) || start > end || dayCount(start, end) > 8 || !Number.isFinite(figure)) return void bad();
+  if (reviewLine !== undefined) {
+    const review = await latestWeekReview(req.householdId!);
+    if (!review || review.weekStart !== start) return void bad();
+    if (reviewLine === "all") ids = review.lines.map((l) => l.categoryId);
+    else {
+      const line = /^\d{1,3}$/.test(reviewLine) ? review.lines[Number(reviewLine)] : undefined;
+      if (!line) return void bad();
+      ids = [line.categoryId];
+    }
+  }
+  if (ids.length === 0 || ids.length > 60 || !ids.every((x) => UUID_RE.test(x))) return void bad();
+  const asOfRaw = q(req.query.asOf);
+  let asOf = asOfRaw ? new Date(asOfRaw) : undefined;
+  if (asOf && Number.isNaN(asOf.getTime())) return void bad();
+  // A week line's figure is the one the latest look STORED (the run `GET /watch` reads the strip from); "since the look" is that run's time.
+  if (!asOf && reviewLine === undefined) {
+    const recent = await db
+      .select({ ranAt: watchRunsTable.ranAt, detail: watchRunsTable.detail })
+      .from(watchRunsTable)
+      .where(eq(watchRunsTable.householdId, req.householdId!))
+      .orderBy(desc(watchRunsTable.ranAt))
+      .limit(WATCH_RUNS_SHOWN);
+    asOf = recent.find((r) => (r.detail as { week?: unknown } | null)?.week !== undefined)?.ranAt;
+  }
+  res.json(await buildWeekRows(req.householdId!, { start, end, categoryIds: ids, figure, asOf }));
 });
 
 router.post("/watch/run", requireAuth, async (req, res): Promise<void> => {

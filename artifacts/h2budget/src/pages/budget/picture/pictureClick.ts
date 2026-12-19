@@ -57,7 +57,7 @@ export const daySource = (picture: Picture, d: CalDay, expectedCount?: number): 
 export function weekSource(picture: Picture, wk: CalWeek): RowsSource {
   const pieces = wk.days
     .filter((d) => d.spendC !== null)
-    .map((d) => ({ id: d.date, label: dayWords(d.date, d.dow), amount: d2(d.spendC ?? 0), drill: daySource(picture, d) }));
+    .map((d) => ({ key: d.date, label: dayWords(d.date, d.dow), value: d2(d.spendC ?? 0), drill: daySource(picture, d) }));
   return piecesSource({
     id: `budget-week:${picture.monthStart}:${wk.start}:${wk.totalC}`,
     title: `Spent ${weekWords(wk.start, wk.end)}`,
@@ -89,7 +89,7 @@ export function riverSource(picture: Picture, node: RiverNode): RowsSource | nul
   const linePieces = (ls: readonly PictureLine[]) =>
     [...ls]
       .sort((a, b) => toCents(b.plan) - toCents(a.plan) || a.name.localeCompare(b.name))
-      .map((l) => ({ id: l.categoryId, label: l.name, amount: l.plan, side: l.actual, drill: lineRows(ms, l.categoryId, l.name) }));
+      .map((l) => ({ key: l.categoryId, label: l.name, value: l.plan, side: l.actual, drill: lineRows(ms, l.categoryId, l.name) }));
   const make = (id: string, ls: PictureLine[], title: string) =>
     piecesSource({
       id: `river:${ms}:${id}:${node.cents}`,
@@ -105,7 +105,7 @@ export function riverSource(picture: Picture, node: RiverNode): RowsSource | nul
       id: `river:${ms}:${id}:${node.cents}`,
       title,
       noun: noun("paycheck"),
-      pieces: withRemainder(paychecks.map((p) => ({ id: p.categoryId, label: p.name, amount: p.amount })), d2(node.cents), short),
+      pieces: withRemainder(paychecks.map((p) => ({ key: p.categoryId, label: p.name, value: p.amount })), d2(node.cents), short),
       columns: { amount: "Planned" },
       total: d2(node.cents),
     });
@@ -120,7 +120,7 @@ export function riverSource(picture: Picture, node: RiverNode): RowsSource | nul
       id: `river:${ms}:left:${node.cents}`,
       title: "Left over",
       noun: noun("part"),
-      pieces: withRemainder([{ id: "take", label: "Take-home", amount: picture.takeHome.amount }, { id: "plan", label: "Planned", amount: d2(-inPlan.reduce((t, l) => t + toCents(l.plan), 0)) }], d2(node.cents), "Other"),
+      pieces: withRemainder([{ key: "take", label: "Take-home", value: picture.takeHome.amount }, { key: "plan", label: "Planned", value: d2(-inPlan.reduce((t, l) => t + toCents(l.plan), 0)) }], d2(node.cents), "Other"),
       columns: { amount: "Amount" },
       total: d2(node.cents),
     });

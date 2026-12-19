@@ -6574,6 +6574,45 @@ export interface AmexSummary {
   limitations: string[];
 }
 
+export type WatchWeekRowsPeriod = {
+  from: string;
+  to: string;
+};
+
+export interface WatchWeekRow {
+  /** The transaction's id (opens it in the editor); `adj:` ids are not transactions. */
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  name: string;
+  accountName: string;
+  /** @nullable */
+  mask: string | null;
+  /** @nullable */
+  categoryName: string | null;
+  pending: boolean;
+  /** Dollars, two decimals; a refund is negative. */
+  amount: string;
+}
+
+export interface WatchWeekRows {
+  period: WatchWeekRowsPeriod;
+  /** Dollars, two decimals: the stored figure that was clicked. */
+  total: string;
+  /** Dollars, two decimals: what the rows add up to now (all of them, not only the returned ones). */
+  liveTotal: string;
+  count: number;
+  /** True when more rows match than `limit`; `rows` then holds the largest. */
+  capped: boolean;
+  limit: number;
+  /**
+   * One short line when the rows changed since the look.
+   * @nullable
+   */
+  note: string | null;
+  rows: WatchWeekRow[];
+}
+
 export type AmexSummaryRowsBucket =
   (typeof AmexSummaryRowsBucket)[keyof typeof AmexSummaryRowsBucket];
 

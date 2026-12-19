@@ -30786,6 +30786,126 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
     }[];
 }>;
 /**
+ * (Click-in 2b) The parts of a stored weekly figure: the spending facts' own category shares for the week's window (the same pass that made the figure, so the same rule), added up for the given categories. `total` is the stored figure that was clicked (`figure`); `liveTotal` is what the rows add up to now. When they differ, one "Changed since the look" row carries the difference so the rows still add up to `total`, and `note` says so in one short line. Read-only.
+ * @summary The rows behind a week figure the Watch stores (a weekly line, the week's total, a Last week line)
+ */
+export declare const getWatchWeekRowsQueryStartMax = 10;
+export declare const getWatchWeekRowsQueryEndMax = 10;
+export declare const getWatchWeekRowsQueryCategoryIdsMax = 2400;
+export declare const getWatchWeekRowsQueryReviewLineMax = 3;
+export declare const getWatchWeekRowsQueryFigureMax = 24;
+export declare const getWatchWeekRowsQueryAsOfMax = 40;
+export declare const GetWatchWeekRowsQueryParams: zod.ZodObject<{
+    start: zod.ZodString;
+    end: zod.ZodString;
+    categoryIds: zod.ZodOptional<zod.ZodString>;
+    reviewLine: zod.ZodOptional<zod.ZodString>;
+    figure: zod.ZodString;
+    asOf: zod.ZodOptional<zod.ZodString>;
+}, "strip", zod.ZodTypeAny, {
+    start: string;
+    end: string;
+    figure: string;
+    categoryIds?: string | undefined;
+    asOf?: string | undefined;
+    reviewLine?: string | undefined;
+}, {
+    start: string;
+    end: string;
+    figure: string;
+    categoryIds?: string | undefined;
+    asOf?: string | undefined;
+    reviewLine?: string | undefined;
+}>;
+export declare const GetWatchWeekRowsResponse: zod.ZodObject<{
+    period: zod.ZodObject<{
+        from: zod.ZodString;
+        to: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        from: string;
+        to: string;
+    }, {
+        from: string;
+        to: string;
+    }>;
+    total: zod.ZodString;
+    liveTotal: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    note: zod.ZodNullable<zod.ZodString>;
+    rows: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        amount: string;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountName: string;
+    }, {
+        date: string;
+        id: string;
+        amount: string;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountName: string;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        amount: string;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountName: string;
+    }[];
+    capped: boolean;
+    note: string | null;
+    period: {
+        from: string;
+        to: string;
+    };
+    liveTotal: string;
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        amount: string;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        accountName: string;
+    }[];
+    capped: boolean;
+    note: string | null;
+    period: {
+        from: string;
+        to: string;
+    };
+    liveTotal: string;
+}>;
+/**
  * @summary Look at the budget now (owner only)
  */
 export declare const RunWatchResponse: zod.ZodObject<{

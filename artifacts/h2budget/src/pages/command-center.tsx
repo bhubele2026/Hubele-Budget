@@ -223,13 +223,13 @@ function BankAndH2({
                 <Label>{dir === "in" ? "In" : "Out"} · {span}</Label>
                 <div className="mt-2">
                   <Clickable
-                    label={`${cents(figure).replace(/\.\d\d$/, "")} ${dir === "in" ? "in" : "out"}. Show the ${dir === "in" ? "deposits" : "payments"} behind it`}
+                    label={`Show the ${dir === "in" ? "deposits" : "payments"} behind it`}
                     onOpen={(t) => details.open(make(), t)}
                     onWarm={() => details.warm(make())}
                     className="-mx-2 min-h-0 min-w-0 px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
                     data-testid={`br-${dir}-button`}
                   >
-                    <MediumNumber value={cents(figure).replace(/\.\d\d$/, "")} />
+                    <MediumNumber as="span" value={cents(figure).replace(/\.\d\d$/, "")} />
                   </Clickable>
                 </div>
               </div>
@@ -348,13 +348,13 @@ function PlannedCard({ d, account, to, details }: { d: BankingReview; account: s
         <>
           <div className="mt-3" data-testid="br-planned-done">
             <Clickable
-              label={`${pm.done} of ${pm.total} done. Show the planned items that are done`}
+              label={"Show the planned items that are done"}
               onOpen={(t) => details.open(bucketSource("done", `Done in ${monthName}`), t)}
               onWarm={() => details.warm(bucketSource("done", `Done in ${monthName}`))}
               className="-mx-2 min-h-0 min-w-0 px-2"
               data-testid="br-done-button"
             >
-              <BigNumber value={String(pm.done)} unit={`of ${pm.total} done`} />
+              <BigNumber as="span" value={String(pm.done)} unit={`of ${pm.total} done`} />
             </Clickable>
           </div>
           <PlannedBar done={pm.done} upcoming={pm.upcoming} late={pm.late} total={pm.total} />
@@ -368,7 +368,7 @@ function PlannedCard({ d, account, to, details }: { d: BankingReview; account: s
             ).map((c) => (
               <Clickable
                 key={c.key}
-                label={`${c.word} ${c.n}. Show the planned ${c.n === 1 ? "item" : "items"}`}
+                label={`Show the planned ${c.n === 1 ? "item" : "items"}`}
                 onOpen={(t) => details.open(bucketSource(c.key, `${c.word} in ${monthName}`), t)}
                 onWarm={() => details.warm(bucketSource(c.key, `${c.word} in ${monthName}`))}
                 className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"

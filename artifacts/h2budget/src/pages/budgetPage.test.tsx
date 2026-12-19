@@ -177,7 +177,7 @@ describe("headline", () => {
   it("is the sum of the envelope rows (they tie)", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    const sum = (id: string) => within(screen.getByTestId(id)).getByText(/of \$/).parentElement!.textContent!.replace(/^[A-Za-z ]+/, "");
+    const sum = (id: string) => screen.getByTestId(id).textContent!.replace(/, Show [^$]*?(?= of \$|Spent|$)/g, "").match(/\$[\d,]+ of \$[\d,]+/)![0];
     expect(sum("group-card-bills")).toBe("$1,000 of $1,000");
     expect(sum("group-card-everyday")).toBe("$580 of $1,050");
     expect(sum("group-card-debt")).toBe("$1,030 of $600");
@@ -454,9 +454,9 @@ describe("Budget: click into every figure (click-in 2)", () => {
 
   it("every control carries its visible figure in its accessible name", () => {
     renderPage();
-    expect(screen.getByTestId("headline-button").getAttribute("aria-label")).toContain("$2,610");
-    expect(screen.getByTestId("over-chip-button").getAttribute("aria-label")).toContain(screen.getByTestId("over-chip").textContent!);
-    expect(screen.getByTestId("income-chip-button").getAttribute("aria-label")).toContain(screen.getByTestId("income-chip").textContent!);
+    expect(screen.getByTestId("headline-button").textContent).toContain("$2,610");
+    expect(screen.getByTestId("over-chip-button").textContent).toContain(screen.getByTestId("over-chip").textContent!);
+    expect(screen.getByTestId("income-chip-button").textContent).toContain(screen.getByTestId("income-chip").textContent!);
     // A figure button holds no block element (a div cannot sit in a button).
     expect(screen.getByTestId("headline-button").querySelector("div")).toBeNull();
   });

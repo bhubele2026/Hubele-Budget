@@ -140,6 +140,7 @@ import type {
   GetMetricsParams,
   GetReportsSpendingFactsParams,
   GetWatchRecordParams,
+  GetWatchWeekRowsParams,
   Goal,
   GoalAdjustBody,
   GoalCreate,
@@ -263,6 +264,7 @@ import type {
   WatchTextMemberList,
   WatchTexts,
   WatchWeekReviewResponse,
+  WatchWeekRows,
   WeeklySettlement,
   WeeklySettlementInput,
   WeeklySplit,
@@ -12966,6 +12968,104 @@ export function useGetWatchRecord<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetWatchRecordQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2b) The parts of a stored weekly figure: the spending facts' own category shares for the week's window (the same pass that made the figure, so the same rule), added up for the given categories. `total` is the stored figure that was clicked (`figure`); `liveTotal` is what the rows add up to now. When they differ, one "Changed since the look" row carries the difference so the rows still add up to `total`, and `note` says so in one short line. Read-only.
+ * @summary The rows behind a week figure the Watch stores (a weekly line, the week's total, a Last week line)
+ */
+export const getGetWatchWeekRowsUrl = (params: GetWatchWeekRowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/watch/week-rows?${stringifiedParams}`
+    : `/api/watch/week-rows`;
+};
+
+export const getWatchWeekRows = async (
+  params: GetWatchWeekRowsParams,
+  options?: RequestInit,
+): Promise<WatchWeekRows> => {
+  return customFetch<WatchWeekRows>(getGetWatchWeekRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchWeekRowsQueryKey = (
+  params?: GetWatchWeekRowsParams,
+) => {
+  return [`/api/watch/week-rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetWatchWeekRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchWeekRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetWatchWeekRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchWeekRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetWatchWeekRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWatchWeekRows>>
+  > = ({ signal }) => getWatchWeekRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchWeekRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchWeekRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchWeekRows>>
+>;
+export type GetWatchWeekRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind a week figure the Watch stores (a weekly line, the week's total, a Last week line)
+ */
+
+export function useGetWatchWeekRows<
+  TData = Awaited<ReturnType<typeof getWatchWeekRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetWatchWeekRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchWeekRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchWeekRowsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

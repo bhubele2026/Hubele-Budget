@@ -1,35 +1,45 @@
-import { th, td, tdNum, cents } from "@/ui";
+import { td, tdNum, th, cents } from "@/ui";
 import type { DetailsPiece, RowsSource } from "./types";
+import "./details.css";
 
 /**
- * ⭐ (click-in 2) THE PIECES OF A FIGURE THAT IS NOT A SUM OF TRANSACTIONS (a plan, a balance, a day's weekly total): each piece
- * is named in a few plain words and carries its amount; they add up to the figure. A piece that has rows behind it is a button
- * that opens them (`drill`), and that pop-up has a Back to this one. Lives in the lazy pop-up chunk.
+ * ⭐ (click-in 2b) The table of a PIECES pop-up: what a balance or a plan figure is made of. Same row height and column
+ * heads as the transaction table, drawn by the same frame, so the two pop-ups read as one. A piece is not a
+ * transaction: it has no editor, so its row is plain; a piece with rows behind it (`drill`) is a button that opens them.
+ * A long name wraps (never cut); the row grows to hold it.
  */
 export function PiecesTable({
   pieces,
-  columns,
+  labelHead = "Name",
+  subHead = "",
+  sideHead = "",
+  amountHead = "Amount",
+  rowPx,
   onDrill,
 }: {
   pieces: ReadonlyArray<DetailsPiece>;
-  columns: { amount: string; side?: string };
-  onDrill: (source: RowsSource) => void;
+  labelHead?: string;
+  subHead?: string;
+  sideHead?: string;
+  amountHead?: string;
+  rowPx: number;
+  onDrill?: (source: RowsSource) => void;
 }) {
-  const hasSide = columns.side != null;
   return (
     <table className="details-rows-in w-full border-collapse" data-testid="details-pieces">
       <thead>
         <tr>
-          <th className={`${th} pl-6`}>Item</th>
-          {hasSide ? <th className={`${th} text-right`}>{columns.side}</th> : null}
-          <th className={`${th} pr-6 text-right`}>{columns.amount}</th>
+          <th className={`${th} pl-6`}>{labelHead}</th>
+          <th className={`${th} ${subHead ? "" : "hidden sm:table-cell"}`}>{subHead}</th>
+          {sideHead ? <th className={`${th} text-right`}>{sideHead}</th> : null}
+          <th className={`${th} pr-6 text-right`}>{amountHead}</th>
         </tr>
       </thead>
       <tbody>
         {pieces.map((p) => (
-          <tr key={p.id} className="hover:bg-chrome-hover" style={{ height: 44 }} data-testid={`details-piece-${p.id}`}>
+          <tr key={p.key} className="hover:bg-chrome-hover" style={{ minHeight: rowPx, height: rowPx }} data-testid={`details-piece-${p.key}`}>
             <td className={`${td} w-full min-w-[12rem] !py-1 pl-6`}>
-              {p.drill ? (
+              {p.drill && onDrill ? (
                 <button
                   type="button"
                   onClick={() => onDrill(p.drill!)}
@@ -40,15 +50,14 @@ export function PiecesTable({
                   {p.label}
                 </button>
               ) : (
-                <span className="block break-words font-medium text-foreground">
-                  {p.label}
-                </span>
+                <span className="block whitespace-normal break-words font-medium leading-snug text-foreground">{p.label}</span>
               )}
               {p.note ? <span className="block break-words text-micro text-secondary-ink">{p.note}</span> : null}
             </td>
-            {hasSide ? <td className={`${tdNum} whitespace-nowrap !py-1 text-secondary-ink`}>{p.side == null ? "" : cents(p.side)}</td> : null}
-            <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.id}`}>
-              {p.amount == null ? "—" : cents(p.amount)}
+            <td className={`${td} whitespace-nowrap !py-1 text-secondary-ink ${subHead ? "" : "hidden sm:table-cell"}`}>{p.sub ?? ""}</td>
+            {sideHead ? <td className={`${tdNum} whitespace-nowrap !py-1 text-secondary-ink`}>{p.side == null ? "" : cents(p.side)}</td> : null}
+            <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.key}`}>
+              {p.value == null ? "—" : cents(p.value)}
             </td>
           </tr>
         ))}

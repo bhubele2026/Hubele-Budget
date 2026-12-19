@@ -34,7 +34,7 @@ export function groupPlanSource(monthStart: string, g: Pick<GroupTotals, "group"
   const pieces: DetailsPiece[] = g.rows
     .filter((r) => r.plan > 0)
     .sort((a, b) => b.plan - a.plan || a.name.localeCompare(b.name))
-    .map((r) => ({ id: r.id, label: r.name, amount: dollars(r.plan), drill: lineSource(monthStart, r.id, r.name) }));
+    .map((r) => ({ key: r.id, label: r.name, value: dollars(r.plan), drill: lineSource(monthStart, r.id, r.name) }));
   return piecesSource({
     id: `budget-group-plan:${monthStart}:${g.group}`,
     title: `${g.label} plan`,
@@ -54,9 +54,9 @@ export function linePlanSource(monthStart: string, line: BudgetLineWithActual): 
   const held: Record<string, string> = { pinned: "Held at this amount", derived: "Debt minimum", manual: "Set by hand", bills: "Set by hand" };
   const pieces: DetailsPiece[] =
     bills.length > 0
-      ? bills.map((b) => ({ id: b.id, label: b.name, note: b.eventCount > 0 ? `${b.eventCount} ${b.eventCount === 1 ? "time" : "times"} this month` : undefined, amount: b.amount }))
+      ? bills.map((b) => ({ key: b.id, label: b.name, note: b.eventCount > 0 ? `${b.eventCount} ${b.eventCount === 1 ? "time" : "times"} this month` : undefined, value: b.amount }))
       : plan !== 0
-        ? [{ id: "plan", label: held[src?.kind ?? "manual"] ?? "Set by hand", amount: dollars(plan) }]
+        ? [{ key: "plan", label: held[src?.kind ?? "manual"] ?? "Set by hand", value: dollars(plan) }]
         : [];
   return piecesSource({
     id: `budget-line-plan:${monthStart}:${line.categoryId}:${line.plannedAmount}`,
@@ -72,8 +72,8 @@ export function linePlanSource(monthStart: string, line: BudgetLineWithActual): 
 /** An envelope's "over by": what was spent less what was planned (a line with no plan is over by all of it). */
 export function overOfSource(monthStart: string, r: EnvelopeRow): RowsSource {
   const pieces: DetailsPiece[] = [
-    { id: "spent", label: "Spent so far", amount: dollars(r.spent), drill: lineSource(monthStart, r.id, r.name) },
-    ...(r.noBudget ? [] : [{ id: "plan", label: "Planned", amount: dollars(-r.plan) }]),
+    { key: "spent", label: "Spent so far", value: dollars(r.spent), drill: lineSource(monthStart, r.id, r.name) },
+    ...(r.noBudget ? [] : [{ key: "plan", label: "Planned", value: dollars(-r.plan) }]),
   ];
   return piecesSource({
     id: `budget-over-of:${monthStart}:${r.id}:${r.spent}:${r.plan}`,
@@ -88,10 +88,10 @@ export function overOfSource(monthStart: string, r: EnvelopeRow): RowsSource {
 /** The "over" chip: each envelope over and by how much; one opens the spent-and-plan pieces, then the charges. */
 export function overChipSource(monthStart: string, s: Pick<EnvelopeSummary, "overRows" | "overTotal">): RowsSource {
   const pieces: DetailsPiece[] = s.overRows.map((r) => ({
-    id: r.id,
+    key: r.id,
     label: r.name,
     note: r.noBudget ? "No plan" : undefined,
-    amount: dollars(r.over),
+    value: dollars(r.over),
     drill: overOfSource(monthStart, r),
   }));
   return piecesSource({
@@ -109,16 +109,16 @@ export function overChipSource(monthStart: string, s: Pick<EnvelopeSummary, "ove
 export function incomeSource(monthStart: string, rows: readonly EnvelopeRow[], actual: string | number | null | undefined): RowsSource {
   const pieces: DetailsPiece[] = rows
     .filter((r) => r.spent !== 0 || r.plan !== 0)
-    .map((r) => ({ id: r.id, label: r.name, amount: dollars(r.spent), side: dollars(r.plan), drill: lineSource(monthStart, r.id, r.name, true) }));
+    .map((r) => ({ key: r.id, label: r.name, value: dollars(r.spent), side: dollars(r.plan), drill: lineSource(monthStart, r.id, r.name, true) }));
   const total = money2(tc(actual ?? 0));
-  const sum = pieces.reduce((t, p) => t + tc(p.amount ?? 0), 0);
+  const sum = pieces.reduce((t, p) => t + tc(p.value ?? 0), 0);
   const gap = tc(total) - sum;
   return piecesSource({
     id: `budget-income:${monthStart}:${total}`,
     title: "Income",
     noun: noun("line"),
     empty: "No income on the plan.",
-    pieces: gap === 0 ? pieces : [...pieces, { id: "rest", label: "Other income", amount: money2(gap) }],
+    pieces: gap === 0 ? pieces : [...pieces, { key: "rest", label: "Other income", value: money2(gap) }],
     columns: { amount: "Came in", side: "Plan" },
     total,
   });

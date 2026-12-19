@@ -20,16 +20,19 @@ export type DetailsRow = Pick<
 };
 
 /**
- * ⭐ (click-in 2) A PIECE: one part of a figure that is a balance or a plan number (not a sum of transactions), labelled in
- * plain words, with its amount. The pieces add up to the figure. `drill` opens the rows behind that piece (a line's charges).
+ * ⭐ (click-in 2 / 2b) A PIECE: one part of a figure that is a balance or a plan number, not a sum of transactions. A few
+ * plain words (`label`, an optional `note` line under it, an optional quiet `sub` column) and its amount in dollars
+ * (signed). The pieces add up to the figure clicked. `drill` opens the rows behind that piece (a line's charges).
  */
 export interface DetailsPiece {
-  id: string;
+  key: string;
   label: string;
   /** One quiet line under the label ("Due Dec 5", "paid so far"). */
   note?: string;
-  /** Dollars, signed as the figure counts it. Null: the item has no amount, shown as a dash (never $0.00). */
-  amount: string | null;
+  /** A quiet second column: "Gone Mar 2028", "Dec 21", "29.99%". */
+  sub?: string | null;
+  /** Dollars, two decimals (signed). Null: the item has no amount, shown as a dash (never $0.00). */
+  value: string | null;
   /** A second figure beside the amount (the plan beside what was paid; what was paid beside the plan). */
   side?: string | null;
   drill?: RowsSource;
@@ -41,8 +44,10 @@ export interface DetailsAnswer {
   count: number;
   capped: boolean;
   rows: ReadonlyArray<DetailsRow>;
-  /** (click-in 2) The pieces of a plan or balance figure; the source says `view: "pieces"`. */
+  /** A balance or plan figure's parts; when present the pop-up draws these instead of transaction rows. */
   pieces?: ReadonlyArray<DetailsPiece>;
+  /** One short line under the table ("2 charges came in since the look"). */
+  note?: string | null;
 }
 
 export interface RowsSource {
@@ -58,21 +63,27 @@ export interface RowsSource {
   rowSign: 1 | -1;
   /** How many rows the figure said it has, when the clicker knows: the frame reserves exactly that height before the rows land. */
   expectedCount?: number;
-  /** (click-in 2) "pieces": the answer lists labelled parts of a plan or balance figure, not transactions. Default "rows". */
-  view?: "rows" | "pieces";
-  /** (click-in 2) What the header's big figure is: the dollars (default) or the count (a chip that counts items). */
-  figure?: "money" | "count";
-  /** (click-in 2) For pieces: name the amount column ("Paid", "Owed"), and the side column when pieces carry one. */
-  columns?: { amount: string; side?: string };
-  /** (click-in 2) The pop-up this one opened from: a "Back" button returns to it. */
-  back?: RowsSource;
   /** The one query behind the figure (a react-query options object). */
   query: {
     queryKey: QueryKey;
     queryFn: () => Promise<DetailsAnswer>;
     staleTime?: number;
     gcTime?: number;
-    /** A source built from figures the page already holds answers at once: the frame never shows a skeleton first. */
+    /** A figure the page already holds opens at once, with no loading frame. */
     initialData?: DetailsAnswer;
   };
+  /** The sort chips are for transaction rows; pieces keep the order they were given. */
+  pieces?: boolean;
+  /** (click-in 2) What the header's big figure is: the dollars (default) or the count (a chip that counts items). */
+  figure?: "money" | "count";
+  /** (click-in 2) The pop-up this one opened from: a "Back" button returns to it. */
+  back?: RowsSource;
+  /** The word for the amount column ("Balance", "Amount"); default "Amount". */
+  amountHead?: string;
+  /** The word for the label column; default "Name". */
+  labelHead?: string;
+  /** The word for the quiet column; default "" (no column). */
+  subHead?: string;
+  /** (click-in 2) The word for the side-figure column; none when pieces carry no `side`. */
+  sideHead?: string;
 }

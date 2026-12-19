@@ -80,7 +80,7 @@ describe("Overview Cards card: click-in", () => {
   it("the week total opens the rows without navigating; the footer is the total", async () => {
     wrap(<CardsCard />);
     const open = screen.getByTestId("overview-cards-week-open");
-    expect(open.getAttribute("aria-label")).toBe("Show the 2 charges this week");
+    expect(open.textContent ?? "").toContain("Show the 2 charges this week"); // the name is the visible figure, then what opens it (WCAG 2.5.3)
     expect(screen.getByTestId("overview-cards-week").textContent).toBe("Jan 6 – 12 · $1,604");
     fireEvent.click(open);
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
@@ -101,6 +101,16 @@ describe("Overview Cards card: click-in", () => {
     expect(h.navigate).not.toHaveBeenCalled();
     expect(screen.getByTestId("tx-drawer-name").textContent).toBe("Hardware Barn");
     expect(screen.getByTestId("tx-drawer-meta").textContent).toContain("Blue Card ••7731");
+  });
+
+  it("the owed figure opens each card's balance; the footer is the owed total; no navigation", async () => {
+    wrap(<CardsCard />);
+    fireEvent.click(screen.getByTestId("overview-cards-owed-open"));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-title").textContent).toBe("Owed on the cards");
+    expect(screen.getByTestId("details-total").textContent).toBe("2 rows · $13,203.00");
+    fireEvent.click(screen.getByTestId("details-body"));
+    expect(h.navigate).not.toHaveBeenCalled();
   });
 
   it("the card itself still opens Cards (blank space inside it, and Enter on it)", async () => {

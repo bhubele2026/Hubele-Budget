@@ -12,6 +12,10 @@ import { addDaysIso, dueNote, fullEventLabel, shortEventLabel, stepDate } from "
 import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { piecesSource } from "@/components/details/piecesSource";
+import { balancePieces, forecastItems, inOutPieces } from "./forecastPieces";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
 import type { ForecastNextCtx } from "../next/forecast/types";
 
@@ -83,8 +87,48 @@ export function ForecastScreen({
     return p && Number.isFinite(amount) ? { date: p.date, amount } : null;
   }, [proj]);
 
+  // ⭐ Click-in 2b: the lowest balance, the ending balance, In and Out each open the dated items behind them. They are the
+  // cash signal's own `dayItems` (the walk read back), so each list adds up to its figure to the cent.
+  const details = useDetails();
+  const items = useMemo(() => forecastItems(kinded, bank), [kinded, bank]);
+  const walkOk = proj?.dayItems != null && proj.startingBalance != null;
+  const lowThrough = proj?.lowestDate ?? null;
+  const horizonKey = `${ctx.horizonDays}-${proj?.fromDate ?? ""}`;
+  const lowSource = () =>
+    piecesSource({
+      id: `forecast-low-${horizonKey}`,
+      title: `Lowest balance, ${lowThrough ? shortDate(lowThrough) : ""}`,
+      noun: { one: "item", many: "items" },
+      empty: "Nothing yet.",
+      pieces: balancePieces(proj!, items, lowThrough!),
+      labelHead: "Item",
+      subHead: "Day",
+    });
+  const endSource = () =>
+    piecesSource({
+      id: `forecast-end-${horizonKey}`,
+      title: `Balance at the end, ${proj?.endingDate ? shortDate(proj.endingDate) : ""}`,
+      noun: { one: "item", many: "items" },
+      empty: "Nothing yet.",
+      pieces: balancePieces(proj!, items, "9999-12-31"),
+      labelHead: "Item",
+      subHead: "Day",
+    });
+  const sideSource = (side: "in" | "out") =>
+    piecesSource({
+      id: `forecast-${side}-${horizonKey}`,
+      title: side === "in" ? `Money in, ${horizonLabel}` : `Money out, ${horizonLabel}`,
+      noun: { one: "item", many: "items" },
+      empty: side === "in" ? "No money in." : "No money out.",
+      pieces: inOutPieces(items, side),
+      labelHead: "Item",
+      subHead: "Day",
+    });
+  const chipBtn = "!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 focus-visible:ring-hero-ink/60";
+
   return (
     <div className="space-y-4" data-testid="forecast-screen">
+      {details.node}
       <Card hero data-testid="forecast-head">
         {/* Phone: the label, then its figure straight under it, then the range chips, then the other chips (flex order; the header row dissolves). */}
         <div className="flex flex-col sm:block">
@@ -133,13 +177,22 @@ export function ForecastScreen({
           </div>
         ) : null}
 
-        <BigNumber
-          className="mt-2.5 max-sm:order-2 max-sm:mt-1"
-          data-testid="forecast-lowest"
-          value={lowShown ? whole(lowest) : "—"}
-          unit={lowShown && proj?.lowestDate ? shortDate(proj.lowestDate) : undefined}
-          tone={lowShown && lowest < 0 ? "bad" : "ink"}
-        />
+        <Clickable
+          label="Show the items that lead to the lowest balance"
+          disabled={!(lowShown && walkOk && lowThrough)}
+          onOpen={(el) => details.open(lowSource(), el)}
+          onWarm={() => lowShown && walkOk && lowThrough && details.warm(lowSource())}
+          className="-ml-2 mt-2.5 flex w-fit justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/60 disabled:cursor-default disabled:hover:bg-transparent max-sm:order-2 max-sm:mt-1"
+          data-testid="forecast-lowest-open"
+        >
+          <BigNumber
+            as="span"
+            data-testid="forecast-lowest"
+            value={lowShown ? whole(lowest) : "—"}
+            unit={lowShown && proj?.lowestDate ? shortDate(proj.lowestDate) : undefined}
+            tone={lowShown && lowest < 0 ? "bad" : "ink"}
+          />
+        </Clickable>
 
         <div className="mt-3.5 flex flex-wrap items-center gap-2 max-sm:order-5 max-sm:mt-2.5" data-testid="forecast-chips">
           <Chip data-testid="chip-today">Today {ctx.bankBalance != null ? whole(ctx.bankBalance) : "—"}</Chip>
@@ -149,10 +202,19 @@ export function ForecastScreen({
             </Chip>
           ) : null}
           {ended ? (
-            <Chip tone={num(proj!.endingBalance) < 0 ? "bad" : "plain"} data-testid="chip-ends">
-              Ends {whole(proj!.endingBalance)}
-              {proj!.endingDate ? ` · ${shortDate(proj!.endingDate)}` : ""}
-            </Chip>
+            <Clickable
+              label="Show the items that lead to the ending balance"
+              disabled={!walkOk}
+              onOpen={(el) => details.open(endSource(), el)}
+              onWarm={() => walkOk && details.warm(endSource())}
+              className={`${chipBtn} disabled:cursor-default disabled:hover:opacity-100`}
+              data-testid="chip-ends-open"
+            >
+              <Chip tone={num(proj!.endingBalance) < 0 ? "bad" : "plain"} data-testid="chip-ends">
+                Ends {whole(proj!.endingBalance)}
+                {proj!.endingDate ? ` · ${shortDate(proj!.endingDate)}` : ""}
+              </Chip>
+            </Clickable>
           ) : null}
           {/* The cushion setting: this opens the page's own forecast settings (cushion, days ahead, opening). */}
           <button type="button" onClick={ctx.openSettings} data-testid="chip-cushion" aria-haspopup="dialog" className="press rounded-full">
@@ -193,7 +255,7 @@ export function ForecastScreen({
         <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
         <div className="space-y-4">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
-          <InOut ctx={ctx} label={horizonLabel} />
+          <InOut ctx={ctx} label={horizonLabel} onOpen={walkOk ? (side, el) => details.open(sideSource(side), el) : undefined} onWarm={walkOk ? (side) => details.warm(sideSource(side)) : undefined} />
           <div className="space-y-4" data-testid="forecast-figures">
             <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
             <SavingsCard />
@@ -490,21 +552,47 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
 }
 
 // ── In and out for the range ──────────────────────────────────────────────────────────────────────────
-function InOut({ ctx, label }: { ctx: ForecastNextCtx; label: string }) {
+function InOut({
+  ctx,
+  label,
+  onOpen,
+  onWarm,
+}: {
+  ctx: ForecastNextCtx;
+  label: string;
+  onOpen?: (side: "in" | "out", el: HTMLElement) => void;
+  onWarm?: (side: "in" | "out") => void;
+}) {
   const { proj, projReady } = ctx;
   if (!projReady || !proj) return null;
   const inn = num(proj.projectedIncome);
   const out = num(proj.projectedExpenses);
   const max = Math.max(inn || 0, out || 0);
-  const row = (name: string, value: number, tone: "money" | "ink", id: string) => (
+  const row = (name: string, value: number, tone: "money" | "ink", id: string) => {
+    const side = tone === "money" ? "in" : "out";
+    const figure = <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(value)}</span>;
+    return (
     <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3.5 py-1.5 text-body" data-testid={id}>
       <span className="text-foreground">{name}</span>
       <span className="h-1.5 rounded-full bg-track" aria-hidden>
         <GrowFill pct={max > 0 ? (value / max) * 100 : 0} index={tone === "money" ? 0 : 1} className={tone === "money" ? "bg-money-in" : "bg-brand-fill"} />
       </span>
-      <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(value)}</span>
+      {onOpen ? (
+        <Clickable
+          label={`Show the items in ${side === "in" ? "money in" : "money out"}`}
+          onOpen={(el) => onOpen(side, el)}
+          onWarm={() => onWarm?.(side)}
+          className="!min-h-0 -mr-2 justify-end px-2"
+          data-testid={`${id}-open`}
+        >
+          {figure}
+        </Clickable>
+      ) : (
+        figure
+      )}
     </div>
-  );
+    );
+  };
   return (
     <Card title={label} data-testid="in-out">
       {row("In", inn, "money", "in-out-in")}

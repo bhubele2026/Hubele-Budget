@@ -220,7 +220,7 @@ function buildNovemberCards() {
     A("txn-ca-1106", "2026-11-05", "GREENLEAF GARDEN CTR", "Greenleaf Garden Center", -73.4, { categoryId: "cat-home-repair" }),
     A("txn-ca-1107", "2026-11-06", "NORTHGATE CINEMA", "Northgate Cinema", -31.5, { categoryId: "cat-dining" }),
     A("txn-ca-1108", "2026-11-06", "CORNER GROCER #114", "Corner Grocer", 12.4, { categoryId: "cat-groceries", notes: "Returned item" }),
-    A("txn-ca-1109", "2026-11-07", "RIVERBEND CONFERENCE HOTEL", "Riverbend Conference Hotel", -214.0, { categoryId: "cat-travel", notes: "Work trip: to be paid back" }),
+    A("txn-ca-1109", "2026-11-07", "RIVERBEND CONFERENCE HOTEL", "Riverbend Conference Hotel Convention Ctr", -214.0, { categoryId: "cat-travel", notes: "Work trip: to be paid back" }),
     A("txn-ca-1110", "2026-11-07", "TIDY PAWS GROOMING", "Tidy Paws Grooming", -58.0, { categoryId: "cat-pets" }),
     // this week (Sun Nov 8 → today): the weekly plan's $113.00
     A("txn-ca-1112", "2026-11-08", "CORNER GROCER #114", "Corner Grocer", -54.2, { categoryId: "cat-groceries", reviewed: false }),

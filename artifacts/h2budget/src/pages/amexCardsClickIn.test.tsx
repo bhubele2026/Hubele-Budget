@@ -182,7 +182,7 @@ describe("Cards page: click into every figure (click-in 1)", () => {
     renderPage();
     const open = screen.getByTestId("cards-charged-open");
     expect(open.tagName).toBe("BUTTON");
-    expect(open.getAttribute("aria-label")).toBe("Show the 4 charges this week");
+    expect(open.textContent ?? "").toContain("Show the 4 charges this week"); // the name is the visible figure, then what opens it (WCAG 2.5.3)
     expect(open.textContent).toContain("$120");
     expect(open.textContent).toContain("4 charges");
     fireEvent.click(open);
@@ -210,7 +210,7 @@ describe("Cards page: click into every figure (click-in 1)", () => {
     const monday = within(bars).getByTestId("cards-day-2026-12-14");
     expect(monday.tagName).toBe("BUTTON");
     expect(monday.getAttribute("title")).toBe("2026-12-14: $90");
-    expect(monday.getAttribute("aria-label")).toBe("Show the charges on Monday, Dec 14");
+    expect(monday.textContent ?? "").toContain("Show the charges on Monday, Dec 14");
     fireEvent.click(monday);
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
     expect(screen.getByTestId("details-title").textContent).toBe("Charged Monday, Dec 14");

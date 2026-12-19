@@ -577,7 +577,7 @@ describe("Banking: click into In, Out and the planned chips (click-in 2)", () =>
     mount();
     for (const [dir, shown, total] of [["in", "$2,425", "2425.00"], ["out", "$2,219", "2219.19"]] as const) {
       const open = screen.getByTestId(`br-${dir}-button`);
-      expect(open.textContent).toBe(shown);
+      expect(open.textContent).toContain(shown);
       open.focus();
       fireEvent.click(open);
       await screen.findByTestId("details-table");

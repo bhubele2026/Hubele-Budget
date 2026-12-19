@@ -55,6 +55,7 @@ import { DebtPendingHint } from "@/components/debt-pending-hint";
 import { Trash2, Plus, RefreshCw, X, ClipboardPaste } from "lucide-react";
 import { DebtPaidOffCard, monthOfIso } from "./debt/DebtPaidOffCard";
 import { PayThisFridayCard, usePayThisFriday } from "./debt/PayThisFriday";
+import { monthlyPayPieces } from "@/lib/clickIn/debt";
 import { PlanSettings } from "./debt/PlanSettings";
 import { usePayoffPlan, MANUAL_EXTRA_CAP } from "./debt/usePayoffPlan";
 import { useClosedDebts } from "./debt/closedDebts";
@@ -262,14 +263,15 @@ export default function AvalanchePage() {
 
   const primary = planTargets[0] ?? null;
   const primaryDebt = primary ? debtById.get(primary.id) ?? null : null;
+  const monthlyAmount =
+    planTargets.length > 1 ? planTargets.reduce((sum, t) => sum + t.minPayment + t.extraForTarget, 0) : (primary?.minPayment ?? 0) + extra;
   const monthly =
     primary && primaryDebt
       ? {
-          amount:
-            planTargets.length > 1
-              ? planTargets.reduce((sum, t) => sum + t.minPayment + t.extraForTarget, 0)
-              : primary.minPayment + extra,
+          amount: monthlyAmount,
           debtWords: planTargets.map((t) => cardNames.savedName(t.name)).join(" + "),
+          // ⭐ Click-in 2b: the amount above is these minimums and extras added up (the same formula, one piece each).
+          pieces: monthlyPayPieces(planTargets, extra, cardNames.savedName, monthlyAmount),
           apr: isBlank(primaryDebt.apr) ? null : fmtPct(Number(primaryDebt.apr)),
           pays: planTargets.flatMap((t) => {
             const dbt = debtById.get(t.id);

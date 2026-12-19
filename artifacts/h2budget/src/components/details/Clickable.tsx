@@ -27,7 +27,6 @@ export function Clickable({
   return (
     <button
       type="button"
-      aria-label={label}
       {...rest}
       onClick={(e: MouseEvent<HTMLButtonElement>) => {
         e.stopPropagation();
@@ -41,6 +40,8 @@ export function Clickable({
       )}
     >
       {children}
+      {/* The accessible name is the figure as it reads, then what opens (WCAG 2.5.3: the name contains the visible text). */}
+      <span className="sr-only">, {label}</span>
     </button>
   );
 }

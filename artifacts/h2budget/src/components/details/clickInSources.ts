@@ -97,8 +97,10 @@ export function layerSource(input: { month: string; layer: GetBudgetLayerLinesLa
     noun: noun("line"),
     empty: "No lines in this part of the plan.",
     rowSign: -1,
-    view: "pieces",
-    columns: byPaid ? { amount: "Paid so far", side: "Plan" } : { amount: "Plan", side: "Paid so far" },
+    pieces: true,
+    labelHead: "Item",
+    amountHead: byPaid ? "Paid so far" : "Plan",
+    sideHead: byPaid ? "Plan" : "Paid so far",
     ...(input.expectedCount != null ? { expectedCount: input.expectedCount } : {}),
     ...(input.back ? { back: input.back } : {}),
     query: {
@@ -111,10 +113,10 @@ export function layerSource(input: { month: string; layer: GetBudgetLayerLinesLa
           capped: false,
           rows: [],
           pieces: r.pieces.map((p) => ({
-            id: p.categoryId,
+            key: p.categoryId,
             label: p.name,
             ...(toCents(p.over) > 0 ? { note: `Over by $${Math.round(toCents(p.over) / 100).toLocaleString("en-US")}` } : p.noBudget ? { note: "No plan" } : {}),
-            amount: byPaid ? p.paid : p.plan,
+            value: byPaid ? p.paid : p.plan,
             side: byPaid ? p.plan : p.paid,
             drill: budgetRowsSource({ monthStart, categoryIds: [p.categoryId], title: `${p.name} this month`, back: source }),
           })),
@@ -146,7 +148,7 @@ export interface PiecesInput {
  * are what the page already holds, so the answer is in hand at once (`initialData`): the frame never shows a skeleton first.
  */
 export function piecesSource(input: PiecesInput): RowsSource {
-  const sum = input.pieces.reduce((t, p) => t + toCents(p.amount), 0);
+  const sum = input.pieces.reduce((t, p) => t + toCents(p.value), 0);
   const answer: DetailsAnswer = { total: input.total ?? money2(sum), count: input.pieces.length, capped: false, rows: [], pieces: input.pieces };
   return {
     id: input.id,
@@ -154,14 +156,16 @@ export function piecesSource(input: PiecesInput): RowsSource {
     noun: input.noun,
     empty: input.empty ?? "Nothing here.",
     rowSign: -1,
-    view: "pieces",
-    columns: input.columns,
+    pieces: true,
+    labelHead: "Item",
+    amountHead: input.columns.amount,
+    ...(input.columns.side ? { sideHead: input.columns.side } : {}),
     ...(input.figure ? { figure: input.figure } : {}),
     expectedCount: input.pieces.length,
     ...(input.back ? { back: input.back } : {}),
     query: {
       // The answer is part of the key, so a changed figure is a new answer and the old one is never shown.
-      queryKey: ["click-in-pieces", input.id, answer.total, input.pieces.map((p) => `${p.id}:${p.amount}:${p.side ?? ""}`).join("|")],
+      queryKey: ["click-in-pieces", input.id, answer.total, input.pieces.map((p) => `${p.key}:${p.value}:${p.side ?? ""}`).join("|")],
       queryFn: async () => answer,
       initialData: answer,
       staleTime: Infinity,
@@ -212,9 +216,10 @@ export function plannedSource(input: { account?: string; to: string; bucket: "do
     noun: noun("item"),
     empty: "Nothing here.",
     rowSign: -1,
-    view: "pieces",
+    pieces: true,
     figure: "count",
-    columns: { amount: "Planned" },
+    labelHead: "Item",
+    amountHead: "Planned",
     ...(input.expectedCount != null ? { expectedCount: input.expectedCount } : {}),
     query: {
       queryKey: getGetBankingPlannedRowsQueryKey(params),
@@ -226,10 +231,10 @@ export function plannedSource(input: { account?: string; to: string; bucket: "do
           capped: false,
           rows: [],
           pieces: r.pieces.map((p) => ({
-            id: p.id,
+            key: p.id,
             label: p.label,
             note: `Due ${dueWord(p.dueDate)} · ${FATE_WORDS[p.state] ?? "Planned"}`,
-            amount: p.planned,
+            value: p.planned,
           })),
         };
       },
@@ -262,7 +267,7 @@ export function needsYouRowsSource(input: { expectedCount?: number }): RowsSourc
  * named piece carries the difference, so the list always foots (and the gap is visible, never hidden).
  */
 export function withRemainder(pieces: DetailsPiece[], figure: string | number, label: string, id = "rest"): DetailsPiece[] {
-  const sum = pieces.reduce((t, p) => t + toCents(p.amount), 0);
+  const sum = pieces.reduce((t, p) => t + toCents(p.value), 0);
   const gap = toCents(figure) - sum;
-  return gap === 0 ? pieces : [...pieces, { id, label, amount: money2(gap) }];
+  return gap === 0 ? pieces : [...pieces, { key: id, label, value: money2(gap) }];
 }

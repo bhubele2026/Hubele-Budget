@@ -324,8 +324,8 @@ export default function CardsPage() {
         // A card's own balance, or a plain dash when it could not be read (never $0.00).
         cards.map((c) =>
           c.owed == null
-            ? { id: c.accountId, label: `${nameWithMask(c.name, c.mask)}: balance not read`, amount: null }
-            : { id: c.accountId, label: nameWithMask(c.name, c.mask), amount: String(c.owed) },
+            ? { key: c.accountId, label: `${nameWithMask(c.name, c.mask)}: balance not read`, value: null }
+            : { key: c.accountId, label: nameWithMask(c.name, c.mask), value: String(c.owed) },
         ),
         owedTotal ?? "0",
         // The gap is only ever a card's credit taken off the combined total (each card shows what it owes, never below zero), or an unread balance.
@@ -348,13 +348,13 @@ export default function CardsPage() {
             <Label>Owed</Label>
             {owedTotal != null ? (
               <Clickable
-                label={`${whole(owedTotal)} owed. Show the cards behind it`}
+                label={"Show the cards behind it"}
                 onOpen={(el) => details.open(owedSource(), el)}
                 onWarm={() => details.warm(owedSource())}
                 className="-mx-2 mb-4 mt-2.5 min-h-0 min-w-0 justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
                 data-testid="cards-owed-open"
               >
-                <BigNumber value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+                <BigNumber as="span" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
               </Clickable>
             ) : (
               <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
@@ -400,6 +400,7 @@ export default function CardsPage() {
                   data-testid="cards-charged-open"
                 >
                   <MediumNumber
+                    as="span"
                     value={whole(charged?.purchases.amount)}
                     unit={charged ? `${charged.purchases.count} ${charged.purchases.count === 1 ? "charge" : "charges"}` : null}
                   />
@@ -472,7 +473,7 @@ export default function CardsPage() {
             </div>
             {needsYou != null && needsYou > 0 ? (
               <Clickable
-                label={`${needsYouWords(needsYou)}. Show the charges`}
+                label={"Show the charges"}
                 onOpen={(el) => details.open(needsYouRowsSource({ expectedCount: needsYou }), el)}
                 onWarm={() => details.warm(needsYouRowsSource({ expectedCount: needsYou }))}
                 className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
