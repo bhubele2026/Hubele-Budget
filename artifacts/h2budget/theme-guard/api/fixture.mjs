@@ -609,6 +609,9 @@ export function spine() {
     forecast: { lowPoint: cs.lowestProjected, lowPointDate: cs.lowestDate, runwayDays: null, cashBuffer: cs.cashBuffer, status: cs.status },
     debt: { payoffPct: 31, nextMilestone: { label: "Maple Rewards Card paid off", estimatedMonth: "2027-04" }, paidDownMtd: 0, confirmedPaymentsMtd: 0, newChargesMtd: 0 },
     reviewCount: INBOX_COUNT,
+    // The Cards page's needs-you chip counts the card rows (the two card rows in api/needsYou.mjs).
+    reviewCountCard: 2,
+    reviewCountOther: Math.max(0, INBOX_COUNT - 2),
     bankConfidence: {
       fetchedAt: SNAPSHOT_AT,
       bankBalance: money(READING),
