@@ -118,3 +118,12 @@ export function onWriteSuccess(
 ): void {
   if (shouldInvalidateAfterWrite(mutation.meta)) invalidateAfterWrite(queryClient);
 }
+
+/**
+ * (W5) Ask H2 (`POST /api/watch/ask`). A question moves no money and no figure, so it does NOT fire the rule above
+ * (`WATCH_ASK_META`); it marks only its own history stale. The key is the generated mutation's own.
+ */
+export const WATCH_ASK_MUTATION_KEY = ["askWatch"] as const;
+/** The signed-in person's last questions (`GET /api/watch/ask/history`). */
+export const WATCH_ASK_HISTORY_KEY = ["/api/watch/ask/history"] as const;
+export const WATCH_ASK_META = OWN_INVALIDATION;
