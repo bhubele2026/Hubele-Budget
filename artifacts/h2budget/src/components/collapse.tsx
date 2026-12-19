@@ -105,6 +105,18 @@ export function GlideHeight({ children, className, hold = false }: { children: R
       anim?.cancel();
     };
   }, []);
+  // After every commit of its parent, before anything is painted or read: the new height is already known, so the glide
+  // starts in the same frame (the observer above catches changes that come from inside the children).
+  useLayoutEffect(() => {
+    const box = outer.current;
+    const body = inner.current;
+    if (!box || !body || box.style.minHeight) return;
+    const h = body.offsetHeight;
+    if (h === last.current) return;
+    const from = box.getAnimations().length ? box.getBoundingClientRect().height : last.current;
+    last.current = h;
+    glide.current(from, h);
+  });
   // While an answer is on its way the box keeps the height it had, so nothing below it jumps; when it lands the box eases to the new height.
   useLayoutEffect(() => {
     const box = outer.current;
