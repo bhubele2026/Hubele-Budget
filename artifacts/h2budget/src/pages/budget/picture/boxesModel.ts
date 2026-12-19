@@ -105,17 +105,32 @@ export function boxLayout(p: Picture, W: number, H: number): BoxRect[] {
   return squarify(boxItems(p), W, H).map((r) => ({ ...r, text: boxText(r, r.w - 2, r.h - 2) }));
 }
 
+/**
+ * ⭐ THE ONE COUNT OF OVER LINES: how many lines are over plan and by how much in all (cents). The Boxes headline and the Funnel
+ * headline both read this, so they can never give two different answers.
+ */
+export function overSummary(p: Picture): { count: number; cents: number } {
+  const over = boxItems(p).filter((i) => i.overC > 0);
+  return { count: over.length, cents: over.reduce((t, i) => t + i.overC, 0) };
+}
+
+/** "Three lines are over plan by $255 so far" (Boxes) or "Three lines are over it by $255 so far" (Funnel); null with nothing over. */
+export function overSentence(count: number, cents: number, what: "plan" | "it"): string | null {
+  if (count === 0) return null;
+  return `${countWord(count)} ${count === 1 ? "line is" : "lines are"} over ${what} by ${usd(cents / 100)} so far`;
+}
+
 export function boxesHeadline(p: Picture): { headline: string; description: string; overCount: number; overC: number; totalC: number } {
   const items = boxItems(p);
-  const over = items.filter((i) => i.overC > 0);
-  const overC = over.reduce((t, i) => t + i.overC, 0);
+  const { count: overCount0, cents: overC } = overSummary(p);
+  const over = { length: overCount0 };
   const totalC = items.reduce((t, i) => t + i.spentC, 0);
   const headline =
     items.length === 0
       ? "Nothing has been spent this month yet"
       : over.length === 0
         ? "Every line is on plan so far"
-        : `${countWord(over.length)} ${over.length === 1 ? "line is" : "lines are"} over plan by ${usd(overC / 100)} so far`;
+        : overSentence(over.length, overC, "plan")!;
   return {
     headline,
     description: items.length === 0 ? "Each box will be sized by what a line costs." : `Each box is sized by what it cost. ${usd(totalC / 100)} spent this month; orange is over its plan.`,

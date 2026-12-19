@@ -1,5 +1,5 @@
 import { GRAPH } from "@/lib/chartTokens";
-import { riverModel, type RiverNode } from "./riverModel";
+import { riverGutter, riverModel, type RiverNode } from "./riverModel";
 import { AsTable, Heading, Swatch, useTip, useWidth } from "./shared";
 import { usd, usdCents, type Picture } from "./words";
 
@@ -58,7 +58,7 @@ export default function RiverView({ picture }: { picture: Picture }) {
 type Marks = ReturnType<typeof useTip>["marks"];
 
 function RiverSvg({ m, w, marks }: { m: ReturnType<typeof riverModel>; w: number; marks: Marks }) {
-  const labelL = 140;
+  const { gutter: labelL, lines: srcLines } = riverGutter(m.sources);
   const labelR = Math.min(260, Math.max(190, w * 0.2));
   const x0 = labelL;
   const xe = w - labelR;
@@ -92,8 +92,10 @@ function RiverSvg({ m, w, marks }: { m: ReturnType<typeof riverModel>; w: number
       <g aria-hidden>
         {m.sources.map((n) => (
           <g key={n.id}>
-            <text x={X[0]! - 10} y={n.y + n.h / 2 - 2} textAnchor="end" fontSize={12} fontWeight={500} style={{ fill: INK }}>{n.name}</text>
-            <text x={X[0]! - 10} y={n.y + n.h / 2 + 14} textAnchor="end" fontSize={12} style={{ fill: MUTED }}>{usd(dollars(n.cents))}</text>
+            {(srcLines.get(n.id) ?? [n.name]).map((ln, i, all) => (
+              <text key={i} data-left-label x={X[0]! - 10} y={n.y + n.h / 2 - 2 - (all.length - 1 - i) * 14} textAnchor="end" fontSize={12} fontWeight={500} style={{ fill: INK }}>{ln}</text>
+            ))}
+            <text data-left-label x={X[0]! - 10} y={n.y + n.h / 2 + 14} textAnchor="end" fontSize={12} style={{ fill: MUTED }}>{usd(dollars(n.cents))}</text>
           </g>
         ))}
         <text x={X[1]! + NW / 2} y={m.pool.y - 26} textAnchor="middle" fontSize={12} fontWeight={500} style={{ fill: INK }}>{m.pool.name}</text>
