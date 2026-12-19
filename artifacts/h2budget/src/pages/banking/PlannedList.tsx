@@ -320,7 +320,7 @@ export default function PlannedList() {
   const earlierCount = rows.filter((r) => r.group === 2).length;
 
   return (
-    <div data-testid="planned-list" className={cn(card, switching && "opacity-70")}>
+    <div data-testid="planned-list" className={cn(card, "[transition:opacity_var(--dur-in)_var(--ease-out)]", switching && "opacity-70")}>
       <div className={cn(cardHead, "justify-end")}>
         <label className="sr-only" htmlFor="planned-month">
           Month

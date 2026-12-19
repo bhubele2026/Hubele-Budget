@@ -348,6 +348,9 @@ const CLICKS: Click[] = [
   { id: "set-texts-toggle", name: "Settings: Texts card toggle", kind: "in", route: "/settings", act: (c) => c.click(T("texts-morning")) },
   { id: "cards-details-open", name: "Cards: click into a figure (details pop-up)", kind: "in", overlay: true, route: "/amex", act: (c) => c.click(T("cards-charged-open")) },
   { id: "cards-details-close", name: "Cards: details pop-up close", kind: "in", overlay: true, route: "/amex", setup: async (c) => { await c.click(T("cards-charged-open")); await c.settle(); }, act: (c) => c.key("Escape") },
+  { id: "bank-plan-menu-open", name: "Banking: Planned items ··· menu opens", kind: "in", overlay: true, route: "/banking", setup: async (c) => { await c.click("summary", { text: "Planned items" }); await c.settle(); }, act: (c) => c.click(TP("plan-menu-")) },
+  { id: "bank-plan-menu-close", name: "Banking: Planned items ··· menu closes", kind: "in", overlay: true, route: "/banking", setup: async (c) => { await c.click("summary", { text: "Planned items" }); await c.settle(); await c.click(TP("plan-menu-")); await c.settle(); }, act: (c) => c.key("Escape") },
+  { id: "cards-details-reopen", name: "Cards: details pop-up reopens within 400 ms of closing", kind: "in", overlay: true, route: "/amex", setup: async (c) => { await c.click(T("cards-charged-open")); await c.settle(); await c.key("Escape"); await sleep(120); }, act: (c) => c.click(T("cards-charged-open")) },
   // ── Settings
   { id: "set-toggle", name: "Settings: Auto-categorize toggle", kind: "in", route: "/settings", act: (c) => c.click(T("auto-file")) },
   { id: "set-whats-new", name: "Settings: What's new Open", kind: "push", overlay: true, route: "/settings", act: (c) => c.click(T("settings-whats-new")) },
