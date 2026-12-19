@@ -330,6 +330,7 @@ describe("Cards page: owed and needs-you click in (click-in 2)", () => {
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
     expect(state.asked.some((a) => "needsYou" in a)).toBe(true);
     expect(screen.getByTestId("details-figure").textContent).toBe("3");
+    expect(screen.getByTestId("details-total").textContent).toBe("3 charges");
     expect(screen.getAllByTestId(/^details-row-/)).toHaveLength(3);
     fireEvent.keyDown(dialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());

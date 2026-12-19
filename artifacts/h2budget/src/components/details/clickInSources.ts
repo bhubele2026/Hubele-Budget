@@ -229,7 +229,7 @@ export function plannedSource(input: { account?: string; to: string; bucket: "do
             id: p.id,
             label: p.label,
             note: `Due ${dueWord(p.dueDate)} · ${FATE_WORDS[p.state] ?? "Planned"}`,
-            amount: p.planned ?? "0.00",
+            amount: p.planned,
           })),
         };
       },

@@ -452,6 +452,15 @@ describe("Budget: click into every figure (click-in 2)", () => {
     asked.length = 0;
   });
 
+  it("every control carries its visible figure in its accessible name", () => {
+    renderPage();
+    expect(screen.getByTestId("headline-button").getAttribute("aria-label")).toContain("$2,610");
+    expect(screen.getByTestId("over-chip-button").getAttribute("aria-label")).toContain(screen.getByTestId("over-chip").textContent!);
+    expect(screen.getByTestId("income-chip-button").getAttribute("aria-label")).toContain(screen.getByTestId("income-chip").textContent!);
+    // A figure button holds no block element (a div cannot sit in a button).
+    expect(screen.getByTestId("headline-button").querySelector("div")).toBeNull();
+  });
+
   it("the headline opens every charge of the month; the footer is the figure shown, and Escape closes and returns focus", async () => {
     renderPage();
     const open = screen.getByTestId("headline-button");
@@ -463,6 +472,11 @@ describe("Budget: click into every figure (click-in 2)", () => {
     expect(screen.getByTestId("details-figure").textContent).toBe("$2,610");
     expect(screen.getByTestId("details-total").textContent).toBe("3 rows · $2,610.00");
     expect(sum(amounts(dialog(), "details-amount-"))).toBe(261_000);
+    // No name is cut: the name column takes the room that is left and a long name wraps.
+    for (const b of within(dialog()).getAllByRole("button", { name: /^Open / })) {
+      expect(b.className).not.toMatch(/\btruncate\b/);
+      expect(b.closest("td")!.className).not.toMatch(/max-w-0/);
+    }
     fireEvent.keyDown(dialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
     expect(document.activeElement).toBe(open);
@@ -479,6 +493,8 @@ describe("Budget: click into every figure (click-in 2)", () => {
     fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Shopping" }));
     // Shopping: over by $300 = spent 300 (no plan)
     await waitFor(() => expect(screen.getByTestId("details-title").textContent).toBe("Shopping, over by"));
+    // Keyboard focus moves to the heading of the new list, not to the page.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("details-title")));
     expect(screen.getByTestId("details-figure").textContent).toBe("$300");
     fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Spent so far" }));
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
@@ -504,12 +520,12 @@ describe("Budget: click into every figure (click-in 2)", () => {
   it("a group's spent figure opens its lines' charges; its plan figure opens the lines that make the plan", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: "Show the charges behind Bills spending" }));
+    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: /Show the charges behind Bills spending/ }));
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
     expect(String(asked[asked.length - 1]!.params.categoryIds)).toContain("c-rent");
     fireEvent.keyDown(dialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
-    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: "Show what makes the Bills plan" }));
+    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: /Show what makes the Bills plan/ }));
     await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
     const planText = screen.getByTestId("details-figure").textContent;
     expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(cents(planText));
@@ -520,13 +536,13 @@ describe("Budget: click into every figure (click-in 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     const rent = screen.getByTestId("row-c-rent");
     expect(rent.querySelector("button")).toBeNull(); // no button inside a button
-    fireEvent.click(screen.getByRole("button", { name: "Show what makes the Rent plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show what makes the Rent plan/ }));
     await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
     expect(screen.getByTestId("details-figure").textContent).toBe("$1,000");
     expect(screen.getByTestId("details-piece-amount-b1").textContent).toBe("$1,000.00");
     fireEvent.keyDown(dialog(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Show the charges on Rent" }));
+    fireEvent.click(screen.getByRole("button", { name: /Show the charges on Rent/ }));
     await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
     expect(asked[asked.length - 1]!.params).toMatchObject({ categoryIds: "c-rent" });
     // The row still opens in place.

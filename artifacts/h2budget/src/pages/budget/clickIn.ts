@@ -63,7 +63,7 @@ export function linePlanSource(monthStart: string, line: BudgetLineWithActual): 
     title: `${line.categoryName} plan`,
     noun: noun("part"),
     empty: "No plan on this line.",
-    pieces: withRemainder(pieces, plan, "Other"),
+    pieces: withRemainder(pieces, plan, src?.kind === "pinned" ? "Held at this amount" : "Other"),
     columns: { amount: "Plan" },
     total: dollars(plan),
   });
@@ -111,7 +111,7 @@ export function incomeSource(monthStart: string, rows: readonly EnvelopeRow[], a
     .filter((r) => r.spent !== 0 || r.plan !== 0)
     .map((r) => ({ id: r.id, label: r.name, amount: dollars(r.spent), side: dollars(r.plan), drill: lineSource(monthStart, r.id, r.name, true) }));
   const total = money2(tc(actual ?? 0));
-  const sum = pieces.reduce((t, p) => t + tc(p.amount), 0);
+  const sum = pieces.reduce((t, p) => t + tc(p.amount ?? 0), 0);
   const gap = tc(total) - sum;
   return piecesSource({
     id: `budget-income:${monthStart}:${total}`,

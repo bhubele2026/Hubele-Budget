@@ -121,6 +121,11 @@ describe("click-in 2 · Budget rows tie to the month view", () => {
     const income = await rowsOf("scope=income");
     expect(c(income.total)).toBe(c(v.planBySource.income.actual));
     expect(income.rows.map((r) => r.amount)).toEqual(["2500.00"]);
+    // Every row of a list has its own key (a split row's parts share a transaction, not a key), and a month before the Budget's floor lists nothing.
+    expect(new Set(spent.rows.map((r) => r.key)).size).toBe(spent.rows.length);
+    const early = await fetch(`${baseUrl}/budget/months/2026-03-01/rows?scope=expenses`);
+    expect(early.status).toBe(200);
+    expect(((await early.json()) as any).count).toBe(0);
     for (const g of v.groups) {
       if (g.lines.length === 0) continue;
       const r = await rowsOf(`categoryIds=${g.lines.map((l: any) => l.categoryId).join(",")}`);

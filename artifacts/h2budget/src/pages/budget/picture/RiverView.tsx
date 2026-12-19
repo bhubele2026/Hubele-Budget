@@ -71,7 +71,7 @@ function RiverSvg({ m, w, marks, picture, details }: { m: ReturnType<typeof rive
   };
 
   return (
-    <svg width={w} height={H + PAD} viewBox={`0 0 ${w} ${H + PAD}`} role="img" aria-label={`Flow of ${usd(dollars(m.pool.cents))} from ${m.sources.length} ${m.sources.length === 1 ? "source" : "sources"} through ${m.groups.length} groups to ${m.ends.length} places`} className="block overflow-visible fig">
+    <svg width={w} height={H + PAD} viewBox={`0 0 ${w} ${H + PAD}`} role={details ? "group" : "img"} aria-label={`Flow of ${usd(dollars(m.pool.cents))} from ${m.sources.length} ${m.sources.length === 1 ? "source" : "sources"} through ${m.groups.length} groups to ${m.ends.length} places`} className="block overflow-visible fig">
       <g transform={`translate(0 ${PAD})`}>
       <g>
         {m.links.map((l, i) => {
@@ -81,13 +81,13 @@ function RiverSvg({ m, w, marks, picture, details }: { m: ReturnType<typeof rive
           const mx = (xa + xb) / 2;
           const d = `M${f(xa)} ${f(l.y0)} C${f(mx)} ${f(l.y0)} ${f(mx)} ${f(l.y1)} ${f(xb)} ${f(l.y1)} L${f(xb)} ${f(l.y1 + l.h)} C${f(mx)} ${f(l.y1 + l.h)} ${f(mx)} ${f(l.y0 + l.h)} ${f(xa)} ${f(l.y0 + l.h)} Z`;
           const title = `${name(l.from)} to ${name(l.to)}`;
-          return <path key={i} d={d} fill={GRAPH.link[l.tone]} className={`outline-none transition-opacity hover:opacity-80 focus-visible:opacity-80${details ? " cursor-pointer" : ""}`} {...marks(title, usd(dollars(l.cents)))} {...nodeSource(byId.get(l.to === "pool" || l.to === "e-cards" ? l.from : l.to))} role={details ? "button" : undefined} aria-label={`${title}: ${usd(dollars(l.cents))}`} />;
+          return <path key={i} d={d} fill={GRAPH.link[l.tone]} className={`outline-none transition-opacity hover:opacity-80 focus-visible:opacity-80${details ? " cursor-pointer" : ""}`} {...marks(title, usd(dollars(l.cents)))} {...nodeSource(byId.get(l.to === "pool" || l.to === "e-cards" ? l.from : l.to))} aria-label={`${title}: ${usd(dollars(l.cents))}`} />;
         })}
       </g>
       <g>
         {[...m.sources, m.pool, ...m.groups, ...m.ends].map((n) => {
           const x = X[colOf(n.id)]!;
-          return <rect key={n.id} x={x} y={n.y} width={NW} height={Math.max(n.h, 2)} rx={2} fill={GRAPH.group[n.tone]} className={`outline-none${details ? " cursor-pointer" : ""}`} {...marks(n.name, usd(dollars(n.cents)))} {...nodeSource(n)} role={details ? "button" : undefined} aria-label={`${n.name}: ${usd(dollars(n.cents))}`} />;
+          return <rect key={n.id} x={x} y={n.y} width={NW} height={Math.max(n.h, 2)} rx={2} fill={GRAPH.group[n.tone]} className={`outline-none${details ? " cursor-pointer" : ""}`} {...marks(n.name, usd(dollars(n.cents)))} {...nodeSource(n)} aria-label={`${n.name}: ${usd(dollars(n.cents))}`} />;
         })}
       </g>
       <g aria-hidden>

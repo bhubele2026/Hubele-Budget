@@ -18,6 +18,8 @@ const TxSheet = lazy(loadSheet);
 export function useDetails(): {
   open: (source: RowsSource, trigger?: HTMLElement | null) => void;
   warm: (source: RowsSource) => void;
+  /** Only the pop-up's code (a mark swept over in a chart: no request per mark; the rows load on the click). */
+  warmCode: () => void;
   /** One transaction, in the row editor (a figure that is a single charge). */
   openTx: (row: DrawerRow) => void;
   warmTx: () => void;
@@ -42,6 +44,7 @@ export function useDetails(): {
     [qc],
   );
 
+  const warmCode = useCallback(() => void loadPopup(), []);
   const openTx = useCallback((row: DrawerRow) => setTxRow(row), []);
   const warmTx = useCallback(() => void loadSheet(), []);
 
@@ -59,5 +62,5 @@ export function useDetails(): {
       ) : null}
     </>
   );
-  return { open, warm, openTx, warmTx, node };
+  return { open, warm, warmCode, openTx, warmTx, node };
 }

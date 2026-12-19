@@ -130,6 +130,23 @@ describe("Budget Picture: click into every mark (click-in 2)", () => {
     expect(container.querySelector('[data-stage="everyday"]')).toBeNull();
   });
 
+  it("river: the picture is a group of buttons, and only a mark with a source is a button", () => {
+    const { container } = renderCard("river");
+    expect(container.querySelector('svg[aria-label^="Flow of"]')!.getAttribute("role")).toBe("group");
+    const buttons = [...container.querySelectorAll('svg [role="button"]')];
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const b of buttons) expect(b.hasAttribute("data-click-in")).toBe(true);
+  });
+
+  it("sweeping the calendar fetches nothing: the rows load on the click", async () => {
+    const { container } = renderCard("calendar");
+    for (const d of container.querySelectorAll<HTMLElement>("[data-day]")) fireEvent.pointerEnter(d);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(state.asked).toHaveLength(0);
+    fireEvent.click(container.querySelector<HTMLElement>('[data-day="2026-12-13"]')!);
+    await waitFor(() => expect(state.asked.length).toBe(1));
+  });
+
   it("a river group, the take-home and the left-over each open pieces that add up to the figure on the node", async () => {
     renderCard("river");
     const node = (label: string) => screen.getAllByRole("button", { name: label })[0]!;

@@ -10,6 +10,7 @@
 import { computeCashSignalDetailed } from "./cashSignal";
 import { POSITION_HORIZON_DAYS } from "./moneyPosition";
 import { checkLedgerFilter, readLedgerFlowRows, resolveLedgerScope, loadRegister, LedgerRequestError, isCalendarDay, money } from "./bankLedger";
+import { BANKING_REVIEW_MAX_DAYS } from "./bankingReview";
 import { classifyPlannedMonth, type PlannedBucket } from "./plannedMonth";
 import { answerOf, type ClickInAnswer } from "./clickInRows";
 
@@ -23,6 +24,9 @@ async function scopeOf(householdId: string, ownerUserId: string, account: string
 function checkRange(from: string, to: string): void {
   if (!isCalendarDay(from) || !isCalendarDay(to)) throw new LedgerRequestError(400, "invalid_range", "from and to must be YYYY-MM-DD dates");
   if (from > to) throw new LedgerRequestError(400, "invalid_range", "from must be on or before to");
+  // The same cap as the figure this explains (`GET /banking/review`): a rows list is never wider than the figure it opens.
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+  if (days > BANKING_REVIEW_MAX_DAYS) throw new LedgerRequestError(400, "range_too_long", `at most ${BANKING_REVIEW_MAX_DAYS} days from from to to`);
 }
 
 export async function buildFlowRows(

@@ -28,27 +28,27 @@ export function PiecesTable({
       <tbody>
         {pieces.map((p) => (
           <tr key={p.id} className="hover:bg-chrome-hover" style={{ height: 44 }} data-testid={`details-piece-${p.id}`}>
-            <td className={`${td} w-full max-w-0 !py-1 pl-6`}>
+            <td className={`${td} w-full min-w-[12rem] !py-1 pl-6`}>
               {p.drill ? (
                 <button
                   type="button"
                   onClick={() => onDrill(p.drill!)}
-                  className="press min-w-0 max-w-full truncate text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                  className="press min-w-0 max-w-full whitespace-normal break-words text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
                   title={p.label}
                   aria-label={`Show the rows behind ${p.label}`}
                 >
                   {p.label}
                 </button>
               ) : (
-                <span className="block truncate font-medium text-foreground" title={p.label}>
+                <span className="block break-words font-medium text-foreground">
                   {p.label}
                 </span>
               )}
-              {p.note ? <span className="block truncate text-micro text-secondary-ink">{p.note}</span> : null}
+              {p.note ? <span className="block break-words text-micro text-secondary-ink">{p.note}</span> : null}
             </td>
             {hasSide ? <td className={`${tdNum} whitespace-nowrap !py-1 text-secondary-ink`}>{p.side == null ? "" : cents(p.side)}</td> : null}
             <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.id}`}>
-              {cents(p.amount)}
+              {p.amount == null ? "—" : cents(p.amount)}
             </td>
           </tr>
         ))}

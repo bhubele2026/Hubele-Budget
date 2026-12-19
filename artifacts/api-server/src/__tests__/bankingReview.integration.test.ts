@@ -801,6 +801,15 @@ describe("click-in 2 · the rows behind a Banking figure add up to it, to the ce
     }
   });
 
+  it("refuses a range longer than the review's own 366 days, as the review does", async () => {
+    const long = "from=2025-01-01&to=2026-10-14";
+    expect((await call(`/banking/review?${long}`)).status).toBe(400);
+    const r = await call(`/banking/flow-rows?${long}&dir=in`);
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain("range_too_long");
+    expect((await call("/banking/flow-rows?from=2025-10-14&to=2026-10-14&dir=in")).status).toBe(200);
+  });
+
   it("refuses a bad day or direction", async () => {
     for (const path of ["/banking/flow-rows?from=2026-10-01&to=nope&dir=in", "/banking/flow-rows?from=2026-10-01&to=2026-10-14&dir=sideways", "/banking/flow-rows?from=2026-10-14&to=2026-10-01&dir=in", "/banking/planned-rows?to=2026-10-14&bucket=upcoming"]) {
       expect((await call(path)).status, path).toBe(400);

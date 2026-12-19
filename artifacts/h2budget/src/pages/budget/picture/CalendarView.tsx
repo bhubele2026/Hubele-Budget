@@ -115,7 +115,7 @@ function WeekRow({
         return (
           <div
             key={d.date}
-            role={details && d.spendC !== null ? "button" : "img"}
+            role={details && d.spendC !== null ? undefined : "img"}
             aria-label={d.today ? `${label} (today)` : details && d.spendC !== null ? `${label}. Show the rows` : label}
             {...marks(`${DOW[d.dow]} ${d.date.slice(5, 7)}/${d.dom}`, d.spendC === null ? "Nothing yet" : usd(d.spendC / 100))}
             {...pop(details, d.spendC === null ? null : () => daySource(picture, d))}
@@ -153,7 +153,7 @@ function WeekFigure({ wk, details, picture, children }: { wk: CalWeek; details?:
   const make = () => weekSource(picture, wk);
   return (
     <Clickable
-      label={`Show the days behind ${usd(wk.totalC / 100)} spent ${weekWords(wk.start, wk.end)}`}
+      label={`${usd(wk.totalC / 100)}${wk.targetC !== null ? ` of ${usd(wk.targetC / 100)}` : ""}. Show the days behind it, ${weekWords(wk.start, wk.end)}`}
       onOpen={(t) => details.open(make(), t)}
       onWarm={() => details.warm(make())}
       className="-mx-1 min-h-0 min-w-0 justify-start px-1 py-0.5 sm:w-[calc(100%+0.5rem)]"

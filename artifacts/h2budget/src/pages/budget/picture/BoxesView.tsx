@@ -30,7 +30,7 @@ export default function BoxesView({ picture, details }: { picture: Picture; deta
             return (
               <div
                 key={r.id}
-                role={details ? "button" : "img"}
+                role={details ? undefined : "img"}
                 aria-label={details ? `${r.name}: ${tip}. Show the charges` : `${r.name}: ${tip}`}
                 {...marks(r.name, tip)}
                 {...pop(details, () => lineRows(picture.monthStart, r.id, r.name))}

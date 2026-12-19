@@ -24,6 +24,8 @@ export async function buildBudgetMonthRows(
   scope: BudgetRowsScope,
   limit?: number,
 ): Promise<ClickInAnswer & { monthStart: string }> {
+  // Below the Budget's floor (data starts April 2026) the month view is empty, so its rows are too.
+  if (monthStart < "2026-04-01") return { monthStart, ...(await answerOf(householdId, [], limit)) };
   const allCats = await db.select().from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, householdId));
   // The Budget shows no category that is excluded from it (the system "Uncategorized"); neither do its rows.
   const cats = allCats.filter((c) => !c.excludeFromBudget);
@@ -47,7 +49,8 @@ export async function buildBudgetMonthRows(
     const row = rowById.get(s.rowId)!;
     items.push({
       txId: s.rowId,
-      key: `${s.rowId}:${s.categoryId}`,
+      // An index keeps the key unique when one row has two split parts on the same line.
+      key: `${s.rowId}:${s.categoryId}:${items.length}`,
       date: row.occurredOn,
       description: row.description,
       plaidAccountId: row.plaidAccountId,

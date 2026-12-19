@@ -434,7 +434,7 @@ export default function BudgetPage() {
   const overChip =
     summary.overCount > 0 ? (
       <Clickable
-        label={`Show the ${summary.overCount} ${summary.overCount === 1 ? "envelope" : "envelopes"} over plan`}
+        label={`${whole(summary.overTotal)} over · ${summary.overCount} ${summary.overCount === 1 ? "envelope" : "envelopes"}. Show them`}
         onOpen={(t) => details.open(overSrc(), t)}
         onWarm={() => details.warm(overSrc())}
         className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-hero-ink/40 focus-visible:ring-hero-ink/70"
@@ -468,7 +468,7 @@ export default function BudgetPage() {
         planSaving={upsertLine.isPending}
         onReassign={handleReassign}
         reassigning={updateTx.isPending}
-        spentFig={figOf(incoming ? `Show the deposits on ${line.categoryName}` : `Show the charges on ${line.categoryName}`, () =>
+        spentFig={figOf(incoming ? `Spent ${whole(line.actualAmount)}. Show the deposits on ${line.categoryName}` : `Spent ${whole(line.actualAmount)}. Show the charges on ${line.categoryName}`, () =>
           lineSource(shownMonth, line.categoryId, line.categoryName, incoming),
         )}
         onRename={handByHand ? (name) => handleRename(line.categoryId, name) : undefined}
@@ -496,7 +496,7 @@ export default function BudgetPage() {
             open={openId === r.id}
             onToggle={() => toggle(r.id)}
             index={i}
-            overFig={figOf(`Show what makes ${r.name} ${whole(r.over)} over`, () => overOfSource(shownMonth, r))}
+            overFig={figOf(`${whole(r.over)}. Show what makes ${r.name} over`, () => overOfSource(shownMonth, r))}
           />
         );
         return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, bar, false, openId === r.id)}</div> : <div key={r.id}>{bar}</div>;
@@ -536,8 +536,8 @@ export default function BudgetPage() {
               onToggle={() => toggle(r.id)}
               note={noteFor(r, incoming)}
               index={i}
-              spentFig={figOf(incoming ? `Show the deposits on ${r.name}` : `Show the charges on ${r.name}`, () => lineSource(shownMonth, r.id, r.name, incoming))}
-              planFig={line ? figOf(`Show what makes the ${r.name} plan`, () => linePlanSource(shownMonth, line)) : undefined}
+              spentFig={figOf(incoming ? `${whole(r.spent)}. Show the deposits on ${r.name}` : `${whole(r.spent)}. Show the charges on ${r.name}`, () => lineSource(shownMonth, r.id, r.name, incoming))}
+              planFig={line ? figOf(`${whole(r.plan)}. Show what makes the ${r.name} plan`, () => linePlanSource(shownMonth, line)) : undefined}
             />
           );
           return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, row, incoming, openId === r.id)}</div> : <div key={r.id}>{row}</div>;
@@ -551,7 +551,7 @@ export default function BudgetPage() {
             todayShare={tick}
             open={foldOpen}
             onToggle={() => setFoldOpen((o) => !o)}
-            spentFig={figOf("Show the charges on the smaller minimums", () =>
+            spentFig={figOf(`${whole((folded ? hidden : shown.slice(DEBT_ROWS_SHOWN)).reduce((t, r) => t + r.spent, 0))}. Show the charges on the smaller minimums`, () =>
               budgetRowsSource({
                 monthStart: shownMonth,
                 categoryIds: (folded ? hidden : shown.slice(DEBT_ROWS_SHOWN)).map((r) => r.id),
@@ -618,7 +618,7 @@ export default function BudgetPage() {
   const bigNumber =
     headSpent != null && headPlan != null ? (
       <Clickable
-        label={`Show the charges behind ${whole(headSpent)} spent in ${monthLong}`}
+        label={`${whole(headSpent)} of ${whole(headPlan)} plan. Show the charges behind ${whole(headSpent)} spent in ${monthLong}`}
         onOpen={(t) => details.open(heroSrc(), t)}
         onWarm={() => details.warm(heroSrc())}
         className="-mx-2 min-h-0 min-w-0 px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
@@ -649,8 +649,8 @@ export default function BudgetPage() {
     const everyday = g("everyday");
     const debt = g("debt");
     const groupFigs = (t: GroupTotals) => ({
-      spentFig: figOf(`Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t)),
-      planFig: figOf(`Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t)),
+      spentFig: figOf(`${whole(t.spent)}. Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t)),
+      planFig: figOf(`of ${whole(t.plan)}. Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t)),
     });
     return (
       <PageGrid data-testid="budget-page">
@@ -685,11 +685,11 @@ export default function BudgetPage() {
               title="Income"
               aside={
                 <>
-                  <FigInline fig={figOf("Show the income lines and deposits", () => incomeSource(shownMonth, incomeRows, income?.actual))}>
+                  <FigInline fig={figOf(`${whole(income?.actual)}. Show the income lines and deposits`, () => incomeSource(shownMonth, incomeRows, income?.actual))}>
                     <span className="font-medium text-foreground">{whole(income?.actual)}</span>
                   </FigInline>{" "}
                   <FigInline
-                    fig={figOf("Show what makes the income plan", () =>
+                    fig={figOf(`of ${whole(income?.planned)}. Show what makes the income plan`, () =>
                       groupPlanSource(shownMonth, { group: "income" as never, label: "Income", plan: Number(income?.planned) || 0, rows: incomeRows }),
                     )}
                   >
@@ -750,7 +750,7 @@ export default function BudgetPage() {
               {overChip}
               {income ? (
                 <Clickable
-                  label="Show the income lines and deposits"
+                  label={`Income ${whole(income.actual)} of ${whole(income.planned)}. Show the income lines and deposits`}
                   onOpen={(t) => details.open(incomeSource(shownMonth, incomeRows, income.actual), t)}
                   onWarm={() => details.warm(incomeSource(shownMonth, incomeRows, income.actual))}
                   className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-hero-ink/40 focus-visible:ring-hero-ink/70"
@@ -770,8 +770,8 @@ export default function BudgetPage() {
           <ByGroupCard
             groups={summary.groups}
             todayShare={tick}
-            spentFig={(t) => figOf(`Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t))}
-            planFig={(t) => figOf(`Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t))}
+            spentFig={(t) => figOf(`${whole(t.spent)}. Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t))}
+            planFig={(t) => figOf(`${whole(t.plan)}. Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t))}
           />
         ) : null}
       </div>

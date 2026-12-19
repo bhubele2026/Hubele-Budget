@@ -246,8 +246,8 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
                   <div
                     key={st.key}
                     {...mk}
+                    role={details ? undefined : "group"}
                     {...pop(details, () => funnelSource(picture, st))}
-                    role={details ? "button" : "group"}
                     aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
                     className={`absolute inset-x-0 z-10 flex rounded-control ${details ? "cursor-pointer" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40`}
                     style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}

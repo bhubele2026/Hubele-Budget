@@ -321,9 +321,15 @@ export default function CardsPage() {
       noun: noun("card"),
       empty: "No card balance is read yet.",
       pieces: withRemainder(
-        cards.filter((c) => c.owed != null).map((c) => ({ id: c.accountId, label: nameWithMask(c.name, c.mask), amount: String(c.owed) })),
+        // A card's own balance, or a plain dash when it could not be read (never $0.00).
+        cards.map((c) =>
+          c.owed == null
+            ? { id: c.accountId, label: `${nameWithMask(c.name, c.mask)}: balance not read`, amount: null }
+            : { id: c.accountId, label: nameWithMask(c.name, c.mask), amount: String(c.owed) },
+        ),
         owedTotal ?? "0",
-        "Not on a card shown here",
+        // The gap is only ever a card's credit taken off the combined total (each card shows what it owes, never below zero), or an unread balance.
+        cards.some((c) => c.owed == null) ? "Balance not read on a card" : "Card credit, taken off the total",
       ),
       columns: { amount: "Owed" },
       total: owedTotal ?? "0",
@@ -342,7 +348,7 @@ export default function CardsPage() {
             <Label>Owed</Label>
             {owedTotal != null ? (
               <Clickable
-                label={`Show the cards behind ${whole(owedTotal)} owed`}
+                label={`${whole(owedTotal)} owed. Show the cards behind it`}
                 onOpen={(el) => details.open(owedSource(), el)}
                 onWarm={() => details.warm(owedSource())}
                 className="-mx-2 mb-4 mt-2.5 min-h-0 min-w-0 justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
@@ -466,7 +472,7 @@ export default function CardsPage() {
             </div>
             {needsYou != null && needsYou > 0 ? (
               <Clickable
-                label={`Show the ${needsYouWords(needsYou)}`}
+                label={`${needsYouWords(needsYou)}. Show the charges`}
                 onOpen={(el) => details.open(needsYouRowsSource({ expectedCount: needsYou }), el)}
                 onWarm={() => details.warm(needsYouRowsSource({ expectedCount: needsYou }))}
                 className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"

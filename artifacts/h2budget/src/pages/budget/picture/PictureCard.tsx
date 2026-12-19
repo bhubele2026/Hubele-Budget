@@ -44,7 +44,7 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
   const group = useRef<HTMLDivElement>(null);
   // (click-in 2) One opener for every mark; its pop-up is its own lazy chunk, rendered once at the card.
   const details = useDetails();
-  const opener = useMemo(() => ({ open: details.open, warm: details.warm }), [details.open, details.warm]);
+  const opener = useMemo(() => ({ open: details.open, warm: () => details.warmCode() }), [details.open, details.warmCode]);
   useEffect(() => {
     try {
       window.localStorage.setItem(STORE, view);

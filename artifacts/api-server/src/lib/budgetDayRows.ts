@@ -28,11 +28,11 @@ export async function buildDayRows(
   const first = weekStart < TRACKING_START ? TRACKING_START : weekStart;
   const prev = addDaysISO(date, -1);
 
-  const through = await weeklyNetCents(ctx.householdId, weeklyIds, first, date);
+  // The figure through `date` and the rows are ONE read (the facts and the shares of the same pass).
+  const { facts, shares } = await buildSpendingShares(ctx.householdId, first, date);
+  const through = facts.byCategory.reduce((t, c) => (weeklyIds.has(c.categoryId) ? t + Math.round(Number(c.total) * 100) : t), 0);
   const before = date > first ? await weeklyNetCents(ctx.householdId, weeklyIds, first, prev) : 0;
   const figure = through - before;
-
-  const { shares } = await buildSpendingShares(ctx.householdId, first, date);
   const items: ClickInItem[] = [];
   for (const s of shares) {
     if (s.date !== date || !weeklyIds.has(s.categoryId)) continue;
@@ -56,8 +56,8 @@ export async function buildDayRows(
     key: "adjustment",
     kind: "adjustment" as const,
     date,
-    name: "Refunds not netted in full",
-    description: "A refund counts only against what was spent on its card and category.",
+    name: figure - listed > 0 ? "Refunds not netted in full" : "Refunds netted from earlier days",
+    description: figure - listed > 0 ? "A refund counts only against what was spent on its card and category." : "A refund on this day took money off what was spent earlier in the week.",
     accountName: "",
     mask: null,
     categoryId: null,

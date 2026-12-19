@@ -408,12 +408,12 @@ export function BigNumber(props: {
   const hero = useHero();
   const ink = props.tone === "bad" ? (hero ? "text-brand-orange" : "text-bad") : hero ? "text-hero-ink" : "text-foreground";
   return (
-    <div className={`flex items-baseline gap-2.5 ${props.className ?? ""}`} data-testid={props["data-testid"]}>
+    <span className={`flex items-baseline gap-2.5 ${props.className ?? ""}`} data-testid={props["data-testid"]}>
       <span className={`fig font-medium tracking-figure ${medium ? "text-medium" : "text-big"} ${ink}`}>
         <SettleRoll value={props.value} />
       </span>
       {props.unit != null ? <span className={`text-label ${hero ? "text-hero-ink-2" : "text-secondary-ink"}`}>{props.unit}</span> : null}
-    </div>
+    </span>
   );
 }
 /** The 30 px step on its own: `<MediumNumber value="$1,881" unit="Capital One" />`. */

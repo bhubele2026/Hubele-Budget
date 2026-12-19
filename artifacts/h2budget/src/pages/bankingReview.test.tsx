@@ -91,7 +91,7 @@ vi.mock("@workspace/api-client-react/features", async (orig) => ({
   getBankingPlannedRows: async (p: { bucket: string }) => {
     h.flowAsked.push(p);
     const n = p.bucket === "late" ? 2 : 1;
-    return { bucket: p.bucket, month: "2026-10", count: n, total: String(n), pieces: Array.from({ length: n }, (_, i) => ({ id: `${p.bucket}${i}`, label: `Item ${i + 1}`, dueDate: "2026-10-0" + (i + 2), planned: "-25.00", state: p.bucket === "late" ? "on_curve" : "matched" })) };
+    return { bucket: p.bucket, month: "2026-10", count: n, total: String(n), pieces: Array.from({ length: n }, (_, i) => ({ id: `${p.bucket}${i}`, label: `Item ${i + 1}`, dueDate: "2026-10-0" + (i + 2), planned: p.bucket === "late" && i === 1 ? null : "-25.00", state: p.bucket === "late" ? "on_curve" : "matched" })) };
   },
   undoForecastResolution: async (id: string, body: unknown) => {
     h.undos.push({ id, body });
@@ -605,6 +605,9 @@ describe("Banking: click into In, Out and the planned chips (click-in 2)", () =>
       expect(h.flowAsked.at(-1)).toMatchObject({ bucket });
       expect(screen.getByTestId("details-figure").textContent).toBe(String(count));
       expect(within(popup()).getAllByTestId(/^details-piece-amount-/)).toHaveLength(count);
+      // A count is a count: the footer says "N items", no dollar sum the page never shows; an item with no amount shows a dash.
+      expect(screen.getByTestId("details-total").textContent).toBe(`${count} ${count === 1 ? "item" : "items"}`);
+      if (bucket === "late") expect(screen.getByTestId("details-piece-amount-late1").textContent).toBe("—");
       fireEvent.keyDown(popup(), { key: "Escape" });
       await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
     }

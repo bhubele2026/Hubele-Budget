@@ -28,8 +28,8 @@ export interface DetailsPiece {
   label: string;
   /** One quiet line under the label ("Due Dec 5", "paid so far"). */
   note?: string;
-  /** Dollars, signed as the figure counts it. */
-  amount: string;
+  /** Dollars, signed as the figure counts it. Null: the item has no amount, shown as a dash (never $0.00). */
+  amount: string | null;
   /** A second figure beside the amount (the plan beside what was paid; what was paid beside the plan). */
   side?: string | null;
   drill?: RowsSource;

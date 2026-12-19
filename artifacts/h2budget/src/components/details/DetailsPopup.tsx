@@ -53,6 +53,14 @@ export default function DetailsPopup({
   const moneyFigure = source.figure !== "count";
   // The frame stays when a piece opens its rows (or Back): only the list changes, so the order starts fresh.
   useEffect(() => setSort("amount"), [source.id]);
+  // Moving into a piece (or Back) swaps the list under the focused button: keyboard focus goes to the pop-up's heading, never to the page.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const firstSource = useRef(source.id);
+  useEffect(() => {
+    if (firstSource.current === source.id) return;
+    firstSource.current = source.id;
+    titleRef.current?.focus();
+  }, [source.id]);
   const reserved = Math.min(Math.max(source.expectedCount ?? DEFAULT_ROWS, 1), MAX_ROWS);
   const rows = useMemo(() => {
     const list = [...(data?.rows ?? [])];
@@ -73,7 +81,7 @@ export default function DetailsPopup({
       <Dialog open={open} onOpenChange={(o) => (keepOpen ? undefined : onOpenChange(o))}>
         <DialogContent
           data-testid="details-popup"
-          className="flex w-[calc(100vw-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0"
+          className="flex w-[calc(100vw-2rem)] max-w-4xl flex-col gap-0 overflow-hidden p-0"
           onCloseAutoFocus={(e) => {
             // Focus goes back to the figure that opened this, not to the page's top.
             if (returnFocusTo?.isConnected) {
@@ -89,7 +97,7 @@ export default function DetailsPopup({
                   ‹ Back to {source.back.title}
                 </button>
               ) : null}
-              <DialogTitle data-testid="details-title">{source.title}</DialogTitle>
+              <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none" data-testid="details-title">{source.title}</DialogTitle>
               <DialogDescription asChild>
                 <div className="mt-2 flex items-baseline gap-2.5">
                   <span className="fig text-medium font-medium tracking-figure text-foreground" data-testid="details-figure">
@@ -153,7 +161,7 @@ export default function DetailsPopup({
               {data?.capped ? `Showing the largest ${data.rows.length} of ${data.count}` : ""}
             </span>
             <span className="fig font-medium text-foreground" data-testid="details-total">
-              {data ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : "\u00a0"}
+              {data ? (moneyFigure ? `${data.count} ${data.count === 1 ? "row" : "rows"} · ${cents(data.total)}` : `${data.count} ${noun(data.count)}`) : "\u00a0"}
             </span>
           </div>
         </DialogContent>
@@ -181,8 +189,8 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
     return (
       <tr style={{ height: ROW_PX }} data-testid={`details-row-${row.key ?? row.id}`}>
         <td className={`${td} !py-1 pl-6`} />
-        <td className={`${td} w-full max-w-0 !py-1`} title={row.name}>
-          <span className="block truncate text-secondary-ink">{row.name}</span>
+        <td className={`${td} w-full min-w-[12rem] !py-1`}>
+          <span className="block break-words text-secondary-ink">{row.name}</span>
         </td>
         <td className={`${td} hidden sm:table-cell`} />
         <td className={`${td} hidden md:table-cell`} />
@@ -195,13 +203,13 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
   return (
     <tr className="hover:bg-chrome-hover" style={{ height: ROW_PX }} data-testid={`details-row-${row.key ?? row.id}`}>
       <td className={`${td} whitespace-nowrap !py-1 pl-6 text-secondary-ink`}>{shortDate(row.date)}</td>
-      <td className={`${td} w-full max-w-0 !py-1`}>
+      <td className={`${td} w-full min-w-[12rem] !py-1`}>
         <div className="flex min-w-0 items-center gap-2">
           <button
             ref={ref}
             type="button"
             onClick={onOpen}
-            className="press min-w-0 truncate text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+            className="press min-w-0 whitespace-normal break-words text-left font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
             title={row.name}
             aria-label={`Open ${row.name}, ${cents(row.amount)}`}
           >

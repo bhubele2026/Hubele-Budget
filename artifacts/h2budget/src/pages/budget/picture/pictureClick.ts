@@ -19,6 +19,7 @@ export interface PictureOpen {
 export function pop(d: PictureOpen | undefined, make: (() => RowsSource) | null) {
   if (!d || !make) return {};
   return {
+    role: "button" as const,
     "data-click-in": "",
     onClick: (e: MouseEvent<Element>) => {
       e.stopPropagation();
