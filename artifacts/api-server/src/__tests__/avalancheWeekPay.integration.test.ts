@@ -251,7 +251,7 @@ describe("POST /avalanche/weekly/pay", () => {
     expect(week).toMatchObject({ date: FRIDAY, answered: false });
     expect(week.due).toBeGreaterThan(1000);
     // This Friday clears Card A and puts the rest on Card B (the bank's).
-    expect(week.targets.map((t: { name: string }) => t.name)).toEqual(["Card A", "Card B"]);
+    expect(week.targets.map((t: { name: string }) => t.name)).toEqual(["Card A", "Card B ••0002"]);
     expect(week.targets[0]).toMatchObject({ debtId: ids.a, amount: 1000, paidOff: true });
     const toB = week.targets[1].amount as number;
 
@@ -265,7 +265,7 @@ describe("POST /avalanche/weekly/pay", () => {
       undoable: true,
       targets: [
         { debtId: ids.a, name: "Card A", amount: 1000, linked: false, paidOff: true },
-        { debtId: ids.b, name: "Card B", amount: toB, linked: true, paidOff: false },
+        { debtId: ids.b, name: "Card B ••0002", amount: toB, linked: true, paidOff: false },
       ],
     });
 
