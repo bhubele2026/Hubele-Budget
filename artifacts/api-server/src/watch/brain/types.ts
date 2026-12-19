@@ -90,6 +90,8 @@ export interface BrainData {
 /** A fact as the API and the exports hand it out. */
 export interface FactView {
   id: string;
+  /** A learned fact's stable key; null for what a member told H2. */
+  key: string | null;
   origin: Origin;
   topic: Topic;
   statement: string;

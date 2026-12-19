@@ -54,7 +54,23 @@ function contextLineOf(f: FactView): ContextLine {
 /** Decisions first, then pinned facts, then the rest by topic importance, then oldest first (stable). */
 export function orderFacts(facts: FactView[]): FactView[] {
   const rank = (f: FactView): number => (f.origin === "decision" ? 0 : f.pinned ? 1 : f.origin === "taught" ? 2 : 3);
-  return [...facts].sort((a, b) => rank(a) - rank(b) || TOPIC_RANK[a.topic] - TOPIC_RANK[b.topic] || a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
+  return [...facts].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      TOPIC_RANK[a.topic] - TOPIC_RANK[b.topic] ||
+      learnedRank(a) - learnedRank(b) ||
+      a.since.localeCompare(b.since) ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+/** Within a topic, learned facts read in the order the derivations are written (the summary before its parts). */
+const KEY_ORDER = ["people.members", "income.monthly", "income.item", "bills.summary", "bills.heaviest", "subs.planned", "subs.repeats", "weekly.total", "weekly.line", "trend.months", "cards.top", "habits.weekday", "habits.weekend", "habits.charges", "stores.top", "debts.summary", "debts.target", "debts.debt", "debts.horizon", "debts.month", "cash.cushion", "cash.low", "savings.held", "savings.rate"];
+function learnedRank(f: FactView): number {
+  if (f.origin !== "learned") return 0;
+  const key = f.key ?? "";
+  const i = KEY_ORDER.findIndex((k) => key === k || key.startsWith(`${k}:`));
+  return i === -1 ? KEY_ORDER.length : i;
 }
 
 export async function brainContext(householdId: string, opts: { maxLines?: number } = {}): Promise<{ lines: ContextLine[]; total: number }> {

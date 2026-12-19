@@ -88,6 +88,7 @@ export async function applyLearned(householdId: string, facts: Fact[], opts: { n
 export function toView(row: HouseholdFact, previous: { statement: string; until: string } | null = null): FactView {
   return {
     id: row.id,
+    key: row.factKey,
     origin: row.origin as Origin,
     topic: row.topic as Topic,
     statement: row.statement,

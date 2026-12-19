@@ -102,7 +102,7 @@ async function loadMembers(householdId: string, ownerUserId: string, opts: LoadO
   return { count: ids.length, firstNames: names };
 }
 
-async function loadWeeks(householdId: string, todayISO: string): Promise<WeekSpend[]> {
+async function loadWeeks(householdId: string, todayISO: string, firstDay: string | null): Promise<WeekSpend[]> {
   const thisWeek = weekBounds(todayISO);
   const starts = Array.from({ length: FULL_WEEKS }, (_, i) => addDaysISO(thisWeek.start, -7 * (i + 1)));
   const facts = await Promise.all(starts.map((s) => buildSpendingFacts(householdId, s, addDaysISO(s, 6))));
@@ -116,7 +116,8 @@ async function loadWeeks(householdId: string, todayISO: string): Promise<WeekSpe
       return {
         start,
         end: addDaysISO(start, 6),
-        present: start >= TRACKING_START && f.householdSpend.transactionCount > 0,
+        // A week that began before the household's first row is a part-week: not a week of history.
+        present: firstDay !== null && start >= TRACKING_START && start >= firstDay && f.householdSpend.transactionCount > 0,
         totalCents: toCents(f.householdSpend.total),
         charges: f.householdSpend.transactionCount,
         byCategory,
@@ -132,11 +133,19 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
   const monthsTo = addDaysISO(month.start, -1);
   const failed: string[] = [];
 
+  // The first day the household has any posted row: one bounded aggregate. Nothing before it counts as history.
+  const firstDay = await guarded(failed, "firstDay", householdId, async () => {
+    const [r] = await db
+      .select({ d: sql<string | null>`min(${transactionsTable.occurredOn})` })
+      .from(transactionsTable)
+      .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.pending, false)));
+    return r?.d ?? null;
+  });
   const [members, billsSummary, split, weeks, storeFacts, monthFacts, cash] = await Promise.all([
     guarded(failed, "members", householdId, () => loadMembers(householdId, ownerUserId, opts)),
     guarded(failed, "bills", householdId, () => buildBillsSummary(householdId, ownerUserId)),
     guarded(failed, "weekly", householdId, () => loadWeeklySplit(householdId, ownerUserId)),
-    guarded(failed, "weeks", householdId, () => loadWeeks(householdId, todayISO)),
+    guarded(failed, "weeks", householdId, () => loadWeeks(householdId, todayISO, firstDay)),
     guarded(failed, "stores", householdId, () => buildSpendingFacts(householdId, addDaysISO(todayISO, -(STORE_DAYS - 1)), todayISO)),
     guarded(failed, "months", householdId, () => buildSpendingFacts(householdId, monthsFrom, monthsTo)),
     guarded(failed, "cash", householdId, () => computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS })),
@@ -312,7 +321,8 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
     weeks: weeks ?? [],
     stores: storeFacts
       ? {
-          daysCovered: storeFacts.range.daysCovered,
+          // Days of history inside the window: the window's own days, less any before the first row.
+          daysCovered: firstDay ? Math.max(0, Math.min(storeFacts.range.daysCovered, Math.round((Date.parse(`${todayISO}T00:00:00Z`) - Date.parse(`${firstDay}T00:00:00Z`)) / 86_400_000) + 1)) : 0,
           rows: storeFacts.byMerchant.map((m) => ({ name: m.name, signature: merchantSignature(m.name), cents: toCents(m.total), visits: m.count })),
         }
       : null,
@@ -322,7 +332,7 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
     savings,
     cards,
     months: monthFacts
-      ? monthFacts.monthlyTrends.filter((m) => `${m.month}-01` >= TRACKING_START && m.month < month.start.slice(0, 7)).map((m) => ({ month: m.month, totalCents: toCents(m.total) }))
+      ? monthFacts.monthlyTrends.filter((m) => firstDay !== null && `${m.month}-01` >= TRACKING_START && `${m.month}-01` >= firstDay && m.month < month.start.slice(0, 7)).map((m) => ({ month: m.month, totalCents: toCents(m.total) }))
       : [],
   };
 }
