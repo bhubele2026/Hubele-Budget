@@ -28,7 +28,7 @@ import { PageGrid } from "@/components/next";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { householdToday } from "@/lib/householdDay";
-import { isCountedSpend } from "@/lib/countedRows";
+import { isCountedSpend, withoutPaymentTwins } from "@/lib/countedRows";
 import { formatCurrency } from "@/lib/utils";
 import {
   envelopeRow,
@@ -211,7 +211,8 @@ export default function BudgetPage() {
   const bigCharges = useMemo<BigCharge[]>(() => {
     const replaced = new Set(replacedPendingIds);
     const out: BigCharge[] = [];
-    for (const t of biggestQ.data ?? []) {
+    // A recorded payment and the bank row that confirmed it are one charge: the bank row is left out.
+    for (const t of withoutPaymentTwins(biggestQ.data ?? [])) {
       const a = Number.parseFloat(t.amount) || 0;
       if (a >= 0 || t.isTransfer || replaced.has(t.id) || !isCountedSpend(t)) continue;
       if (t.occurredOn < currentMonth || t.occurredOn > monthEnd) continue;

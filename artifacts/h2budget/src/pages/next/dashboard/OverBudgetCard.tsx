@@ -10,6 +10,7 @@ import { BarRow, Card, barGrid, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { monthWord } from "@/pages/budget/monthMath";
 import { GoCard } from "./overviewParts";
+import { useCardNames } from "@/hooks/use-card-names";
 
 /** The mockup shows seven; the rest are one quiet "N more" that opens Budget. */
 export const OVER_SHOWN = 7;
@@ -35,6 +36,8 @@ export function useOverBudget(monthStart: string) {
 export default function OverBudgetCard() {
   const month = thisMonthStart();
   const { q, summary, spent, plan } = useOverBudget(month);
+  // A card's envelope reads with the card's one name, as on Budget (display only).
+  const cardNames = useCardNames();
   const rows = summary?.overRows ?? [];
   const shown = rows.slice(0, OVER_SHOWN);
   const more = rows.length - shown.length;
@@ -51,7 +54,7 @@ export default function OverBudgetCard() {
         ) : (
           <div data-testid="overview-over-list" className={`body-in ${barGrid}`}>
             {shown.map((r, i) => (
-              <BarRow key={r.id} name={r.name} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} shared data-testid={`overview-over-${r.id}`} />
+              <BarRow key={r.id} name={cardNames.savedName(r.name)} value={r.over} max={max} amount={whole(r.over)} tone="over" index={i} shared data-testid={`overview-over-${r.id}`} />
             ))}
             {more > 0 ? (
               <Link href="/budget" className="col-span-3 mt-1 block text-micro font-medium text-secondary-ink hover:text-foreground" data-testid="overview-over-more">

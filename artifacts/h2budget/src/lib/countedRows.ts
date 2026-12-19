@@ -43,3 +43,13 @@ export function isCountedSpend(row: MaybeExpiredHold): boolean {
 export function countedSpendRows<T extends MaybeExpiredHold>(rows: readonly T[]): T[] {
   return rows.filter(isCountedSpend);
 }
+
+/**
+ * (Fix pass, item 3) A payment recorded by hand and the bank row that confirmed it are ONE payment. In a list of
+ * charges the recorded payment stays and its bank row (`confirmedByTxnId`) is left out, as every sum already does.
+ */
+export function withoutPaymentTwins<T extends { id: string; confirmedByTxnId?: string | null }>(rows: readonly T[]): T[] {
+  const twins = new Set<string>();
+  for (const r of rows) if (r.confirmedByTxnId) twins.add(r.confirmedByTxnId);
+  return twins.size === 0 ? [...rows] : rows.filter((r) => !twins.has(r.id));
+}

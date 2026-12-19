@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countedRows, countedSpendRows, isCounted, isCountedSpend } from "./countedRows";
+import { countedRows, countedSpendRows, isCounted, isCountedSpend, withoutPaymentTwins } from "./countedRows";
 import { actualMonthFlow } from "./billsActual";
 import { asksForAnswer, filterForecastTxns } from "./forecastMatch";
 
@@ -51,5 +51,15 @@ describe("isCountedSpend — a held pair is cash, not spending", () => {
     expect(filterForecastTxns([txn], new Set(["chk"]), "2026-10-15")).toEqual([txn]);
     expect(asksForAnswer(txn)).toBe(false);
     expect(asksForAnswer({ expiredHold: false, expiredPair: false })).toBe(true);
+  });
+});
+
+describe("withoutPaymentTwins: a recorded payment and its bank row are one charge", () => {
+  it("drops the bank row a recorded payment names; rows with no pair stay, in order", () => {
+    const claim = { id: "claim", confirmedByTxnId: "bank" };
+    const bank = { id: "bank" };
+    const other = { id: "other", confirmedByTxnId: null };
+    expect(withoutPaymentTwins([bank, claim, other])).toEqual([claim, other]);
+    expect(withoutPaymentTwins([bank, other])).toEqual([bank, other]);
   });
 });
