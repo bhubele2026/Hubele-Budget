@@ -4,6 +4,7 @@ import {
   createTestUser,
   signInAndOpen,
 } from "./helpers/clerk";
+import { expectChaseRegister, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #451:
@@ -94,10 +95,11 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
   test("clicking the category badge opens the picker; picking a different category PATCHes the row and shows the Categorized toast", async ({
     browser,
   }) => {
-    const { email, password } = await createTestUser(
+    const { userId, email, password } = await createTestUser(
       "txn-inline-cat-451",
       provisionedUserIds,
     );
+    await provisionChaseBank(userId);
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -108,9 +110,7 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
       password,
       `/transactions?month=${monthStart}`,
     );
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // Seed two categories and one transaction pre-assigned to the
     // first one so we can verify the inline picker's PATCH flow.
@@ -145,9 +145,7 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
     expect(seeded.categoryId).toBe(groceriesCat.id);
 
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const row = page.getByTestId(`row-tx-${seeded.id}`);
     await expect(row).toBeVisible({ timeout: 15_000 });
@@ -198,7 +196,7 @@ test.describe("Inline category override on rule-categorized rows (#451)", () => 
     expect(persisted?.categoryId).toBe(diningCat.id);
 
     // The picker's label updates to reflect the new category.
-    await expect(badge).toHaveText(diningName);
+    await expect(badge.locator("option:checked")).toHaveText(diningName);
 
     await context.close();
   });

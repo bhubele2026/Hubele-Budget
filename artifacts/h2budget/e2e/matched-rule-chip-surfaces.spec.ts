@@ -4,6 +4,7 @@ import {
   createTestUser,
   signInAndOpen,
 } from "./helpers/clerk";
+import { expectChaseRegister, openRowEdit, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #208:
@@ -96,19 +97,16 @@ function isoDay(offsetDays: number): string {
 }
 
 test.describe("MatchedRuleChip on extra transaction-list surfaces (#208)", () => {
-  test("the Chase Edit dialog and the recategorize preview dialog surface the chip with the same rule-vs-manual semantics", async ({
-    page,
-  }) => {
-    const { email, password } = await createTestUser(
+  const surfaces = (withPreview: boolean) => async ({ page }: { page: Page }) => {
+    const { userId, email, password } = await createTestUser(
       "matched-rule-chip-208",
       provisionedUserIds,
     );
+    await provisionChaseBank(userId);
 
     const monthStart = thisMonthStart();
     await signInAndOpen(page, email, password, `/transactions?month=${monthStart}`);
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // --- Seed deterministic categories + mapping rules + transactions.
     // The rule pattern must be ≥ 2 whitespace-separated tokens so the
@@ -228,13 +226,11 @@ test.describe("MatchedRuleChip on extra transaction-list surfaces (#208)", () =>
     );
 
     await page.goto(`/transactions?month=${monthStart}`);
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // ===== Surface 1: the Edit dialog's category field.
     await expect(page.getByTestId(`row-tx-${recentAuto.id}`)).toBeVisible({ timeout: 15_000 });
-    await page.getByTestId(`button-edit-tx-${recentAuto.id}`).click();
+    await openRowEdit(page, recentAuto.id);
     const editDialog = page.getByRole("dialog");
     await expect(editDialog.getByText("Edit Transaction")).toBeVisible();
     const ruleChip = page.getByTestId("link-matched-rule-new-tx-dialog");
@@ -247,12 +243,14 @@ test.describe("MatchedRuleChip on extra transaction-list surfaces (#208)", () =>
     await page.keyboard.press("Escape");
     await expect(editDialog).toBeHidden();
 
-    await page.getByTestId(`button-edit-tx-${recentManual.id}`).click();
+    await openRowEdit(page, recentManual.id);
     await expect(page.getByRole("dialog").getByText("Edit Transaction")).toBeVisible();
     await expect(page.getByTestId("text-no-rule-new-tx-dialog")).toBeVisible();
     await expect(page.getByTestId("link-matched-rule-new-tx-dialog")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
+
+    if (!withPreview) return;
 
     // ===== Surface 2: recategorize-by-pattern preview dialog.
     const triggerRow = page.getByTestId(`row-tx-${triggerB.id}`);
@@ -282,5 +280,13 @@ test.describe("MatchedRuleChip on extra transaction-list surfaces (#208)", () =>
     await expect(
       page.getByTestId(`text-no-rule-rule-match-${histB2.id}`),
     ).toBeVisible();
-  });
+  };
+
+  test("the Chase Edit dialog surfaces the chip: rule link on a rule-filed row, Manual on a hand-filed one", surfaces(false));
+
+  // FIXME (retired flow): since the categorizer rebuild (PR-A) a hand pick on a Register row no longer repoints a
+  // mapping rule or offers "Move N past payments" / "Show matches": the server answers `ruleAction.kind = "none"` and
+  // no `repointedRules`, so the toast and `dialog-rule-matches-preview` never open from this page. The follow-up now
+  // lives on Needs you ("Apply to N similar"). Rewrite this surface against that flow, or retire it, once decided.
+  test.fixme("the recategorize preview dialog lists each historical row with the Manual chip", surfaces(true));
 });

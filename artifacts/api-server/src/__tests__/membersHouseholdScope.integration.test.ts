@@ -35,6 +35,8 @@ vi.mock("../middlewares/requireAuth", () => ({
 }));
 
 const deletedUsers: string[] = [];
+const revokedInvitations: string[] = [];
+let listedInvitations: Array<Record<string, unknown>> = [];
 const askedFor: Array<string[] | undefined> = [];
 const emails: Record<string, string> = {
   [OWNER]: "owner@example.com",
@@ -72,7 +74,15 @@ vi.mock("@clerk/express", () => ({
         deletedUsers.push(id);
       },
     },
-    invitations: { getInvitationList: async () => ({ data: [] }), revokeInvitation: async () => ({}) },
+    invitations: {
+      getInvitationList: async (opts: { status?: string; offset?: number }) => ({
+        data: (opts.offset ?? 0) > 0 ? [] : listedInvitations.filter((i) => i.status === opts.status),
+      }),
+      revokeInvitation: async (id: string) => {
+        revokedInvitations.push(id);
+        return {};
+      },
+    },
   },
 }));
 
@@ -115,6 +125,8 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  revokedInvitations.length = 0;
+  listedInvitations = [];
   deletedUsers.length = 0;
   askedFor.length = 0;
 });
@@ -158,5 +170,22 @@ describe("DELETE /members/:id acts only on a member of this household", () => {
     expect(deletedUsers).toEqual([MEMBER]);
     const rows = await db.select().from(householdMembersTable).where(eq(householdMembersTable.userId, MEMBER));
     expect(rows).toHaveLength(0);
+  });
+});
+
+describe("DELETE /members/:id and invitations", () => {
+  it("revokes this household's (and an older unstamped) invitation to the member, not another household's", async () => {
+    const email = emails[MEMBER];
+    // An earlier test may have removed the member: make sure the row is there.
+    await db.insert(householdMembersTable).values({ userId: MEMBER, householdId: HOUSEHOLD, role: "member", invitedEmail: email }).onConflictDoNothing();
+    listedInvitations = [
+      { id: "inv-mine", emailAddress: email, status: "accepted", publicMetadata: { householdId: HOUSEHOLD } },
+      { id: "inv-other", emailAddress: email, status: "accepted", publicMetadata: { householdId: randomUUID() } },
+      { id: "inv-old", emailAddress: email, status: "pending" },
+    ];
+    const res = await fetch(`${baseUrl}/members/${MEMBER}`, { method: "DELETE" });
+    expect(res.status).toBe(204);
+    expect(revokedInvitations.sort()).toEqual(["inv-mine", "inv-old"]);
+    expect(revokedInvitations).not.toContain("inv-other");
   });
 });

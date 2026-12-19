@@ -44,6 +44,8 @@ interface ResolvedHousehold {
 // Cleared by `_resetHouseholdCacheForTests` and by member removal
 // in routes/members.ts so a re-invited user picks up a new
 // household without a server restart.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const householdCache = new Map<string, ResolvedHousehold>();
 
 // Process-local cache of the owner's Clerk userId, looked up by
@@ -114,14 +116,16 @@ interface MinimalLogger {
 }
 
 /**
- * Returns true iff this email has at least one Clerk invitation in
- * `accepted` status. This is the upstream signal that an owner
- * explicitly granted household access; without it we MUST NOT add
- * the user to the owner's household. (#623)
+ * The newest Clerk invitation in `accepted` status for this email, or null. That is the upstream signal that an
+ * owner explicitly granted household access; without it we MUST NOT add the user to the owner's household. (#623)
+ * `householdId` is the household that sent it (`publicMetadata.householdId`, stamped by routes/invitations.ts), or
+ * null for an older invitation sent before the stamp existed (those only ever came from the configured owner).
  */
-async function hasAcceptedInvitation(email: string): Promise<boolean> {
+async function findAcceptedInvitation(
+  email: string,
+): Promise<{ householdId: string | null } | null> {
   const target = email.toLowerCase().trim();
-  if (!target) return false;
+  if (!target) return null;
   try {
     const pageSize = 100;
     const max = 1000;
@@ -135,18 +139,23 @@ async function hasAcceptedInvitation(email: string): Promise<boolean> {
       });
       const page = Array.isArray(result)
         ? result
-        : (result as { data: Array<{ emailAddress: string }> }).data;
-      if (!page || page.length === 0) return false;
+        : (result as {
+            data: Array<{ emailAddress: string; publicMetadata?: Record<string, unknown> | null }>;
+          }).data;
+      if (!page || page.length === 0) return null;
       for (const inv of page) {
-        if (inv.emailAddress?.toLowerCase().trim() === target) return true;
+        if (inv.emailAddress?.toLowerCase().trim() === target) {
+          const stamp = (inv as { publicMetadata?: Record<string, unknown> | null }).publicMetadata?.householdId;
+          return { householdId: typeof stamp === "string" && stamp.trim() ? stamp : null };
+        }
       }
-      if (page.length < pageSize) return false;
+      if (page.length < pageSize) return null;
       offset += pageSize;
     }
   } catch {
     // best-effort — fall through to "no" so we under-share on failure
   }
-  return false;
+  return null;
 }
 
 /**
@@ -218,21 +227,37 @@ async function resolveHousehold(
   let ownerUserIdForHousehold = actualUserId;
   let role: "owner" | "member" = "owner";
   let invitedEmail: string | null = null;
+  let accepted: { householdId: string | null } | null = null;
 
   if (myEmail && myEmail === getOwnerEmail()) {
     // Branch 1: signed-in user IS the owner. Bootstrap their own
     // household.
     ownerUserIdForHousehold = actualUserId;
     role = "owner";
-  } else if (myEmail && (await hasAcceptedInvitation(myEmail))) {
-    // Branch 2: invited family member. Join the owner's household.
-    const ownerId = await resolveOwnerUserId();
+  } else if (myEmail && (accepted = await findAcceptedInvitation(myEmail))) {
+    // Branch 2: invited family member. Join the household that invited them: the one named by the invitation's
+    // stamp. An older, unstamped invitation can only have come from the configured owner, so it means the owner's
+    // household. A stamp that names no household joins nobody's (Branch 3), never another one.
+    let ownerId: string | null = null;
+    if (accepted.householdId) {
+      // A stamp that is not a UUID can name no household: same as "not found" (never "unstamped"), and it must not
+      // reach the uuid column compare, where Postgres would throw and fail every request from this person.
+      const [target] = UUID_RE.test(accepted.householdId)
+        ? await db
+            .select({ ownerUserId: householdsTable.ownerUserId })
+            .from(householdsTable)
+            .where(eq(householdsTable.id, accepted.householdId))
+        : [];
+      ownerId = target?.ownerUserId ?? null;
+    } else {
+      ownerId = await resolveOwnerUserId();
+    }
     if (ownerId) {
       ownerUserIdForHousehold = ownerId;
       role = "member";
       invitedEmail = myEmail;
     } else {
-      // Owner not (yet) signed in — fall back to self-isolation.
+      // Owner not (yet) signed in, or the stamped household is gone — fall back to self-isolation.
       ownerUserIdForHousehold = actualUserId;
       role = "owner";
     }

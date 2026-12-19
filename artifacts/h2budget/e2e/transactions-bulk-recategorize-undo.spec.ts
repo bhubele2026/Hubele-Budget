@@ -4,6 +4,7 @@ import {
   createTestUser,
   signInAndOpen,
 } from "./helpers/clerk";
+import { expectChaseRegister, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #191 (the Undo button added in task #188 /
@@ -87,13 +88,18 @@ function isoDay(offsetDays: number): string {
 }
 
 test.describe("Transactions bulk re-categorize Undo (#191)", () => {
-  test("clicking Apply on the toast then Undo flips the affected rows back to their original category badge", async ({
+  // FIXME (retired flow): since the categorizer rebuild (PR-A) a hand pick on a Register row no longer repoints a
+  // mapping rule or offers "Move N past payments into <cat>?": the server answers `ruleAction.kind = "none"` and no
+  // `repointedRules`, so this toast (and its Show-matches / Apply / Undo) never appears from this page. The follow-up
+  // now lives on Needs you ("Apply to N similar", moves nothing until pressed). Rewrite against that flow, or retire.
+  test.fixme("clicking Apply on the toast then Undo flips the affected rows back to their original category badge", async ({
     browser,
   }) => {
-    const { email, password } = await createTestUser(
+    const { userId, email, password } = await createTestUser(
       "txn-bulk-recat-undo-191",
       provisionedUserIds,
     );
+    await provisionChaseBank(userId);
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -105,9 +111,7 @@ test.describe("Transactions bulk re-categorize Undo (#191)", () => {
       `/transactions?month=${monthStart}`,
     );
 
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     // Seed the same shape used in the preview-spec sibling: two historical
     // rows already in `miscCat` matched by a specific (≥2-token) mapping
@@ -178,9 +182,7 @@ test.describe("Transactions bulk re-categorize Undo (#191)", () => {
 
     // Reload so the page picks up the seeded rows in its initial query.
     await page.goto(`/transactions?month=${monthStart}`);
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const triggerRow = page.getByTestId(`row-tx-${trigger.id}`);
     const hist1Row = page.getByTestId(`row-tx-${hist1.id}`);

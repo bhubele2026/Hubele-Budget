@@ -4,6 +4,7 @@ import {
   createTestUser,
   signInAndOpen,
 } from "./helpers/clerk";
+import { expectChaseRegister, openRowEdit, provisionChaseBank } from "./helpers/bank";
 
 /**
  * End-to-end coverage for task #494:
@@ -131,10 +132,11 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
   test("a Transfer row reads as one, picking a category on a Transfer row joins budget actuals, and the Edit dialog Transfer checkbox round-trips", async ({
     browser,
   }) => {
-    const { email, password } = await createTestUser(
+    const { userId, email, password } = await createTestUser(
       "txn-transfer-494",
       provisionedUserIds,
     );
+    await provisionChaseBank(userId);
     const context = await browser.newContext();
     const page = await context.newPage();
 
@@ -145,9 +147,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
       password,
       `/transactions?month=${monthStart}`,
     );
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const suffix = Math.random().toString(36).slice(2, 8);
     const transfersName = `Transfers494-${suffix}`;
@@ -181,9 +181,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     expect(pillRow.isTransfer).toBe(true);
 
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const pillRowEl = page.getByTestId(`row-tx-${pillRow.id}`);
     await expect(pillRowEl).toBeVisible({ timeout: 15_000 });
@@ -225,9 +223,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     expect(groceriesBefore).toBe(0);
 
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
 
     const xferCatRowEl = page.getByTestId(`row-tx-${xferCatRow.id}`);
     await expect(xferCatRowEl).toBeVisible({ timeout: 15_000 });
@@ -303,14 +299,12 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     expect(dialogRow.isTransfer).toBe(false);
 
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
     const dialogRowEl = page.getByTestId(`row-tx-${dialogRow.id}`);
     await expect(dialogRowEl).toBeVisible({ timeout: 15_000 });
     expect(await isTransferRow(page, dialogRow.id)).toBe(false);
 
-    await page.getByTestId(`button-edit-tx-${dialogRow.id}`).click();
+    await openRowEdit(page, dialogRow.id);
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Edit Transaction")).toBeVisible();
@@ -348,9 +342,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
     // Reload — the row should now be stored as a Transfer, and
     // the server-side row should reflect the override flag.
     await page.reload();
-    await expect(
-      page.getByRole("heading", { name: /^chase$/i }),
-    ).toBeVisible({ timeout: 15_000 });
+    await expectChaseRegister(page);
     await expect(dialogRowEl).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() => isTransferRow(page, dialogRow.id), { timeout: 10_000 })
@@ -365,7 +357,7 @@ test.describe("Transfer override flow on the transactions page (#494)", () => {
 
     // Re-open the dialog and toggle the checkbox back off — confirms
     // the round-trip in both directions.
-    await page.getByTestId(`button-edit-tx-${dialogRow.id}`).click();
+    await openRowEdit(page, dialogRow.id);
     await expect(dialog).toBeVisible();
     await expect(checkbox).toBeChecked();
     await checkbox.click();

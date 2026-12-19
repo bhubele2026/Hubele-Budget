@@ -5,6 +5,41 @@ import { CheckInvitationBody, CreateInvitationBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
+/**
+ * (Owner, 2026-12-18) Every invitation is stamped with the household that sent it
+ * (`publicMetadata.householdId`). The sign-in service keeps one list for the whole instance, so this stamp is the only
+ * thing that says whose invitation it is. List, revoke and resend act only on this household's; an invitation with
+ * a different stamp is reported as "not found". An older invitation has no stamp: it was sent before households
+ * existed, when only the configured owner could invite, so it belongs to the owner's own household and to nobody
+ * else's (see `invitationBelongsTo`).
+ */
+type StampedInvitation = {
+  id: string;
+  emailAddress: string;
+  status: string;
+  createdAt: number;
+  updatedAt: number;
+  url?: string;
+  revoked?: boolean;
+  publicMetadata?: Record<string, unknown> | null;
+};
+
+export function invitationStamp(inv: { publicMetadata?: Record<string, unknown> | null }): string | null {
+  const v = inv.publicMetadata?.householdId;
+  return typeof v === "string" && v.trim() ? v : null;
+}
+
+function invitationBelongsTo(
+  inv: { publicMetadata?: Record<string, unknown> | null },
+  req: Pick<Request, "householdId" | "householdOwnerId" | "actualUserId" | "isOwner">,
+): boolean {
+  if (!req.householdId) return false;
+  const stamp = invitationStamp(inv);
+  if (stamp) return stamp === req.householdId;
+  // Unstamped (legacy): the configured owner, in the household they own, and no one else.
+  return req.isOwner === true && !!req.actualUserId && req.householdOwnerId === req.actualUserId;
+}
+
 function serializeInvitation(inv: {
   id: string;
   emailAddress: string;
@@ -27,26 +62,10 @@ function serializeInvitation(inv: {
 
 async function fetchAllInvitations(
   filter: { status?: "pending" | "accepted" | "revoked" | "expired" } = {},
-): Promise<Array<{
-  id: string;
-  emailAddress: string;
-  status: string;
-  createdAt: number;
-  updatedAt: number;
-  url?: string;
-  revoked?: boolean;
-}>> {
+): Promise<StampedInvitation[]> {
   const pageSize = 500;
   const max = 5000;
-  const all: Array<{
-    id: string;
-    emailAddress: string;
-    status: string;
-    createdAt: number;
-    updatedAt: number;
-    url?: string;
-    revoked?: boolean;
-  }> = [];
+  const all: StampedInvitation[] = [];
   let offset = 0;
   while (offset < max) {
     const result = await clerkClient.invitations.getInvitationList({
@@ -59,7 +78,7 @@ async function fetchAllInvitations(
       ? result
       : (result as { data: typeof result.data }).data;
     if (!page || page.length === 0) break;
-    all.push(...page);
+    all.push(...(page as StampedInvitation[]));
     if (page.length < pageSize) break;
     offset += pageSize;
   }
@@ -136,15 +155,9 @@ export function resolveInvitationRedirectUrl(req: {
 const NO_PUBLIC_URL_MESSAGE =
   "This server isn't configured with a public app URL yet, so invite links wouldn't work for the recipient. Ask the app owner to set the public URL (APP_URL) and try again.";
 
-router.get("/invitations", requireOwner, async (_req: Request, res: Response): Promise<void> => {
-  const result = await clerkClient.invitations.getInvitationList({
-    orderBy: "-created_at",
-    limit: 100,
-  });
-  const invitations = Array.isArray(result)
-    ? result
-    : (result as { data: typeof result.data }).data;
-  res.json(invitations.map(serializeInvitation));
+router.get("/invitations", requireOwner, async (req: Request, res: Response): Promise<void> => {
+  const all = await fetchAllInvitations();
+  res.json(all.filter((i) => invitationBelongsTo(i, req)).slice(0, 100).map(serializeInvitation));
 });
 
 router.post("/invitations", requireOwner, async (req: Request, res: Response): Promise<void> => {
@@ -164,6 +177,7 @@ router.post("/invitations", requireOwner, async (req: Request, res: Response): P
       ignoreExisting: false,
       notify: true,
       redirectUrl,
+      publicMetadata: { householdId: req.householdId },
     });
     res.status(201).json(serializeInvitation(inv));
   } catch (err: unknown) {
@@ -178,6 +192,11 @@ router.post("/invitations", requireOwner, async (req: Request, res: Response): P
 router.delete("/invitations/:id", requireOwner, async (req: Request, res: Response): Promise<void> => {
   try {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    const mine = (await fetchAllInvitations()).find((i) => i.id === id && invitationBelongsTo(i, req));
+    if (!mine) {
+      res.status(404).json({ error: "Invitation not found" });
+      return;
+    }
     const inv = await clerkClient.invitations.revokeInvitation(id);
     res.status(200).json(serializeInvitation(inv));
   } catch (err: unknown) {
@@ -198,7 +217,7 @@ router.post("/invitations/:id/resend", requireOwner, async (req: Request, res: R
   try {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
     const pending = await fetchAllInvitations({ status: "pending" });
-    const existing = pending.find((i) => i.id === id);
+    const existing = pending.find((i) => i.id === id && invitationBelongsTo(i, req));
     if (!existing) {
       res.status(404).json({ error: "Pending invitation not found" });
       return;
@@ -213,6 +232,7 @@ router.post("/invitations/:id/resend", requireOwner, async (req: Request, res: R
       ignoreExisting: true,
       notify: true,
       redirectUrl,
+      publicMetadata: { householdId: req.householdId },
     });
     res.status(201).json(serializeInvitation(fresh));
   } catch (err: unknown) {

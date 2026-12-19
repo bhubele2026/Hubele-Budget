@@ -1,0 +1,11 @@
+{
+  "specs": [
+    "matched-rule-chip-surfaces.spec.ts",
+    "transactions-amex-ignore-row-dim.spec.ts",
+    "transactions-bulk-recategorize-preview.spec.ts",
+    "transactions-bulk-recategorize-undo.spec.ts",
+    "transactions-inline-category-override.spec.ts",
+    "transactions-pending-categorize.spec.ts",
+    "transactions-transfer-override.spec.ts"
+  ]
+}

@@ -9,7 +9,7 @@
   // compiler even while the browser job stays opt-in.
   "extends": "../../../tsconfig.base.json",
   "include": ["**/*.ts"],
-  "exclude": ["node_modules"],
+  "exclude": ["node_modules", "stand-in/vite.e2e.config.ts"],
   "compilerOptions": {
     "noEmit": true,
     "jsx": "preserve",

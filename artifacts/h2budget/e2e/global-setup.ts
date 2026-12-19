@@ -43,6 +43,8 @@ async function purgeStaleTestUsers(): Promise<void> {
 export default async function globalSetup() {
   // (Owner, 2026-12-18) First of all, before the purge below deletes anything: local database and localhost app only.
   assertLocalTestTarget();
+  // Test-only sign-in stand-in (e2e/stand-in): no keys, no sign-in service, nothing to purge.
+  if (process.env.E2E_AUTH_STAND_IN === "1") return;
   if (
     !process.env.CLERK_PUBLISHABLE_KEY ||
     !process.env.CLERK_SECRET_KEY
