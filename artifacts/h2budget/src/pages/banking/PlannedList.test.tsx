@@ -181,8 +181,24 @@ function renderList() {
     </QueryClientProvider>,
   );
 }
-const row = (id: string) => screen.getByTestId(id);
-const has = (id: string) => screen.queryByTestId(id) !== null;
+// The four plan actions live in each row's "···" menu: open it, then find the item.
+const MENU_ACTION = /^(move-plan|match-plan|mark-missed|skip-plan)-(.+)$/;
+const openMenu = (id: string) => {
+  const m = MENU_ACTION.exec(id);
+  if (!m) return;
+  const trigger = screen.queryByTestId(`plan-menu-${m[2]}`);
+  if (trigger && trigger.getAttribute("aria-expanded") !== "true") fireEvent.keyDown(trigger, { key: "Enter" });
+};
+const row = (id: string) => {
+  openMenu(id);
+  return screen.getByTestId(id);
+};
+const has = (id: string) => {
+  openMenu(id);
+  const found = screen.queryByTestId(id) !== null;
+  if (MENU_ACTION.test(id)) fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  return found;
+};
 const states = () => Array.from(document.querySelectorAll("[data-testid='planned-table'] tbody tr")).map((tr) => [tr.getAttribute("data-testid"), tr.getAttribute("data-state")]);
 
 beforeEach(() => {
@@ -275,6 +291,16 @@ describe("Planned items: date, item, amount, state", () => {
     state.signal = signal([]);
     renderList();
     expect(screen.getByTestId("planned-empty").textContent).toBe("Nothing planned.");
+  });
+
+  it("holds Move, Match, Mark missed and Skip in one real menu button per row, none of them inline", () => {
+    renderList();
+    const trigger = screen.getByTestId("plan-menu-netflix-2026-05-15");
+    expect(trigger.tagName).toBe("BUTTON");
+    expect(trigger.getAttribute("aria-label")).toMatch(/^More actions for /);
+    for (const a of ["move-plan", "match-plan", "mark-missed", "skip-plan"]) expect(screen.queryByTestId(`${a}-netflix-2026-05-15`)).toBeNull();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    for (const a of ["move-plan", "match-plan", "mark-missed", "skip-plan"]) expect(screen.getByTestId(`${a}-netflix-2026-05-15`).getAttribute("role")).toBe("menuitem");
   });
 
   it("asks the server for an older month's rows only when that month is before last month", () => {

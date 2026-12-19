@@ -429,7 +429,7 @@ export function categorizationReview() {
     item(1, "txn-ca-1116", "cat-groceries", 0.58, "queue", "A market stall: most likely food, but this seller is new.", { novelMerchant: true }),
     item(2, "txn-cb-1106", null, 0.22, "queue", "The bank gave no merchant name. Nothing to go on.", { novelMerchant: true }),
     item(3, "txn-ca-1117", "cat-fuel", 0.71, "provisional", "Tow and tire shops have been filed under Fuel before; the amount is much larger than usual.", { amountAnomaly: true }),
-    item(4, "txn-ca-1115", "cat-home-repair", 0.83, "provisional", "Sundial Hardware has been filed under Home & garden 6 times."),
+    item(4, "txn-ca-1115", "cat-home-repair", 0.83, "provisional", "Sundial Hardware has been filed under Home Maintenance & Warranty Plans 6 times."),
   ];
   return { items, total: items.length };
 }

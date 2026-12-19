@@ -8,7 +8,7 @@ import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParam
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate, weekdayDate } from "@/lib/dates";
-import { addDaysIso, dueNote, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
+import { addDaysIso, dueNote, fullEventLabel, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
 import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
@@ -332,7 +332,7 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; note?: string };
+type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; note?: string; full?: string };
 
 function NextDays({
   ctx,
@@ -355,14 +355,14 @@ function NextDays({
   const rows = useMemo<DayRow[]>(() => {
     if (noCurve) return [];
     const end = addDaysIso(today, days);
-    const items = new Map<string, Array<{ name: string; amount: number; note?: string }>>();
-    const put = (date: string, name: string, amount: number, note?: string) => {
+    const items = new Map<string, Array<{ name: string; amount: number; note?: string; full?: string }>>();
+    const put = (date: string, name: string, amount: number, note?: string, full?: string) => {
       const list = items.get(date) ?? [];
-      list.push({ name, amount, note });
+      list.push({ name, amount, note, full });
       items.set(date, list);
     };
     // One row per payment, on the day the curve takes the money; the avalanche payment adds a quiet "due <date>".
-    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount, dueNote(e) ?? undefined);
+    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount, dueNote(e) ?? undefined, fullEventLabel(e) ?? undefined);
     for (const b of bank) put(b.date, b.label, b.amount);
     const out: DayRow[] = [];
     for (const d of ctx.dailySeries) {
@@ -372,7 +372,7 @@ function NextDays({
       // Money in first, then the larger outflows first; the day's last row carries the curve's close.
       list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
       list.forEach((it, i) =>
-        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, note: it.note }),
+        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, note: it.note, full: it.full }),
       );
     }
     return out;
@@ -427,7 +427,7 @@ function NextDays({
                   </td>
                   <td className={`${td} hidden w-full max-w-0 sm:table-cell`}>
                     <div className="flex items-baseline gap-x-2 whitespace-nowrap">
-                      <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
+                      <span className="min-w-0 truncate" title={r.full ?? r.name}>{r.name}</span>
                       {r.note ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-note">· {r.note}</span> : null}
                     </div>
                   </td>
@@ -456,6 +456,7 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
         .map((e, i) => ({
           key: `${e.date}-${e.itemId ?? e.label}-${i}`,
           name: shortEventLabel(e),
+          full: fullEventLabel(e) ?? undefined,
           note: shortDate(e.date),
           value: Math.abs(e.amount),
           amount: whole(Math.abs(e.amount)),
@@ -478,7 +479,7 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
             data-testid="biggest-ahead-row"
             className="press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-control py-1.5 text-left text-body hover:bg-chrome-hover"
           >
-            <span className="truncate text-foreground" title={r.name}>{r.name}</span>
+            <span className="truncate text-foreground" title={r.full ?? r.name}>{r.name}</span>
             <span className="whitespace-nowrap text-label text-secondary-ink">{r.note}</span>
             <span className="fig min-w-[3.5rem] whitespace-nowrap text-right font-medium text-foreground">{r.amount}</span>
           </button>
