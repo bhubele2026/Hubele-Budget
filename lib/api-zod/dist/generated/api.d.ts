@@ -5532,6 +5532,301 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
     };
 }>;
 /**
+ * (Click-in 2) The rows `GET /budget/months/{monthStart}` adds a figure up from, largest first. They come out of the SAME read of the month's ledger (`readBudgetMonthSpend`: one snapshot, one pending/posted pairing, one filing, one split expansion), so `total` equals the figure to the cent: an expense line's `actualAmount` (a refund on it counts nowhere), an income line's, or the sum over the lines asked for. A split row appears once per part. `total` and `count` are for ALL the rows; `rows` holds at most `limit` and `capped` says some were left out. Read-only.
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+export declare const getBudgetMonthRowsPathMonthStartMax = 10;
+export declare const GetBudgetMonthRowsParams: zod.ZodObject<{
+    monthStart: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    monthStart: string;
+}, {
+    monthStart: string;
+}>;
+export declare const getBudgetMonthRowsQueryCategoryIdsMax = 4000;
+export declare const getBudgetMonthRowsQueryLimitDefault = 100;
+export declare const getBudgetMonthRowsQueryLimitMax = 100;
+export declare const GetBudgetMonthRowsQueryParams: zod.ZodObject<{
+    scope: zod.ZodOptional<zod.ZodEnum<["expenses", "income"]>>;
+    categoryIds: zod.ZodOptional<zod.ZodString>;
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    limit: number;
+    scope?: "income" | "expenses" | undefined;
+    categoryIds?: string | undefined;
+}, {
+    limit?: number | undefined;
+    scope?: "income" | "expenses" | undefined;
+    categoryIds?: string | undefined;
+}>;
+export declare const GetBudgetMonthRowsResponse: zod.ZodObject<{
+    monthStart: zod.ZodString;
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        kind: zod.ZodOptional<zod.ZodEnum<["adjustment"]>>;
+        id: zod.ZodString;
+        key: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    monthStart: string;
+    capped: boolean;
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    monthStart: string;
+    capped: boolean;
+}>;
+/**
+ * (Click-in 2) The lines `GET /budget/picture`'s layer figures are summed from, placed by the same `layerOf`: `plan` and `paid` equal the layer's `plan` and `paid` to the cent (`cards` = the minimums and the extra payment together). Read-only.
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+export declare const getBudgetLayerLinesQueryMonthRegExp: RegExp;
+export declare const GetBudgetLayerLinesQueryParams: zod.ZodObject<{
+    month: zod.ZodString;
+    layer: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "cards"]>;
+}, "strip", zod.ZodTypeAny, {
+    month: string;
+    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+}, {
+    month: string;
+    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+}>;
+export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
+    monthStart: zod.ZodString;
+    layer: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "cards"]>;
+    count: zod.ZodNumber;
+    plan: zod.ZodString;
+    paid: zod.ZodString;
+    pieces: zod.ZodArray<zod.ZodObject<{
+        categoryId: zod.ZodString;
+        name: zod.ZodString;
+        plan: zod.ZodString;
+        paid: zod.ZodString;
+        over: zod.ZodString;
+        noBudget: zod.ZodBoolean;
+    }, "strip", zod.ZodTypeAny, {
+        categoryId: string;
+        name: string;
+        paid: string;
+        plan: string;
+        over: string;
+        noBudget: boolean;
+    }, {
+        categoryId: string;
+        name: string;
+        paid: string;
+        plan: string;
+        over: string;
+        noBudget: boolean;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    monthStart: string;
+    paid: string;
+    plan: string;
+    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    pieces: {
+        categoryId: string;
+        name: string;
+        paid: string;
+        plan: string;
+        over: string;
+        noBudget: boolean;
+    }[];
+}, {
+    count: number;
+    monthStart: string;
+    paid: string;
+    plan: string;
+    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    pieces: {
+        categoryId: string;
+        name: string;
+        paid: string;
+        plan: string;
+        over: string;
+        noBudget: boolean;
+    }[];
+}>;
+/**
+ * (Click-in 2) A calendar day is the weekly lines' spending that day on the household spending rule (the change in the week's running figure, net of refunds). The rows are the shares of that same pass dated that day; a refund not netted in full is one labelled `adjustment` row, so `total` is the day's figure to the cent. Read-only.
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+export declare const getBudgetPictureDayRowsQueryMonthRegExp: RegExp;
+export declare const getBudgetPictureDayRowsQueryDateMax = 10;
+export declare const getBudgetPictureDayRowsQueryLimitDefault = 100;
+export declare const getBudgetPictureDayRowsQueryLimitMax = 100;
+export declare const GetBudgetPictureDayRowsQueryParams: zod.ZodObject<{
+    month: zod.ZodString;
+    date: zod.ZodString;
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    date: string;
+    limit: number;
+    month: string;
+}, {
+    date: string;
+    month: string;
+    limit?: number | undefined;
+}>;
+export declare const GetBudgetPictureDayRowsResponse: zod.ZodObject<{
+    date: zod.ZodString;
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        kind: zod.ZodOptional<zod.ZodEnum<["adjustment"]>>;
+        id: zod.ZodString;
+        key: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    date: string;
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+}, {
+    date: string;
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+}>;
+/**
  * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.
  * @summary How the weekly everyday amount is split across expense categories
  */
@@ -12419,14 +12714,6 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
         } | null;
         current: string | null;
     };
-    refunds: {
-        count: number;
-        amount: string;
-    };
-    purchases: {
-        count: number;
-        amount: string;
-    };
     scope: {
         name: string | null;
         kind: "card" | "all";
@@ -12465,6 +12752,14 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
             } | undefined;
         }[];
         institution: string | null;
+    };
+    refunds: {
+        count: number;
+        amount: string;
+    };
+    purchases: {
+        count: number;
+        amount: string;
     };
     period: {
         from: string;
@@ -12518,14 +12813,6 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
         } | null;
         current: string | null;
     };
-    refunds: {
-        count: number;
-        amount: string;
-    };
-    purchases: {
-        count: number;
-        amount: string;
-    };
     scope: {
         name: string | null;
         kind: "card" | "all";
@@ -12564,6 +12851,14 @@ export declare const GetAmexSummaryResponse: zod.ZodObject<{
             } | undefined;
         }[];
         institution: string | null;
+    };
+    refunds: {
+        count: number;
+        amount: string;
+    };
+    purchases: {
+        count: number;
+        amount: string;
     };
     period: {
         from: string;
@@ -12709,13 +13004,13 @@ export declare const GetAmexSummaryRowsResponse: zod.ZodObject<{
         accountId: string;
         accountName: string;
     }[];
+    capped: boolean;
     period: {
         from: string;
         to: string;
         day: string | null;
     };
     bucket: "refunds" | "purchases" | "payments";
-    capped: boolean;
 }, {
     count: number;
     total: string;
@@ -12733,12 +13028,109 @@ export declare const GetAmexSummaryRowsResponse: zod.ZodObject<{
         accountId: string;
         accountName: string;
     }[];
+    capped: boolean;
     period: {
         from: string;
         to: string;
         day: string | null;
     };
     bucket: "refunds" | "purchases" | "payments";
+}>;
+/**
+ * (Click-in 2) The charges on a card's own ledger that wait for a match or a category: the very ids `countNeedsYouSplit` counts `card` from (the spine's `reviewCountCard`), listed largest first. `count` equals the chip. `total` is the signed sum of the amounts, money out negative. Read-only.
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+export declare const getAmexNeedsYouRowsQueryLimitDefault = 100;
+export declare const getAmexNeedsYouRowsQueryLimitMax = 100;
+export declare const GetAmexNeedsYouRowsQueryParams: zod.ZodObject<{
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    limit: number;
+}, {
+    limit?: number | undefined;
+}>;
+export declare const GetAmexNeedsYouRowsResponse: zod.ZodObject<{
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        kind: zod.ZodOptional<zod.ZodEnum<["adjustment"]>>;
+        id: zod.ZodString;
+        key: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
     capped: boolean;
 }>;
 export declare const ListWeeklySettlementsQueryParams: zod.ZodObject<{
@@ -13774,26 +14166,26 @@ export declare const ListPlaidSyncAttemptsResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
         }, {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
@@ -13812,13 +14204,13 @@ export declare const ListPlaidSyncAttemptsResponse: zod.ZodObject<{
         cleanupDetails?: {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
@@ -13837,13 +14229,13 @@ export declare const ListPlaidSyncAttemptsResponse: zod.ZodObject<{
         cleanupDetails?: {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
@@ -13864,13 +14256,13 @@ export declare const ListPlaidSyncAttemptsResponse: zod.ZodObject<{
         cleanupDetails?: {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
@@ -13891,13 +14283,13 @@ export declare const ListPlaidSyncAttemptsResponse: zod.ZodObject<{
         cleanupDetails?: {
             count: number;
             plaidAccountId: string;
+            accountName: string | null;
             items: {
                 occurredOn: string;
                 description: string | null;
                 amount: string;
                 plaidTransactionId: string;
             }[];
-            accountName: string | null;
             totalAmount: string;
             minOccurredOn: string;
             maxOccurredOn: string;
@@ -26381,6 +26773,207 @@ export declare const GetBankingReviewResponse: zod.ZodObject<{
     } | null | undefined;
 }>;
 /**
+ * (Click-in 2) The rows `GET /banking/review`'s `cashFlow.moneyIn` / `moneyOut` are summed from: the same ledger SQL (the same register, overrides and filter), listed, largest first. `total` equals the figure to the cent; `count` and `total` are for ALL the rows, `rows` the largest `limit`. Read-only.
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+export declare const getBankingFlowRowsQueryAccountMax = 64;
+export declare const getBankingFlowRowsQueryFromMax = 10;
+export declare const getBankingFlowRowsQueryToMax = 10;
+export declare const getBankingFlowRowsQueryLimitDefault = 100;
+export declare const getBankingFlowRowsQueryLimitMax = 100;
+export declare const GetBankingFlowRowsQueryParams: zod.ZodObject<{
+    account: zod.ZodOptional<zod.ZodString>;
+    from: zod.ZodString;
+    to: zod.ZodString;
+    dir: zod.ZodEnum<["in", "out"]>;
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    from: string;
+    to: string;
+    limit: number;
+    dir: "in" | "out";
+    account?: string | undefined;
+}, {
+    from: string;
+    to: string;
+    dir: "in" | "out";
+    account?: string | undefined;
+    limit?: number | undefined;
+}>;
+export declare const GetBankingFlowRowsResponse: zod.ZodObject<{
+    dir: zod.ZodEnum<["in", "out"]>;
+    period: zod.ZodObject<{
+        from: zod.ZodString;
+        to: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        from: string;
+        to: string;
+    }, {
+        from: string;
+        to: string;
+    }>;
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        kind: zod.ZodOptional<zod.ZodEnum<["adjustment"]>>;
+        id: zod.ZodString;
+        key: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+    period: {
+        from: string;
+        to: string;
+    };
+    dir: "in" | "out";
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+    period: {
+        from: string;
+        to: string;
+    };
+    dir: "in" | "out";
+}>;
+/**
+ * (Click-in 2) The month's planned items `GET /banking/review`'s `plannedMonth` counts a chip from (done, skipped, not in, late), from the same placing (`classifyPlannedMonth`): `count` equals the chip. `total` is the signed sum of the planned amounts. Empty for an account that has no plan. Read-only.
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+export declare const getBankingPlannedRowsQueryAccountMax = 64;
+export declare const getBankingPlannedRowsQueryToMax = 10;
+export declare const GetBankingPlannedRowsQueryParams: zod.ZodObject<{
+    account: zod.ZodOptional<zod.ZodString>;
+    to: zod.ZodString;
+    bucket: zod.ZodEnum<["done", "skipped", "notIn", "late"]>;
+}, "strip", zod.ZodTypeAny, {
+    to: string;
+    bucket: "skipped" | "done" | "notIn" | "late";
+    account?: string | undefined;
+}, {
+    to: string;
+    bucket: "skipped" | "done" | "notIn" | "late";
+    account?: string | undefined;
+}>;
+export declare const GetBankingPlannedRowsResponse: zod.ZodObject<{
+    bucket: zod.ZodEnum<["done", "skipped", "notIn", "late"]>;
+    month: zod.ZodString;
+    count: zod.ZodNumber;
+    total: zod.ZodString;
+    pieces: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        label: zod.ZodString;
+        dueDate: zod.ZodString;
+        planned: zod.ZodNullable<zod.ZodString>;
+        state: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        state: string;
+        id: string;
+        dueDate: string;
+        planned: string | null;
+        label: string;
+    }, {
+        state: string;
+        id: string;
+        dueDate: string;
+        planned: string | null;
+        label: string;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    month: string;
+    pieces: {
+        state: string;
+        id: string;
+        dueDate: string;
+        planned: string | null;
+        label: string;
+    }[];
+    bucket: "skipped" | "done" | "notIn" | "late";
+}, {
+    count: number;
+    total: string;
+    month: string;
+    pieces: {
+        state: string;
+        id: string;
+        dueDate: string;
+        planned: string | null;
+        label: string;
+    }[];
+    bucket: "skipped" | "done" | "notIn" | "late";
+}>;
+/**
  * After the bank auto-sort did what it was sure of: `match` items are the bank rows still waiting for a match (exactly what the Review badge counts: this household month, the forecast's account, in the forecast, no deciding answer); `category` items are the categorization review queue, one per charge. A charge on both is one `match` item whose reason mentions the category. `count` is the figure every badge shows (the spine's reviewCount, GET /forecast/review-count, the banking review's badgeCount). Items are newest first and capped at `limit`; `truncated` says when the cap cut the list (otherwise count = items.length). A match suggestion's `planOccurrenceId` is `<recurringItemId>|<occurrenceDate>` (answer it with POST /forecast/resolutions); a category suggestion's `reviewItemId` is the queue decision (POST /categorization/review/{decisionId}/accept). Read-only.
  * @summary (BANK-AUTO) The one list — every charge H2 still needs a person for, and the one count
  */
@@ -26441,8 +27034,8 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
         name: string;
         kind: "category" | "match";
         mask: string | null;
-        reason: string;
         accountName: string;
+        reason: string;
         suggestion: {
             label: string;
             confidence: "high" | "medium" | "low";
@@ -26460,8 +27053,8 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
         name: string;
         kind: "category" | "match";
         mask: string | null;
-        reason: string;
         accountName: string;
+        reason: string;
         suggestion: {
             label: string;
             confidence: "high" | "medium" | "low";
@@ -26496,8 +27089,8 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
         name: string;
         kind: "category" | "match";
         mask: string | null;
-        reason: string;
         accountName: string;
+        reason: string;
         suggestion: {
             label: string;
             confidence: "high" | "medium" | "low";
@@ -26525,8 +27118,8 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
         name: string;
         kind: "category" | "match";
         mask: string | null;
-        reason: string;
         accountName: string;
+        reason: string;
         suggestion: {
             label: string;
             confidence: "high" | "medium" | "low";
@@ -30213,15 +30806,15 @@ export declare const GetWatchWeekRowsQueryParams: zod.ZodObject<{
     start: string;
     end: string;
     figure: string;
-    asOf?: string | undefined;
     categoryIds?: string | undefined;
+    asOf?: string | undefined;
     reviewLine?: string | undefined;
 }, {
     start: string;
     end: string;
     figure: string;
-    asOf?: string | undefined;
     categoryIds?: string | undefined;
+    asOf?: string | undefined;
     reviewLine?: string | undefined;
 }>;
 export declare const GetWatchWeekRowsResponse: zod.ZodObject<{
@@ -30283,12 +30876,12 @@ export declare const GetWatchWeekRowsResponse: zod.ZodObject<{
         mask: string | null;
         accountName: string;
     }[];
+    capped: boolean;
     note: string | null;
     period: {
         from: string;
         to: string;
     };
-    capped: boolean;
     liveTotal: string;
 }, {
     count: number;
@@ -30304,12 +30897,12 @@ export declare const GetWatchWeekRowsResponse: zod.ZodObject<{
         mask: string | null;
         accountName: string;
     }[];
+    capped: boolean;
     note: string | null;
     period: {
         from: string;
         to: string;
     };
-    capped: boolean;
     liveTotal: string;
 }>;
 /**
@@ -31490,11 +32083,11 @@ export declare const RunCategorizationBody: zod.ZodObject<{
     since: zod.ZodOptional<zod.ZodDate>;
     scope: zod.ZodOptional<zod.ZodEnum<["all"]>>;
 }, "strip", zod.ZodTypeAny, {
-    since?: Date | undefined;
     scope?: "all" | undefined;
+    since?: Date | undefined;
 }, {
-    since?: Date | undefined;
     scope?: "all" | undefined;
+    since?: Date | undefined;
 }>;
 export declare const RunCategorizationResponse: zod.ZodObject<{
     decided: zod.ZodNumber;

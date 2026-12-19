@@ -60,6 +60,34 @@ const COUNTED: ReadonlySet<LedgerPlanFate> = new Set([
   "carried",
 ]);
 
+/** Where a month's planned item counts: one of the figures on the Planned card (`upcoming` is the rest of what is left). */
+export type PlannedBucket = "done" | "skipped" | "notIn" | "late" | "upcoming";
+
+/**
+ * ⭐ (click-in 2) THE ONE PLACING of a month's planned items: each counted occurrence, in due order, with the bucket it counts
+ * in. `computePlannedMonth` tallies this list and `GET /banking/planned-rows` lists it, so a chip and its items cannot differ.
+ */
+export function classifyPlannedMonth(
+  occurrences: readonly LedgerPlanOccurrence[],
+  today: string,
+  /** Any day of the month to count (the review's `period.to`). */
+  day: string,
+): Array<{ bucket: PlannedBucket; occurrence: LedgerPlanOccurrence }> {
+  const month = day.slice(0, 7);
+  const sorted = [...occurrences]
+    .filter((o) => o.dueDate.slice(0, 7) === month && COUNTED.has(o.fate))
+    .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.planKey < b.planKey ? -1 : a.planKey > b.planKey ? 1 : 0));
+  return sorted.map((o) => {
+    let bucket: PlannedBucket;
+    if (DONE.has(o.fate)) bucket = "done";
+    else if (o.fate === "skipped") bucket = "skipped";
+    else if (o.fate === "missed") bucket = "notIn";
+    else if (LATE.has(o.fate) && o.dueDate < today) bucket = "late";
+    else bucket = "upcoming";
+    return { bucket, occurrence: o };
+  });
+}
+
 export function computePlannedMonth(
   occurrences: readonly LedgerPlanOccurrence[],
   today: string,
@@ -68,14 +96,11 @@ export function computePlannedMonth(
 ): PlannedMonth {
   const month = day.slice(0, 7);
   const out: PlannedMonth = { month, total: 0, done: 0, skipped: 0, notIn: 0, late: 0, upcoming: 0, lateItems: [] };
-  const sorted = [...occurrences]
-    .filter((o) => o.dueDate.slice(0, 7) === month && COUNTED.has(o.fate))
-    .sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : a.planKey < b.planKey ? -1 : a.planKey > b.planKey ? 1 : 0));
-  for (const o of sorted) {
-    if (DONE.has(o.fate)) out.done += 1;
-    else if (o.fate === "skipped") out.skipped += 1;
-    else if (o.fate === "missed") out.notIn += 1;
-    else if (LATE.has(o.fate) && o.dueDate < today) {
+  for (const { bucket, occurrence: o } of classifyPlannedMonth(occurrences, today, day)) {
+    if (bucket === "done") out.done += 1;
+    else if (bucket === "skipped") out.skipped += 1;
+    else if (bucket === "notIn") out.notIn += 1;
+    else if (bucket === "late") {
       out.late += 1;
       out.lateItems.push({
         key: o.planKey,

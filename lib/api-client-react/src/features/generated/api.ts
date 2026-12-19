@@ -40,13 +40,19 @@ import type {
   BankingAutoDone,
   BankingAutoSortResult,
   BankingCheckExplain,
+  BankingFlowRows,
   BankingNeedsYou,
+  BankingPlannedRows,
   BankingReview,
   BrainFact,
   BrainLearnResult,
   BrainPatchBody,
   BrainResponse,
   BrainTeachBody,
+  BudgetDayRows,
+  BudgetLayerLines,
+  BudgetMonthRows,
+  CardsNeedsYouRows,
   CategorizationRunResult,
   CategorizationSettings,
   CategorizationSettingsInput,
@@ -59,11 +65,17 @@ import type {
   DebtPlan,
   ForecastResolutionUndoInput,
   ForecastResolutionUndone,
+  GetAmexNeedsYouRowsParams,
   GetAmexSummaryParams,
   GetAmexSummaryRowsParams,
   GetBankingAutoDoneParams,
+  GetBankingFlowRowsParams,
   GetBankingNeedsYouParams,
+  GetBankingPlannedRowsParams,
   GetBankingReviewParams,
+  GetBudgetLayerLinesParams,
+  GetBudgetMonthRowsParams,
+  GetBudgetPictureDayRowsParams,
   GetWatchRecordParams,
   GetWatchWeekRowsParams,
   HealthStatus,
@@ -731,6 +743,332 @@ export const useUndoAvalancheWeekPay = <
 };
 
 /**
+ * (Click-in 2) The rows `GET /budget/months/{monthStart}` adds a figure up from, largest first. They come out of the SAME read of the month's ledger (`readBudgetMonthSpend`: one snapshot, one pending/posted pairing, one filing, one split expansion), so `total` equals the figure to the cent: an expense line's `actualAmount` (a refund on it counts nowhere), an income line's, or the sum over the lines asked for. A split row appears once per part. `total` and `count` are for ALL the rows; `rows` holds at most `limit` and `capped` says some were left out. Read-only.
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+export const getGetBudgetMonthRowsUrl = (
+  monthStart: string,
+  params?: GetBudgetMonthRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/budget/months/${monthStart}/rows?${stringifiedParams}`
+    : `/api/budget/months/${monthStart}/rows`;
+};
+
+export const getBudgetMonthRows = async (
+  monthStart: string,
+  params?: GetBudgetMonthRowsParams,
+  options?: RequestInit,
+): Promise<BudgetMonthRows> => {
+  return customFetch<BudgetMonthRows>(
+    getGetBudgetMonthRowsUrl(monthStart, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetBudgetMonthRowsQueryKey = (
+  monthStart: string,
+  params?: GetBudgetMonthRowsParams,
+) => {
+  return [
+    `/api/budget/months/${monthStart}/rows`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetBudgetMonthRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBudgetMonthRows>>,
+  TError = ErrorType<void>,
+>(
+  monthStart: string,
+  params?: GetBudgetMonthRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetMonthRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBudgetMonthRowsQueryKey(monthStart, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBudgetMonthRows>>
+  > = ({ signal }) =>
+    getBudgetMonthRows(monthStart, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!monthStart,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBudgetMonthRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBudgetMonthRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBudgetMonthRows>>
+>;
+export type GetBudgetMonthRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+
+export function useGetBudgetMonthRows<
+  TData = Awaited<ReturnType<typeof getBudgetMonthRows>>,
+  TError = ErrorType<void>,
+>(
+  monthStart: string,
+  params?: GetBudgetMonthRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetMonthRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBudgetMonthRowsQueryOptions(
+    monthStart,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2) The lines `GET /budget/picture`'s layer figures are summed from, placed by the same `layerOf`: `plan` and `paid` equal the layer's `plan` and `paid` to the cent (`cards` = the minimums and the extra payment together). Read-only.
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+export const getGetBudgetLayerLinesUrl = (
+  params: GetBudgetLayerLinesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/budget/picture/layer-lines?${stringifiedParams}`
+    : `/api/budget/picture/layer-lines`;
+};
+
+export const getBudgetLayerLines = async (
+  params: GetBudgetLayerLinesParams,
+  options?: RequestInit,
+): Promise<BudgetLayerLines> => {
+  return customFetch<BudgetLayerLines>(getGetBudgetLayerLinesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBudgetLayerLinesQueryKey = (
+  params?: GetBudgetLayerLinesParams,
+) => {
+  return [
+    `/api/budget/picture/layer-lines`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetBudgetLayerLinesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBudgetLayerLines>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBudgetLayerLinesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetLayerLines>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBudgetLayerLinesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBudgetLayerLines>>
+  > = ({ signal }) =>
+    getBudgetLayerLines(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBudgetLayerLines>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBudgetLayerLinesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBudgetLayerLines>>
+>;
+export type GetBudgetLayerLinesQueryError = ErrorType<void>;
+
+/**
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+
+export function useGetBudgetLayerLines<
+  TData = Awaited<ReturnType<typeof getBudgetLayerLines>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBudgetLayerLinesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetLayerLines>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBudgetLayerLinesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2) A calendar day is the weekly lines' spending that day on the household spending rule (the change in the week's running figure, net of refunds). The rows are the shares of that same pass dated that day; a refund not netted in full is one labelled `adjustment` row, so `total` is the day's figure to the cent. Read-only.
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+export const getGetBudgetPictureDayRowsUrl = (
+  params: GetBudgetPictureDayRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/budget/picture/day-rows?${stringifiedParams}`
+    : `/api/budget/picture/day-rows`;
+};
+
+export const getBudgetPictureDayRows = async (
+  params: GetBudgetPictureDayRowsParams,
+  options?: RequestInit,
+): Promise<BudgetDayRows> => {
+  return customFetch<BudgetDayRows>(getGetBudgetPictureDayRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBudgetPictureDayRowsQueryKey = (
+  params?: GetBudgetPictureDayRowsParams,
+) => {
+  return [`/api/budget/picture/day-rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBudgetPictureDayRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBudgetPictureDayRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBudgetPictureDayRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetPictureDayRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBudgetPictureDayRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBudgetPictureDayRows>>
+  > = ({ signal }) =>
+    getBudgetPictureDayRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBudgetPictureDayRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBudgetPictureDayRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBudgetPictureDayRows>>
+>;
+export type GetBudgetPictureDayRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+
+export function useGetBudgetPictureDayRows<
+  TData = Awaited<ReturnType<typeof getBudgetPictureDayRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBudgetPictureDayRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetPictureDayRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBudgetPictureDayRowsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * (WP5b) Every recorded change to one mapping rule, newest first:
 created, seeded, edited, reordered, deleted, with the rule before and
 after, who changed it and the note given. A deleted rule keeps its
@@ -1188,6 +1526,107 @@ export function useGetAmexSummaryRows<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAmexSummaryRowsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2) The charges on a card's own ledger that wait for a match or a category: the very ids `countNeedsYouSplit` counts `card` from (the spine's `reviewCountCard`), listed largest first. `count` equals the chip. `total` is the signed sum of the amounts, money out negative. Read-only.
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+export const getGetAmexNeedsYouRowsUrl = (
+  params?: GetAmexNeedsYouRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/amex/needs-you-rows?${stringifiedParams}`
+    : `/api/amex/needs-you-rows`;
+};
+
+export const getAmexNeedsYouRows = async (
+  params?: GetAmexNeedsYouRowsParams,
+  options?: RequestInit,
+): Promise<CardsNeedsYouRows> => {
+  return customFetch<CardsNeedsYouRows>(getGetAmexNeedsYouRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAmexNeedsYouRowsQueryKey = (
+  params?: GetAmexNeedsYouRowsParams,
+) => {
+  return [`/api/amex/needs-you-rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAmexNeedsYouRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAmexNeedsYouRows>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAmexNeedsYouRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAmexNeedsYouRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAmexNeedsYouRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAmexNeedsYouRows>>
+  > = ({ signal }) =>
+    getAmexNeedsYouRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAmexNeedsYouRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAmexNeedsYouRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAmexNeedsYouRows>>
+>;
+export type GetAmexNeedsYouRowsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+
+export function useGetAmexNeedsYouRows<
+  TData = Awaited<ReturnType<typeof getAmexNeedsYouRows>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAmexNeedsYouRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAmexNeedsYouRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAmexNeedsYouRowsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -2220,6 +2659,205 @@ export function useGetBankingReview<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetBankingReviewQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2) The rows `GET /banking/review`'s `cashFlow.moneyIn` / `moneyOut` are summed from: the same ledger SQL (the same register, overrides and filter), listed, largest first. `total` equals the figure to the cent; `count` and `total` are for ALL the rows, `rows` the largest `limit`. Read-only.
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+export const getGetBankingFlowRowsUrl = (params: GetBankingFlowRowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/banking/flow-rows?${stringifiedParams}`
+    : `/api/banking/flow-rows`;
+};
+
+export const getBankingFlowRows = async (
+  params: GetBankingFlowRowsParams,
+  options?: RequestInit,
+): Promise<BankingFlowRows> => {
+  return customFetch<BankingFlowRows>(getGetBankingFlowRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBankingFlowRowsQueryKey = (
+  params?: GetBankingFlowRowsParams,
+) => {
+  return [`/api/banking/flow-rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBankingFlowRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBankingFlowRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBankingFlowRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBankingFlowRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBankingFlowRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBankingFlowRows>>
+  > = ({ signal }) => getBankingFlowRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBankingFlowRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBankingFlowRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBankingFlowRows>>
+>;
+export type GetBankingFlowRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+
+export function useGetBankingFlowRows<
+  TData = Awaited<ReturnType<typeof getBankingFlowRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBankingFlowRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBankingFlowRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBankingFlowRowsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * (Click-in 2) The month's planned items `GET /banking/review`'s `plannedMonth` counts a chip from (done, skipped, not in, late), from the same placing (`classifyPlannedMonth`): `count` equals the chip. `total` is the signed sum of the planned amounts. Empty for an account that has no plan. Read-only.
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+export const getGetBankingPlannedRowsUrl = (
+  params: GetBankingPlannedRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/banking/planned-rows?${stringifiedParams}`
+    : `/api/banking/planned-rows`;
+};
+
+export const getBankingPlannedRows = async (
+  params: GetBankingPlannedRowsParams,
+  options?: RequestInit,
+): Promise<BankingPlannedRows> => {
+  return customFetch<BankingPlannedRows>(getGetBankingPlannedRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBankingPlannedRowsQueryKey = (
+  params?: GetBankingPlannedRowsParams,
+) => {
+  return [`/api/banking/planned-rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBankingPlannedRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBankingPlannedRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBankingPlannedRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBankingPlannedRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBankingPlannedRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBankingPlannedRows>>
+  > = ({ signal }) =>
+    getBankingPlannedRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBankingPlannedRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBankingPlannedRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBankingPlannedRows>>
+>;
+export type GetBankingPlannedRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+
+export function useGetBankingPlannedRows<
+  TData = Awaited<ReturnType<typeof getBankingPlannedRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetBankingPlannedRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBankingPlannedRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBankingPlannedRowsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

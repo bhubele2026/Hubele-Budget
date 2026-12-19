@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -217,6 +217,78 @@ export declare const useUndoAvalancheWeekPay: <TError = ErrorType<AvalancheWeekP
     id: string;
 }, TContext>;
 /**
+ * (Click-in 2) The rows `GET /budget/months/{monthStart}` adds a figure up from, largest first. They come out of the SAME read of the month's ledger (`readBudgetMonthSpend`: one snapshot, one pending/posted pairing, one filing, one split expansion), so `total` equals the figure to the cent: an expense line's `actualAmount` (a refund on it counts nowhere), an income line's, or the sum over the lines asked for. A split row appears once per part. `total` and `count` are for ALL the rows; `rows` holds at most `limit` and `capped` says some were left out. Read-only.
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+export declare const getGetBudgetMonthRowsUrl: (monthStart: string, params?: GetBudgetMonthRowsParams) => string;
+export declare const getBudgetMonthRows: (monthStart: string, params?: GetBudgetMonthRowsParams, options?: RequestInit) => Promise<BudgetMonthRows>;
+export declare const getGetBudgetMonthRowsQueryKey: (monthStart: string, params?: GetBudgetMonthRowsParams) => readonly [`/api/budget/months/${string}/rows`, ...GetBudgetMonthRowsParams[]];
+export declare const getGetBudgetMonthRowsQueryOptions: <TData = Awaited<ReturnType<typeof getBudgetMonthRows>>, TError = ErrorType<void>>(monthStart: string, params?: GetBudgetMonthRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetMonthRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBudgetMonthRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBudgetMonthRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getBudgetMonthRows>>>;
+export type GetBudgetMonthRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+ */
+export declare function useGetBudgetMonthRows<TData = Awaited<ReturnType<typeof getBudgetMonthRows>>, TError = ErrorType<void>>(monthStart: string, params?: GetBudgetMonthRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetMonthRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 2) The lines `GET /budget/picture`'s layer figures are summed from, placed by the same `layerOf`: `plan` and `paid` equal the layer's `plan` and `paid` to the cent (`cards` = the minimums and the extra payment together). Read-only.
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+export declare const getGetBudgetLayerLinesUrl: (params: GetBudgetLayerLinesParams) => string;
+export declare const getBudgetLayerLines: (params: GetBudgetLayerLinesParams, options?: RequestInit) => Promise<BudgetLayerLines>;
+export declare const getGetBudgetLayerLinesQueryKey: (params?: GetBudgetLayerLinesParams) => readonly ["/api/budget/picture/layer-lines", ...GetBudgetLayerLinesParams[]];
+export declare const getGetBudgetLayerLinesQueryOptions: <TData = Awaited<ReturnType<typeof getBudgetLayerLines>>, TError = ErrorType<void>>(params: GetBudgetLayerLinesParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetLayerLines>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBudgetLayerLines>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBudgetLayerLinesQueryResult = NonNullable<Awaited<ReturnType<typeof getBudgetLayerLines>>>;
+export type GetBudgetLayerLinesQueryError = ErrorType<void>;
+/**
+ * @summary The lines a Funnel layer (or River band) adds up, with plan and paid
+ */
+export declare function useGetBudgetLayerLines<TData = Awaited<ReturnType<typeof getBudgetLayerLines>>, TError = ErrorType<void>>(params: GetBudgetLayerLinesParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetLayerLines>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 2) A calendar day is the weekly lines' spending that day on the household spending rule (the change in the week's running figure, net of refunds). The rows are the shares of that same pass dated that day; a refund not netted in full is one labelled `adjustment` row, so `total` is the day's figure to the cent. Read-only.
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+export declare const getGetBudgetPictureDayRowsUrl: (params: GetBudgetPictureDayRowsParams) => string;
+export declare const getBudgetPictureDayRows: (params: GetBudgetPictureDayRowsParams, options?: RequestInit) => Promise<BudgetDayRows>;
+export declare const getGetBudgetPictureDayRowsQueryKey: (params?: GetBudgetPictureDayRowsParams) => readonly ["/api/budget/picture/day-rows", ...GetBudgetPictureDayRowsParams[]];
+export declare const getGetBudgetPictureDayRowsQueryOptions: <TData = Awaited<ReturnType<typeof getBudgetPictureDayRows>>, TError = ErrorType<void>>(params: GetBudgetPictureDayRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetPictureDayRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBudgetPictureDayRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBudgetPictureDayRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getBudgetPictureDayRows>>>;
+export type GetBudgetPictureDayRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind one calendar day of the Budget picture
+ */
+export declare function useGetBudgetPictureDayRows<TData = Awaited<ReturnType<typeof getBudgetPictureDayRows>>, TError = ErrorType<void>>(params: GetBudgetPictureDayRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBudgetPictureDayRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
  * (WP5b) Every recorded change to one mapping rule, newest first:
 created, seeded, edited, reordered, deleted, with the rule before and
 after, who changed it and the note given. A deleted rule keeps its
@@ -349,6 +421,30 @@ export type GetAmexSummaryRowsQueryError = ErrorType<void>;
  */
 export declare function useGetAmexSummaryRows<TData = Awaited<ReturnType<typeof getAmexSummaryRows>>, TError = ErrorType<void>>(params: GetAmexSummaryRowsParams, options?: {
     query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexSummaryRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 2) The charges on a card's own ledger that wait for a match or a category: the very ids `countNeedsYouSplit` counts `card` from (the spine's `reviewCountCard`), listed largest first. `count` equals the chip. `total` is the signed sum of the amounts, money out negative. Read-only.
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+export declare const getGetAmexNeedsYouRowsUrl: (params?: GetAmexNeedsYouRowsParams) => string;
+export declare const getAmexNeedsYouRows: (params?: GetAmexNeedsYouRowsParams, options?: RequestInit) => Promise<CardsNeedsYouRows>;
+export declare const getGetAmexNeedsYouRowsQueryKey: (params?: GetAmexNeedsYouRowsParams) => readonly ["/api/amex/needs-you-rows", ...GetAmexNeedsYouRowsParams[]];
+export declare const getGetAmexNeedsYouRowsQueryOptions: <TData = Awaited<ReturnType<typeof getAmexNeedsYouRows>>, TError = ErrorType<unknown>>(params?: GetAmexNeedsYouRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexNeedsYouRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getAmexNeedsYouRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetAmexNeedsYouRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getAmexNeedsYouRows>>>;
+export type GetAmexNeedsYouRowsQueryError = ErrorType<unknown>;
+/**
+ * @summary The card charges behind Cards' "needs you" chip
+ */
+export declare function useGetAmexNeedsYouRows<TData = Awaited<ReturnType<typeof getAmexNeedsYouRows>>, TError = ErrorType<unknown>>(params?: GetAmexNeedsYouRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getAmexNeedsYouRows>>, TError, TData>;
     request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -650,6 +746,54 @@ export type GetBankingReviewQueryError = ErrorType<void>;
  */
 export declare function useGetBankingReview<TData = Awaited<ReturnType<typeof getBankingReview>>, TError = ErrorType<void>>(params: GetBankingReviewParams, options?: {
     query?: UseQueryOptions<Awaited<ReturnType<typeof getBankingReview>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 2) The rows `GET /banking/review`'s `cashFlow.moneyIn` / `moneyOut` are summed from: the same ledger SQL (the same register, overrides and filter), listed, largest first. `total` equals the figure to the cent; `count` and `total` are for ALL the rows, `rows` the largest `limit`. Read-only.
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+export declare const getGetBankingFlowRowsUrl: (params: GetBankingFlowRowsParams) => string;
+export declare const getBankingFlowRows: (params: GetBankingFlowRowsParams, options?: RequestInit) => Promise<BankingFlowRows>;
+export declare const getGetBankingFlowRowsQueryKey: (params?: GetBankingFlowRowsParams) => readonly ["/api/banking/flow-rows", ...GetBankingFlowRowsParams[]];
+export declare const getGetBankingFlowRowsQueryOptions: <TData = Awaited<ReturnType<typeof getBankingFlowRows>>, TError = ErrorType<void>>(params: GetBankingFlowRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBankingFlowRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBankingFlowRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBankingFlowRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getBankingFlowRows>>>;
+export type GetBankingFlowRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind Banking's In or Out figure for a period
+ */
+export declare function useGetBankingFlowRows<TData = Awaited<ReturnType<typeof getBankingFlowRows>>, TError = ErrorType<void>>(params: GetBankingFlowRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBankingFlowRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * (Click-in 2) The month's planned items `GET /banking/review`'s `plannedMonth` counts a chip from (done, skipped, not in, late), from the same placing (`classifyPlannedMonth`): `count` equals the chip. `total` is the signed sum of the planned amounts. Empty for an account that has no plan. Read-only.
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+export declare const getGetBankingPlannedRowsUrl: (params: GetBankingPlannedRowsParams) => string;
+export declare const getBankingPlannedRows: (params: GetBankingPlannedRowsParams, options?: RequestInit) => Promise<BankingPlannedRows>;
+export declare const getGetBankingPlannedRowsQueryKey: (params?: GetBankingPlannedRowsParams) => readonly ["/api/banking/planned-rows", ...GetBankingPlannedRowsParams[]];
+export declare const getGetBankingPlannedRowsQueryOptions: <TData = Awaited<ReturnType<typeof getBankingPlannedRows>>, TError = ErrorType<void>>(params: GetBankingPlannedRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBankingPlannedRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getBankingPlannedRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetBankingPlannedRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getBankingPlannedRows>>>;
+export type GetBankingPlannedRowsQueryError = ErrorType<void>;
+/**
+ * @summary The planned items behind a chip on Banking's Planned card
+ */
+export declare function useGetBankingPlannedRows<TData = Awaited<ReturnType<typeof getBankingPlannedRows>>, TError = ErrorType<void>>(params: GetBankingPlannedRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getBankingPlannedRows>>, TError, TData>;
     request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as plainRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 
 // ⭐ One name for a card (fix pass 3, item 6): a picture line that is a bank-linked card debt's saved name prints its card
 // title. Invented card; the household's nickname wins over the bank's product name.
@@ -14,6 +16,9 @@ vi.mock("@workspace/api-client-react", () => ({
 }));
 
 import PictureCard from "./PictureCard";
+
+// The card opens pop-ups through the query client (click-in 2), so it renders inside one.
+const render = (ui: ReactElement) => plainRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 
 describe("PictureCard switch", () => {
   beforeEach(() => window.localStorage.clear());

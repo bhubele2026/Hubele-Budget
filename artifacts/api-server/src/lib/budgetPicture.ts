@@ -58,14 +58,48 @@ export type PictureLine = {
   inPlan: boolean;
 };
 
+/**
+ * ⭐ (click-in 2) What the weekly lines spent from `from` to `to`, net of refunds, in cents: `buildSpendingFacts` by category
+ * (the spine's week). The calendar's week and day figures are built from this one function; the day rows
+ * (lib/budgetDayRows.ts) read it too, so a day's rows add up to the day's figure.
+ */
+export async function weeklyNetCents(householdId: string, weeklyIds: ReadonlySet<string>, from: string, to: string): Promise<number> {
+  const f = await buildSpendingFacts(householdId, from, to);
+  return f.byCategory.reduce((t, c) => (weeklyIds.has(c.categoryId) ? t + cents(c.total) : t), 0);
+}
+
+/** The month's weekly-spending category ids, as the picture reads them (`readPictureLines`). */
+export async function weeklyIdsOfMonth(ctx: { householdId: string; householdOwnerId: string; userId: string }, monthStart: string): Promise<Set<string>> {
+  return (await readPictureLines(ctx, monthStart)).weeklyIds;
+}
+
 export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
 
-export async function buildBudgetPicture(
+/**
+ * The funnel layer a line is in (null: not in the plan, or not a plan group). The ONE placing: the layers' plan and paid
+ * are added up from it, and `GET /budget/picture/layer-lines` (click-in 2) lists the lines of a layer from it.
+ */
+export const layerOf = (l: PictureLine): FunnelLayerKey | null => {
+  if (!l.inPlan) return null;
+  if (l.extraToDebt) return "extra";
+  switch (l.group) {
+    case "cards": return "minimums";
+    case "bills": return "bills";
+    case "weekly": return "weekly";
+    case "everyday": return "everyday";
+    default: return null;
+  }
+};
+const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra"];
+
+/**
+ * The month's lines as the picture reads them (and its paychecks): the Budget month view's lines, each placed by the picker's
+ * group rule. Shared by the picture and by `GET /budget/picture/layer-lines`, so a layer's pieces are the lines it adds up.
+ */
+export async function readPictureLines(
   ctx: { householdId: string; householdOwnerId: string; userId: string },
   monthStart: string,
 ) {
-  const today = householdTodayISO();
-  const month = monthBounds(monthStart);
   const [view, split] = await Promise.all([
     buildBudgetMonthView(ctx, monthStart),
     loadWeeklySplit(ctx.householdId, ctx.householdOwnerId),
@@ -112,21 +146,20 @@ export async function buildBudgetPicture(
   }
   paychecks.sort((a, b) => cents(Number(b.amount)) - cents(Number(a.amount)) || a.name.localeCompare(b.name));
 
+  return { view, split, lines, paychecks, weeklyIds };
+}
+
+export async function buildBudgetPicture(
+  ctx: { householdId: string; householdOwnerId: string; userId: string },
+  monthStart: string,
+) {
+  const today = householdTodayISO();
+  const month = monthBounds(monthStart);
+  const { view, split, lines, paychecks, weeklyIds } = await readPictureLines(ctx, monthStart);
+
   const takeHomeC = cents(num(view.planBySource.income.planned));
 
   // ── funnel: the plan in layers, one per River group ──
-  const layerOf = (l: PictureLine): FunnelLayerKey | null => {
-    if (!l.inPlan) return null;
-    if (l.extraToDebt) return "extra";
-    switch (l.group) {
-      case "cards": return "minimums";
-      case "bills": return "bills";
-      case "weekly": return "weekly";
-      case "everyday": return "everyday";
-      default: return null;
-    }
-  };
-  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra"];
   const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
@@ -163,10 +196,7 @@ export async function buildBudgetPicture(
   // (`buildSpendingFacts` by category, net of refunds), and each day is the change in that same running figure from the
   // day before (Sunday to that day). So a refund lowers the day it lands, and the seven days add up to the week total
   // to the cent, by construction.
-  const weeklyOf = async (from: string, to: string): Promise<number> => {
-    const f = await buildSpendingFacts(ctx.householdId, from, to);
-    return f.byCategory.reduce((t, c) => (weeklyIds.has(c.categoryId) ? t + cents(c.total) : t), 0);
-  };
+  const weeklyOf = (from: string, to: string): Promise<number> => weeklyNetCents(ctx.householdId, weeklyIds, from, to);
   const weeks = await Promise.all(
     weekStarts.map(async (start) => {
       const end = addDaysISO(start, 6);

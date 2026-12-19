@@ -2,6 +2,39 @@ import type { ReactNode } from "react";
 import { Card, Chip, GrowFill, whole } from "@/ui";
 import type { EnvelopeRow } from "@/lib/envelopeOver";
 import { useCardNames } from "@/hooks/use-card-names";
+import { Clickable } from "@/components/details/Clickable";
+import { cn } from "@/lib/utils";
+
+/** (click-in 2) What a figure opens: its words, the opener (gets the button so focus returns to it) and the warm-up on hover. */
+export interface Fig {
+  label: string;
+  open: (trigger: HTMLButtonElement) => void;
+  warm?: () => void;
+}
+
+/** A figure's hit area laid over the figure in a row (a sibling of the row's own button, never inside it): no layout change. */
+function FigOver({ fig, className }: { fig: Fig; className: string }) {
+  return (
+    <Clickable
+      label={fig.label}
+      onOpen={fig.open}
+      onWarm={fig.warm}
+      className={cn("absolute inset-y-0.5 min-h-0 min-w-0 rounded-control hover:bg-transparent hover:ring-1 hover:ring-brand-navy/25", className)}
+    >
+      {""}
+    </Clickable>
+  );
+}
+
+/** A figure inside a header line (a group's "spent of plan"): the number itself is the button. */
+export function FigInline({ fig, children, className }: { fig?: Fig; children: ReactNode; className?: string }) {
+  if (!fig) return <>{children}</>;
+  return (
+    <Clickable label={fig.label} onOpen={fig.open} onWarm={fig.warm} className={cn("inline-flex min-h-0 min-w-0 justify-start px-1 -mx-1 py-0.5 -my-0.5 align-baseline", className)}>
+      {children}
+    </Clickable>
+  );
+}
 
 /** A 6 px track with a fill (orange over, teal money in, navy otherwise) and the thin tick at today's share. It grows from zero once. */
 export function MiniBar(props: { spent: number; plan: number; todayShare?: number; tone?: "ink" | "money"; over?: boolean; index?: number }) {
@@ -30,11 +63,12 @@ export function NoBudgetChip() {
  * One envelope on the "Over" view: name (with its mark), an orange bar sized against the biggest over, the amount over.
  * Its own grid, so the name may wrap on a phone instead of clipping its "No budget" mark.
  */
-export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; onToggle: () => void; index?: number }) {
+export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; onToggle: () => void; index?: number; overFig?: Fig }) {
   const { row } = props;
   const cardNames = useCardNames();
   const pct = props.max > 0 ? Math.max(0, Math.min(100, (row.over / props.max) * 100)) : 0;
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={props.onToggle}
@@ -51,6 +85,8 @@ export function OverRow(props: { row: EnvelopeRow; max: number; open: boolean; o
       </span>
       <span className="fig min-w-[3.5rem] text-right font-medium text-foreground">{whole(row.over)}</span>
     </button>
+    {props.overFig ? <FigOver fig={props.overFig} className="right-0 w-16" /> : null}
+    </div>
   );
 }
 
@@ -67,11 +103,15 @@ export function AllRow(props: {
   /** A small chip after the name ("$350 a week", "2 paydays"). */
   note?: ReactNode;
   index?: number;
+  /** (click-in 2) The spent figure opens the charges; the plan figure opens what makes the plan. */
+  spentFig?: Fig;
+  planFig?: Fig;
 }) {
   const { row } = props;
   const cardNames = useCardNames();
   const over = row.over > 0;
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={props.onToggle}
@@ -95,6 +135,9 @@ export function AllRow(props: {
         )}
       </span>
     </button>
+    {props.spentFig ? <FigOver fig={props.spentFig} className="right-[4.5rem] w-16 sm:right-[5.25rem] sm:w-[4.25rem]" /> : null}
+    {props.planFig && row.plan > 0 ? <FigOver fig={props.planFig} className="right-0 w-[3.75rem] sm:w-[4.25rem]" /> : null}
+    </div>
   );
 }
 
@@ -106,6 +149,8 @@ export function GroupCard(props: {
   over?: boolean;
   testId: string;
   children: ReactNode;
+  spentFig?: Fig;
+  planFig?: Fig;
 }) {
   const over = props.over ?? (props.plan > 0 ? props.spent > props.plan : props.spent > 0);
   return (
@@ -114,7 +159,10 @@ export function GroupCard(props: {
       title={props.title}
       aside={
         <>
-          <span className={`font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(props.spent)}</span> of {whole(props.plan)}
+          <FigInline fig={props.spentFig}>
+            <span className={`font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(props.spent)}</span>
+          </FigInline>{" "}
+          <FigInline fig={props.planFig}>of {whole(props.plan)}</FigInline>
         </>
       }
     >
@@ -130,8 +178,9 @@ export function GroupCard(props: {
 }
 
 /** The folded rows of a group as ONE row ("6 smaller minimums"): the sum of what it hides; click to open the rest in place. */
-export function FoldRow(props: { label: string; spent: number; plan: number; todayShare?: number; open: boolean; onToggle: () => void; testId: string }) {
+export function FoldRow(props: { label: string; spent: number; plan: number; todayShare?: number; open: boolean; onToggle: () => void; testId: string; spentFig?: Fig }) {
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={props.onToggle}
@@ -144,5 +193,7 @@ export function FoldRow(props: { label: string; spent: number; plan: number; tod
       <span className="fig text-right font-medium text-foreground">{whole(props.spent)}</span>
       <span className="fig text-right text-secondary-ink">{whole(props.plan)}</span>
     </button>
+    {props.spentFig ? <FigOver fig={props.spentFig} className="right-[4.5rem] w-16 sm:right-[5.25rem] sm:w-[4.25rem]" /> : null}
+    </div>
   );
 }

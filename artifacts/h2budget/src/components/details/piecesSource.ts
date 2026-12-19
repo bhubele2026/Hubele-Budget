@@ -14,7 +14,7 @@ export const piece = (key: string, label: string, dollars: number | string, sub?
 });
 
 /** The sum of a list of pieces, in whole cents: the figure the pop-up's footer shows. */
-export const piecesCents = (pieces: ReadonlyArray<DetailsPiece>): number => pieces.reduce((s, p) => s + toCents(p.value), 0);
+export const piecesCents = (pieces: ReadonlyArray<DetailsPiece>): number => pieces.reduce((s, p) => s + toCents(p.value ?? 0), 0);
 
 /**
  * ⭐ (click-in 2b) A figure that is a BALANCE or a PLAN number (not a sum of transactions) opens the pieces that add up to

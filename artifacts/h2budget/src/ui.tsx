@@ -423,7 +423,7 @@ export function BigNumber(props: {
   );
 }
 /** The 30 px step on its own: `<MediumNumber value="$1,881" unit="Capital One" />`. */
-export function MediumNumber(props: { value: ReactNode; unit?: ReactNode; tone?: "ink" | "bad"; className?: string }) {
+export function MediumNumber(props: { value: ReactNode; unit?: ReactNode; tone?: "ink" | "bad"; className?: string; as?: "div" | "span" }) {
   return <BigNumber {...props} size="medium" />;
 }
 

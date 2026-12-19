@@ -25,7 +25,7 @@ export function checkingPieces(s: Pick<Spine, "bank" | "savings">): { figure: st
     parts.push(piece("balance", "Checking today", v.balance));
   }
   if (held) parts.push(piece("held", `Held back: ${held.name}`, -Number(held.held)));
-  const sum = parts.reduce((t, p) => t + toCents(p.value), 0);
+  const sum = parts.reduce((t, p) => t + toCents(p.value ?? 0), 0);
   if (sum !== toCents(figure)) return { figure, pieces: [piece("balance", "Checking", figure)] };
   return { figure, pieces: parts };
 }

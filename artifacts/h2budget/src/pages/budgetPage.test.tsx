@@ -91,6 +91,21 @@ vi.mock("@workspace/api-client-react", () => ({
   getListTransactionsQueryKey: (p?: unknown) => ["/api/transactions", p],
 }));
 
+// (click-in 2) the rows endpoints behind the figures: each answers with the figure it was asked for, so a test reads the pop-up's tie.
+const asked: Array<{ month: string; params: Record<string, unknown> }> = [];
+vi.mock("@workspace/api-client-react/features", () => ({
+  getGetBudgetMonthRowsQueryKey: (m: string, p: unknown) => [`/api/budget/months/${m}/rows`, p],
+  getBudgetMonthRows: async (m: string, params: Record<string, unknown>) => {
+    asked.push({ month: m, params });
+    const row = (id: string, name: string, amount: string) => ({ id, key: id, date: "2026-05-10", name, description: name.toUpperCase(), accountName: "Card", mask: "0001", categoryId: "c", categoryName: "Cat", pending: false, amount });
+    if (params.scope === "expenses") return { total: "2610.00", count: 3, capped: false, rows: [row("e1", "Landlord", "1000.00"), row("e2", "Shop", "300.00"), row("e3", "Rest", "1310.00")] };
+    if (params.scope === "income") return { total: "1500.00", count: 1, capped: false, rows: [row("i1", "Employer", "1500.00")] };
+    return { total: "300.00", count: 2, capped: false, rows: [row("s1", "Shop one", "200.00"), row("s2", "Shop two", "100.00")] };
+  },
+}));
+vi.mock("./budget/picture/PictureCard", () => ({ default: () => null })); // the Picture card has its own tests
+vi.mock("@/components/details/TxSheet", () => ({ default: ({ row }: { row: { name: string } }) => <div data-testid="tx-sheet">{row.name}</div> }));
+
 import BudgetPage from "./budget";
 import { makeBudgetMonth as makeMonth, makeLine } from "./__test-helpers__/budget-month";
 
@@ -162,7 +177,7 @@ describe("headline", () => {
   it("is the sum of the envelope rows (they tie)", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    const sum = (id: string) => within(screen.getByTestId(id)).getByText(/of \$/).parentElement!.textContent!.replace(/^[A-Za-z ]+/, "");
+    const sum = (id: string) => screen.getByTestId(id).textContent!.replace(/, Show [^$]*?(?= of \$|Spent|$)/g, "").match(/\$[\d,]+ of \$[\d,]+/)![0];
     expect(sum("group-card-bills")).toBe("$1,000 of $1,000");
     expect(sum("group-card-everyday")).toBe("$580 of $1,050");
     expect(sum("group-card-debt")).toBe("$1,030 of $600");
@@ -173,7 +188,7 @@ describe("headline", () => {
 describe("Over list", () => {
   it("ranks the overs biggest first, marks No budget, never lists the extra-to-debt line", () => {
     renderPage();
-    const rows = within(screen.getByTestId("over-list")).getAllByRole("button");
+    const rows = within(screen.getByTestId("over-list")).getAllByRole("button").filter((r) => r.getAttribute("data-testid"));
     expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["row-c-shop", "row-c-dine", "row-c-card"]);
     expect(within(rows[0]!).getByText("No budget")).toBeTruthy();
     expect(within(rows[0]!).getByText("$300")).toBeTruthy();
@@ -422,5 +437,125 @@ describe("the refresh banner", () => {
   it("no failure: no banner", () => {
     renderPage();
     expect(screen.queryByTestId("budget-refresh-banner")).toBeNull();
+  });
+});
+
+
+// ── (click-in 2) every figure on the page opens what makes it ──
+describe("Budget: click into every figure (click-in 2)", () => {
+  const dialog = () => screen.getByTestId("details-popup");
+  const cents = (t: string | null) => Math.round(Number((t ?? "").replace(/[$,]/g, "")) * 100);
+  const amounts = (el: HTMLElement, pre: "details-amount-" | "details-piece-amount-") =>
+    within(el).getAllByTestId(new RegExp(`^${pre}`)).map((c) => cents(c.textContent));
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  beforeEach(() => {
+    asked.length = 0;
+  });
+
+  it("every control carries its visible figure in its accessible name", () => {
+    renderPage();
+    expect(screen.getByTestId("headline-button").textContent).toContain("$2,610");
+    expect(screen.getByTestId("over-chip-button").textContent).toContain(screen.getByTestId("over-chip").textContent!);
+    expect(screen.getByTestId("income-chip-button").textContent).toContain(screen.getByTestId("income-chip").textContent!);
+    // A figure button holds no block element (a div cannot sit in a button).
+    expect(screen.getByTestId("headline-button").querySelector("div")).toBeNull();
+  });
+
+  it("the headline opens every charge of the month; the footer is the figure shown, and Escape closes and returns focus", async () => {
+    renderPage();
+    const open = screen.getByTestId("headline-button");
+    expect(open.tagName).toBe("BUTTON");
+    open.focus();
+    fireEvent.click(open);
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(asked[0]).toMatchObject({ month: TEST_MONTH, params: { scope: "expenses" } });
+    expect(screen.getByTestId("details-figure").textContent).toBe("$2,610");
+    expect(screen.getByTestId("details-total").textContent).toBe("3 rows · $2,610.00");
+    expect(sum(amounts(dialog(), "details-amount-"))).toBe(261_000);
+    // No name is cut: the name column takes the room that is left and a long name wraps.
+    for (const b of within(dialog()).getAllByRole("button", { name: /^Open / })) {
+      expect(b.className).not.toMatch(/\btruncate\b/);
+      expect(b.closest("td")!.className).not.toMatch(/max-w-0/);
+    }
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("the over chip lists the envelopes over, and they add up to the chip; a line opens its spent and plan, then its charges", async () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("over-chip-button"));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    // over: Shopping 300 (no budget) + Dining 60 + Card A 30 = 390
+    expect(screen.getByTestId("details-figure").textContent).toBe("$390");
+    expect(screen.getByTestId("details-total").textContent).toBe("3 rows · $390.00");
+    expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(39_000);
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Shopping" }));
+    // Shopping: over by $300 = spent 300 (no plan)
+    await waitFor(() => expect(screen.getByTestId("details-title").textContent).toBe("Shopping, over by"));
+    // Keyboard focus moves to the heading of the new list, not to the page.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("details-title")));
+    expect(screen.getByTestId("details-figure").textContent).toBe("$300");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Spent so far" }));
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(asked[asked.length - 1]!.params).toMatchObject({ categoryIds: "c-shop" });
+    expect(screen.getByTestId("details-figure").textContent).toBe("$300");
+    expect(sum(amounts(dialog(), "details-amount-"))).toBe(30_000);
+    // Back returns, step by step.
+    fireEvent.click(screen.getByTestId("details-back"));
+    await waitFor(() => expect(screen.getByTestId("details-title").textContent).toBe("Shopping, over by"));
+  });
+
+  it("the income chip lists the income lines (came in, with the plan beside) and they add up to the chip", async () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId("income-chip-button"));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-figure").textContent).toBe("$1,500");
+    expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(150_000);
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Paycheck" }));
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(asked[asked.length - 1]!.params).toMatchObject({ categoryIds: "pay" });
+  });
+
+  it("a group's spent figure opens its lines' charges; its plan figure opens the lines that make the plan", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: /Show the charges behind Bills spending/ }));
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(String(asked[asked.length - 1]!.params.categoryIds)).toContain("c-rent");
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    fireEvent.click(within(screen.getByTestId("group-card-bills")).getByRole("button", { name: /Show what makes the Bills plan/ }));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    const planText = screen.getByTestId("details-figure").textContent;
+    expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(cents(planText));
+  });
+
+  it("a line's spent and plan figures open on the row itself, beside the row's own button", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    const rent = screen.getByTestId("row-c-rent");
+    expect(rent.querySelector("button")).toBeNull(); // no button inside a button
+    fireEvent.click(screen.getByRole("button", { name: /Show what makes the Rent plan/ }));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-figure").textContent).toBe("$1,000");
+    expect(screen.getByTestId("details-piece-amount-b1").textContent).toBe("$1,000.00");
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /Show the charges on Rent/ }));
+    await waitFor(() => expect(screen.getByTestId("details-table")).toBeTruthy());
+    expect(asked[asked.length - 1]!.params).toMatchObject({ categoryIds: "c-rent" });
+    // The row still opens in place.
+    fireEvent.keyDown(dialog(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("details-popup")).toBeNull());
+    fireEvent.click(rent);
+    expect(screen.getByTestId("row-c-rent").getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("a biggest-charges bar opens that charge's sheet", async () => {
+    renderPage();
+    fireEvent.click(within(screen.getByTestId("biggest-charges")).getByText("BIG ONE"));
+    await waitFor(() => expect(screen.getByTestId("tx-sheet")).toBeTruthy());
+    expect(screen.getByTestId("tx-sheet").textContent).toMatch(/big one/i);
   });
 });

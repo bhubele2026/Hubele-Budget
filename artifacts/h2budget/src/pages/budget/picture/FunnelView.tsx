@@ -7,6 +7,7 @@ import {
 import { BEAT_MS, GLIDE_LEN, PUSH, easeOut, fillPlan, rockStill, stepRock, through, unit, type FillPlan, type Rock } from "./funnelMotion";
 import { AsTable, Heading, useTip, useWidth } from "./shared";
 import { usd, usdCents, type Picture } from "./words";
+import { funnelSource, pop, type PictureOpen } from "./pictureClick";
 
 const FOOT = 12;
 const TINT = 0.05; // the glass wall: barely there
@@ -31,7 +32,7 @@ const say = (e: Element | null | undefined, text: string) => {
   if (e && e.textContent !== text) e.textContent = text;
 };
 
-export default function FunnelView({ picture }: { picture: Picture }) {
+export default function FunnelView({ picture, details }: { picture: Picture; details?: PictureOpen }) {
   const m = useMemo(() => funnelModel(picture), [picture]);
   const [wrapRef, w] = useWidth<HTMLDivElement>();
   const { box, node, marks } = useTip();
@@ -245,12 +246,14 @@ export default function FunnelView({ picture }: { picture: Picture }) {
                   <div
                     key={st.key}
                     {...mk}
-                    role="group"
+                    role={details ? undefined : "group"}
+                    {...pop(details, () => funnelSource(picture, st))}
                     aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
-                    className="absolute inset-x-0 z-10 flex rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                    className={`absolute inset-x-0 z-10 flex rounded-control ${details ? "cursor-pointer" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40`}
                     style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}
                     data-stage={st.key}
                     onPointerEnter={(e) => {
+                      details?.warm(funnelSource(picture, st));
                       setAt(i);
                       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
                       rock(i, e.clientX - r.left < r.width / 2);

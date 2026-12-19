@@ -39,11 +39,17 @@ import {
   summarizeEnvelopes,
   weeklyCategoryIdsOf,
   type EnvelopeRow,
+  type GroupTotals,
 } from "@/lib/envelopeOver";
 import { BigNumber, Card, ChoiceChips, Chip, GrowFill, Label, PlanBar, btnHeroSm, btnSecondarySm, btnSm, input as inputControl, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { monthLastDay, monthProgress, monthWord, percentSpent } from "./budget/monthMath";
-import { AllRow, FoldRow, GroupCard, OverRow } from "./budget/rows";
+import { AllRow, FigInline, FoldRow, GroupCard, OverRow, type Fig } from "./budget/rows";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import type { RowsSource } from "@/components/details/types";
+import { budgetRowsSource } from "@/components/details/clickInSources";
+import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource } from "./budget/clickIn";
 import { OpenRow } from "./budget/openRow";
 import { BiggestCharges, ByGroupCard, type BigCharge } from "./budget/sideCards";
 
@@ -122,6 +128,13 @@ export default function BudgetPage() {
   const seedDefaults = useSeedDefaultBudget();
   const updateTx = useUpdateTransaction();
   const { toast } = useToast();
+  // (click-in 2) Every figure opens what makes it: one opener for the page, its pop-up rendered once at the bottom.
+  const details = useDetails();
+  const figOf = (label: string, make: () => RowsSource): Fig => ({
+    label,
+    open: (t) => details.open(make(), t),
+    warm: () => details.warm(make()),
+  });
 
   const monthEnd = useMemo(() => monthLastDay(currentMonth), [currentMonth]);
 
@@ -225,7 +238,14 @@ export default function BudgetPage() {
       const a = Number.parseFloat(t.amount) || 0;
       if (a >= 0 || t.isTransfer || replaced.has(t.id) || !isCountedSpend(t)) continue;
       if (t.occurredOn < currentMonth || t.occurredOn > monthEnd) continue;
-      out.push({ id: t.id, name: cardNames.inLabel(cleanChargeName(t.displayName || t.description)), amount: -a });
+      out.push({
+        id: t.id,
+        name: cardNames.inLabel(cleanChargeName(t.displayName || t.description)),
+        amount: -a,
+        date: t.occurredOn,
+        pending: t.pending,
+        accountLabel: t.account ? cardNames.inLabel(t.account) : "Account",
+      });
     }
     return out.sort((x, y) => y.amount - x.amount).slice(0, BIGGEST_SHOWN);
   }, [biggestQ.data, replacedPendingIds, currentMonth, monthEnd, cardNames]);
@@ -417,11 +437,20 @@ export default function BudgetPage() {
     />
   );
 
+  const overSrc = () => overChipSource(shownMonth, summary);
   const overChip =
     summary.overCount > 0 ? (
-      <Chip tone="bad" data-testid="over-chip">
-        {whole(summary.overTotal)} over · {summary.overCount} {summary.overCount === 1 ? "envelope" : "envelopes"}
-      </Chip>
+      <Clickable
+        label={"Show them"}
+        onOpen={(t) => details.open(overSrc(), t)}
+        onWarm={() => details.warm(overSrc())}
+        className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-hero-ink/40 focus-visible:ring-hero-ink/70"
+        data-testid="over-chip-button"
+      >
+        <Chip tone="bad" data-testid="over-chip">
+          {whole(summary.overTotal)} over · {summary.overCount} {summary.overCount === 1 ? "envelope" : "envelopes"}
+        </Chip>
+      </Clickable>
     ) : (
       <Chip tone="good" data-testid="over-chip">Nothing over</Chip>
     );
@@ -446,6 +475,9 @@ export default function BudgetPage() {
         planSaving={upsertLine.isPending}
         onReassign={handleReassign}
         reassigning={updateTx.isPending}
+        spentFig={figOf(incoming ? `Show the deposits on ${line.categoryName}` : `Show the charges on ${line.categoryName}`, () =>
+          lineSource(shownMonth, line.categoryId, line.categoryName, incoming),
+        )}
         onRename={handByHand ? (name) => handleRename(line.categoryId, name) : undefined}
         onDelete={handByHand ? () => handleDelete(line) : undefined}
       />
@@ -464,7 +496,16 @@ export default function BudgetPage() {
       {summary.overRows.length === 0 ? <div className="py-3 text-body text-secondary-ink">Nothing over</div> : null}
       {summary.overRows.map((r, i) => {
         const line = lineById.get(r.id);
-        const bar = <OverRow row={r} max={summary.overRows[0]?.over ?? 0} open={openId === r.id} onToggle={() => toggle(r.id)} index={i} />;
+        const bar = (
+          <OverRow
+            row={r}
+            max={summary.overRows[0]?.over ?? 0}
+            open={openId === r.id}
+            onToggle={() => toggle(r.id)}
+            index={i}
+            overFig={figOf(`Show what makes ${r.name} over`, () => overOfSource(shownMonth, r))}
+          />
+        );
         return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, bar, false, openId === r.id)}</div> : <div key={r.id}>{bar}</div>;
       })}
     </div>
@@ -493,7 +534,19 @@ export default function BudgetPage() {
       <>
         {drawn.map((r, i) => {
           const line = lineById.get(r.id);
-          const row = <AllRow row={r} todayShare={tick} tone={tone} open={openId === r.id} onToggle={() => toggle(r.id)} note={noteFor(r, incoming)} index={i} />;
+          const row = (
+            <AllRow
+              row={r}
+              todayShare={tick}
+              tone={tone}
+              open={openId === r.id}
+              onToggle={() => toggle(r.id)}
+              note={noteFor(r, incoming)}
+              index={i}
+              spentFig={figOf(incoming ? `Show the deposits on ${r.name}` : `Show the charges on ${r.name}`, () => lineSource(shownMonth, r.id, r.name, incoming))}
+              planFig={line ? figOf(`Show what makes the ${r.name} plan`, () => linePlanSource(shownMonth, line)) : undefined}
+            />
+          );
           return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, row, incoming, openId === r.id)}</div> : <div key={r.id}>{row}</div>;
         })}
         {fold && (folded || foldOpen) && shown.length > DEBT_ROWS_SHOWN ? (
@@ -505,6 +558,13 @@ export default function BudgetPage() {
             todayShare={tick}
             open={foldOpen}
             onToggle={() => setFoldOpen((o) => !o)}
+            spentFig={figOf(`Show the charges on the smaller minimums`, () =>
+              budgetRowsSource({
+                monthStart: shownMonth,
+                categoryIds: (folded ? hidden : shown.slice(DEBT_ROWS_SHOWN)).map((r) => r.id),
+                title: "Smaller minimums",
+              }),
+            )}
           />
         ) : null}
         {empty > 0 ? (
@@ -561,15 +621,25 @@ export default function BudgetPage() {
     </div>
   );
 
+  const heroSrc = () => heroSource(shownMonth, monthLong);
   const bigNumber =
     headSpent != null && headPlan != null ? (
-      <BigNumber
-        value={whole(headSpent)}
-        unit={`of ${whole(headPlan)} plan`}
-        tone="ink"
-        size={view === "all" ? "medium" : "big"}
-        data-testid="headline"
-      />
+      <Clickable
+        label={`Show the charges spent in ${monthLong}`}
+        onOpen={(t) => details.open(heroSrc(), t)}
+        onWarm={() => details.warm(heroSrc())}
+        className="-mx-2 min-h-0 min-w-0 px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
+        data-testid="headline-button"
+      >
+        <BigNumber
+          as="span"
+          value={whole(headSpent)}
+          unit={`of ${whole(headPlan)} plan`}
+          tone="ink"
+          size={view === "all" ? "medium" : "big"}
+          data-testid="headline"
+        />
+      </Clickable>
     ) : (
       <BigNumber value="—" size={view === "all" ? "medium" : "big"} data-testid="headline" />
     );
@@ -586,6 +656,10 @@ export default function BudgetPage() {
     const bills = g("bills");
     const everyday = g("everyday");
     const debt = g("debt");
+    const groupFigs = (t: GroupTotals) => ({
+      spentFig: figOf(`Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t)),
+      planFig: figOf(`Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t)),
+    });
     return (
       <PageGrid data-testid="budget-page">
         {refresh}
@@ -611,7 +685,7 @@ export default function BudgetPage() {
         {addForm}
         {picture}
         <div className="span-6 space-y-4">
-          <GroupCard title="Bills" spent={bills.spent} plan={bills.plan} testId="group-card-bills">
+          <GroupCard title="Bills" spent={bills.spent} plan={bills.plan} testId="group-card-bills" {...groupFigs(bills)}>
             {rowList(bills.rows, "bills")}
           </GroupCard>
           {incomeRows.length > 0 ? (
@@ -619,7 +693,16 @@ export default function BudgetPage() {
               title="Income"
               aside={
                 <>
-                  <span className="font-medium text-foreground">{whole(income?.actual)}</span> of {whole(income?.planned)}
+                  <FigInline fig={figOf(`Show the income lines and deposits`, () => incomeSource(shownMonth, incomeRows, income?.actual))}>
+                    <span className="font-medium text-foreground">{whole(income?.actual)}</span>
+                  </FigInline>{" "}
+                  <FigInline
+                    fig={figOf(`Show what makes the income plan`, () =>
+                      groupPlanSource(shownMonth, { group: "income" as never, label: "Income", plan: Number(income?.planned) || 0, rows: incomeRows }),
+                    )}
+                  >
+                    of {whole(income?.planned)}
+                  </FigInline>
                 </>
               }
               data-testid="group-card-income"
@@ -629,13 +712,14 @@ export default function BudgetPage() {
           ) : null}
         </div>
         <div className="span-6 space-y-4">
-          <GroupCard title="Everyday" spent={everyday.spent} plan={everyday.plan} testId="group-card-everyday">
+          <GroupCard title="Everyday" spent={everyday.spent} plan={everyday.plan} testId="group-card-everyday" {...groupFigs(everyday)}>
             {rowList(everyday.rows, "everyday")}
           </GroupCard>
-          <GroupCard title="Debt payments" spent={debt.spent} plan={debt.plan} testId="group-card-debt">
+          <GroupCard title="Debt payments" spent={debt.spent} plan={debt.plan} testId="group-card-debt" {...groupFigs(debt)}>
             {rowList(debt.rows, "debt", undefined, false, true)}
           </GroupCard>
         </div>
+        {details.node}
       </PageGrid>
     );
   }
@@ -673,16 +757,31 @@ export default function BudgetPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {overChip}
               {income ? (
-                <Chip data-testid="income-chip">
-                  Income {whole(income.actual)} of {whole(income.planned)}
-                </Chip>
+                <Clickable
+                  label={"Show the income lines and deposits"}
+                  onOpen={(t) => details.open(incomeSource(shownMonth, incomeRows, income.actual), t)}
+                  onWarm={() => details.warm(incomeSource(shownMonth, incomeRows, income.actual))}
+                  className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-hero-ink/40 focus-visible:ring-hero-ink/70"
+                  data-testid="income-chip-button"
+                >
+                  <Chip data-testid="income-chip">
+                    Income {whole(income.actual)} of {whole(income.planned)}
+                  </Chip>
+                </Clickable>
               ) : null}
             </div>
           ) : null}
         </Card>
       </div>
       <div className="span-5 space-y-4">
-        {budgetData ? <ByGroupCard groups={summary.groups} todayShare={tick} /> : null}
+        {budgetData ? (
+          <ByGroupCard
+            groups={summary.groups}
+            todayShare={tick}
+            spentFig={(t) => figOf(`Show the charges behind ${t.label} spending`, () => groupSpentSource(shownMonth, t))}
+            planFig={(t) => figOf(`Show what makes the ${t.label} plan`, () => groupPlanSource(shownMonth, t))}
+          />
+        ) : null}
       </div>
       {picture}
       <div className="span-7 space-y-4">
@@ -696,8 +795,15 @@ export default function BudgetPage() {
           </Card>
         ) : null}
       </div>
+      {details.node}
       <div className="span-5 space-y-4">
-        <BiggestCharges charges={bigCharges} aside={biggestCapped ? `${monthLong} · newest ${BIGGEST_LIMIT}` : monthLong} />
+        <BiggestCharges
+          charges={bigCharges}
+          aside={biggestCapped ? `${monthLong} · newest ${BIGGEST_LIMIT}` : monthLong}
+          onOpen={(c) =>
+            details.openTx({ id: c.id, date: c.date ?? shownMonth, name: c.name, amount: String(-c.amount), pending: c.pending === true, accountLabel: c.accountLabel ?? "Account" })
+          }
+        />
       </div>
     </PageGrid>
   );

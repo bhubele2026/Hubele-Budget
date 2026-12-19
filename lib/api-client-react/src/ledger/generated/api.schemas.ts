@@ -6675,6 +6675,152 @@ export interface AmexSummaryRows {
   rows: AmexSummaryRow[];
 }
 
+export type BudgetLayerLinesLayer =
+  (typeof BudgetLayerLinesLayer)[keyof typeof BudgetLayerLinesLayer];
+
+export const BudgetLayerLinesLayer = {
+  bills: "bills",
+  minimums: "minimums",
+  everyday: "everyday",
+  weekly: "weekly",
+  extra: "extra",
+  cards: "cards",
+} as const;
+
+export type BudgetLayerLinesPiecesItem = {
+  categoryId: string;
+  name: string;
+  plan: string;
+  paid: string;
+  over: string;
+  noBudget: boolean;
+};
+
+export interface BudgetLayerLines {
+  monthStart: string;
+  layer: BudgetLayerLinesLayer;
+  count: number;
+  /** Dollars; the sum of the pieces' plans. */
+  plan: string;
+  /** Dollars; the sum of the pieces' paid. */
+  paid: string;
+  pieces: BudgetLayerLinesPiecesItem[];
+}
+
+export type ClickInRowKind =
+  (typeof ClickInRowKind)[keyof typeof ClickInRowKind];
+
+export const ClickInRowKind = {
+  adjustment: "adjustment",
+} as const;
+
+/**
+ * One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.
+ */
+export interface ClickInRow {
+  kind?: ClickInRowKind;
+  /** The transaction's id (opens it in the editor). */
+  id: string;
+  /** Unique in the answer (a split row appears once per part). */
+  key: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** The merchant as H2 shows it (a person's rename wins). */
+  name: string;
+  /** What the bank sent. */
+  description: string;
+  accountName: string;
+  /** @nullable */
+  mask: string | null;
+  /** @nullable */
+  categoryId: string | null;
+  /** @nullable */
+  categoryName: string | null;
+  pending: boolean;
+  /** Dollars, two decimals, as the figure counts it. */
+  amount: string;
+}
+
+export interface BudgetMonthRows {
+  monthStart: string;
+  /** Dollars */
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export interface BudgetDayRows {
+  date: string;
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export type BankingFlowRowsDir =
+  (typeof BankingFlowRowsDir)[keyof typeof BankingFlowRowsDir];
+
+export const BankingFlowRowsDir = {
+  in: "in",
+  out: "out",
+} as const;
+
+export type BankingFlowRowsPeriod = {
+  from: string;
+  to: string;
+};
+
+export interface BankingFlowRows {
+  dir: BankingFlowRowsDir;
+  period: BankingFlowRowsPeriod;
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export interface CardsNeedsYouRows {
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export type BankingPlannedRowsBucket =
+  (typeof BankingPlannedRowsBucket)[keyof typeof BankingPlannedRowsBucket];
+
+export const BankingPlannedRowsBucket = {
+  done: "done",
+  skipped: "skipped",
+  notIn: "notIn",
+  late: "late",
+} as const;
+
+export type BankingPlannedRowsPiecesItem = {
+  id: string;
+  label: string;
+  dueDate: string;
+  /** @nullable */
+  planned: string | null;
+  /** The plan's own word for where it stands. */
+  state: string;
+};
+
+export interface BankingPlannedRows {
+  bucket: BankingPlannedRowsBucket;
+  /** YYYY-MM */
+  month: string;
+  count: number;
+  /** The signed sum of the planned amounts (money in is positive). */
+  total: string;
+  pieces: BankingPlannedRowsPiecesItem[];
+}
+
 export interface WeeklySettlement {
   id: string;
   weekStart: string;

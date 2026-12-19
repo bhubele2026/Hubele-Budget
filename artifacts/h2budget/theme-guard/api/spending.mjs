@@ -3,6 +3,7 @@
 import * as fx from "./fixture.mjs";
 import * as home from "./home.mjs";
 import * as L from "./ledger.mjs";
+import { plannedMonthOf } from "./clickIn.mjs";
 
 const { TODAY, TZ, money, r2, sum, addDays, addMonths, monthStart, monthEnd, weekStartOf } = L;
 
@@ -364,6 +365,7 @@ export function bankingReview(q) {
     planComparison: planned
       ? { available: true, reason: null, comparedFrom: from, plansFrom: from, through }
       : { available: false, reason: "not_forecast_account", comparedFrom: null, plansFrom: null, through: null },
+    plannedMonth: planned ? plannedMonthOf(plannedList, through) : null,
     planned: plannedList,
     notInPlan,
     asPlanned: { count: asPlannedRows.length, net: money(sum(asPlannedRows)), pendingNet: "0.00", varianceIn: null, varianceOut: null, withoutPlanDetail: 0 },

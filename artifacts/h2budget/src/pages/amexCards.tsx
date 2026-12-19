@@ -56,6 +56,8 @@ import { shortDate } from "@/lib/dates";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { amexRowsSource, dayTitle, type AmexRowsBucket } from "@/components/details/amexRowsSource";
+import { needsYouRowsSource, noun, piecesSource, withRemainder } from "@/components/details/clickInSources";
+import { nameWithMask } from "@/lib/accountIdentity";
 
 /**
  * ⭐ CARDS (Stage 4, mockup 04): one page for every card, in place of the per-card pages.
@@ -317,6 +319,28 @@ export default function CardsPage() {
         : charged?.[bucket === "purchases" ? "purchases" : bucket === "payments" ? "payments" : "refunds"].count,
     });
   const owedTotal = all?.owed.current ?? null;
+  // (click-in 2) The owed figure opens the cards it is made of (each card's own balance); a balance the page could not read is a
+  // plainly named piece, so the list always adds up to the figure.
+  const owedSource = () =>
+    piecesSource({
+      id: `cards-owed:${owedTotal}`,
+      title: "What makes the owed figure",
+      noun: noun("card"),
+      empty: "No card balance is read yet.",
+      pieces: withRemainder(
+        // A card's own balance, or a plain dash when it could not be read (never $0.00).
+        cards.map((c) =>
+          c.owed == null
+            ? { key: c.accountId, label: `${nameWithMask(c.name, c.mask)}: balance not read`, value: null }
+            : { key: c.accountId, label: nameWithMask(c.name, c.mask), value: String(c.owed) },
+        ),
+        owedTotal ?? "0",
+        // The gap is only ever a card's credit taken off the combined total (each card shows what it owes, never below zero), or an unread balance.
+        cards.some((c) => c.owed == null) ? "Balance not read on a card" : "Card credit, taken off the total",
+      ),
+      columns: { amount: "Owed" },
+      total: owedTotal ?? "0",
+    });
   const owedOn = all?.owed.asOf ? shortDate(householdDayOfAt(all.owed.asOf)) : null;
 
   const dataTestId = "amex-page";
@@ -331,7 +355,19 @@ export default function CardsPage() {
         <div className="grid content-start gap-4">
           <Card hero data-testid="cards-owed">
             <Label>Owed</Label>
-            <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+            {owedTotal != null ? (
+              <Clickable
+                label={"Show the cards behind it"}
+                onOpen={(el) => details.open(owedSource(), el)}
+                onWarm={() => details.warm(owedSource())}
+                className="-mx-2 mb-4 mt-2.5 min-h-0 min-w-0 justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/70"
+                data-testid="cards-owed-open"
+              >
+                <BigNumber as="span" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+              </Clickable>
+            ) : (
+              <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+            )}
             <GlideHeight hold={all === undefined}>
             <div className="space-y-4">
               {cards.map((c) => {
@@ -375,6 +411,7 @@ export default function CardsPage() {
                   data-testid="cards-charged-open"
                 >
                   <MediumNumber
+                    as="span"
                     value={whole(charged?.purchases.amount)}
                     unit={charged ? `${charged.purchases.count} ${charged.purchases.count === 1 ? "charge" : "charges"}` : null}
                   />
@@ -446,9 +483,17 @@ export default function CardsPage() {
               </div>
             </div>
             {needsYou != null && needsYou > 0 ? (
-              <Chip tone="bad" data-testid="cards-needs-you">
-                {needsYouWords(needsYou)}
-              </Chip>
+              <Clickable
+                label={"Show the charges"}
+                onOpen={(el) => details.open(needsYouRowsSource({ expectedCount: needsYou }), el)}
+                onWarm={() => details.warm(needsYouRowsSource({ expectedCount: needsYou }))}
+                className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
+                data-testid="cards-needs-you-open"
+              >
+                <Chip tone="bad" data-testid="cards-needs-you">
+                  {needsYouWords(needsYou)}
+                </Chip>
+              </Clickable>
             ) : null}
           </div>
 

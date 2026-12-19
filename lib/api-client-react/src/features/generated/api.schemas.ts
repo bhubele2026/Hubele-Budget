@@ -6675,6 +6675,152 @@ export interface AmexSummaryRows {
   rows: AmexSummaryRow[];
 }
 
+export type BudgetLayerLinesLayer =
+  (typeof BudgetLayerLinesLayer)[keyof typeof BudgetLayerLinesLayer];
+
+export const BudgetLayerLinesLayer = {
+  bills: "bills",
+  minimums: "minimums",
+  everyday: "everyday",
+  weekly: "weekly",
+  extra: "extra",
+  cards: "cards",
+} as const;
+
+export type BudgetLayerLinesPiecesItem = {
+  categoryId: string;
+  name: string;
+  plan: string;
+  paid: string;
+  over: string;
+  noBudget: boolean;
+};
+
+export interface BudgetLayerLines {
+  monthStart: string;
+  layer: BudgetLayerLinesLayer;
+  count: number;
+  /** Dollars; the sum of the pieces' plans. */
+  plan: string;
+  /** Dollars; the sum of the pieces' paid. */
+  paid: string;
+  pieces: BudgetLayerLinesPiecesItem[];
+}
+
+export type ClickInRowKind =
+  (typeof ClickInRowKind)[keyof typeof ClickInRowKind];
+
+export const ClickInRowKind = {
+  adjustment: "adjustment",
+} as const;
+
+/**
+ * One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.
+ */
+export interface ClickInRow {
+  kind?: ClickInRowKind;
+  /** The transaction's id (opens it in the editor). */
+  id: string;
+  /** Unique in the answer (a split row appears once per part). */
+  key: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** The merchant as H2 shows it (a person's rename wins). */
+  name: string;
+  /** What the bank sent. */
+  description: string;
+  accountName: string;
+  /** @nullable */
+  mask: string | null;
+  /** @nullable */
+  categoryId: string | null;
+  /** @nullable */
+  categoryName: string | null;
+  pending: boolean;
+  /** Dollars, two decimals, as the figure counts it. */
+  amount: string;
+}
+
+export interface BudgetMonthRows {
+  monthStart: string;
+  /** Dollars */
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export interface BudgetDayRows {
+  date: string;
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export type BankingFlowRowsDir =
+  (typeof BankingFlowRowsDir)[keyof typeof BankingFlowRowsDir];
+
+export const BankingFlowRowsDir = {
+  in: "in",
+  out: "out",
+} as const;
+
+export type BankingFlowRowsPeriod = {
+  from: string;
+  to: string;
+};
+
+export interface BankingFlowRows {
+  dir: BankingFlowRowsDir;
+  period: BankingFlowRowsPeriod;
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export interface CardsNeedsYouRows {
+  total: string;
+  count: number;
+  capped: boolean;
+  limit: number;
+  rows: ClickInRow[];
+}
+
+export type BankingPlannedRowsBucket =
+  (typeof BankingPlannedRowsBucket)[keyof typeof BankingPlannedRowsBucket];
+
+export const BankingPlannedRowsBucket = {
+  done: "done",
+  skipped: "skipped",
+  notIn: "notIn",
+  late: "late",
+} as const;
+
+export type BankingPlannedRowsPiecesItem = {
+  id: string;
+  label: string;
+  dueDate: string;
+  /** @nullable */
+  planned: string | null;
+  /** The plan's own word for where it stands. */
+  state: string;
+};
+
+export interface BankingPlannedRows {
+  bucket: BankingPlannedRowsBucket;
+  /** YYYY-MM */
+  month: string;
+  count: number;
+  /** The signed sum of the planned amounts (money in is positive). */
+  total: string;
+  pieces: BankingPlannedRowsPiecesItem[];
+}
+
 export interface WeeklySettlement {
   id: string;
   weekStart: string;
@@ -9690,6 +9836,70 @@ export interface WatchMorning {
   morning: null | WatchMorningItem;
 }
 
+export type GetBudgetMonthRowsParams = {
+  /**
+   * "expenses" = every expense line (the headline Spent), "income" = every income line (the Income chip). Omit it and name the lines with `categoryIds`.
+   */
+  scope?: GetBudgetMonthRowsScope;
+  /**
+   * Comma-separated category ids (one line, or a group's lines).
+   * @maxLength 4000
+   */
+  categoryIds?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type GetBudgetMonthRowsScope =
+  (typeof GetBudgetMonthRowsScope)[keyof typeof GetBudgetMonthRowsScope];
+
+export const GetBudgetMonthRowsScope = {
+  expenses: "expenses",
+  income: "income",
+} as const;
+
+export type GetBudgetLayerLinesParams = {
+  /**
+   * YYYY-MM
+   * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+   */
+  month: string;
+  layer: GetBudgetLayerLinesLayer;
+};
+
+export type GetBudgetLayerLinesLayer =
+  (typeof GetBudgetLayerLinesLayer)[keyof typeof GetBudgetLayerLinesLayer];
+
+export const GetBudgetLayerLinesLayer = {
+  bills: "bills",
+  minimums: "minimums",
+  everyday: "everyday",
+  weekly: "weekly",
+  extra: "extra",
+  cards: "cards",
+} as const;
+
+export type GetBudgetPictureDayRowsParams = {
+  /**
+   * YYYY-MM, the month the picture shows (it decides which lines are weekly).
+   * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+   */
+  month: string;
+  /**
+   * YYYY-MM-DD, a day of a week the calendar shows.
+   * @maxLength 10
+   */
+  date: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
 export type GetAmexSummaryParams = {
   /**
    * An Amex card's Plaid account_id (as on GET /amex/weekly-payoff), or "all".
@@ -9752,6 +9962,14 @@ export const GetAmexSummaryRowsBucket = {
   refunds: "refunds",
 } as const;
 
+export type GetAmexNeedsYouRowsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
 export type PreviewWorkbookImportBody = {
   file: Blob;
 };
@@ -9812,6 +10030,58 @@ export type GetBankingReviewParams = {
    */
   limit?: number;
 };
+
+export type GetBankingFlowRowsParams = {
+  /**
+   * @maxLength 64
+   */
+  account?: string;
+  /**
+   * @maxLength 10
+   */
+  from: string;
+  /**
+   * @maxLength 10
+   */
+  to: string;
+  dir: GetBankingFlowRowsDir;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type GetBankingFlowRowsDir =
+  (typeof GetBankingFlowRowsDir)[keyof typeof GetBankingFlowRowsDir];
+
+export const GetBankingFlowRowsDir = {
+  in: "in",
+  out: "out",
+} as const;
+
+export type GetBankingPlannedRowsParams = {
+  /**
+   * @maxLength 64
+   */
+  account?: string;
+  /**
+   * Any day of the month (the review's period end).
+   * @maxLength 10
+   */
+  to: string;
+  bucket: GetBankingPlannedRowsBucket;
+};
+
+export type GetBankingPlannedRowsBucket =
+  (typeof GetBankingPlannedRowsBucket)[keyof typeof GetBankingPlannedRowsBucket];
+
+export const GetBankingPlannedRowsBucket = {
+  done: "done",
+  skipped: "skipped",
+  notIn: "notIn",
+  late: "late",
+} as const;
 
 export type GetBankingNeedsYouParams = {
   /**

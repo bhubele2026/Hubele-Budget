@@ -8,6 +8,7 @@ import * as ai from "./assistant.mjs";
 import * as st from "./settingsData.mjs";
 import { whatsNewMe } from "./whatsNew.mjs";
 import { autoDone, needsYou } from "./needsYou.mjs";
+import * as ci from "./clickIn.mjs";
 import { watch, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
 /** GET: pathname → (query) => body */
@@ -21,6 +22,11 @@ export const GET_EXACT = {
   "/api/transactions/balances": (q) => L.ledgerBalances(q),
   "/api/banking/review": (q) => sp.bankingReview(q),
   "/api/banking/needs-you": () => needsYou(),
+  "/api/budget/picture/day-rows": (q) => ci.dayRows(q),
+  "/api/budget/picture/layer-lines": (q) => ci.layerLines(q),
+  "/api/banking/flow-rows": (q) => ci.flowRows(q),
+  "/api/banking/planned-rows": (q) => ci.plannedRows(q, sp.bankingReview(new URLSearchParams({ account: q.get("account") || "", from: `${(q.get("to") || "").slice(0, 7)}-01`, to: q.get("to") || "" }))),
+  "/api/amex/needs-you-rows": () => ci.needsYouRows(needsYou().items.filter((i) => i.accountName.includes("Card"))),
   "/api/banking/auto-done": () => autoDone(),
   "/api/amex/weekly-payoff": (q) => sp.amexWeeklyPayoff(q),
   "/api/amex/summary": (q) => sp.amexSummary(q),
@@ -52,6 +58,7 @@ export const GET_EXACT = {
 /** GET with a path parameter: [RegExp, (match, query) => body | undefined (→ 404)] */
 export const GET_PATTERNS = [
   [/^\/api\/budget\/months\/(\d{4}-\d{2}-\d{2})$/, (m) => plan.budgetMonth(m[1])],
+  [/^\/api\/budget\/months\/(\d{4}-\d{2}-\d{2})\/rows$/, (m, q) => ci.budgetRows(m[1], q)],
   [/^\/api\/transactions\/([^/]+)$/, (m) => (L.byId(decodeURIComponent(m[1])) ? L.pub(L.byId(decodeURIComponent(m[1]))) : undefined)],
   ...st.GET_PATTERNS,
 ];

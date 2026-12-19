@@ -3,6 +3,8 @@ import { CHART, GRAPH } from "@/lib/chartTokens";
 import { calendarModel, type CalDay, type CalWeek } from "./calendarModel";
 import { AsTable, Heading, Swatch, useTip, useWidth } from "./shared";
 import { DOW, usd, usdCents, weekWords, type Picture } from "./words";
+import { Clickable } from "@/components/details/Clickable";
+import { daySource, pop, weekSource, type PictureOpen } from "./pictureClick";
 
 const NARROW = 640;
 
@@ -14,7 +16,7 @@ function marker(w: CalWeek): { over: boolean; words: string } | null {
   return w.diffC > 0 ? { over: true, words: `Over by ${usd(w.diffC / 100)}` } : { over: false, words: `Under by ${usd(-w.diffC / 100)}` };
 }
 
-export default function CalendarView({ picture }: { picture: Picture }) {
+export default function CalendarView({ picture, details }: { picture: Picture; details?: PictureOpen }) {
   const m = calendarModel(picture);
   const [ref, w] = useWidth<HTMLDivElement>();
   const narrow = w > 0 && w < NARROW;
@@ -28,10 +30,12 @@ export default function CalendarView({ picture }: { picture: Picture }) {
     if (!wk.started) return <span className="text-body text-secondary-ink">Not yet</span>;
     return (
       <>
-        <span className="flex items-baseline justify-between gap-2 sm:w-full">
-          <span className="fig text-[20px] font-medium leading-none text-foreground max-sm:text-body">{wk.totalC === null ? "—" : usd(wk.totalC / 100)}</span>
-          {wk.targetC !== null ? <span className="fig text-micro text-secondary-ink">of {usd(wk.targetC / 100)}</span> : null}
-        </span>
+        <WeekFigure wk={wk} details={details} picture={picture}>
+          <span className="flex items-baseline justify-between gap-2 sm:w-full">
+            <span className="fig text-[20px] font-medium leading-none text-foreground max-sm:text-body">{wk.totalC === null ? "—" : usd(wk.totalC / 100)}</span>
+            {wk.targetC !== null ? <span className="fig text-micro text-secondary-ink">of {usd(wk.targetC / 100)}</span> : null}
+          </span>
+        </WeekFigure>
         {mk ? (
           <span className="inline-flex items-center gap-1.5 text-micro font-medium text-foreground">
             <span aria-hidden className="inline-block h-2 w-2 rounded-[2px]" style={{ background: mk.over ? GRAPH.orange : GRAPH.under }} />
@@ -52,7 +56,7 @@ export default function CalendarView({ picture }: { picture: Picture }) {
           ))}
           {!narrow ? <div /> : null}
           {m.weeks.map((wk) => (
-            <WeekRow key={wk.start} wk={wk} narrow={narrow} cellH={cellH} marks={marks} summary={summary} />
+            <WeekRow key={wk.start} wk={wk} narrow={narrow} cellH={cellH} marks={marks} summary={summary} details={details} picture={picture} />
           ))}
         </div>
       </div>
@@ -89,7 +93,11 @@ function WeekRow({
   cellH,
   marks,
   summary,
+  details,
+  picture,
 }: {
+  details?: PictureOpen;
+  picture: Picture;
   wk: CalWeek;
   narrow: boolean;
   cellH: number;
@@ -107,10 +115,11 @@ function WeekRow({
         return (
           <div
             key={d.date}
-            role="img"
-            aria-label={d.today ? `${label} (today)` : label}
+            role={details && d.spendC !== null ? undefined : "img"}
+            aria-label={d.today ? `${label} (today)` : details && d.spendC !== null ? `${label}. Show the rows` : label}
             {...marks(`${DOW[d.dow]} ${d.date.slice(5, 7)}/${d.dom}`, d.spendC === null ? "Nothing yet" : usd(d.spendC / 100))}
-            className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[6px] px-[4px] py-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/60 sm:px-2.5 sm:py-2"
+            {...pop(details, d.spendC === null ? null : () => daySource(picture, d))}
+            className={`${details && d.spendC !== null ? "cursor-pointer hover:brightness-95 " : ""}relative flex min-w-0 flex-col justify-between overflow-hidden rounded-[6px] px-[4px] py-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/60 sm:px-2.5 sm:py-2`}
             style={style}
             data-day={d.date}
             data-today={d.today ? "" : undefined}
@@ -135,5 +144,22 @@ function WeekRow({
         </div>
       )}
     </>
+  );
+}
+
+/** A week's total: the figure opens its days (then a day opens its rows). Only a week that has begun has a total. */
+function WeekFigure({ wk, details, picture, children }: { wk: CalWeek; details?: PictureOpen; picture: Picture; children: React.ReactNode }) {
+  if (!details || wk.totalC === null) return <>{children}</>;
+  const make = () => weekSource(picture, wk);
+  return (
+    <Clickable
+      label={`${usd(wk.totalC / 100)}${wk.targetC !== null ? ` of ${usd(wk.targetC / 100)}` : ""}. Show the days behind it, ${weekWords(wk.start, wk.end)}`}
+      onOpen={(t) => details.open(make(), t)}
+      onWarm={() => details.warm(make())}
+      className="-mx-1 min-h-0 min-w-0 justify-start px-1 py-0.5 sm:w-[calc(100%+0.5rem)]"
+      data-testid={`week-${wk.start}`}
+    >
+      {children}
+    </Clickable>
   );
 }

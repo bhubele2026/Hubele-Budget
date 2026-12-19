@@ -1064,6 +1064,105 @@ paths:
         "400":
           description: month is not YYYY-MM
 
+  /budget/months/{monthStart}/rows:
+    get:
+      operationId: getBudgetMonthRows
+      tags: [budget, features]
+      summary: The rows behind a Budget figure (Spent, a group, a line, the income chip) for one month
+      description: >-
+        (Click-in 2) The rows `GET /budget/months/{monthStart}` adds a figure up from, largest first. They come out of the
+        SAME read of the month's ledger (`readBudgetMonthSpend`: one snapshot, one pending/posted pairing, one filing, one
+        split expansion), so `total` equals the figure to the cent: an expense line's `actualAmount` (a refund on it counts
+        nowhere), an income line's, or the sum over the lines asked for. A split row appears once per part. `total` and `count`
+        are for ALL the rows; `rows` holds at most `limit` and `capped` says some were left out. Read-only.
+      parameters:
+        - in: path
+          name: monthStart
+          required: true
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: scope
+          required: false
+          description: >-
+            "expenses" = every expense line (the headline Spent), "income" = every income line (the Income chip).
+            Omit it and name the lines with `categoryIds`.
+          schema: { type: string, enum: [expenses, income] }
+        - in: query
+          name: categoryIds
+          required: false
+          description: Comma-separated category ids (one line, or a group's lines).
+          schema: { type: string, maxLength: 4000 }
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetMonthRows" }
+        "400": { description: "A bad month, or neither a scope nor category ids" }
+
+  /budget/picture/layer-lines:
+    get:
+      operationId: getBudgetLayerLines
+      tags: [budget, features]
+      summary: The lines a Funnel layer (or River band) adds up, with plan and paid
+      description: >-
+        (Click-in 2) The lines `GET /budget/picture`'s layer figures are summed from, placed by the same `layerOf`: `plan` and
+        `paid` equal the layer's `plan` and `paid` to the cent (`cards` = the minimums and the extra payment together).
+        Read-only.
+      parameters:
+        - in: query
+          name: month
+          required: true
+          description: YYYY-MM
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: layer
+          required: true
+          schema: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetLayerLines" }
+        "400": { description: A bad month or layer }
+
+  /budget/picture/day-rows:
+    get:
+      operationId: getBudgetPictureDayRows
+      tags: [budget, features]
+      summary: The rows behind one calendar day of the Budget picture
+      description: >-
+        (Click-in 2) A calendar day is the weekly lines' spending that day on the household spending rule (the change in the
+        week's running figure, net of refunds). The rows are the shares of that same pass dated that day; a refund not netted
+        in full is one labelled `adjustment` row, so `total` is the day's figure to the cent. Read-only.
+      parameters:
+        - in: query
+          name: month
+          required: true
+          description: YYYY-MM, the month the picture shows (it decides which lines are weekly).
+          schema: { type: string, pattern: '^\d{4}-(0[1-9]|1[0-2])$' }
+        - in: query
+          name: date
+          required: true
+          description: YYYY-MM-DD, a day of a week the calendar shows.
+          schema: { type: string, maxLength: 10 }
+        - in: query
+          name: limit
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudgetDayRows" }
+        "400": { description: A bad month or day }
+
   /budget/weekly-split:
     get:
       operationId: getWeeklySplit
@@ -1951,6 +2050,24 @@ paths:
         "400": { description: "A bad date, a day outside the period, or any refusal GET /amex/summary makes" }
         "404": { description: The card is not one of this household's Amex cards }
 
+
+  /amex/needs-you-rows:
+    get:
+      operationId: getAmexNeedsYouRows
+      tags: [amex, features]
+      summary: The card charges behind Cards' "needs you" chip
+      description: >-
+        (Click-in 2) The charges on a card's own ledger that wait for a match or a category: the very ids
+        `countNeedsYouSplit` counts `card` from (the spine's `reviewCountCard`), listed largest first. `count` equals the chip.
+        `total` is the signed sum of the amounts, money out negative. Read-only.
+      parameters:
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 100 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardsNeedsYouRows" }
 
   /weekly-settlements:
     get:
@@ -2859,6 +2976,50 @@ paths:
             today, more than 366 days), a bad account (not this household's
             checking or savings account), rowsPerBucket, bucket, kind (without
             bucket=unmatched), cursor or limit, or a NUL byte in any value
+
+  /banking/flow-rows:
+    get:
+      operationId: getBankingFlowRows
+      tags: [banking, features]
+      summary: The rows behind Banking's In or Out figure for a period
+      description: >-
+        (Click-in 2) The rows `GET /banking/review`'s `cashFlow.moneyIn` / `moneyOut` are summed from: the same ledger SQL (the
+        same register, overrides and filter), listed, largest first. `total` equals the figure to the cent; `count` and `total`
+        are for ALL the rows, `rows` the largest `limit`. Read-only.
+      parameters:
+        - { in: query, name: account, required: false, schema: { type: string, maxLength: 64 } }
+        - { in: query, name: from, required: true, schema: { type: string, maxLength: 10 } }
+        - { in: query, name: to, required: true, schema: { type: string, maxLength: 10 } }
+        - { in: query, name: dir, required: true, schema: { type: string, enum: [in, out] } }
+        - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 100 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankingFlowRows" }
+        "400": { description: "A bad day, range or account" }
+
+  /banking/planned-rows:
+    get:
+      operationId: getBankingPlannedRows
+      tags: [banking, features]
+      summary: The planned items behind a chip on Banking's Planned card
+      description: >-
+        (Click-in 2) The month's planned items `GET /banking/review`'s `plannedMonth` counts a chip from (done, skipped, not
+        in, late), from the same placing (`classifyPlannedMonth`): `count` equals the chip. `total` is the signed sum of the
+        planned amounts. Empty for an account that has no plan. Read-only.
+      parameters:
+        - { in: query, name: account, required: false, schema: { type: string, maxLength: 64 } }
+        - { in: query, name: to, required: true, description: "Any day of the month (the review's period end).", schema: { type: string, maxLength: 10 } }
+        - { in: query, name: bucket, required: true, schema: { type: string, enum: [done, skipped, notIn, late] } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BankingPlannedRows" }
+        "400": { description: A bad day or account }
 
   /banking/needs-you:
     get:
@@ -9505,6 +9666,123 @@ components:
           type: array
           description: "The largest first (ties: newest first)."
           items: { $ref: "#/components/schemas/AmexSummaryRow" }
+
+    BudgetLayerLines:
+      type: object
+      required: [monthStart, layer, count, plan, paid, pieces]
+      properties:
+        monthStart: { type: string }
+        layer: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+        count: { type: integer }
+        plan: { type: string, description: Dollars; the sum of the pieces' plans. }
+        paid: { type: string, description: Dollars; the sum of the pieces' paid. }
+        pieces:
+          type: array
+          items:
+            type: object
+            required: [categoryId, name, plan, paid, over, noBudget]
+            properties:
+              categoryId: { type: string }
+              name: { type: string }
+              plan: { type: string }
+              paid: { type: string }
+              over: { type: string }
+              noBudget: { type: boolean }
+
+    ClickInRow:
+      type: object
+      description: One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.
+      required: [id, key, date, name, description, accountName, mask, categoryId, categoryName, pending, amount]
+      properties:
+        kind: { type: string, enum: [adjustment] }
+        id: { type: string, description: The transaction's id (opens it in the editor). }
+        key: { type: string, description: Unique in the answer (a split row appears once per part). }
+        date: { type: string, description: YYYY-MM-DD }
+        name: { type: string, description: The merchant as H2 shows it (a person's rename wins). }
+        description: { type: string, description: What the bank sent. }
+        accountName: { type: string }
+        mask: { type: [string, "null"] }
+        categoryId: { type: [string, "null"] }
+        categoryName: { type: [string, "null"] }
+        pending: { type: boolean }
+        amount: { type: string, description: "Dollars, two decimals, as the figure counts it." }
+
+    BudgetMonthRows:
+      type: object
+      required: [monthStart, total, count, capped, limit, rows]
+      properties:
+        monthStart: { type: string }
+        total: { type: string, description: Dollars, two decimals; the sum of ALL the rows. }
+        count: { type: integer }
+        capped: { type: boolean }
+        limit: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ClickInRow" }
+
+    BudgetDayRows:
+      type: object
+      required: [date, total, count, capped, limit, rows]
+      properties:
+        date: { type: string }
+        total: { type: string }
+        count: { type: integer }
+        capped: { type: boolean }
+        limit: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ClickInRow" }
+
+    BankingFlowRows:
+      type: object
+      required: [dir, period, total, count, capped, limit, rows]
+      properties:
+        dir: { type: string, enum: [in, out] }
+        period:
+          type: object
+          required: [from, to]
+          properties:
+            from: { type: string }
+            to: { type: string }
+        total: { type: string }
+        count: { type: integer }
+        capped: { type: boolean }
+        limit: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ClickInRow" }
+
+    CardsNeedsYouRows:
+      type: object
+      required: [total, count, capped, limit, rows]
+      properties:
+        total: { type: string }
+        count: { type: integer }
+        capped: { type: boolean }
+        limit: { type: integer }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/ClickInRow" }
+
+    BankingPlannedRows:
+      type: object
+      required: [bucket, month, count, total, pieces]
+      properties:
+        bucket: { type: string, enum: [done, skipped, notIn, late] }
+        month: { type: string, description: YYYY-MM }
+        count: { type: integer }
+        total: { type: string, description: The signed sum of the planned amounts (money in is positive). }
+        pieces:
+          type: array
+          items:
+            type: object
+            required: [id, label, dueDate, planned, state]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              dueDate: { type: string }
+              planned: { type: [string, "null"] }
+              state: { type: string, description: The plan's own word for where it stands. }
 
     AmexSummaryRow:
       type: object

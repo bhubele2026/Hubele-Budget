@@ -76,7 +76,7 @@ afterEach(() => vi.useRealTimers());
 describe("Over budget card = the Budget page, on one fixture", () => {
   it("same envelopes, same order, same count and total, same spent of plan", () => {
     render(<QueryClientProvider client={qc()}><BudgetPage /></QueryClientProvider>);
-    const budgetRows = within(screen.getByTestId("over-list")).getAllByRole("button").map((r) => r.getAttribute("data-testid")!.replace(/^row-/, ""));
+    const budgetRows = within(screen.getByTestId("over-list")).getAllByRole("button").filter((r) => r.getAttribute("data-testid")).map((r) => r.getAttribute("data-testid")!.replace(/^row-/, ""));
     const budgetChip = screen.getByTestId("over-chip").textContent!; // "$390 over · 3 envelopes"
     const budgetHead = screen.getByTestId("headline").textContent!; // "$2,610of $2,650 plan"
     cleanup();

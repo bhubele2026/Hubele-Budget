@@ -4,6 +4,7 @@ import { Segmented, segment } from "@/components/next";
 import { Card } from "@/ui";
 import { GlideHeight } from "@/components/collapse";
 import { swapTransition } from "@/lib/motion";
+import { useDetails } from "@/components/details/useDetails";
 import { useCardNames } from "@/hooks/use-card-names";
 import BoxesView from "./BoxesView";
 import CalendarView from "./CalendarView";
@@ -43,6 +44,9 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
   const { savedName } = useCardNames();
   const data = useMemo(() => (q.data ? { ...q.data, lines: q.data.lines.map((l) => ({ ...l, name: savedName(l.name) })) } : q.data), [q.data, savedName]);
   const group = useRef<HTMLDivElement>(null);
+  // (click-in 2) One opener for every mark; its pop-up is its own lazy chunk, rendered once at the card.
+  const details = useDetails();
+  const opener = useMemo(() => ({ open: details.open, warm: () => details.warmCode() }), [details.open, details.warmCode]);
   useEffect(() => {
     try {
       window.localStorage.setItem(STORE, view);
@@ -70,10 +74,10 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
       <GlideHeight>
       {data ? (
         <div data-view={view}>
-          {view === "funnel" ? <FunnelView picture={data} /> : null}
-          {view === "river" ? <RiverView picture={data} /> : null}
-          {view === "boxes" ? <BoxesView picture={data} /> : null}
-          {view === "calendar" ? <CalendarView picture={data} /> : null}
+          {view === "funnel" ? <FunnelView picture={data} details={opener} /> : null}
+          {view === "river" ? <RiverView picture={data} details={opener} /> : null}
+          {view === "boxes" ? <BoxesView picture={data} details={opener} /> : null}
+          {view === "calendar" ? <CalendarView picture={data} details={opener} /> : null}
         </div>
       ) : q.isError ? (
         <p className="py-6 text-body text-secondary-ink" data-testid="picture-error">The picture could not be loaded.</p>
@@ -81,6 +85,7 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
         <div className="h-[615px] w-full rounded-card bg-chip-bg" aria-busy="true" />
       )}
       </GlideHeight>
+      {details.node}
     </Card>
   );
 }

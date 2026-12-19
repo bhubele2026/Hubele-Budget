@@ -12,19 +12,30 @@ import type { AmexSummaryRow } from "@workspace/api-client-react/features";
 export type DetailsRow = Pick<
   AmexSummaryRow,
   "id" | "date" | "name" | "accountName" | "mask" | "categoryName" | "pending" | "amount"
->;
+> & {
+  /** Unique in the list when `id` is not (a split row appears once per part). */
+  key?: string;
+  /** A labelled line that makes the rows add up. It is not a transaction: no editor. */
+  kind?: "adjustment";
+};
 
 /**
- * ⭐ (click-in 2b) A PIECE: one part of a figure that is a balance or a plan number, not a sum of transactions. A few plain
- * words (`label`, an optional quiet `sub`) and its amount in dollars (signed). The pieces add up to the figure clicked.
+ * ⭐ (click-in 2 / 2b) A PIECE: one part of a figure that is a balance or a plan number, not a sum of transactions. A few
+ * plain words (`label`, an optional `note` line under it, an optional quiet `sub` column) and its amount in dollars
+ * (signed). The pieces add up to the figure clicked. `drill` opens the rows behind that piece (a line's charges).
  */
 export interface DetailsPiece {
   key: string;
   label: string;
-  /** A quiet second line or column: "Gone Mar 2028", "Dec 21", "29.99%". */
+  /** One quiet line under the label ("Due Dec 5", "paid so far"). */
+  note?: string;
+  /** A quiet second column: "Gone Mar 2028", "Dec 21", "29.99%". */
   sub?: string | null;
-  /** Dollars, two decimals (signed: money out is negative). */
-  value: string;
+  /** Dollars, two decimals (signed). Null: the item has no amount, shown as a dash (never $0.00). */
+  value: string | null;
+  /** A second figure beside the amount (the plan beside what was paid; what was paid beside the plan). */
+  side?: string | null;
+  drill?: RowsSource;
 }
 
 export interface DetailsAnswer {
@@ -33,9 +44,9 @@ export interface DetailsAnswer {
   count: number;
   capped: boolean;
   rows: ReadonlyArray<DetailsRow>;
-  /** (click-in 2b) A balance or plan figure's parts; when present the pop-up draws these instead of transaction rows. */
+  /** A balance or plan figure's parts; when present the pop-up draws these instead of transaction rows. */
   pieces?: ReadonlyArray<DetailsPiece>;
-  /** (click-in 2b) One short line under the table ("2 charges came in since the look"). */
+  /** One short line under the table ("2 charges came in since the look"). */
   note?: string | null;
 }
 
@@ -58,15 +69,21 @@ export interface RowsSource {
     queryFn: () => Promise<DetailsAnswer>;
     staleTime?: number;
     gcTime?: number;
-    /** (click-in 2b) A figure the page already holds opens at once, with no loading frame. */
+    /** A figure the page already holds opens at once, with no loading frame. */
     initialData?: DetailsAnswer;
   };
-  /** (click-in 2b) The sort chips are for transaction rows; pieces keep the order they were given. */
+  /** The sort chips are for transaction rows; pieces keep the order they were given. */
   pieces?: boolean;
-  /** (click-in 2b) The word for the amount column ("Balance", "Amount"); default "Amount". */
+  /** (click-in 2) What the header's big figure is: the dollars (default) or the count (a chip that counts items). */
+  figure?: "money" | "count";
+  /** (click-in 2) The pop-up this one opened from: a "Back" button returns to it. */
+  back?: RowsSource;
+  /** The word for the amount column ("Balance", "Amount"); default "Amount". */
   amountHead?: string;
-  /** (click-in 2b) The word for the label column; default "Name". */
+  /** The word for the label column; default "Name". */
   labelHead?: string;
-  /** (click-in 2b) The word for the quiet column; default "" (no column). */
+  /** The word for the quiet column; default "" (no column). */
   subHead?: string;
+  /** (click-in 2) The word for the side-figure column; none when pieces carry no `side`. */
+  sideHead?: string;
 }

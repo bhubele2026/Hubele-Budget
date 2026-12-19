@@ -1,0 +1,412 @@
+{
+  "monthStart": "2026-12-01",
+  "monthEnd": "2026-12-31",
+  "today": "2026-12-16",
+  "takeHome": {
+    "amount": "3500.00",
+    "paychecks": [
+      {
+        "categoryId": "cat:Paycheck A",
+        "name": "Paycheck A",
+        "amount": "3500.00"
+      }
+    ]
+  },
+  "funnel": {
+    "takeHome": "3500.00",
+    "layers": [
+      {
+        "key": "bills",
+        "lineCount": 1,
+        "plan": "1200.00",
+        "paid": "1260.00",
+        "over": "60.00",
+        "leftAfter": "2300.00"
+      },
+      {
+        "key": "minimums",
+        "lineCount": 0,
+        "plan": "0.00",
+        "paid": "0.00",
+        "over": "0.00",
+        "leftAfter": "2300.00"
+      },
+      {
+        "key": "everyday",
+        "lineCount": 0,
+        "plan": "0.00",
+        "paid": "0.00",
+        "over": "0.00",
+        "leftAfter": "2300.00"
+      },
+      {
+        "key": "weekly",
+        "lineCount": 3,
+        "plan": "442.86",
+        "paid": "209.65",
+        "over": "0.00",
+        "leftAfter": "1857.14"
+      },
+      {
+        "key": "extra",
+        "lineCount": 1,
+        "plan": "0.00",
+        "paid": "0.00",
+        "over": "0.00",
+        "leftAfter": "1857.14"
+      }
+    ],
+    "planTotal": "1642.86",
+    "leftOver": "1857.14",
+    "toCardsAndLoans": "0.00"
+  },
+  "lines": [
+    {
+      "categoryId": "cat:Rent",
+      "name": "Rent",
+      "kind": "expense",
+      "groupName": "Housing & Utilities",
+      "sourceKind": "manual",
+      "planSource": "bills",
+      "group": "bills",
+      "plan": "1200.00",
+      "actual": "1260.00",
+      "over": "60.00",
+      "noBudget": false,
+      "weekly": false,
+      "extraToDebt": false,
+      "inPlan": true
+    },
+    {
+      "categoryId": "cat:Groceries",
+      "name": "Groceries",
+      "kind": "expense",
+      "groupName": "Everyday",
+      "sourceKind": "manual",
+      "planSource": "bills",
+      "group": "weekly",
+      "plan": "265.72",
+      "actual": "118.25",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": true,
+      "extraToDebt": false,
+      "inPlan": true
+    },
+    {
+      "categoryId": "cat:Dining",
+      "name": "Dining",
+      "kind": "expense",
+      "groupName": "Everyday",
+      "sourceKind": "manual",
+      "planSource": "bills",
+      "group": "weekly",
+      "plan": "177.14",
+      "actual": "91.40",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": true,
+      "extraToDebt": false,
+      "inPlan": true
+    },
+    {
+      "categoryId": "cat:Weekly pool",
+      "name": "Weekly pool",
+      "kind": "expense",
+      "groupName": "Everyday",
+      "sourceKind": "manual",
+      "planSource": "bills",
+      "group": "weekly",
+      "plan": "0.00",
+      "actual": "0.00",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": true,
+      "extraToDebt": false,
+      "inPlan": true
+    },
+    {
+      "categoryId": "cat:Household",
+      "name": "Household",
+      "kind": "expense",
+      "groupName": "Housing & Utilities",
+      "sourceKind": "manual",
+      "planSource": "unbacked",
+      "group": "everyday",
+      "plan": "100.00",
+      "actual": "75.00",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": false,
+      "extraToDebt": false,
+      "inPlan": false
+    },
+    {
+      "categoryId": "cat:Hobbies",
+      "name": "Hobbies",
+      "kind": "expense",
+      "groupName": "Everyday",
+      "sourceKind": "manual",
+      "planSource": "unbacked",
+      "group": "everyday",
+      "plan": "40.00",
+      "actual": "0.00",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": false,
+      "extraToDebt": false,
+      "inPlan": false
+    },
+    {
+      "categoryId": "<uuid>",
+      "name": "Avalanche payment",
+      "kind": "expense",
+      "groupName": "Avalanche — Extra to Highest APR",
+      "sourceKind": "manual",
+      "planSource": "debts",
+      "group": "cards",
+      "plan": "0.00",
+      "actual": "0.00",
+      "over": "0.00",
+      "noBudget": false,
+      "weekly": false,
+      "extraToDebt": true,
+      "inPlan": true
+    }
+  ],
+  "calendar": {
+    "weeklyAmount": "100.00",
+    "weeks": [
+      {
+        "start": "2026-11-29",
+        "end": "2026-12-05",
+        "started": true,
+        "complete": true,
+        "total": "0.00",
+        "target": "100.00",
+        "diff": "-100.00",
+        "days": [
+          {
+            "date": "2026-11-29",
+            "inMonth": false,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-11-30",
+            "inMonth": false,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-01",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-02",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-03",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-04",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-05",
+            "inMonth": true,
+            "spend": "0.00"
+          }
+        ]
+      },
+      {
+        "start": "2026-12-06",
+        "end": "2026-12-12",
+        "started": true,
+        "complete": true,
+        "total": "0.00",
+        "target": "100.00",
+        "diff": "-100.00",
+        "days": [
+          {
+            "date": "2026-12-06",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-07",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-08",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-09",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-10",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-11",
+            "inMonth": true,
+            "spend": "0.00"
+          },
+          {
+            "date": "2026-12-12",
+            "inMonth": true,
+            "spend": "0.00"
+          }
+        ]
+      },
+      {
+        "start": "2026-12-13",
+        "end": "2026-12-19",
+        "started": true,
+        "complete": false,
+        "total": "197.15",
+        "target": "100.00",
+        "diff": "97.15",
+        "days": [
+          {
+            "date": "2026-12-13",
+            "inMonth": true,
+            "spend": "42.18"
+          },
+          {
+            "date": "2026-12-14",
+            "inMonth": true,
+            "spend": "31.07"
+          },
+          {
+            "date": "2026-12-15",
+            "inMonth": true,
+            "spend": "35.50"
+          },
+          {
+            "date": "2026-12-16",
+            "inMonth": true,
+            "spend": "88.40"
+          },
+          {
+            "date": "2026-12-17",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-18",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-19",
+            "inMonth": true,
+            "spend": null
+          }
+        ]
+      },
+      {
+        "start": "2026-12-20",
+        "end": "2026-12-26",
+        "started": false,
+        "complete": false,
+        "total": null,
+        "target": "100.00",
+        "diff": null,
+        "days": [
+          {
+            "date": "2026-12-20",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-21",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-22",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-23",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-24",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-25",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-26",
+            "inMonth": true,
+            "spend": null
+          }
+        ]
+      },
+      {
+        "start": "2026-12-27",
+        "end": "2027-01-02",
+        "started": false,
+        "complete": false,
+        "total": null,
+        "target": "100.00",
+        "diff": null,
+        "days": [
+          {
+            "date": "2026-12-27",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-28",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-29",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-30",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2026-12-31",
+            "inMonth": true,
+            "spend": null
+          },
+          {
+            "date": "2027-01-01",
+            "inMonth": false,
+            "spend": null
+          },
+          {
+            "date": "2027-01-02",
+            "inMonth": false,
+            "spend": null
+          }
+        ]
+      }
+    ]
+  }
+}

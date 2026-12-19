@@ -771,7 +771,8 @@ function ledgerCtes(
         ${t.source} as source,
         ${t.member} as member,
         ${t.categoryId} as category_id,
-        ${t.description} as description
+        ${t.description} as description,
+        ${t.plaidAccountId} as plaid_account_id
       from ${t}
       where ${t.householdId} = ${accounts.householdId}::uuid
         and ${bankRowWhere(accounts.plaidAccountIds, accounts.snapshotAccount)}
@@ -892,6 +893,44 @@ export type LedgerTotals = {
   review: { reviewed: number; unreviewed: number };
 };
 
+/** The rows the register moves by something other than their stored amount (0 for a row it does not count): the CTE's overrides. */
+function registerOverrides(reg: Register): Array<{ id: string; amount: string; reason: BalanceReason }> {
+  return reg.ordered.filter((r) => !r.countsInBalance).map((r) => ({ id: r.id, amount: money(r.balanceCents), reason: r.balanceReason }));
+}
+
+/**
+ * ⭐ (click-in 2) THE ROWS BEHIND `moneyIn` / `moneyOut`. The same SQL as `readLedgerTotals` (the same CTEs, overrides and
+ * filter, reviewed rows included): the rows whose register amount is above zero (In) or below it (Out). `cents` is the amount
+ * as the figure counts it (always positive), so the sum of these is `moneyIn` / `moneyOut` to the cent. A row the register
+ * counts as 0 (a pending row its posted row replaced, a held hold) is in neither, as in the totals.
+ */
+export async function readLedgerFlowRows(
+  scope: LedgerScope,
+  filter: LedgerFilter,
+  dir: "in" | "out",
+  register?: Register,
+): Promise<Array<{ id: string; date: string; description: string; plaidAccountId: string | null; categoryId: string | null; pending: boolean; cents: number }>> {
+  const reg = register ?? (await loadRegister(scope));
+  const result = await db.execute(sql`
+    with ${ledgerCtes(scope, registerOverrides(reg))}
+    select r.id::text as id, r.occurred_on::text as occurred_on, r.description as description, r.plaid_account_id as plaid_account_id,
+      r.category_id::text as category_id, r.pending as pending, round(abs(r.balance_amount) * 100)::bigint::text as cents
+    from bal r
+    left join ${budgetCategoriesTable} c on c.id = r.category_id
+    where ${filterWhere(filter, false, scope.householdId)}
+      and ${dir === "in" ? sql`r.balance_amount > 0` : sql`r.balance_amount < 0`}
+  `);
+  return rowsOf<{ id: string; occurred_on: string; description: string | null; plaid_account_id: string | null; category_id: string | null; pending: boolean; cents: string }>(result).map((r) => ({
+    id: r.id,
+    date: r.occurred_on,
+    description: r.description ?? "",
+    plaidAccountId: r.plaid_account_id,
+    categoryId: r.category_id,
+    pending: r.pending === true,
+    cents: Number(r.cents),
+  }));
+}
+
 export async function readLedgerTotals(
   scope: LedgerScope,
   filter: LedgerFilter,
@@ -899,9 +938,7 @@ export async function readLedgerTotals(
 ): Promise<LedgerTotals> {
   const reg = register ?? (await loadRegister(scope));
   const householdId = scope.householdId;
-  const overrides = reg.ordered
-    .filter((r) => !r.countsInBalance)
-    .map((r) => ({ id: r.id, amount: money(r.balanceCents), reason: r.balanceReason }));
+  const overrides = registerOverrides(reg);
   // ⭐ (F6 ⇄ Q1 merge) An expired hold is not "pending" for "N pending": the
   // register moves an unheld one by 0 (`expired`, so `balance_reason` is set and
   // the count below never reads it), and a held hold with its reversal
