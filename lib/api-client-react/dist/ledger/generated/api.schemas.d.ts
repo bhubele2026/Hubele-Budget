@@ -6311,6 +6311,156 @@ export interface WatchFinding {
     /** @nullable */
     answer: WatchFindingAnswer;
 }
+export type BrainAboutType = (typeof BrainAboutType)[keyof typeof BrainAboutType];
+export declare const BrainAboutType: {
+    readonly store: "store";
+    readonly category: "category";
+    readonly bill: "bill";
+    readonly debt: "debt";
+    readonly person: "person";
+};
+export interface BrainAbout {
+    type: BrainAboutType;
+    /**
+     * A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+     * @maxLength 120
+     */
+    key: string;
+    /** @maxLength 80 */
+    label: string;
+}
+export type BrainFactOrigin = (typeof BrainFactOrigin)[keyof typeof BrainFactOrigin];
+export declare const BrainFactOrigin: {
+    readonly learned: "learned";
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export type BrainFactTopic = (typeof BrainFactTopic)[keyof typeof BrainFactTopic];
+export declare const BrainFactTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+/**
+ * @nullable
+ */
+export type BrainFactPrevious = {
+    statement: string;
+    until: string;
+} | null;
+export interface BrainFact {
+    id: string;
+    origin: BrainFactOrigin;
+    topic: BrainFactTopic;
+    /** A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only. */
+    statement: string;
+    pinned: boolean;
+    /**
+     * First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+     * @nullable
+     */
+    authorName: string | null;
+    since: string;
+    updatedAt: string;
+    /** @nullable */
+    previous: BrainFactPrevious;
+    about: BrainAbout | null;
+    neverFlag: boolean;
+}
+export type BrainTopicTopic = (typeof BrainTopicTopic)[keyof typeof BrainTopicTopic];
+export declare const BrainTopicTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainTopic {
+    topic: BrainTopicTopic;
+    facts: BrainFact[];
+}
+export interface BrainResponse {
+    topics: BrainTopic[];
+    total: number;
+    /** @nullable */
+    lastLearnedAt: string | null;
+}
+export type BrainTeachBodyTopic = (typeof BrainTeachBodyTopic)[keyof typeof BrainTeachBodyTopic];
+export declare const BrainTeachBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export type BrainTeachBodyKind = (typeof BrainTeachBodyKind)[keyof typeof BrainTeachBodyKind];
+export declare const BrainTeachBodyKind: {
+    readonly taught: "taught";
+    readonly decision: "decision";
+};
+export interface BrainTeachBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement: string;
+    topic?: BrainTeachBodyTopic;
+    kind: BrainTeachBodyKind;
+    about?: BrainAbout;
+    neverFlag?: boolean;
+}
+export type BrainPatchBodyTopic = (typeof BrainPatchBodyTopic)[keyof typeof BrainPatchBodyTopic];
+export declare const BrainPatchBodyTopic: {
+    readonly people: "people";
+    readonly income: "income";
+    readonly bills: "bills";
+    readonly spending: "spending";
+    readonly stores: "stores";
+    readonly habits: "habits";
+    readonly debts: "debts";
+    readonly savings: "savings";
+    readonly goals: "goals";
+    readonly rules: "rules";
+    readonly other: "other";
+};
+export interface BrainPatchBody {
+    /**
+     * @minLength 1
+     * @maxLength 240
+     */
+    statement?: string;
+    pinned?: boolean;
+    topic?: BrainPatchBodyTopic;
+    neverFlag?: boolean;
+}
+export interface BrainLearnResult {
+    derived: number;
+    written: number;
+    updated: number;
+    superseded: number;
+    closed: number;
+    unchanged: number;
+}
 export type WatchRunRowTrigger = (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
 export declare const WatchRunRowTrigger: {
     readonly hourly: "hourly";

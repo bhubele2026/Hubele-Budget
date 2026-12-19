@@ -7145,6 +7145,185 @@ export interface WatchFinding {
   answer: WatchFindingAnswer;
 }
 
+export type BrainAboutType =
+  (typeof BrainAboutType)[keyof typeof BrainAboutType];
+
+export const BrainAboutType = {
+  store: "store",
+  category: "category",
+  bill: "bill",
+  debt: "debt",
+  person: "person",
+} as const;
+
+export interface BrainAbout {
+  type: BrainAboutType;
+  /**
+   * A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+   * @maxLength 120
+   */
+  key: string;
+  /** @maxLength 80 */
+  label: string;
+}
+
+export type BrainFactOrigin =
+  (typeof BrainFactOrigin)[keyof typeof BrainFactOrigin];
+
+export const BrainFactOrigin = {
+  learned: "learned",
+  taught: "taught",
+  decision: "decision",
+} as const;
+
+export type BrainFactTopic =
+  (typeof BrainFactTopic)[keyof typeof BrainFactTopic];
+
+export const BrainFactTopic = {
+  people: "people",
+  income: "income",
+  bills: "bills",
+  spending: "spending",
+  stores: "stores",
+  habits: "habits",
+  debts: "debts",
+  savings: "savings",
+  goals: "goals",
+  rules: "rules",
+  other: "other",
+} as const;
+
+/**
+ * @nullable
+ */
+export type BrainFactPrevious = {
+  statement: string;
+  until: string;
+} | null;
+
+export interface BrainFact {
+  id: string;
+  origin: BrainFactOrigin;
+  topic: BrainFactTopic;
+  /** A learned fact's sentence is composed by code. A taught fact or decision is what a member typed, exactly. Render it as text only. */
+  statement: string;
+  pinned: boolean;
+  /**
+   * First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+   * @nullable
+   */
+  authorName: string | null;
+  since: string;
+  updatedAt: string;
+  /** @nullable */
+  previous: BrainFactPrevious;
+  about: BrainAbout | null;
+  neverFlag: boolean;
+}
+
+export type BrainTopicTopic =
+  (typeof BrainTopicTopic)[keyof typeof BrainTopicTopic];
+
+export const BrainTopicTopic = {
+  people: "people",
+  income: "income",
+  bills: "bills",
+  spending: "spending",
+  stores: "stores",
+  habits: "habits",
+  debts: "debts",
+  savings: "savings",
+  goals: "goals",
+  rules: "rules",
+  other: "other",
+} as const;
+
+export interface BrainTopic {
+  topic: BrainTopicTopic;
+  facts: BrainFact[];
+}
+
+export interface BrainResponse {
+  topics: BrainTopic[];
+  total: number;
+  /** @nullable */
+  lastLearnedAt: string | null;
+}
+
+export type BrainTeachBodyTopic =
+  (typeof BrainTeachBodyTopic)[keyof typeof BrainTeachBodyTopic];
+
+export const BrainTeachBodyTopic = {
+  people: "people",
+  income: "income",
+  bills: "bills",
+  spending: "spending",
+  stores: "stores",
+  habits: "habits",
+  debts: "debts",
+  savings: "savings",
+  goals: "goals",
+  rules: "rules",
+  other: "other",
+} as const;
+
+export type BrainTeachBodyKind =
+  (typeof BrainTeachBodyKind)[keyof typeof BrainTeachBodyKind];
+
+export const BrainTeachBodyKind = {
+  taught: "taught",
+  decision: "decision",
+} as const;
+
+export interface BrainTeachBody {
+  /**
+   * @minLength 1
+   * @maxLength 240
+   */
+  statement: string;
+  topic?: BrainTeachBodyTopic;
+  kind: BrainTeachBodyKind;
+  about?: BrainAbout;
+  neverFlag?: boolean;
+}
+
+export type BrainPatchBodyTopic =
+  (typeof BrainPatchBodyTopic)[keyof typeof BrainPatchBodyTopic];
+
+export const BrainPatchBodyTopic = {
+  people: "people",
+  income: "income",
+  bills: "bills",
+  spending: "spending",
+  stores: "stores",
+  habits: "habits",
+  debts: "debts",
+  savings: "savings",
+  goals: "goals",
+  rules: "rules",
+  other: "other",
+} as const;
+
+export interface BrainPatchBody {
+  /**
+   * @minLength 1
+   * @maxLength 240
+   */
+  statement?: string;
+  pinned?: boolean;
+  topic?: BrainPatchBodyTopic;
+  neverFlag?: boolean;
+}
+
+export interface BrainLearnResult {
+  derived: number;
+  written: number;
+  updated: number;
+  superseded: number;
+  closed: number;
+  unchanged: number;
+}
+
 export type WatchRunRowTrigger =
   (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
 

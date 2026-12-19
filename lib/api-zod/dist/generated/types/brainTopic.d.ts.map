@@ -1,0 +1,1 @@
+{"version":3,"file":"brainTopic.d.ts","sourceRoot":"","sources":["../../../src/generated/types/brainTopic.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,OAAO,KAAK,EAAE,SAAS,EAAE,MAAM,aAAa,CAAC;AAC7C,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,mBAAmB,CAAC;AAEzD,MAAM,WAAW,UAAU;IACzB,KAAK,EAAE,eAAe,CAAC;IACvB,KAAK,EAAE,SAAS,EAAE,CAAC;CACpB"}

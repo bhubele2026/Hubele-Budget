@@ -3104,6 +3104,119 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchFixes" }
 
+  /watch/brain:
+    get:
+      operationId: getWatchBrain
+      tags: [watch, features]
+      summary: What H2 knows about this household
+      description: >-
+        (Watch W6) The current facts grouped by topic: decisions and pinned facts first, then what
+        members told H2, then what H2 learned overnight. A learned fact marked wrong stays out until
+        its figures change materially. A learned fact that replaced an older one carries `previous`
+        (the old sentence and the day it stopped being true). Read-only: nothing is computed here.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainResponse" }
+  /watch/brain/facts:
+    post:
+      operationId: teachBrainFact
+      tags: [watch, features]
+      summary: Tell H2 something, or record a decision
+      description: >-
+        Stores the words exactly as typed (at most 240 characters; 200 facts a household; 20 writes
+        a minute a user). `about` links the fact to a store (its name), a budget category, a bill
+        (recurring item), a debt or a member by id; `neverFlag` with a store or a category means
+        the Watch does not raise findings for it again (never a late bill, cash under the cushion,
+        a shortfall, a debt behind its pace, or the weekly total).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrainTeachBody" }
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainFact" }
+        "400": { description: "Empty, too long, or about something that is not this household's" }
+        "409": { description: "The household already holds 200 facts it was told" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/facts/{id}:
+    patch:
+      operationId: patchBrainFact
+      tags: [watch, features]
+      summary: Edit a taught fact or decision, or pin or unpin any fact
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BrainPatchBody" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainFact" }
+        "400": { description: "Not editable (a learned fact's words), empty or too long" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+    delete:
+      operationId: deleteBrainFact
+      tags: [watch, features]
+      summary: Delete a taught fact or decision
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: "Deleted" }
+        "400": { description: "A learned fact is marked wrong, not deleted" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/facts/{id}/wrong:
+    post:
+      operationId: markBrainFactWrong
+      tags: [watch, features]
+      summary: Say a learned fact is wrong
+      description: >-
+        Hides it. It stays hidden until its figures change materially (then H2 writes a new fact).
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: "Hidden" }
+        "400": { description: "Only what H2 learned can be marked wrong" }
+        "404": { description: "No such fact in this household" }
+        "429": { description: "More than 20 writes in a minute" }
+  /watch/brain/learn:
+    post:
+      operationId: learnBrainNow
+      tags: [watch, features]
+      summary: Learn now (owner only)
+      description: >-
+        Runs the nightly learner for this household now. It reads what is already stored; it never
+        calls the bank.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BrainLearnResult" }
+        "403":
+          description: Only the household owner asks H2 to learn now
+
   /agent/findings:
     get:
       operationId: listAgentFindings
@@ -9830,6 +9943,105 @@ components:
         lastSeen: { type: string, format: date-time }
         closedAt: { type: ["string", "null"], format: date-time }
         answer: { type: ["string", "null"], enum: [expected, dismiss, null] }
+
+    BrainAbout:
+      type: object
+      additionalProperties: false
+      required: [type, key, label]
+      properties:
+        type: { type: string, enum: [store, category, bill, debt, person] }
+        key:
+          type: string
+          maxLength: 120
+          description: >-
+            A store's name (kept under its merchant signature), or the id of the category, bill, debt or member.
+        label: { type: string, maxLength: 80 }
+
+    BrainFact:
+      type: object
+      additionalProperties: false
+      required: [id, origin, topic, statement, pinned, authorName, since, updatedAt, previous, about, neverFlag]
+      properties:
+        id: { type: string }
+        origin: { type: string, enum: [learned, taught, decision] }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        statement:
+          type: string
+          description: >-
+            A learned fact's sentence is composed by code. A taught fact or decision is what a member
+            typed, exactly. Render it as text only.
+        pinned: { type: boolean }
+        authorName:
+          type: ["string", "null"]
+          description: >-
+            First name of who told H2 (taught facts and decisions); null when learned or when the name cannot be read.
+        since: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        previous:
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [statement, until]
+          properties:
+            statement: { type: string }
+            until: { type: string, format: date-time }
+        about:
+          oneOf:
+            - $ref: "#/components/schemas/BrainAbout"
+            - type: "null"
+        neverFlag: { type: boolean }
+
+    BrainTopic:
+      type: object
+      additionalProperties: false
+      required: [topic, facts]
+      properties:
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        facts:
+          type: array
+          items: { $ref: "#/components/schemas/BrainFact" }
+
+    BrainResponse:
+      type: object
+      additionalProperties: false
+      required: [topics, total, lastLearnedAt]
+      properties:
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/BrainTopic" }
+        total: { type: integer }
+        lastLearnedAt: { type: ["string", "null"], format: date-time }
+
+    BrainTeachBody:
+      type: object
+      additionalProperties: false
+      required: [statement, kind]
+      properties:
+        statement: { type: string, minLength: 1, maxLength: 240 }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        kind: { type: string, enum: [taught, decision] }
+        about: { $ref: "#/components/schemas/BrainAbout" }
+        neverFlag: { type: boolean }
+
+    BrainPatchBody:
+      type: object
+      additionalProperties: false
+      properties:
+        statement: { type: string, minLength: 1, maxLength: 240 }
+        pinned: { type: boolean }
+        topic: { type: string, enum: [people, income, bills, spending, stores, habits, debts, savings, goals, rules, other] }
+        neverFlag: { type: boolean }
+
+    BrainLearnResult:
+      type: object
+      additionalProperties: false
+      required: [derived, written, updated, superseded, closed, unchanged]
+      properties:
+        derived: { type: integer }
+        written: { type: integer }
+        updated: { type: integer }
+        superseded: { type: integer }
+        closed: { type: integer }
+        unchanged: { type: integer }
 
     WatchRunRow:
       type: object

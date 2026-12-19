@@ -49,6 +49,7 @@ describe("queue catalogue", () => {
       "monitor.household",
       "watch.household",
       "watch.learn",
+      "brain.learn",
       "receipt.extract",
       "sms.inbound",
       "metrics.snapshot",
