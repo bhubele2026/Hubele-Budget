@@ -17,6 +17,8 @@ export const QUEUES = {
   maintenancePruneSyncAttempts: "maintenance.prune-sync-attempts",
   // (Watch W2) The texts: the morning text and the alert sweep, every 15 minutes.
   watchMorning: "watch.morning",
+  // (Watch W7) The Sunday week review, Sundays 6:00 PM.
+  watchReview: "watch.review",
 } as const;
 
 /**

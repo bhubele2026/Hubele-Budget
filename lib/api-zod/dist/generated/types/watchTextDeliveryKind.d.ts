@@ -12,5 +12,6 @@ export declare const WatchTextDeliveryKind: {
     readonly verification: "verification";
     readonly alert: "alert";
     readonly reply: "reply";
+    readonly review: "review";
 };
 //# sourceMappingURL=watchTextDeliveryKind.d.ts.map

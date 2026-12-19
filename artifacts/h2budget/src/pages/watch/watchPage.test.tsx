@@ -23,6 +23,8 @@ vi.mock("@tanstack/react-query", () => ({
 
 // (Watch W6) The Brain section has its own test (brain/brain.test.tsx); this page test does not render it.
 vi.mock("./brain/Brain", () => ({ default: () => null }));
+// (Watch W7) The "Last week" card has its own test (weekReview.test.tsx).
+vi.mock("./WeekReview", () => ({ default: () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
 vi.mock("@/lib/householdDay", () => ({ householdToday: () => "2026-12-19" }));
 vi.mock("@workspace/api-client-react/features", () => ({

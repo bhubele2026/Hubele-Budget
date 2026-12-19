@@ -19,6 +19,7 @@ import { checkAnswer, knownOf } from "./guard";
 import { callsToday, getBudgetState } from "../../ai/budget";
 import { recordAsk } from "./history";
 import { makeAskTools, type AskContext } from "./tools";
+import { isConsultQuestion } from "../consult/detect";
 
 // (W5) ANSWER ONE QUESTION. Two ways to answer, one result shape:
 //   AI on (and under the caps): a bounded tool loop; the model reads tool JSON
@@ -144,7 +145,8 @@ export async function answerQuestion(args: AnswerQuestionArgs): Promise<AskResul
   const collected: ToolOut[] = [];
   const gate: ToolGate = { calls: 0 };
 
-  if (question.length > 0 && isAiEnabled()) {
+  // (W7) A consult question (afford, what-if, which debt first, the week review, a product) is answered by code alone.
+  if (question.length > 0 && isAiEnabled() && !isConsultQuestion(question)) {
     const cfg = await getTaskConfig(task);
     const prompt = resolvePrompt(task);
     if (cfg.enabled && prompt) {

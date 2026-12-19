@@ -20,7 +20,7 @@ import { textsAvailable } from "../watch/gate";
 //     error. A thrown provider error is stored scrubbed of phone numbers and
 //     never rethrown: callers get an outcome.
 
-export type DeliveryKind = "scheduled" | "test" | "verification" | "alert" | "reply";
+export type DeliveryKind = "scheduled" | "test" | "verification" | "alert" | "reply" | "review";
 export type SendOutcome = "sent" | "duplicate" | "capped" | "failed" | "blocked";
 
 /** Verification and test texts together may use at most this many of the global daily cap: alerts and morning texts keep the rest. */

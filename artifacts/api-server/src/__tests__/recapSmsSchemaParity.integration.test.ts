@@ -60,6 +60,9 @@ describe("0100_recap_sms.sql", () => {
       const watchSql = readFileSync(SQL_FILE_WATCH, "utf8");
       await client.query(watchSql);
       await client.query(watchSql); // idempotent too
+      // (Watch W7) 0262 widens the delivery kind check to take 'review'.
+      const reviewSql = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0262_watch_week_review.sql"), "utf8");
+      await client.query(reviewSql);
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");

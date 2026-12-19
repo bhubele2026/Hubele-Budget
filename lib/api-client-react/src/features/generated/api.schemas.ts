@@ -7604,6 +7604,84 @@ export interface WatchFixes {
   fixes: WatchFix[];
 }
 
+export interface WatchWeekReviewLine {
+  name: string;
+  /** Dollars a week. */
+  amount: number;
+  /** Dollars spent that week. */
+  spent: number;
+}
+
+export type WatchWeekReviewWinKind =
+  (typeof WatchWeekReviewWinKind)[keyof typeof WatchWeekReviewWinKind];
+
+export const WatchWeekReviewWinKind = {
+  line_under: "line_under",
+  week_under: "week_under",
+  debt_down: "debt_down",
+  streak: "streak",
+} as const;
+
+export interface WatchWeekReviewWin {
+  kind: WatchWeekReviewWinKind;
+  /** line_under: the weekly lines at or under their amount. */
+  names?: string[];
+  /** streak: weeks in a row under (2 or more). */
+  weeks?: number;
+  /** debt_down: dollars the debt total fell. */
+  amount?: number;
+}
+
+export type WatchWeekReviewPlanKind =
+  (typeof WatchWeekReviewPlanKind)[keyof typeof WatchWeekReviewPlanKind];
+
+export const WatchWeekReviewPlanKind = {
+  repeat_charge: "repeat_charge",
+  line_overshoot: "line_overshoot",
+  category_trend: "category_trend",
+} as const;
+
+export interface WatchWeekReviewPlan {
+  kind: WatchWeekReviewPlanKind;
+  name: string;
+  /** Dollars a month. */
+  monthly: number;
+  /** @nullable */
+  daysSooner: number | null;
+  getsOutOfDebt: boolean;
+}
+
+/**
+ * @nullable
+ */
+export type WatchWeekReviewTotal = {
+  spent: number;
+  amount: number;
+} | null;
+
+export interface WatchWeekReview {
+  /** The Sunday the reviewed week began, YYYY-MM-DD. */
+  weekStart: string;
+  /** The Saturday it ended, YYYY-MM-DD. */
+  weekEnd: string;
+  lines: WatchWeekReviewLine[];
+  /** @nullable */
+  total: WatchWeekReviewTotal;
+  /**
+   * Dollars the debt total fell over the week (negative: it rose). Null without two nightly records.
+   * @nullable
+   */
+  debtChange: number | null;
+  /** @nullable */
+  debtPaid: number | null;
+  wins: WatchWeekReviewWin[];
+  plan: WatchWeekReviewPlan | null;
+}
+
+export interface WatchWeekReviewResponse {
+  review: WatchWeekReview | null;
+}
+
 export interface AgentFindingList {
   findings: AgentFinding[];
 }
@@ -9110,6 +9188,7 @@ export const WatchTextDeliveryKind = {
   verification: "verification",
   alert: "alert",
   reply: "reply",
+  review: "review",
 } as const;
 
 export interface WatchTextDelivery {

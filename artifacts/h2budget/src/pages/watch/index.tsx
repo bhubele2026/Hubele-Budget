@@ -13,6 +13,7 @@ import {
 } from "@workspace/api-client-react/features";
 import { Sparkline } from "@/components/viz/Sparkline";
 import Brain from "./brain/Brain";
+import WeekReview from "./WeekReview";
 import { useOwner } from "@/hooks/useOwner";
 import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 import { householdToday } from "@/lib/householdDay";
@@ -183,6 +184,8 @@ export default function WatchPage() {
           </div>
         )}
       </Card>
+
+      <WeekReview />
 
       <Brain />
 

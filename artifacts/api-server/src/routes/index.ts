@@ -39,6 +39,7 @@ import reviewProposalsRouter from "./reviewProposals";
 import watchTextsRouter from "./watchTexts";
 import whatsNewRouter from "./whatsNew";
 import watchAskRouter from "./watchAsk";
+import watchReviewRouter from "./watchReview";
 import { ledgerWriteFence } from "../middlewares/ledgerWriteFence";
 
 const router: IRouter = Router();
@@ -89,5 +90,6 @@ router.use(whatsNewRouter);
 // (Watch W2) The Watch's texts: my settings, my number, the owner's greetings, the morning read.
 router.use(watchTextsRouter);
 router.use(watchAskRouter);
+router.use(watchReviewRouter);
 
 export default router;

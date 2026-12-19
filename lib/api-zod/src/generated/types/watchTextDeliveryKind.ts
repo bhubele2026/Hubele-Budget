@@ -15,4 +15,5 @@ export const WatchTextDeliveryKind = {
   verification: "verification",
   alert: "alert",
   reply: "reply",
+  review: "review",
 } as const;

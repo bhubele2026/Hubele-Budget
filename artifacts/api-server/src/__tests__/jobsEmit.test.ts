@@ -55,6 +55,7 @@ describe("queue catalogue", () => {
       "metrics.snapshot",
       "maintenance.prune-sync-attempts",
       "watch.morning",
+      "watch.review",
     ]);
     expect(SHARED_QUEUE_OPTIONS).toEqual({ expireInSeconds: 300, retryLimit: 3, retryBackoff: true });
     expect(queueOptions(QUEUES.metricsSnapshot)).toEqual({ ...SHARED_QUEUE_OPTIONS, deadLetter: "metrics.snapshot.dlq" });

@@ -3145,6 +3145,22 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/WatchFixes" }
 
+  /watch/review:
+    get:
+      operationId: getWatchReview
+      tags: [watch, features]
+      summary: The last Sunday week review
+      description: >-
+        (Watch W7) The most recent stored week review: each weekly line's spent against its amount, the week
+        total, the debt change, the wins the data shows and the one plan line for next week. `review` is null
+        until the first Sunday review has been written. Read-only: nothing is computed here.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchWeekReviewResponse" }
+
   /watch/brain:
     get:
       operationId: getWatchBrain
@@ -10450,6 +10466,73 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WatchFix" }
 
+    WatchWeekReviewLine:
+      type: object
+      additionalProperties: false
+      required: [name, amount, spent]
+      properties:
+        name: { type: string }
+        amount: { type: number, description: Dollars a week. }
+        spent: { type: number, description: Dollars spent that week. }
+
+    WatchWeekReviewWin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [line_under, week_under, debt_down, streak] }
+        names: { type: array, items: { type: string }, description: "line_under: the weekly lines at or under their amount." }
+        weeks: { type: integer, description: "streak: weeks in a row under (2 or more)." }
+        amount: { type: number, description: "debt_down: dollars the debt total fell." }
+
+    WatchWeekReviewPlan:
+      type: object
+      additionalProperties: false
+      required: [kind, name, monthly, daysSooner, getsOutOfDebt]
+      properties:
+        kind: { type: string, enum: [repeat_charge, line_overshoot, category_trend] }
+        name: { type: string }
+        monthly: { type: number, description: Dollars a month. }
+        daysSooner: { type: ["integer", "null"] }
+        getsOutOfDebt: { type: boolean }
+
+    WatchWeekReview:
+      type: object
+      additionalProperties: false
+      required: [weekStart, weekEnd, lines, total, debtChange, debtPaid, wins, plan]
+      properties:
+        weekStart: { type: string, description: "The Sunday the reviewed week began, YYYY-MM-DD." }
+        weekEnd: { type: string, description: "The Saturday it ended, YYYY-MM-DD." }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/WatchWeekReviewLine" }
+        total:
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [spent, amount]
+          properties:
+            spent: { type: number }
+            amount: { type: number }
+        debtChange: { type: ["number", "null"], description: "Dollars the debt total fell over the week (negative: it rose). Null without two nightly records." }
+        debtPaid: { type: ["number", "null"] }
+        wins:
+          type: array
+          items: { $ref: "#/components/schemas/WatchWeekReviewWin" }
+        plan:
+          oneOf:
+            - { $ref: "#/components/schemas/WatchWeekReviewPlan" }
+            - { type: "null" }
+
+    WatchWeekReviewResponse:
+      type: object
+      additionalProperties: false
+      required: [review]
+      properties:
+        review:
+          oneOf:
+            - { $ref: "#/components/schemas/WatchWeekReview" }
+            - { type: "null" }
+
     AgentFindingList:
       type: object
       additionalProperties: false
@@ -11523,7 +11606,7 @@ components:
       properties:
         id: { type: string }
         at: { type: string }
-        kind: { type: string, enum: [scheduled, test, verification, alert, reply] }
+        kind: { type: string, enum: [scheduled, test, verification, alert, reply, review] }
         status: { type: string, description: "previewed when the texting service is not connected; otherwise the carrier's state" }
         body: { type: ["string", "null"], description: "The words. Null for a text sent before the words were kept." }
 
