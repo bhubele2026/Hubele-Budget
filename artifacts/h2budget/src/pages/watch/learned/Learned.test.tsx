@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WATCH_FIXES_KEY, WATCH_LEARNED_KEY } from "@/lib/mutationInvalidation";
 
 // (Watch W3) The "What H2 has learned" section, with the generated hooks mocked: it draws what the server sent, forgets
-// a rule through the one write, and shows only the habit and trend findings it was handed.
+// a rule through the one write.
 
 const forgetMutate = vi.fn();
 let learnedData: unknown;
@@ -21,14 +21,13 @@ vi.mock("@workspace/api-client-react/features", () => ({
 
 import { Learned, monthWords, soonerWords } from "./Learned";
 
-const finding = (id: string, kind: string, summary: string) => ({ id, kind, severity: "info", summary, facts: {}, merchant: null, firstSeen: "", lastSeen: "", closedAt: null, answer: null });
 
-function mount(findings: unknown[] = []) {
+function mount() {
   const qc = new QueryClient();
   const spy = vi.spyOn(qc, "invalidateQueries");
   render(
     <QueryClientProvider client={qc}>
-      <Learned findings={findings as never} />
+      <Learned />
     </QueryClientProvider>,
   );
   return spy;
@@ -86,17 +85,6 @@ describe("<Learned />", () => {
     expect(screen.getByTestId("watch-learned-fixes").textContent).toContain("Debt-free Apr 2029");
   });
 
-  it("draws only the habit and trend findings as plain lines", () => {
-    mount([
-      finding("a", "line_habit", "Line C ended over in 5 of the last 6 weeks."),
-      finding("b", "category_trend", "Fuel has crept up."),
-      finding("c", "weekly_line", "Not a habit."),
-      finding("d", "big_charge", "Not a trend."),
-    ]);
-    const lines = screen.getAllByTestId("habit-line").map((x) => x.textContent);
-    expect(lines).toEqual(["Line C ended over in 5 of the last 6 weeks.", "Fuel has crept up."]);
-  });
-
   it("says so, in few words, when nothing is learned, expected or ranked", () => {
     learnedData = { counts: { merchants: 0, categories: 0, lines: 0, repeatMerchants: 0, yearly: 0 }, computedAt: null, weeksCovered: 0, loweredKinds: [], expected: [] };
     fixesData = { debtFreeMonth: null, skipped: "no debt is in the plan", fixes: [] };
@@ -104,7 +92,6 @@ describe("<Learned />", () => {
     expect(screen.getByText("Nothing learned yet. H2 learns overnight.")).toBeTruthy();
     expect(screen.getByText("Nothing marked expected.")).toBeTruthy();
     expect(screen.getByText("Nothing to rank yet.")).toBeTruthy();
-    expect(screen.queryByTestId("watch-learned-habits")).toBeNull();
   });
 
   it("words: months, and days sooner", () => {

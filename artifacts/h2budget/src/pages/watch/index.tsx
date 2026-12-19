@@ -184,7 +184,7 @@ export default function WatchPage() {
         )}
       </Card>
 
-      <Learned findings={open} />
+      <Learned />
 
       <Brain />
 

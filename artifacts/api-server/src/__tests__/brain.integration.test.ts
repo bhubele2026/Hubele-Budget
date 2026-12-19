@@ -661,7 +661,11 @@ describe("⭐ never flag: what it silences and what it never can", () => {
   const look = (n: number) => runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + n * 60_000) });
 
   it("before any note, the look raises findings of the kinds this test will try to silence", async () => {
-    await look(1);
+    // Stage 1 files at most 8 new findings a look (the rest wait): look until none are held back.
+    for (let i = 0; i < 6; i++) {
+      const r = await look(1 + i / 100);
+      if (!r.detail.deferred) break;
+    }
     for (const k of ["weekly_line", "monthly_line", "big_charge", "bill_late", "weekly_total", "repeat_unplanned"]) expect((await open(k)).length, k).toBeGreaterThan(0);
     expect(await neverFlagKeys(HH)).toEqual({ storeSignatures: [], categoryIds: [] });
   });
@@ -677,9 +681,12 @@ describe("⭐ never flag: what it silences and what it never can", () => {
     const keys = await neverFlagKeys(HH);
     expect(keys.storeSignatures).toEqual([merchantSignature("Cedar Hardware"), merchantSignature("MAPLE BAKERY CLUB")].sort());
     expect(keys.categoryIds).toEqual([cat.gifts, cat.bills, cat.grocer].sort());
-    await look(2);
+    for (let i = 0; i < 6; i++) {
+      const r = await look(2 + i / 100);
+      if (!r.detail.deferred) break;
+    }
     // Silenced: a store's big charge and its repeat, a category's lines.
-    // (the hardware store's $130 charge is gone; the $150 at a store with no note stays)
+    // (the $150 at a store with no note stays)
     const big = await open("big_charge");
     expect(big).toHaveLength(1);
     expect((big[0]!.payload as any).facts.amount).toBe(150);
@@ -703,8 +710,12 @@ describe("⭐ never flag: what it silences and what it never can", () => {
     resetBrainWriteLimit();
     for (const n of notes) await call("DELETE", `/watch/brain/facts/${n.id}`);
     // A new charge at the hardware store is raised again (the closed one is on its seven-day cooldown, as ever).
-    await spend(HH, OWNER, "CEDAR HARDWARE", 140, "2026-12-19", cat.fun);
-    await look(3);
+    // (an uncategorized charge: a charge inside a weekly line is the line check's, not big_charge's)
+    await spend(HH, OWNER, "CEDAR HARDWARE", 140, "2026-12-19", null);
+    for (let i = 0; i < 6; i++) {
+      const r = await look(3 + i / 100);
+      if (!r.detail.deferred) break;
+    }
     expect((await open("big_charge")).map((f) => (f.payload as any).facts.amount).sort()).toEqual([140, 150]);
   });
 });
