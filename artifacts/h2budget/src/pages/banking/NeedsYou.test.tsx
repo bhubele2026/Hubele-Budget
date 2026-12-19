@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openPicker, optionNames, pickCategory, pickerValue } from "@/pages/__test-helpers__/pickCategory";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -133,7 +134,7 @@ describe("Needs you — the list", () => {
     expect(screen.getByTestId("ny-amount-n1").textContent).toBe("−$112.00");
     // The row's picker holds H2's best guess: a planned item or a category; none picked says "Pick a ...".
     expect((screen.getByTestId("ny-pick-n1") as HTMLSelectElement).value).toBe("sug");
-    expect((screen.getByTestId("ny-pick-n2") as HTMLSelectElement).value).toBe("cat-g");
+    expect(pickerValue(screen.getByTestId("ny-pick-n2"))).toBe("cat-g");
     expect((screen.getByTestId("ny-pick-n3") as HTMLSelectElement).value).toBe("");
     expect(screen.getByTestId("ny-account-n3").textContent).toContain("pending");
     expect(screen.getByTestId("ny-account-n1").textContent).not.toContain("pending");
@@ -144,12 +145,15 @@ describe("Needs you — the list", () => {
   it("a category row's picker lists the categories; no category yet reads 'Pick a category'", async () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
-    const pick = screen.getByTestId("ny-pick-n2") as HTMLSelectElement;
-    expect(Array.from(pick.options).map((o) => o.textContent)).toEqual(["Pick a category", "Groceries", "Fuel"]);
+    const pick = screen.getByTestId("ny-pick-n2");
+    // H2's own guess leads under "Suggested"; neither category is a debt, a bill or a saving, so both sit under "Everyday spending", A to Z.
+    expect(optionNames(await openPicker(pick))).toEqual(["Groceries", "Fuel", "Groceries"]);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search categories" }), { key: "Escape" });
     // Only a confident suggestion is 'sure' (a green dot) and preselected; a low guess is not offered as the answer:
     // it says "Pick a category" with the unsure border, like "no guess".
     expect(screen.queryByTestId("ny-sure-n4")).toBeNull();
-    expect((screen.getByTestId("ny-pick-n4") as HTMLSelectElement).value).toBe("");
+    expect(pickerValue(screen.getByTestId("ny-pick-n4"))).toBe("");
+    expect(screen.getByTestId("ny-pick-n4").textContent).toBe("Pick a category");
     expect(screen.getByTestId("ny-pick-n4").getAttribute("data-unsure")).toBe("");
     expect(screen.getByTestId("ny-pick-n3").getAttribute("data-unsure")).toBe("");
   });
@@ -240,7 +244,7 @@ describe("Needs you — OK writes the right answer per kind", () => {
     mount();
     await waitFor(() => expect(rows().length).toBe(4));
     // The low guess is not preselected: the person picks the category, then OK.
-    fireEvent.change(screen.getByTestId("ny-pick-n4"), { target: { value: "cat-f" } });
+    await pickCategory(screen.getByTestId("ny-pick-n4"), "Fuel");
     fireEvent.click(screen.getByTestId("ny-ok-n4"));
     await waitFor(() => expect(writes("PATCH", /^\/api\/transactions\/tx-4$/).length).toBe(1));
     expect(writes("PATCH", /^\/api\/transactions\/tx-4$/)[0]!.body).toEqual({ categoryId: "cat-f" });

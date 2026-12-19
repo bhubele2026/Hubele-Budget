@@ -6,6 +6,7 @@
 // monthly and the pay day are the owner's (a member sees them read-only; the
 // server refuses a member's change too).
 
+import { CategoryChooser } from "@/components/category-chooser";
 import type { AvalancheSettings, AvalancheSettingsInput, Category } from "@workspace/api-client-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
@@ -144,21 +145,14 @@ export function PlanSettings({
 
         {source === "budget_line" ? (
           <>
-            <Select
+            <CategoryChooser
               value={settings?.extraBudgetCategoryId ?? ""}
-              onValueChange={(v) => onUpdate({ extraBudgetCategoryId: v || null })}
-            >
-              <SelectTrigger aria-label="Budget category">
-                <SelectValue placeholder="Pick a category" />
-              </SelectTrigger>
-              <SelectContent>
-                {(categories ?? []).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(v) => onUpdate({ extraBudgetCategoryId: v || null })}
+              categories={categories}
+              direction="out"
+              ariaLabel="Budget category"
+              className="h-9 w-full"
+            />
             <table className="w-full">
               <tbody>
                 <tr>

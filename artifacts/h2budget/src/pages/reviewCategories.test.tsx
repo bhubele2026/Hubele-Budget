@@ -144,7 +144,7 @@ describe("Review › Categories", () => {
     await waitFor(() => expect(screen.getAllByTestId("review-item")).toHaveLength(1));
 
     press("c");
-    fireEvent.click(await screen.findByRole("button", { name: "Fuel" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Fuel" }));
     await waitFor(() => expect(api.find("POST", /review\/d3\/correct$/)).toHaveLength(1));
     expect(api.find("POST", /review\/d3\/correct$/)[0]!.body).toEqual({ categoryId: "c3" });
   });

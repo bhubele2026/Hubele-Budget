@@ -1,4 +1,6 @@
 import { useCardNames } from "@/hooks/use-card-names";
+import { displayAmount } from "@/lib/amountDisplay";
+import { directionOfAmount } from "@/lib/categoryGroups";
 import { Collapse } from "@/components/collapse";
 import * as React from "react";
 import type { Transaction } from "@workspace/api-client-react";
@@ -288,6 +290,8 @@ export function AccountTransactionRow({
             categories={categories}
             description={tx.description}
             onChange={onCategoryChange}
+            direction={directionOfAmount(displayAmount(tx.amount, null, tx.source))}
+            amount={displayAmount(tx.amount, null, tx.source)}
             // Fills the 12rem category column on a wide ledger.
             triggerClassName="@6xl:w-full"
             unsure={unsure}

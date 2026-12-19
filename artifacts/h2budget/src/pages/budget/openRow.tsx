@@ -7,7 +7,8 @@ import {
   type BudgetLineWithActual,
   type Transaction,
 } from "@workspace/api-client-react";
-import { Chip, CategorySelect, cents, whole } from "@/ui";
+import { CategoryChooser } from "@/components/category-chooser";
+import { Chip, cents, whole } from "@/ui";
 import { addDaysISO } from "@/lib/householdDay";
 import { groupTxnsByCategory } from "@/lib/splitParts";
 import { dayWord } from "./monthMath";
@@ -87,7 +88,6 @@ export function OpenRow(props: {
   const planned = Number.parseFloat(line.plannedAmount) || 0;
   const isExtra = line.categoryName === "Avalanche payment";
   const sources = line.plannedSource?.bills ?? [];
-  const options = props.categories.map((c) => ({ value: c.id, label: c.name }));
 
   return (
     <div
@@ -135,9 +135,10 @@ export function OpenRow(props: {
               </span>
               <span role="cell" className="hidden truncate text-secondary-ink sm:block">{t.account ?? ""}</span>
               <span role="cell" className="col-span-2 col-start-2 row-start-2 sm:col-span-1 sm:col-start-auto sm:row-start-auto">
-                <CategorySelect
+                <CategoryChooser
                   value={line.categoryId}
-                  options={options}
+                  categories={props.categories}
+                  direction={props.incoming ? "in" : "out"}
                   ariaLabel={`Category for ${cardNames.inLabel(t.displayName || t.description)}`}
                   onChange={(next) => {
                     if (next !== line.categoryId) props.onReassign(t.id, next, t.categoryId ?? null);

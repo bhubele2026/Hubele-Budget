@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { CategoryChooser } from "@/components/category-chooser";
 import { useLocation, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,9 +37,7 @@ import {
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -82,7 +81,6 @@ type FormState = {
 // (#690) Sentinel used in the Select since shadcn/ui's <Select> forbids
 // an empty-string item value. We round-trip through this token in the
 // dropdown and convert back to "" / null at the form/payload boundary.
-const NO_CATEGORY = "__none__";
 
 function parseISODate(s: string): Date | null {
   if (!s) return null;
@@ -913,8 +911,7 @@ export default function BillsPage() {
                 Budget envelope. The Budget page's bill-rollup sums every
                 active recurring item linked to a category into that
                 envelope's planned amount. Options are filtered by kind
-                (income ↔ expense) and grouped by their Budget group so
-                the list reads the same as on the Budget page. */}
+                (income ↔ expense); the list is the app's one grouped category list. */}
             {(() => {
               const wantKind = form.kind === "income" ? "income" : "expense";
               const eligible = (categories ?? []).filter(
@@ -927,18 +924,6 @@ export default function BillsPage() {
                   !c.excludeFromBudget &&
                   c.groupName !== MY_BUDGET_GROUP,
               );
-              const grouped = new Map<string, typeof eligible>();
-              for (const c of eligible) {
-                const arr = grouped.get(c.groupName) ?? [];
-                arr.push(c);
-                grouped.set(c.groupName, arr);
-              }
-              for (const arr of grouped.values()) {
-                arr.sort(
-                  (a, b) =>
-                    a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
-                );
-              }
               // Bills auto-linked to a debt take their Budget category
               // from the debt's matched "Debt — Minimum Payments" row,
               // not from this picker. Keep the dropdown visible (so the
@@ -946,45 +931,17 @@ export default function BillsPage() {
               const debtLinked = !!editing?.debtId;
               return (
                 <Field label="Category">
-                  <Select
-                    value={form.categoryId ? form.categoryId : NO_CATEGORY}
-                    onValueChange={(v) =>
-                      setForm((f) => ({
-                        ...f,
-                        categoryId: v === NO_CATEGORY ? "" : v,
-                      }))
-                    }
+                  <CategoryChooser
+                    value={form.categoryId ? form.categoryId : ""}
+                    onChange={(v) => setForm((f) => ({ ...f, categoryId: v }))}
+                    categories={eligible}
+                    leading={[{ value: "", label: "— None —" }]}
                     disabled={debtLinked}
-                  >
-                    <SelectTrigger
-                      id="bill-category"
-                      className={input}
-                      data-testid="select-category"
-                    >
-                      <SelectValue placeholder="— None —" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      <SelectItem value={NO_CATEGORY} data-testid="select-category-none">
-                        — None —
-                      </SelectItem>
-                      {Array.from(grouped.entries()).map(([groupName, cats]) => (
-                        <SelectGroup key={groupName}>
-                          <SelectLabel className={`px-2 pb-1 pt-2 ${fieldLabel}`}>
-                            {groupName}
-                          </SelectLabel>
-                          {cats.map((c) => (
-                            <SelectItem
-                              key={c.id}
-                              value={c.id}
-                              data-testid={`select-category-option-${c.id}`}
-                            >
-                              {c.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    testId="select-category"
+                    ariaLabel="Category"
+                    optionTestId={(id) => (id === "" ? "select-category-none" : `select-category-option-${id}`)}
+                    className={`${input} h-9 w-full`}
+                  />
                   {/* ⚠️ These two captions are MUTUALLY EXCLUSIVE and an e2e spec
                       asserts it: when the item is debt-linked the envelope
                       sentence must have count 0 on the page. */}

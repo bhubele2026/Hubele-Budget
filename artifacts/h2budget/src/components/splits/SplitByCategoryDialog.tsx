@@ -9,10 +9,13 @@ import {
 } from "@workspace/api-client-react/features";
 import { getListTransactionsQueryKey, type Transaction } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CategoryChooser } from "@/components/category-chooser";
+import { directionOfAmount } from "@/lib/categoryGroups";
 import { toast } from "@/hooks/use-toast";
 import { shortDate } from "@/lib/dates";
 import { fmtMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { displayAmount } from "@/lib/amountDisplay";
 import { btn, btnLink, btnSecondary, input } from "@/ui";
 import { MAX_PARTS, chargeCents, formatCents, parseCents, signedAmount, splitState, type SplitPart } from "@/lib/splitMath";
 
@@ -111,19 +114,14 @@ function Form({
       <ul className="flex list-none flex-col gap-3 p-0">
         {parts.map((p, i) => (
           <li key={i} className="flex items-center gap-2" data-testid="split-part">
-            <select
-              aria-label={`Category for part ${i + 1}`}
+            <CategoryChooser
+              ariaLabel={`Category for part ${i + 1}`}
               value={p.categoryId}
-              onChange={(e) => setPart(i, { categoryId: e.target.value })}
-              className={cn(input, "min-w-0 flex-1")}
-            >
-              <option value="">Choose a category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              categories={categories}
+              direction={directionOfAmount(displayAmount(tx.amount, null, tx.source))}
+              onChange={(v) => setPart(i, { categoryId: v })}
+              className="h-9 min-w-0 flex-1"
+            />
             <input
               aria-label={`Amount for part ${i + 1}`}
               inputMode="decimal"
