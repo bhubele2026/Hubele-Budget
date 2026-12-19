@@ -88,6 +88,9 @@ import type {
   UpdateLearnedRuleInput,
   UpdateWatchTextMemberBody,
   UpdateWatchTextsBody,
+  WatchAskAnswer,
+  WatchAskHistory,
+  WatchAskInput,
   WatchMorning,
   WatchTestTextResult,
   WatchTextMember,
@@ -1681,6 +1684,169 @@ export function useGetWhatsNewReads<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetWhatsNewReadsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Answers from read-only tools scoped to the caller's household. With AI on, a model reads the tools and writes a short answer, and code checks every figure, date and count in it against the tool results before it is returned (one retry, then the fixed answerer). With AI off, capped out, or the answer unverified, the fixed answerer replies (`mode: fixed`; `capped` is true when the daily AI cap stopped the model). Moves no money. One question per 3 seconds per person (429 with Retry-After).
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export const getAskWatchUrl = () => {
+  return `/api/watch/ask`;
+};
+
+export const askWatch = async (
+  watchAskInput: WatchAskInput,
+  options?: RequestInit,
+): Promise<WatchAskAnswer> => {
+  return customFetch<WatchAskAnswer>(getAskWatchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(watchAskInput),
+  });
+};
+
+export const getAskWatchMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askWatch>>,
+    TError,
+    { data: BodyType<WatchAskInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof askWatch>>,
+  TError,
+  { data: BodyType<WatchAskInput> },
+  TContext
+> => {
+  const mutationKey = ["askWatch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof askWatch>>,
+    { data: BodyType<WatchAskInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return askWatch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AskWatchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof askWatch>>
+>;
+export type AskWatchMutationBody = BodyType<WatchAskInput>;
+export type AskWatchMutationError = ErrorType<void>;
+
+/**
+ * @summary (W5) Ask H2 a question about the household's money
+ */
+export const useAskWatch = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof askWatch>>,
+    TError,
+    { data: BodyType<WatchAskInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof askWatch>>,
+  TError,
+  { data: BodyType<WatchAskInput> },
+  TContext
+> => {
+  return useMutation(getAskWatchMutationOptions(options));
+};
+
+/**
+ * Only this person's, in this household, newest first. Read-only.
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+export const getGetWatchAskHistoryUrl = () => {
+  return `/api/watch/ask/history`;
+};
+
+export const getWatchAskHistory = async (
+  options?: RequestInit,
+): Promise<WatchAskHistory> => {
+  return customFetch<WatchAskHistory>(getGetWatchAskHistoryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchAskHistoryQueryKey = () => {
+  return [`/api/watch/ask/history`] as const;
+};
+
+export const getGetWatchAskHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchAskHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchAskHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchAskHistoryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWatchAskHistory>>
+  > = ({ signal }) => getWatchAskHistory({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchAskHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchAskHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchAskHistory>>
+>;
+export type GetWatchAskHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary (W5) The signed-in person's last 20 questions and answers
+ */
+
+export function useGetWatchAskHistory<
+  TData = Awaited<ReturnType<typeof getWatchAskHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchAskHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchAskHistoryQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
