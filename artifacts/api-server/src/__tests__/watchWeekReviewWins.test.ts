@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { reviewText } from "../lib/watch/reviewWords";
 import { debtOf, lastFullWeek, underRun, winsOf, type ReviewLine } from "../lib/watch/weekReview";
 
 // (Watch W7) WINS ARE REAL OR ABSENT. A win is stated only when the data shows it; a line $1 over is not a win.
@@ -86,5 +87,53 @@ describe("lastFullWeek", () => {
     expect(lastFullWeek("2026-12-20")).toEqual({ weekStart: "2026-12-13", weekEnd: "2026-12-19" });
     expect(lastFullWeek("2026-12-18")).toEqual({ weekStart: "2026-12-06", weekEnd: "2026-12-12" });
     expect(lastFullWeek("2026-12-19")).toEqual({ weekStart: "2026-12-06", weekEnd: "2026-12-12" });
+  });
+});
+
+// ── (Final review) D6: a debt added or removed mid-week is not a win or a loss ─────────────────────────────────
+describe("debtOf with per-debt balances", () => {
+  const day = (date: string, totalCents: number | null, paidMtdCents: number | null) => ({ date, totalCents, paidMtdCents });
+  const days = Array.from({ length: 8 }, (_, i) => day(`2026-12-${String(5 + i).padStart(2, "0")}`, 100000 - i * 1000, 20000 + i * 500));
+  const bal = (debtId: string, date: string, balanceCents: number) => ({ debtId, date, balanceCents });
+
+  it("the same debts on both days: the change is the sum of each debt's own change", () => {
+    const r = debtOf(days, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 60000), bal("b", "2026-12-05", 40000), bal("a", "2026-12-12", 57000), bal("b", "2026-12-12", 38000)]);
+    expect(r).toMatchObject({ changeCents: 5000, paidCents: 3500 });
+    expect(r.setChanged).toBeUndefined();
+  });
+  it("a loan ADDED mid-week: no change of the total is stated, only what was paid", () => {
+    // The total went up by a $14,000 loan, but every debt that was there is $1,000 lower.
+    const added = days.map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 100000 + 1_400_000 } : d));
+    const r = debtOf(added, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 100000), bal("a", "2026-12-12", 99000), bal("new", "2026-12-12", 1_400_000)]);
+    expect(r).toMatchObject({ changeCents: null, paidCents: 3500, setChanged: true });
+    expect(winsOf({ ...base, lines: [], total: null, transactionCount: 0, debt: r })).toEqual([]);
+  });
+  it("a card REMOVED mid-week does not read as a debt win", () => {
+    const removed = days.map((d) => (d.date === "2026-12-12" ? { ...d, totalCents: 40000 } : d));
+    const r = debtOf(removed, "2026-12-06", "2026-12-12", [bal("a", "2026-12-05", 60000), bal("gone", "2026-12-05", 40000), bal("a", "2026-12-12", 40000)]);
+    expect(r).toMatchObject({ changeCents: null, setChanged: true });
+    expect(winsOf({ ...base, lines: [], total: null, transactionCount: 0, debt: r })).toEqual([]);
+  });
+  it("the Sunday text says only what was paid when the set of debts changed", () => {
+    const f = {
+      version: 1, weekStart: "2026-12-06", weekEnd: "2026-12-12", lines: [], total: { spentCents: 100, amountCents: 200 }, transactionCount: 3,
+      debt: { endCents: 1_500_000, startCents: 100_000, changeCents: null, paidCents: 3500, setChanged: true }, wins: [], plan: null,
+    };
+    for (const tone of ["blunt", "snarky", "plain"]) {
+      const t = reviewText(f, { tone });
+      expect(t).toMatch(/\$35 /);
+      expect(t).not.toMatch(/higher|lower|unchanged/i);
+      expect(t).not.toMatch(/\$14,000|\$1,400/);
+    }
+  });
+});
+
+describe("D7: a line with no amount is never 'at or under'", () => {
+  it("is skipped, and a week with no purchases in the weekly lines has no spending win and no streak", () => {
+    const lines = [line("Zero", 0, 0), line("A", 5000, 4000)];
+    const w = winsOf({ ...base, lines, total: { spentCents: 4000, amountCents: 5000 } });
+    expect(w).toContainEqual({ kind: "line_under", names: ["A"] });
+    const none = winsOf({ ...base, transactionCount: 0, lines, total: { spentCents: 0, amountCents: 5000 }, weeksUnder: 4 });
+    expect(none).toEqual([]);
   });
 });

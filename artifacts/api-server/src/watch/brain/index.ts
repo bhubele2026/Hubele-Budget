@@ -135,9 +135,9 @@ export async function recallFacts(householdId: string, opts: { topic?: string; q
 const REMEMBER_RE = /^\s*remember(?:\s+that)?\s*[:,\-]?\s*/i;
 
 /** A fact a member sent by text. The words after a leading "remember" are stored as typed. */
-export async function teachFact(householdId: string, userId: string, text: string): Promise<{ ok: true; id: string; statement: string } | { ok: false; error: TeachError }> {
+export async function teachFact(householdId: string, userId: string, text: string, sourceMessageId?: string): Promise<{ ok: true; id: string; statement: string } | { ok: false; error: TeachError }> {
   const statement = text.replace(REMEMBER_RE, "").trim();
-  const r = await createTaught(householdId, userId, { statement, kind: "taught" });
+  const r = await createTaught(householdId, userId, { statement, kind: "taught", ...(sourceMessageId ? { sourceMessageId } : {}) });
   return r.ok ? { ok: true, id: r.fact.id, statement: r.fact.statement } : { ok: false, error: r.error };
 }
 

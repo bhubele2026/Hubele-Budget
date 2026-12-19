@@ -35,7 +35,7 @@ function headLine(f: WeekReviewFacts, tone: Tone): string | null {
   const gap = d(Math.abs(a - s));
   if (tone === "plain") return `Last week's spending was ${d(s)} of the ${d(a)} weekly amount, ${gap} ${over ? "over" : "under"}.`;
   const base = `Last week: ${d(s)} of ${d(a)}. ${gap} ${over ? "over" : "under"}.`;
-  if (tone === "snarky") return over ? `${base} The card had a great week.` : `${base} Suspicious.`;
+  if (tone === "snarky") return over ? `${base} The card had a great week.` : `${base} The card is quite calm.`;
   return base;
 }
 
@@ -70,6 +70,9 @@ function winLines(f: WeekReviewFacts, tone: Tone): string[] {
         ? `Debt is ${d(debtWin.cents)} lower than a week ago.${paid}`
         : `${others.length === 0 ? "Win: d" : "D"}ebt is ${d(debtWin.cents)} lower than a week ago.${paid}`,
     );
+  } else if (f.debt.setChanged) {
+    // A debt was added or removed during the week: the total says nothing, so only what was paid is told.
+    if (f.debt.paidCents !== null && f.debt.paidCents > 0) out.push(tone === "plain" ? `${d(f.debt.paidCents)} of debt was paid.` : `${d(f.debt.paidCents)} paid on debt.`);
   } else if (f.debt.changeCents !== null) {
     out.push(
       f.debt.changeCents < 0

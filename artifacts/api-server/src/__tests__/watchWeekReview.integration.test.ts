@@ -110,6 +110,51 @@ describe("the figures", () => {
     expect(f.plan).toMatchObject({ name: "Streamly", monthlyCents: 1800, daysSooner: 31 });
   });
 
+  it("D7: a rent purchase is not a weekly-line purchase: a week with only that has no spending win and no streak", async () => {
+    const O = `${OWNER}-rent`;
+    const T = await seedReviewHousehold(O, { lines: REVIEW_LINES.map((l) => ({ ...l, spent: 0 })), debtFalls: false });
+    try {
+      const { db: d, transactionsTable, budgetCategoriesTable } = await import("@workspace/db");
+      const { addDaysISO } = await import("../lib/householdClock");
+      const { createdAtStartOfHouseholdDay } = await import("./_helpers/ledgerCreatedAt");
+      const [rent] = await d.insert(budgetCategoriesTable).values({ userId: O, householdId: T.householdId, name: "Rent", kind: "expense", sourceKind: "manual", groupName: "Bills", sortOrder: 30 }).returning({ id: budgetCategoriesTable.id });
+      const on = addDaysISO(T.weekStart, 2);
+      await d.insert(transactionsTable).values({ userId: O, householdId: T.householdId, occurredOn: on, createdAt: createdAtStartOfHouseholdDay(on), description: "Harbor Rent", amount: "-1100.00", categoryId: rent!.id, account: "checking", plaidAccountId: T.accountId, source: "plaid" });
+      const f = await loadWeekReviewFacts(T.householdId, O, T.weekStart, T.today);
+      expect(f.transactionCount).toBe(0);
+      expect(f.wins.map((w) => w.kind)).not.toContain("week_under");
+      expect(f.wins.map((w) => w.kind)).not.toContain("streak");
+      expect(f.wins.map((w) => w.kind)).not.toContain("line_under");
+    } finally {
+      await wipeReviewHousehold(T);
+    }
+  });
+
+  it("D6: a loan added to the app during the week is not 'debt higher': the loader compares the debts present on both days", async () => {
+    const O = `${OWNER}-newloan`;
+    const T = await seedReviewHousehold(O);
+    try {
+      const { db: d, debtsTable, debtProgressSnapshotsTable } = await import("@workspace/db");
+      const { addDaysISO } = await import("../lib/householdClock");
+      const rows = await d.select({ id: debtsTable.id }).from(debtsTable).where(eq(debtsTable.householdId, T.householdId));
+      const before = addDaysISO(T.weekStart, -1);
+      // Two of the three debts existed on the Saturday before; all three exist on the week's last day.
+      const snap = (debtId: string, asOf: string, bal: number) => ({ householdId: T.householdId, debtId, asOf, balanceEffective: bal.toFixed(2), delta: "0.00", paymentsConfirmed: "0.00", interest: "0.00", fees: "0.00", newCharges: "0.00", credits: "0.00", unexplained: "0.00" });
+      await d.insert(debtProgressSnapshotsTable).values([
+        snap(rows[0]!.id, before, 3200), snap(rows[1]!.id, before, 8400),
+        snap(rows[0]!.id, T.weekEnd, 3100), snap(rows[1]!.id, T.weekEnd, 8300), snap(rows[2]!.id, T.weekEnd, 14000),
+      ]);
+      const f = await loadWeekReviewFacts(T.householdId, O, T.weekStart, T.today);
+      expect(f.debt.changeCents).toBeNull();
+      expect(f.debt.setChanged).toBe(true);
+      expect(f.wins.map((w) => w.kind)).not.toContain("debt_down");
+      expect(f.debt.paidCents).toBe(35_000);
+      expect(reviewText(f, { tone: "blunt" })).not.toMatch(/higher|lower/);
+    } finally {
+      await wipeReviewHousehold(T);
+    }
+  });
+
   it("no win is stated when the data shows none", async () => {
     const lines = REVIEW_LINES.map((l) => ({ ...l, spent: l.amount + 1 }));
     const O = `${OWNER}-none`;

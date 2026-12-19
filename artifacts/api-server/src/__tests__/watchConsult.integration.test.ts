@@ -6,6 +6,7 @@
 // and every answer passes the figure guard (a failed guard answers "could not answer reliably").
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { db, debtsTable, avalancheSettingsTable } from "@workspace/db";
 import { debtFreeRange, evaluateAfford, sortDebts } from "@workspace/avalanche-core";
 import { answerQuestion } from "../watch/ask/answer";
@@ -204,6 +205,26 @@ describe("how did the week go", () => {
   });
   it("where are we", async () => {
     expect((await real("where are we")).answer).toMatch(/^Last week,/);
+  });
+  it("D8: when a stored review exists for the last full week, Ask reads IT (never a second live calculation)", async () => {
+    const { lastFullWeek } = await import("../lib/watch/weekReview");
+    const { watchWeekReviewsTable } = await import("@workspace/db");
+    const { weekStart, weekEnd } = lastFullWeek(householdTodayISO());
+    const stored = {
+      version: 1, weekStart, weekEnd,
+      lines: [{ categoryId: "x", name: "Dining", amountCents: 6000, spentCents: 9100 }],
+      total: { spentCents: 9100, amountCents: 6000 }, transactionCount: 4,
+      debt: { endCents: null, startCents: null, changeCents: null, paidCents: null }, wins: [], plan: null,
+    };
+    await db.insert(watchWeekReviewsTable).values({ householdId: S.householdId, weekStart, weekEnd, facts: stored });
+    try {
+      const a = (await real("how did the week go")).answer;
+      // $91 of $60, $31 over: the stored figures, not whatever the ledger would give now.
+      expect(a).toContain("$91 of $60, $31 over");
+      expect(a).toContain("Over: Dining $31.");
+    } finally {
+      await db.delete(watchWeekReviewsTable).where(eq(watchWeekReviewsTable.householdId, S.householdId));
+    }
   });
 });
 

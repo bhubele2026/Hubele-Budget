@@ -10,7 +10,7 @@ import {
 import { buildAffordBaseline } from "../../lib/afford";
 import { loadPlanDebts, loadPlanSettings } from "../../lib/debtPlan";
 import { addDaysISO, householdTodayISO } from "../../lib/householdClock";
-import { lastFullWeek, loadWeekReviewFacts, type Win } from "../../lib/watch/weekReview";
+import { lastFullWeek, loadWeekReviewFacts, storedWeekReview, type Win } from "../../lib/watch/weekReview";
 import { WEEKS_PER_MONTH } from "../../monitor/learn/fixes";
 import { Builder, maskName, type Money, type ToolOut } from "../ask/figures";
 import type { FixedAnswer } from "../ask/fixed";
@@ -286,7 +286,9 @@ function winText(w: Win, nameOf: (n: string) => string): string {
 async function weekReviewAnswer(ctx: AskContext): Promise<FixedAnswer> {
   const today = householdTodayISO();
   const { weekStart, weekEnd } = lastFullWeek(today);
-  const f = await loadWeekReviewFacts(ctx.householdId, ctx.ownerUserId, weekStart, today);
+  // The Sunday text and the Watch page read the STORED review; so does Ask when one exists for this week (the three
+  // never disagree). Only before the first Sunday run is it worked out live.
+  const f = (await storedWeekReview(ctx.householdId, weekStart)) ?? (await loadWeekReviewFacts(ctx.householdId, ctx.ownerUserId, weekStart, today));
   const b = new Builder("week_review", today);
   b.d(weekStart);
   b.d(weekEnd);
@@ -327,6 +329,7 @@ async function weekReviewAnswer(ctx: AskContext): Promise<FixedAnswer> {
   else if (wins.length > 0) second.push(`Wins: ${wins.join(". ")}.`);
   if (debtDownM) second.push(`Debt is ${debtDownM.display} lower than a week ago.${paid ? ` ${paid.display} paid.` : ""}`);
   else if (debtUp) second.push(`Debt is ${debtUp.display} higher than a week ago.`);
+  else if (f.debt.setChanged && paid) second.push(`${paid.display} paid on debt.`);
   const lastLine = plan && f.plan ? `Next week: ${f.plan.kind === "line_overshoot" ? `keep ${nm(f.plan.name)} to its amount` : `cut ${nm(f.plan.name)}`}, ${plan.monthly.display} a month.${plan.daysSooner ? ` Debt-free ${plural(plan.daysSooner, "day", "days")} sooner.` : ""}` : null;
   return done([out], [head.join(" "), second.join(" "), ...(lastLine ? [lastLine] : [])].filter((x) => x.trim() !== ""));
 }

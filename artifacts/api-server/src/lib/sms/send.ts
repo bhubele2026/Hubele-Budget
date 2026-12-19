@@ -15,7 +15,7 @@ import { textsAvailable } from "../watch/gate";
 //  2. The global daily cap (SMS_DAILY_SEND_CAP, default 50, per UTC day,
 //     counting every non-failed row) is checked after the row exists, so two
 //     concurrent sends cannot both squeeze under it. Compliance replies
-//     (kind "reply": STOP/START/HELP answers) are never capped.
+//     (kind "reply": the STOP/START/HELP/OK/LESS/MORE keyword answers) are never capped; an answer is (`answer: true`).
 //  3. The provider is called; the row records the provider message id or the
 //     error. A thrown provider error is stored scrubbed of phone numbers and
 //     never rethrown: callers get an outcome.
@@ -35,6 +35,11 @@ export interface SendSmsInput {
   idempotencyKey: string;
   forDate?: string | null;
   recapId?: string | null;
+  /**
+   * A kind "reply" that is an ANSWER (a question's answer, a "remember" confirmation) and not a keyword reply
+   * (STOP/START/HELP/OK/LESS/MORE). Only keyword replies are exempt from the owner gate and the daily cap.
+   */
+  answer?: boolean;
 }
 
 export interface SendSmsResult {
@@ -54,7 +59,8 @@ export async function sendSms(input: SendSmsInput, now: Date = new Date()): Prom
 
   // When the app's owner is configured only the owner's household may send (compliance replies to a stopped number
   // are the one exception: they must always go).
-  if (input.kind !== "reply" && !(await textsAvailable(input.householdId))) {
+  const compliance = input.kind === "reply" && !input.answer;
+  if (!compliance && !(await textsAvailable(input.householdId))) {
     return { outcome: "blocked", deliveryId: null, error: "not_available" };
   }
 
@@ -97,7 +103,7 @@ export async function sendSms(input: SendSmsInput, now: Date = new Date()): Prom
     if (!row) return { outcome: "duplicate", deliveryId: existing.id };
   }
 
-  if (input.kind !== "reply") {
+  if (!compliance) {
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(recapDeliveriesTable)

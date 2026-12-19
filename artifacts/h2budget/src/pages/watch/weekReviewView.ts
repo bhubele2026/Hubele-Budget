@@ -27,7 +27,8 @@ export function winWords(w: Win): string {
 }
 
 export function debtWords(r: WatchWeekReview): string | null {
-  if (r.debtChange === null || r.debtChange === undefined) return null;
+  // No change to say (no record, or a debt was added or removed): only what was paid, when it is known.
+  if (r.debtChange === null || r.debtChange === undefined) return r.debtPaid ? `${whole(r.debtPaid)} paid` : null;
   if (r.debtChange > 0) return `${whole(r.debtChange)} lower than a week before${r.debtPaid ? `, ${whole(r.debtPaid)} paid` : ""}`;
   if (r.debtChange < 0) return `${whole(-r.debtChange)} higher than a week before`;
   return "Unchanged from a week before";

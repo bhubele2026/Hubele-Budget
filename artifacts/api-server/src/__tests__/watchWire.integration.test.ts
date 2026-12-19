@@ -71,7 +71,7 @@ import { handleSmsInbound } from "../jobs/handlers/smsInbound";
 import { FIXED_FALLBACK, UNRELIABLE } from "../watch/ask/fixed";
 import { recordAsk } from "../watch/ask/history";
 import { morningFacts, morningText, MORNING_MAX_LINES, type MorningFacts, type MorningFinding } from "../lib/watch/morning";
-import { SMS_QUESTIONS_PER_DAY, QUESTION_CAP_REPLY, TAUGHT_REPLY, safeSmsAnswer } from "../lib/watch/replies";
+import { SMS_QUESTIONS_PER_DAY, SMS_REMEMBERS_PER_DAY, QUESTION_CAP_REPLY, REMEMBER_CAP_REPLY, TAUGHT_REPLY, safeSmsAnswer } from "../lib/watch/replies";
 import type { WatchFacts } from "../monitor/types";
 
 const PHONE_A = "+15555550131";
@@ -388,6 +388,50 @@ describe("inbound texts", () => {
     expect(rows[0]!.statement).toBe("the furnace filter is the 16x25 size");
     expect(rows[0]!.authorUserId).toBe(H.owner);
     expect(bodies()).toEqual([TAUGHT_REPLY]);
+  });
+
+  it("D9: teaching is idempotent per inbound message id: a job retry stores the fact once", async () => {
+    const msg = inbound("remember the gutter guy comes in spring", PHONE_A, "SMretry0001");
+    await queue(msg);
+    await queue(msg);
+    const rows = await db.select().from(householdFactsTable).where(eq(householdFactsTable.householdId, H.householdId));
+    expect(rows).toHaveLength(1);
+    expect(sentSms).toHaveLength(1);
+  });
+
+  it("D9: at most 20 'remember' texts a member a household day, then ONE fixed cap line, then silence", async () => {
+    for (let i = 0; i < SMS_REMEMBERS_PER_DAY; i++) await queue(inbound(`remember fact number ${i} about the house`, PHONE_A, `SMrem${i}`));
+    expect(bodies()).toHaveLength(SMS_REMEMBERS_PER_DAY);
+    await queue(inbound("remember one more thing", PHONE_A, "SMrem-over-1"));
+    expect(bodies().at(-1)).toBe(REMEMBER_CAP_REPLY);
+    const n = bodies().length;
+    await queue(inbound("remember and another", PHONE_A, "SMrem-over-2"));
+    await queue(inbound("remember and yet another", PHONE_A, "SMrem-over-3"));
+    expect(bodies()).toHaveLength(n);
+    expect(await db.select().from(householdFactsTable).where(eq(householdFactsTable.householdId, H.householdId))).toHaveLength(SMS_REMEMBERS_PER_DAY);
+  });
+
+  it("D9: answers and confirmations are counted against the daily cap (and the owner gate); only keyword replies are exempt", async () => {
+    const { sendSms } = await import("../lib/sms/send");
+    const { _resetSmsProviderForTests: reset } = await import("../lib/sms");
+    reset();
+    const prev = process.env.SMS_DAILY_SEND_CAP;
+    process.env.SMS_DAILY_SEND_CAP = "1";
+    try {
+      const base = { householdId: H.householdId, userId: H.owner, kind: "reply" as const, to: PHONE_A };
+      const kw = await sendSms({ ...base, body: "H2: STOP ok", idempotencyKey: "kw-1" });
+      const ans1 = await sendSms({ ...base, body: "an answer", answer: true, idempotencyKey: "ans-1" });
+      const kw2 = await sendSms({ ...base, body: "H2: another keyword reply", idempotencyKey: "kw-2" });
+      const ans2 = await sendSms({ ...base, body: "an answer", answer: true, idempotencyKey: "ans-2" });
+      expect(kw.outcome).toBe("sent");
+      // The cap is 1 and earlier rows exist today: every ANSWER is capped, every keyword reply still goes.
+      expect(ans1.outcome).toBe("capped");
+      expect(kw2.outcome).toBe("sent");
+      expect(ans2.outcome).toBe("capped");
+    } finally {
+      if (prev === undefined) delete process.env.SMS_DAILY_SEND_CAP;
+      else process.env.SMS_DAILY_SEND_CAP = prev;
+    }
   });
 
   it("'remember' from a number that is not a current member stores nothing and sends nothing", async () => {

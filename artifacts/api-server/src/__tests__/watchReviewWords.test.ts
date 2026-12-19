@@ -95,7 +95,8 @@ describe("review text", () => {
   it("a snarky win week is teased about the spending, not the person", () => {
     const f = facts({ lines: [L("Dining", 60, 30), L("Gas", 50, 20)] });
     const s = reviewText(f, { tone: "snarky" });
-    expect(s).toContain("Suspicious.");
+    expect(s).not.toContain("Suspicious");
+    expect(s).toContain("The card is quite calm.");
     expect(s).toContain("Wins:");
   });
 

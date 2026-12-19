@@ -136,6 +136,8 @@ export interface TeachInput {
   kind: "taught" | "decision";
   about?: About;
   neverFlag?: boolean;
+  /** The inbound text this fact came from (a "remember ..." text): a second call with the same id stores nothing. */
+  sourceMessageId?: string;
 }
 
 export type TeachError = "empty" | "too_long" | "limit" | "bad_topic" | "bad_about" | "never_flag_needs_subject";
@@ -199,8 +201,18 @@ export async function createTaught(householdId: string, userId: string, input: T
     if (!about) return { ok: false, error: "bad_about" };
   }
   if (input.neverFlag && (!about || (about.type !== "store" && about.type !== "category"))) return { ok: false, error: "never_flag_needs_subject" };
+  if (input.sourceMessageId) {
+    // A job retry of the same inbound text: the fact is already stored, so nothing is stored twice.
+    const [prior] = await db
+      .select()
+      .from(householdFactsTable)
+      .where(and(eq(householdFactsTable.householdId, householdId), sql`${householdFactsTable.data}->>'sourceMessage' = ${input.sourceMessageId}`))
+      .limit(1);
+    if (prior) return { ok: true, fact: toView(prior) };
+  }
   if ((await countTaught(householdId)) >= MAX_TAUGHT_FACTS) return { ok: false, error: "limit" };
   const data: Record<string, unknown> = {};
+  if (input.sourceMessageId) data.sourceMessage = input.sourceMessageId;
   if (about) data.about = about;
   if (input.neverFlag) data.neverFlag = true;
   const [row] = await db

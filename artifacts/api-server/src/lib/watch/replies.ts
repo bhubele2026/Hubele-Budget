@@ -1,5 +1,5 @@
-import { and, eq, gte } from "drizzle-orm";
-import { agentConversationsTable, agentMessagesTable, db } from "@workspace/db";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { agentConversationsTable, agentMessagesTable, db, householdFactsTable } from "@workspace/db";
 import { EXPECTED_REPLY, NOTHING_TO_ANSWER_REPLY } from "../../recap/messages";
 import { householdDayOf } from "../householdClock";
 import { logger } from "../logger";
@@ -54,6 +54,9 @@ export const TEACH_FAILED_REPLY = "H2: could not save that.";
 export const TEACH_EMPTY_REPLY = "H2: remember what? Send it again with the fact.";
 export const TEACH_FULL_REPLY = "H2: it already holds all it can. Remove one in H2 first.";
 export const TEACH_LONG_REPLY = "H2: that is too long to remember. Shorten it.";
+/** "remember ..." texts one member may send in a household day. Past it: one fixed line, then silence until tomorrow. */
+export const SMS_REMEMBERS_PER_DAY = 20;
+export const REMEMBER_CAP_REPLY = "H2: that is today's limit on remembering. Add more tomorrow, or open H2.";
 export const QUESTION_CAP_REPLY = "H2: that is today's limit on questions. Ask again tomorrow, or open H2.";
 
 const REMEMBER_START = /^\s*remember\s/i;
@@ -82,6 +85,17 @@ export async function smsQuestionsToday(householdId: string, userId: string, now
   return rows.filter((r) => (r.content as { channel?: string } | null)?.channel === "sms" && householdDayOf(r.createdAt) === today).length;
 }
 
+/** "remember" texts this member sent since the household day began (the facts carry the inbound message id). */
+export async function smsRemembersToday(householdId: string, userId: string, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - 36 * 3600 * 1000);
+  const rows = await db
+    .select({ createdAt: householdFactsTable.firstLearnedAt, data: householdFactsTable.data })
+    .from(householdFactsTable)
+    .where(and(eq(householdFactsTable.householdId, householdId), eq(householdFactsTable.authorUserId, userId), gte(householdFactsTable.firstLearnedAt, since)));
+  const today = householdDayOf(now);
+  return rows.filter((r) => typeof (r.data as { sourceMessage?: unknown } | null)?.sourceMessage === "string" && householdDayOf(r.createdAt) === today).length;
+}
+
 /** An answer is texted only if it carries no link, address or phone number (dates and dollar figures are fine). */
 export function safeSmsAnswer(answer: string): string {
   const bare = answer.replace(/\$\s?\d[\d,]*(?:\.\d+)?/g, "").replace(/\d{4}-\d{2}-\d{2}/g, "");
@@ -101,7 +115,7 @@ export async function answerFreeText(input: {
 }): Promise<FreeTextAction> {
   const now = input.now ?? new Date();
   const send = async (body: string, key: string) => {
-    const out = await sendSms({ householdId: input.householdId, userId: input.userId, kind: "reply", to: input.toE164, body, idempotencyKey: key }, now);
+    const out = await sendSms({ householdId: input.householdId, userId: input.userId, kind: "reply", answer: true, to: input.toE164, body, idempotencyKey: key }, now);
     if (out.outcome === "failed") logger.warn({ toRef: phoneRef(input.toE164) }, "text reply could not be sent");
   };
 
@@ -111,7 +125,20 @@ export async function answerFreeText(input: {
       await send(TEACH_FAILED_REPLY, `reply:${input.providerMessageId}`);
       return "taught";
     }
-    const r = await teachFact(input.householdId, input.userId, input.body);
+    if ((await smsRemembersToday(input.householdId, input.userId, now)) >= SMS_REMEMBERS_PER_DAY) {
+      // A retry of a message already stored does not count against the cap and is still answered.
+      const retried = await db
+        .select({ id: householdFactsTable.id })
+        .from(householdFactsTable)
+        .where(and(eq(householdFactsTable.householdId, input.householdId), sql`${householdFactsTable.data}->>'sourceMessage' = ${input.providerMessageId}`))
+        .limit(1);
+      if (retried.length === 0) {
+        // One cap line per member per day (the key repeats, so the door answers "duplicate" and sends nothing).
+        await send(REMEMBER_CAP_REPLY, `remembercap:${input.userId}:${householdDayOf(now)}`);
+        return "capped";
+      }
+    }
+    const r = await teachFact(input.householdId, input.userId, input.body, input.providerMessageId);
     const reply = r.ok
       ? TAUGHT_REPLY
       : r.error === "empty"

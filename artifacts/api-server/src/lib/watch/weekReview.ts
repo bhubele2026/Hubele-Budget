@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
-import { budgetCategoriesTable, db, householdMetricsDailyTable, householdsTable, watchWeekReviewsTable } from "@workspace/db";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { budgetCategoriesTable, db, debtProgressSnapshotsTable, householdMetricsDailyTable, householdsTable, watchWeekReviewsTable } from "@workspace/db";
 import { addDaysISO } from "../householdClock";
 import { weekEndFor, weekStartFor } from "../cashSignal";
 import { buildSpendingFacts } from "../spendingFacts";
@@ -56,6 +56,8 @@ export interface ReviewDebt {
   changeCents: number | null;
   /** Debt paid down during the week, from the nightly record's month-to-date figure; null unless every day is on record. */
   paidCents: number | null;
+  /** True when a debt was added or removed during the week: a change of the total would be a lie, so none is said. */
+  setChanged?: boolean;
 }
 
 export interface WeekReviewFacts {
@@ -113,10 +115,18 @@ export function winsOf(i: WinInput): Win[] {
   if (hasData && i.total && i.total.spentCents <= i.total.amountCents) wins.push({ kind: "week_under" });
   if (i.debt.changeCents !== null && i.debt.changeCents > 0) wins.push({ kind: "debt_down", cents: i.debt.changeCents });
   if (hasData) {
-    const under = i.lines.filter((l) => l.spentCents <= l.amountCents).map((l) => l.name);
+    // A line with no amount is not "at or under" anything.
+    const under = i.lines.filter((l) => l.amountCents > 0 && l.spentCents <= l.amountCents).map((l) => l.name);
     if (under.length > 0) wins.push({ kind: "line_under", names: under });
   }
   return wins;
+}
+
+/** One debt's balance on one day (the per-debt snapshots), so two days are compared debt by debt. */
+export interface DebtBalanceDay {
+  debtId: string;
+  date: string;
+  balanceCents: number;
 }
 
 export interface DebtDay {
@@ -126,7 +136,7 @@ export interface DebtDay {
 }
 
 /** The debt block from the nightly record's days: the week's last day against the same day a week earlier. */
-export function debtOf(days: readonly DebtDay[], weekStart: string, weekEnd: string): ReviewDebt {
+export function debtOf(days: readonly DebtDay[], weekStart: string, weekEnd: string, balances?: readonly DebtBalanceDay[]): ReviewDebt {
   const byDate = new Map(days.map((d) => [d.date, d]));
   const startDay = addDaysISO(weekStart, -1); // the Saturday before: 7 days before the week's last day
   const end = byDate.get(weekEnd)?.totalCents ?? null;
@@ -139,7 +149,23 @@ export function debtOf(days: readonly DebtDay[], weekStart: string, weekEnd: str
     if (cur == null || prev == null) paid = null;
     else paid += prevDay.slice(0, 7) === d.slice(0, 7) ? Math.max(0, cur - prev) : cur;
   }
-  return { endCents: end, startCents: start, changeCents: end !== null && start !== null ? start - end : null, paidCents: paid };
+  let changeCents = end !== null && start !== null ? start - end : null;
+  let setChanged = false;
+  if (balances && balances.length > 0) {
+    // The change is a difference of two totals, so a debt added or removed in between would read as a win or a loss.
+    // Compare only the debts present (same id) on BOTH days; if the set changed, say nothing about the total.
+    const at = (date: string) => new Map(balances.filter((b) => b.date === date).map((b) => [b.debtId, b.balanceCents]));
+    const a = at(startDay);
+    const b = at(weekEnd);
+    const same = a.size === b.size && [...a.keys()].every((id) => b.has(id));
+    if (!same) {
+      setChanged = true;
+      changeCents = null;
+    } else if (a.size > 0) {
+      changeCents = [...a.keys()].reduce((t, id) => t + (a.get(id)! - b.get(id)!), 0);
+    }
+  }
+  return { endCents: end, startCents: start, changeCents, paidCents: paid, ...(setChanged ? { setChanged: true } : {}) };
 }
 
 // ── the reads ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -164,7 +190,10 @@ async function weeklyParts(householdId: string, ownerUserId: string): Promise<{ 
 async function weekSpend(householdId: string, start: string, parts: ReadonlyArray<{ id: string }>) {
   const facts = await buildSpendingFacts(householdId, start, weekEndFor(start));
   const by = new Map(facts.byCategory.map((c) => [c.categoryId, cents(c.total)]));
-  return { by, spentCents: parts.reduce((t, p) => t + (by.get(p.id) ?? 0), 0), transactionCount: facts.householdSpend.transactionCount };
+  // "Has data" counts purchases in the weekly-line categories only: rent and bills are no sign the weekly lines were read.
+  const counted = new Set(parts.map((p) => p.id));
+  const transactionCount = facts.byCategory.filter((c) => counted.has(c.categoryId)).reduce((t, c) => t + c.txnCount, 0);
+  return { by, spentCents: parts.reduce((t, p) => t + (by.get(p.id) ?? 0), 0), transactionCount };
 }
 
 async function debtDays(householdId: string, weekStart: string, weekEnd: string): Promise<DebtDay[]> {
@@ -187,6 +216,19 @@ async function debtDays(householdId: string, weekStart: string, weekEnd: string)
       paidMtdCents: m.debtPaidDownGenuineMtd == null ? null : Math.round(m.debtPaidDownGenuineMtd * 100),
     };
   });
+}
+
+async function debtBalances(householdId: string, weekStart: string, weekEnd: string): Promise<DebtBalanceDay[]> {
+  const rows = await db
+    .select({ debtId: debtProgressSnapshotsTable.debtId, asOf: debtProgressSnapshotsTable.asOf, balance: debtProgressSnapshotsTable.balanceEffective })
+    .from(debtProgressSnapshotsTable)
+    .where(
+      and(
+        eq(debtProgressSnapshotsTable.householdId, householdId),
+        inArray(debtProgressSnapshotsTable.asOf, [addDaysISO(weekStart, -1), weekEnd]),
+      ),
+    );
+  return rows.map((r) => ({ debtId: r.debtId, date: r.asOf, balanceCents: cents(r.balance) }));
 }
 
 async function topPlan(householdId: string, ownerUserId: string, today: string): Promise<ReviewPlan | null> {
@@ -214,7 +256,7 @@ export async function loadWeekReviewFacts(householdId: string, ownerUserId: stri
   const weekEnd = weekEndFor(weekStart);
   const weekly = await weeklyParts(householdId, ownerUserId);
   const [days, plan] = await Promise.all([debtDays(householdId, weekStart, weekEnd), topPlan(householdId, ownerUserId, today)]);
-  const debt = debtOf(days, weekStart, weekEnd);
+  const debt = debtOf(days, weekStart, weekEnd, await debtBalances(householdId, weekStart, weekEnd));
   if (!weekly) {
     return { version: REVIEW_FACTS_VERSION, weekStart, weekEnd, lines: [], total: null, transactionCount: 0, debt, wins: winsOf({ lines: [], total: null, transactionCount: 0, debt, weeksUnder: 0 }), plan };
   }
@@ -256,6 +298,15 @@ export async function persistWeekReview(householdId: string, facts: WeekReviewFa
     .from(watchWeekReviewsTable)
     .where(and(eq(watchWeekReviewsTable.householdId, householdId), eq(watchWeekReviewsTable.weekStart, facts.weekStart)));
   return { facts: (row?.facts as WeekReviewFacts | undefined) ?? facts, created: false };
+}
+
+/** The stored review of one week, or null when none was written. */
+export async function storedWeekReview(householdId: string, weekStart: string): Promise<WeekReviewFacts | null> {
+  const [row] = await db
+    .select({ facts: watchWeekReviewsTable.facts })
+    .from(watchWeekReviewsTable)
+    .where(and(eq(watchWeekReviewsTable.householdId, householdId), eq(watchWeekReviewsTable.weekStart, weekStart)));
+  return (row?.facts as WeekReviewFacts | undefined) ?? null;
 }
 
 /** The most recent stored review, or null when none has been written yet. */
