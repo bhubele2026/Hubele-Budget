@@ -12170,12 +12170,45 @@ export const UndoAppliedReviewProposalResponse = zod.object({
  * @summary The hourly Watch, last looks and what it found
  */
 export const GetWatchResponse = zod.object({
+  week: zod
+    .object({
+      start: zod.string(),
+      end: zod.string(),
+      weeklyAmount: zod.number().nullable(),
+      lines: zod
+        .array(
+          zod.object({
+            categoryId: zod.string(),
+            name: zod.string(),
+            amount: zod.number(),
+            spent: zod.number(),
+          }),
+        )
+        .nullable(),
+    })
+    .nullable()
+    .describe(
+      "This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split.",
+    ),
+  bank: zod
+    .object({
+      balance: zod.number().nullable(),
+      asOf: zod.coerce.date().nullable(),
+    })
+    .nullable()
+    .describe(
+      "The checking balance the latest look used and when the bank last sent anything. Null before the first look.",
+    ),
   runs: zod.array(
     zod.object({
       id: zod.string(),
       ranAt: zod.coerce.date(),
       trigger: zod.enum(["hourly", "sync", "manual"]),
       bankDataAsOf: zod.coerce.date().nullable(),
+      error: zod
+        .string()
+        .nullable()
+        .describe("Why a look could not be made; null for a look that ran."),
       checksRun: zod.number(),
       findingsNew: zod.number(),
       findingsOpen: zod.number(),

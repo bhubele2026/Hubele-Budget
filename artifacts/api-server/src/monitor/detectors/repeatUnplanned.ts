@@ -1,3 +1,4 @@
+import { plainMonths } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts, WatchCharge } from "../types";
 import { shortHash } from "../hash";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
@@ -10,6 +11,8 @@ import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHel
 export const REPEAT_AMOUNT_DOLLARS = 2;
 /** A $5 charge is a coffee, as in duplicate_charge. */
 export const REPEAT_MIN_DOLLARS = 5;
+/** A charge within 15% of an active recurring item's amount, in that item's category, IS that item. */
+export const PLANNED_ITEM_FRACTION_PERCENT = 15;
 
 const monthOf = (iso: string): string => iso.slice(0, 7);
 function monthBefore(month: string, n: number): string {
@@ -23,6 +26,12 @@ export function similarAmount(a: number, b: number): boolean {
   return diff <= REPEAT_AMOUNT_DOLLARS * 100 || diff * 10 <= Math.min(cents(a), cents(b));
 }
 
+/** True when an active recurring item sits in the charge's category at about its size. */
+function isItsCategorysPlan(c: WatchCharge, items: ReadonlyArray<{ categoryId: string; amount: number }>): boolean {
+  if (!c.categoryId) return false;
+  return items.some((i) => i.categoryId === c.categoryId && Math.abs(cents(c.spend) - cents(i.amount)) * 100 <= cents(i.amount) * PLANNED_ITEM_FRACTION_PERCENT);
+}
+
 export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
   if ("skipped" in w) return w;
@@ -34,7 +43,7 @@ export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
   const answered = new Set(w.answeredRepeatHashes);
   const by = new Map<string, WatchCharge[]>();
   for (const c of w.charges) {
-    if (c.signature === "" || c.paysDebt || c.spend < REPEAT_MIN_DOLLARS) continue;
+    if (c.signature === "" || c.spend < REPEAT_MIN_DOLLARS) continue;
     if (monthOf(c.date) !== m1 && monthOf(c.date) !== m2) continue;
     const list = by.get(c.signature) ?? [];
     list.push(c);
@@ -45,7 +54,7 @@ export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
     if (covered.has(sig)) continue;
     const hash = shortHash(sig);
     if (answered.has(hash)) continue;
-    if (list.some((c) => planned.has(c.id))) continue;
+    if (list.some((c) => planned.has(c.id) || isItsCategorysPlan(c, w.plannedItems))) continue;
     // Exactly ONE charge in each month: a merchant the household visits again and again (a grocer) is not a repeat.
     const inM2 = list.filter((c) => monthOf(c.date) === m2);
     const inM1 = list.filter((c) => monthOf(c.date) === m1);
@@ -55,10 +64,10 @@ export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
     if (!similarAmount(a.spend, b.spend)) continue;
     out.push({
       kind: "repeat_unplanned",
-      dedupeKey: `repeat_unplanned:${hash}:${thisMonth}`,
+      dedupeKey: `repeat_unplanned:${hash}`,
       severity: "info",
       confidence: "estimate",
-      payload: withSummary(`A charge of about ${say(b.spend)} came in ${m2} and ${m1} and is on no plan.`, {
+      payload: withSummary(`A charge of about ${say(b.spend)} came in ${plainMonths([m2, m1])} and is on no plan.`, {
         merchantHash: hash,
         txnIds: [a.id, b.id],
         amounts: [a.spend, b.spend],

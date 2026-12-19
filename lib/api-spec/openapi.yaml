@@ -9786,12 +9786,13 @@ components:
     WatchRunRow:
       type: object
       additionalProperties: false
-      required: [id, ranAt, trigger, bankDataAsOf, checksRun, findingsNew, findingsOpen]
+      required: [id, ranAt, trigger, bankDataAsOf, checksRun, findingsNew, findingsOpen, error]
       properties:
         id: { type: string }
         ranAt: { type: string, format: date-time }
         trigger: { type: string, enum: [hourly, sync, manual] }
         bankDataAsOf: { type: ["string", "null"], format: date-time }
+        error: { type: ["string", "null"], description: "Why a look could not be made; null for a look that ran." }
         checksRun: { type: integer }
         findingsNew: { type: integer }
         findingsOpen: { type: integer }
@@ -9799,8 +9800,36 @@ components:
     WatchResponse:
       type: object
       additionalProperties: false
-      required: [runs, open, closed, texts]
+      required: [runs, open, closed, texts, week, bank]
       properties:
+        week:
+          description: "This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split."
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [start, end, weeklyAmount, lines]
+          properties:
+            start: { type: string }
+            end: { type: string }
+            weeklyAmount: { type: ["number", "null"] }
+            lines:
+              type: ["array", "null"]
+              items:
+                type: object
+                additionalProperties: false
+                required: [categoryId, name, amount, spent]
+                properties:
+                  categoryId: { type: string }
+                  name: { type: string }
+                  amount: { type: number }
+                  spent: { type: number }
+        bank:
+          description: "The checking balance the latest look used and when the bank last sent anything. Null before the first look."
+          type: ["object", "null"]
+          additionalProperties: false
+          required: [balance, asOf]
+          properties:
+            balance: { type: ["number", "null"] }
+            asOf: { type: ["string", "null"], format: date-time }
         runs:
           type: array
           items: { $ref: "#/components/schemas/WatchRunRow" }

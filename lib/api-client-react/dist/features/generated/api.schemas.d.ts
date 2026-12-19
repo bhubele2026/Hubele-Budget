@@ -6317,10 +6317,42 @@ export interface WatchRunRow {
     trigger: WatchRunRowTrigger;
     /** @nullable */
     bankDataAsOf: string | null;
+    /**
+     * Why a look could not be made; null for a look that ran.
+     * @nullable
+     */
+    error: string | null;
     checksRun: number;
     findingsNew: number;
     findingsOpen: number;
 }
+/**
+ * This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split.
+ * @nullable
+ */
+export type WatchResponseWeek = {
+    start: string;
+    end: string;
+    /** @nullable */
+    weeklyAmount: number | null;
+    /** @nullable */
+    lines: {
+        categoryId: string;
+        name: string;
+        amount: number;
+        spent: number;
+    }[] | null;
+} | null;
+/**
+ * The checking balance the latest look used and when the bank last sent anything. Null before the first look.
+ * @nullable
+ */
+export type WatchResponseBank = {
+    /** @nullable */
+    balance: number | null;
+    /** @nullable */
+    asOf: string | null;
+} | null;
 export type WatchResponseTextsMode = (typeof WatchResponseTextsMode)[keyof typeof WatchResponseTextsMode];
 export declare const WatchResponseTextsMode: {
     readonly off: "off";
@@ -6329,6 +6361,16 @@ export type WatchResponseTexts = {
     mode: WatchResponseTextsMode;
 };
 export interface WatchResponse {
+    /**
+     * This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split.
+     * @nullable
+     */
+    week: WatchResponseWeek;
+    /**
+     * The checking balance the latest look used and when the bank last sent anything. Null before the first look.
+     * @nullable
+     */
+    bank: WatchResponseBank;
     runs: WatchRunRow[];
     open: WatchFinding[];
     closed: WatchFinding[];

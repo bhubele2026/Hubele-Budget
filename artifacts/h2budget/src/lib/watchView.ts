@@ -19,8 +19,9 @@ export function clockWords(iso: string, now: Date = new Date()): string {
 }
 
 /** "Looked 3:05 PM. All clear." / "Looked 3:05 PM. 2 open." / "Not looked yet." */
-export function lastLookLine(run: Pick<WatchRunRow, "ranAt" | "findingsOpen"> | null | undefined, openNow: number, now: Date = new Date()): string {
+export function lastLookLine(run: Pick<WatchRunRow, "ranAt" | "findingsOpen"> & { error?: string | null } | null | undefined, openNow: number, now: Date = new Date()): string {
   if (!run) return "Not looked yet.";
+  if (run.error) return `Could not look at ${clockWords(run.ranAt, now)}.`;
   const open = openNow;
   return `Looked ${clockWords(run.ranAt, now)}. ${open === 0 ? "All clear." : `${open} open.`}`;
 }

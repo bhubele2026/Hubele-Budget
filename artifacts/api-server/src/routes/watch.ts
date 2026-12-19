@@ -17,6 +17,8 @@ const router: IRouter = Router();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const WATCH_RUNS_SHOWN = 24;
 export const WATCH_CLOSED_SHOWN = 20;
+/** The most open findings one read returns (a household never has this many; the cap keeps the read bounded). */
+export const WATCH_OPEN_SHOWN = 200;
 /** The most days one `GET /watch/record` may ask for (inclusive of both ends), as `GET /metrics`. */
 export const MAX_RECORD_DAYS = 93;
 const DEFAULT_RECORD_DAYS = 30;
@@ -109,7 +111,9 @@ router.get("/watch", requireAuth, async (req, res): Promise<void> => {
     db
       .select()
       .from(agentFindingsTable)
-      .where(and(eq(agentFindingsTable.householdId, householdId), isNull(agentFindingsTable.resolvedAt), isNull(agentFindingsTable.dismissedAt))),
+      .where(and(eq(agentFindingsTable.householdId, householdId), isNull(agentFindingsTable.resolvedAt), isNull(agentFindingsTable.dismissedAt)))
+      .orderBy(desc(agentFindingsTable.lastSeen))
+      .limit(WATCH_OPEN_SHOWN),
     db
       .select()
       .from(agentFindingsTable)
@@ -122,7 +126,12 @@ router.get("/watch", requireAuth, async (req, res): Promise<void> => {
       (SEVERITY_RANK[b.severity as FindingSeverity] ?? 0) - (SEVERITY_RANK[a.severity as FindingSeverity] ?? 0) ||
       b.lastSeen.getTime() - a.lastSeen.getTime(),
   );
+  // The strip and the balance are the latest successful look's own, so they agree with the findings it made.
+  const latest = runs.find((r) => (r.detail as { week?: unknown } | null)?.week !== undefined);
+  const ld = (latest?.detail ?? {}) as { week?: { start: string; end: string; weeklyAmount: number | null; lines: unknown[] | null }; bank?: { balance: number | null; asOf: string | null } };
   res.json({
+    week: ld.week ?? null,
+    bank: ld.bank ?? null,
     runs: runs.map((r) => ({
       id: r.id,
       ranAt: r.ranAt.toISOString(),
@@ -131,6 +140,7 @@ router.get("/watch", requireAuth, async (req, res): Promise<void> => {
       checksRun: r.checksRun,
       findingsNew: r.findingsNew,
       findingsOpen: r.findingsOpen,
+      error: typeof (r.detail as { error?: unknown } | null)?.error === "string" ? ((r.detail as { error: string }).error) : null,
     })),
     open: await viewAll(householdId, open),
     closed: await viewAll(householdId, closedRows),

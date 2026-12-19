@@ -6,10 +6,22 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WatchFinding } from "./watchFinding";
+import type { WatchResponseBank } from "./watchResponseBank";
 import type { WatchResponseTexts } from "./watchResponseTexts";
+import type { WatchResponseWeek } from "./watchResponseWeek";
 import type { WatchRunRow } from "./watchRunRow";
 
 export interface WatchResponse {
+  /**
+   * This week's weekly lines as the latest look saw them (the same look the findings come from). Null before the first look, or with no weekly split.
+   * @nullable
+   */
+  week: WatchResponseWeek;
+  /**
+   * The checking balance the latest look used and when the bank last sent anything. Null before the first look.
+   * @nullable
+   */
+  bank: WatchResponseBank;
   runs: WatchRunRow[];
   open: WatchFinding[];
   closed: WatchFinding[];

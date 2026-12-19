@@ -12,6 +12,12 @@ const h = vi.hoisted(() => ({
   answered: [] as Array<{ id: string; data: { answer: string } }>,
   ran: 0,
   recordParams: [] as unknown[],
+  mutationOpts: [] as Array<{ mutation?: { meta?: unknown; onSuccess?: () => void } }>,
+  invalidations: [] as Array<{ predicate?: (q: { queryKey: unknown[] }) => boolean }>,
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: (a: { predicate?: (q: { queryKey: unknown[] }) => boolean }) => h.invalidations.push(a) }),
 }));
 
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => h.owner }));
@@ -28,11 +34,18 @@ vi.mock("@workspace/api-client-react/features", () => ({
     h.recordParams.push(params);
     return { data: h.record, isLoading: false, isError: false };
   },
-  useAnswerWatchFinding: () => ({ mutate: (v: { id: string; data: { answer: string } }) => h.answered.push(v), isPending: false, isError: false }),
-  useRunWatch: () => ({ mutate: () => (h.ran += 1), isPending: false, isError: false }),
+  useAnswerWatchFinding: (o: (typeof h.mutationOpts)[number]) => {
+    h.mutationOpts.push(o);
+    return { mutate: (v: { id: string; data: { answer: string } }) => h.answered.push(v), isPending: false, isError: false };
+  },
+  useRunWatch: (o: (typeof h.mutationOpts)[number]) => {
+    h.mutationOpts.push(o);
+    return { mutate: () => (h.ran += 1), isPending: false, isError: false };
+  },
 }));
 
 import WatchPage from "./index";
+import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 
 const finding = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -73,10 +86,22 @@ beforeEach(() => {
   h.answered = [];
   h.ran = 0;
   h.recordParams = [];
+  h.mutationOpts = [];
+  h.invalidations = [];
   h.watch = {
-    runs: [{ id: "r1", ranAt: "2026-12-19T21:05:00.000Z", trigger: "hourly", bankDataAsOf: "2026-12-19T19:00:00.000Z", checksRun: 16, findingsNew: 1, findingsOpen: 2 }],
+    week: {
+      start: "2026-12-13",
+      end: "2026-12-19",
+      weeklyAmount: 70,
+      lines: [
+        { categoryId: "ca", name: "Line A", spent: 52, amount: 40 },
+        { categoryId: "cb", name: "Line B", spent: 17, amount: 20 },
+      ],
+    },
+    bank: { balance: 2400.5, asOf: "2026-12-19T19:00:00.000Z" },
+    runs: [{ id: "r1", ranAt: "2026-12-19T21:05:00.000Z", trigger: "hourly", bankDataAsOf: "2026-12-19T19:00:00.000Z", checksRun: 10, findingsNew: 1, findingsOpen: 2, error: null }],
     open: [finding("f1"), finding("f2", { severity: "watch", summary: "Line B: $17 spent of $20 this week.", merchant: "HOLLOW CAFE" })],
-    closed: [finding("c1", { closedAt: "2026-12-18T16:00:00.000Z", answer: "expected", summary: "A charge of $120 on 2026-12-18 is on no plan." })],
+    closed: [finding("c1", { closedAt: "2026-12-18T16:00:00.000Z", answer: "expected", summary: "A charge of $120 on Dec 18 is not in any budget line." })],
     texts: { mode: "off" },
   };
   h.record = { from: "2026-11-20", to: "2026-12-19", days: [day("2026-12-18", { bankBalance: 2300, needsYou: null }), day("2026-12-19"), day("2026-12-17", { version: 1, bankBalance: null, weeklySpent: null, weeklyLines: null, avalancheMtd: null })] };
@@ -120,13 +145,43 @@ describe("the Watch page", () => {
     ]);
   });
 
-  it("This week: each line with spent of amount, from the newest day that has lines", () => {
+  it("This week: each line with spent of amount, from the latest look's own lines (not the daily record)", () => {
+    // The record says something else; the strip must follow the look the findings came from.
+    h.record = { from: "2026-11-20", to: "2026-12-19", days: [day("2026-12-19", { weeklyLines: [{ categoryId: "ca", name: "Line A", spent: 1, amount: 40 }], weeklySpent: 1 })] };
     render(<WatchPage />);
     const a = screen.getByTestId("watch-week-ca");
     expect(a.textContent).toContain("Line A");
     expect(a.textContent).toContain("$52 of $40");
     expect(screen.getByTestId("watch-week-cb").textContent).toContain("$17 of $20");
-    expect(screen.getByTestId("watch-week").textContent).toContain("$69 of $70");
+    expect(screen.getByTestId("watch-week").textContent).toContain("$69 of $60");
+  });
+
+  it("This week: no lines before the first look", () => {
+    (h.watch as { week: unknown }).week = null;
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-week-none")).toBeTruthy();
+  });
+
+  it("Expected, Dismiss and Look now opt out of the global write rule and mark the Watch and the findings list stale", () => {
+    render(<WatchPage />);
+    expect(h.mutationOpts).toHaveLength(2);
+    for (const o of h.mutationOpts) {
+      expect(o.mutation?.meta).toBe(OWN_INVALIDATION);
+      o.mutation?.onSuccess?.();
+    }
+    const keys = [["/api/watch"], ["/api/watch/record"], ["/api/agent/findings"], ["/api/spine"]];
+    const hit = (k: string) => h.invalidations.some((i) => i.predicate?.({ queryKey: [k] }));
+    expect(hit("/api/watch")).toBe(true);
+    expect(hit("/api/watch/record")).toBe(true);
+    expect(hit("/api/agent/findings")).toBe(true);
+    expect(hit("/api/spine")).toBe(false);
+    expect(keys).toHaveLength(4);
+  });
+
+  it("a look that could not be made says so", () => {
+    (h.watch as { runs: unknown[] }).runs = [{ id: "r1", ranAt: "2026-12-19T21:05:00.000Z", trigger: "hourly", bankDataAsOf: null, checksRun: 0, findingsNew: 0, findingsOpen: 0, error: "boom" }];
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-last-look").textContent).toBe("Could not look at 3:05 PM.");
   });
 
   it("Record: newest first, whole dollars, a dash where a version-1 day has no value, two sparklines", () => {

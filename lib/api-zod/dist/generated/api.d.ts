@@ -29142,16 +29142,69 @@ export declare const UndoAppliedReviewProposalResponse: zod.ZodObject<{
  * @summary The hourly Watch, last looks and what it found
  */
 export declare const GetWatchResponse: zod.ZodObject<{
+    week: zod.ZodNullable<zod.ZodObject<{
+        start: zod.ZodString;
+        end: zod.ZodString;
+        weeklyAmount: zod.ZodNullable<zod.ZodNumber>;
+        lines: zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
+            categoryId: zod.ZodString;
+            name: zod.ZodString;
+            amount: zod.ZodNumber;
+            spent: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }, {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }>, "many">>;
+    }, "strip", zod.ZodTypeAny, {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    }, {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    }>>;
+    bank: zod.ZodNullable<zod.ZodObject<{
+        balance: zod.ZodNullable<zod.ZodNumber>;
+        asOf: zod.ZodNullable<zod.ZodDate>;
+    }, "strip", zod.ZodTypeAny, {
+        balance: number | null;
+        asOf: Date | null;
+    }, {
+        balance: number | null;
+        asOf: Date | null;
+    }>>;
     runs: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
         ranAt: zod.ZodDate;
         trigger: zod.ZodEnum<["hourly", "sync", "manual"]>;
         bankDataAsOf: zod.ZodNullable<zod.ZodDate>;
+        error: zod.ZodNullable<zod.ZodString>;
         checksRun: zod.ZodNumber;
         findingsNew: zod.ZodNumber;
         findingsOpen: zod.ZodNumber;
     }, "strip", zod.ZodTypeAny, {
         id: string;
+        error: string | null;
         ranAt: Date;
         trigger: "manual" | "hourly" | "sync";
         bankDataAsOf: Date | null;
@@ -29160,6 +29213,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
         findingsOpen: number;
     }, {
         id: string;
+        error: string | null;
         ranAt: Date;
         trigger: "manual" | "hourly" | "sync";
         bankDataAsOf: Date | null;
@@ -29243,8 +29297,13 @@ export declare const GetWatchResponse: zod.ZodObject<{
         mode: "off";
     }>;
 }, "strip", zod.ZodTypeAny, {
+    bank: {
+        balance: number | null;
+        asOf: Date | null;
+    } | null;
     runs: {
         id: string;
+        error: string | null;
         ranAt: Date;
         trigger: "manual" | "hourly" | "sync";
         bankDataAsOf: Date | null;
@@ -29252,6 +29311,17 @@ export declare const GetWatchResponse: zod.ZodObject<{
         findingsNew: number;
         findingsOpen: number;
     }[];
+    week: {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    } | null;
     open: {
         id: string;
         kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";
@@ -29280,8 +29350,13 @@ export declare const GetWatchResponse: zod.ZodObject<{
         mode: "off";
     };
 }, {
+    bank: {
+        balance: number | null;
+        asOf: Date | null;
+    } | null;
     runs: {
         id: string;
+        error: string | null;
         ranAt: Date;
         trigger: "manual" | "hourly" | "sync";
         bankDataAsOf: Date | null;
@@ -29289,6 +29364,17 @@ export declare const GetWatchResponse: zod.ZodObject<{
         findingsNew: number;
         findingsOpen: number;
     }[];
+    week: {
+        weeklyAmount: number | null;
+        lines: {
+            amount: number;
+            categoryId: string;
+            name: string;
+            spent: number;
+        }[] | null;
+        start: string;
+        end: string;
+    } | null;
     open: {
         id: string;
         kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep";

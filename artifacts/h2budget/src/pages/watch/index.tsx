@@ -3,6 +3,7 @@
 // day-by-day record. It reads what the look stored (`GET /watch`, `GET /watch/record`): no figure is computed here,
 // no chart library is loaded (the sparklines are hand-drawn), and the page is a lazy chunk off the landing path.
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useAnswerWatchFinding,
   useGetWatch,
@@ -12,6 +13,7 @@ import {
 } from "@workspace/api-client-react/features";
 import { Sparkline } from "@/components/viz/Sparkline";
 import { useOwner } from "@/hooks/useOwner";
+import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 import { householdToday } from "@/lib/householdDay";
 import { addDaysISO } from "@workspace/avalanche-core/householdTime";
 import { shortDate } from "@/lib/dates";
@@ -76,16 +78,24 @@ export default function WatchPage() {
   const [showHandled, setShowHandled] = useState(false);
   const recordParams = useMemo(() => ({ from: addDaysISO(today, -(Number(span) - 1)), to: today }), [today, span]);
   const record = useGetWatchRecord(recordParams, { query: RECORD_CACHE as never });
-  const answer = useAnswerWatchFinding();
-  const run = useRunWatch();
+  // These two writes move only the Watch and the findings list, so they opt out of the global write rule and mark
+  // exactly those stale.
+  const queryClient = useQueryClient();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ predicate: (q) => /^\/api\/(watch|agent\/findings)/.test(String(q.queryKey[0])) });
+  };
+  const answer = useAnswerWatchFinding({ mutation: { meta: OWN_INVALIDATION, onSuccess: refresh } });
+  const run = useRunWatch({ mutation: { meta: OWN_INVALIDATION, onSuccess: refresh } });
 
   const data = watch.data;
   const open = data?.open ?? [];
   const closed = data?.closed ?? [];
   const lastRun = data?.runs[0] ?? null;
-  // The weekly strip is the latest day's record: this week's lines as the hourly look saw them.
+  // The weekly strip is the latest look's own lines (`GET /watch` `week`): the same look the findings came from.
   const days = record.data?.days ?? [];
-  const latest = [...days].sort((a, b) => b.date.localeCompare(a.date)).find((d) => d.weeklyLines != null) ?? null;
+  const weekLines = data?.week?.lines ?? null;
+  const weekSpent = weekLines ? weekLines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100 : null;
+  const weekCap = weekLines ? weekLines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100 : null;
   const rows = recordRowsNewestFirst(days, Number(span));
   const bankSeries = seriesOf(days, (d) => d.bankBalance);
   const debtSeries = seriesOf(days, (d) => d.debtTotal);
@@ -135,10 +145,10 @@ export default function WatchPage() {
         {answer.isError ? <div className="mt-2 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
-      <Card title="This week" aside={latest ? `${latest.weeklySpent != null ? whole(latest.weeklySpent) : "—"} of ${latest.weeklyCap != null ? whole(latest.weeklyCap) : "—"}` : undefined} className="span-12" data-testid="watch-week">
-        {latest?.weeklyLines && latest.weeklyLines.length > 0 ? (
+      <Card title="This week" aside={weekLines && weekSpent != null && weekCap != null ? `${whole(weekSpent)} of ${whole(weekCap)}` : undefined} className="span-12" data-testid="watch-week">
+        {weekLines && weekLines.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
-            {latest.weeklyLines.map((l, i) => {
+            {weekLines.map((l, i) => {
               const pct = l.amount > 0 ? Math.min(100, (l.spent / l.amount) * 100) : l.spent > 0 ? 100 : 0;
               const over = l.spent > l.amount;
               return (

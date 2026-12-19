@@ -1,3 +1,4 @@
+import { plainDay } from "@workspace/avalanche-core";
 import type { MonitorFacts } from "../types";
 import { shortHash } from "../hash";
 import { needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
@@ -26,7 +27,7 @@ export function detectNewSubscription(facts: MonitorFacts): CheckResult {
       dedupeKey: `new_subscription:${hash}`,
       severity: "watch",
       confidence: "estimate",
-      payload: withSummary(`A first charge of ${say(f.spend)} landed in a subscription category on ${f.firstDate}.`, {
+      payload: withSummary(`First charge H2 has seen from this store: ${say(f.spend)} on ${plainDay(f.firstDate)}.`, {
         merchantHash: hash,
         txnIds: [f.txnId],
         amount: f.spend,

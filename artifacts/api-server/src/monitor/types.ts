@@ -106,8 +106,6 @@ export interface WatchCharge {
   /** `merchantSignature(description)`: compared and hashed, never stored. */
   signature: string;
   categoryId: string | null;
-  /** The charge pays a debt (a payment, not spending). */
-  paysDebt: boolean;
 }
 
 /** (Watch W1) One weekly split line with this week's spend. */
@@ -134,8 +132,24 @@ export interface WatchFacts {
   /** The Budget month's lines, as `GET /budget/months/:m` returns them (the slice the over rule reads). */
   monthLines: import("@workspace/avalanche-core").MonthLineLike[];
   weeklyCategoryIds: string[];
-  lateItems: Array<{ key: string; itemId: string; label: string; dueDate: string; planned: string | null }>;
+  lateItems: Array<{
+    key: string;
+    itemId: string;
+    label: string;
+    dueDate: string;
+    planned: string | null;
+    /** The ledger's fate for it (`suggested`, `partial`, `on_curve`, ...) and the plan's kind. */
+    fate: string;
+    eventKind: "income" | "expense";
+  }>;
+  /** Posted purchases, as the pages count them (`buildSpendingFacts(...).spendRows`), oldest first. */
   charges: WatchCharge[];
+  /** Categories a weekly split line or a budgeted (plan above $0) monthly line covers. */
+  /** The Budget month's "Avalanche payment" line: paid so far and planned, dollars; null when there is no such line. */
+  avalanche: { mtd: number; planMonthly: number } | null;
+  budgetedCategoryIds: string[];
+  /** Active recurring items' category and size: a charge in that category near that size is the item. */
+  plannedItems: Array<{ categoryId: string; amount: number }>;
   /** Transactions a plan or a confirmed answer already covers. */
   plannedTxnIds: string[];
   /** `merchantSignature` of every active recurring item's name. */
@@ -148,11 +162,14 @@ export interface WatchFacts {
   subscriptionFirstSeen: Array<{ signature: string; firstDate: string; txnId: string; spend: number; categoryId: string }>;
   debt: {
     weekly: boolean;
-    /** This week's payment day (Sun to Sat week), null when the avalanche is monthly. */
-    payDate: string | null;
-    payDateAnswered: boolean;
-    planMonthly: number | null;
-    avalancheMtd: number | null;
+    /** The next payment day the weekly plan lists (today or later) and what it is due to pay: the plan's own `due`. */
+    nextWeek: { date: string; due: number; answered: boolean } | null;
+    /**
+     * The most recent payment day that has passed (inside the last 7 days) that an earlier look saw listed with a
+     * plan amount above $0, and that is neither paid ("We paid it") nor answered. Null when none, or when no earlier
+     * look saw that day (the plan lists only today forward).
+     */
+    missedWeek: { date: string; due: number } | null;
   };
   snapshots: { days: number; cards: Array<{ debtId: string; name: string; today: number; weekAgo: number }> };
 }

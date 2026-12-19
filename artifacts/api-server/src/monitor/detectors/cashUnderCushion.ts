@@ -1,3 +1,4 @@
+import { plainDay } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
 import { detectShortfall } from "./shortfall";
 import { needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
@@ -19,10 +20,10 @@ export function detectCashUnderCushion(facts: MonitorFacts): CheckResult {
   if (same) return [];
   const f: Finding = {
     kind: "cash_under_cushion",
-    dedupeKey: `cash_under_cushion:household:${lowestDate}`,
+    dedupeKey: "cash_under_cushion:household",
     severity: lowestProjected < 0 ? "high" : "watch",
     confidence: facts.position.confidence === "estimated" || facts.position.degraded ? "estimate" : "confirmed",
-    payload: withSummary(`Checking is projected to dip to ${say(lowestProjected)} on ${lowestDate}, under the ${say(cashBuffer)} cushion.`, {
+    payload: withSummary(`Checking is projected to dip to ${say(lowestProjected)} on ${plainDay(lowestDate)}, under the ${say(cashBuffer)} cushion.`, {
       lowestProjected,
       lowestDate,
       cashBuffer,

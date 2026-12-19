@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { agentFindingsTable, db, householdMetricsDailyTable, householdsTable, watchRunsTable } from "@workspace/db";
 import { METRICS_VERSION } from "@workspace/avalanche-core";
 import { logger } from "../lib/logger";
@@ -6,15 +6,20 @@ import { householdTodayISO } from "../lib/householdClock";
 import { writeDailyMetrics } from "../lib/metricsSnapshot";
 import { runWatchChecks, type CheckDetail } from "./detectors";
 import { loadMonitorFacts } from "./facts";
-import { upsertFindings } from "./store";
+import { upsertFindings, type FindingEvent } from "./store";
 import type { FindingKind, MonitorFacts } from "./types";
 
 // (Watch W1) ONE LOOK at one household's budget: read what is already stored once, run every check, upsert the
 // findings through the monitor's own store, write one `watch_runs` row, and start today's record if it has none.
 //
 // ⭐ NEVER A BANK CALL. The look reads only what the free webhook sync already stored (`loadMonitorFacts` reads the
-// database; watchNoPlaid.test.ts fails if anything under the Watch imports the Plaid client). ⭐ It writes no money
+// database; watch.integration.test.ts traps the Plaid client and fails if a look calls it). ⭐ It writes no money
 // data: no transaction, budget, plan or balance changes. It writes its own run row, findings, and the daily record.
+// ⭐ It judges ONLY the ten Watch kinds (`WATCH_CHECKS`). The monitor's six kinds stay with `monitor/run.ts`, which
+// writes their Activity rows.
+
+/** At most this many new findings per look (highest severity first); the rest wait for the next look. */
+export const MAX_NEW_PER_RUN = 8;
 
 export type WatchTrigger = "hourly" | "sync" | "manual";
 
@@ -24,7 +29,9 @@ export interface WatchRunResult {
   checksRun: number;
   findingsOpen: number;
   findingsNew: number;
-  detail: Record<string, CheckDetail | Record<string, unknown>>;
+  /** What the look did with each finding it touched (new, a new step, a plain refresh, a re-open): the texts stage reads this. */
+  events: Array<{ id: string; kind: string; event: FindingEvent }>;
+  detail: Record<string, CheckDetail | Record<string, unknown> | number | boolean>;
   /** True when an hourly tick found this hour's look already made. */
   alreadyDone: boolean;
 }
@@ -39,6 +46,8 @@ export interface RunWatchOptions {
 }
 
 const HOUR_MS = 3600 * 1000;
+/** A look that failed left a row with an error: it is not "this hour's look" and not a first look's predecessor. */
+const noError = sql`${watchRunsTable.detail}->>'error' is null`;
 
 export async function runWatch(householdId: string, opts: RunWatchOptions = {}): Promise<WatchRunResult> {
   const started = Date.now();
@@ -51,9 +60,9 @@ export async function runWatch(householdId: string, opts: RunWatchOptions = {}):
     const [existing] = await db
       .select({ id: watchRunsTable.id })
       .from(watchRunsTable)
-      .where(and(eq(watchRunsTable.householdId, householdId), eq(watchRunsTable.trigger, "hourly"), gte(watchRunsTable.ranAt, hourStart)))
+      .where(and(eq(watchRunsTable.householdId, householdId), eq(watchRunsTable.trigger, "hourly"), gte(watchRunsTable.ranAt, hourStart), lt(watchRunsTable.ranAt, new Date(hourStart.getTime() + HOUR_MS)), noError))
       .limit(1);
-    if (existing) return { runId: existing.id, trigger, checksRun: 0, findingsOpen: 0, findingsNew: 0, detail: {}, alreadyDone: true };
+    if (existing) return { runId: existing.id, trigger, checksRun: 0, findingsOpen: 0, findingsNew: 0, events: [], detail: {}, alreadyDone: true };
   }
 
   let ownerUserId = opts.ownerUserId;
@@ -64,17 +73,59 @@ export async function runWatch(householdId: string, opts: RunWatchOptions = {}):
   }
   const todayISO = opts.todayISO ?? householdTodayISO(now);
 
-  const facts = opts.facts ?? (await loadMonitorFacts(householdId, ownerUserId, todayISO, now, { watch: true }));
+  try {
+    return await look(householdId, ownerUserId, trigger, now, todayISO, started, opts.facts);
+  } catch (err) {
+    // A look that throws still leaves its own row, with the error, so the page can say it could not look.
+    const message = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+    await db
+      .insert(watchRunsTable)
+      .values({ householdId, ranAt: now, trigger, checksRun: 0, findingsOpen: 0, findingsNew: 0, detail: { error: message }, durationMs: Date.now() - started })
+      .catch((e) => logger.error({ err: e }, "watch: could not record the failure"));
+    throw err;
+  }
+}
+
+async function look(
+  householdId: string,
+  ownerUserId: string,
+  trigger: WatchTrigger,
+  now: Date,
+  todayISO: string,
+  started: number,
+  handedFacts: MonitorFacts | undefined,
+): Promise<WatchRunResult> {
+  const facts = handedFacts ?? (await loadMonitorFacts(householdId, ownerUserId, todayISO, now, { watch: true }));
   const { findings, ranKinds, detail } = runWatchChecks(facts);
 
-  const result = await db.transaction((tx) => upsertFindings(tx, householdId, findings, ranKinds as FindingKind[], now));
+  // A household's first look, and the one after a look that held findings back, is catch-up: what it creates is
+  // marked quiet and never texted.
+  const [lastRun] = await db
+    .select({ detail: watchRunsTable.detail })
+    .from(watchRunsTable)
+    .where(and(eq(watchRunsTable.householdId, householdId), noError))
+    .orderBy(desc(watchRunsTable.ranAt))
+    .limit(1);
+  const lastDeferred = Number((lastRun?.detail as { deferred?: unknown } | undefined)?.deferred ?? 0);
+  const quiet = !lastRun || lastDeferred > 0;
+
+  const result = await db.transaction((tx) =>
+    upsertFindings(tx, householdId, findings, ranKinds as FindingKind[], now, { watch: true, quiet, maxNew: MAX_NEW_PER_RUN }),
+  );
   const [open] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(agentFindingsTable)
     .where(and(eq(agentFindingsTable.householdId, householdId), isNull(agentFindingsTable.resolvedAt), isNull(agentFindingsTable.dismissedAt)));
 
   // Start today's record the day the Watch ships, and on any day no nightly pass has written one yet.
-  const out: WatchRunResult["detail"] = { ...detail };
+  const out: WatchRunResult["detail"] = { ...detail, deferred: result.deferred, quiet };
+  // What the page shows beside the findings, so the strip and the findings are one look: this week's lines and the
+  // bank balance with its as-of time, and the avalanche's next payment day for the next look to judge.
+  if (facts.watch) {
+    out.week = { start: facts.watch.week.start, end: facts.watch.week.end, lines: facts.watch.week.lines, weeklyAmount: facts.watch.week.weeklyAmount };
+    out.bank = { balance: facts.watch.bank.bankToday, asOf: facts.watch.bank.dataAsOf };
+    if (facts.watch.debt.nextWeek) out.debtWeek = facts.watch.debt.nextWeek;
+  }
   try {
     out.record = await ensureTodayRecord(householdId, ownerUserId, todayISO, facts);
   } catch (err) {
@@ -98,7 +149,7 @@ export async function runWatch(householdId: string, opts: RunWatchOptions = {}):
     })
     .returning({ id: watchRunsTable.id });
 
-  return { runId: row!.id, trigger, checksRun, findingsOpen: open?.n ?? 0, findingsNew: result.created.length, detail: out, alreadyDone: false };
+  return { runId: row!.id, trigger, checksRun, findingsOpen: open?.n ?? 0, findingsNew: result.created.length, events: result.events.map((e) => ({ id: e.finding.id, kind: e.finding.kind, event: e.event })), detail: out, alreadyDone: false };
 }
 
 /** Write today's `household_metrics_daily` row only when today has none, or only an older definition's. */

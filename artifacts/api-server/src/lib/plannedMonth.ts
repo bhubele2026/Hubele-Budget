@@ -28,6 +28,10 @@ export type PlannedMonthLate = {
   label: string;
   dueDate: string;
   planned: string | null;
+  /** (Watch W1) The ledger's own fate for it: why it is late. Added for the Watch's wording; no figure uses it. */
+  fate: LedgerPlanFate;
+  /** (Watch W1) The plan's kind (income, bill, debt minimum, ...), as the ledger names it. */
+  eventKind: LedgerPlanOccurrence["eventKind"];
 };
 
 export type PlannedMonth = {
@@ -80,6 +84,8 @@ export function computePlannedMonth(
         label: o.label,
         dueDate: o.dueDate,
         planned: o.amount == null ? null : o.amount.toFixed(2),
+        fate: o.fate,
+        eventKind: o.eventKind,
       });
     } else out.upcoming += 1;
   }

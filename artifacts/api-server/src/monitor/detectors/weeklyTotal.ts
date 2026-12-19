@@ -1,6 +1,6 @@
 import { envelopeRow } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
-import { overStep, WEEKLY_WARN_FRACTION } from "./weeklyLine";
+import { OVER_FLOOR_DOLLARS, WEEKLY_WARN_FRACTION } from "./weeklyLine";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
 // weekly_total: the sum of this week's weekly split lines against the weekly total (the lines add up to the weekly
@@ -16,22 +16,21 @@ export function detectWeeklyTotal(facts: MonitorFacts): CheckResult {
   const over = cents(row.over);
   const base = { weekStart: w.week.start, weekEnd: w.week.end, spent: row.spent, cap: row.plan };
   const out: Finding[] = [];
-  if (over > 0) {
-    const step = overStep(over);
+  if (over >= OVER_FLOOR_DOLLARS * 100) {
     out.push({
       kind: "weekly_total",
-      dedupeKey: `weekly_total:household:${w.week.start}:over${step}`,
+      dedupeKey: `weekly_total:household:${w.week.start}`,
       severity: "high",
       confidence: "confirmed",
-      payload: withSummary(`Everyday spending: ${say(row.spent)} of ${say(row.plan)} this week, ${say(row.over)} over.`, { ...base, over: row.over, step }),
+      payload: withSummary(`Everyday spending: ${say(row.spent)} of ${say(row.plan)} this week, ${say(row.over)} over.`, { ...base, over: row.over, step: 1 }),
     });
   } else if (capC > 0 && spentC >= capC * WEEKLY_WARN_FRACTION) {
     out.push({
       kind: "weekly_total",
-      dedupeKey: `weekly_total:household:${w.week.start}:warn`,
+      dedupeKey: `weekly_total:household:${w.week.start}`,
       severity: "watch",
       confidence: "confirmed",
-      payload: withSummary(`Everyday spending: ${say(row.spent)} of ${say(row.plan)} this week.`, base),
+      payload: withSummary(`Everyday spending: ${say(row.spent)} of ${say(row.plan)} this week.`, { ...base, step: 0 }),
     });
   }
   return out;

@@ -47,12 +47,15 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
 
 export type CheckDetail = { status: "ran"; found: number } | { status: "skipped"; reason: string } | { status: "failed"; reason: string };
 
-/** Every check the Watch makes: the six monitor detectors and the ten new ones. A check that throws fails alone. */
+/**
+ * Every check the Watch makes: the ten new ones, and ONLY those. The six monitor detectors stay with `monitor/run.ts`,
+ * which writes the Activity rows (`agent_actions`) for what they find. A check that throws fails alone.
+ */
 export function runWatchChecks(facts: MonitorFacts): { findings: Finding[]; ranKinds: FindingKind[]; detail: Record<string, CheckDetail> } {
   const findings: Finding[] = [];
   const ranKinds: FindingKind[] = [];
   const detail: Record<string, CheckDetail> = {};
-  const all: Array<{ kind: FindingKind; run: (f: MonitorFacts) => CheckResult }> = [...DETECTORS, ...WATCH_CHECKS];
+  const all = WATCH_CHECKS;
   for (const c of all) {
     try {
       const r = c.run(facts);

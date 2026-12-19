@@ -13,6 +13,11 @@ export interface WatchRunRow {
   trigger: WatchRunRowTrigger;
   /** @nullable */
   bankDataAsOf: Date | null;
+  /**
+   * Why a look could not be made; null for a look that ran.
+   * @nullable
+   */
+  error: string | null;
   checksRun: number;
   findingsNew: number;
   findingsOpen: number;

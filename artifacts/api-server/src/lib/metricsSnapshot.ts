@@ -35,6 +35,7 @@ import { loadGoalsWithCurrent } from "./goals";
 import { computeReviewCounts } from "./reviewCount";
 import { computeDebtPlan } from "./debtPlan";
 import { loadWatchFacts } from "../monitor/watchFacts";
+import { logger } from "./logger";
 import type { WatchFacts } from "../monitor/types";
 
 // (PR-E) THE DAILY METRICS LOADER: reads what `computeDailyMetrics` (avalanche-core)
@@ -190,7 +191,12 @@ export async function computeMetricsForDay(
     buildSpendingFacts(householdId, monthStartOf(today), today),
     loadGoalsWithCurrent(householdId, ownerUserId),
   ]);
-  const watch = await watchDayRecord(householdId, ownerUserId, today, cash, extras.watch);
+  // ⭐ The Watch's piece must never cost the nightly row: if it cannot be built, the day's record keeps every other
+  // field and `watch` is null (readers already treat a missing one as null).
+  const watch = await watchDayRecord(householdId, ownerUserId, today, cash, extras.watch).catch((err) => {
+    logger.warn({ err, householdId }, "metrics: the Watch part of today's record failed; stored as null");
+    return null;
+  });
   return {
     ...computeDailyMetrics({
     ...base,
@@ -237,8 +243,8 @@ async function watchDayRecord(
     weeklySpent: lines ? lines.reduce((t, l) => t + cents(l.spent), 0) / 100 : null,
     weeklyCap: lines ? lines.reduce((t, l) => t + cents(l.amount), 0) / 100 : null,
     needsYou: needs ? needs.total : null,
-    avalancheMtd: w.debt.avalancheMtd,
-    avalanchePlanMonthly: w.debt.planMonthly,
+    avalancheMtd: w.avalanche?.mtd ?? null,
+    avalanchePlanMonthly: w.avalanche?.planMonthly ?? null,
     debtFreeMonth,
   };
 }

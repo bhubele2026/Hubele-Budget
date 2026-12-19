@@ -115,6 +115,13 @@ export interface SpendingFacts {
     txnCount: number;
     pctOfRealSpend: number;
   }[];
+  /**
+   * ⭐ (Watch W1) The purchases this build COUNTED as household spending: each row that `classifyOutflow` called
+   * "spend" (after payment twins, replaced pending and expired holds were set aside), with the filing the pages use
+   * (`effectiveFiling`). The Watch reads its charges from here, so "what is a purchase" is the pages' rule and never
+   * a second one. Oldest first. A figure of the build, not of any one row's refunds.
+   */
+  spendRows: { id: string; date: string; spend: number; description: string; categoryId: string | null; pending: boolean }[];
   byMerchant: {
     name: string;
     total: number;
@@ -247,6 +254,7 @@ async function buildSpendingFactsUncached(
       debtId: transactionsTable.debtId,
       isExternalCardPayment: transactionsTable.isExternalCardPayment,
       pfcDetailed: transactionsTable.pfcDetailed,
+      pending: transactionsTable.pending,
       // (round 4, review H1/H2) THE signal `effectiveFiling` decides hand-vs-
       // automatic and transfer inheritance from.
       isTransferUserOverridden: transactionsTable.isTransferUserOverridden,
@@ -283,6 +291,7 @@ async function buildSpendingFactsUncached(
 
   // --- Accumulators -------------------------------------------------------
   let householdCount = 0;
+  const spendRows: SpendingFacts["spendRows"] = [];
   // (B6) Whole cents per account (and per account and category): purchases and
   // refunds, netted after the loop.
   const spendByAcct = new Map<string, number>();
@@ -423,6 +432,7 @@ async function buildSpendingFactsUncached(
     const acct = netAccountOf(t);
     add(spendByAcct, acct, toCents(spend));
     householdCount += 1;
+    spendRows.push({ id: row.id, date: t.occurredOn, spend, description: t.description ?? "", categoryId: t.categoryId ?? null, pending: row.pending });
 
     if (c.categorized) {
       realTotal += spend;
@@ -622,6 +632,7 @@ async function buildSpendingFactsUncached(
       expiredHolds: round2(expiredHoldsTotal),
     },
     byCategory,
+    spendRows,
     byMerchant,
     dailyBuckets,
     dailyNet,

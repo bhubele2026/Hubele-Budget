@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 
 const OWNER = `watch-${process.pid}-${randomUUID().slice(0, 8)}`;
 const MEMBER = `${OWNER}-member`;
@@ -32,6 +32,16 @@ vi.mock("../lib/plaid", async (orig) => {
       plaidCalls.push("plaid()");
       throw new Error("the Watch must never call Plaid");
     },
+  };
+});
+
+// A switch to make the Watch's fact loader fail (the nightly row and the failed-look row are tested with it).
+const breakWatchFacts = { on: false };
+vi.mock("../monitor/watchFacts", async (orig) => {
+  const actual = await orig<typeof import("../monitor/watchFacts")>();
+  return {
+    ...actual,
+    loadWatchFacts: (...args: Parameters<typeof actual.loadWatchFacts>) => (breakWatchFacts.on ? Promise.reject(new Error("watch facts broke")) : actual.loadWatchFacts(...args)),
   };
 });
 
@@ -56,7 +66,9 @@ import {
   budgetCategoriesTable,
   budgetLinesTable,
   debtProgressSnapshotsTable,
+  agentActionsTable,
   debtsTable,
+  forecastResolutionsTable,
   householdMetricsDailyTable,
   recurringItemsTable,
   settingsTable,
@@ -65,7 +77,10 @@ import {
   weeklySplitLinesTable,
 } from "@workspace/db";
 import { envelopesFromLines, summarizeEnvelopes, type MonthLineLike } from "@workspace/avalanche-core";
-import { runWatch, ensureTodayRecord } from "../monitor/watchRun";
+import { runWatch, ensureTodayRecord, MAX_NEW_PER_RUN } from "../monitor/watchRun";
+import { runMonitor } from "../monitor/run";
+import { writeDailyMetrics } from "../lib/metricsSnapshot";
+import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
 import { loadMonitorFacts } from "../monitor/facts";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { buildBudgetMonthView } from "../routes/budget";
@@ -80,6 +95,7 @@ import forecastRouter from "../routes/forecast";
 import budgetRouter from "../routes/budget";
 import debtsRouter from "../routes/debts";
 import { createTestHousehold } from "./_helpers/testHousehold";
+import { calmFacts } from "./_helpers/monitorFacts";
 
 const app = express();
 app.use(express.json());
@@ -97,7 +113,12 @@ const WEEK = { start: "2026-12-13", end: "2026-12-19" };
 const cat: Record<string, string> = {};
 let weeklyItemId: string;
 let cardId: string;
+let bigTx: string;
 let strangerHH: string;
+
+// Looks are minutes apart, always moving forward.
+let ticks = 0;
+const tick = (): Date => new Date(NOW.getTime() + ++ticks * 60_000);
 
 const get = async (p: string) => {
   const r = await fetch(`${baseUrl}${p}`);
@@ -172,6 +193,10 @@ beforeAll(async () => {
   await db.insert(recurringItemsTable).values({ userId: OWNER, householdId: HH, name: "Cedar Streaming", kind: "subscription", amount: "9.99", frequency: "monthly", dayOfMonth: 20, categoryId: cat.subs });
   await db.insert(recurringItemsTable).values({ userId: OWNER, householdId: HH, name: "Cedar Water", kind: "bill", amount: "84.50", frequency: "monthly", dayOfMonth: 3, categoryId: cat.bills, createdAt: new Date("2026-06-01T12:00:00Z") });
   // The month's plan: Fun money $50; the avalanche line $400.
+  // A planned monthly bill whose bank text never matches its name, paid in the two earlier months (outside the ledger's window).
+  await db.insert(recurringItemsTable).values({ userId: OWNER, householdId: HH, name: "Hollow Electric", kind: "bill", amount: "142.00", frequency: "monthly", dayOfMonth: 28, categoryId: cat.bills, createdAt: new Date("2026-06-01T12:00:00Z") });
+  await tx("ELEC CO 8841", 142, "2026-10-12", cat.bills);
+  await tx("ELEC CO 8841", 144, "2026-11-12", cat.bills);
   await db.insert(budgetLinesTable).values([
     { userId: OWNER, householdId: HH, monthStart: "2026-12-01", categoryId: cat.fun, plannedAmount: "50.00" },
     { userId: OWNER, householdId: HH, monthStart: "2026-12-01", categoryId: cat.aval, plannedAmount: "400.00" },
@@ -181,7 +206,8 @@ beforeAll(async () => {
   // This week: Line A $52 (over $12), Line B $17 (85%), one $120 charge on no plan, a first subscription charge.
   await tx("HOLLOW GROCER", 52, "2026-12-14", cat.a);
   await tx("HOLLOW CAFE", 17, "2026-12-15", cat.b);
-  await tx("CEDAR HARDWARE", 120, "2026-12-18", cat.fun);
+  await tx("CEDAR HARDWARE", 120, "2026-12-18", cat.fun); // budgeted line: Fun money's own check says it, not big_charge
+  bigTx = await tx("HOLLOW ELECTRONICS", 237, "2026-12-18", null); // no budget line holds it
   await tx("HARBOR STREAM PLUS", 15.99, "2026-12-17", cat.subs);
   // A repeat from last two months.
   await tx("MAPLE BAKERY CLUB", 30, "2026-10-09", null);
@@ -217,43 +243,78 @@ const one = (rows: Awaited<ReturnType<typeof findings>>, kind: string, pick?: (f
 };
 
 describe("one look, on invented data", () => {
-  it("runs every check, writes one run row and the findings, and starts today's record", async () => {
-    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: NOW });
+  const RANK: Record<string, number> = { high: 2, watch: 1, info: 0 };
+  let firstIds: string[] = [];
+
+  it("the first look is quiet and capped: at most 8 new findings, highest severity first, one run row with the week and the bank", async () => {
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     expect(r.alreadyDone).toBe(false);
-    expect(r.checksRun).toBeGreaterThanOrEqual(14);
-    expect(r.findingsNew).toBe(r.findingsOpen);
-    expect(r.findingsNew).toBeGreaterThan(8);
+    expect(MAX_NEW_PER_RUN).toBe(8);
+    expect(r.checksRun).toBeGreaterThanOrEqual(8);
+    expect(r.findingsNew).toBe(8);
+    expect(r.detail.deferred).toBeGreaterThan(0);
+
+    const rows = await findings();
+    firstIds = rows.map((f) => f.id);
+    expect(rows).toHaveLength(8);
+    for (const f of rows) expect(factsOf(f).quiet, f.kind).toBe(true);
+    // The Watch never touches the monitor's kinds.
+    expect(rows.filter((f) => ["bank_stale", "bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind"].includes(f.kind))).toEqual([]);
 
     const [run] = await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH));
-    expect(run).toMatchObject({ trigger: "manual", checksRun: r.checksRun, findingsNew: r.findingsNew, findingsOpen: r.findingsOpen });
-    expect(run!.durationMs).toBeGreaterThanOrEqual(0);
+    expect(run).toMatchObject({ trigger: "manual", checksRun: r.checksRun, findingsNew: 8 });
     const detail = run!.detail as Record<string, any>;
     expect(detail.weekly_line).toMatchObject({ status: "ran" });
     expect(detail.record).toMatchObject({ status: "written" });
+    expect(detail.quiet).toBe(true);
+    // ⭐ The strip's data is stored with the look: this week's lines and the bank balance with its as-of.
+    expect(detail.week).toMatchObject({ start: WEEK.start, end: WEEK.end, weeklyAmount: 70 });
+    expect(detail.week.lines).toHaveLength(3);
+    expect(detail).toHaveProperty("bank");
 
     const [day] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
     expect(day!.version).toBe(2);
     expect((day!.metrics as any).watch).toMatchObject({ weeklySpent: 69, weeklyCap: 70 });
   });
 
-  it("⭐ weekly_line / weekly_total: figures equal the spine's week spend and the Overview card's rule", async () => {
+  it("the rest wait for the next looks (also quiet); none of the first eight ranks below one that waited", async () => {
+    // A past payment day the plan once listed with $92.31 due: an earlier look saw it (the plan forgets a day once it passes).
+    await db.insert(watchRunsTable).values({ householdId: HH, ranAt: new Date("2026-12-18T15:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 92.31, answered: false } } });
+    for (let i = 0; i < 6; i++) {
+      const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+      expect(r.findingsNew).toBeLessThanOrEqual(8);
+      if (r.detail.deferred === 0) break;
+    }
+    const rows = await findings();
+    expect(rows.length).toBeGreaterThan(8);
+    const first = rows.filter((f) => firstIds.includes(f.id));
+    const later = rows.filter((f) => !firstIds.includes(f.id));
+    expect(Math.min(...first.map((f) => RANK[f.severity]!))).toBeGreaterThanOrEqual(Math.max(...later.map((f) => RANK[f.severity]!)));
+    // The catch-up is quiet too, and the look after it is not.
+    for (const f of rows) expect(factsOf(f).quiet, f.kind).toBe(true);
+    const next = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    expect(next.findingsNew).toBe(0);
+    expect(next.detail.quiet).toBe(false);
+  });
+
+  it("⭐ weekly_line / weekly_total: figures equal the spine's week spend and the Overview card's rule; one finding per line per week", async () => {
     const rows = await findings();
     const week = await buildSpendingFacts(HH, WEEK.start, WEEK.end);
     const spentOf = (id: string) => week.byCategory.find((c) => c.categoryId === id)?.total ?? 0;
 
     const a = one(rows, "weekly_line", (f) => f.categoryId === cat.a);
-    expect(a).toMatchObject({ severity: "high", dedupeKey: `weekly_line:${cat.a}:${WEEK.start}:over1` });
+    expect(a).toMatchObject({ severity: "high", dedupeKey: `weekly_line:${cat.a}:${WEEK.start}` });
     expect(factsOf(a)).toMatchObject({ spent: spentOf(cat.a), amount: 40, over: 12, step: 1 });
     expect(spentOf(cat.a)).toBe(52);
 
     const b = one(rows, "weekly_line", (f) => f.categoryId === cat.b);
-    expect(b).toMatchObject({ severity: "watch", dedupeKey: `weekly_line:${cat.b}:${WEEK.start}:warn` });
-    expect(factsOf(b)).toMatchObject({ spent: spentOf(cat.b), amount: 20, fraction: 0.85 });
+    expect(b).toMatchObject({ severity: "watch", dedupeKey: `weekly_line:${cat.b}:${WEEK.start}` });
+    expect(factsOf(b)).toMatchObject({ spent: spentOf(cat.b), amount: 20, fraction: 0.85, step: 0 });
 
     // 52 + 17 = 69 of 70: a heads-up on the total, not over.
     const total = one(rows, "weekly_total");
-    expect(total).toMatchObject({ severity: "watch", dedupeKey: `weekly_total:household:${WEEK.start}:warn` });
-    expect(factsOf(total)).toMatchObject({ spent: spentOf(cat.a) + spentOf(cat.b) + spentOf(cat.c), cap: 70 });
+    expect(total).toMatchObject({ severity: "watch", dedupeKey: `weekly_total:household:${WEEK.start}` });
+    expect(factsOf(total)).toMatchObject({ spent: spentOf(cat.a) + spentOf(cat.b) + spentOf(cat.c), cap: 70, step: 0 });
   });
 
   it("⭐ monthly_line: equals `summarizeEnvelopes` over the budget month's own lines", async () => {
@@ -273,16 +334,29 @@ describe("one look, on invented data", () => {
 
   it("big_charge, repeat_unplanned, new_subscription: one finding each, ids and figures only", async () => {
     const rows = await findings();
+    // Only the purchase no budget line holds: the $120 in Fun money has its own check.
     const big = one(rows, "big_charge");
-    expect(factsOf(big)).toMatchObject({ amount: 120, date: "2026-12-18" });
-    expect(big.dedupeKey).toBe(`big_charge:${factsOf(big).txnIds[0]}`);
+    expect(factsOf(big)).toMatchObject({ amount: 237, date: "2026-12-18", txnIds: [bigTx] });
+    expect(big.dedupeKey).toBe(`big_charge:${bigTx}`);
+    expect(big.payload).toMatchObject({ summary: "A charge of $237 on Dec 18 is not in any budget line." });
     const rep = one(rows, "repeat_unplanned");
     expect(factsOf(rep)).toMatchObject({ amounts: [30, 31.5], months: ["2026-10", "2026-11"] });
+    expect(rep.dedupeKey).toBe(`repeat_unplanned:${factsOf(rep).merchantHash}`);
+    expect(rep.payload).toMatchObject({ summary: "A charge of about $32 came in October and November and is on no plan." });
     const sub = one(rows, "new_subscription");
     expect(factsOf(sub)).toMatchObject({ amount: 15.99, date: "2026-12-17" });
+    expect(sub.payload).toMatchObject({ summary: "First charge H2 has seen from this store: $16 on Dec 17." });
     for (const f of [big, rep, sub]) {
-      expect(JSON.stringify(f)).not.toMatch(/MAPLE|HARBOR|CEDAR HARDWARE|BAKERY/i);
+      expect(JSON.stringify(f)).not.toMatch(/MAPLE|HARBOR|CEDAR HARDWARE|HOLLOW ELEC|BAKERY/i);
     }
+  });
+
+  it("a planned monthly bill whose bank text does not match its name, paid in the two earlier months, raises nothing", async () => {
+    const rows = await findings();
+    const hits = rows.filter((f) => f.kind === "repeat_unplanned" && /ELEC CO/i.test(JSON.stringify(factsOf(f))));
+    expect(hits).toEqual([]);
+    const repeats = rows.filter((f) => f.kind === "repeat_unplanned");
+    expect(repeats).toHaveLength(1); // only the bakery club
   });
 
   it("⭐ bill_late: equals the planned month's late items from the forecast ledger", async () => {
@@ -290,27 +364,44 @@ describe("one look, on invented data", () => {
     const late = computePlannedMonth(cash.ledger.planOccurrences, TODAY, TODAY).lateItems;
     expect(late.length).toBeGreaterThanOrEqual(1);
     const rows = (await findings()).filter((f) => f.kind === "bill_late");
-    expect(rows.map((f) => f.dedupeKey).sort()).toEqual(late.map((l) => `bill_late:${l.key}`).sort());
+    expect(rows.map((f) => f.dedupeKey).sort()).toEqual(late.filter((l) => l.fate !== "suggested" && l.itemId !== AVALANCHE_EXTRA_EVENT_ITEM_ID).map((l) => `bill_late:${l.key}`).sort());
     const water = late.find((l) => l.label.includes("Water"))!;
     const f = rows.find((r) => r.dedupeKey === `bill_late:${water.key}`)!;
     expect(factsOf(f)).toMatchObject({ dueDate: water.dueDate, planned: Math.abs(Number(water.planned)), label: water.label });
+    expect(f.payload).toMatchObject({ summary: "Cedar Water: $85 was due Dec 3 and has not shown up." });
   });
 
-  it("⭐ debt_pace: the week's Friday is unpaid, and the month is behind the plan line the Budget shows", async () => {
+  it("⭐ debt_pace: Friday's payment (listed with $92.31 due by an earlier look) is unpaid: one finding, and no month-pace finding", async () => {
     const rows = (await findings()).filter((f) => f.kind === "debt_pace");
-    const week = rows.find((f) => factsOf(f).kind === "week_unpaid")!;
-    expect(week.dedupeKey).toBe("debt_pace:week:2026-12-18");
-    const month = rows.find((f) => factsOf(f).kind === "month_behind")!;
-    const view = await buildBudgetMonthView({ householdId: HH, householdOwnerId: OWNER, userId: OWNER }, "2026-12-01");
-    const av = view.lines.find((l: any) => l.categoryName === "Avalanche payment")!;
-    expect(factsOf(month)).toMatchObject({ paid: Number(av.actualAmount), planMonthly: Number(av.plannedAmount) });
-    expect(factsOf(month).weeklyPayment).toBe(92.31); // 400 x 12 / 52, the planner's own weeklyShare
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.dedupeKey).toBe("debt_pace:week:2026-12-18");
+    expect(factsOf(rows[0]!)).toMatchObject({ kind: "week_unpaid", payDate: "2026-12-18", due: 92.31 });
+    expect(rows[0]!.payload).toMatchObject({ summary: "The avalanche payment of $92 for Dec 18 is not marked paid." });
   });
 
-  it("card_creep: the plain difference between the two stored snapshots", async () => {
+  it("debt_pace: answering that day (skipped) closes it by itself; a day no earlier look listed is never judged", async () => {
+    await db.insert(forecastResolutionsTable).values({ userId: OWNER, householdId: HH, recurringItemId: AVALANCHE_EXTRA_EVENT_ITEM_ID, occurrenceDate: "2026-12-18", status: "skipped" });
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const row = (await findings()).find((f) => f.kind === "debt_pace")!;
+    expect(row.resolvedAt).not.toBeNull();
+    expect(row.answer).toBeNull();
+    await db.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, HH), eq(forecastResolutionsTable.recurringItemId, AVALANCHE_EXTRA_EVENT_ITEM_ID)));
+  });
+
+  it("a past avalanche extra occurrence in the planned month's late items is skipped by bill_late (one missed payment, one finding)", async () => {
+    const cash = await computeCashSignalDetailed(HH, OWNER, { horizonDays: POSITION_HORIZON_DAYS });
+    const late = computePlannedMonth(cash.ledger.planOccurrences, TODAY, TODAY).lateItems;
+    const rows = (await findings()).filter((f) => f.kind === "bill_late");
+    expect(rows.some((f) => factsOf(f).itemId === AVALANCHE_EXTRA_EVENT_ITEM_ID)).toBe(false);
+    // Whether or not the ledger lists one here, every other late item is reported once.
+    expect(rows.map((f) => f.dedupeKey).sort()).toEqual(late.filter((l) => l.itemId !== AVALANCHE_EXTRA_EVENT_ITEM_ID && l.fate !== "suggested").map((l) => `bill_late:${l.key}`).sort());
+  });
+
+  it("card_creep: the live balance against the stored one a week ago, one finding per card", async () => {
     const f = one(await findings(), "card_creep");
     expect(factsOf(f)).toMatchObject({ debtId: cardId, card: "Harbor Card", today: 1040, weekAgo: 1000, rose: 40 });
-    expect(f.payload).toMatchObject({ summary: "Harbor Card: balance up $40 in 7 days, to $1,040." });
+    expect(f.dedupeKey).toBe(`card_creep:${cardId}`);
+    expect(f.payload).toMatchObject({ summary: "Harbor Card is $40 higher than a week ago." });
   });
 
   it("⭐ the cash facts are the cash signal's own", async () => {
@@ -327,30 +418,192 @@ describe("one look, on invented data", () => {
 describe("a second look", () => {
   it("is idempotent: no new finding, no changed first-seen, one more run row", async () => {
     const before = await findings();
-    const r2 = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 60_000) });
+    const runsBefore = (await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).length;
+    const r2 = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     expect(r2.findingsNew).toBe(0);
+    // Nothing new and no new step: a refresh, or a re-open of what the look itself closed earlier.
+    expect(r2.events.every((e) => e.event === "bump" || e.event === "reopen")).toBe(true);
     const after = await findings();
     expect(after).toHaveLength(before.length);
     expect(after.map((f) => f.firstSeen.getTime()).sort()).toEqual(before.map((f) => f.firstSeen.getTime()).sort());
-    expect(await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).toHaveLength(2);
+    expect(await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).toHaveLength(runsBefore + 1);
     // Today's record already stands: kept, not rewritten.
     expect((r2.detail.record as any).status).toBe("kept");
   });
 
   it("when the cause clears the finding closes by itself (no answer)", async () => {
-    await db.delete(transactionsTable).where(and(eq(transactionsTable.householdId, HH), eq(transactionsTable.description, "CEDAR HARDWARE")));
-    const r = await runWatch(HH, { trigger: "sync", ownerUserId: OWNER, now: new Date(NOW.getTime() + 120_000) });
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, bigTx));
+    const r = await runWatch(HH, { trigger: "sync", ownerUserId: OWNER, now: tick() });
     expect(r.findingsNew).toBe(0);
     const big = (await findings()).filter((f) => f.kind === "big_charge");
     expect(big).toHaveLength(1);
     expect(big[0]!.resolvedAt).not.toBeNull();
     expect(big[0]!.answer).toBeNull();
   });
+
+  it("⭐ a weekly line moves through its steps in ONE finding, updated in place: new, then a step, then a plain refresh", async () => {
+    const before = one(await findings(), "weekly_line", (f) => f.categoryId === cat.a);
+    expect(factsOf(before).step).toBe(1);
+    // $25 more in Line A: $77 of $40 is $37 over, step 2.
+    const extra = await tx("HOLLOW GROCER", 25, "2026-12-16", cat.a);
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    expect(r.events.find((e) => e.id === before.id)).toMatchObject({ event: "step" });
+    const after = one(await findings(), "weekly_line", (f) => f.categoryId === cat.a);
+    expect(after.id).toBe(before.id);
+    expect(after.firstSeen.getTime()).toBe(before.firstSeen.getTime());
+    expect(factsOf(after)).toMatchObject({ step: 2, spent: 77, over: 37 });
+    expect(after.payload).toMatchObject({ summary: "Line A: $77 spent of $40 this week, $37 over." });
+    expect(r.findingsNew).toBe(0);
+    const r2 = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    expect(r2.events.find((e) => e.id === before.id)).toMatchObject({ event: "bump" });
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, extra));
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+  });
+
+  it("⭐ a finding the look closed re-opens (not new) when its line goes over again inside 7 days", async () => {
+    const [cafe] = await db.select().from(transactionsTable).where(and(eq(transactionsTable.householdId, HH), eq(transactionsTable.description, "HOLLOW CAFE")));
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, cafe!.id));
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const closed = one(await findings(), "weekly_line", (f) => f.categoryId === cat.b);
+    expect(closed.resolvedAt).not.toBeNull();
+    await db.insert(transactionsTable).values({ userId: OWNER, householdId: HH, occurredOn: "2026-12-15", description: "HOLLOW CAFE", amount: "-17.00", categoryId: cat.b, source: "manual", pending: false });
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const back = one(await findings(), "weekly_line", (f) => f.categoryId === cat.b);
+    expect(back.id).toBe(closed.id);
+    expect(back.resolvedAt).toBeNull();
+    expect(back.firstSeen.getTime()).toBe(closed.firstSeen.getTime());
+    expect(r.findingsNew).toBe(0);
+    expect(r.events.find((e) => e.id === closed.id)).toMatchObject({ event: "reopen" });
+  });
+
+  it("⭐ an answered finding is never raised again, however long it has been (not after 7 days, not on a higher severity)", async () => {
+    const rep = one(await findings(), "repeat_unplanned");
+    const ans = await post(`/watch/findings/${rep.id}/answer`, { answer: "expected" });
+    expect(ans.status).toBe(200);
+    // Ten days on, the same merchant pair is still in the window.
+    const later = new Date(NOW.getTime() + 10 * 86_400_000);
+    vi.setSystemTime(later);
+    const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: later }).finally(() => vi.setSystemTime(NOW));
+    const row = (await findings()).find((f) => f.id === rep.id)!;
+    expect(row).toMatchObject({ answer: "expected" });
+    expect(row.resolvedAt).not.toBeNull();
+    expect(r.events.some((e) => e.id === rep.id)).toBe(false);
+    await db.delete(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), gte(watchRunsTable.ranAt, new Date(NOW.getTime() + 86_400_000))));
+  });
+});
+
+describe("the monitor's own kinds stay the monitor's", () => {
+  it("⭐ a monitor finding crossing during a Watch run is not taken: the Watch leaves it, and the monitor still writes its Activity row", async () => {
+    const stale = calmFacts({
+      householdId: HH,
+      todayISO: TODAY,
+      freshness: { stale: true, staleReason: "no word from the bank", quietHours: 100 },
+    });
+    const w = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick(), facts: stale });
+    expect(w.events.some((e) => e.kind === "bank_stale")).toBe(false);
+    expect((await findings()).filter((f) => f.kind === "bank_stale")).toEqual([]);
+    expect(await db.select().from(agentActionsTable).where(eq(agentActionsTable.householdId, HH))).toEqual([]);
+
+    const m = await runMonitor(HH, { trigger: "schedule", ownerUserId: OWNER, now: tick(), facts: stale });
+    expect(m.created).toBeGreaterThanOrEqual(1);
+    const row = (await findings()).find((f) => f.kind === "bank_stale")!;
+    expect(row).toBeDefined();
+    const actions = await db.select().from(agentActionsTable).where(eq(agentActionsTable.householdId, HH));
+    expect(actions.map((a) => a.targetId)).toContain(row.id);
+
+    // And a later Watch run leaves that finding exactly as the monitor made it.
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const after = (await findings()).find((f) => f.id === row.id)!;
+    expect(after.resolvedAt).toBeNull();
+  });
+});
+
+describe("what is a purchase is the pages' rule", () => {
+  it("a card e-payment, a bank transfer, an Ignore-filed row and a reimbursement raise no big_charge or repeat_unplanned", async () => {
+    const mk = async (name: string) => {
+      const [r] = await db.insert(budgetCategoriesTable).values({ userId: OWNER, householdId: HH, name, kind: "expense", sourceKind: "manual", groupName: "Everyday" }).returning({ id: budgetCategoriesTable.id });
+      return r!.id;
+    };
+    const ignoreCat = await mk("Ignore");
+    const reimbCat = await mk("Reimbursement");
+    const ids: string[] = [];
+    ids.push(await tx("AMEX EPAYMENT 4417", 450, "2026-12-18", null)); // card payment by description pattern
+    ids.push(await tx("ONLINE TRANSFER TO SAVINGS", 300, "2026-12-18", null)); // bank noise by pattern
+    ids.push(await tx("HOLLOW LAUNDRY", 200, "2026-12-18", ignoreCat)); // filed Ignore
+    ids.push(await tx("HOLLOW LAUNDRY", 200, "2026-10-14", ignoreCat));
+    ids.push(await tx("HOLLOW LAUNDRY", 200, "2026-11-14", ignoreCat));
+    ids.push(await tx("WORK TRIP REFUND DESK", 180, "2026-12-17", reimbCat)); // filed Reimbursement
+    ids.push(await tx("WORK TRIP REFUND DESK", 60, "2026-10-14", reimbCat));
+    ids.push(await tx("WORK TRIP REFUND DESK", 60, "2026-11-14", reimbCat));
+    for (let i = 0; i < 3; i++) await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const mentions = (await findings()).filter((f) => ["big_charge", "repeat_unplanned"].includes(f.kind)).flatMap((f) => (factsOf(f).txnIds ?? []) as string[]);
+    for (const id of ids) expect(mentions, id).not.toContain(id);
+    // The same rows are not purchases on the pages either.
+    const week = await buildSpendingFacts(HH, "2026-10-01", TODAY);
+    const counted = new Set(week.spendRows.map((r) => r.id));
+    for (const id of ids) expect(counted.has(id), id).toBe(false);
+  });
+});
+
+describe("the Watch page's strip is the findings' own look", () => {
+  it("GET /watch: the strip's figures are the latest look's, and equal the open finding's", async () => {
+    const { body } = await get("/watch");
+    expect(body.week).toMatchObject({ start: WEEK.start, end: WEEK.end });
+    const lineA = body.week.lines.find((l: any) => l.categoryId === cat.a);
+    const finding = body.open.find((f: any) => f.kind === "weekly_line" && f.facts.categoryId === cat.a);
+    expect(finding).toBeDefined();
+    expect(lineA.spent).toBe(finding.facts.spent);
+    expect(lineA.amount).toBe(finding.facts.amount);
+    expect(body).toHaveProperty("bank");
+    expect(body.runs[0]).toHaveProperty("error", null);
+  });
+});
+
+describe("a look that cannot be made", () => {
+  it("⭐ the nightly row is never lost: a Watch part that fails is stored as null and everything else stays", async () => {
+    await db.delete(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+    breakWatchFacts.on = true;
+    try {
+      const w = await writeDailyMetrics(HH, OWNER, TODAY);
+      expect(w.written).toBe(true);
+      expect((w.metrics as any).watch).toBeNull();
+    } finally {
+      breakWatchFacts.on = false;
+    }
+    const [row] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+    expect(row).toBeDefined();
+    expect(row!.version).toBe(2);
+    expect((row!.metrics as any).watch).toBeNull();
+    expect(typeof (row!.metrics as any).totalDebtEffective).toBe("number");
+    // Readers of the record see nulls, not an error.
+    expect((await get(`/watch/record?from=${TODAY}&to=${TODAY}`)).body.days[0]).toMatchObject({ weeklySpent: null, bankBalance: null });
+    // Put the full row back for the record tests below.
+    await writeDailyMetrics(HH, OWNER, TODAY);
+  });
+
+  it("⭐ a look that throws leaves its own run row with the error, and an hourly retry is not 'already done'", async () => {
+    const at = new Date("2026-12-19T22:05:00Z");
+    breakWatchFacts.on = true;
+    try {
+      await expect(runWatch(HH, { trigger: "hourly", ownerUserId: OWNER, now: at })).rejects.toThrow("watch facts broke");
+    } finally {
+      breakWatchFacts.on = false;
+    }
+    const rows = (await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).filter((r) => r.ranAt.getTime() === at.getTime());
+    expect(rows).toHaveLength(1);
+    expect((rows[0]!.detail as any).error).toBe("watch facts broke");
+    expect((await get("/watch")).body.runs.find((r: any) => r.id === rows[0]!.id).error).toBe("watch facts broke");
+    const retry = await runWatch(HH, { trigger: "hourly", ownerUserId: OWNER, now: new Date(at.getTime() + 60_000) });
+    expect(retry.alreadyDone).toBe(false);
+    // The strip still reads the last look that worked.
+    expect((await get("/watch")).body.week).not.toBeNull();
+  });
 });
 
 describe("the hourly singleton", () => {
   it("two ticks in one hour make one hourly run row (the job and the run both hold it)", async () => {
-    const hourly = async () => (await db.select().from(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), eq(watchRunsTable.trigger, "hourly")))).length;
+    const hourly = async () =>
+      (await db.select().from(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), eq(watchRunsTable.trigger, "hourly")))).filter((r) => /^2026-12-19T(19|20):/.test(r.ranAt.toISOString())).length;
     expect(await hourly()).toBe(0);
     const first = await runWatch(HH, { trigger: "hourly", ownerUserId: OWNER, now: new Date("2026-12-19T19:05:00Z") });
     const second = await runWatch(HH, { trigger: "hourly", ownerUserId: OWNER, now: new Date("2026-12-19T19:40:00Z") });
@@ -406,7 +659,7 @@ describe("⭐ it never calls Plaid and writes no money data", () => {
       debts: (await db.select().from(debtsTable).where(eq(debtsTable.householdId, HH))).map((d) => [d.id, d.balance]).sort(),
     });
     const before = await snap();
-    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 300_000) });
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     expect(await snap()).toEqual(before);
   });
 });
@@ -465,7 +718,7 @@ describe("the routes", () => {
 
   it("answer: 'expected' and 'dismiss' close it, and are kept apart", async () => {
     const open = (await get("/watch")).body.open as any[];
-    const a = open.find((f) => f.kind === "repeat_unplanned");
+    const a = open.find((f) => f.kind === "new_subscription");
     const b = open.find((f) => f.kind === "card_creep");
     const ra = await post(`/watch/findings/${a.id}/answer`, { answer: "expected" });
     const rb = await post(`/watch/findings/${b.id}/answer`, { answer: "dismiss" });
@@ -483,8 +736,8 @@ describe("the routes", () => {
     const after = (await get("/watch")).body;
     expect(after.open.map((f: any) => f.id)).not.toContain(a.id);
     expect(after.closed.map((f: any) => f.id)).toEqual(expect.arrayContaining([a.id, b.id]));
-    // An answered repeat is not raised again (the next look keeps it closed).
-    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 600_000) });
+    // An answered finding is not raised again (the next look keeps it closed).
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     expect((await findings()).find((r) => r.id === a.id)!.resolvedAt).not.toBeNull();
   });
 
@@ -547,7 +800,7 @@ describe("⭐ the pages' figures do not move", () => {
   it("the spine, /forecast, the budget month and the debts list are identical before and after a look", async () => {
     const before = await readAll();
     for (const p of READS) expect(JSON.stringify(before[p]).length, p).toBeGreaterThan(50);
-    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 900_000) });
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
     const after = await readAll();
     expect(after).toEqual(before);
   });
