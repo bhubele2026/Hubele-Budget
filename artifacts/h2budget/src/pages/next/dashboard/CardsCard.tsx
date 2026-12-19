@@ -20,6 +20,8 @@ import { GhostDiv } from "@/components/ui/skeleton";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { amexRowsSource } from "@/components/details/amexRowsSource";
+import { piecesSource } from "@/components/details/piecesSource";
+import { cardsOwedPieces } from "@/lib/clickIn/spending";
 import { nameWithMask } from "@/lib/accountIdentity";
 import { GoCard } from "./overviewParts";
 
@@ -59,12 +61,37 @@ export default function CardsCard() {
   const weekSource = () =>
     amexRowsSource({ accountId: "all", period: first.summary, mode: "wk", bucket: "purchases", ...(summary ? { expectedCount: summary.purchases.count } : {}) });
   const weekCount = summary?.purchases.count ?? 0;
+  // ⭐ Click-in 2b: what is owed opens the cards it is made of (each card's balance; the summary's own figures).
+  const owedSource = () =>
+    piecesSource({
+      id: "overview-cards-owed",
+      title: "Owed on the cards",
+      noun: { one: "card", many: "cards" },
+      empty: "No cards.",
+      pieces: cardsOwedPieces(cards, owedTotal, cardLabelOf),
+      labelHead: "Card",
+      amountHead: "Owed",
+    });
   const cardById = useMemo(() => new Map(cards.map((c) => [c.accountId, c] as const)), [cards]);
 
   return (
     <>
     <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
-      <Card title="Cards" aside={owedTotal != null ? `owed · ${whole(owedTotal)}` : "owed · —"} className="h-full">
+      <Card title="Cards" aside={
+          owedTotal != null ? (
+            <Clickable
+              label="Show what is owed on each card"
+              onOpen={(el) => details.open(owedSource(), el)}
+              onWarm={() => details.warm(owedSource())}
+              className="!min-h-0 !min-w-0 -mr-2 px-2"
+              data-testid="overview-cards-owed-open"
+            >
+              owed · {whole(owedTotal)}
+            </Clickable>
+          ) : (
+            "owed · —"
+          )
+        } className="h-full">
         {summary == null && !raw.isError ? (
           <GhostDiv className="skeleton h-24 w-full rounded-control" aria-busy="true" />
         ) : (

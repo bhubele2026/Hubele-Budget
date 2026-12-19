@@ -14,12 +14,29 @@ export type DetailsRow = Pick<
   "id" | "date" | "name" | "accountName" | "mask" | "categoryName" | "pending" | "amount"
 >;
 
+/**
+ * ⭐ (click-in 2b) A PIECE: one part of a figure that is a balance or a plan number, not a sum of transactions. A few plain
+ * words (`label`, an optional quiet `sub`) and its amount in dollars (signed). The pieces add up to the figure clicked.
+ */
+export interface DetailsPiece {
+  key: string;
+  label: string;
+  /** A quiet second line or column: "Gone Mar 2028", "Dec 21", "29.99%". */
+  sub?: string | null;
+  /** Dollars, two decimals (signed: money out is negative). */
+  value: string;
+}
+
 export interface DetailsAnswer {
   /** Dollars, two decimals, the sum of ALL the rows behind the figure. */
   total: string;
   count: number;
   capped: boolean;
   rows: ReadonlyArray<DetailsRow>;
+  /** (click-in 2b) A balance or plan figure's parts; when present the pop-up draws these instead of transaction rows. */
+  pieces?: ReadonlyArray<DetailsPiece>;
+  /** (click-in 2b) One short line under the table ("2 charges came in since the look"). */
+  note?: string | null;
 }
 
 export interface RowsSource {
@@ -41,5 +58,15 @@ export interface RowsSource {
     queryFn: () => Promise<DetailsAnswer>;
     staleTime?: number;
     gcTime?: number;
+    /** (click-in 2b) A figure the page already holds opens at once, with no loading frame. */
+    initialData?: DetailsAnswer;
   };
+  /** (click-in 2b) The sort chips are for transaction rows; pieces keep the order they were given. */
+  pieces?: boolean;
+  /** (click-in 2b) The word for the amount column ("Balance", "Amount"); default "Amount". */
+  amountHead?: string;
+  /** (click-in 2b) The word for the label column; default "Name". */
+  labelHead?: string;
+  /** (click-in 2b) The word for the quiet column; default "" (no column). */
+  subHead?: string;
 }

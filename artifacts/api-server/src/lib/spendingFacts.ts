@@ -122,6 +122,23 @@ export interface SpendingFacts {
    * a second one. Oldest first. A figure of the build, not of any one row's refunds.
    */
   spendRows: { id: string; date: string; spend: number; description: string; categoryId: string | null; pending: boolean }[];
+  /**
+   * ⭐ (click-in 2b) Only when asked (`opts.withShares`; absent otherwise, so no existing answer changes): every part of
+   * every row that went into `byCategory`, to the cent. A purchase adds its share (a split row, each part), a refund filed
+   * to a category takes its share off, and a refund bigger than the spend it nets against (the floor at zero, per account
+   * and category) is one `adjust` share for the rest. So for each category, the shares add up to `byCategory[].total`
+   * (`watchWeekRows`, tested): the rows behind a Watch week line are THIS list, never a second pass.
+   */
+  categoryShares?: {
+    id: string;
+    date: string;
+    description: string;
+    categoryId: string;
+    /** Whole cents: a purchase is positive, a refund negative, an adjust the refund the floor left over. */
+    cents: number;
+    pending: boolean;
+    kind: "purchase" | "refund" | "adjust";
+  }[];
   byMerchant: {
     name: string;
     total: number;
@@ -171,9 +188,9 @@ export async function buildSpendingFacts(
   householdId: string,
   rangeStart?: string,
   rangeEnd?: string,
-  opts: { supersede?: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds"> } = {},
+  opts: { supersede?: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds">; withShares?: boolean } = {},
 ): Promise<SpendingFacts> {
-  const key = JSON.stringify([householdId, rangeStart ?? null, rangeEnd ?? null, householdTodayISO(), expiredHoldsRuleOn()]);
+  const key = JSON.stringify([householdId, rangeStart ?? null, rangeEnd ?? null, householdTodayISO(), expiredHoldsRuleOn(), ...(opts.withShares ? ["shares"] : [])]);
   return cachedLedgerRead("spendingFacts", householdId, key, () => buildSpendingFactsUncached(householdId, rangeStart, rangeEnd, opts));
 }
 
@@ -190,6 +207,7 @@ async function buildSpendingFactsUncached(
      * `findSupersededPending`. Omitted, they are read here for this range.
      */
     supersede?: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds">;
+    withShares?: boolean;
   } = {},
 ): Promise<SpendingFacts> {
   // (PR2) The default window is the household's last 30 days, ending on the
@@ -307,6 +325,7 @@ async function buildSpendingFactsUncached(
     add(inner, k, c);
   };
   let refundCount = 0;
+  const shareRows: NonNullable<SpendingFacts["categoryShares"]> = [];
 
   let realTotal = 0;
   let realCount = 0;
@@ -394,6 +413,9 @@ async function buildSpendingFactsUncached(
               ? parts.map((p) => ({ cid: p.categoryId, cents: toCents(creditAmount({ amount: p.amount, source: t.source })) }))
               : [{ cid: t.categoryId as string, cents: toCents(creditAmount(tx)) }];
             for (const sh of shares) addIn(catRefundByAcct, acct, sh.cid, sh.cents);
+            if (opts.withShares)
+              for (const sh of shares)
+                shareRows.push({ id: row.id, date: t.occurredOn, description: t.description ?? "", categoryId: sh.cid, cents: -sh.cents, pending: row.pending, kind: "refund" });
           }
         }
       }
@@ -448,6 +470,9 @@ async function buildSpendingFactsUncached(
       const shares = parts
         ? parts.map((p) => ({ cid: p.categoryId, spend: spendAmount({ amount: p.amount, source: t.source }) }))
         : [{ cid, spend }];
+      if (opts.withShares)
+        for (const sh of shares)
+          shareRows.push({ id: row.id, date: t.occurredOn, description: t.description ?? "", categoryId: sh.cid, cents: toCents(sh.spend), pending: row.pending, kind: "purchase" });
       for (const sh of shares) {
         const cat = byCat.get(sh.cid) ?? { total: 0, txnCount: 0 };
         cat.total += sh.spend;
@@ -499,6 +524,8 @@ async function buildSpendingFactsUncached(
   for (const [a, refunds] of catRefundByAcct) {
     for (const [cid, r] of refunds) {
       const off = Math.min(catSpendByAcct.get(a)?.get(cid) ?? 0, r);
+      // (click-in 2b) A refund the floor could not net is its own share, so the category's shares still add up to its total.
+      if (opts.withShares && r > Math.max(off, 0)) shareRows.push({ id: `adj:${a}:${cid}`, date: end, description: "Refunds beyond the spend", categoryId: cid, cents: r - Math.max(off, 0), pending: false, kind: "adjust" });
       if (off <= 0) continue;
       fromCategoriesCents += off;
       realTotal -= off / 100;
@@ -635,6 +662,7 @@ async function buildSpendingFactsUncached(
       expiredHolds: round2(expiredHoldsTotal),
     },
     byCategory,
+    ...(opts.withShares ? { categoryShares: shareRows } : {}),
     // Oldest first, ties by id: the database returns rows in no fixed order, and the same data must read the same.
     spendRows: spendRows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     byMerchant,

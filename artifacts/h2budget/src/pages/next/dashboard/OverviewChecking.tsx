@@ -10,6 +10,10 @@ import { GhostDiv } from "@/components/ui/skeleton";
 import { useCashSignalQ } from "./queries";
 import { dayLabel } from "./shared";
 import { GoCard } from "./overviewParts";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { piecesSource } from "@/components/details/piecesSource";
+import { checkingPieces } from "@/lib/clickIn/checking";
 
 // The chart is its own lazy chunk (one small SVG, no chart library) behind a same-size placeholder.
 const ForecastLine = lazy(() => import("./ForecastLine"));
@@ -49,6 +53,20 @@ export default function OverviewChecking() {
   const lowDay = low?.date ? dayLabel(low.date) : null;
   const payday = nextPayday(cash.data);
 
+  // ⭐ Click-in: the Checking figure opens the parts that add up to it (the bank's reading, what rolled since, what savings holds).
+  const details = useDetails();
+  const parts = s ? checkingPieces(s) : null;
+  const checkingSource = () =>
+    piecesSource({
+      id: "overview-checking",
+      title: "Checking",
+      noun: { one: "part", many: "parts" },
+      empty: "No bank balance yet.",
+      pieces: parts?.pieces ?? [],
+      labelHead: "Part",
+      subHead: "Day",
+    });
+
   const proj = cash.data;
   const points = useMemo(
     () => (proj?.daily ?? []).map((d) => ({ date: d.date.slice(0, 10), balance: Number(d.balance) })).filter((d) => Number.isFinite(d.balance)),
@@ -59,16 +77,26 @@ export default function OverviewChecking() {
   const hasLine = !!proj && proj.status !== "no_data" && points.length > 1;
 
   return (
+    <>
     <GoCard href="/forecast" label="Checking" className="span-6" data-testid="overview-checking">
       <Card hero className="h-full">
         <Label>Checking</Label>
-        <BigNumber
-          className="mt-2"
-          value={shown == null ? "—" : whole(shown)}
-          unit={updating ? "Updating…" : s ? "today" : null}
-          tone={s && !updating && shown != null && Number(shown) < 0 ? "bad" : "ink"}
-          data-testid="overview-checking-value"
-        />
+        {/* One structure whether or not the parts are ready (so the number never re-mounts and rolls twice): until they are, the button is off. */}
+        <Clickable
+          label="Show what makes up the checking balance"
+          disabled={!parts || parts.pieces.length === 0 || updating}
+          onOpen={(el) => details.open(checkingSource(), el)}
+          onWarm={() => details.warm(checkingSource())}
+          className="-ml-2 mt-2 justify-start px-2 hover:bg-hero-chip focus-visible:ring-hero-ink/60 disabled:cursor-default disabled:hover:bg-transparent"
+          data-testid="overview-checking-open"
+        >
+          <BigNumber
+            value={shown == null ? "—" : whole(shown)}
+            unit={updating ? "Updating…" : s ? "today" : null}
+            tone={s && !updating && shown != null && Number(shown) < 0 ? "bad" : "ink"}
+            data-testid="overview-checking-value"
+          />
+        </Clickable>
         <div className="mt-3 flex min-h-7 flex-wrap gap-2" data-testid="overview-checking-chips">
           {match?.state === "matches" ? (
             <Chip tone="good" data-testid="overview-matches">Matches bank</Chip>
@@ -98,6 +126,9 @@ export default function OverviewChecking() {
         </div>
       </Card>
     </GoCard>
+    {/* Outside the card: a click inside the pop-up must never reach the card's own "go to Forecast". */}
+    {details.node}
+    </>
   );
 }
 
