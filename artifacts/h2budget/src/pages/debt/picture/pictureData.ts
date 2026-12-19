@@ -166,7 +166,8 @@ export function buildWeeklyPicture(
       const meta = info.get(d.debtId);
       const payoffX = dayX(d.payoffDate!);
       const series = xs.map((x) => at(d, x));
-      const firstX = d.firstExtraWeek === null ? null : dayX(w.weeks[d.firstExtraWeek]!);
+      // The very first payment day is the plan's first move: extra is on this debt from today, not after a stretch of minimums.
+      const firstX = d.firstExtraWeek === null ? null : d.firstExtraWeek === 0 ? 0 : dayX(w.weeks[d.firstExtraWeek]!);
       return {
         id: d.debtId,
         name: meta?.name ?? d.name,

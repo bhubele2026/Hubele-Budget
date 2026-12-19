@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildPicture, buildWeeklyPicture, aprWords, axisMoney, thinTicks, niceScale, rampColor, longMonth, type WeeklyPictureInput } from "./pictureData";
-import { stretches } from "./Race";
+import { render } from "@testing-library/react";
+import { Race, stretches } from "./Race";
+import { mountainLayout } from "./Mountain";
 import { DEBTS, planFor } from "./household";
 
 const info = new Map(DEBTS.map((d) => [d.id, { name: d.name, apr: Number(d.apr) }]));
@@ -141,11 +143,60 @@ describe("the weekly picture reads the weekly plan's own balances", () => {
     expect(y.payoffX).toBe(21);
     expect(w.debts.map((d) => d.id)).toEqual(["x", "y"]);
     expect(w.debts[0]!.payoffX).toBe(17);
-    expect(w.debts[0]!.firstExtraX).toBe(3);
+    expect(w.debts[0]!.firstExtraX).toBe(0); // extra from the first payment day = from today
     expect(y.firstExtraX).toBeNull();
   });
   it("never draws a plan that does not finish", () => {
     expect(buildWeeklyPicture({ ...WEEKLY, ranOutOfTime: true }, winfo)).toBeNull();
     expect(buildWeeklyPicture({ ...WEEKLY, debtFreeDate: null }, winfo)).toBeNull();
+  });
+});
+
+// One large first payment clears three small debts and part of a fourth (made-up figures).
+const CLIFF: WeeklyPictureInput = {
+  today: "2026-11-10",
+  weeks: ["2026-11-13", "2026-11-20", "2026-11-27", "2026-12-04"],
+  debts: [
+    { debtId: "s1", name: "Small A", apr: 0.31, balance: 700, owed: [0, 0, 0, 0], firstExtraWeek: 0, payoffDate: "2026-11-13" },
+    { debtId: "s2", name: "Small B", apr: 0.3, balance: 600, owed: [0, 0, 0, 0], firstExtraWeek: 0, payoffDate: "2026-11-13" },
+    { debtId: "s3", name: "Small C", apr: 0.29, balance: 1200, owed: [0, 0, 0, 0], firstExtraWeek: 0, payoffDate: "2026-11-13" },
+    { debtId: "big", name: "Large card with a rather long name (Cedar Hollow Bank) ••4410 joint", apr: 0.25, balance: 4800, owed: [800, 500, 200, 0], firstExtraWeek: 0, payoffDate: "2026-12-04" },
+    { debtId: "late", name: "Late loan", apr: 0.05, balance: 9000, owed: [8900, 8800, 8700, 8600], firstExtraWeek: 3, payoffDate: "2027-03-05" },
+  ],
+  debtFreeDate: "2027-03-05",
+  ranOutOfTime: false,
+};
+const cinfo = new Map(CLIFF.debts.map((d) => [d.debtId, { name: d.name, apr: d.apr }]));
+
+describe("a large first payment: debts it pays are getting the extra from Today", () => {
+  const c = buildWeeklyPicture(CLIFF, cinfo)!;
+  it("every debt the first payment day reaches has its extra start at today, so none draws a minimum-only stretch", () => {
+    for (const id of ["s1", "s2", "s3", "big"]) {
+      const d = c.debts.find((x) => x.id === id)!;
+      expect(d.firstExtraX).toBe(0);
+      expect(stretches(d).split).toBe(0);
+    }
+    const late = c.debts.find((x) => x.id === "late")!;
+    expect(stretches(late).split).toBeGreaterThan(0);
+  });
+  it("the race draws those four solid and only the late one with a minimum-only stretch", () => {
+    const { container } = render(<Race p={c} label="race" />);
+    const light = container.querySelectorAll('path[fill="var(--dp-ra)"]');
+    expect(light).toHaveLength(1);
+    expect(container.querySelectorAll('path[fill="var(--dp-rb)"]')).toHaveLength(5);
+  });
+  it("the mountain labels only layers with room and a visible run; nothing is cut", () => {
+    const g = mountainLayout(c, 1280, 380);
+    const ids = g.labelled.map((l) => l.d.id);
+    for (const gone of ["s1", "s2", "s3"]) expect(ids).not.toContain(gone); // gone in the first week: no run on the chart
+    for (const l of g.labelled) expect(l.lines.join(" ")).toBe(l.d.name);
+    expect(g.hidden).toBe(c.debts.length - g.labelled.length);
+  });
+  it("a long name gets a wider column, wraps past 300 px, and is never shortened", () => {
+    for (const w of [1280, 1440, 390]) {
+      const g = mountainLayout(c, w, 380);
+      for (const l of g.layers) for (const ln of l.lines) expect(ln.includes("…")).toBe(false);
+      for (const l of g.labelled) expect(l.lines.join(" ")).toBe(l.d.name);
+    }
   });
 });

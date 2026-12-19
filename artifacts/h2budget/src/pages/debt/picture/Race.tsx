@@ -1,9 +1,9 @@
 // RACE: one lane per debt, first to finish on top. The light step is the stretch where the debt only gets its minimum,
 // the solid step is where the plan's extra payment is aimed at it. Geometry and type follow the owner-approved design.
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { whole } from "@/ui";
 import { aprWords, longMonth, shortMonth, thinTicks, type PictureData, type PictureDebt } from "./pictureData";
-import { fit, TipBox, useTip, useWidth } from "./chartKit";
+import { TipBox, textWidth, useFontsReady, useTip, useWidth, wrapLines } from "./chartKit";
 
 export function laneHeight(n: number, narrow: boolean): number {
   if (narrow) return 70;
@@ -21,10 +21,20 @@ export function Race({ p, label }: { p: PictureData; label: string }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const { tip, bind } = useTip(frame);
+  const fonts = useFontsReady();
   const narrow = width < 560;
   const n = p.debts.length;
-  const rh = laneHeight(n, narrow);
-  const x0 = narrow ? 0 : 216;
+  // Names are never cut: the name column is as wide as the longest name (up to 300 px), a longer one wraps.
+  const nameSize = narrow ? 12 : 14;
+  const nameLine = narrow ? 15 : 17;
+  const col = narrow
+    ? width - 8
+    : Math.min(300, Math.max(140, ...p.debts.map((d) => Math.ceil(textWidth(d.name, nameSize, 500)))));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nameLines = useMemo(() => p.debts.map((d) => wrapLines(d.name, col, nameSize, 500)), [p.debts, col, nameSize, fonts]);
+  const maxLines = Math.max(1, ...nameLines.map((l) => l.length));
+  const rh = narrow ? maxLines * nameLine + 15 + 6 + 14 + 14 : Math.max(laneHeight(n, false), maxLines * nameLine + 16 + 14);
+  const x0 = narrow ? 0 : col + 28;
   const x1 = width - (narrow ? 56 : 72);
   const yTop = 40;
   const yAx = yTop + rh * n + 4;
@@ -56,7 +66,10 @@ export function Race({ p, label }: { p: PictureData; label: string }) {
         {p.debts.map((d, k) => {
           const top = yTop + k * rh;
           const { split, end } = stretches(d);
-          const y = narrow ? top + 44 : top + rh / 2 - BH / 2;
+          const lns = nameLines[k]!;
+          const blockH = lns.length * nameLine + (narrow ? 15 : 16);
+          const y = narrow ? top + blockH + 6 : top + rh / 2 - BH / 2;
+          const start = narrow ? top : top + (rh - blockH) / 2;
           const title = `${d.name}: gone ${longMonth(d.payoffDate)}`;
           const lines =
             d.firstExtraX === null || !d.firstExtraDate
@@ -68,25 +81,14 @@ export function Race({ p, label }: { p: PictureData; label: string }) {
           const aria = `${title}. ${d.firstExtraX === null ? "Minimum payment only" : "Gets the extra payment"}.`;
           return (
             <g key={d.id}>
-              {narrow ? (
-                <>
-                  <text x={0} y={top + 16} fontSize={12} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
-                    {fit(d.name, width - 8)}
-                  </text>
-                  <text x={0} y={top + 32} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
-                    {aprWords(d.apr)} · {whole(d.balance)}
-                  </text>
-                </>
-              ) : (
-                <>
-                  <text x={0} y={top + rh / 2 - 1} fontSize={14} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
-                    {fit(d.name, 200, 7.6)}
-                  </text>
-                  <text x={0} y={top + rh / 2 + 16} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
-                    {aprWords(d.apr)} · {whole(d.balance)}
-                  </text>
-                </>
-              )}
+              {lns.map((ln, i) => (
+                <text key={i} x={0} y={start + 13 + i * nameLine} fontSize={nameSize} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
+                  {ln}
+                </text>
+              ))}
+              <text x={0} y={start + 13 + lns.length * nameLine} fontSize={12} style={{ ...txt, fill: "var(--color-secondary-ink)" }}>
+                {aprWords(d.apr)} · {whole(d.balance)}
+              </text>
               <g tabIndex={0} role="img" aria-label={aria} className="outline-none hover:opacity-80 focus-visible:opacity-80" {...handlers}>
                 {split > 0 ? <path d={bar(X(0), d.firstExtraX === null ? X(end) : X(split) - 1, y, d.firstExtraX === null)} fill="var(--dp-ra)" /> : null}
                 {d.firstExtraX !== null ? <path d={bar(split > 0 ? X(split) + 1 : X(0), X(end), y, true)} fill="var(--dp-rb)" /> : null}

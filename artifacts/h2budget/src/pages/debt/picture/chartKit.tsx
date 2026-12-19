@@ -66,10 +66,66 @@ export function TipBox({ tip, width }: { tip: Tip | null; width: number }) {
   );
 }
 
-/** "Mon YYYY" cut to fit `room` px at ~6.4 px a character, with an ellipsis. */
-export function fit(text: string, room: number, charW = 6.6): string {
-  const max = Math.max(3, Math.floor(room / charW));
-  return text.length <= max ? text : `${text.slice(0, Math.max(1, max - 1)).trimEnd()}…`;
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+/** Width in px of `text` set in the app's face. Measured on a canvas; a guess only where there is no canvas (tests). */
+export function textWidth(text: string, size = 12, weight = 400): number {
+  if (measureCtx === undefined) {
+    try {
+      measureCtx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+    } catch {
+      measureCtx = null;
+    }
+  }
+  if (measureCtx) {
+    measureCtx.font = `${weight} ${size}px Inter, system-ui, sans-serif`;
+    const w = measureCtx.measureText(text).width;
+    if (w > 0) return w;
+  }
+  return text.length * size * (weight >= 500 ? 0.58 : 0.55);
+}
+
+/** Wrap `text` to lines no wider than `maxW`, at word breaks (a single over-long word breaks by letters). Nothing is ever cut. */
+export function wrapLines(text: string, maxW: number, size = 12, weight = 400): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  const push = (w: string) => {
+    if (textWidth(w, size, weight) <= maxW) return void (cur = w);
+    let part = "";
+    for (const ch of w) {
+      if (part && textWidth(part + ch, size, weight) > maxW) {
+        lines.push(part);
+        part = ch;
+      } else part += ch;
+    }
+    cur = part;
+  };
+  for (const w of words) {
+    if (!cur) push(w);
+    else if (textWidth(`${cur} ${w}`, size, weight) <= maxW) cur = `${cur} ${w}`;
+    else {
+      lines.push(cur);
+      cur = "";
+      push(w);
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [text];
+}
+
+/** Re-render once the app's font has loaded, so text measured before it arrived is measured again. */
+export function useFontsReady(): number {
+  const [n, setN] = useState(0);
+  useLayoutEffect(() => {
+    const f = typeof document !== "undefined" ? document.fonts : undefined;
+    if (!f?.ready) return;
+    let live = true;
+    void f.ready.then(() => live && setN(1));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return n;
 }
 
 /** A quiet "View as table" disclosure under a chart (a native <details>, which glides open and shut). */
