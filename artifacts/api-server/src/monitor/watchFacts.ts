@@ -11,7 +11,7 @@ import {
   recurringItemsTable,
   watchRunsTable,
 } from "@workspace/db";
-import { addDaysISO, effectiveDebtBalance, isCardDebt, monthBounds, weekBounds, type MonthLineLike } from "@workspace/avalanche-core";
+import { addDaysISO, effectiveDebtBalance, inPayoffPopulation, isCardDebt, monthBounds, weekBounds, type MonthLineLike } from "@workspace/avalanche-core";
 import type { DetailedCashSignal } from "../lib/cashSignal";
 import { computePlannedMonth } from "../lib/plannedMonth";
 import { buildBudgetMonthView } from "../routes/budget";
@@ -279,7 +279,9 @@ export async function loadWatchFacts(args: {
     lateItems: late.map((l) => ({ key: l.key, itemId: l.itemId, label: l.label, dueDate: l.dueDate, planned: l.planned, fate: l.fate, eventKind: l.eventKind })),
     charges,
     avalanche: avalLine ? { mtd: r2(num(avalLine.actualAmount)), planMonthly: r2(num(avalLine.plannedAmount)) } : null,
-    debtTotal: netted.length > 0 ? netted.reduce((t, d) => t + Math.round(effectiveDebtBalance(d) * 100), 0) / 100 : null,
+    // ⭐ The Debt page's own population (`inPayoffPopulation`: active debts), the same one the Brain's "N debts, $X owed" sums,
+    // so the Record's headline, today's Debt column, the Brain and the Debt page read one figure.
+    debtTotal: netted.length > 0 ? netted.filter(inPayoffPopulation).reduce((t, d) => t + Math.round(effectiveDebtBalance(d) * 100), 0) / 100 : null,
     budgetedCategoryIds: [...budgeted],
     plannedItems,
     plannedTxnIds: [...plannedTxnIds],

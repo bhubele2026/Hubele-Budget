@@ -5,8 +5,8 @@ import { Card, btn, fieldLabel } from "@/ui";
 import { WATCH_ASK_HISTORY_KEY, WATCH_ASK_META, WATCH_ASK_MUTATION_KEY } from "@/lib/mutationInvalidation";
 
 // (W5) ASK H2. One input, the answer under it, the last few questions. The answer is the server's: every figure in it
-// was checked against what the app's own readers returned (watch/ask/guard.ts); this box only shows it. Not mounted
-// anywhere yet: the Watch page takes it with `lazy(() => import("./AskBox"))`.
+// was checked against what the app's own readers returned (watch/ask/guard.ts); this box only shows it. The Watch page mounts it lazily
+// (`lazy(() => import("./AskBox"))`).
 
 export const ASK_MAX_CHARS = 300;
 /** How many earlier questions show under the answer. */
@@ -41,7 +41,7 @@ export default function AskBox() {
   const earlier = (showing ? items.slice(1) : items).slice(0, SHOWN_HISTORY);
 
   return (
-    <Card title="Ask H2" data-testid="ask-box">
+    <Card title="Ask H2" className="span-12" data-testid="ask-box">
       <form onSubmit={submit} className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <label htmlFor="ask-h2-input" className={fieldLabel}>
@@ -49,7 +49,7 @@ export default function AskBox() {
           </label>
           <input
             id="ask-h2-input"
-            className="mt-1 h-8 w-full rounded-control bg-white px-3 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy/40"
+            className="mt-1 h-9 w-full rounded-control bg-white px-3 text-body ring-1 ring-input focus:outline-none focus:ring-2 focus:ring-brand-navy/40"
             value={text}
             maxLength={ASK_MAX_CHARS}
             placeholder="How are we doing on dining?"
@@ -58,7 +58,7 @@ export default function AskBox() {
             data-testid="ask-input"
           />
         </div>
-        <button type="submit" className={`${btn} h-8 py-0`} disabled={!question || ask.isPending} data-testid="ask-submit">
+        <button type="submit" className={`${btn} h-9 py-0`} disabled={!question || ask.isPending} data-testid="ask-submit">
           {ask.isPending ? "Asking" : "Ask"}
         </button>
       </form>
@@ -86,7 +86,7 @@ export default function AskBox() {
         <ul className="mt-4 divide-y divide-brand-line border-t border-brand-line" data-testid="ask-history">
           {earlier.map((h) => (
             <li key={h.id} className="py-2">
-              <button type="button" className="press block w-full min-h-8 text-left" onClick={() => setText(h.question)} data-testid="ask-history-item">
+              <button type="button" className="press block w-full min-h-9 text-left" onClick={() => setText(h.question)} data-testid="ask-history-item">
                 <span className="block truncate text-body font-medium text-foreground">{h.question}</span>
                 <span className="line-clamp-2 whitespace-pre-line text-label text-secondary-ink">{h.answer}</span>
               </button>

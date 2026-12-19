@@ -3,6 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { agentFindingsTable, db, transactionsTable, watchBaselinesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { householdTodayISO } from "../lib/householdClock";
+import { displayNameOf, loadMerchantAliases } from "../lib/merchantDisplay";
 import { BASELINE_KIND } from "../monitor/learn/baselines";
 import { loadActiveRules, loadLoweredKinds, removeExpectedRule } from "../monitor/learn/expected";
 import { loadRankedFixes } from "../monitor/learn/fixes";
@@ -68,7 +69,8 @@ router.get("/watch/learned", requireAuth, async (req, res): Promise<void> => {
       .select({ id: transactionsTable.id, description: transactionsTable.description })
       .from(transactionsTable)
       .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, txnIds)));
-    for (const t of rows) names.set(t.id, t.description.trim().replace(/\s+/g, " ").slice(0, 60));
+    const aliases = await loadMerchantAliases(householdId);
+    for (const t of rows) names.set(t.id, displayNameOf(t.description, aliases).trim().replace(/\s+/g, " ").slice(0, 60));
   }
   const lineOf = (r: (typeof rules)[number]): string => {
     const f = r.createdFromFindingId ? byFinding.get(r.createdFromFindingId) : undefined;

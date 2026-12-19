@@ -60,7 +60,7 @@ export function ExpectedRule({ rule }: { rule: WatchExpectedRule }) {
         <div className="break-words text-label text-foreground">{rule.line}</div>
         <div className="mt-0.5 text-micro text-secondary-ink">You answered Expected · {shortDateOfInstant(rule.createdAt)}</div>
       </div>
-      <button type="button" className={btnLink} disabled={forget.isPending} onClick={() => forget.mutate({ id: rule.id }, { onSuccess: () => invalidateWatchLearned(qc) })}>
+      <button type="button" className={`${btnLink} min-h-9`} disabled={forget.isPending} onClick={() => forget.mutate({ id: rule.id }, { onSuccess: () => invalidateWatchLearned(qc) })}>
         Forget
       </button>
     </li>
@@ -78,8 +78,8 @@ export function BestCut() {
         <Label>Best cut</Label>
         {d.debtFreeMonth ? <span className="text-micro text-secondary-ink">Debt-free {monthWords(d.debtFreeMonth)}</span> : null}
       </div>
-      <div className="-mx-5 overflow-x-auto md:-mx-6">
-        <table className="w-full">
+      <div className="overflow-x-auto">
+        <table className="w-full [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">
           <thead>
             <tr>
               <th className={th}>What</th>

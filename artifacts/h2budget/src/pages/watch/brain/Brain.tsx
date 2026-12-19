@@ -14,17 +14,18 @@ import {
   type WatchExpectedRule,
 } from "@workspace/api-client-react/features";
 import { useGetBillsSummary, useListCategories, useListDebts } from "@workspace/api-client-react";
+import { Collapse } from "@/components/collapse";
 import { useOwner } from "@/hooks/useOwner";
 import { shortDateOfInstant } from "@/lib/dates";
 import { Card, Chip, Label, btn, btnLink, btnLinkDanger, btnSecondary, input } from "@/ui";
 import { BestCut, ExpectedRule, useLearned } from "../learned/Learned";
-import { ABOUT_OPTIONS, canNeverFlag, errorWords, MAX_STATEMENT, TOPIC_TITLES, visibleRows, whoWords, type AboutKind } from "./brainView";
+import { ABOUT_OPTIONS, canNeverFlag, errorWords, MAX_STATEMENT, TOPIC_TITLES, topicRank, visibleRows, whoWords, type AboutKind } from "./brainView";
 
 const MIN = 60_000;
 const BRAIN_CACHE = { staleTime: 5 * MIN, gcTime: 30 * MIN } as const;
 const LIST_CACHE = { staleTime: 10 * MIN, gcTime: 60 * MIN } as const;
 
-const CONTROL = "h-8";
+const CONTROL = "h-9";
 const SELECT = `${CONTROL} rounded-control bg-white px-2.5 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40`;
 
 type About = { type: "store" | "category" | "bill" | "debt"; key: string; label: string };
@@ -146,11 +147,11 @@ function TellBox() {
         {kind !== "none" ? <AboutPicker key={kind} kind={kind} value={about} onChange={setAbout} /> : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <label className={`inline-flex items-center gap-2 text-label ${canNeverFlag(kind) ? "text-foreground" : "text-secondary-ink"}`}>
+        <label className={`inline-flex min-h-9 items-center gap-2 text-label ${canNeverFlag(kind) ? "text-foreground" : "text-secondary-ink"}`}>
           <input type="checkbox" disabled={!canNeverFlag(kind)} checked={never} onChange={(e) => setNever(e.target.checked)} data-testid="brain-never" />
           Never flag this
         </label>
-        <label className="inline-flex items-center gap-2 text-label text-foreground">
+        <label className="inline-flex min-h-9 items-center gap-2 text-label text-foreground">
           <input type="checkbox" checked={decision} onChange={(e) => setDecision(e.target.checked)} data-testid="brain-decision" />
           This is a decision
         </label>
@@ -226,19 +227,19 @@ function FactRow({ f }: { f: BrainFact }) {
         ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
-        <button type="button" className={btnLink} disabled={busy} onClick={() => patch.mutate({ id: f.id, data: { pinned: !f.pinned } })} data-testid={`brain-pin-${f.id}`}>
+        <button type="button" className={`${btnLink} min-h-9`} disabled={busy} onClick={() => patch.mutate({ id: f.id, data: { pinned: !f.pinned } })} data-testid={`brain-pin-${f.id}`}>
           {f.pinned ? "Unpin" : "Pin"}
         </button>
         {learned ? (
-          <button type="button" className={btnLink} disabled={busy} onClick={() => wrong.mutate({ id: f.id })} data-testid={`brain-wrong-${f.id}`}>
+          <button type="button" className={`${btnLink} min-h-9`} disabled={busy} onClick={() => wrong.mutate({ id: f.id })} data-testid={`brain-wrong-${f.id}`}>
             Wrong
           </button>
         ) : (
           <>
-            <button type="button" className={btnLink} disabled={busy || editing} onClick={() => { setDraft(f.statement); setEditing(true); }} data-testid={`brain-edit-open-${f.id}`}>
+            <button type="button" className={`${btnLink} min-h-9`} disabled={busy || editing} onClick={() => { setDraft(f.statement); setEditing(true); }} data-testid={`brain-edit-open-${f.id}`}>
               Edit
             </button>
-            <button type="button" className={btnLinkDanger} disabled={busy} onClick={() => del.mutate({ id: f.id })} data-testid={`brain-delete-${f.id}`}>
+            <button type="button" className={`${btnLinkDanger} min-h-9`} disabled={busy} onClick={() => del.mutate({ id: f.id })} data-testid={`brain-delete-${f.id}`}>
               Delete
             </button>
           </>
@@ -248,22 +249,53 @@ function FactRow({ f }: { f: BrainFact }) {
   );
 }
 
+/** A chevron that turns when its row opens; its turn runs on the motion dial (`--dur-in`) and stays still under reduced motion. */
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" width="16" height="16" className={`shrink-0 text-secondary-ink transition-transform duration-[var(--dur-in)] motion-reduce:transition-none ${open ? "rotate-180" : ""}`}>
+      <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** One topic, folded: its name and its count in a real button; the rows glide open under it (click, Enter or Space). */
 function TopicBlock({ topic, facts }: { topic: string; facts: BrainFact[] }) {
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const { shown, hidden } = visibleRows(facts, expanded);
+  const bodyId = `brain-topic-body-${topic}`;
   return (
-    <section className="border-t border-brand-line pt-4" data-testid={`brain-topic-${topic}`}>
-      <Label>{TOPIC_TITLES[topic] ?? topic}</Label>
-      <ul className="mt-1">
-        {shown.map((f) => (
-          <FactRow key={f.id} f={f} />
-        ))}
-      </ul>
-      {hidden > 0 ? (
-        <button type="button" className={`${btnLink} mt-2`} onClick={() => setExpanded(true)} data-testid={`brain-showall-${topic}`}>
-          Show all {facts.length}
-        </button>
-      ) : null}
+    <section className="border-t border-brand-line" data-testid={`brain-topic-${topic}`}>
+      <button
+        type="button"
+        className="press flex min-h-10 w-full items-center justify-between gap-3 py-2 text-left"
+        aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
+        onClick={() => setOpen((v) => !v)}
+        data-testid={`brain-topic-toggle-${topic}`}
+      >
+        <span className="text-body font-medium text-foreground">{TOPIC_TITLES[topic] ?? topic}</span>
+        <span className="flex items-center gap-2">
+          <span className="fig text-label text-secondary-ink" data-testid={`brain-topic-count-${topic}`}>
+            {facts.length}
+          </span>
+          <Chevron open={open} />
+        </span>
+      </button>
+      <Collapse open={open}>
+        <div id={bodyId}>
+          <ul className="pb-1">
+            {shown.map((f) => (
+              <FactRow key={f.id} f={f} />
+            ))}
+          </ul>
+          {hidden > 0 ? (
+            <button type="button" className={`${btnLink} mb-3 min-h-9`} onClick={() => setExpanded(true)} data-testid={`brain-showall-${topic}`}>
+              Show all {facts.length}
+            </button>
+          ) : null}
+        </div>
+      </Collapse>
     </section>
   );
 }
@@ -295,6 +327,11 @@ export default function Brain() {
   const data = brain.data;
   const topics = data?.topics ?? [];
   const learned = useLearned();
+  // Every topic with rows, folded into one line each, in the page's order (any topic the list does not name follows).
+  const folded = topics
+    .map((t) => ({ topic: t.topic, rest: t.facts.filter((f) => !isRule(t.topic, f)) }))
+    .filter((t) => t.rest.length > 0)
+    .sort((a, b) => topicRank(a.topic) - topicRank(b.topic));
   const ruleFacts = topics.flatMap((t) => t.facts.filter((f) => isRule(t.topic, f)));
   const learnedAny = topics.some((t) => t.facts.some((f) => f.origin === "learned"));
 
@@ -314,7 +351,7 @@ export default function Brain() {
             <div className="flex flex-wrap items-center justify-between gap-3 py-1" data-testid="brain-empty">
               <div className="text-body text-secondary-ink">H2 learns your household every night. Nothing learned yet.</div>
               {owner === true ? (
-                <button type="button" className={btnSecondary} disabled={learn.isPending} onClick={() => learn.mutate()} data-testid="brain-learn-now">
+                <button type="button" className={`${btnSecondary} min-h-9`} disabled={learn.isPending} onClick={() => learn.mutate()} data-testid="brain-learn-now">
                   {learn.isPending ? "Learning…" : "Learn now"}
                 </button>
               ) : null}
@@ -325,18 +362,22 @@ export default function Brain() {
                 {learned.line ? `${learned.line} · ` : ""}Updated {shortDateOfInstant(data.lastLearnedAt)}
               </div>
               {owner === true ? (
-                <button type="button" className={btnLink} disabled={learn.isPending} onClick={() => learn.mutate()} data-testid="brain-learn-now">
+                <button type="button" className={`${btnLink} min-h-9`} disabled={learn.isPending} onClick={() => learn.mutate()} data-testid="brain-learn-now">
                   {learn.isPending ? "Learning…" : "Learn now"}
                 </button>
               ) : null}
             </div>
           ) : null}
           {learn.isError ? <div className="text-label text-bad-ink">That did not go through. Try again.</div> : null}
-          {topics.map((t) => {
-            const rest = t.facts.filter((f) => !isRule(t.topic, f));
-            return rest.length > 0 ? <TopicBlock key={t.topic} topic={t.topic} facts={rest} /> : null;
-          })}
           <BestCut />
+          {folded.length > 0 ? (
+            <div data-testid="brain-topics">
+              {folded.map((t) => (
+                <TopicBlock key={t.topic} topic={t.topic} facts={t.rest} />
+              ))}
+              <div className="border-t border-brand-line" />
+            </div>
+          ) : null}
           <RulesBlock facts={ruleFacts} expected={learned.expected} />
           <TellBox />
         </div>

@@ -3,6 +3,7 @@ import { rankedFixes, trendOf, type FixCandidate, type RankedFix } from "@worksp
 import { budgetCategoriesTable, db, forecastResolutionsTable, recurringItemsTable, transactionsTable, watchBaselinesTable } from "@workspace/db";
 import { loadPlanDebts, loadPlanSettings } from "../../lib/debtPlan";
 import { merchantSignature } from "../../lib/merchantNameExtract";
+import { displayNameOf, loadMerchantAliases } from "../../lib/merchantDisplay";
 import { shortHash } from "../hash";
 import type { CategoryBaseline, LineBaseline, MerchantBaseline } from "../types";
 import { BASELINE_KIND } from "./baselines";
@@ -117,7 +118,9 @@ export async function loadRankedFixes(householdId: string, ownerUserId: string, 
       .select({ id: transactionsTable.id, description: transactionsTable.description })
       .from(transactionsTable)
       .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, ids)));
-    const byTxn = new Map(rows.map((r) => [r.id, r.description.trim().replace(/\s+/g, " ").slice(0, 60)]));
+    // The same name every other page shows: the household's alias, else the cleaned bank text (never the raw capitals).
+    const aliases = await loadMerchantAliases(householdId);
+    const byTxn = new Map(rows.map((r) => [r.id, displayNameOf(r.description, aliases).trim().replace(/\s+/g, " ").slice(0, 60)]));
     for (const f of top) {
       const t = sampleTxn.get(f.id);
       if (t && byTxn.has(t)) names.set(f.id, byTxn.get(t)!);

@@ -88,6 +88,45 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const openTopic = (topic: string) => fireEvent.click(screen.getByTestId(`brain-topic-toggle-${topic}`));
+
+describe("Brain: one short section, folded by topic", () => {
+  afterEach(cleanup);
+  it("each topic is ONE collapsed row with its name and count; nothing is removed, only folded", () => {
+    h.brain = brain([
+      { topic: "debts", facts: [fact("d1", { topic: "debts" }), fact("d2", { topic: "debts" })] },
+      { topic: "people", facts: [fact("p1", { topic: "people", statement: "Two of you." })] },
+      { topic: "savings", facts: [fact("s1", { topic: "savings" })] },
+    ]);
+    render(<Brain />);
+    const rows = screen.getAllByRole("button").filter((b) => b.getAttribute("data-testid")?.startsWith("brain-topic-toggle-"));
+    // The page's order, whatever order the server sent.
+    expect(rows.map((b) => b.textContent)).toEqual(["People1", "Debts2", "Savings and cash1"]);
+    for (const b of rows) expect(b.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("brain-fact-p1")).toBeNull();
+    expect(screen.getByTestId("brain-topic-count-debts").textContent).toBe("2");
+    // Opening is a real button press (Enter and Space press a button): the rows appear, aria-expanded flips, and it folds again.
+    const people = screen.getByTestId("brain-topic-toggle-people");
+    fireEvent.click(people);
+    expect(people.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("brain-statement-p1").textContent).toBe("Two of you.");
+    expect(screen.getByTestId("brain-topic-toggle-debts").getAttribute("aria-expanded")).toBe("false");
+    expect(people.tagName).toBe("BUTTON");
+  });
+
+  it("order on the page: Best cut open first, then the folded topics, then Rules and decisions open, then Tell H2", () => {
+    h.fixesData = { debtFreeMonth: "2028-01", skipped: null, fixes: [{ id: "x", kind: "repeat_charge", name: "Cedar Streaming", monthly: 20, daysSooner: 12, getsOutOfDebt: false, interestSaved: 5, debtFreeMonth: "2027-12" }] };
+    h.brain = brain([
+      { topic: "spending", facts: [fact("a"), fact("n", { topic: "spending", neverFlag: true, origin: "taught", statement: "Never flag the vet." })] },
+    ]);
+    render(<Brain />);
+    const order = ["watch-learned-fixes", "brain-topics", "brain-rules", "brain-tell"].map((id) => screen.getByTestId(id));
+    for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("brain-statement-n").textContent).toBe("Never flag the vet."); // the rules stay open
+    expect(screen.getByText("Cedar Streaming")).toBeTruthy(); // Best cut stays open
+  });
+});
+
 describe("Brain: one section for what H2 learned, the rules and the best cut", () => {
   afterEach(cleanup);
   it("carries the learning stats as one line with the updated date, and no counters", () => {
@@ -142,6 +181,7 @@ describe("Brain", () => {
 
   it("shows a learned fact with its sentence and 'Since <date>', and a quiet Wrong", () => {
     render(<Brain />);
+    openTopic("spending");
     expect(screen.getByTestId("brain-statement-a").textContent).toBe("Groceries usually runs $185 a week; over in 2 of the last 8 weeks.");
     expect(screen.getByTestId("brain-since-a").textContent).toBe("Since Dec 5");
     fireEvent.click(screen.getByTestId("brain-wrong-a"));
@@ -153,6 +193,7 @@ describe("Brain", () => {
   it("a learned fact that changed says what it was, and until when", () => {
     h.brain = brain([{ topic: "debts", facts: [fact("d", { topic: "debts", statement: "2 debts, $9,240 owed.", previous: { statement: "2 debts, $8,100 owed.", until: "2026-11-30T12:00:00.000Z" } })] }]);
     render(<Brain />);
+    openTopic("debts");
     expect(screen.getByTestId("brain-was-d").textContent).toBe("was: 2 debts, $8,100 owed. until Nov 30");
   });
 
@@ -192,6 +233,7 @@ describe("Brain", () => {
     h.brain = brain([{ topic: "spending", facts: [fact("dec", { origin: "decision", pinned: true, statement: "Decide." }), ...many] }]);
     render(<Brain />);
     const topic = screen.getByTestId("brain-topic-spending");
+    openTopic("spending");
     expect(within(topic).getAllByRole("listitem")).toHaveLength(COLLAPSED_ROWS);
     expect(within(screen.getByTestId("brain-fact-dec")).getByText("Decision")).toBeTruthy();
     fireEvent.click(screen.getByTestId("brain-showall-spending"));

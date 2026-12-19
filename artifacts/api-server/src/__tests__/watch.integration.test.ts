@@ -77,7 +77,8 @@ import {
   watchRunsTable,
   weeklySplitLinesTable,
 } from "@workspace/db";
-import { envelopesFromLines, summarizeEnvelopes, type MonthLineLike } from "@workspace/avalanche-core";
+import { effectiveDebtBalance, envelopesFromLines, inPayoffPopulation, summarizeEnvelopes, type MonthLineLike } from "@workspace/avalanche-core";
+import { loadBrainData } from "../watch/brain/load";
 import { runWatch, ensureTodayRecord, MAX_NEW_PER_RUN } from "../monitor/watchRun";
 import { runMonitor } from "../monitor/run";
 import { writeDailyMetrics } from "../lib/metricsSnapshot";
@@ -582,6 +583,34 @@ describe("the strip and the headline figures", () => {
     const [row] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
     expect(body.bank.debtTotal).toBe((row!.metrics as any).totalDebtEffective);
     expect(body.bank.debtTotal).toBe(1040);
+  });
+
+  it("⭐ ONE DEBT TOTAL: the Record's headline, today's Record row, today's stored day, the Brain's \"$X owed\" and the Debt page's total are one figure, even with an archived debt on the books", async () => {
+    // An archived debt that still carries a balance, and a second active debt: the Debt page counts only the active ones.
+    const inserted = await db
+      .insert(debtsTable)
+      .values([
+        { userId: OWNER, householdId: HH, name: "Old Store Card", balance: "700.00", apr: "0.2", minPayment: "25.00", type: "credit", status: "archived" },
+        { userId: OWNER, householdId: HH, name: "Maple Loan", balance: "2000.00", apr: "0.069", minPayment: "90.00", type: "loan", status: "active" },
+      ])
+      .returning({ id: debtsTable.id });
+    try {
+      await db.delete(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+      await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+      const debtPage = ((await get("/debts")).body as Array<any>).filter((d) => inPayoffPopulation(d)).reduce((t, d) => t + Math.round(effectiveDebtBalance(d) * 100), 0);
+      expect(debtPage).toBe(304000); // 1,040 + 2,000: the archived 700 is not owed
+      const watch = (await get("/watch")).body;
+      const record = (await get(`/watch/record?from=${TODAY}&to=${TODAY}`)).body;
+      const [stored] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+      const brain = await loadBrainData(HH, OWNER, TODAY);
+      const cents = (n: number) => Math.round(n * 100);
+      expect(cents(watch.bank.debtTotal)).toBe(debtPage); // the Record's headline (the latest look's)
+      expect(cents(record.days[0].debtTotal)).toBe(debtPage); // today's Record row, as stored
+      expect(cents((stored!.metrics as any).totalDebtEffective)).toBe(debtPage);
+      expect(brain.debts!.totalCents).toBe(debtPage); // the Brain's "N debts, $X owed"
+    } finally {
+      for (const r of inserted) await db.delete(debtsTable).where(eq(debtsTable.id, r.id));
+    }
   });
 });
 
