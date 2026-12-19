@@ -6744,6 +6744,105 @@ export const GetAmexSummaryResponse = zod.object({
     ),
 });
 
+/**
+ * (Click-in 1) The rows a figure on GET /amex/summary is made of, largest first. They come out of the SAME classification pass the summary tallies (`classifyCardRows`), so `total` and `count` equal the summary's `purchases` / `payments` / `refunds` for the same card and period (or the day's entry in `purchasesByDay`, or the summary of that one day) to the cent. `total` and `count` are for ALL matching rows; `rows` holds at most `limit` of them and `capped` says some were left out. Read-only.
+ * @summary The rows behind one of the Amex summary's figures — purchases, payments or refunds, for the period or one day of it
+ */
+export const getAmexSummaryRowsQueryAccountIdMax = 128;
+
+export const getAmexSummaryRowsQueryFromMax = 10;
+
+export const getAmexSummaryRowsQueryToMax = 10;
+
+export const getAmexSummaryRowsQueryDayMax = 10;
+
+export const getAmexSummaryRowsQueryLimitDefault = 100;
+export const getAmexSummaryRowsQueryLimitMax = 100;
+
+export const GetAmexSummaryRowsQueryParams = zod.object({
+  accountId: zod.coerce
+    .string()
+    .min(1)
+    .max(getAmexSummaryRowsQueryAccountIdMax)
+    .describe(
+      'As on GET \/amex\/summary — an Amex card\'s Plaid account_id, or \"all\".',
+    ),
+  from: zod.coerce
+    .string()
+    .max(getAmexSummaryRowsQueryFromMax)
+    .describe("First day, YYYY-MM-DD, inclusive (as the summary)."),
+  to: zod.coerce
+    .string()
+    .max(getAmexSummaryRowsQueryToMax)
+    .describe("Last day, YYYY-MM-DD, inclusive (as the summary)."),
+  bucket: zod
+    .enum(["purchases", "payments", "refunds"])
+    .describe("Which figure — purchases, payments or refunds."),
+  day: zod.coerce
+    .string()
+    .max(getAmexSummaryRowsQueryDayMax)
+    .optional()
+    .describe("One day inside [from, to], YYYY-MM-DD; only that day's rows."),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getAmexSummaryRowsQueryLimitMax)
+    .default(getAmexSummaryRowsQueryLimitDefault)
+    .describe("Most rows to return (default 100, at most 100)."),
+});
+
+export const GetAmexSummaryRowsResponse = zod.object({
+  bucket: zod.enum(["purchases", "payments", "refunds"]),
+  period: zod.object({
+    from: zod.string(),
+    to: zod.string(),
+    day: zod
+      .string()
+      .nullable()
+      .describe("The one day asked for, or null for the whole period."),
+  }),
+  total: zod
+    .string()
+    .describe(
+      "Dollars, two decimals: the sum of ALL matching rows, not only the returned ones.",
+    ),
+  count: zod.number().describe("How many rows match (all of them)."),
+  capped: zod
+    .boolean()
+    .describe(
+      "True when more rows match than `limit`; `rows` then holds the largest.",
+    ),
+  limit: zod.number(),
+  rows: zod
+    .array(
+      zod.object({
+        id: zod
+          .string()
+          .describe("The transaction's id (opens it in the editor)."),
+        date: zod.string().describe("YYYY-MM-DD"),
+        name: zod
+          .string()
+          .describe("The merchant as H2 shows it (a person's rename wins)."),
+        description: zod.string().describe("What the bank sent."),
+        accountId: zod.string().describe("The card's Plaid account_id."),
+        accountName: zod.string(),
+        mask: zod.string().nullable().describe("The card's last digits."),
+        categoryId: zod.string().nullable(),
+        categoryName: zod
+          .string()
+          .nullable()
+          .describe(
+            'The category, \"Split\" when filed in parts, null when not filed.',
+          ),
+        pending: zod.boolean(),
+        amount: zod
+          .string()
+          .describe("Dollars, two decimals, as the bucket counts it."),
+      }),
+    )
+    .describe("The largest first (ties: newest first)."),
+});
+
 export const ListWeeklySettlementsQueryParams = zod.object({
   weekStart: zod.coerce.string().optional(),
 });

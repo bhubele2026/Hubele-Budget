@@ -1,10 +1,10 @@
 // ⭐ (F1) HOW EACH AMEX CARD IS PAID — "in full" or "on the debt plan".
 //
 // The owner, 2026-10-14:
-//   - Platinum ••2007 (its debt row ARCHIVED): "We try to pay weekly for what we
+//   - One card (its debt row ARCHIVED): "We try to pay weekly for what we
 //     spend, doesn't always happen" → paid IN FULL at its cadence; an unpaid
 //     week stays owed until paid.
-//   - Blue Cash ••1006 (an ACTIVE debt, minimum $143.05): paying it down —
+//   - The other card (an ACTIVE debt with a minimum): paying it down —
 //     minimum + extra; new purchases add to the balance, so the forecast must
 //     NOT also reserve them → on the DEBT PLAN.
 //

@@ -201,6 +201,22 @@ describe("invalidateAfterWrite — the Amex summary (T4)", () => {
   });
 });
 
+describe("invalidateAfterWrite — the rows behind the Amex figures (click-in)", () => {
+  it("marks every pop-up's rows stale, whatever the card, period, bucket or day", async () => {
+    const qc = new QueryClient();
+    const rows = ["/api/amex/summary/rows", { accountId: "all", from: "2026-10-04", to: "2026-10-10", bucket: "purchases", day: "2026-10-06" }];
+    for (const k of [rows, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, rows)).toBe(true);
+    expect(invalidated(qc, UNRELATED)).toBe(false);
+  });
+  it("the literal key is the generated client's", async () => {
+    const { AMEX_ROWS_KEY } = await import("./mutationInvalidation");
+    const api = await import("@workspace/api-client-react");
+    expect([...AMEX_ROWS_KEY]).toEqual(api.getGetAmexSummaryRowsQueryKey().slice(0, 1));
+  });
+});
+
 describe("invalidateAfterWrite — the Brain (W6)", () => {
   it("marks what H2 knows stale after any write, and leaves an unrelated key alone", () => {
     const qc = new QueryClient();

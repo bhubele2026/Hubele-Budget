@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 import type { AmexSummaryCard, Debt, DebtBalanceHistoryEntry, Transaction } from "@workspace/api-client-react";
 import { MerchantRenamePopover } from "@/components/merchant-rename-popover";
 import { CardPayModeChip } from "@/components/amex-pay-mode";
+import { Clickable } from "@/components/details/Clickable";
 import { Collapse } from "@/components/collapse";
 import { useGrow } from "@/lib/useGrow";
 import { Chip, GrowFill, useHero, whole } from "@/ui";
@@ -88,19 +89,55 @@ function UprightBar({ pct, index, tone }: { pct: number; index: number; tone: st
   );
 }
 
-/** The bars of a period (one per day, or per month for a year), against the tallest. HTML text, so labels stay 12 px. */
-export function ChargeBars({ bars }: { bars: ReadonlyArray<DayBar> }) {
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The bars of a period (one per day, or per month for a year), against the tallest. HTML text, so labels stay 12 px.
+ * With `onOpenDay` a bar that is a day (not a year's months) is a button over its WHOLE column, filled part or not, so
+ * a $0 day opens too (click-in: the rows behind the bar); the hover tooltip stays.
+ */
+export function ChargeBars({
+  bars,
+  onOpenDay,
+  onWarmDay,
+  dayLabel,
+}: {
+  bars: ReadonlyArray<DayBar>;
+  onOpenDay?: (bar: DayBar, trigger: HTMLElement) => void;
+  onWarmDay?: (bar: DayBar) => void;
+  dayLabel?: (bar: DayBar) => string;
+}) {
   const max = useMemo(() => bars.reduce((m, b) => Math.max(m, b.value), 0), [bars]);
   return (
-    <div className="flex h-28 items-stretch gap-1" role="img" aria-label="Charged by day" data-testid="cards-day-bars">
+    <div className="flex h-28 items-stretch gap-1" role={onOpenDay ? "group" : "img"} aria-label="Charged by day" data-testid="cards-day-bars">
       {bars.map((b, i) => {
         const h = max > 0 && b.value > 0 ? Math.max(4, (b.value / max) * 100) : 0;
-        return (
-          <div key={b.key} className="flex h-full min-w-0 flex-1 flex-col items-center" title={`${b.key}: ${whole(b.value)}`}>
+        const inner = (
+          <>
             <div className="flex min-h-0 w-full flex-1 justify-center">
               <UprightBar pct={h} index={i} tone="bg-brand-fill" />
             </div>
             <span className="mt-1.5 h-4 whitespace-nowrap text-micro leading-4 text-secondary-ink">{b.label}</span>
+          </>
+        );
+        if (onOpenDay && ISO_DAY.test(b.key)) {
+          return (
+            <Clickable
+              key={b.key}
+              label={dayLabel ? dayLabel(b) : `Show ${b.key}`}
+              onOpen={(el) => onOpenDay(b, el)}
+              onWarm={onWarmDay ? () => onWarmDay(b) : undefined}
+              title={`${b.key}: ${whole(b.value)}`}
+              data-testid={`cards-day-${b.key}`}
+              className="h-full min-w-0 flex-1 flex-col items-center justify-start px-0"
+            >
+              {inner}
+            </Clickable>
+          );
+        }
+        return (
+          <div key={b.key} className="flex h-full min-w-0 flex-1 flex-col items-center" title={`${b.key}: ${whole(b.value)}`}>
+            {inner}
           </div>
         );
       })}

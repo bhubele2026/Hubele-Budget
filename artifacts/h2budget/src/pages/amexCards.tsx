@@ -50,6 +50,9 @@ import { cardsPeriodOf, cardsPeriodLabel, chargeBars, shiftCardsAnchor } from "@
 import { displayAmount, formatDisplayAmount } from "@/lib/amountDisplay";
 import type { RangeMode } from "@/lib/timeRange";
 import { shortDate } from "@/lib/dates";
+import { Clickable } from "@/components/details/Clickable";
+import { useDetails } from "@/components/details/useDetails";
+import { amexRowsSource, dayTitle, type AmexRowsBucket } from "@/components/details/amexRowsSource";
 
 /**
  * ⭐ CARDS (Stage 4, mockup 04): one page for every card, in place of the per-card pages.
@@ -293,6 +296,19 @@ export default function CardsPage() {
   };
 
   const bars = charged ? chargeBars(mode, charged.purchasesByDay) : [];
+  // ⭐ Click-in: each figure of "Charged this week" opens the rows it is made of (GET /amex/summary/rows).
+  const details = useDetails();
+  const chargedSource = (bucket: AmexRowsBucket, day?: string) =>
+    amexRowsSource({
+      accountId: cardFilter,
+      period,
+      mode,
+      bucket,
+      ...(day ? { day } : {}),
+      expectedCount: day
+        ? charged?.purchasesByDay.find((d) => d.date === day)?.count
+        : charged?.[bucket === "purchases" ? "purchases" : bucket === "payments" ? "payments" : "refunds"].count,
+    });
   const owedTotal = all?.owed.current ?? null;
   const owedOn = all?.owed.asOf ? shortDate(householdDayOfAt(all.owed.asOf)) : null;
 
@@ -337,15 +353,48 @@ export default function CardsPage() {
 
           <Card data-testid="cards-charged">
             <Label>Charged this {MODE_WORD[mode]}</Label>
-            <MediumNumber
-              className="mb-4 mt-2.5"
-              value={whole(charged?.purchases.amount)}
-              unit={charged ? `${charged.purchases.count} ${charged.purchases.count === 1 ? "charge" : "charges"}` : null}
+            {(() => {
+              const n = charged?.purchases.count ?? 0;
+              return (
+                <Clickable
+                  label={`Show the ${n} ${n === 1 ? "charge" : "charges"} this ${MODE_WORD[mode]}`}
+                  onOpen={(el) => details.open(chargedSource("purchases"), el)}
+                  onWarm={() => details.warm(chargedSource("purchases"))}
+                  className="-mx-2 mb-3 mt-1.5 justify-start px-2 py-1"
+                  data-testid="cards-charged-open"
+                >
+                  <MediumNumber
+                    value={whole(charged?.purchases.amount)}
+                    unit={charged ? `${charged.purchases.count} ${charged.purchases.count === 1 ? "charge" : "charges"}` : null}
+                  />
+                </Clickable>
+              );
+            })()}
+            <ChargeBars
+              bars={bars}
+              onOpenDay={(bar, el) => details.open(chargedSource("purchases", bar.key), el)}
+              onWarmDay={(bar) => details.warm(chargedSource("purchases", bar.key))}
+              dayLabel={(bar) => `Show the charges on ${dayTitle(bar.key)}`}
             />
-            <ChargeBars bars={bars} />
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Chip>Paid {whole(charged?.payments.amount)}</Chip>
-              <Chip>Refunds {whole(charged?.refunds.amount)}</Chip>
+              {(["payments", "refunds"] as const).map((bucket) => {
+                const n = charged?.[bucket].count ?? 0;
+                const noun = bucket === "payments" ? (n === 1 ? "payment" : "payments") : n === 1 ? "refund" : "refunds";
+                return (
+                  <Clickable
+                    key={bucket}
+                    label={`Show the ${n} ${noun} this ${MODE_WORD[mode]}`}
+                    onOpen={(el) => details.open(chargedSource(bucket), el)}
+                    onWarm={() => details.warm(chargedSource(bucket))}
+                    className="rounded-full"
+                    data-testid={`cards-${bucket}-open`}
+                  >
+                    <Chip>
+                      {bucket === "payments" ? "Paid" : "Refunds"} {whole(charged?.[bucket].amount)}
+                    </Chip>
+                  </Clickable>
+                );
+              })}
             </div>
           </Card>
         </div>
@@ -529,6 +578,7 @@ export default function CardsPage() {
           ) : null}
         </Card>
       </div>
+      {details.node}
       <SplitByCategoryHost tx={splitTx} categories={categories ?? []} onClose={() => setSplitTx(null)} />
       {previewDialog}
     </div>
