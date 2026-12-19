@@ -60,6 +60,7 @@ import type {
   BudgetLine,
   BudgetLineInput,
   BudgetMonthDetail,
+  BudgetPicture,
   BulkCreateDebtsFromPlaidRequest,
   BulkCreateDebtsFromPlaidResponse,
   BulkSetForecastFlagInput,
@@ -119,6 +120,7 @@ import type {
   GetBankingNeedsYouParams,
   GetBankingReviewParams,
   GetBillsSummaryParams,
+  GetBudgetPictureParams,
   GetForecastCashSignalParams,
   GetForecastParams,
   GetMetricsParams,
@@ -3850,6 +3852,104 @@ export const useDeleteRecurringItem = <
 > => {
   return useMutation(getDeleteRecurringItemMutationOptions(options));
 };
+
+/**
+ * Read-only. Assembled from the same functions the pages use (the Budget month view, the weekly split, the spending facts the spine's week reads); nothing is counted a second way. Take-home is the month view's own income bucket, so income-looking deposits filed elsewhere (Savings) and anything excluded from the budget never appear. Omitted `month` is the household's current month.
+ * @summary The Budget page's Picture card (funnel, river, boxes, calendar) for one month
+ */
+export const getGetBudgetPictureUrl = (params?: GetBudgetPictureParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/budget/picture?${stringifiedParams}`
+    : `/api/budget/picture`;
+};
+
+export const getBudgetPicture = async (
+  params?: GetBudgetPictureParams,
+  options?: RequestInit,
+): Promise<BudgetPicture> => {
+  return customFetch<BudgetPicture>(getGetBudgetPictureUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetBudgetPictureQueryKey = (
+  params?: GetBudgetPictureParams,
+) => {
+  return [`/api/budget/picture`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetBudgetPictureQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBudgetPicture>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetBudgetPictureParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetPicture>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetBudgetPictureQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBudgetPicture>>
+  > = ({ signal }) => getBudgetPicture(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBudgetPicture>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBudgetPictureQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBudgetPicture>>
+>;
+export type GetBudgetPictureQueryError = ErrorType<void>;
+
+/**
+ * @summary The Budget page's Picture card (funnel, river, boxes, calendar) for one month
+ */
+
+export function useGetBudgetPicture<
+  TData = Awaited<ReturnType<typeof getBudgetPicture>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetBudgetPictureParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBudgetPicture>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBudgetPictureQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * (WSPLIT) The household's stored split of the weekly everyday item's amount. `valid` is true only when the lines add up exactly to the item's current amount (and there is at least one, each above zero, each category once); an invalid split is reported as stored but the budget month ignores it. With no weekly everyday item, `weeklyItemId` and `weeklyAmount` are null.

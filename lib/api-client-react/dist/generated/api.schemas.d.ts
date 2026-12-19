@@ -1800,6 +1800,98 @@ export interface WeeklySplitLine {
     /** Dollars and cents: this category's share of one weekly occurrence */
     amount: string;
 }
+export type BudgetPictureTakeHomePaychecksItem = {
+    categoryId: string;
+    name: string;
+    amount: string;
+};
+export type BudgetPictureTakeHome = {
+    /** The month's planned income, dollars and cents */
+    amount: string;
+    paychecks: BudgetPictureTakeHomePaychecksItem[];
+};
+export type BudgetPictureFunnelLayersItemKey = (typeof BudgetPictureFunnelLayersItemKey)[keyof typeof BudgetPictureFunnelLayersItemKey];
+export declare const BudgetPictureFunnelLayersItemKey: {
+    readonly bills: "bills";
+    readonly minimums: "minimums";
+    readonly weekly: "weekly";
+    readonly extra: "extra";
+};
+export type BudgetPictureFunnelLayersItem = {
+    key: BudgetPictureFunnelLayersItemKey;
+    lineCount: number;
+    plan: string;
+    /** Paid or spent so far this month */
+    paid: string;
+    /** paid less plan when positive; always 0.00 for the extra payment */
+    over: string;
+    /** Take-home left after this layer's plan */
+    leftAfter: string;
+};
+export type BudgetPictureFunnel = {
+    takeHome: string;
+    /** The four layers' plans added up (equals the Budget plan total) */
+    planTotal: string;
+    /** takeHome less planTotal (negative when the plan is more than take-home) */
+    leftOver: string;
+    /** Minimums plus extra payment, planned */
+    toCardsAndLoans: string;
+    layers: BudgetPictureFunnelLayersItem[];
+};
+export type BudgetPictureLinesItem = {
+    categoryId: string;
+    name: string;
+    kind: string;
+    groupName: string;
+    sourceKind: string;
+    planSource: string;
+    plan: string;
+    actual: string;
+    over: string;
+    noBudget: boolean;
+    weekly: boolean;
+    extraToDebt: boolean;
+    inPlan: boolean;
+};
+export type BudgetPictureCalendarWeeksItemDaysItem = {
+    date: string;
+    inMonth: boolean;
+    /** @nullable */
+    spend: string | null;
+};
+export type BudgetPictureCalendarWeeksItem = {
+    /** The Sunday */
+    start: string;
+    /** The Saturday */
+    end: string;
+    started: boolean;
+    complete: boolean;
+    /** @nullable */
+    total: string | null;
+    /** @nullable */
+    target: string | null;
+    /**
+     * total less target; positive is over
+     * @nullable
+     */
+    diff: string | null;
+    days: BudgetPictureCalendarWeeksItemDaysItem[];
+};
+export type BudgetPictureCalendar = {
+    /** @nullable */
+    weeklyAmount: string | null;
+    weeks: BudgetPictureCalendarWeeksItem[];
+};
+export interface BudgetPicture {
+    monthStart: string;
+    monthEnd: string;
+    /** The household's today (YYYY-MM-DD) */
+    today: string;
+    takeHome: BudgetPictureTakeHome;
+    funnel: BudgetPictureFunnel;
+    lines: BudgetPictureLinesItem[];
+    calendar: BudgetPictureCalendar;
+}
 export interface WeeklySplit {
     /**
      * The first day (YYYY-MM-DD) the split plans from; null with no lines
@@ -8304,6 +8396,13 @@ export type CreateDebtFromPlaidAccount409 = {
     error: string;
     debtId?: string;
     debtName?: string;
+};
+export type GetBudgetPictureParams = {
+    /**
+     * YYYY-MM
+     * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+     */
+    month?: string;
 };
 export type GetForecastParams = {
     days?: number;

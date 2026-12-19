@@ -1,0 +1,81 @@
+import type { Picture } from "./words";
+import { toCents, usd } from "./words";
+
+export type FunnelKey = "bills" | "minimums" | "weekly" | "extra";
+
+export interface FunnelStage {
+  key: FunnelKey;
+  name: string;
+  /** "42% of take-home" */
+  share: string;
+  /** The layer's plan this month: the dollars on the glass. */
+  plan: number;
+  /** Paid or spent so far. */
+  paid: number;
+  /** How full the glass stands: paid as a share of plan, 0 to 1 (1 rests just under the rim). */
+  level: number;
+  over: number;
+  leftAfter: number;
+  /** "$4,250 left after" or "Over by $X" */
+  rightFigure: string;
+  rightSub: string;
+}
+
+export interface FunnelModel {
+  stages: FunnelStage[];
+  takeHome: number;
+  toCardsAndLoans: number;
+  leftOver: number;
+  headline: string;
+  description: string;
+  /** "left over", or "short" when the plan runs past take-home. */
+  spoutWords: string;
+}
+
+const NAME: Record<FunnelKey, string> = {
+  bills: "Bills",
+  minimums: "Card and loan minimums",
+  weekly: "Weekly spending",
+  extra: "Extra debt payment",
+};
+const dollars = (c: number): number => c / 100;
+
+export function funnelModel(p: Picture): FunnelModel {
+  const takeC = toCents(p.funnel.takeHome);
+  const stages = p.funnel.layers.map((l): FunnelStage => {
+    const planC = toCents(l.plan);
+    const paidC = toCents(l.paid);
+    const overC = toCents(l.over);
+    const afterC = toCents(l.leftAfter);
+    const key = l.key as FunnelKey;
+    const pct = takeC > 0 ? Math.round((planC / takeC) * 100) : 0;
+    return {
+      key,
+      name: NAME[key],
+      share: `${pct}% of take-home`,
+      plan: dollars(planC),
+      paid: dollars(paidC),
+      level: planC > 0 ? Math.min(1, Math.max(0, paidC / planC)) : 0,
+      over: dollars(overC),
+      leftAfter: dollars(afterC),
+      rightFigure: overC > 0 ? `Over by ${usd(dollars(overC))}` : `${usd(dollars(afterC))} left after`,
+      rightSub: `paid ${usd(dollars(paidC))} so far`,
+    };
+  });
+  const leftC = toCents(p.funnel.leftOver);
+  const headline =
+    takeC <= 0
+      ? "No take-home is planned this month"
+      : leftC >= 0
+        ? `After everything, ${usd(dollars(leftC))} of a ${usd(dollars(takeC))} month is left`
+        : `The plan runs ${usd(dollars(-leftC))} past a ${usd(dollars(takeC))} month`;
+  return {
+    stages,
+    takeHome: dollars(takeC),
+    toCardsAndLoans: dollars(toCents(p.funnel.toCardsAndLoans)),
+    leftOver: dollars(leftC),
+    headline,
+    description: "This month's plan in four layers. Each glass fills as that layer is paid.",
+    spoutWords: leftC >= 0 ? "left over" : "short",
+  };
+}
