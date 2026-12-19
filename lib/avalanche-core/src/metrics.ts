@@ -91,6 +91,8 @@ export interface WatchDayMetrics {
   /** (Fix pass 3) The ids of the debts that total sums (sorted), and of those the ones that still owed money (`debtBasis.ts`). */
   debtIds?: string[] | null;
   debtOwing?: string[] | null;
+  /** Ids archived with nothing left to pay (every payoff archives in the same write, so none is ever seen active at $0). */
+  debtPaidOff?: string[] | null;
 }
 
 export interface DailyMetrics {

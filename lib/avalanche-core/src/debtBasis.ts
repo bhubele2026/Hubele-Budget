@@ -14,11 +14,16 @@ export interface BasisDay {
   ids?: readonly string[] | null;
   /** Of those, the ones that still owed money that day. */
   owing?: readonly string[] | null;
+  /** Debts archived with nothing left to pay as of this day: one of these leaving the set is a payoff, never a break. */
+  paidOff?: readonly string[] | null;
   /** The older fingerprint of `ids` (a hash). */
   debtSet?: string | null;
 }
 
 const marked = (d: BasisDay): boolean => !!d.ids || typeof d.debtSet === "string";
+
+/** A day carries a basis when the hourly look noted which debts its total sums (a nightly-only day does not). */
+export const hasDebtBasis = marked;
 
 /** True when going from `earlier` to the NEXT day `later` changes WHICH debts the total sums. */
 function breaks(earlier: BasisDay, later: BasisDay): boolean {
@@ -30,6 +35,7 @@ function breaks(earlier: BasisDay, later: BasisDay): boolean {
     for (const id of earlier.ids) {
       if (now.has(id)) continue;
       // left: the last day it was in the set (the earlier day) decides; paid off = it no longer owed then
+      if (later.paidOff?.includes(id)) continue; // archived at $0 by the time of the later day: a payoff
       if (earlier.owing?.includes(id)) return true;
     }
     return false;

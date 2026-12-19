@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { budgetCategoriesTable, db, householdMetricsDailyTable, householdsTable, watchWeekReviewsTable } from "@workspace/db";
-import { debtBasisLabels, type BasisDay } from "@workspace/avalanche-core";
+import { debtBasisLabels, hasDebtBasis, type BasisDay } from "@workspace/avalanche-core";
 import { addDaysISO } from "../householdClock";
 import { basisDayOf } from "./recordDays";
 import { weekEndFor, weekStartFor } from "../cashSignal";
@@ -154,8 +154,10 @@ export function debtOf(days: readonly DebtDay[], weekStart: string, weekEnd: str
     // The change is a difference of two totals, so it is stated only when the same debts were summed on every day from
     // the week's start to its end (a debt paid off in between is a real drop; a debt added is a change of basis; the
     // rule is `debtBasisLabels`). A day with nothing noted has no basis, so no change is stated.
-    const ordered = days.filter((d) => d.date >= startDay && d.date <= weekEnd).sort((a, b) => a.date.localeCompare(b.date));
-    const labels = debtBasisLabels(ordered.map((d) => d.basis ?? { date: d.date }));
+    // Only days that CARRY a basis are labelled (as /watch/record and Ask do): a nightly-only day in the middle of the week
+    // has no watch part, so it is left out rather than read as a break.
+    const ordered = days.filter((d) => d.date >= startDay && d.date <= weekEnd && d.basis && hasDebtBasis(d.basis)).sort((a, b) => a.date.localeCompare(b.date));
+    const labels = debtBasisLabels(ordered.map((d) => d.basis!));
     const at = (date: string) => labels[ordered.findIndex((d) => d.date === date)] ?? null;
     const a = at(startDay);
     const z = at(weekEnd);

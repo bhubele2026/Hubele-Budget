@@ -242,10 +242,11 @@ describe("daily_record", () => {
     expect(same.debtDown.cents).toBe(c(firstRow.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
     await stamp(last.asOf, { debtIds: ["a", "b", "new"], debtOwing: ["a", "b", "new"] }); // a loan was added: a different basis
     expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: unknown } }).raw.debtDown).toBeNull();
-    await stamp(firstRow.asOf, { debtIds: ["a", "b"], debtOwing: ["a"] }); // b owed nothing on its last day, then left: paid off
-    await stamp(last.asOf, { debtIds: ["a"], debtOwing: ["a"] });
+    // b was paid off between the two days: as production writes it, b owes on day 1 and is archived (noted as paid off) on the last day
+    await stamp(firstRow.asOf, { debtIds: ["a", "b"], debtOwing: ["a", "b"], debtPaidOff: [] });
+    await stamp(last.asOf, { debtIds: ["a"], debtOwing: ["a"], debtPaidOff: ["b"] });
     expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: { cents: number } } }).raw.debtDown.cents).toBe(c(firstRow.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
-    await stamp(firstRow.asOf, { debtIds: ["a", "b"], debtOwing: ["a", "b"] }); // b left while it still owed: not a win
+    await stamp(last.asOf, { debtIds: ["a"], debtOwing: ["a"], debtPaidOff: [] }); // b left while it still owed, and is not paid off: not a win
     expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: unknown } }).raw.debtDown).toBeNull();
     expect(await dailyRecord(ctx, { from: addDaysISO(S.today, -200), to: S.today })).toContain("range_too_long");
   });

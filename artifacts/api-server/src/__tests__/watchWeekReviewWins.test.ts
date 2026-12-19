@@ -118,9 +118,19 @@ describe("debtOf with the days' debt basis", () => {
     expect(r).toMatchObject({ changeCents: null, setChanged: true });
     expect(winsOf({ ...base, lines: [], total: null, transactionCount: 0, debt: r })).toEqual([]);
   });
-  it("a debt PAID OFF (it owed nothing on its last day) leaves a real drop in debt: the change stands", () => {
-    const paidOff = make((d) => (d >= "2026-12-10" ? set(["a"]) : d === "2026-12-09" ? { ids: ["a", "p"], owing: ["a"] } : set(["a", "p"])));
-    expect(debtOf(paidOff, "2026-12-06", "2026-12-12")).toMatchObject({ changeCents: 7000 });
+  it("a debt PAID OFF leaves a real drop in debt: the change stands (as production writes it: owing the day before, archived and noted paid off after)", () => {
+    // day 1: A $3,000 and B $400; day 2: B is paid off and archived, A is $2,950: the same basis, and the 450 drop is stated
+    const days = [
+      { date: "2026-12-05", totalCents: 340000, paidMtdCents: 0, basis: { date: "2026-12-05", ids: ["a", "b"], owing: ["a", "b"], paidOff: [] as string[] } },
+      { date: "2026-12-12", totalCents: 295000, paidMtdCents: 0, basis: { date: "2026-12-12", ids: ["a"], owing: ["a"], paidOff: ["b"] } },
+    ];
+    const r = debtOf(days, "2026-12-06", "2026-12-12");
+    expect(r.changeCents).toBe(45000);
+    expect(r.setChanged).toBeUndefined();
+  });
+  it("a nightly-only day in the middle of the week (no watch part) is left out, not read as a break", () => {
+    const withGap = make((d) => (d === "2026-12-09" ? undefined : set(["a", "b"])));
+    expect(debtOf(withGap, "2026-12-06", "2026-12-12")).toMatchObject({ changeCents: 7000 });
   });
   it("days with nothing noted (stored before the ids were) say nothing", () => {
     expect(debtOf(make(() => undefined), "2026-12-06", "2026-12-12")).toMatchObject({ changeCents: null });

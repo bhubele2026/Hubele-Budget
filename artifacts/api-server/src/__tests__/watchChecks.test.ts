@@ -448,8 +448,8 @@ describe("card_creep", () => {
     expect(run(900, 1000)).toEqual([]);
   });
 
-  it("skips under 7 days of snapshots", () => {
-    expect(detectCardCreep(facts({}))).toEqual({ skipped: "no card is fed by the bank" });
+  it("with no bank-fed card the check still RAN (an old finding closes on the next look)", () => {
+    expect(detectCardCreep(facts({}))).toEqual([]);
   });
 });
 

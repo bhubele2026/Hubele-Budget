@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, householdsTable, plaidAccountsTable, plaidItemsTable, settingsTable } from "@workspace/db";
+import { db, debtsTable, householdsTable, plaidAccountsTable, plaidItemsTable, settingsTable } from "@workspace/db";
 import { debtDisplayName, type CardNamePrefs, type CardRef } from "@workspace/avalanche-core";
 
 // (Fix pass 3, item 6) THE DEBT'S ONE NAME, on the server. The pages name a bank-linked card "Platinum ••4410" by
@@ -55,4 +55,54 @@ export async function withDebtNames<T extends { name: string; type?: string | nu
   if (!rows.some((r) => r.plaidAccountId)) return [...rows];
   const namer = await loadDebtNamer(householdId, ownerUserId);
   return rows.map((r) => ({ ...r, name: namer(r) }));
+}
+
+/**
+ * The weekly plan with each debt's name replaced by its display name, for a response that prints it. DISPLAY ONLY, applied
+ * after the plan is built: the plan's own names (the saved debt names) feed the forecast ledger's labels, and the bank-row
+ * matcher takes name evidence from those words, so the plan itself must never be renamed.
+ */
+export async function withPlanDisplayNames<
+  P extends {
+    weeks: Array<{ targets: Array<{ debtId: string; name: string }> }>;
+    payoffs?: Array<{ debtId: string; name: string }>;
+    debtSeries?: Array<{ debtId: string; name: string }>;
+  },
+>(householdId: string, ownerUserId: string | null | undefined, plan: P): Promise<P> {
+  const rows = await db.select({ id: debtsTable.id, name: debtsTable.name, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId }).from(debtsTable).where(eq(debtsTable.householdId, householdId));
+  if (!rows.some((r) => r.plaidAccountId)) return plan;
+  const namer = await loadDebtNamer(householdId, ownerUserId);
+  const shown = new Map(rows.map((r) => [r.id, namer(r)] as const));
+  const named = <T extends { debtId: string; name: string }>(x: T): T => ({ ...x, name: shown.get(x.debtId) ?? x.name });
+  return {
+    ...plan,
+    weeks: plan.weeks.map((w) => ({ ...w, targets: w.targets.map(named) })),
+    ...(plan.payoffs ? { payoffs: plan.payoffs.map(named) } : {}),
+    ...(plan.debtSeries ? { debtSeries: plan.debtSeries.map(named) } : {}),
+  };
+}
+
+/**
+ * A ledger label ("<card> minimum", "Avalanche payment → <card> + <card>") with each saved debt name that is one whole part
+ * of it replaced by the debt's display name. For a sentence that PRINTS a plan label (Watch, Ask): the ledger itself keeps the
+ * saved names, since the bank-row matcher reads them. Only exact parts are renamed, never a name inside another word.
+ */
+export async function loadLabelNamer(householdId: string, ownerUserId?: string | null): Promise<(label: string) => string> {
+  const rows = await db.select({ name: debtsTable.name, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId }).from(debtsTable).where(eq(debtsTable.householdId, householdId));
+  if (!rows.some((r) => r.plaidAccountId)) return (l) => l;
+  const namer = await loadDebtNamer(householdId, ownerUserId);
+  const shown = new Map<string, string>();
+  for (const r of rows) if (r.plaidAccountId) shown.set(r.name.trim().toLowerCase(), namer(r));
+  const one = (part: string): string => {
+    const key = part.trim().toLowerCase();
+    const hit = shown.get(key);
+    if (hit) return hit;
+    const m = / minimum$/i.exec(part);
+    if (m) {
+      const base = shown.get(part.slice(0, m.index).trim().toLowerCase());
+      if (base) return `${base}${m[0]}`;
+    }
+    return part;
+  };
+  return (label) => label.split(/(\s\+\s|\s→\s|\s·\s)/).map(one).join("");
 }

@@ -13,9 +13,8 @@ export const CARD_CREEP_DOLLARS = 25;
 export function detectCardCreep(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
   if ("skipped" in w) return w;
-  // No bank-fed card at all: nothing to judge. Cards, but no two real bank readings a week apart (the first week after
-  // this shipped, or a card the bank has not updated): the check RAN and found nothing, so an older open finding closes.
-  if (!(w.snapshots.hasBankCards ?? w.snapshots.cards.length > 0)) return { skipped: "no card is fed by the bank" };
+  // The check always RAN. With no bank-fed card, or no two real bank readings a week apart (the first week after this
+  // shipped, or a card the bank has not updated), it found nothing, so an older open finding closes on this look.
   const out: Finding[] = [];
   for (const c of w.snapshots.cards) {
     const rose = cents(c.today) - cents(c.weekAgo);

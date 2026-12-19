@@ -15,7 +15,6 @@
 // the curve and the page of one load price the plan once.
 
 import { and, eq, gte, inArray } from "drizzle-orm";
-import { withDebtNames } from "./debtNames";
 import { avalancheSettingsTable, db, debtsTable, forecastResolutionsTable, recurringItemsTable } from "@workspace/db";
 import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger } from "@workspace/avalanche-core";
 import { buildForecastLedger } from "./forecastLedger";
@@ -129,7 +128,7 @@ async function buildWeeklyAvalanchePlan(
   for (const r of recurring) {
     if (r.debtId && r.active === "true" && !isPastOneTime(r, todayISO)) linked.add(r.debtId);
   }
-  const netted = await withPendingPayments(householdId, await withDebtNames(householdId, ownerUserId, debtRows));
+  const netted = await withPendingPayments(householdId, debtRows);
   const debts: WeeklyPlanDebt[] = netted
     .filter((d) => (d.status ?? "active") === "active" && !inFullDebtIds.has(d.id))
     .map((d) => {

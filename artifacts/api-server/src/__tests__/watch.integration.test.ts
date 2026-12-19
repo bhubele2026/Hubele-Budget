@@ -74,6 +74,7 @@ import {
   householdMetricsDailyTable,
   recurringItemsTable,
   settingsTable,
+  debtMilestonesTable,
   transactionsTable,
   watchRunsTable,
   weeklySplitLinesTable,
@@ -82,9 +83,10 @@ import { effectiveDebtBalance, envelopesFromLines, inPayoffPopulation, summarize
 import { loadBrainData } from "../watch/brain/load";
 import { runWatch, ensureTodayRecord, MAX_NEW_PER_RUN } from "../monitor/watchRun";
 import { runMonitor } from "../monitor/run";
-import { loadPlanDebts } from "../lib/debtPlan";
+import { computeDebtPlan, loadPlanDebts } from "../lib/debtPlan";
 import { loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
-import { withDebtNames } from "../lib/debtNames";
+import { loadDebtNamer, loadLabelNamer, withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
+import { buildForecastLedger } from "../lib/forecastLedger";
 import { upsertFindings } from "../monitor/store";
 import { writeDailyMetrics } from "../lib/metricsSnapshot";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
@@ -227,7 +229,7 @@ beforeAll(async () => {
     .returning({ id: plaidItemsTable.id });
   const [pAcct] = await db
     .insert(plaidAccountsTable)
-    .values({ userId: OWNER, householdId: HH, itemId: pItem!.id, accountId: "fix3-harbor-card", name: "Platinum Card", mask: "4410", type: "credit", subtype: "credit card" })
+    .values({ userId: OWNER, householdId: HH, itemId: pItem!.id, accountId: "fix3-harbor-card", name: "Platinum Card", mask: "4410", type: "credit", subtype: "credit card", liabilityKind: "credit", liabilityBalance: "1040.00", liabilityLastFetchedAt: new Date("2026-12-19T15:00:00Z") })
     .returning({ id: plaidAccountsTable.id });
   const [card] = await db
     .insert(debtsTable)
@@ -975,6 +977,62 @@ describe("⭐ card_creep compares only two readings the bank really sent", () =>
     });
   });
 
+  const withCard = async (patch: { acct?: Partial<typeof plaidAccountsTable.$inferInsert>; debt?: Partial<typeof debtsTable.$inferInsert> }, body: () => Promise<void>) => {
+    const [acct] = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.householdId, HH));
+    const [debt] = await db.select().from(debtsTable).where(eq(debtsTable.id, cardId));
+    if (patch.acct) await db.update(plaidAccountsTable).set(patch.acct).where(eq(plaidAccountsTable.id, acct!.id));
+    if (patch.debt) await db.update(debtsTable).set(patch.debt).where(eq(debtsTable.id, cardId));
+    try {
+      await body();
+    } finally {
+      await db.update(plaidAccountsTable).set({ liabilityLastFetchedAt: acct!.liabilityLastFetchedAt, liabilityBalance: acct!.liabilityBalance }).where(eq(plaidAccountsTable.id, acct!.id));
+      await db.update(debtsTable).set({ plaidAccountId: debt!.plaidAccountId, balanceSource: debt!.balanceSource, lastBalanceUpdate: debt!.lastBalanceUpdate, balance: debt!.balance }).where(eq(debtsTable.id, cardId));
+    }
+  };
+
+  it("a logged payment writes the debt's stamp but is not a bank reading: the stamp is the card's own bank fetch", async () => {
+    // The last real fetch was on the 12th; a payment logged today re-wrote the debt row's stamp to today.
+    await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 1000, stamp: "2026-12-12T15:00:00Z" }], () =>
+      withCard({ acct: { liabilityLastFetchedAt: new Date("2026-12-12T15:00:00Z") }, debt: { lastBalanceUpdate: new Date("2026-12-19T16:00:00Z") } }, async () => {
+        const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+        expect(w.snapshots.readings).toEqual([expect.objectContaining({ debtId: cardId, lastBalanceUpdate: "2026-12-12T15:00:00.000Z" })]);
+        expect(w.snapshots.cards).toEqual([]);
+      }),
+    );
+  });
+
+  it("a card whose source was flipped to manual but is still linked is read the way the pages read it (the bank's figure)", async () => {
+    await withCard({ debt: { balanceSource: "manual" } }, async () => {
+      const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+      expect(w.snapshots.hasBankCards).toBe(true);
+      expect(w.snapshots.cards).toEqual([expect.objectContaining({ debtId: cardId, today: 1040, weekAgo: 1000 })]);
+    });
+  });
+
+  it("a card that is not linked is not read at all", async () => {
+    await withCard({ debt: { plaidAccountId: null } }, async () => {
+      const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+      expect(w.snapshots.hasBankCards).toBe(false);
+      expect(w.snapshots.readings).toEqual([]);
+    });
+  });
+
+  it("an open card_creep finding closes on the next look when no bank-fed card remains", async () => {
+    const [f] = await db
+      .insert(agentFindingsTable)
+      .values({ householdId: HH, kind: "card_creep", dedupeKey: `card_creep:${cardId}`, severity: "watch", confidence: "confirmed", payload: { summary: "Platinum Card is $40 higher than a week ago." } })
+      .onConflictDoNothing()
+      .returning({ id: agentFindingsTable.id });
+    const id = f?.id ?? (await db.select().from(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, `card_creep:${cardId}`))))[0]!.id;
+    await db.update(agentFindingsTable).set({ resolvedAt: null }).where(eq(agentFindingsTable.id, id));
+    await withCard({ debt: { plaidAccountId: null } }, async () => {
+      const r = await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+      expect((r.detail as any).card_creep).toMatchObject({ status: "ran" });
+      const row = (await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.id, id)))[0]!;
+      expect(row.resolvedAt).not.toBeNull();
+    });
+  });
+
   it("a card with no valid pair still RAN the check, so an older open card_creep finding closes on the next look", async () => {
     const [f] = await db
       .insert(agentFindingsTable)
@@ -1018,19 +1076,124 @@ describe("⭐ the one over-lines finding grows", () => {
   });
 });
 
-describe("⭐ one name for a bank-linked card on every server-built sentence", () => {
-  it("the plan's debts, the weekly plan's targets and the ledger's labels say the card's title, not its saved name", async () => {
+describe("⭐ the over-lines finding texts only when N passes its month high-water mark", () => {
+  const key = "monthly_line:over:2099-02";
+  const mk = (count: number) => ({
+    kind: "monthly_line" as const,
+    dedupeKey: key,
+    severity: "watch" as const,
+    confidence: "confirmed" as const,
+    payload: { summary: `${count} lines over, $10`, facts: { kind: "over_lines", month: "2099-02", count, total: 10 * count, step: count } },
+  });
+  const run = (count: number) => db.transaction((tx) => upsertFindings(tx, HH, count > 0 ? [mk(count)] : [], ["monthly_line"], tick(), { watch: true })).then((r) => r.events.map((e) => e.event));
+  afterAll(async () => {
+    await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+  });
+
+  it("1, then 0 (it clears), then 1 again is one text, not two", async () => {
+    expect(await run(1)).toEqual(["insert"]);
+    expect(await run(0)).toEqual([]);
+    expect(await run(1)).toEqual(["bump"]); // re-opened in place, not a new high: no text
+    await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+  });
+
+  it("5, 6, 5, 6 texts 5 and then 6 once, and the swing back to 6 is silent", async () => {
+    expect(await run(5)).toEqual(["insert"]);
+    expect(await run(6)).toEqual(["step"]);
+    expect(await run(5)).toEqual(["bump"]);
+    expect(await run(6)).toEqual(["bump"]);
+    expect(await run(7)).toEqual(["step"]);
+    const [row] = await db.select().from(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+    expect((row!.payload as any).facts.maxStep).toBe(7);
+    await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+  });
+
+  it("the deploy: the new key's first insert is quiet while old per-line findings are open, and those close silently", async () => {
+    const [old] = await db.insert(agentFindingsTable).values({ householdId: HH, kind: "monthly_line", dedupeKey: "monthly_line:line-x:2099-02", severity: "watch", confidence: "confirmed", payload: { summary: "Fun is over." } }).returning({ id: agentFindingsTable.id });
+    const r = await db.transaction((tx) => upsertFindings(tx, HH, [mk(2)], ["monthly_line"], tick(), { watch: true }));
+    expect(r.created[0]!.payload).toMatchObject({ facts: { quiet: true } });
+    const [closed] = await db.select().from(agentFindingsTable).where(eq(agentFindingsTable.id, old!.id));
+    expect(closed!.resolvedAt).not.toBeNull();
+    await db.delete(agentFindingsTable).where(eq(agentFindingsTable.id, old!.id));
+    await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+  });
+});
+
+describe("a milestone's debt name is shown as the card's one name; the stored label is left alone", () => {
+  it("'<debt> paid off' reads the card title in the plan, and the row keeps the saved name", async () => {
+    await db.insert(debtMilestonesTable).values({ householdId: HH, debtId: cardId, key: `debt_zero:${cardId}`, label: "Harbor Card paid off", achievedOn: "2026-12-01" });
+    try {
+      const cash = await computeCashSignalDetailed(HH, OWNER, { horizonDays: POSITION_HORIZON_DAYS });
+      const plan = await computeDebtPlan(HH, OWNER, cash.signal);
+      expect(plan.milestones.achieved.find((a) => a.key === `debt_zero:${cardId}`)!.label).toBe("Platinum Card ••4410 paid off");
+      const [row] = await db.select().from(debtMilestonesTable).where(and(eq(debtMilestonesTable.householdId, HH), eq(debtMilestonesTable.key, `debt_zero:${cardId}`)));
+      expect(row!.label).toBe("Harbor Card paid off");
+    } finally {
+      await db.delete(debtMilestonesTable).where(eq(debtMilestonesTable.householdId, HH));
+    }
+  });
+});
+
+describe("a payoff is noted at write time", () => {
+  it("an archived debt with nothing left is in debtPaidOff; one archived with a balance is not", async () => {
+    const mkDebt = (name: string, balance: string) => db.insert(debtsTable).values({ userId: OWNER, householdId: HH, name, balance, apr: "0.1", minPayment: "10", type: "loan", status: "archived" }).returning({ id: debtsTable.id });
+    const [paid] = await mkDebt("Cedar Paid Loan", "0.00");
+    const [left] = await mkDebt("Cedar Left Loan", "250.00");
+    try {
+      const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+      expect(w.debtPaidOff).toContain(paid!.id);
+      expect(w.debtPaidOff).not.toContain(left!.id);
+      expect(w.debtIds).not.toContain(paid!.id);
+    } finally {
+      await db.delete(debtsTable).where(inArray(debtsTable.id, [paid!.id, left!.id]));
+    }
+  });
+});
+
+describe("⭐ one name for a bank-linked card on every sentence that PRINTS it, none on what the matcher reads", () => {
+  it("the plan's debts and every printed plan label say the card's title; the plan itself keeps the saved name", async () => {
     const { all } = await loadPlanDebts(HH);
     expect(all.find((d) => d.id === cardId)!.name).toBe("Platinum Card ••4410");
-    const plan = await loadWeeklyAvalanchePlan(HH, OWNER);
-    const targetNames = (plan?.weeks ?? []).flatMap((w) => w.targets.map((t) => t.name));
+    // The weekly plan feeds the forecast ledger's labels, whose words the bank-row matcher reads: it keeps the saved name.
+    const plan = (await loadWeeklyAvalanchePlan(HH, OWNER))!;
+    const targetNames = plan.weeks.flatMap((w) => w.targets.map((t) => t.name));
     expect(targetNames.length).toBeGreaterThan(0);
-    expect(targetNames.join("|")).not.toContain("Harbor Card");
+    expect(targetNames).toContain("Harbor Card");
+    // A response that prints it renames AFTER the plan is built.
+    const shown = await withPlanDisplayNames(HH, OWNER, plan);
+    expect(shown.weeks.flatMap((w) => w.targets.map((t) => t.name))).not.toContain("Harbor Card");
+    expect(shown.weeks.flatMap((w) => w.targets.map((t) => t.name))).toContain("Platinum Card ••4410");
+    // A ledger label that a Watch or Ask sentence prints: exact parts only
+    const label = await loadLabelNamer(HH, OWNER);
+    expect(label("Harbor Card minimum")).toBe("Platinum Card ••4410 minimum");
+    expect(label("Avalanche payment → Harbor Card + Cedar Auto Loan")).toBe("Avalanche payment → Platinum Card ••4410 + Cedar Auto Loan");
+    expect(label("Harbor Cardigan Co")).toBe("Harbor Cardigan Co");
     const named = await withDebtNames(HH, OWNER, await db.select().from(debtsTable).where(eq(debtsTable.householdId, HH)));
     expect(named.find((d) => d.id === cardId)!.name).toBe("Platinum Card ••4410");
     // a saved debt row is never rewritten
     const [stored] = await db.select({ name: debtsTable.name }).from(debtsTable).where(eq(debtsTable.id, cardId));
     expect(stored!.name).toBe("Harbor Card");
+  });
+
+  it("the forecast ledger matches the same bank rows to the same plans before and after a card is given a nickname", async () => {
+    const project = async () => {
+      const ledger = await buildForecastLedger(HH, OWNER, { horizonDays: 90 });
+      return JSON.stringify({
+        matches: ledger.matches,
+        occurrences: ledger.planOccurrences.map((o) => [o.planKey, o.fate, o.txnId, o.onCurve, o.label]),
+      });
+    };
+    const before = await project();
+    expect(before).toContain("Harbor Card");
+    const [prefs] = await db.select().from(settingsTable).where(eq(settingsTable.userId, OWNER));
+    const old = (prefs?.preferences as Record<string, unknown> | undefined) ?? {};
+    await db.update(settingsTable).set({ preferences: { ...old, amexCardNames: { "fix3-harbor-card": "Joint Platinum" } } }).where(eq(settingsTable.userId, OWNER));
+    try {
+      expect((await (await loadDebtNamer(HH, OWNER))({ name: "Harbor Card", type: "credit_card", plaidAccountId: (await db.select().from(debtsTable).where(eq(debtsTable.id, cardId)))[0]!.plaidAccountId }))).toContain("Joint Platinum");
+      expect(await project()).toBe(before);
+    } finally {
+      await db.update(settingsTable).set({ preferences: old }).where(eq(settingsTable.userId, OWNER));
+    }
   });
 });
 

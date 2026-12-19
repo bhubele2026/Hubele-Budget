@@ -85,10 +85,28 @@ describe("item 2: a card's week-ago figure must be a real bank reading", () => {
     expect(weekPair([], TODAY, dayOf)).toBeNull();
   });
 
+  it("the same-day pick: the later look of the day wins, whatever order the rows come in", () => {
+    // a 1 am look read 2,000 with yesterday's stamp; the 9 am look read 1,900 with today's: the pair uses 1,900
+    const early: BankReading = { day: "2026-12-19", balance: 2000, lastBalanceUpdate: "2026-12-18T15:00:00Z", ranAt: "2026-12-19T07:00:00Z" };
+    const late: BankReading = { day: "2026-12-19", balance: 1900, lastBalanceUpdate: "2026-12-19T15:00:00Z", ranAt: "2026-12-19T15:30:00Z" };
+    const wk = row("2026-12-12", 1000);
+    expect(weekPair([late, early, wk], TODAY, dayOf)).toEqual({ today: 1900, weekAgo: 1000 });
+    expect(weekPair([early, late, wk], TODAY, dayOf)).toEqual({ today: 1900, weekAgo: 1000 });
+  });
+
+  it("the gap is measured from the reading used as now: 6 to 8 days before IT, never 5", () => {
+    // now = yesterday's look (12-18); a reading from 12-13 is only 5 days before it: no pair
+    expect(weekPair([row("2026-12-18", 1040), row("2026-12-13", 1000)], TODAY, dayOf)).toBeNull();
+    expect(weekPair([row("2026-12-18", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
+    // with today's look as now, yesterday's is not used for the gap
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-18", 1030), row("2026-12-13", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
+  });
+
   it("no pair on a bank-fed card: the check RAN and found nothing (so an old finding closes); a $25 rise on a pair is one finding", () => {
     const mk = (cards: WatchFacts["snapshots"]["cards"], hasBankCards = true) => detectCardCreep({ ...calmFacts(), watch: { snapshots: { days: 8, cards, hasBankCards } } as unknown as WatchFacts });
     expect(mk([])).toEqual([]);
-    expect(mk([], false)).toEqual({ skipped: "no card is fed by the bank" });
+    // no bank-fed card at all: the check still RAN (so an old open finding closes on the next look)
+    expect(mk([], false)).toEqual([]);
     expect(mk([{ debtId: "d1", name: "Platinum ••4410", today: 1024.99, weekAgo: 1000 }])).toEqual([]);
     const f = mk([{ debtId: "d1", name: "Platinum ••4410", today: 1025, weekAgo: 1000 }]) as unknown as Array<{ payload: { summary: string } }>;
     expect(f).toHaveLength(1);

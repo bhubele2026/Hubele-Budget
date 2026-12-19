@@ -161,6 +161,8 @@ export interface WatchFacts {
   /** The ids of the debts that total sums (sorted), and of those the ones that still owe money (`debtBasis.ts`). */
   debtIds?: string[] | null;
   debtOwing?: string[] | null;
+  /** Ids archived with a balance of $0.004 or less (paid off). */
+  debtPaidOff?: string[] | null;
   budgetedCategoryIds: string[];
   /** Active recurring items' category and size: a charge in that category near that size is the item. */
   plannedItems: Array<{ categoryId: string; amount: number }>;

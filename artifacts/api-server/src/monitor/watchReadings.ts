@@ -50,12 +50,14 @@ export interface BankReading {
   /** The household's day the look was made. */
   day: string;
   balance: number;
-  /** `debts.last_balance_update` at that look (ISO), null when the debt never had one. */
+  /** When the bank's own figure for the card was read (`plaid_accounts.liability_last_fetched_at`, ISO), null when never. */
   lastBalanceUpdate: string | null;
+  /** When the look ran (ISO): breaks a tie between two looks on the same day. */
+  ranAt?: string;
 }
 
 /**
- * ITEM 2. A reading counts only when the bank really reported it then: the debt's `last_balance_update` is on the day the
+ * ITEM 2. A reading counts only when the bank really reported it then: the card's own bank fetch time (never the debt row's stamp, which a logged payment also writes) is on the day the
  * look was made or the day before. A balance a page view re-recorded, or a manual edit, carries an old stamp and is not a reading.
  */
 export function isBankReading(r: BankReading, dayOf: (iso: string) => string): boolean {
@@ -64,15 +66,18 @@ export function isBankReading(r: BankReading, dayOf: (iso: string) => string): b
   return stamped >= addDaysISO(r.day, -1) && stamped <= r.day;
 }
 
+/** Newest first: the later day, then the later look of that day. */
+const newestFirst = (a: BankReading, b: BankReading): number => b.day.localeCompare(a.day) || (b.ranAt ?? "").localeCompare(a.ranAt ?? "");
+
 /**
- * ITEM 2. A card's "week ago" is a real comparison only when BOTH ends are bank readings (`isBankReading`): today's from
- * a look made today or yesterday, and one from a look made 6 to 8 days back. Either one missing gives no pair.
+ * ITEM 2. A card's "week ago" is a real comparison only when BOTH ends are bank readings (`isBankReading`): "now" is the
+ * newest real reading from a look made today or yesterday (the latest look of the day wins), and "before" the newest real
+ * reading made 6 to 8 days before THAT reading's day, so the two are never closer than 6 days. Either one missing: no pair.
  */
 export function weekPair(rows: readonly BankReading[], todayISO: string, dayOf: (iso: string) => string): { today: number; weekAgo: number } | null {
-  const real = rows.filter((r) => isBankReading(r, dayOf));
-  const latestIn = (from: string, to: string): BankReading | undefined =>
-    real.filter((r) => r.day >= from && r.day <= to).sort((a, b) => b.day.localeCompare(a.day))[0];
-  const now = latestIn(addDaysISO(todayISO, -1), todayISO);
-  const before = latestIn(addDaysISO(todayISO, -8), addDaysISO(todayISO, -6));
-  return now && before ? { today: now.balance, weekAgo: before.balance } : null;
+  const real = rows.filter((r) => isBankReading(r, dayOf)).sort(newestFirst);
+  const now = real.find((r) => r.day >= addDaysISO(todayISO, -1) && r.day <= todayISO);
+  if (!now) return null;
+  const before = real.find((r) => r.day >= addDaysISO(now.day, -8) && r.day <= addDaysISO(now.day, -6));
+  return before ? { today: now.balance, weekAgo: before.balance } : null;
 }

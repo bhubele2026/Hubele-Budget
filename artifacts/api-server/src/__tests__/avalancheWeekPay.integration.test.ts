@@ -265,7 +265,7 @@ describe("POST /avalanche/weekly/pay", () => {
       undoable: true,
       targets: [
         { debtId: ids.a, name: "Card A", amount: 1000, linked: false, paidOff: true },
-        { debtId: ids.b, name: "Card B ••0002", amount: toB, linked: true, paidOff: false },
+        { debtId: ids.b, name: "Card B", amount: toB, linked: true, paidOff: false },
       ],
     });
 

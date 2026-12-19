@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import { loadDebtNamer } from "../../lib/debtNames";
+import { loadDebtNamer, loadLabelNamer } from "../../lib/debtNames";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -443,6 +443,7 @@ export async function bills(ctx: AskContext): Promise<ToolResult<Bills>> {
   const today = householdTodayISO();
   const b = new Builder("bills", today);
   const todayD = todayDate();
+  const labelName = await loadLabelNamer(ctx.householdId, ctx.ownerUserId);
   const [summary, cash] = await Promise.all([
     buildBillsSummary(ctx.householdId, ctx.ownerUserId),
     computeCashSignalDetailed(ctx.householdId, ctx.ownerUserId, { horizonDays: 90 }),
@@ -468,7 +469,7 @@ export async function bills(ctx: AskContext): Promise<ToolResult<Bills>> {
     dueThisMonth: b.n(billsDueCount),
     month: { done: b.n(planned.done), late: b.n(planned.late), upcoming: b.n(planned.upcoming), total: b.n(planned.total) },
     late: lateBills.slice(0, MAX_ROWS).map((l) => ({
-      name: b.name(l.label),
+      name: b.name(labelName(l.label)),
       dueDate: b.d(l.dueDate),
       planned: l.planned === null ? null : b.m(Math.abs(cents(l.planned))),
     })),

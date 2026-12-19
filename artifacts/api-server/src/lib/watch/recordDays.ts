@@ -4,7 +4,7 @@ import type { BasisDay, DailyMetrics } from "@workspace/avalanche-core";
 export function basisDayOf(row: { asOf: string; metrics: unknown }): BasisDay {
   const w = ((row.metrics ?? {}) as Partial<DailyMetrics>).watch ?? null;
   const list = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null);
-  return { date: row.asOf, ids: list(w?.debtIds), owing: list(w?.debtOwing), debtSet: typeof w?.debtSet === "string" ? w.debtSet : null };
+  return { date: row.asOf, ids: list(w?.debtIds), owing: list(w?.debtOwing), paidOff: list((w as { debtPaidOff?: unknown } | null)?.debtPaidOff), debtSet: typeof w?.debtSet === "string" ? w.debtSet : null };
 }
 
 /**

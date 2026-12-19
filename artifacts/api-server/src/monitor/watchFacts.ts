@@ -19,11 +19,12 @@ import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
 import { merchantSignature } from "../lib/merchantNameExtract";
 import { cadenceOf, loadWeeklyAvalanchePlan, SETTLING_ANSWERS } from "../lib/avalancheWeeklyPlan";
 import { withPendingPayments } from "../lib/debtPending";
+import { loadLinkedCards } from "../lib/linkedCardBalance";
 import { AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
 import { isSyntheticPlaidItem } from "../lib/syntheticSeedIds";
 import { shortHash } from "./hash";
-import { loadDebtNamer } from "../lib/debtNames";
+import { loadDebtNamer, loadLabelNamer } from "../lib/debtNames";
 import { quotedLook, rolledIntoNext, weekPair, type BankReading, type PlanLook } from "./watchReadings";
 import { householdDayOf, householdTodayISO } from "../lib/householdClock";
 import type { WatchCharge, WatchFacts, WatchWeekLine } from "./types";
@@ -245,14 +246,19 @@ export async function loadWatchFacts(args: {
   const netted = await withPendingPayments(householdId, debtRowsRaw);
   const cardDebts = netted.filter((d) => (d.status ?? "active") === "active" && isCardDebt({ type: d.type, name: d.name }));
   const debtName = await loadDebtNamer(householdId, ownerUserId);
-  // A bank-fed card is read on every look: its balance with the stamp of the bank's own last update. A reading counts
-  // only when that stamp is from the day of the look or the day before (watchReadings.isBankReading): a balance a page
-  // view re-wrote, or a hand edit, carries an old stamp. The pair is today's reading and one recorded 6 to 8 days back.
-  const bankCards = cardDebts.filter((d) => d.balanceSource === "plaid" && !!d.plaidAccountId);
+  const labelName = await loadLabelNamer(householdId, ownerUserId);
+  // A bank-fed card is a card the pages read the bank's figure for (`loadLinkedCards`: linked and read by the liabilities
+  // feed, whatever its balance source says). Each look notes its balance with the time the bank's own figure was fetched
+  // (`liabilityLastFetchedAt`), NOT the debt row's `last_balance_update`, which a logged payment and a failed fetch also
+  // write. A reading counts only when that fetch is from the day of the look or the day before (`isBankReading`). The pair
+  // is the newest such reading and one made 6 to 8 days before it (`weekPair`).
+  const linked = await loadLinkedCards(householdId, cardDebts);
+  const bankCards = cardDebts.filter((d) => linked.has(d.id));
+  const lookAt = new Date();
   const readings: WatchFacts["snapshots"]["readings"] = bankCards.map((d) => ({
     debtId: d.id,
-    balance: r2(num(d.balance)),
-    lastBalanceUpdate: d.lastBalanceUpdate ? new Date(d.lastBalanceUpdate).toISOString() : null,
+    balance: r2(linked.get(d.id)!.balance),
+    lastBalanceUpdate: linked.get(d.id)!.fetchedAt ? new Date(linked.get(d.id)!.fetchedAt!).toISOString() : null,
   }));
   const earlier = await db
     .select({ ranAt: watchRunsTable.ranAt, readings: sql<unknown>`${watchRunsTable.detail}->'cardReadings'` })
@@ -263,7 +269,8 @@ export async function loadWatchFacts(args: {
         gte(watchRunsTable.ranAt, new Date(`${addDaysISO(todayISO, -READING_LOOKBACK_DAYS)}T00:00:00Z`)),
         sql`${watchRunsTable.detail}->'cardReadings' is not null`,
       ),
-    );
+    )
+    .orderBy(watchRunsTable.ranAt);
   const byDebt = new Map<string, BankReading[]>();
   const noteReading = (debtId: string, r: BankReading) => {
     const list = byDebt.get(debtId) ?? [];
@@ -274,10 +281,10 @@ export async function loadWatchFacts(args: {
     if (!Array.isArray(run.readings)) continue;
     for (const r of run.readings as Array<{ debtId?: string; balance?: number; lastBalanceUpdate?: string | null }>) {
       if (!r.debtId || typeof r.balance !== "number") continue;
-      noteReading(r.debtId, { day: householdDayOf(run.ranAt), balance: r.balance, lastBalanceUpdate: r.lastBalanceUpdate ?? null });
+      noteReading(r.debtId, { day: householdDayOf(run.ranAt), balance: r.balance, lastBalanceUpdate: r.lastBalanceUpdate ?? null, ranAt: new Date(run.ranAt).toISOString() });
     }
   }
-  for (const r of readings) noteReading(r.debtId, { day: todayISO, balance: r.balance, lastBalanceUpdate: r.lastBalanceUpdate });
+  for (const r of readings) noteReading(r.debtId, { day: todayISO, balance: r.balance, lastBalanceUpdate: r.lastBalanceUpdate, ranAt: lookAt.toISOString() });
   const cards: WatchFacts["snapshots"]["cards"] = [];
   for (const d of bankCards) {
     const pair = weekPair(byDebt.get(d.id) ?? [], todayISO, (iso) => householdDayOf(iso));
@@ -305,7 +312,7 @@ export async function loadWatchFacts(args: {
     week: { start: week.start, end: week.end, lines: weekLines, weeklyAmount: split.weeklyAmountCents === null ? null : r2(split.weeklyAmountCents / 100) },
     monthLines,
     weeklyCategoryIds,
-    lateItems: late.map((l) => ({ key: l.key, itemId: l.itemId, label: l.label, dueDate: l.dueDate, planned: l.planned, fate: l.fate, eventKind: l.eventKind })),
+    lateItems: late.map((l) => ({ key: l.key, itemId: l.itemId, label: labelName(l.label), dueDate: l.dueDate, planned: l.planned, fate: l.fate, eventKind: l.eventKind })),
     charges,
     avalanche: avalLine ? { mtd: r2(num(avalLine.actualAmount)), planMonthly: r2(num(avalLine.plannedAmount)) } : null,
     // ⭐ The Debt page's own population (`inPayoffPopulation`: active debts), the same one the Brain's "N debts, $X owed" sums,
@@ -313,6 +320,9 @@ export async function loadWatchFacts(args: {
     debtTotal: netted.length > 0 ? netted.filter(inPayoffPopulation).reduce((t, d) => t + Math.round(effectiveDebtBalance(d) * 100), 0) / 100 : null,
     debtIds: netted.filter(inPayoffPopulation).map((d) => d.id).sort(),
     debtOwing: netted.filter(inPayoffPopulation).filter((d) => effectiveDebtBalance(d) > 0.004).map((d) => d.id).sort(),
+    // Every payoff archives the debt in the same write that zeroes it, so a payoff is never seen active at $0: note the
+    // archived debts with nothing left, so the record can tell a payoff (a real drop) from a debt that left still owing.
+    debtPaidOff: netted.filter((d) => (d.status ?? "active") !== "active" && num(d.balance) <= 0.004).map((d) => d.id).sort(),
     debtSet: (() => {
       const ids = netted.filter(inPayoffPopulation).map((d) => d.id).sort();
       return ids.length > 0 ? shortHash(ids.join(",")) : null;

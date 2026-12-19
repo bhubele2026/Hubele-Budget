@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, not, notInArray, sql } from "drizzle-orm";
 import { db, agentFindingsTable, type AgentFinding } from "@workspace/db";
 import { withoutNeverFlagged } from "../watch/brain/neverFlag";
 import { SEVERITY_RANK, type Finding, type FindingKind, type FindingSeverity } from "./types";
@@ -104,16 +104,39 @@ export async function upsertFindings(
     : [];
   const existing = new Map(existingRows.map((r) => [r.dedupeKey, r]));
 
-  const decided = findings.map((f) => {
+  // (Fix pass 3) The over-lines finding keeps a month HIGH-WATER MARK of its step (`facts.maxStep`), carried through a
+  // refresh, a re-open and an answer. A text goes out only when N passes it, never for 1 to 0 to 1 or 5, 6, 5, 6.
+  const grewPast = new Set<string>();
+  // (Deploy) The one over-lines key (`monthly_line:over:<month>`) replaces one finding per line. While old per-line findings
+  // are still open, the first insert of the new one is marked quiet (never texted); the same look closes the old ones, silently.
+  const overKeys = findings.filter((f) => f.kind === "monthly_line" && f.dedupeKey.startsWith("monthly_line:over:"));
+  const legacyOpen =
+    overKeys.length > 0
+      ? (await tx
+          .select({ id: agentFindingsTable.id })
+          .from(agentFindingsTable)
+          .where(and(eq(agentFindingsTable.householdId, householdId), eq(agentFindingsTable.kind, "monthly_line"), isNull(agentFindingsTable.resolvedAt), not(like(agentFindingsTable.dedupeKey, "monthly_line:over:%"))))
+          .limit(1)).length > 0
+      : false;
+  const quietFor = (f: Finding): boolean => !!opts.quiet || (legacyOpen && f.kind === "monthly_line");
+  const marked = findings.map((f) => {
+    if (f.kind !== "monthly_line") return f;
+    const step = stepOf(f.payload);
+    if (step === null) return f;
+    const prior = existing.get(f.dedupeKey)?.payload as { facts?: { step?: unknown; maxStep?: unknown } } | null | undefined;
+    const priorMax = Math.max(typeof prior?.facts?.maxStep === "number" ? prior.facts.maxStep : 0, typeof prior?.facts?.step === "number" ? prior.facts.step : 0);
+    if (existing.has(f.dedupeKey) ? step > priorMax : true) grewPast.add(f.dedupeKey);
+    const facts = ((f.payload as { facts?: Record<string, unknown> }).facts ?? {}) as Record<string, unknown>;
+    return { ...f, payload: { ...(f.payload as object), facts: { ...facts, maxStep: Math.max(priorMax, step) } } } as typeof f;
+  });
+  const decided = marked.map((f) => {
     const row = existing.get(f.dedupeKey);
     const autoClosed = (row?.payload as { autoClosed?: unknown } | null | undefined)?.autoClosed === true;
     let decision = decideFinding(row && { ...row, autoClosed }, f, now.getTime(), { reopenSelfClosed: opts.watch });
     // (Fix pass 3, S9) The one over-lines finding speaks for N lines, and its step is N. A person's answer holds for the
     // finding as it was: when N GROWS the finding is a new one and shows again (the other kinds keep "an answer is for life").
     if (decision === "skip" && row?.answer && f.kind === "monthly_line") {
-      const before = stepOf(row.payload);
-      const after = stepOf(f.payload);
-      if (before !== null && after !== null && after > before) decision = "refire";
+      if (grewPast.has(f.dedupeKey)) decision = "refire";
     }
     return { f, row, decision };
   });
@@ -141,7 +164,7 @@ export async function upsertFindings(
           dedupeKey: f.dedupeKey,
           severity: f.severity,
           confidence: f.confidence,
-          payload: opts.quiet ? quietPayload(f.payload) : f.payload,
+          payload: quietFor(f) ? quietPayload(f.payload) : f.payload,
           firstSeen: now,
           lastSeen: now,
         })
@@ -166,7 +189,8 @@ export async function upsertFindings(
       if (bumped) {
         const before = stepOf(row!.payload);
         const after = stepOf(f.payload);
-        events.push({ finding: bumped, event: before !== null && after !== null && after > before ? "step" : "bump" });
+        const stepped = f.kind === "monthly_line" ? grewPast.has(f.dedupeKey) : before !== null && after !== null && after > before;
+        events.push({ finding: bumped, event: stepped ? "step" : "bump" });
       }
     } else if (decision === "reopen") {
       const [again] = await tx
@@ -180,14 +204,15 @@ export async function upsertFindings(
         })
         .where(eq(agentFindingsTable.id, row!.id))
         .returning();
-      if (again) events.push({ finding: again, event: "reopen" });
+      // The over-lines finding texts a re-open only when N passed its month high-water mark.
+      if (again) events.push({ finding: again, event: f.kind === "monthly_line" ? (grewPast.has(f.dedupeKey) ? "step" : "bump") : "reopen" });
     } else if (decision === "refire") {
       const [again] = await tx
         .update(agentFindingsTable)
         .set({
           severity: f.severity,
           confidence: f.confidence,
-          payload: opts.quiet ? quietPayload(f.payload) : f.payload,
+          payload: quietFor(f) ? quietPayload(f.payload) : f.payload,
           firstSeen: now,
           lastSeen: now,
           resolvedAt: null,

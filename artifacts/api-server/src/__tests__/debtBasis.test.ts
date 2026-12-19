@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { debtBasisLabels, type BasisDay } from "@workspace/avalanche-core";
 
-const d = (date: string, ids: string[] | null, owing: string[] | null = ids, debtSet: string | null = null): BasisDay => ({ date, ids, owing, debtSet });
+const d = (date: string, ids: string[] | null, owing: string[] | null = ids, debtSet: string | null = null, paidOff: string[] | null = null): BasisDay => ({ date, ids, owing, debtSet, paidOff });
 
 describe("debtBasisLabels", () => {
   it("the same debts every day is one basis", () => {
@@ -14,8 +14,11 @@ describe("debtBasisLabels", () => {
   it("a debt removed while it still owed starts a new basis", () => {
     expect(debtBasisLabels([d("1", ["a", "g"]), d("2", ["a"])])).toEqual(["b1", "b2"]);
   });
-  it("a debt PAID OFF (it owed nothing on its last day) leaves the basis unbroken: the drop is real", () => {
-    expect(debtBasisLabels([d("1", ["a", "p"], ["a"]), d("2", ["a"])])).toEqual(["b1", "b1"]);
+  it("a debt PAID OFF leaves the basis unbroken: production never sees it active at $0, it archives in the same write, so the later day notes it as paid off", () => {
+    // day 1: A $3,000 and B $400 both owe; day 2: B is paid off and archived (so it is gone from the ids and noted as paid off)
+    expect(debtBasisLabels([d("1", ["a", "b"], ["a", "b"]), d("2", ["a"], ["a"], null, ["b"])])).toEqual(["b1", "b1"]);
+    // the same exit with nothing noted as paid off (deleted or archived with a balance) is a break
+    expect(debtBasisLabels([d("1", ["a", "b"], ["a", "b"]), d("2", ["a"], ["a"])])).toEqual(["b1", "b2"]);
   });
   it("a day with nothing noted is on no basis; the line starts at the first marked day", () => {
     expect(debtBasisLabels([d("1", null, null), d("2", null, null), d("3", ["a"]), d("4", ["a"])])).toEqual([null, null, "b1", "b1"]);

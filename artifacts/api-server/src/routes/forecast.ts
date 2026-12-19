@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { withDebtNames } from "../lib/debtNames";
+import { withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
 import { and, eq, gte, lte, sql, ne, inArray } from "drizzle-orm";
 import {
   db,
@@ -324,8 +324,10 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
     .from(avalancheSettingsTable)
     .where(eq(avalancheSettingsTable.userId, ownerUserId));
   const manualExtra = Number(avaSettingsRow?.manualExtra ?? 0) || 0;
-  const weeklyPlan =
+  const builtWeeklyPlan =
     cadenceOf(avaSettingsRow).cadence === "weekly" ? await loadWeeklyAvalanchePlan(householdId, ownerUserId) : null;
+  // This route only draws the series: the card's one name is applied to the plan after it is built (never in the plan itself).
+  const weeklyPlan = builtWeeklyPlan ? await withPlanDisplayNames(householdId, ownerUserId, builtWeeklyPlan) : null;
   const avalanche: AvalancheOnCurve = weeklyPlan
     ? { kind: "weekly", weeks: weeklyPlan.weeks, minimumsStopAfter: minimumsStopAfterOf(weeklyPlan) }
     : { kind: "monthly", manualExtra };
