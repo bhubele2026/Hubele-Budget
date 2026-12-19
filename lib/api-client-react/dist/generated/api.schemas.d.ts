@@ -1817,7 +1817,6 @@ export declare const BudgetPictureFunnelLayersItemKey: {
     readonly everyday: "everyday";
     readonly weekly: "weekly";
     readonly extra: "extra";
-    readonly savings: "savings";
 };
 export type BudgetPictureFunnelLayersItem = {
     key: BudgetPictureFunnelLayersItemKey;
@@ -1849,7 +1848,6 @@ export declare const BudgetPictureLinesItemGroup: {
     readonly everyday: "everyday";
     readonly bills: "bills";
     readonly cards: "cards";
-    readonly savings: "savings";
     readonly income: "income";
     readonly system: "system";
 };

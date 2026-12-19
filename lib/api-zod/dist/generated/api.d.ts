@@ -5235,7 +5235,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         leftOver: zod.ZodString;
         toCardsAndLoans: zod.ZodString;
         layers: zod.ZodArray<zod.ZodObject<{
-            key: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "savings"]>;
+            key: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra"]>;
             lineCount: zod.ZodNumber;
             plan: zod.ZodString;
             paid: zod.ZodString;
@@ -5244,14 +5244,14 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
         }, {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5264,7 +5264,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5277,7 +5277,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5290,7 +5290,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: zod.ZodString;
         sourceKind: zod.ZodString;
         planSource: zod.ZodString;
-        group: zod.ZodEnum<["weekly", "everyday", "bills", "cards", "savings", "income", "system"]>;
+        group: zod.ZodEnum<["weekly", "everyday", "bills", "cards", "income", "system"]>;
         plan: zod.ZodString;
         actual: zod.ZodString;
         over: zod.ZodString;
@@ -5309,7 +5309,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5324,7 +5324,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5432,7 +5432,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5449,7 +5449,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5491,7 +5491,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "savings";
+            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5508,7 +5508,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "savings" | "cards" | "system";
+        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -16918,15 +16918,6 @@ export declare const GetSpineResponse: zod.ZodObject<{
         nextOn: string | null;
     }>, zod.ZodNull]>;
 }, "strip", zod.ZodTypeAny, {
-    savings: {
-        name: string;
-        held: string;
-        goalId: string;
-        spendable: string | null;
-        short: string | null;
-        perPaycheck: string;
-        nextOn: string | null;
-    } | null;
     asOf: string;
     debt: {
         newChargesMtd: number;
@@ -16999,20 +16990,20 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
     } | undefined;
 }, {
-    savings: {
-        name: string;
-        held: string;
-        goalId: string;
-        spendable: string | null;
-        short: string | null;
-        perPaycheck: string;
-        nextOn: string | null;
-    } | null;
     asOf: string;
     debt: {
         newChargesMtd: number;
@@ -17085,6 +17076,15 @@ export declare const GetSpineResponse: zod.ZodObject<{
         };
         pendingCount: number;
     };
+    savings: {
+        name: string;
+        held: string;
+        goalId: string;
+        spendable: string | null;
+        short: string | null;
+        perPaycheck: string;
+        nextOn: string | null;
+    } | null;
     dataAsOf?: {
         snapshotAt: string | null;
         computedAt: string;
@@ -30529,7 +30529,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30548,7 +30548,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30569,7 +30569,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30579,7 +30579,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     }, {
         facts: {
             id: string;
@@ -30591,7 +30591,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30601,7 +30601,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     }>, "many">;
     total: zod.ZodNumber;
     lastLearnedAt: zod.ZodNullable<zod.ZodDate>;
@@ -30618,7 +30618,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30628,7 +30628,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     }[];
     lastLearnedAt: Date | null;
 }, {
@@ -30644,7 +30644,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
                 until: Date;
             } | null;
             since: Date;
-            topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+            topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
             origin: "learned" | "taught" | "decision";
             authorName: string | null;
             about: {
@@ -30654,7 +30654,7 @@ export declare const GetWatchBrainResponse: zod.ZodObject<{
             } | null;
             neverFlag: boolean;
         }[];
-        topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+        topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     }[];
     lastLearnedAt: Date | null;
 }>;
@@ -30686,7 +30686,7 @@ export declare const TeachBrainFactBody: zod.ZodObject<{
 }, "strip", zod.ZodTypeAny, {
     kind: "taught" | "decision";
     statement: string;
-    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     about?: {
         type: "person" | "category" | "debt" | "bill" | "store";
         key: string;
@@ -30696,7 +30696,7 @@ export declare const TeachBrainFactBody: zod.ZodObject<{
 }, {
     kind: "taught" | "decision";
     statement: string;
-    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     about?: {
         type: "person" | "category" | "debt" | "bill" | "store";
         key: string;
@@ -30723,12 +30723,12 @@ export declare const PatchBrainFactBody: zod.ZodObject<{
 }, "strip", zod.ZodTypeAny, {
     statement?: string | undefined;
     pinned?: boolean | undefined;
-    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     neverFlag?: boolean | undefined;
 }, {
     statement?: string | undefined;
     pinned?: boolean | undefined;
-    topic?: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
+    topic?: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals" | undefined;
     neverFlag?: boolean | undefined;
 }>;
 export declare const patchBrainFactResponseAboutOneKeyMax = 120;
@@ -30776,7 +30776,7 @@ export declare const PatchBrainFactResponse: zod.ZodObject<{
         until: Date;
     } | null;
     since: Date;
-    topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+    topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     origin: "learned" | "taught" | "decision";
     authorName: string | null;
     about: {
@@ -30795,7 +30795,7 @@ export declare const PatchBrainFactResponse: zod.ZodObject<{
         until: Date;
     } | null;
     since: Date;
-    topic: "income" | "debts" | "bills" | "savings" | "rules" | "other" | "spending" | "people" | "stores" | "habits" | "goals";
+    topic: "income" | "debts" | "bills" | "rules" | "other" | "savings" | "spending" | "people" | "stores" | "habits" | "goals";
     origin: "learned" | "taught" | "decision";
     authorName: string | null;
     about: {

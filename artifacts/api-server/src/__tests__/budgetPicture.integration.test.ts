@@ -318,7 +318,7 @@ describe("GET /budget/picture", () => {
     const inPlan = p.lines.filter((l) => l.inPlan);
     const planOf = (pred: (l: (typeof inPlan)[number]) => boolean) => sumC(inPlan.filter(pred).map((l) => l.plan));
     const L = Object.fromEntries(p.funnel.layers.map((l) => [l.key, l]));
-    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "weekly", "extra", "savings"].filter((k) => k !== "savings" || L.savings));
+    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "weekly", "extra"]);
     expect(c100(L.bills!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "bills"));
     expect(c100(L.minimums!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "cards"));
     expect(c100(L.everyday!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "everyday"));

@@ -17,7 +17,7 @@ import { loadPaymentTwins } from "../lib/paymentTwins";
 import { AVALANCHE_PAYMENT_GROUP, AVALANCHE_PAYMENT_LEGACY_NAME, AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { PayAvalancheWeekBody, UpdateAvalancheSettingsBody } from "@workspace/api-zod";
 import { cadenceOf, loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
-import { withPlanDisplayNames } from "../lib/debtNames";
+import { withPlanDisplayNames, withTargetDisplayNames } from "../lib/debtNames";
 import { payoffDayByDebt, weeklyShare } from "../lib/avalancheWeekly";
 import {
   WeekPayRefusal,
@@ -591,12 +591,14 @@ async function weeklyResponse(householdId: string, ownerUserId: string) {
     .where(eq(avalancheSettingsTable.userId, ownerUserId));
   const { cadence, weekday } = cadenceOf(row);
   const monthlyTarget = Math.round(Math.max(0, Number(row?.manualExtra ?? 0) || 0) * 100) / 100;
-  const [builtPlan, lastPaid] = await Promise.all([
+  const [builtPlan, storedLastPaid] = await Promise.all([
     cadence === "weekly" ? loadWeeklyAvalanchePlan(householdId, ownerUserId) : Promise.resolve(null),
     lastAvalanchePayment(householdId),
   ]);
   // The card's one name, applied AFTER the plan is built (the forecast ledger matches on the plan's own saved names).
   const plan = builtPlan ? await withPlanDisplayNames(householdId, ownerUserId, builtPlan) : null;
+  // The stored pay record keeps the saved names (matching); the panel prints the same name as the weeks list.
+  const lastPaid = await withTargetDisplayNames(householdId, ownerUserId, storedLastPaid);
   if (!plan) {
     // The forecast's own buffer rule (`buildForecastLedger`): $500 when unset.
     const [fs] = await db

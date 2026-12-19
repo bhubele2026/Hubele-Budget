@@ -12,6 +12,5 @@ export declare const BudgetPictureFunnelLayersItemKey: {
     readonly everyday: "everyday";
     readonly weekly: "weekly";
     readonly extra: "extra";
-    readonly savings: "savings";
 };
 //# sourceMappingURL=budgetPictureFunnelLayersItemKey.d.ts.map

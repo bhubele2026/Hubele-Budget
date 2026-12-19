@@ -74,10 +74,10 @@ const newestFirst = (a: BankReading, b: BankReading): number => b.day.localeComp
  * newest real reading from a look made today or yesterday (the latest look of the day wins), and "before" the newest real
  * reading made 6 to 8 days before THAT reading's day, so the two are never closer than 6 days. Either one missing: no pair.
  */
-export function weekPair(rows: readonly BankReading[], todayISO: string, dayOf: (iso: string) => string): { today: number; weekAgo: number } | null {
+export function weekPair(rows: readonly BankReading[], todayISO: string, dayOf: (iso: string) => string): { today: number; weekAgo: number; days: number } | null {
   const real = rows.filter((r) => isBankReading(r, dayOf)).sort(newestFirst);
   const now = real.find((r) => r.day >= addDaysISO(todayISO, -1) && r.day <= todayISO);
   if (!now) return null;
   const before = real.find((r) => r.day >= addDaysISO(now.day, -8) && r.day <= addDaysISO(now.day, -6));
-  return before ? { today: now.balance, weekAgo: before.balance } : null;
+  return before ? { today: now.balance, weekAgo: before.balance, days: Math.round((Date.parse(`${now.day}T00:00:00Z`) - Date.parse(`${before.day}T00:00:00Z`)) / 86_400_000) } : null;
 }

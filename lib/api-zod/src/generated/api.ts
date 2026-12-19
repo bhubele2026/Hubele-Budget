@@ -3152,14 +3152,7 @@ export const GetBudgetPictureResponse = zod.object({
       .describe("Minimums plus extra payment, planned"),
     layers: zod.array(
       zod.object({
-        key: zod.enum([
-          "bills",
-          "minimums",
-          "everyday",
-          "weekly",
-          "extra",
-          "savings",
-        ]),
+        key: zod.enum(["bills", "minimums", "everyday", "weekly", "extra"]),
         lineCount: zod.number(),
         plan: zod.string(),
         paid: zod.string().describe("Paid or spent so far this month"),
@@ -3183,15 +3176,7 @@ export const GetBudgetPictureResponse = zod.object({
       sourceKind: zod.string(),
       planSource: zod.string(),
       group: zod
-        .enum([
-          "weekly",
-          "everyday",
-          "bills",
-          "cards",
-          "savings",
-          "income",
-          "system",
-        ])
+        .enum(["weekly", "everyday", "bills", "cards", "income", "system"])
         .describe(
           "The category picker's group (the River's group, the Funnel's layer)",
         ),

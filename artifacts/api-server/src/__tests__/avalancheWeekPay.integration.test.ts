@@ -304,9 +304,11 @@ describe("POST /avalanche/weekly/pay", () => {
       id: res.body.payment.id,
       date: FRIDAY,
       total: week.due,
-      targets: res.body.payment.targets,
+      // The stored record keeps the saved names (matching reads them); the panel prints the card's one name, like the weeks list.
+      targets: res.body.payment.targets.map((t: { debtId: string; name: string }) => (t.debtId === ids.b ? { ...t, name: "Card B ••0002" } : t)),
       undoable: true,
     });
+    expect(plan.weeks.flatMap((w: { targets: Array<{ debtId: string; name: string }> }) => w.targets).find((t: { debtId: string }) => t.debtId === ids.b).name).toBe("Card B ••0002");
   });
 
   it("(F1 item 7) the claim is filed in the Avalanche payment envelope, not the paid debt's own line", async () => {

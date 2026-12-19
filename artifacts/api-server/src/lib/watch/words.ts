@@ -282,8 +282,14 @@ const MAKERS: Record<string, Maker> = {
     const rose = num(f.rose);
     if (!needAll(rose)) return null;
     const name = nameOf(c.names?.debts, f.debtId) ?? "A card";
-    return `${name} balance rose ${dollars(rose!)} in 7 days.`;
+    return `${name} balance rose ${dollars(rose!)} in ${spanDays(f.days)}.`;
   },
+};
+
+/** "8 days" from the two readings' real gap (6 to 8); a finding stored before the gap was kept says "7 days". */
+const spanDays = (v: unknown): string => {
+  const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 7;
+  return `${n} days`;
 };
 
 // ── plain: the same figures in neutral words (every kind, serious ones too) ───────────────────────
@@ -418,7 +424,7 @@ const PLAIN: Record<string, Maker> = {
     const rose = num(f.rose);
     if (!needAll(rose)) return null;
     const name = nameOf(c.names?.debts, f.debtId) ?? "A card";
-    return `${name}'s balance rose ${dollars(rose!)} in 7 days.`;
+    return `${name}'s balance rose ${dollars(rose!)} in ${spanDays(f.days)}.`;
   },
 };
 

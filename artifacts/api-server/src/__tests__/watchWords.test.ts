@@ -125,6 +125,11 @@ describe("the Watch's kinds ({ summary, facts } payloads)", () => {
     expect(alertLine(withFacts("card_creep", { debtId: "d1", today: 2400, weekAgo: 2315, rose: 85 }), { names: NAMES })).toBe(
       "Harbor Card balance rose $85 in 7 days.",
     );
+    // the two readings are 6, 7 or 8 days apart: the line says the real gap
+    expect(alertLine(withFacts("card_creep", { debtId: "d1", today: 2400, weekAgo: 2315, rose: 85, days: 8 }), { names: NAMES })).toBe(
+      "Harbor Card balance rose $85 in 8 days.",
+    );
+    expect(alertLine(withFacts("card_creep", { debtId: "d1", today: 2400, weekAgo: 2315, rose: 85, days: 6 }), { names: NAMES, tone: "plain" })).toContain("in 6 days");
   });
 });
 

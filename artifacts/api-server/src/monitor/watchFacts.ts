@@ -53,6 +53,8 @@ export async function loadWatchFacts(args: {
   ownerUserId: string;
   todayISO: string;
   cash: DetailedCashSignal;
+  /** The look's clock: a stored run from the same day can never outrank the current look. */
+  now?: Date;
 }): Promise<WatchFacts> {
   const { householdId, ownerUserId, todayISO, cash } = args;
   const month = monthBounds(todayISO);
@@ -254,10 +256,10 @@ export async function loadWatchFacts(args: {
   // is the newest such reading and one made 6 to 8 days before it (`weekPair`).
   const linked = await loadLinkedCards(householdId, cardDebts);
   const bankCards = cardDebts.filter((d) => linked.has(d.id));
-  const lookAt = new Date();
+  const lookAt = args.now ?? new Date();
   const readings: WatchFacts["snapshots"]["readings"] = bankCards.map((d) => ({
     debtId: d.id,
-    balance: r2(linked.get(d.id)!.balance),
+    balance: r2(linked.get(d.id)!.bank), // the RAW bank figure: unposted logged payments move the pages' balance, never the bank's
     lastBalanceUpdate: linked.get(d.id)!.fetchedAt ? new Date(linked.get(d.id)!.fetchedAt!).toISOString() : null,
   }));
   const earlier = await db
@@ -288,7 +290,7 @@ export async function loadWatchFacts(args: {
   const cards: WatchFacts["snapshots"]["cards"] = [];
   for (const d of bankCards) {
     const pair = weekPair(byDebt.get(d.id) ?? [], todayISO, (iso) => householdDayOf(iso));
-    if (pair) cards.push({ debtId: d.id, name: debtName(d), today: r2(pair.today), weekAgo: r2(pair.weekAgo) });
+    if (pair) cards.push({ debtId: d.id, name: debtName(d), today: r2(pair.today), weekAgo: r2(pair.weekAgo), days: pair.days });
   }
   const days = new Set([...byDebt.values()].flatMap((l) => l.map((r) => r.day))).size;
 

@@ -1033,6 +1033,50 @@ describe("⭐ card_creep compares only two readings the bank really sent", () =>
     });
   });
 
+  it("the reading is the RAW bank figure: a logged payment not yet posted moves the pages' balance, never the bank's, so it is no rise and no hidden rise", async () => {
+    // day 12: bank 1,000 with a 200 unposted logged payment (the pages show 800); later the payment is gone and the bank is still 1,000
+    const [pay] = await db
+      .insert(transactionsTable)
+      .values({ userId: OWNER, householdId: HH, occurredOn: "2026-12-19", createdAt: new Date("2026-12-19T12:00:00Z"), description: "Payment to Harbor Card", amount: "-200.00", account: "checking", source: "manual", debtId: cardId, paymentState: "claimed" })
+      .returning({ id: transactionsTable.id });
+    try {
+      await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 1000, stamp: "2026-12-12T15:00:00Z" }], () =>
+        withCard({ acct: { liabilityBalance: "1000.00" } }, async () => {
+          const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+          expect(w.snapshots.readings).toEqual([expect.objectContaining({ debtId: cardId, balance: 1000 })]); // not 800
+          expect(w.snapshots.cards).toEqual([expect.objectContaining({ today: 1000, weekAgo: 1000 })]);
+        }),
+      );
+    } finally {
+      await db.delete(transactionsTable).where(eq(transactionsTable.id, pay!.id));
+    }
+    // and with the payment gone the bank's figure is unchanged: still no rise
+    await swapCardRuns([{ ranAt: "2026-12-12T18:00:00Z", balance: 1000, stamp: "2026-12-12T15:00:00Z" }], () =>
+      withCard({ acct: { liabilityBalance: "1000.00" } }, async () => {
+        const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+        expect(w.snapshots.cards).toEqual([expect.objectContaining({ today: 1000, weekAgo: 1000, days: 7 })]);
+      }),
+    );
+  });
+
+  it("the current look is 'now' by the look's own clock: a stored run from earlier the same day never outranks it", async () => {
+    vi.setSystemTime(new Date("2026-12-19T10:00:00Z")); // a wall clock earlier than the stored run below
+    try {
+      await swapCardRuns(
+        [
+          { ranAt: "2026-12-12T18:00:00Z", balance: 1000, stamp: "2026-12-12T15:00:00Z" },
+          { ranAt: "2026-12-19T17:30:00Z", balance: 2000, stamp: "2026-12-18T15:00:00Z" },
+        ],
+        async () => {
+          const w = (await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true })).watch!;
+          expect(w.snapshots.cards).toEqual([expect.objectContaining({ debtId: cardId, today: 1040, weekAgo: 1000 })]);
+        },
+      );
+    } finally {
+      vi.setSystemTime(NOW);
+    }
+  });
+
   it("a card with no valid pair still RAN the check, so an older open card_creep finding closes on the next look", async () => {
     const [f] = await db
       .insert(agentFindingsTable)
@@ -1105,6 +1149,17 @@ describe("⭐ the over-lines finding texts only when N passes its month high-wat
     expect(await run(7)).toEqual(["step"]);
     const [row] = await db.select().from(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
     expect((row!.payload as any).facts.maxStep).toBe(7);
+    await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+  });
+
+  it("a finding resolved more than 7 days ago that comes back in the same month texts only when N passes the high-water mark", async () => {
+    expect(await run(3)).toEqual(["insert"]);
+    expect(await run(0)).toEqual([]);
+    await db.update(agentFindingsTable).set({ resolvedAt: new Date(NOW.getTime() - 8 * 86_400_000) }).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+    expect(await run(3)).toEqual(["bump"]); // the same 3 again: not a new high
+    expect(await run(0)).toEqual([]);
+    await db.update(agentFindingsTable).set({ resolvedAt: new Date(NOW.getTime() - 8 * 86_400_000) }).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
+    expect(await run(4)).toEqual(["insert"]); // 4 passes it
     await db.delete(agentFindingsTable).where(and(eq(agentFindingsTable.householdId, HH), eq(agentFindingsTable.dedupeKey, key)));
   });
 

@@ -106,3 +106,17 @@ export async function loadLabelNamer(householdId: string, ownerUserId?: string |
   };
   return (label) => label.split(/(\s\+\s|\s→\s|\s·\s)/).map(one).join("");
 }
+
+/** A stored pay record's targets (saved names, as matching needs) with each debt's display name, for a response that prints it. */
+export async function withTargetDisplayNames<T extends { targets: Array<{ debtId: string; name: string }> } | null>(
+  householdId: string,
+  ownerUserId: string | null | undefined,
+  record: T,
+): Promise<T> {
+  if (!record || record.targets.length === 0) return record;
+  const rows = await db.select({ id: debtsTable.id, name: debtsTable.name, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId }).from(debtsTable).where(eq(debtsTable.householdId, householdId));
+  if (!rows.some((r) => r.plaidAccountId)) return record;
+  const namer = await loadDebtNamer(householdId, ownerUserId);
+  const shown = new Map(rows.map((r) => [r.id, namer(r)] as const));
+  return { ...record, targets: record.targets.map((t) => ({ ...t, name: shown.get(t.debtId) ?? t.name })) };
+}

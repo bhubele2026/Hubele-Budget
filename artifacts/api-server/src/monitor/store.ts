@@ -223,7 +223,8 @@ export async function upsertFindings(
         .returning();
       if (again) {
         created.push(again);
-        events.push({ finding: again, event: "insert" });
+        // The over-lines finding that comes back after a week is texted only when N passed its month high-water mark.
+        events.push({ finding: again, event: f.kind === "monthly_line" && !grewPast.has(f.dedupeKey) ? "bump" : "insert" });
       }
     }
   }

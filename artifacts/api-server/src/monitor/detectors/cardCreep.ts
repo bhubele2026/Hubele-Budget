@@ -24,12 +24,14 @@ export function detectCardCreep(facts: MonitorFacts): CheckResult {
       dedupeKey: `card_creep:${c.debtId}`,
       severity: "watch",
       confidence: "confirmed",
-      payload: withSummary(`${c.name} is ${say(rose / 100)} higher than a week ago.`, {
+      payload: withSummary(`${c.name} is ${say(rose / 100)} higher than ${c.days === undefined || c.days === 7 ? "a week" : `${c.days} days`} ago.`, {
         debtId: c.debtId,
         card: c.name,
         today: c.today,
         weekAgo: c.weekAgo,
         rose: rose / 100,
+        // the two readings are 6, 7 or 8 days apart: the words say which
+        days: c.days ?? 7,
       }),
     });
   }

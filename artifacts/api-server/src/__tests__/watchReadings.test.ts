@@ -67,9 +67,9 @@ describe("item 2: a card's week-ago figure must be a real bank reading", () => {
   });
 
   it("pairs a reading from today or yesterday with one from 6 to 8 days back", () => {
-    expect(weekPair([row("2026-12-19", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
-    expect(weekPair([row("2026-12-18", 1040), row("2026-12-11", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
-    expect(weekPair([row("2026-12-19", 1040), row("2026-12-13", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toMatchObject({ today: 1040, weekAgo: 1000 });
+    expect(weekPair([row("2026-12-18", 1040), row("2026-12-11", 1000)], TODAY, dayOf)).toMatchObject({ today: 1040, weekAgo: 1000 });
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-13", 1000)], TODAY, dayOf)).toMatchObject({ today: 1040, weekAgo: 1000 });
   });
 
   it("a stale value recorded a week back (a page view re-wrote an old balance) is no reading", () => {
@@ -90,16 +90,26 @@ describe("item 2: a card's week-ago figure must be a real bank reading", () => {
     const early: BankReading = { day: "2026-12-19", balance: 2000, lastBalanceUpdate: "2026-12-18T15:00:00Z", ranAt: "2026-12-19T07:00:00Z" };
     const late: BankReading = { day: "2026-12-19", balance: 1900, lastBalanceUpdate: "2026-12-19T15:00:00Z", ranAt: "2026-12-19T15:30:00Z" };
     const wk = row("2026-12-12", 1000);
-    expect(weekPair([late, early, wk], TODAY, dayOf)).toEqual({ today: 1900, weekAgo: 1000 });
-    expect(weekPair([early, late, wk], TODAY, dayOf)).toEqual({ today: 1900, weekAgo: 1000 });
+    expect(weekPair([late, early, wk], TODAY, dayOf)).toMatchObject({ today: 1900, weekAgo: 1000 });
+    expect(weekPair([early, late, wk], TODAY, dayOf)).toMatchObject({ today: 1900, weekAgo: 1000 });
   });
 
   it("the gap is measured from the reading used as now: 6 to 8 days before IT, never 5", () => {
     // now = yesterday's look (12-18); a reading from 12-13 is only 5 days before it: no pair
     expect(weekPair([row("2026-12-18", 1040), row("2026-12-13", 1000)], TODAY, dayOf)).toBeNull();
-    expect(weekPair([row("2026-12-18", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
+    expect(weekPair([row("2026-12-18", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toMatchObject({ today: 1040, weekAgo: 1000 });
     // with today's look as now, yesterday's is not used for the gap
-    expect(weekPair([row("2026-12-19", 1040), row("2026-12-18", 1030), row("2026-12-13", 1000)], TODAY, dayOf)).toEqual({ today: 1040, weekAgo: 1000 });
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-18", 1030), row("2026-12-13", 1000)], TODAY, dayOf)).toMatchObject({ today: 1040, weekAgo: 1000 });
+  });
+
+  it("the pair carries the real gap in days (6, 7 or 8), and the words say it", () => {
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-11", 1000)], TODAY, dayOf)).toMatchObject({ days: 8 });
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-12", 1000)], TODAY, dayOf)).toMatchObject({ days: 7 });
+    expect(weekPair([row("2026-12-19", 1040), row("2026-12-13", 1000)], TODAY, dayOf)).toMatchObject({ days: 6 });
+    const mk = (days: number) => detectCardCreep({ ...calmFacts(), watch: { snapshots: { days: 8, hasBankCards: true, cards: [{ debtId: "d1", name: "Platinum Card ••4410", today: 1040, weekAgo: 1000, days }] } } as unknown as WatchFacts }) as unknown as Array<{ payload: { summary: string; facts: { days: number } } }>;
+    expect(mk(8)[0]!.payload.summary).toBe("Platinum Card ••4410 is $40 higher than 8 days ago.");
+    expect(mk(8)[0]!.payload.facts.days).toBe(8);
+    expect(mk(7)[0]!.payload.summary).toBe("Platinum Card ••4410 is $40 higher than a week ago.");
   });
 
   it("no pair on a bank-fed card: the check RAN and found nothing (so an old finding closes); a $25 rise on a pair is one finding", () => {

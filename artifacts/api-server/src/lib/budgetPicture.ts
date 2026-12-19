@@ -36,7 +36,7 @@ const d2 = (c: number): string => (c / 100).toFixed(2);
  * A line's group is the ONE rule the Budget page and the category picker read (`categoryGroupOf`, avalanche-core), so the
  * River's groups, the Funnel's layers and the picker sort a category the same way. Pinned by the picture test.
  */
-export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "savings" | "income" | "system";
+export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "income" | "system";
 
 export type PictureLine = {
   categoryId: string;
@@ -58,7 +58,7 @@ export type PictureLine = {
   inPlan: boolean;
 };
 
-export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra" | "savings";
+export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
 
 export async function buildBudgetPicture(
   ctx: { householdId: string; householdOwnerId: string; userId: string },
@@ -122,12 +122,11 @@ export async function buildBudgetPicture(
       case "cards": return "minimums";
       case "bills": return "bills";
       case "weekly": return "weekly";
-      case "savings": return "savings";
       case "everyday": return "everyday";
       default: return null;
     }
   };
-  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra", "savings"];
+  const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra"];
   const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
@@ -137,8 +136,8 @@ export async function buildBudgetPicture(
     acc[k].n += 1;
   }
   let running = takeHomeC;
-  // Savings is its own layer only when the plan has any in it; the other five always show.
-  const layers = ORDER.filter((k) => k !== "savings" || acc.savings.n > 0).map((key) => {
+  // The five layers always show.
+  const layers = ORDER.map((key) => {
     const a = acc[key];
     running -= a.planC;
     // The extra-to-debt line is a payment the household chooses, never "over".

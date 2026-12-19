@@ -191,7 +191,7 @@ export interface WatchFacts {
   };
   snapshots: {
     days: number;
-    cards: Array<{ debtId: string; name: string; today: number; weekAgo: number }>;
+    cards: Array<{ debtId: string; name: string; today: number; weekAgo: number; /** Days between the two readings (6 to 8). */ days?: number }>;
     /** Each bank-fed card's balance on this look, with `debts.last_balance_update`; written into the run's detail. */
     readings?: Array<{ debtId: string; balance: number; lastBalanceUpdate: string | null }>;
     /** True when the household has at least one bank-fed card (the card-creep check can run). */

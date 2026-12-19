@@ -5570,7 +5570,7 @@ components:
                 type: object
                 required: [key, lineCount, plan, paid, over, leftAfter]
                 properties:
-                  key: { type: string, enum: [bills, minimums, everyday, weekly, extra, savings] }
+                  key: { type: string, enum: [bills, minimums, everyday, weekly, extra] }
                   lineCount: { type: integer }
                   plan: { type: string }
                   paid: { type: string, description: "Paid or spent so far this month" }
@@ -5588,7 +5588,7 @@ components:
               groupName: { type: string }
               sourceKind: { type: string }
               planSource: { type: string }
-              group: { type: string, enum: [weekly, everyday, bills, cards, savings, income, system], description: "The category picker's group (the River's group, the Funnel's layer)" }
+              group: { type: string, enum: [weekly, everyday, bills, cards, income, system], description: "The category picker's group (the River's group, the Funnel's layer)" }
               plan: { type: string }
               actual: { type: string }
               over: { type: string }
