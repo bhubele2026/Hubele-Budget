@@ -29811,6 +29811,7 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
         name: zod.ZodString;
         monthly: zod.ZodNumber;
         daysSooner: zod.ZodNullable<zod.ZodNumber>;
+        monthsSooner: zod.ZodNullable<zod.ZodNumber>;
         getsOutOfDebt: zod.ZodBoolean;
         interestSaved: zod.ZodNullable<zod.ZodNumber>;
         debtFreeMonth: zod.ZodNullable<zod.ZodString>;
@@ -29821,6 +29822,7 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
         monthly: number;
         debtFreeMonth: string | null;
         daysSooner: number | null;
+        monthsSooner: number | null;
         getsOutOfDebt: boolean;
         interestSaved: number | null;
     }, {
@@ -29830,6 +29832,7 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
         monthly: number;
         debtFreeMonth: string | null;
         daysSooner: number | null;
+        monthsSooner: number | null;
         getsOutOfDebt: boolean;
         interestSaved: number | null;
     }>, "many">;
@@ -29843,6 +29846,7 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
         monthly: number;
         debtFreeMonth: string | null;
         daysSooner: number | null;
+        monthsSooner: number | null;
         getsOutOfDebt: boolean;
         interestSaved: number | null;
     }[];
@@ -29856,6 +29860,7 @@ export declare const GetWatchFixesResponse: zod.ZodObject<{
         monthly: number;
         debtFreeMonth: string | null;
         daysSooner: number | null;
+        monthsSooner: number | null;
         getsOutOfDebt: boolean;
         interestSaved: number | null;
     }[];
@@ -29914,18 +29919,21 @@ export declare const GetWatchReviewResponse: zod.ZodObject<{
             name: zod.ZodString;
             monthly: zod.ZodNumber;
             daysSooner: zod.ZodNullable<zod.ZodNumber>;
+            monthsSooner: zod.ZodNullable<zod.ZodNumber>;
             getsOutOfDebt: zod.ZodBoolean;
         }, "strip", zod.ZodTypeAny, {
             name: string;
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         }, {
             name: string;
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         }>, zod.ZodNull]>;
     }, "strip", zod.ZodTypeAny, {
@@ -29938,6 +29946,7 @@ export declare const GetWatchReviewResponse: zod.ZodObject<{
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         } | null;
         lines: {
@@ -29965,6 +29974,7 @@ export declare const GetWatchReviewResponse: zod.ZodObject<{
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         } | null;
         lines: {
@@ -29994,6 +30004,7 @@ export declare const GetWatchReviewResponse: zod.ZodObject<{
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         } | null;
         lines: {
@@ -30023,6 +30034,7 @@ export declare const GetWatchReviewResponse: zod.ZodObject<{
             kind: "category_trend" | "repeat_charge" | "line_overshoot";
             monthly: number;
             daysSooner: number | null;
+            monthsSooner: number | null;
             getsOutOfDebt: boolean;
         } | null;
         lines: {

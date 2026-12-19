@@ -13,6 +13,11 @@ export interface WatchWeekReviewPlan {
     monthly: number;
     /** @nullable */
     daysSooner: number | null;
+    /**
+     * Whole months sooner (the difference of the two debt-free months).
+     * @nullable
+     */
+    monthsSooner: number | null;
     getsOutOfDebt: boolean;
 }
 //# sourceMappingURL=watchWeekReviewPlan.d.ts.map

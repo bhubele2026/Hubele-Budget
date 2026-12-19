@@ -6679,6 +6679,11 @@ export interface WatchFix {
     monthly: number;
     /** @nullable */
     daysSooner: number | null;
+    /**
+     * Whole months sooner (the difference of the two debt-free months).
+     * @nullable
+     */
+    monthsSooner: number | null;
     getsOutOfDebt: boolean;
     /** @nullable */
     interestSaved: number | null;
@@ -6734,6 +6739,11 @@ export interface WatchWeekReviewPlan {
     monthly: number;
     /** @nullable */
     daysSooner: number | null;
+    /**
+     * Whole months sooner (the difference of the two debt-free months).
+     * @nullable
+     */
+    monthsSooner: number | null;
     getsOutOfDebt: boolean;
 }
 /**

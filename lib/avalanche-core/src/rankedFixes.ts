@@ -24,6 +24,8 @@ export interface FixCandidate {
 export interface RankedFix extends FixCandidate {
   /** Whole days sooner the household is debt-free (first-of-month to first-of-month); null when the plan as set never gets there. */
   daysSooner: number | null;
+  /** Whole months sooner (the difference of the two debt-free months); null when the plan as set never gets there. This is what is PRINTED. */
+  monthsSooner: number | null;
   /** True when this extra amount lets a plan that never finishes finish. */
   getsOutOfDebt: boolean;
   /** Dollars of interest not paid; null when either run never finishes. */
@@ -39,6 +41,7 @@ export interface RankedFixes {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
+const monthIndex = (m: string): number => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
 const monthStartNum = (m: string): number => Math.round(Date.parse(`${m}-01T00:00:00Z`) / 86_400_000);
 
 export function rankedFixes(debts: PlanDebt[], extraMonthly: number, candidates: readonly FixCandidate[], opts: { startISO: string }): RankedFixes {
@@ -54,6 +57,7 @@ export function rankedFixes(debts: PlanDebt[], extraMonthly: number, candidates:
       return {
         ...c,
         daysSooner: days,
+        monthsSooner: base.debtFreeMonth && r.debtFreeMonth ? monthIndex(base.debtFreeMonth) - monthIndex(r.debtFreeMonth) : null,
         getsOutOfDebt: !base.debtFreeMonth && !!r.debtFreeMonth,
         interestSaved: base.totalInterest !== null && r.totalInterest !== null ? round2(base.totalInterest - r.totalInterest) : null,
         debtFreeMonth: r.debtFreeMonth,

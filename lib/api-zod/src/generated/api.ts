@@ -12534,6 +12534,12 @@ export const GetWatchFixesResponse = zod.object({
       name: zod.string(),
       monthly: zod.number().describe("Dollars a month."),
       daysSooner: zod.number().nullable(),
+      monthsSooner: zod
+        .number()
+        .nullable()
+        .describe(
+          "Whole months sooner (the difference of the two debt-free months).",
+        ),
       getsOutOfDebt: zod.boolean(),
       interestSaved: zod.number().nullable(),
       debtFreeMonth: zod
@@ -12598,6 +12604,12 @@ export const GetWatchReviewResponse = zod.object({
           name: zod.string(),
           monthly: zod.number().describe("Dollars a month."),
           daysSooner: zod.number().nullable(),
+          monthsSooner: zod
+            .number()
+            .nullable()
+            .describe(
+              "Whole months sooner (the difference of the two debt-free months).",
+            ),
           getsOutOfDebt: zod.boolean(),
         }),
         zod.null(),

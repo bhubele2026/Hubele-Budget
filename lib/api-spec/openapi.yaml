@@ -10444,13 +10444,14 @@ components:
     WatchFix:
       type: object
       additionalProperties: false
-      required: [id, kind, name, monthly, daysSooner, getsOutOfDebt, interestSaved, debtFreeMonth]
+      required: [id, kind, name, monthly, daysSooner, monthsSooner, getsOutOfDebt, interestSaved, debtFreeMonth]
       properties:
         id: { type: string }
         kind: { type: string, enum: [repeat_charge, line_overshoot, category_trend] }
         name: { type: string }
         monthly: { type: number, description: Dollars a month. }
         daysSooner: { type: ["integer", "null"] }
+        monthsSooner: { type: ["integer", "null"], description: Whole months sooner (the difference of the two debt-free months). }
         getsOutOfDebt: { type: boolean }
         interestSaved: { type: ["number", "null"] }
         debtFreeMonth: { type: ["string", "null"], description: "YYYY-MM with this amount added." }
@@ -10488,12 +10489,13 @@ components:
     WatchWeekReviewPlan:
       type: object
       additionalProperties: false
-      required: [kind, name, monthly, daysSooner, getsOutOfDebt]
+      required: [kind, name, monthly, daysSooner, monthsSooner, getsOutOfDebt]
       properties:
         kind: { type: string, enum: [repeat_charge, line_overshoot, category_trend] }
         name: { type: string }
         monthly: { type: number, description: Dollars a month. }
         daysSooner: { type: ["integer", "null"] }
+        monthsSooner: { type: ["integer", "null"], description: Whole months sooner (the difference of the two debt-free months). }
         getsOutOfDebt: { type: boolean }
 
     WatchWeekReview:

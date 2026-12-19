@@ -158,6 +158,8 @@ export interface AffordResult {
   category: { categoryId: string; remainingBefore: string | null; remainingAfter: string | null } | null;
   debt: AffordDebtEffect;
   verdict: AffordVerdict;
+  /** The lowest point the verdict was decided on (the lower of the curve's and the until-payday low), and its day. */
+  decidedLow: { amount: string; dateISO: string | null };
   assumptions: string[];
 }
 
@@ -378,6 +380,13 @@ function figuresOf(
   };
 }
 
+/** The lowest point the verdict reads, with its day: the lower of the curve's lowest and the position's lowest until payday. */
+function cashLow(pos: MoneyPosition, walk: LedgerWalkResult): { cents: number; dateISO: string | null } {
+  const w = toCents(walk.lowest) ?? 0;
+  const p = toCents(pos.lowestUntilPayday);
+  return p !== null && p < w ? { cents: p, dateISO: pos.lowestUntilPaydayDate } : { cents: w, dateISO: walk.lowestDate };
+}
+
 /** The lower of the curve's lowest and the position's lowest until payday, in cents. */
 function cashLowCents(pos: MoneyPosition, walk: LedgerWalkResult): number {
   const w = toCents(walk.lowest) ?? 0;
@@ -553,6 +562,10 @@ export function evaluateAfford(baseline: AffordBaseline, purchase: AffordPurchas
     category,
     debt,
     verdict,
+    decidedLow: (() => {
+      const l = cashLow(propPos, propWalk);
+      return { amount: money(l.cents), dateISO: l.dateISO };
+    })(),
     assumptions,
   };
 }
