@@ -43,6 +43,7 @@ mkdirSync(OUT, { recursive: true });
 const require = createRequire(join(APP, "package.json"));
 const { chromium } = require("@playwright/test") as typeof import("@playwright/test");
 type Page = import("@playwright/test").Page;
+type Browser = import("@playwright/test").Browser;
 
 // ── THE RECORDER, injected before the app ───────────────────────────────────────────────────────────────────────────────────
 const RECORDER = String.raw`
@@ -50,7 +51,23 @@ const RECORDER = String.raw`
   const w = window;
   w.__inflight = 0;
   const of = w.fetch.bind(w);
-  w.fetch = (...a) => { w.__inflight++; return of(...a).finally(() => { w.__inflight--; }); };
+  w.__lastEnd = 0;
+  w.__leaveStart = (sel) => {
+    const keys = [...document.querySelectorAll(sel)].map((e) => (e.textContent || "").trim().slice(0, 30));
+    w.__leave = { n: keys.length, ghosts: new Map() };
+    const t0 = performance.now();
+    const tick = () => {
+      const now = performance.now() - t0;
+      for (const g of document.querySelectorAll("[data-exit-ghost]")) {
+        if (g.style.position === "fixed") continue;
+        const key = (g.textContent || "").trim().slice(0, 30); const e = w.__leave.ghosts.get(key);
+        if (e) e.b = now; else w.__leave.ghosts.set(key, { a: now, b: now });
+      }
+      if (now < 4000) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  w.fetch = (...a) => { w.__inflight++; return of(...a).finally(() => { w.__inflight--; w.__lastEnd = performance.now(); }); };
   w.__shifts = [];
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__shifts.push({ t: e.startTime, v: e.value }); }).observe({ type: "layout-shift", buffered: false });
@@ -64,6 +81,9 @@ const RECORDER = String.raw`
     for (const el of root.querySelectorAll("*")) {
       if (el.closest("svg") && el.tagName.toLowerCase() !== "svg") continue;
       if (el.closest(INDICATOR) || el.closest(".sr-only")) continue;
+      // The picker's rows are a filtered list: typing removes rows above the one you want, so the rows below rise by the height of
+      // what left. That is the search working, not a jump. The popover itself (its own rect, side and fade) stays judged.
+      if (el.closest('[data-testid="category-chooser-list"]') && el.getAttribute("data-testid") !== "category-chooser-list") continue;
       const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (own || el.hasAttribute("data-testid") || /^(BUTTON|INPUT|H1|H2|H3|SECTION|ARTICLE|LI|TR)$/.test(el.tagName.toUpperCase()) || el.className?.toString().includes("rounded-card")) out.push(el);
     }
@@ -130,6 +150,12 @@ const RECORDER = String.raw`
           info.last = now; info.state = a.playState;
           if (R.t0 != null) {
             const dt = now - R.t0;
+            // A held switch keeps the old picture until its answer lands, then fades: how long that takes depends on the API, which is
+            // slower deep into a long run. So a swap is judged 800 ms after its LAST answer landed (and not before 1300 ms), not at a fixed time.
+            if (!R.running.swap && w.__inflight === 0 && dt >= 1300 && dt >= w.__lastEnd - R.t0 + 800) R.running.swap = [...document.getAnimations()].filter((x) => x.playState === "running").map((x) => R.anims.get(x) || { name: x.animationName || x.transitionProperty, type: x.constructor.name, key: "" });
+            // The same for a click that saves something: its row folds away or its list re-flows once the SAVE has landed, so the 700 ms line is
+            // counted from the landing of the last answer (a click with no request lands at 0: still 700 ms).
+            if (!R.running.land && w.__inflight === 0 && dt >= 700 && dt >= w.__lastEnd - R.t0 + 800) R.running.land = [...document.getAnimations()].filter((x) => x.playState === "running").map((x) => R.anims.get(x) || { name: x.animationName || x.transitionProperty, type: x.constructor.name, key: "" });
             for (const lim of [700, 900, 1300]) if (dt >= lim && !(R.running[lim])) R.running[lim] = [...document.getAnimations()].filter((x) => x.playState === "running").map((x) => R.anims.get(x) || { name: x.animationName || x.transitionProperty, type: x.constructor.name, key: "" });
           }
         }
@@ -208,6 +234,8 @@ type Ctx = {
   page: Page;
   click(sel: string, opts?: { nth?: number; text?: string }): Promise<void>;
   key(k: string): Promise<void>;
+  type(text: string): Promise<void>;
+  fill(sel: string, text: string): Promise<void>;
   js(fn: () => void): Promise<void>;
   go(route: string): Promise<void>;
   settle(): Promise<void>;
@@ -221,6 +249,8 @@ type Click = {
   setup?: (c: Ctx) => Promise<void>;
   act: (c: Ctx) => Promise<void>;
   /** Moves nothing and replays nothing on purpose: a menu / dialog / toast arrives. */
+  /** Rows matching this selector leave with the click: each must take at least 200 ms to leave (a ghost that fades and folds). */
+  leaves?: string;
   overlay?: boolean;
   chart?: boolean;
 };
@@ -252,12 +282,16 @@ const CLICKS: Click[] = [
   { id: "watch-90", name: "Watch: 90 days", kind: "in", route: "/watch", act: (c) => c.click("button", { text: "90 days" }) },
   { id: "watch-30", name: "Watch: 30 days", kind: "in", route: "/watch", act: (c) => c.click("button", { text: "30 days" }) },
   { id: "watch-handled", name: "Watch: Show handled", kind: "push", route: "/watch", act: (c) => c.click(T("watch-handled-toggle")) },
+  { id: "watch-dismiss", name: "Watch: Dismiss a finding (row leaves)", kind: "push", leaves: '[data-testid^="watch-open-"]', route: "/watch", act: (c) => c.click(TP("watch-dismiss-")) },
   { id: "watch-look", name: "Watch: Look now", kind: "push", route: "/watch", act: (c) => c.click(T("watch-look-now")) },
   // ── Banking
   { id: "bank-why", name: "Banking: Why this number", kind: "push", overlay: true, route: "/banking", act: (c) => c.click(T("br-why-bank")) },
   { id: "bank-planned", name: "Banking: Planned items expander", kind: "push", route: "/banking", act: (c) => c.click("summary", { text: "Planned items" }) },
   { id: "bank-open-row", name: "Banking: open a Needs-you row (side sheet)", kind: "push", overlay: true, route: "/banking", act: (c) => c.click(TP("ny-open-category")) },
-  { id: "bank-ok-row", name: "Banking: OK on a matched row", kind: "push", route: "/banking", act: (c) => c.click('[data-testid^="ny-ok-match"][aria-label^="OK: "]') },
+  { id: "bank-ok-row", name: "Banking: Mark all not planned (rows leave)", kind: "push", route: "/banking", act: (c) => c.click("button", { text: "Mark all not planned" }) },
+  { id: "bank-answer-row", name: "Banking: pick a category, OK (the row leaves Needs you)", kind: "push", leaves: '[data-testid="ny-item"]', route: "/banking",
+    setup: async (c) => { await c.click(TP("ny-pick-category")); await c.settle(); await c.key("Enter"); await c.settle(); },
+    act: (c) => c.click('[data-testid^="ny-ok-category"]:not([disabled])') },
   { id: "bank-sync", name: "Sync button", kind: "in", route: "/banking", act: (c) => c.click(T("button-sync-plaid")) },
   // ── Register
   { id: "reg-period-month", name: "Register: Month period", kind: "swap", route: "/transactions", act: (c) => c.click("button", { text: "Month" }) },
@@ -278,7 +312,7 @@ const CLICKS: Click[] = [
   // ── Budget
   { id: "budget-next", name: "Budget: next month", kind: "swap", route: "/budget", act: (c) => c.click(T("button-next-month")) },
   { id: "budget-prev", name: "Budget: previous month", kind: "swap", route: "/budget", act: (c) => c.click(T("button-prev-month")) },
-  { id: "budget-all", name: "Budget: All filter chip", kind: "in", route: "/budget", act: (c) => c.click("button", { text: "All" }) },
+  { id: "budget-all", name: "Budget: All filter chip", kind: "swap", route: "/budget", act: (c) => c.click("button", { text: "All" }) },
   { id: "budget-drill", name: "Budget: category drill", kind: "push", route: "/budget", act: (c) => c.click('[data-testid^="row-"]') },
   // ── Debt
   { id: "debt-paid-tab", name: "Debt: Paid off tab", kind: "in", route: "/debt", act: (c) => c.click("button", { text: "Paid off" }) },
@@ -297,6 +331,21 @@ const CLICKS: Click[] = [
   { id: "bills-by-size", name: "Bills: sort By size", kind: "swap", route: "/bills", act: (c) => c.click("button", { text: "By size" }) },
   { id: "bills-by-date", name: "Bills: sort By date", kind: "in", route: "/bills", act: (c) => c.click("button", { text: "By date" }) },
   { id: "bills-next", name: "Bills: next month", kind: "swap", route: "/bills", act: (c) => c.click(T("button-next-month")) },
+  // ── The picker, the Picture cards, Ask, the Watch cards, the Texts card (added with the second pass)
+  { id: "pick-open", name: "Picker: open on a Needs-you row", kind: "in", overlay: true, route: "/banking", act: (c) => c.click(TP("ny-pick-category")) },
+  { id: "pick-close", name: "Picker: close", kind: "in", overlay: true, route: "/banking", setup: (c) => c.click(TP("ny-pick-category")), act: (c) => c.key("Escape") },
+  { id: "pick-search", name: "Picker: type a search", kind: "in", overlay: true, route: "/banking", setup: async (c) => { await c.click(TP("ny-pick-category")); await c.settle(); }, act: (c) => c.type("gro") },
+  { id: "pick-reg-open", name: "Picker: open on a Register row", kind: "in", overlay: true, route: "/transactions", act: (c) => c.click(TP("button-category-picker")) },
+  { id: "pic-budget-river", name: "Budget Picture: Funnel to River", kind: "swap", chart: true, route: "/budget", act: (c) => c.click(T("picture-view-river")) },
+  { id: "pic-budget-boxes", name: "Budget Picture: Funnel to Boxes", kind: "swap", chart: true, route: "/budget", act: (c) => c.click(T("picture-view-boxes")) },
+  { id: "pic-budget-calendar", name: "Budget Picture: Funnel to Calendar", kind: "swap", chart: true, route: "/budget", act: (c) => c.click(T("picture-view-calendar")) },
+  { id: "pic-budget-funnel", name: "Budget Picture: Calendar back to Funnel", kind: "swap", chart: true, route: "/budget", setup: async (c) => { await c.click(T("picture-view-calendar")); await c.settle(); }, act: (c) => c.click(T("picture-view-funnel")) },
+  { id: "pic-debt-race", name: "Debt Picture: Mountain to Race", kind: "swap", chart: true, route: "/debt", act: (c) => c.click("button", { text: "Race" }) },
+  { id: "pic-debt-mountain", name: "Debt Picture: Race back to Mountain", kind: "swap", chart: true, route: "/debt", setup: async (c) => { await c.click("button", { text: "Race" }); await c.settle(); }, act: (c) => c.click("button", { text: "Mountain" }) },
+  { id: "watch-ask", name: "Watch: Ask H2 submit", kind: "push", route: "/watch", setup: async (c) => { await c.fill(T("ask-input"), "How are we doing on dining?"); }, act: (c) => c.click(T("ask-submit")) },
+  { id: "watch-brain-open", name: "Watch: What H2 knows, open a topic", kind: "push", route: "/watch", act: (c) => c.click(TP("brain-topic-toggle")) },
+  { id: "watch-brain-close", name: "Watch: What H2 knows, close a topic", kind: "push", route: "/watch", setup: async (c) => { await c.click(TP("brain-topic-toggle")); await c.settle(); }, act: (c) => c.click(TP("brain-topic-toggle")) },
+  { id: "set-texts-toggle", name: "Settings: Texts card toggle", kind: "in", route: "/settings", act: (c) => c.click(T("texts-morning")) },
   // ── Settings
   { id: "set-toggle", name: "Settings: Auto-categorize toggle", kind: "in", route: "/settings", act: (c) => c.click(T("auto-file")) },
   { id: "set-whats-new", name: "Settings: What's new Open", kind: "push", overlay: true, route: "/settings", act: (c) => c.click(T("settings-whats-new")) },
@@ -324,6 +373,13 @@ async function makeCtx(page: Page, measuring: boolean): Promise<Ctx> {
     async key(k) {
       if (measuring) await page.evaluate(() => (window as any).__rec?.mark?.());
       await page.keyboard.press(k);
+    },
+    async type(text) {
+      if (measuring) await page.evaluate(() => (window as any).__rec?.mark?.());
+      await page.keyboard.type(text, { delay: 70 });
+    },
+    async fill(sel, text) {
+      await page.locator(sel).first().fill(text);
     },
     async js(fn) {
       if (measuring) await page.evaluate(() => (window as any).__rec?.mark?.());
@@ -397,6 +453,101 @@ async function groundShare(decoder: Page, shots: string[], ground: [number, numb
 
 type Row = { id: string; name: string; kind: string; pass: boolean; fails: string[]; metrics: Record<string, unknown>; notes: string[] };
 
+/**
+ * COLD LOAD: every card and tile on the eight main pages, opened with nothing cached (a fresh browser context per page).
+ * a  A box (a card that is not a skeleton) must not appear at full opacity inside one frame of mounting UNLESS its frame was
+ *    already on screen: a skeleton or an earlier card covering at least 60% of the same place (the frame first, then the content).
+ * b  Nothing already on screen may jump: when data lands, a card or tile that was there moves or changes height only by gliding
+ *    (more than one frame, no single frame carrying over 60% of the move). Under 1 px is ignored.
+ */
+const COLD_RECORDER = `
+(() => {
+  const w = window; const items = new Map(); w.__coldItems = items;
+  const t0 = performance.now();
+  const opOf = (el) => { let o = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity); return o; };
+  const nameOf = (el) => (el.getAttribute("data-testid") || (el.querySelector("h2,h3") || {}).textContent || el.className.toString().replace(/\\s+/g, " ").slice(0, 28)).slice(0, 36);
+  let frame = 0;
+  const loop = () => {
+    frame++; const now = performance.now() - t0;
+    for (const el of document.querySelectorAll('[class*="rounded-card"],[class*="skeleton"]')) {
+      const r = el.getBoundingClientRect(); if (r.width < 200 || r.height < 30) continue;
+      let it = items.get(el);
+      if (!it) { let kid = 1; { let n = 0; for (const d of el.querySelectorAll("*")) { if (++n > 60) break; kid = Math.min(kid, opOf(d)); } }
+      it = { name: nameOf(el), skel: /skeleton/.test(el.className.toString()), ghost: !!el.closest("[data-exit-ghost]"), t: now, f: frame, op: opOf(el), kid, series: [] }; items.set(el, it); }
+      it.series.push([frame, r.top, r.height, r.left, r.width]);
+      it.last = frame;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  w.__coldRead = () => [...items.values()].map((i) => ({ name: i.name, skel: i.skel || i.ghost, t: Math.round(i.t), f: i.f, last: i.last, op: i.op, series: i.series }));
+})();
+`;
+function judgeCold(items: Array<{ name: string; skel: boolean; t: number; f: number; last: number; op: number; kid: number; series: number[][] }>) {
+  const fails: string[] = []; const notes: string[] = [];
+  const at = (it: (typeof items)[number], f: number) => { let best: number[] | null = null; for (const p of it.series) { if (p[0] <= f) best = p; else break; } return best; };
+  for (const it of items) {
+    if (it.skel) continue;
+    // a: full opacity at mount, with no frame under it
+    // (a card whose frame is there at once while its CONTENT fades in inside it is the pattern asked for: frame first, then content)
+    if (it.op >= 0.95 && it.kid >= 0.95 && it.f > 3) {
+      const me = it.series[0]!;
+      const area = me[4]! * me[2]!;
+      const covered = items.some((o) => {
+        if (o === it || o.f >= it.f) return false;
+        const q = at(o, it.f); if (!q || o.last < it.f - 4) return false;
+        const ix = Math.max(0, Math.min(me[3]! + me[4]!, q[3]! + q[4]!) - Math.max(me[3]!, q[3]!));
+        const iy = Math.max(0, Math.min(me[1]! + me[2]!, q[1]! + q[2]!) - Math.max(me[1]!, q[1]!));
+        return (ix * iy) / area >= 0.6;
+      });
+      if (!covered) { fails.includes("a") || fails.push("a"); notes.push(`a: "${it.name}" mounted at full opacity with no frame under it`); }
+    }
+  }
+  // b: a jump of something already there
+  for (const it of items) {
+    if (it.f <= 2 && it.series.length < 4) continue;
+    for (const k of [1, 2] as const) { // 1 = top, 2 = height
+      const steps: number[] = []; const fr: number[] = [];
+      for (let i = 1; i < it.series.length; i++) { steps.push(it.series[i]![k]! - it.series[i - 1]![k]!); fr.push(it.series[i]![0]!); }
+      let i = 0;
+      while (i < steps.length) {
+        if (Math.abs(steps[i]!) < 0.5) { i++; continue; }
+        let j = i; let total = 0; let maxStep = 0;
+        let still = 0;
+        while (j < steps.length && still < 3 && fr[j]! - (fr[j - 1] ?? fr[j]! - 1) <= 4) { if (Math.abs(steps[j]!) >= 0.5) { still = 0; total += steps[j]!; maxStep = Math.max(maxStep, Math.abs(steps[j]!)); } else still++; j++; }
+        // (a step that the very next frame undoes is the sampler reading layout a frame before the glide's first paint, not a jump the eye sees)
+        const blip = j - i >= 2 && Math.abs(steps[i]! + steps[i + 1]!) <= Math.abs(steps[i]!) * 0.3;
+        if (!blip && Math.abs(total) > 1 && maxStep > Math.abs(total) * 0.6) { fails.includes("b") || fails.push("b"); notes.push(`b: "${it.name}" ${k === 1 ? "moved" : "resized"} ${Math.round(Math.abs(total))}px in one frame (steps ${steps.slice(i, j + 3).map((x) => Math.round(x)).join(",")} at frames ${fr.slice(i, j + 3).join(",")})`); }
+        i = j;
+      }
+    }
+  }
+  return { fails, notes: [...new Set(notes)] };
+}
+async function coldRows(browser: Browser, rows: Row[]) {
+  const COLD_ROUTES: Array<[string, string]> = [["cold-home", "/home"], ["cold-banking", "/banking"], ["cold-cards", "/amex"], ["cold-budget", "/budget"], ["cold-debt", "/debt"], ["cold-forecast", "/forecast"], ["cold-watch", "/watch"], ["cold-settings", "/settings"]];
+  for (const [id, route] of COLD_ROUTES) {
+    if (ONLY && !ONLY.includes(id)) continue;
+    const row: Row = { id, name: `Cold load: ${route}`, kind: "cold", pass: true, fails: [], metrics: {}, notes: [] };
+    const cx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: THEME, reducedMotion: "no-preference", timezoneId: "America/Chicago" });
+    try {
+      await cx.addInitScript(([k, v]) => { try { localStorage.setItem(k as string, v as string); } catch { /* */ } }, ["h2:appearance", THEME]);
+      await cx.addInitScript(COLD_RECORDER);
+      const pg = await cx.newPage();
+      await pg.goto(BASE + route);
+      await sleep(5500);
+      const items = await pg.evaluate(() => (window as any).__coldRead());
+      const j = judgeCold(items);
+      row.fails.push(...j.fails); row.notes.push(...j.notes);
+      row.metrics["cards"] = items.filter((i: any) => !i.skel).length;
+    } catch (e) { row.fails.push("error"); row.notes.push(String(e).slice(0, 160)); }
+    await cx.close();
+    row.pass = row.fails.length === 0;
+    console.log(`${row.pass ? "ok  " : "FAIL"} ${row.name}`); for (const n of row.notes) console.log("      " + n);
+    rows.push(row);
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ headless: true });
   const film = MODE === "film";
@@ -461,12 +612,25 @@ async function main() {
       const t00 = Date.now();
       let stop = false;
       const loop = (async () => {
-        while (!stop) {
+        while (!stop && k.kind !== "page") {
           const b = await shoot();
           shots.push({ t: Date.now() - t00, b });
           await sleep(20);
         }
       })();
+      // PAGE CHANGES ARE READ FROM THE COMPOSITOR, NOT FROM page.screenshot. A screenshot loop running during a View Transition
+      // forces a capture per shot and, in about 1 run of 5 on the heaviest page pair (Budget to Debt), produced a ground-only
+      // frame the screen never shows (the same click read through the CDP screencast, with no screenshots running, was clean in
+      // 48 of 48 runs). So for a page click the only frames taken are the compositor's own (CDP screencast: what the screen really
+      // shows), and rule a fails when any frame is under half the size of the largest (a ground-only frame compresses to a
+      // fraction of a page of content). Other click kinds keep the screenshot loop, which has no such interference.
+      if (k.leaves) await page.evaluate(`window.__leaveStart(${JSON.stringify(k.leaves)})`);
+      const cast: Array<{ t: number; n: number }> = [];
+      const cdp = k.kind === "page" ? await page.context().newCDPSession(page) : null;
+      if (cdp) {
+        cdp.on("Page.screencastFrame", (f: any) => { cast.push({ t: f.metadata.timestamp, n: f.data.length }); void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
+        await cdp.send("Page.startScreencast", { format: "jpeg", quality: 30, everyNthFrame: 1 });
+      }
       const tClick = Date.now();
       try {
         await k.act(c);
@@ -474,7 +638,10 @@ async function main() {
       } finally {
         stop = true;
         await loop;
+        if (cdp) { await cdp.send("Page.stopScreencast").catch(() => {}); await cdp.detach().catch(() => {}); }
       }
+      const castMax = Math.max(0, ...cast.map((f) => f.n));
+      const castCollapsed = cast.filter((f) => f.n < castMax * 0.5).length;
       const delays: string[] = await page.evaluate(() => (window as any).__rec.delays());
       const rec = await page.evaluate(() => (window as any).__rec.stop());
       const afterShot = await shoot();
@@ -492,6 +659,12 @@ async function main() {
       row.metrics["ink b/a%"] = `${Math.round(ib * 1000) / 10}/${Math.round(ia * 1000) / 10}`;
       row.metrics["inkMin%"] = Math.round(Math.min(...rest.map((r) => r[1]), 1) * 1000) / 10;
       row.metrics["shots"] = sm.length;
+      if (k.kind === "page") {
+        row.metrics["frames"] = cast.length;
+        row.metrics["blank"] = castCollapsed;
+        if (cast.length < 5) { row.fails.push("a"); row.notes.push(`a: only ${cast.length} compositor frame(s): the page did not change`); }
+        else if (castCollapsed > 0) { row.fails.push("a"); row.notes.push(`a: ${castCollapsed} compositor frame(s) under half the size of the fullest one`); }
+      }
       if (sb <= 0.97 && sa <= 0.97 && blankFrames > 0) {
         mkdirSync(join(OUT, "dips", k.id), { recursive: true });
         shots.forEach((sh, i) => writeFileSync(join(OUT, "dips", k.id, `${String(i).padStart(2, "0")}-${sh.t}ms-ground${Math.round(rest[i]![0] * 100)}.jpg`), Buffer.from(sh.b, "base64")));
@@ -502,7 +675,7 @@ async function main() {
         mkdirSync(join(OUT, "dips", k.id), { recursive: true });
         shots.forEach((sh, i) => writeFileSync(join(OUT, "dips", k.id, `${String(i).padStart(2, "0")}-${sh.t}ms-ink${Math.round(rest[i]![1] * 1000) / 10}.jpg`), Buffer.from(sh.b, "base64")));
         row.fails.push("a"); row.notes.push(`a: ${dipFrames} shot(s) below 60% of the pages' content`); }
-      row.metrics["blank"] = blankFrames + dipFrames;
+      if (k.kind !== "page") row.metrics["blank"] = blankFrames + dipFrames;
       // b
       const push = k.kind === "push";
       const bad: string[] = [];
@@ -533,12 +706,19 @@ async function main() {
       // (a switch that waits for its answer is judged 1300 ms in: the old picture is held until the answer lands, then fades)
       const lim = k.kind === "swap" ? 1300 : 700;
       const CHART = /lineDraw|markIn|areaDraw|draw/i;
-      const at900 = new Set(((rec.running[k.kind === "swap" ? "1300" : "900"] ?? []) as any[]).map((x) => `${x.type}|${x.name}|${x.key}|${x.cls}`));
-      const run = ((rec.running[String(lim)] ?? []) as any[]).filter((x) => !(k.kind === "page" && CHART.test(x.name || "") && !at900.has(`${x.type}|${x.name}|${x.key}|${x.cls}`)));
-      const linger = run.filter((x) => x.iterations !== "inf" && x.iterations !== Infinity && !/spin|pulse|skeleton|shimmer/i.test(`${x.name} ${x.cls}`) && !x.chrome);
+      const at900 = new Set(((rec.running[k.kind === "swap" ? "swap" : "900"] ?? []) as any[]).map((x) => `${x.type}|${x.name}|${x.key}|${x.cls}`));
+      const run = ((rec.running[k.kind === "swap" ? "swap" : k.kind === "page" ? String(lim) : "land"] ?? []) as any[]).filter((x) => !(k.kind === "page" && CHART.test(x.name || "") && !at900.has(`${x.type}|${x.name}|${x.key}|${x.cls}`)));
+      const linger = run.filter((x) => x.iterations !== "inf" && x.iterations !== Infinity && !/spin|pulse|skeleton|shimmer/i.test(`${x.name} ${x.cls}`) && !x.chrome && !x.indicator); // (a row's exit ghost starts when the answer lands and must last at least 200 ms: rule g judges it)
       const lingerPage = k.kind === "page" ? linger.filter((x) => x.name || x.pseudo) : linger;
       row.metrics["running@" + lim] = lingerPage.length;
       if (lingerPage.length) { row.fails.push("d"); row.notes.push(...lingerPage.slice(0, 3).map((x) => `d: ${x.type} ${x.name || ""} ${x.pseudo || x.tag || ""}`)); }
+      // c (rows that leave): each row the click removes is replaced by a ghost that fades and folds; it must be on screen at least 200 ms.
+      if (k.leaves) {
+        await sleep(600);
+        const lv = await page.evaluate(() => { const l = (window as any).__leave; return { n: l.n, ghosts: [...l.ghosts.values()].map((g: any) => Math.round(g.b - g.a)) }; });
+        row.metrics["rowsLeft"] = lv.ghosts.length; row.metrics["leaveMs"] = lv.ghosts.length ? Math.min(...lv.ghosts) : 0;
+        if (lv.ghosts.length === 0 || Math.min(...lv.ghosts) < 200) { row.fails.push("g"); row.notes.push(`g: ${lv.ghosts.length} row(s) left, the quickest in ${lv.ghosts.length ? Math.min(...lv.ghosts) : 0} ms (needs 200)`); }
+      }
       // e
       const cls = (rec.shifts as number[]).reduce((s, v) => s + v, 0);
       row.metrics["CLS"] = +cls.toFixed(3);
@@ -568,6 +748,7 @@ async function main() {
     await browser.close();
     return;
   }
+  if (!ONLY || ONLY.some((x) => x.startsWith("cold-"))) await coldRows(browser, rows);
   await browser.close();
   const fails = rows.filter((r) => !r.pass);
   const md = [

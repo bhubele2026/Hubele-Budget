@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CATEGORY_DELETED, CATEGORY_NONE } from "@/lib/categoryLabel";
 import { CategoryChooser } from "@/components/category-chooser";
 import type { PickerCategory, Direction } from "@/lib/categoryGroups";
@@ -49,6 +50,16 @@ export function CategoryPicker({
   /** The row's amount, for a payment that equals exactly one loan's or bill's planned amount. */
   amount?: number | string | null;
 }) {
+  // The pick shows at once and stays until the row's own value has caught up (the refetch), so it never flashes back to the old
+  // category in between. Dropped after a few seconds either way (a save that failed shows the real value again).
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (picked === undefined) return;
+    if (picked === value) return void setPicked(undefined);
+    const t = window.setTimeout(() => setPicked(undefined), 4000);
+    return () => window.clearTimeout(t);
+  }, [picked, value]);
+  const shownValue = picked !== undefined ? picked : value;
   const loading = categories === undefined;
   const list = categories ?? [];
   const uncategorizedCat = list.find((c) => c.name === "Uncategorized");
@@ -56,7 +67,7 @@ export function CategoryPicker({
   const ignoreCat = list.find((c) => c.name === "Ignore");
   const noneValue = uncategorizedCat?.id ?? NONE_VALUE;
   const pattern = description ? defaultRememberPattern(description) : "";
-  const known = value == null || list.some((c) => c.id === value);
+  const known = shownValue == null || list.some((c) => c.id === shownValue);
 
   const offered: PickerCategory[] | undefined = loading
     ? undefined
@@ -72,11 +83,15 @@ export function CategoryPicker({
           ? { ...c, title: "Keeps the transaction in your account balance but leaves it out of budgets and reports." }
           : c,
       );
-  const current = loading ? "" : value ?? noneValue;
+  const current = loading ? "" : shownValue ?? noneValue;
 
   const pick = (v: string) => {
-    if (v === NONE_VALUE) return onChange(null);
+    if (v === NONE_VALUE) {
+      setPicked(null);
+      return onChange(null);
+    }
     if (v === TRANSFER_VALUE || v === IGNORE_VALUE) return;
+    setPicked(v);
     if (v === transferCat?.id || v === ignoreCat?.id) return onChange(v, null);
     onChange(v, pattern ? pattern : null);
   };

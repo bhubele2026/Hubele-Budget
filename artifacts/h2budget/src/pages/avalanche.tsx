@@ -330,7 +330,7 @@ export default function AvalanchePage() {
       </div>
 
       {settings && openDebts.length > 0 ? (
-        <Suspense fallback={<Skeleton className="h-[520px] w-full rounded-card" />}>
+        <Suspense fallback={<Skeleton className="h-[568px] w-full rounded-card" />}>
           <PicturePanel draftManualExtra={manualExtraDraft} />
         </Suspense>
       ) : null}

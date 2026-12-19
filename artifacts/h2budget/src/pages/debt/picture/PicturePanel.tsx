@@ -5,6 +5,8 @@
 // per-debt balances, so the card stays out of the way there rather than draw a date the page does not print.
 import { useCallback, useMemo, useState } from "react";
 import { Card, ChoiceChips, whole } from "@/ui";
+import { GlideHeight } from "@/components/collapse";
+import { swapTransition } from "@/lib/motion";
 import { useCardNames } from "@/hooks/use-card-names";
 import { usePayoffPlan } from "./../usePayoffPlan";
 import { useGetAvalancheWeeklyPicture } from "@workspace/api-client-react/features";
@@ -74,7 +76,6 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
   const plan = usePayoffPlan(draftManualExtra);
   const names = useCardNames();
   const [view, setView] = useState<PictureView>(readView);
-  const [switched, setSwitched] = useState(false);
   const [hidden, setHidden] = useState(0);
   const onHidden = useCallback((n: number) => setHidden(n), []);
 
@@ -95,12 +96,13 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
     return buildPicture(sim, info);
   }, [debts, sim, names, weeklyOn, weekly]);
 
-  if (weeklyOn && !weekly && wq.isLoading) return <Skeleton className="h-[520px] w-full rounded-card" />;
+  if (weeklyOn && !weekly && wq.isLoading) return <Skeleton className="h-[568px] w-full rounded-card" />;
   if (!debts || !settings || !p) return null;
 
   const pick = (v: PictureView) => {
-    setView(v);
-    setSwitched(true);
+    swapTransition(() => {
+      setView(v);
+    });
     saveView(v);
   };
   const outside = plan.totalBalance - p.total > 1;
@@ -130,7 +132,8 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
       }
       data-testid="debt-picture"
     >
-      <div key={view} className={switched ? "body-in" : undefined}>
+      <GlideHeight>
+      <div key={view}>
         <h3 className="text-body font-medium text-foreground" data-testid="picture-headline">
           {headline(view, p)}
         </h3>
@@ -144,6 +147,7 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
           <PictureTable p={p} view={view} />
         </TableDisclosure>
       </div>
+      </GlideHeight>
     </Card>
   );
 }

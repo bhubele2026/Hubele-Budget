@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useGetBudgetPicture } from "@workspace/api-client-react";
 import { Segmented, segment } from "@/components/next";
 import { Card } from "@/ui";
+import { GlideHeight } from "@/components/collapse";
+import { swapTransition } from "@/lib/motion";
 import BoxesView from "./BoxesView";
 import CalendarView from "./CalendarView";
 import FunnelView from "./FunnelView";
@@ -48,7 +50,7 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
   const switcher = (
     <Segmented label="Picture view" data-testid="picture-switch">
       {VIEWS.map((v) => (
-        <button key={v.value} type="button" aria-pressed={view === v.value} className={segment(view === v.value)} onClick={() => setView(v.value)} data-testid={`picture-view-${v.value}`}>
+        <button key={v.value} type="button" aria-pressed={view === v.value} className={segment(view === v.value)} onClick={() => swapTransition(() => setView(v.value))} data-testid={`picture-view-${v.value}`}>
           {v.label}
         </button>
       ))}
@@ -61,6 +63,7 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
         <h2 className="text-title font-medium text-foreground">Picture</h2>
         {switcher}
       </div>
+      <GlideHeight>
       {data ? (
         <div data-view={view}>
           {view === "funnel" ? <FunnelView picture={data} /> : null}
@@ -71,8 +74,9 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
       ) : q.isError ? (
         <p className="py-6 text-body text-secondary-ink" data-testid="picture-error">The picture could not be loaded.</p>
       ) : (
-        <div className="h-72 w-full rounded-card bg-chip-bg" aria-busy="true" />
+        <div className="h-[615px] w-full rounded-card bg-chip-bg" aria-busy="true" />
       )}
+      </GlideHeight>
     </Card>
   );
 }

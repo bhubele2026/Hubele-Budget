@@ -1,4 +1,5 @@
-import { swapUntilReady } from "@/lib/motion";
+import { FadeSwap } from "@/components/fade-swap";
+import { swapTransition, swapUntilReady } from "@/lib/motion";
 import { useCardNames } from "@/hooks/use-card-names";
 import { cleanChargeName } from "@/lib/cleanChargeName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -403,11 +404,14 @@ export default function BudgetPage() {
       ariaLabel="Envelopes"
       value={view}
       onChange={(v) => {
-        setView(v);
-        setOpenId(null);
+        // Over and All are two layouts of different height: one soft cross-fade in place, so the Picture card below does not jump.
+        swapTransition(() => {
+          setView(v);
+          setOpenId(null);
+        });
       }}
       options={[
-        { value: "over", label: `Over ${summary.overCount}` },
+        { value: "over", label: <>Over <FadeSwap value={summary.overCount} /></> },
         { value: "all", label: "All" },
       ]}
     />
@@ -571,7 +575,7 @@ export default function BudgetPage() {
     );
 
   const picture = budgetData ? (
-    <Suspense fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
+    <Suspense fallback={<GhostDiv className="skeleton span-12 h-[711px] w-full rounded-card" aria-busy="true" />}>
       <PictureCard monthStart={shownMonth} />
     </Suspense>
   ) : null;

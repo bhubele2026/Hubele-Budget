@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetWatchAskHistoryQueryKey, useAskWatch, useGetWatchAskHistory } from "@workspace/api-client-react/features";
 import { Card, btn, fieldLabel } from "@/ui";
+import { GlideHeight } from "@/components/collapse";
 import { WATCH_ASK_HISTORY_KEY, WATCH_ASK_META, WATCH_ASK_MUTATION_KEY } from "@/lib/mutationInvalidation";
 
 // (W5) ASK H2. One input, the answer under it, the last few questions. The answer is the server's: every figure in it
@@ -58,11 +59,12 @@ export default function AskBox() {
             data-testid="ask-input"
           />
         </div>
-        <button type="submit" className={`${btn} h-9 py-0`} disabled={!question || ask.isPending} data-testid="ask-submit">
+        <button type="submit" className={`${btn} h-9 min-w-[5.5rem] py-0`} disabled={!question || ask.isPending} data-testid="ask-submit">
           {ask.isPending ? "Asking" : "Ask"}
         </button>
       </form>
 
+      <GlideHeight>
       <div aria-live="polite" className="mt-4" data-testid="ask-answer-area">
         {ask.isPending ? (
           <div className="skeleton h-12 w-full rounded-control" aria-busy="true" data-testid="ask-loading" />
@@ -81,7 +83,9 @@ export default function AskBox() {
           </div>
         ) : null}
       </div>
+      </GlideHeight>
 
+      <GlideHeight>
       {earlier.length > 0 ? (
         <ul className="mt-4 divide-y divide-brand-line border-t border-brand-line" data-testid="ask-history">
           {earlier.map((h) => (
@@ -94,6 +98,7 @@ export default function AskBox() {
           ))}
         </ul>
       ) : null}
+      </GlideHeight>
     </Card>
   );
 }

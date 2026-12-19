@@ -4,6 +4,7 @@ import { useGrow } from "@/lib/useGrow";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
+import { GlideHeight } from "@/components/collapse";
 
 /**
  * The kit — shared class strings and the four components the whole app builds
@@ -321,6 +322,8 @@ export function Card(props: {
 }) {
   const hero = props.hero === true;
   const rise = useRise();
+  // A card that lays its children out as a flex or grid does that itself: only the others glide (a stretched h-full card glides too).
+  const glide = !/\b(flex|grid)\b/.test(props.className ?? "");
   const head =
     props.title != null || props.aside != null ? (
       <div className="mb-4 flex items-baseline justify-between gap-3">
@@ -334,7 +337,7 @@ export function Card(props: {
       <HeroCtx.Provider value={hero}>
         <button type="button" onClick={props.onClick} data-testid={props["data-testid"]} style={rise.style} className={`${cls} block w-full`}>
           {head}
-          {props.children}
+          {glide ? <GlideHeight>{props.children}</GlideHeight> : props.children}
         </button>
       </HeroCtx.Provider>
     );
@@ -343,7 +346,7 @@ export function Card(props: {
     <HeroCtx.Provider value={hero}>
       <section data-testid={props["data-testid"]} style={rise.style} className={cls}>
         {head}
-        {props.children}
+        {glide ? <GlideHeight>{props.children}</GlideHeight> : props.children}
       </section>
     </HeroCtx.Provider>
   );

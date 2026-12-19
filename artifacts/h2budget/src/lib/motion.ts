@@ -75,11 +75,17 @@ const pathOnly = (to: string): string => to.replace(/[?#].*$/, "") || "/";
  * graphics chip. `html[data-vt="page"]` scopes the CSS for its lifetime (theme.ts uses `data-vt="theme"`). False when the
  * browser has none, the tab is hidden or reduced motion is asked for.
  */
+let navAt = typeof performance === "undefined" ? 0 : performance.now();
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (navAt = performance.now()));
+/** Milliseconds since the page on screen was asked for (a click into it, Back/Forward, or the app opening). */
+export const sinceNav = (): number => (typeof performance === "undefined" ? 0 : performance.now() - navAt);
+
 export function pageTransition(update: () => void | Promise<void>, kind = "page"): boolean {
   if (typeof document === "undefined" || document.hidden || reducedMotion()) return false;
   const doc = document as Document & { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<unknown> } };
   if (typeof doc.startViewTransition !== "function") return false;
   const html = document.documentElement;
+  navAt = performance.now();
   html.dataset["vt"] = kind;
   try {
     const vt = doc.startViewTransition(update);

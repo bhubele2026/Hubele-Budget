@@ -2,7 +2,9 @@
 // bank sends something new; this page shows when it last looked, what it found, this week's lines, and the
 // day-by-day record. It reads what the look stored (`GET /watch`, `GET /watch/record`): no figure is computed here,
 // no chart library is loaded (the sparklines are hand-drawn), and the page is a lazy chunk off the landing path.
+import { rowExitRef } from "@/lib/motion-page";
 import { GlideHeight } from "@/components/collapse";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -54,7 +56,7 @@ function SeverityDot({ severity }: { severity: string }) {
 
 function FindingRow({ f, onAnswer, busy }: { f: WatchFinding; onAnswer: (id: string, answer: "expected" | "dismiss") => void; busy: boolean }) {
   return (
-    <li className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid={`watch-open-${f.id}`}>
+    <li ref={rowExitRef} className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid={`watch-open-${f.id}`}>
       <SeverityDot severity={f.severity} />
       <div className="min-w-0 flex-1">
         <div className="text-body text-foreground">
@@ -147,9 +149,11 @@ export default function WatchPage() {
         {run.isError ? <div className="mt-3 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
-      <Suspense fallback={null}>
-        <MorningRead />
-      </Suspense>
+      <GlideHeight className="span-12 empty:hidden">
+        <Suspense fallback={<GhostDiv className="skeleton h-[150px] w-full rounded-card" aria-busy="true" />}>
+          <MorningRead />
+        </Suspense>
+      </GlideHeight>
 
       <Card title="Open" aside={open.length > 0 ? `${open.length}` : undefined} className="span-12" data-testid="watch-open">
         <GlideHeight>
@@ -200,9 +204,11 @@ export default function WatchPage() {
 
       <WeekReview />
 
-      <Suspense fallback={null}>
-        <AskBox />
-      </Suspense>
+      <GlideHeight className="span-12">
+        <Suspense fallback={<GhostDiv className="skeleton h-[144px] w-full rounded-card" aria-busy="true" />}>
+          <AskBox />
+        </Suspense>
+      </GlideHeight>
 
       <Brain />
 

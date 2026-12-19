@@ -1,3 +1,4 @@
+import { FadeSwap } from "@/components/fade-swap";
 import { rowExitRef } from "@/lib/motion-page";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "wouter";
@@ -648,7 +649,7 @@ export function NeedsYou({
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-5 md:px-6">
             <h2 id="needs-you-title" className="flex items-center gap-2.5 text-title font-medium text-foreground">
               Needs you
-              {q.data ? <Chip tone="bad" data-testid="ny-count">{count}</Chip> : null}
+              {q.data ? <Chip tone="bad" data-testid="ny-count"><FadeSwap value={count} /></Chip> : null}
             </h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {unmatched.length > 0 ? (

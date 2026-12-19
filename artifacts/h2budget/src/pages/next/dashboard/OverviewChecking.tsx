@@ -60,7 +60,7 @@ export default function OverviewChecking() {
 
   return (
     <GoCard href="/forecast" label="Checking" className="span-6" data-testid="overview-checking">
-      <Card hero className="h-full">
+      <Card hero className="h-full min-h-[399px]">
         <Label>Checking</Label>
         <BigNumber
           className="mt-2"

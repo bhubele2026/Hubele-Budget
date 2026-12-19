@@ -1264,6 +1264,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @keyframes bodyIn { from { opacity: 0; } to { opacity: 1; } }
   .body-in { animation: bodyIn var(--dur-fade) var(--ease-out) backwards; }
 
+  /* A value that changes (a count, a badge, a chosen category) cross-fades in place: never a swap, never a number counting. */
+  @keyframes swapIn { from { opacity: 0.25; } to { opacity: 1; } }
+  .fade-swap { animation: swapIn var(--dur-in) var(--ease-out); }
+
   /* An opened Budget row: the soft frame it sits in glides in and out with the height (Collapse). */
   .row-open {
     border-radius: 16px;
@@ -1415,7 +1419,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
     .page-in, .page-out, .rise-in, .roll-in, .settle-in, .tile-glow,
-    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole {
+    .line-draw, .fill-fade, .mark-in, .body-in, .fade-swap, .day-rise, .rise-soft, .page-whole {
       animation: none !important;
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */

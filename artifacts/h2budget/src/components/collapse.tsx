@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { reducedMotion } from "@/lib/motion";
+import { reducedMotion, sinceNav } from "@/lib/motion";
 import { ARRIVE, cssMs } from "@/lib/motion-extra";
 
 /**
@@ -162,5 +162,36 @@ export function CollapseRow({ open, colSpan, lead = 1, children, cellClassName }
         </Collapse>
       </td>
     </tr>
+  );
+}
+
+/**
+ * ⭐ A BOX THAT ARRIVES AFTER ITS PAGE IS UP (a banner when the bank answers) opens its height and fades in on `--dur-in`
+ * instead of appearing at full strength and pushing the page down in one frame. One that is there as the page opens
+ * (cached data, a click into the page) simply shows: the page's own fade covers it. Reduced motion: it just shows.
+ */
+export function ArriveGlide({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || reducedMotion() || typeof el.animate !== "function") return;
+    if (sinceNav() < 160) {
+      // arrives with its page: no height to open, but it still fades in (a box never appears at full strength)
+      const f = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: cssMs("--dur-fade", 400), easing: ARRIVE });
+      return () => f.cancel();
+    }
+    const h = el.getBoundingClientRect().height;
+    if (h < 2) return;
+    el.style.overflow = "clip";
+    const a = el.animate([{ height: "0px", opacity: 0 }, { height: `${h}px`, opacity: 1 }], { duration: cssMs("--dur-in", 320), easing: ARRIVE });
+    const end = () => { el.style.overflow = ""; };
+    a.onfinish = end;
+    a.oncancel = end;
+    return () => a.cancel();
+  }, []);
+  return (
+    <div ref={ref} className={className}>
+      {children}
+    </div>
   );
 }

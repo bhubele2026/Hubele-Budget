@@ -79,10 +79,10 @@ export default function DashboardPage() {
             <PayFriday />
           </Suspense>
         </div>
-        <Suspense fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
+        <Suspense fallback={<CardSkeleton className="span-6 min-h-[18rem]" />}>
           <OverBudgetCard />
         </Suspense>
-        <Suspense fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
+        <Suspense fallback={<CardSkeleton className="span-6 min-h-[18rem]" />}>
           <CardsCard />
         </Suspense>
       </PageGrid>
