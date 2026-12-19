@@ -47,6 +47,19 @@ export const NEEDS_YOU_KEY = ["/api/banking/needs-you"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 
+/**
+ * (Watch W3) What the Watch has learned and the ranked fix. Forgetting an "expected" rule moves no money, so it opts
+ * out of the app-wide refresh (`OWN_INVALIDATION`) and marks exactly these two stale: the list of rules, and the
+ * ranked fix (which is read from the same stored baselines). A prefix each, so any params are covered.
+ */
+export const WATCH_LEARNED_KEY = ["/api/watch/learned"] as const;
+export const WATCH_FIXES_KEY = ["/api/watch/fixes"] as const;
+
+export function invalidateWatchLearned(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: WATCH_LEARNED_KEY });
+  void queryClient.invalidateQueries({ queryKey: WATCH_FIXES_KEY });
+}
+
 export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: getGetSpineQueryKey() });
   void queryClient.invalidateQueries({ queryKey: getGetForecastBankBalanceExplainQueryKey() });
