@@ -187,17 +187,18 @@ export function ForecastScreen({
         />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,1.2fr)_minmax(0,0.8fr)]" data-testid="forecast-lower">
+      {/* Two lists side by side, each wide enough for its longest name on one line; the single figures sit in a row under them. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,2fr)]" data-testid="forecast-lower">
         <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
         <div className="space-y-4">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
           <InOut ctx={ctx} label={horizonLabel} />
         </div>
-        <div className="space-y-4">
-          <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
-          <SavingsCard />
-          <LateCard />
-        </div>
+      </div>
+      <div className="grid gap-4 lg:auto-cols-fr lg:grid-flow-col" data-testid="forecast-figures">
+        <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
+        <SavingsCard />
+        <LateCard />
       </div>
     </div>
   );
