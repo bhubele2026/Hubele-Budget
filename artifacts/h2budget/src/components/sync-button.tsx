@@ -32,6 +32,11 @@ function usePhoneNoteSlot(enabled: boolean): HTMLElement | null {
   return enabled && phone && typeof document !== "undefined" ? document.getElementById("shell-sync-note") : null;
 }
 
+type BankTime = { name: string; at: Date | null };
+
+/** "9:06 AM" for a sync today, "Dec 15" for an older day: the top bar's stamp and its tooltip use the same format. */
+const stampTime = (d: Date) => (isToday(d) ? format(d, "h:mm a") : format(d, "MMM d"));
+
 export function SyncButton({
   size = "sm",
   variant = "outline",
@@ -90,7 +95,7 @@ export function SyncButton({
   }, [isPending]);
   const syncPct = Math.min(95, (elapsed / 30) * 100);
 
-  const { mostRecent, hasAnyItems, hasFilteredItems, latestError, reauthItems } =
+  const { mostRecent, oldest, bankTimes, hasAnyItems, hasFilteredItems, latestError, reauthItems } =
     useMemo(() => {
       const allItems = plaidItems ?? [];
       const filter = relevantItemIds ? new Set(relevantItemIds) : null;
@@ -108,6 +113,8 @@ export function SyncButton({
       if (items.length === 0) {
         return {
           mostRecent: null as Date | null,
+          oldest: null as Date | null,
+          bankTimes: [] as BankTime[],
           // (#357) Distinguish "user has zero linked banks" (truly hide
           // the Sync button) from "filter excluded everything" (still
           // render the button so global sync remains a click away on
@@ -122,11 +129,22 @@ export function SyncButton({
       let recent: Date | null = null;
       let recentForError: Date | null = null;
       let latest: string | null = null;
+      // (Fix 2, item 4) The top bar's stamp is the OLDEST sync among the banks: a bank never synced is the oldest.
+      let oldestAt: Date | null = null;
+      let anyNever = false;
+      const times: BankTime[] = [];
       for (const it of items) {
+        let at: Date | null = null;
         if (it.lastSyncedAt) {
           const d = new Date(it.lastSyncedAt);
-          if (!Number.isNaN(d.getTime()) && (!recent || d > recent)) recent = d;
+          if (!Number.isNaN(d.getTime())) {
+            at = d;
+            if (!recent || d > recent) recent = d;
+            if (!oldestAt || d < oldestAt) oldestAt = d;
+          }
         }
+        if (!at) anyNever = true;
+        times.push({ name: it.institutionName?.trim() || "Bank", at });
         if (it.lastSyncError) {
           // Prefer the freshest error; fall back to first one we see.
           const stamp = it.lastSyncedAt ? new Date(it.lastSyncedAt) : null;
@@ -138,6 +156,8 @@ export function SyncButton({
       }
       return {
         mostRecent: recent,
+        oldest: anyNever ? null : oldestAt,
+        bankTimes: times,
         hasAnyItems: true,
         hasFilteredItems: true,
         latestError: latest,
@@ -184,11 +204,9 @@ export function SyncButton({
 
   if (row) {
     // "Synced 9:06 AM" today, "Synced Dec 15" on an older day; the exact words stay in the tooltip.
-    const stamp = hasFilteredItems
-      ? mostRecent
-        ? `Synced ${isToday(mostRecent) ? format(mostRecent, "h:mm a") : format(mostRecent, "MMM d")}`
-        : "Not synced"
-      : null;
+    const stamp = hasFilteredItems ? (oldest ? `Synced ${stampTime(oldest)}` : "Not synced") : null;
+    // One bank per line with its own time, in the stamp's format; a bank never synced says so.
+    const tip = bankTimes.map((b) => `${b.name} ${b.at ? stampTime(b.at) : "Not synced"}`).join("\n");
     return (
       <div className="flex min-w-0 items-center gap-1 text-micro md:gap-3" data-testid="shell-sync">
         {reauthItems.length > 0 ? <ReauthPopover items={reauthItems} size={size} /> : null}
@@ -200,7 +218,7 @@ export function SyncButton({
           )
         ) : null}
         {stamp ? (
-          <span className={`fig whitespace-nowrap text-secondary-ink ${reauthItems.length > 0 ? "max-sm:hidden" : ""}`} title={relative} data-testid="shell-synced">
+          <span className={`fig whitespace-nowrap text-secondary-ink ${reauthItems.length > 0 ? "max-sm:hidden" : ""}`} title={tip || relative} data-testid="shell-synced">
             {isPending ? `Syncing… ${Math.round(elapsed)}s` : stamp}
           </span>
         ) : null}

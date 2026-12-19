@@ -134,3 +134,34 @@ describe("SyncButton row: a failed sync is never hidden", () => {
     expect(screen.getAllByTestId("text-sync-error")).toHaveLength(1);
   });
 });
+
+describe("SyncButton row: the stamp is the OLDEST bank's sync and the tooltip lists each bank", () => {
+  const at = (h: number, m: number) => {
+    const d = new Date();
+    d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  };
+  beforeEach(() => setPhone(false));
+
+  it("two banks: the stamp shows the older time; the tooltip lists both, one per line", () => {
+    plaidItems = [
+      { id: "a", institutionName: "Harbor Card", lastSyncedAt: at(16, 37), lastSyncError: null },
+      { id: "b", institutionName: "Cedar Bank", lastSyncedAt: at(7, 58), lastSyncError: null },
+    ];
+    renderRow();
+    const el = screen.getByTestId("shell-synced");
+    expect(el.textContent).toBe("Synced 7:58 AM");
+    expect(el.getAttribute("title")).toBe("Harbor Card 4:37 PM\nCedar Bank 7:58 AM");
+  });
+
+  it("a bank never synced is the oldest: the stamp says so and the tooltip names it", () => {
+    plaidItems = [
+      { id: "a", institutionName: "Harbor Card", lastSyncedAt: at(16, 37), lastSyncError: null },
+      { id: "b", institutionName: "Cedar Bank", lastSyncedAt: null, lastSyncError: null },
+    ];
+    renderRow();
+    const el = screen.getByTestId("shell-synced");
+    expect(el.textContent).toBe("Not synced");
+    expect(el.getAttribute("title")).toBe("Harbor Card 4:37 PM\nCedar Bank Not synced");
+  });
+});

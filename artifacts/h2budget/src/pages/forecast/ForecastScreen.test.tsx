@@ -157,7 +157,7 @@ describe("ForecastScreen", () => {
     expect(text("chip-payday")).not.toContain("Nov 11");
   });
 
-  it("this Friday's avalanche payment, due today and kept off day 0 by the curve, is listed on its own Friday", () => {
+  it("this Friday's avalanche payment, taken by the curve on the next bank day, is one row there: named with its due date, never 'Carried'", () => {
     const sig = signal({
       dayItems: [
         { date: "2026-11-13", kind: "expense", amount: "-620.00", label: "Avalanche payment → Maple Rewards Card", itemId: "avalanche:extra", originalDate: "2026-11-10", assumption: "due_today_not_posted" },
@@ -165,17 +165,15 @@ describe("ForecastScreen", () => {
       ],
     });
     render(<ForecastScreen ctx={make({}, sig)} selectedDate={null} setSelectedDate={() => {}} />);
-    expect(text("next-days-list")).toContain("Avalanche → Maple Rewards Card");
-    const today = screen.getAllByTestId("next-day-2026-11-10").map((n) => n.textContent ?? "").join(" ");
-    expect(today).toContain("Avalanche → Maple Rewards Card");
-    expect(today).not.toContain("Other bill");
-    expect(today).toContain("Due today");
+    const today = screen.queryAllByTestId("next-day-2026-11-10").map((n) => n.textContent ?? "").join(" ");
+    expect(today).not.toContain("Avalanche");
     const monday = screen.getAllByTestId("next-day-2026-11-13").map((n) => n.textContent ?? "").join(" ");
-    expect(monday).not.toContain("Avalanche");
+    expect(screen.getAllByTestId(/^next-day-2026-/).filter((r) => (r.textContent ?? "").includes("Avalanche"))).toHaveLength(1);
+    expect(monday).toContain("Avalanche → Maple Rewards Card");
+    expect(monday).toContain("· due Nov 10");
     expect(monday).toContain("Other bill");
-    // The day the curve applies it carries it as one unnamed row, so the day's rows add up to its close.
-    expect(monday).toContain("Carried");
-    expect(monday).toContain("\u2212$620.00");
+    expect(text("next-days-list")).not.toContain("Carried");
+    expect(text("next-days-list")).not.toContain("Due today");
   });
 
   it("the next-days table lists each item with the day's closing balance on its last row", () => {

@@ -8,7 +8,7 @@ import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParam
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate, weekdayDate } from "@/lib/dates";
-import { addDaysIso, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
+import { addDaysIso, dueNote, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
 import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
@@ -330,7 +330,7 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; due?: boolean };
+type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; note?: string };
 
 function NextDays({
   ctx,
@@ -353,20 +353,14 @@ function NextDays({
   const rows = useMemo<DayRow[]>(() => {
     if (noCurve) return [];
     const end = addDaysIso(today, days);
-    const items = new Map<string, Array<{ name: string; amount: number; due?: boolean }>>();
-    const put = (date: string, name: string, amount: number, due?: boolean) => {
+    const items = new Map<string, Array<{ name: string; amount: number; note?: string }>>();
+    const put = (date: string, name: string, amount: number, note?: string) => {
       const list = items.get(date) ?? [];
-      list.push({ name, amount, due });
+      list.push({ name, amount, note });
       items.set(date, list);
     };
-    // The unpaid Friday payment is named on its Friday only, with "Due today": the money has not left the bank yet.
-    // The day the curve applies it gets one unnamed "Carried" row, so that day's rows still add up to its close.
-    const carried = new Map<string, number>();
-    for (const e of kinded) {
-      put(e.date, shortEventLabel(e), e.amount, !!e.curveDate);
-      if (e.curveDate) carried.set(e.curveDate, (carried.get(e.curveDate) ?? 0) + e.amount);
-    }
-    for (const [date, amount] of carried) put(date, "Carried", amount);
+    // One row per payment, on the day the curve takes the money; the avalanche payment adds a quiet "due <date>".
+    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount, dueNote(e) ?? undefined);
     for (const b of bank) put(b.date, b.label, b.amount);
     const out: DayRow[] = [];
     for (const d of ctx.dailySeries) {
@@ -376,7 +370,7 @@ function NextDays({
       // Money in first, then the larger outflows first; the day's last row carries the curve's close.
       list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
       list.forEach((it, i) =>
-        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, due: it.due }),
+        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, note: it.note }),
       );
     }
     return out;
@@ -431,9 +425,9 @@ function NextDays({
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
                   <td className={`${td} hidden max-w-[20rem] sm:table-cell`}>
-                    <div className="flex items-baseline gap-2">
-                      <span className="min-w-0 truncate">{r.name}</span>
-                      {r.due ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-today">Due today</span> : null}
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="whitespace-nowrap">{r.name}</span>
+                      {r.note ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-note">· {r.note}</span> : null}
                     </div>
                   </td>
                   <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
