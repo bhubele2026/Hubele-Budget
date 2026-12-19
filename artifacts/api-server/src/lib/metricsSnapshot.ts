@@ -18,6 +18,7 @@ import {
   type DailyMetrics,
   type DailyMetricsInputs,
   type MetricsSpendRow,
+  type WatchDayMetrics,
 } from "@workspace/avalanche-core";
 import { computeBankFreshness } from "./bankFreshness";
 import { computeCashSignalDetailed } from "./cashSignal";
@@ -31,6 +32,10 @@ import {
 } from "./moneyPosition";
 import { TRACKING_START, buildSpendingFacts } from "./spendingFacts";
 import { loadGoalsWithCurrent } from "./goals";
+import { computeReviewCounts } from "./reviewCount";
+import { computeDebtPlan } from "./debtPlan";
+import { loadWatchFacts } from "../monitor/watchFacts";
+import type { WatchFacts } from "../monitor/types";
 
 // (PR-E) THE DAILY METRICS LOADER: reads what `computeDailyMetrics` (avalanche-core)
 // sums, and upserts one `household_metrics_daily` row per household per day.
@@ -139,6 +144,8 @@ export async function computeMetricsForDay(
   householdId: string,
   ownerUserId: string,
   asOfDay: string,
+  /** (Watch W1) A Watch run hands in the facts it already loaded, so the day's record costs no second read. */
+  extras: { watch?: WatchFacts } = {},
 ): Promise<DailyMetrics> {
   const today = householdTodayISO();
   if (classifyDayOf(asOfDay, today) === "future") {
@@ -183,7 +190,9 @@ export async function computeMetricsForDay(
     buildSpendingFacts(householdId, monthStartOf(today), today),
     loadGoalsWithCurrent(householdId, ownerUserId),
   ]);
-  return computeDailyMetrics({
+  const watch = await watchDayRecord(householdId, ownerUserId, today, cash, extras.watch);
+  return {
+    ...computeDailyMetrics({
     ...base,
     debts: netted.length > 0 ? netted : null,
     weekRows: spend.weekRows,
@@ -193,7 +202,45 @@ export async function computeMetricsForDay(
     freshness: { stale: freshness.stale, staleReason: freshness.staleReason },
     itemLastSyncedDays: items.map((i) => (i.lastSyncedAt ? householdDayOf(i.lastSyncedAt) : null)),
     goals,
-  });
+    }),
+    watch,
+  };
+}
+
+/**
+ * ⭐ (Watch W1) The day's Watch record: figures other functions already computed, copied. The weekly lines and the
+ * avalanche pair are the Watch facts' (the weekly split with the spine's week spend; the Budget month's "Avalanche
+ * payment" line); the balance is the cash signal's; Needs you is `computeReviewCounts` (the spine's); the debt-free
+ * month is `computeDebtPlan`'s `debtFreeRange` (the plan as set). A piece that cannot be read is null, never guessed.
+ */
+async function watchDayRecord(
+  householdId: string,
+  ownerUserId: string,
+  today: string,
+  cash: Awaited<ReturnType<typeof computeCashSignalDetailed>>,
+  given?: WatchFacts,
+): Promise<WatchDayMetrics> {
+  const w = given ?? (await loadWatchFacts({ householdId, ownerUserId, todayISO: today, cash, dataAsOf: null }));
+  const needs = await computeReviewCounts(householdId, ownerUserId, { ledger: cash.ledger }).catch(() => null);
+  let debtFreeMonth: string | null = null;
+  try {
+    const plan = await computeDebtPlan(householdId, ownerUserId, cash.signal);
+    debtFreeMonth = plan.range.runs.find((r) => r.key === "base")?.debtFreeMonth ?? null;
+  } catch {
+    debtFreeMonth = null;
+  }
+  const lines = w.week.lines;
+  const cents = (n: number) => Math.round(n * 100);
+  return {
+    bankBalance: w.bank.bankToday,
+    weeklyLines: lines ? lines.map((l) => ({ categoryId: l.categoryId, name: l.name, spent: l.spent, amount: l.amount })) : null,
+    weeklySpent: lines ? lines.reduce((t, l) => t + cents(l.spent), 0) / 100 : null,
+    weeklyCap: lines ? lines.reduce((t, l) => t + cents(l.amount), 0) / 100 : null,
+    needsYou: needs ? needs.total : null,
+    avalancheMtd: w.debt.avalancheMtd,
+    avalanchePlanMonthly: w.debt.planMonthly,
+    debtFreeMonth,
+  };
 }
 
 /**
@@ -204,8 +251,9 @@ export async function writeDailyMetrics(
   householdId: string,
   ownerUserId: string,
   asOfDay: string,
+  extras: { watch?: WatchFacts } = {},
 ): Promise<{ asOf: string; written: boolean; metrics: DailyMetrics }> {
-  const metrics = await computeMetricsForDay(householdId, ownerUserId, asOfDay);
+  const metrics = await computeMetricsForDay(householdId, ownerUserId, asOfDay, extras);
   const rows = await db
     .insert(householdMetricsDailyTable)
     .values({ householdId, asOf: asOfDay, version: METRICS_VERSION, metrics })

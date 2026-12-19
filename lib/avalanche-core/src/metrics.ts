@@ -16,7 +16,8 @@ import { effectiveDebtBalance } from "./index";
 import { goalProgress, reservesHeldCents, type GoalMathRow } from "./goals";
 import { spendNetCents } from "./householdMoney";
 
-export const METRICS_VERSION = 1;
+// 2 (Watch W1): the payload gained `watch` (the day's Watch record). A version-1 row has none: readers treat it as null.
+export const METRICS_VERSION = 2;
 
 export type MetricsWithinPlan = "over" | "tight" | "yes";
 
@@ -65,6 +66,24 @@ export interface DailyMetricsInputs {
   goals?: MetricsGoalRow[] | null;
 }
 
+/**
+ * (Watch W1) The Watch's day record, as the day's run saw it. Every figure is another function's, copied:
+ * the bank balance is the cash signal's `bankToday`, the lines are the weekly split with the spine's week spend, the
+ * Needs you count is the spine's, the avalanche pair is the Budget page's "Avalanche payment $X of $Y" line, the
+ * debt-free month is the debt plan's `debtFreeRange` (the plan as set). Null where the input was missing.
+ */
+export interface WatchDayMetrics {
+  bankBalance: number | null;
+  weeklyLines: Array<{ categoryId: string; name: string; spent: number; amount: number }> | null;
+  weeklySpent: number | null;
+  weeklyCap: number | null;
+  needsYou: number | null;
+  avalancheMtd: number | null;
+  avalanchePlanMonthly: number | null;
+  /** `YYYY-MM`. */
+  debtFreeMonth: string | null;
+}
+
 export interface DailyMetrics {
   /** Σ effective (netted) debt balances; null when there is no debt to total. */
   totalDebtEffective: number | null;
@@ -92,6 +111,8 @@ export interface DailyMetrics {
   goalsReservedTotal: number | null;
   /** (PR-C) Active goals with a target and a date that are not behind (`goalProgress().behind === false`); null when not live. */
   goalsOnTrackCount: number | null;
+  /** (Watch W1, metrics version 2) The Watch's day record; absent on a version-1 row. */
+  watch?: WatchDayMetrics | null;
 }
 
 /** The point-in-time fields: what a past-day recompute keeps from the stored row. */
@@ -106,6 +127,7 @@ export const POINT_IN_TIME_FIELDS = [
   "dataCompleteness",
   "goalsReservedTotal",
   "goalsOnTrackCount",
+  "watch",
 ] as const satisfies ReadonlyArray<keyof DailyMetrics>;
 
 const cents = (v: number | string | null | undefined): number => {

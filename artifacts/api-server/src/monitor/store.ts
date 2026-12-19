@@ -99,6 +99,7 @@ export async function upsertFindings(
           lastSeen: now,
           resolvedAt: null,
           dismissedAt: null,
+          answer: null,
         })
         .where(eq(agentFindingsTable.id, row!.id))
         .returning();

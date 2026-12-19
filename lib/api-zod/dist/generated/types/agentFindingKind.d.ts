@@ -14,5 +14,15 @@ export declare const AgentFindingKind: {
     readonly goal_behind: "goal_behind";
     readonly limit_near: "limit_near";
     readonly bank_stale: "bank_stale";
+    readonly weekly_line: "weekly_line";
+    readonly weekly_total: "weekly_total";
+    readonly monthly_line: "monthly_line";
+    readonly repeat_unplanned: "repeat_unplanned";
+    readonly new_subscription: "new_subscription";
+    readonly big_charge: "big_charge";
+    readonly bill_late: "bill_late";
+    readonly cash_under_cushion: "cash_under_cushion";
+    readonly debt_pace: "debt_pace";
+    readonly card_creep: "card_creep";
 };
 //# sourceMappingURL=agentFindingKind.d.ts.map

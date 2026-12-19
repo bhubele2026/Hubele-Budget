@@ -8,6 +8,7 @@ import { handleCategorizeJobs } from "./handlers/categorize";
 import { METRICS_CRON, METRICS_TZ, handleMetricsSnapshot } from "./handlers/metricsSnapshot";
 import { MONITOR_CRON, MONITOR_TZ, handleMonitorJobs } from "./handlers/monitor";
 import { handleSmsInbound } from "./handlers/smsInbound";
+import { WATCH_CRON, WATCH_TZ, handleWatchJobs } from "./handlers/watch";
 import { handleTxnArrived } from "./handlers/txnArrived";
 import { ALL_QUEUES, QUEUES, RETIRED_SCHEDULES, dlqName, queueOptions } from "./queues";
 import { logger } from "../lib/logger";
@@ -35,6 +36,9 @@ export async function registerJobs(boss: PgBoss): Promise<void> {
   // (AI-3) The proactive monitor: a worker, and one daily fan-out tick.
   await boss.work(QUEUES.monitorHousehold, handleMonitorJobs);
   await boss.schedule(QUEUES.monitorHousehold, MONITOR_CRON, { fanout: true }, { tz: MONITOR_TZ });
+  // (Watch W1) The hourly look at each household's budget: a worker, and one fan-out tick at five past every hour.
+  await boss.work(QUEUES.watchHousehold, handleWatchJobs);
+  await boss.schedule(QUEUES.watchHousehold, WATCH_CRON, { fanout: true }, { tz: WATCH_TZ });
   // (PR-E) The nightly progress snapshot: a worker, and one 03:30 fan-out tick.
   await boss.work(QUEUES.metricsSnapshot, handleMetricsSnapshot);
   await boss.schedule(QUEUES.metricsSnapshot, METRICS_CRON, { fanout: true }, { tz: METRICS_TZ });

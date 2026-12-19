@@ -15,6 +15,7 @@ import { householdTodayISO } from "../lib/householdClock";
 import { merchantSignature } from "../lib/merchantNameExtract";
 import { loadGoalsWithCurrent } from "../lib/goals";
 import { readAnsweredRows } from "../lib/supersededPending";
+import { loadWatchFacts } from "./watchFacts";
 import type { BillFacts, BillPayment, CategoryFacts, MonitorFacts, RecentRow } from "./types";
 
 // (AI-3) ONE READ of everything the detectors need, assembled once per run.
@@ -45,6 +46,7 @@ export async function loadMonitorFacts(
   ownerUserId: string,
   todayISO: string = householdTodayISO(),
   now: Date = new Date(),
+  opts: { watch?: boolean } = {},
 ): Promise<MonitorFacts> {
   const cash = await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
   const freshness = await computeBankFreshness(householdId, ownerUserId);
@@ -221,5 +223,17 @@ export async function loadMonitorFacts(
     bills,
     recentRows,
     goals,
+    // (Watch W1) The extra reads the new checks make: only on a Watch run, never on the nightly monitor.
+    ...(opts.watch
+      ? {
+          watch: await loadWatchFacts({
+            householdId,
+            ownerUserId,
+            todayISO,
+            cash,
+            dataAsOf: heard.length ? new Date(Math.max(...heard)).toISOString() : null,
+          }),
+        }
+      : {}),
   };
 }

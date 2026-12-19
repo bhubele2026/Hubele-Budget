@@ -979,6 +979,7 @@ export {
   type MetricsSnapshotRow,
   type MetricsSpendRow,
   type MetricsWithinPlan,
+  type WatchDayMetrics,
 } from "./metrics";
 
 // (PR-C) Goals and reserves: the reserve the money position holds back, the
@@ -999,3 +1000,6 @@ export {
   type GoalProgress,
   type GoalStatus,
 } from "./goals";
+
+// (Watch W1) The one "over budget" rule, shared by the Overview card and the Watch checks.
+export * from "./envelopeOver";

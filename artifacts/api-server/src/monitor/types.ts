@@ -13,7 +13,18 @@ export type FindingKind =
   | "duplicate_charge"
   | "goal_behind"
   | "limit_near"
-  | "bank_stale";
+  | "bank_stale"
+  // (Watch W1)
+  | "weekly_line"
+  | "weekly_total"
+  | "monthly_line"
+  | "repeat_unplanned"
+  | "new_subscription"
+  | "big_charge"
+  | "bill_late"
+  | "cash_under_cushion"
+  | "debt_pace"
+  | "card_creep";
 
 export type FindingSeverity = "info" | "watch" | "high";
 export type FindingConfidence = "estimate" | "confirmed";
@@ -87,6 +98,65 @@ export interface GoalFacts {
   current: number | string | null;
 }
 
+/** (Watch W1) A posted charge, as the Watch's checks read it. `spend` is positive dollars. */
+export interface WatchCharge {
+  id: string;
+  date: string;
+  spend: number;
+  /** `merchantSignature(description)`: compared and hashed, never stored. */
+  signature: string;
+  categoryId: string | null;
+  /** The charge pays a debt (a payment, not spending). */
+  paysDebt: boolean;
+}
+
+/** (Watch W1) One weekly split line with this week's spend. */
+export interface WatchWeekLine {
+  categoryId: string;
+  name: string;
+  /** The line's weekly amount, dollars. */
+  amount: number;
+  /** Spent this week (Sun to Sat) in the line's category, dollars (`buildSpendingFacts`, the spine's week). */
+  spent: number;
+}
+
+/** (Watch W1) What the new checks read beyond the six detectors' facts. Every figure is another function's. */
+export interface WatchFacts {
+  bank: {
+    bankToday: number | null;
+    /** The newest stored bank sync (ISO), null when none. */
+    dataAsOf: string | null;
+    lowestProjected: number;
+    lowestDate: string | null;
+    cashBuffer: number;
+  };
+  week: { start: string; end: string; lines: WatchWeekLine[] | null; weeklyAmount: number | null };
+  /** The Budget month's lines, as `GET /budget/months/:m` returns them (the slice the over rule reads). */
+  monthLines: import("@workspace/avalanche-core").MonthLineLike[];
+  weeklyCategoryIds: string[];
+  lateItems: Array<{ key: string; itemId: string; label: string; dueDate: string; planned: string | null }>;
+  charges: WatchCharge[];
+  /** Transactions a plan or a confirmed answer already covers. */
+  plannedTxnIds: string[];
+  /** `merchantSignature` of every active recurring item's name. */
+  plannedSignatures: string[];
+  /** Categories the household files recurring subscription items under. */
+  subscriptionCategoryIds: string[];
+  /** Merchant hashes of repeat_unplanned findings a person already answered. */
+  answeredRepeatHashes: string[];
+  /** Each subscription-category merchant's earliest charge date ever, by signature. */
+  subscriptionFirstSeen: Array<{ signature: string; firstDate: string; txnId: string; spend: number; categoryId: string }>;
+  debt: {
+    weekly: boolean;
+    /** This week's payment day (Sun to Sat week), null when the avalanche is monthly. */
+    payDate: string | null;
+    payDateAnswered: boolean;
+    planMonthly: number | null;
+    avalancheMtd: number | null;
+  };
+  snapshots: { days: number; cards: Array<{ debtId: string; today: number; weekAgo: number }> };
+}
+
 export interface MonitorFacts {
   householdId: string;
   todayISO: string;
@@ -106,6 +176,13 @@ export interface MonitorFacts {
   recentRows: RecentRow[];
   /** (PR-C) The household's non-archived goals; absent reads as none. */
   goals?: GoalFacts[];
+  /** (Watch W1) Present only on a Watch run. */
+  watch?: WatchFacts;
+}
+
+/** A Watch check that could not run: why, in plain words. */
+export interface CheckSkip {
+  skipped: string;
 }
 
 export type Detector = (facts: MonitorFacts) => Finding[];

@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingNeedsYou, BankingReview, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexSummaryParams, GetBankingAutoDoneParams, GetBankingNeedsYouParams, GetBankingReviewParams, GetWatchRecordParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, WatchAnswerBody, WatchFinding, WatchRecordResponse, WatchResponse, WatchRunResult, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -758,6 +758,104 @@ export declare const useUndoAppliedReviewProposal: <TError = ErrorType<void | Co
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof undoAppliedReviewProposal>>, TError, {
     id: string;
+}, TContext>;
+/**
+ * (Watch W1) The last 24 looks (newest first), the open findings, and the 20 most recently closed. Read-only: nothing is computed on this request. Each finding carries a one-line `summary` and a `facts` object of numbers. `texts.mode` is "off" until texting is set up.
+ * @summary The hourly Watch, last looks and what it found
+ */
+export declare const getGetWatchUrl: () => string;
+export declare const getWatch: (options?: RequestInit) => Promise<WatchResponse>;
+export declare const getGetWatchQueryKey: () => readonly ["/api/watch"];
+export declare const getGetWatchQueryOptions: <TData = Awaited<ReturnType<typeof getWatch>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatch>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatch>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchQueryResult = NonNullable<Awaited<ReturnType<typeof getWatch>>>;
+export type GetWatchQueryError = ErrorType<unknown>;
+/**
+ * @summary The hourly Watch, last looks and what it found
+ */
+export declare function useGetWatch<TData = Awaited<ReturnType<typeof getWatch>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatch>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * One row per day from the daily metrics snapshot for `from`..`to` inclusive (default the last 30 days ending today; at most 93 days), oldest first. A field is null where that day's metrics version did not carry it. Per-debt balances are not part of it yet.
+ * @summary The Watch's day-by-day record
+ */
+export declare const getGetWatchRecordUrl: (params?: GetWatchRecordParams) => string;
+export declare const getWatchRecord: (params?: GetWatchRecordParams, options?: RequestInit) => Promise<WatchRecordResponse>;
+export declare const getGetWatchRecordQueryKey: (params?: GetWatchRecordParams) => readonly ["/api/watch/record", ...GetWatchRecordParams[]];
+export declare const getGetWatchRecordQueryOptions: <TData = Awaited<ReturnType<typeof getWatchRecord>>, TError = ErrorType<void>>(params?: GetWatchRecordParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchRecord>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchRecordQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchRecord>>>;
+export type GetWatchRecordQueryError = ErrorType<void>;
+/**
+ * @summary The Watch's day-by-day record
+ */
+export declare function useGetWatchRecord<TData = Awaited<ReturnType<typeof getWatchRecord>>, TError = ErrorType<void>>(params?: GetWatchRecordParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchRecord>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export declare const getRunWatchUrl: () => string;
+export declare const runWatch: (options?: RequestInit) => Promise<WatchRunResult>;
+export declare const getRunWatchMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof runWatch>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof runWatch>>, TError, void, TContext>;
+export type RunWatchMutationResult = NonNullable<Awaited<ReturnType<typeof runWatch>>>;
+export type RunWatchMutationError = ErrorType<void>;
+/**
+ * @summary Look at the budget now (owner only)
+ */
+export declare const useRunWatch: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof runWatch>>, TError, void, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof runWatch>>, TError, void, TContext>;
+/**
+ * "expected" closes it as resolved and records that it was expected; "dismiss" closes it as dismissed. The two are kept apart.
+ * @summary Close a finding as expected or dismissed
+ */
+export declare const getAnswerWatchFindingUrl: (id: string) => string;
+export declare const answerWatchFinding: (id: string, watchAnswerBody: WatchAnswerBody, options?: RequestInit) => Promise<WatchFinding>;
+export declare const getAnswerWatchFindingMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof answerWatchFinding>>, TError, {
+        id: string;
+        data: BodyType<WatchAnswerBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof answerWatchFinding>>, TError, {
+    id: string;
+    data: BodyType<WatchAnswerBody>;
+}, TContext>;
+export type AnswerWatchFindingMutationResult = NonNullable<Awaited<ReturnType<typeof answerWatchFinding>>>;
+export type AnswerWatchFindingMutationBody = BodyType<WatchAnswerBody>;
+export type AnswerWatchFindingMutationError = ErrorType<void>;
+/**
+ * @summary Close a finding as expected or dismissed
+ */
+export declare const useAnswerWatchFinding: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof answerWatchFinding>>, TError, {
+        id: string;
+        data: BodyType<WatchAnswerBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof answerWatchFinding>>, TError, {
+    id: string;
+    data: BodyType<WatchAnswerBody>;
 }, TContext>;
 /**
  * (AI-3) Findings are written by deterministic detectors over the money position, the bills, the budget and the recent rows — no model call. The payload carries ids (refs) and numbers (figures), never a merchant name. `open` = not resolved and not dismissed.

@@ -7020,6 +7020,16 @@ export const AgentFindingKind = {
   goal_behind: "goal_behind",
   limit_near: "limit_near",
   bank_stale: "bank_stale",
+  weekly_line: "weekly_line",
+  weekly_total: "weekly_total",
+  monthly_line: "monthly_line",
+  repeat_unplanned: "repeat_unplanned",
+  new_subscription: "new_subscription",
+  big_charge: "big_charge",
+  bill_late: "bill_late",
+  cash_under_cushion: "cash_under_cushion",
+  debt_pace: "debt_pace",
+  card_creep: "card_creep",
 } as const;
 
 export type AgentFindingSeverity =
@@ -7057,6 +7067,170 @@ export interface AgentFinding {
   resolvedAt: string | null;
   /** @nullable */
   dismissedAt: string | null;
+}
+
+export type WatchFindingKind =
+  (typeof WatchFindingKind)[keyof typeof WatchFindingKind];
+
+export const WatchFindingKind = {
+  bill_increase: "bill_increase",
+  category_acceleration: "category_acceleration",
+  shortfall_before_income: "shortfall_before_income",
+  duplicate_charge: "duplicate_charge",
+  goal_behind: "goal_behind",
+  limit_near: "limit_near",
+  bank_stale: "bank_stale",
+  weekly_line: "weekly_line",
+  weekly_total: "weekly_total",
+  monthly_line: "monthly_line",
+  repeat_unplanned: "repeat_unplanned",
+  new_subscription: "new_subscription",
+  big_charge: "big_charge",
+  bill_late: "bill_late",
+  cash_under_cushion: "cash_under_cushion",
+  debt_pace: "debt_pace",
+  card_creep: "card_creep",
+} as const;
+
+export type WatchFindingSeverity =
+  (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
+
+export const WatchFindingSeverity = {
+  info: "info",
+  watch: "watch",
+  high: "high",
+} as const;
+
+/**
+ * Numbers and ids only.
+ */
+export type WatchFindingFacts = { [key: string]: unknown };
+
+/**
+ * @nullable
+ */
+export type WatchFindingAnswer =
+  | (typeof WatchFindingAnswer)[keyof typeof WatchFindingAnswer]
+  | null;
+
+export const WatchFindingAnswer = {
+  expected: "expected",
+  dismiss: "dismiss",
+} as const;
+
+export interface WatchFinding {
+  id: string;
+  kind: WatchFindingKind;
+  severity: WatchFindingSeverity;
+  /** One plain line with the figures. */
+  summary: string;
+  /** Numbers and ids only. */
+  facts: WatchFindingFacts;
+  /**
+   * Read at request time from the charge the finding names; never stored on the finding.
+   * @nullable
+   */
+  merchant: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  /** @nullable */
+  closedAt: string | null;
+  /** @nullable */
+  answer: WatchFindingAnswer;
+}
+
+export type WatchRunRowTrigger =
+  (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
+
+export const WatchRunRowTrigger = {
+  hourly: "hourly",
+  sync: "sync",
+  manual: "manual",
+} as const;
+
+export interface WatchRunRow {
+  id: string;
+  ranAt: string;
+  trigger: WatchRunRowTrigger;
+  /** @nullable */
+  bankDataAsOf: string | null;
+  checksRun: number;
+  findingsNew: number;
+  findingsOpen: number;
+}
+
+export type WatchResponseTextsMode =
+  (typeof WatchResponseTextsMode)[keyof typeof WatchResponseTextsMode];
+
+export const WatchResponseTextsMode = {
+  off: "off",
+} as const;
+
+export type WatchResponseTexts = {
+  mode: WatchResponseTextsMode;
+};
+
+export interface WatchResponse {
+  runs: WatchRunRow[];
+  open: WatchFinding[];
+  closed: WatchFinding[];
+  texts: WatchResponseTexts;
+}
+
+export type WatchRecordDayWeeklyLinesItem = {
+  categoryId: string;
+  name: string;
+  spent: number;
+  amount: number;
+};
+
+export interface WatchRecordDay {
+  date: string;
+  version: number;
+  /** @nullable */
+  bankBalance: number | null;
+  /** @nullable */
+  weeklySpent: number | null;
+  /** @nullable */
+  weeklyCap: number | null;
+  /** @nullable */
+  weeklyLines: WatchRecordDayWeeklyLinesItem[] | null;
+  /** @nullable */
+  debtTotal: number | null;
+  /** @nullable */
+  avalancheMtd: number | null;
+  /** @nullable */
+  avalanchePlanMonthly: number | null;
+  /** @nullable */
+  needsYou: number | null;
+  /** @nullable */
+  debtFreeMonth: string | null;
+}
+
+export interface WatchRecordResponse {
+  from: string;
+  to: string;
+  days: WatchRecordDay[];
+}
+
+export interface WatchRunResult {
+  /** @nullable */
+  runId: string | null;
+  checksRun: number;
+  findingsOpen: number;
+  findingsNew: number;
+}
+
+export type WatchAnswerBodyAnswer =
+  (typeof WatchAnswerBodyAnswer)[keyof typeof WatchAnswerBodyAnswer];
+
+export const WatchAnswerBodyAnswer = {
+  expected: "expected",
+  dismiss: "dismiss",
+} as const;
+
+export interface WatchAnswerBody {
+  answer: WatchAnswerBodyAnswer;
 }
 
 export interface AgentFindingList {

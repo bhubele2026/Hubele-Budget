@@ -4,6 +4,7 @@ import { runBankAutoSort } from "../../lib/bankAutoSort";
 import { creditDueSavings } from "../../lib/savingsMoves";
 import { enqueueCategorize, MAX_JOB_IDS } from "./categorize";
 import { enqueueMonitor } from "./monitor";
+import { enqueueWatch } from "./watch";
 
 // (AI-1) Queue `txn.arrived`: new or changed rows landed for a household (the
 // end of a Plaid sync emits it). It fans out to the two things that react to
@@ -12,6 +13,7 @@ import { enqueueMonitor } from "./monitor";
 //   categorize.batch   only when the sync left rows its deterministic stages
 //                      could not decide (`txnIds` = those ids)
 //   monitor.household  always (AI-3's pass over the household's money facts)
+//   watch.household    always (Watch W1: every check, after the sync)
 //   bank auto-sort     ⭐ (BANK-AUTO) always, inline: the rows H2 is sure of are
 //                      matched, and provisional categories the household's own
 //                      filings agree with are filed (lib/bankAutoSort.ts).
@@ -63,6 +65,8 @@ export async function handleTxnArrived(
       logger.warn({ householdId: d.householdId, err }, "[savings] credit failed after sync (non-fatal)");
     }
     await enqueueMonitor(d.householdId, d.ownerUserId, "txn_arrived");
+    // (Watch W1) A look after the sync: what the new rows changed, found within minutes, not at the next hour.
+    await enqueueWatch(d.householdId, d.ownerUserId, "sync");
     monitor++;
   }
   return { categorize, monitor };

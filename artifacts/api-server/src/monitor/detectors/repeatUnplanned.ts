@@ -1,0 +1,68 @@
+import type { Finding, MonitorFacts, WatchCharge } from "../types";
+import { shortHash } from "../hash";
+import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
+
+// repeat_unplanned: a merchant charged in EACH of the last two calendar months at a similar amount (within 10% or $2),
+// that no plan covers (no charge of it is matched to a planned item, and no active recurring item is named like it)
+// and that nobody has answered before. The merchant is the monitor's own signature (`merchantSignature`, as
+// duplicate_charge compares); the finding keys on a short hash of it, never the merchant string.
+
+export const REPEAT_AMOUNT_DOLLARS = 2;
+/** A $5 charge is a coffee, as in duplicate_charge. */
+export const REPEAT_MIN_DOLLARS = 5;
+
+const monthOf = (iso: string): string => iso.slice(0, 7);
+function monthBefore(month: string, n: number): string {
+  const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 - n, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+export function similarAmount(a: number, b: number): boolean {
+  const diff = Math.abs(cents(a) - cents(b));
+  // 10% of the smaller amount, in integer cents (diff x 10 <= smaller).
+  return diff <= REPEAT_AMOUNT_DOLLARS * 100 || diff * 10 <= Math.min(cents(a), cents(b));
+}
+
+export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
+  const w = needWatch(facts);
+  if ("skipped" in w) return w;
+  const thisMonth = monthOf(facts.todayISO);
+  const m1 = monthBefore(thisMonth, 1);
+  const m2 = monthBefore(thisMonth, 2);
+  const planned = new Set(w.plannedTxnIds);
+  const covered = new Set(w.plannedSignatures);
+  const answered = new Set(w.answeredRepeatHashes);
+  const by = new Map<string, WatchCharge[]>();
+  for (const c of w.charges) {
+    if (c.signature === "" || c.paysDebt || c.spend < REPEAT_MIN_DOLLARS) continue;
+    if (monthOf(c.date) !== m1 && monthOf(c.date) !== m2) continue;
+    const list = by.get(c.signature) ?? [];
+    list.push(c);
+    by.set(c.signature, list);
+  }
+  const out: Finding[] = [];
+  for (const [sig, list] of by) {
+    if (covered.has(sig)) continue;
+    const hash = shortHash(sig);
+    if (answered.has(hash)) continue;
+    if (list.some((c) => planned.has(c.id))) continue;
+    // One charge in each month, the later month's biggest against the earlier month's biggest.
+    const a = list.filter((c) => monthOf(c.date) === m2).sort((x, y) => y.spend - x.spend)[0];
+    const b = list.filter((c) => monthOf(c.date) === m1).sort((x, y) => y.spend - x.spend)[0];
+    if (!a || !b || !similarAmount(a.spend, b.spend)) continue;
+    out.push({
+      kind: "repeat_unplanned",
+      dedupeKey: `repeat_unplanned:${hash}:${thisMonth}`,
+      severity: "info",
+      confidence: "estimate",
+      payload: withSummary(`A charge of about ${say(b.spend)} came in ${m2} and ${m1} and is on no plan.`, {
+        merchantHash: hash,
+        txnIds: [a.id, b.id],
+        amounts: [a.spend, b.spend],
+        dates: [a.date, b.date],
+        months: [m2, m1],
+      }),
+    });
+  }
+  return out;
+}

@@ -6203,6 +6203,16 @@ export declare const AgentFindingKind: {
     readonly goal_behind: "goal_behind";
     readonly limit_near: "limit_near";
     readonly bank_stale: "bank_stale";
+    readonly weekly_line: "weekly_line";
+    readonly weekly_total: "weekly_total";
+    readonly monthly_line: "monthly_line";
+    readonly repeat_unplanned: "repeat_unplanned";
+    readonly new_subscription: "new_subscription";
+    readonly big_charge: "big_charge";
+    readonly bill_late: "bill_late";
+    readonly cash_under_cushion: "cash_under_cushion";
+    readonly debt_pace: "debt_pace";
+    readonly card_creep: "card_creep";
 };
 export type AgentFindingSeverity = (typeof AgentFindingSeverity)[keyof typeof AgentFindingSeverity];
 export declare const AgentFindingSeverity: {
@@ -6234,6 +6244,143 @@ export interface AgentFinding {
     resolvedAt: string | null;
     /** @nullable */
     dismissedAt: string | null;
+}
+export type WatchFindingKind = (typeof WatchFindingKind)[keyof typeof WatchFindingKind];
+export declare const WatchFindingKind: {
+    readonly bill_increase: "bill_increase";
+    readonly category_acceleration: "category_acceleration";
+    readonly shortfall_before_income: "shortfall_before_income";
+    readonly duplicate_charge: "duplicate_charge";
+    readonly goal_behind: "goal_behind";
+    readonly limit_near: "limit_near";
+    readonly bank_stale: "bank_stale";
+    readonly weekly_line: "weekly_line";
+    readonly weekly_total: "weekly_total";
+    readonly monthly_line: "monthly_line";
+    readonly repeat_unplanned: "repeat_unplanned";
+    readonly new_subscription: "new_subscription";
+    readonly big_charge: "big_charge";
+    readonly bill_late: "bill_late";
+    readonly cash_under_cushion: "cash_under_cushion";
+    readonly debt_pace: "debt_pace";
+    readonly card_creep: "card_creep";
+};
+export type WatchFindingSeverity = (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
+export declare const WatchFindingSeverity: {
+    readonly info: "info";
+    readonly watch: "watch";
+    readonly high: "high";
+};
+/**
+ * Numbers and ids only.
+ */
+export type WatchFindingFacts = {
+    [key: string]: unknown;
+};
+/**
+ * @nullable
+ */
+export type WatchFindingAnswer = (typeof WatchFindingAnswer)[keyof typeof WatchFindingAnswer] | null;
+export declare const WatchFindingAnswer: {
+    readonly expected: "expected";
+    readonly dismiss: "dismiss";
+};
+export interface WatchFinding {
+    id: string;
+    kind: WatchFindingKind;
+    severity: WatchFindingSeverity;
+    /** One plain line with the figures. */
+    summary: string;
+    /** Numbers and ids only. */
+    facts: WatchFindingFacts;
+    /**
+     * Read at request time from the charge the finding names; never stored on the finding.
+     * @nullable
+     */
+    merchant: string | null;
+    firstSeen: string;
+    lastSeen: string;
+    /** @nullable */
+    closedAt: string | null;
+    /** @nullable */
+    answer: WatchFindingAnswer;
+}
+export type WatchRunRowTrigger = (typeof WatchRunRowTrigger)[keyof typeof WatchRunRowTrigger];
+export declare const WatchRunRowTrigger: {
+    readonly hourly: "hourly";
+    readonly sync: "sync";
+    readonly manual: "manual";
+};
+export interface WatchRunRow {
+    id: string;
+    ranAt: string;
+    trigger: WatchRunRowTrigger;
+    /** @nullable */
+    bankDataAsOf: string | null;
+    checksRun: number;
+    findingsNew: number;
+    findingsOpen: number;
+}
+export type WatchResponseTextsMode = (typeof WatchResponseTextsMode)[keyof typeof WatchResponseTextsMode];
+export declare const WatchResponseTextsMode: {
+    readonly off: "off";
+};
+export type WatchResponseTexts = {
+    mode: WatchResponseTextsMode;
+};
+export interface WatchResponse {
+    runs: WatchRunRow[];
+    open: WatchFinding[];
+    closed: WatchFinding[];
+    texts: WatchResponseTexts;
+}
+export type WatchRecordDayWeeklyLinesItem = {
+    categoryId: string;
+    name: string;
+    spent: number;
+    amount: number;
+};
+export interface WatchRecordDay {
+    date: string;
+    version: number;
+    /** @nullable */
+    bankBalance: number | null;
+    /** @nullable */
+    weeklySpent: number | null;
+    /** @nullable */
+    weeklyCap: number | null;
+    /** @nullable */
+    weeklyLines: WatchRecordDayWeeklyLinesItem[] | null;
+    /** @nullable */
+    debtTotal: number | null;
+    /** @nullable */
+    avalancheMtd: number | null;
+    /** @nullable */
+    avalanchePlanMonthly: number | null;
+    /** @nullable */
+    needsYou: number | null;
+    /** @nullable */
+    debtFreeMonth: string | null;
+}
+export interface WatchRecordResponse {
+    from: string;
+    to: string;
+    days: WatchRecordDay[];
+}
+export interface WatchRunResult {
+    /** @nullable */
+    runId: string | null;
+    checksRun: number;
+    findingsOpen: number;
+    findingsNew: number;
+}
+export type WatchAnswerBodyAnswer = (typeof WatchAnswerBodyAnswer)[keyof typeof WatchAnswerBodyAnswer];
+export declare const WatchAnswerBodyAnswer: {
+    readonly expected: "expected";
+    readonly dismiss: "dismiss";
+};
+export interface WatchAnswerBody {
+    answer: WatchAnswerBodyAnswer;
 }
 export interface AgentFindingList {
     findings: AgentFinding[];
@@ -7744,6 +7891,10 @@ export type ApplyReviewProposalDryRun = (typeof ApplyReviewProposalDryRun)[keyof
 export declare const ApplyReviewProposalDryRun: {
     readonly NUMBER_1: "1";
     readonly true: "true";
+};
+export type GetWatchRecordParams = {
+    from?: string;
+    to?: string;
 };
 export type ListAgentFindingsParams = {
     status?: ListAgentFindingsStatus;
