@@ -1,4 +1,4 @@
-import { countNeedsYou, countNeedsYouSplit, type NeedsYouCounts } from "./needsYou";
+import { countNeedsYou, countNeedsYouSplit, type NeedsYouCounts, type NeedsYouReadOpts } from "./needsYou";
 
 /**
  * The Review-inbox count: unresolved BANK txns in the current calendar month
@@ -45,15 +45,20 @@ import { countNeedsYou, countNeedsYouSplit, type NeedsYouCounts } from "./needsY
  * match rows only and the web added the queue's own total beside it; now every
  * badge is this one number. Rows the forecast ledger had already paired leave
  * it when the bank auto-sort (lib/bankAutoSort.ts) matches them.
+ *
+ * ⭐ (G1 item 2) A row is asked about a match only when a planned item has its amount and direction
+ * (`plannedRowTest`), which needs the forecast ledger: a caller that already holds one (the spine, the banking review)
+ * passes it in `opts.ledger`; any other reads the cached 90-day cash signal's.
  */
 export async function computeReviewCount(
   householdId: string,
   ownerUserId: string,
+  opts: NeedsYouReadOpts = {},
 ): Promise<number> {
-  return countNeedsYou(householdId, ownerUserId);
+  return countNeedsYou(householdId, ownerUserId, opts);
 }
 
 /** The same count split into card rows and the rest (the spine's `reviewCount` and `reviewCountCard`). */
-export async function computeReviewCounts(householdId: string, ownerUserId: string): Promise<NeedsYouCounts> {
-  return countNeedsYouSplit(householdId, ownerUserId);
+export async function computeReviewCounts(householdId: string, ownerUserId: string, opts: NeedsYouReadOpts = {}): Promise<NeedsYouCounts> {
+  return countNeedsYouSplit(householdId, ownerUserId, opts);
 }

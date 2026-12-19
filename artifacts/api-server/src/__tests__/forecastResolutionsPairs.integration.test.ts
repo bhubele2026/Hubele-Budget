@@ -35,6 +35,7 @@ import forecastRouter from "../routes/forecast";
 import { computeReviewCount } from "../lib/reviewCount";
 import { householdTodayISO } from "../lib/householdClock";
 import { addDaysISO } from "@workspace/avalanche-core";
+import { addOpenPlans, removeOpenPlans } from "./_helpers/openPlans";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -153,11 +154,17 @@ describe("(PR5) review count and not_match", () => {
 
   it("a row whose only resolution is 'Not this' still needs review; matching it resolves it", async () => {
     const txn = await bankRowToday();
-    expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(1);
-    await post({ ...WATER, status: "not_match", matchedTxnId: txn });
-    expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(1);
-    await post({ ...RENT, status: "matched", matchedTxnId: txn });
-    expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(0);
+    // (G1 item 2) The row is asked about only when a planned item has its amount: one open plan of $150.
+    const plans = await addOpenPlans({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, amounts: ["150.00"], firstDue: addDaysISO(householdTodayISO(), 5) });
+    try {
+      expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(1);
+      await post({ ...WATER, status: "not_match", matchedTxnId: txn });
+      expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(1);
+      await post({ ...RENT, status: "matched", matchedTxnId: txn });
+      expect(await computeReviewCount(TEST_HOUSEHOLD_ID, TEST_USER)).toBe(0);
+    } finally {
+      await removeOpenPlans(TEST_HOUSEHOLD_ID, plans);
+    }
   });
 });
 

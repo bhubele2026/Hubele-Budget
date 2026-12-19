@@ -62,6 +62,8 @@ import apiRouter from "../routes/index";
 import { weekEndFor, weekStartFor } from "../lib/cashSignal";
 import { householdTodayDate } from "../lib/householdClock";
 import { createTestApp } from "./_helpers/createTestApp";
+import { addOpenPlans } from "./_helpers/openPlans";
+import { readUnresolvedBankRows } from "../lib/unresolvedBankRows";
 import { createTestHousehold } from "./_helpers/testHousehold";
 import { createdAtStartOfHouseholdDay } from "./_helpers/ledgerCreatedAt";
 
@@ -435,6 +437,13 @@ beforeAll(async () => {
   HOUSEHOLD_ID = (await createTestHousehold(USER)).householdId;
   await cleanup();
   await seed();
+  // (G1 item 2) A row is asked about a match only when a planned item has its amount and direction. Give each waiting row
+  // its plan (one open plan per amount and direction), so the review counts below are the rows' own.
+  const waiting = await readUnresolvedBankRows(HOUSEHOLD_ID, USER);
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const firstDue = addDays(householdTodayDate(PINNED_NOW).toISOString().slice(0, 10), 20);
+  await addOpenPlans({ userId: USER, householdId: HOUSEHOLD_ID, amounts: uniq(waiting.rows.filter((r) => Number(r.amount) < 0).map((r) => Math.abs(Number(r.amount)).toFixed(2))), firstDue });
+  await addOpenPlans({ userId: USER, householdId: HOUSEHOLD_ID, amounts: uniq(waiting.rows.filter((r) => Number(r.amount) > 0).map((r) => Number(r.amount).toFixed(2))), firstDue, kind: "income" });
 });
 
 afterAll(async () => {
