@@ -1,5 +1,5 @@
 import { GRAPH } from "@/lib/chartTokens";
-import { riverGutter, riverModel, type RiverNode } from "./riverModel";
+import { riverGutter, riverLegend, riverModel, type RiverNode } from "./riverModel";
 import { AsTable, Heading, Swatch, useTip, useWidth } from "./shared";
 import { usd, usdCents, type Picture } from "./words";
 
@@ -26,16 +26,9 @@ export default function RiverView({ picture }: { picture: Picture }) {
       </div>
       {!narrow ? (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-micro text-secondary-ink" aria-label="Legend">
-          {[
-            ["Bills", 0],
-            ["Weekly spending", 1],
-            ["Everyday spending", 5],
-            ["Card and loan minimums", 2],
-            ["Extra debt payment", 3],
-            ["Savings, left over, paychecks", 4],
-          ].map(([name, i]) => (
-            <span key={name as string} className="inline-flex items-center gap-1.5">
-              <Swatch color={GRAPH.group[i as number]!} />
+          {riverLegend(m).map(({ name, tone }) => (
+            <span key={name} className="inline-flex items-center gap-1.5">
+              <Swatch color={GRAPH.group[tone]!} />
               {name}
             </span>
           ))}
