@@ -1,5 +1,7 @@
 import {
   addDaysISO,
+  budgetGroupsOf,
+  categoryGroupOf,
   envelopeRow,
   monthBounds,
   weekBounds,
@@ -31,22 +33,10 @@ const cents = (n: number): number => Math.round(n * 100);
 const d2 = (c: number): string => (c / 100).toFixed(2);
 
 /**
- * The picker's grouping, the same rule as the web `classifyCategory` (`artifacts/h2budget/src/lib/categoryGroups.ts`), so the
- * River's groups, the Funnel's layers and the category picker all sort a category the same way. Pinned by the picture test.
+ * A line's group is the ONE rule the Budget page and the category picker read (`categoryGroupOf`, avalanche-core), so the
+ * River's groups, the Funnel's layers and the picker sort a category the same way. Pinned by the picture test.
  */
 export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "savings" | "income" | "system";
-const AVALANCHE_GROUP_NAME = "Avalanche — Extra to Highest APR";
-const SAVINGS_GROUP_NAME = "Savings & Debt Payoff";
-const BILL_GROUP_NAMES: ReadonlySet<string> = new Set(["Housing & Utilities", "Insurance & Health"]);
-export function pictureGroupOf(c: { weekly: boolean; kind: string; groupName: string | null; sourceKind: string | null; excluded: boolean }): PictureGroup {
-  if (c.excluded) return "system";
-  if (c.weekly) return "weekly";
-  if (c.kind === "income") return "income";
-  if (c.sourceKind === "auto_debts" || c.groupName === AVALANCHE_GROUP_NAME) return "cards";
-  if (c.groupName === SAVINGS_GROUP_NAME) return "savings";
-  if (c.sourceKind === "auto_bills" || (c.groupName != null && BILL_GROUP_NAMES.has(c.groupName))) return "bills";
-  return "everyday";
-}
 
 export type PictureLine = {
   categoryId: string;
@@ -83,6 +73,7 @@ export async function buildBudgetPicture(
 
   const monthLines = (view.lines ?? []) as unknown as Array<MonthLineLike & { groupName: string; sourceKind: string }>;
   const weeklyIds = weeklyCategoryIdsOf(monthLines, split.itemId);
+  const budgetGroups = budgetGroupsOf(monthLines, split.itemId);
 
   // ── lines (spending lines and plan lines; income is not an envelope) ──
   const lines: PictureLine[] = [];
@@ -109,7 +100,7 @@ export async function buildBudgetPicture(
       groupName: l.groupName,
       sourceKind: l.sourceKind,
       planSource: l.planSource ?? "unbacked",
-      group: pictureGroupOf({ weekly, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excluded: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget === true }),
+      group: categoryGroupOf({ id: l.categoryId, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excludeFromBudget: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget }, weeklyIds, budgetGroups),
       plan: d2(cents(row.plan)),
       actual: d2(cents(row.spent)),
       over: d2(cents(row.over)),

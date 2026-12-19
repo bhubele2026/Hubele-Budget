@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGetBudgetPicture } from "@workspace/api-client-react";
 import { Segmented, segment } from "@/components/next";
 import { Card } from "@/ui";
+import { useCardNames } from "@/hooks/use-card-names";
 import BoxesView from "./BoxesView";
 import CalendarView from "./CalendarView";
 import FunnelView from "./FunnelView";
@@ -35,7 +36,10 @@ export default function PictureCard({ monthStart }: { monthStart: string }) {
   const [view, setView] = useState<PictureView>(readView);
   const month = monthStart.slice(0, 7);
   const q = useGetBudgetPicture({ month }, { query: { queryKey: ["/api/budget/picture", { month }], staleTime: 30_000, gcTime: 5 * 60_000 } });
-  const data = q.data;
+  // ⭐ One name for a card: a line that is a bank-linked card debt's saved name prints its card title in every view
+  // (River, Boxes, tables), by the same function every other list uses. Display only: no figure changes.
+  const { savedName } = useCardNames();
+  const data = useMemo(() => (q.data ? { ...q.data, lines: q.data.lines.map((l) => ({ ...l, name: savedName(l.name) })) } : q.data), [q.data, savedName]);
   const group = useRef<HTMLDivElement>(null);
   useEffect(() => {
     try {

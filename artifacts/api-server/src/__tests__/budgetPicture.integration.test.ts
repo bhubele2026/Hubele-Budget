@@ -31,7 +31,7 @@ import {
   transactionsTable,
   weeklySplitLinesTable,
 } from "@workspace/db";
-import { addDaysISO, monthBounds, weekBounds } from "@workspace/avalanche-core";
+import { addDaysISO, budgetGroupsOf, categoryGroupOf, envelopesFromLines, monthBounds, weekBounds, weeklyCategoryIdsOf } from "@workspace/avalanche-core";
 import budgetRouter, { prepareBudgetMonth } from "../routes/budget";
 import budgetPictureRouter from "../routes/budgetPicture";
 import { buildSpendingFacts } from "../lib/spendingFacts";
@@ -331,6 +331,30 @@ describe("GET /budget/picture", () => {
     expect(g["Test Loan"]).toBe("cards");
     expect(g["Avalanche payment"]).toBe("cards");
     expect(g["Hobby"]).toBe("everyday");
-    expect(g["Rainy day"]).toBe("savings");
+    // Budget's own grouping puts a savings line with its backing (no bill behind it: Everyday): the card reads the same.
+    expect(g["Rainy day"]).toBe("everyday");
+  });
+
+  it("⭐ one grouping: every line's group in the picture is its group on the Budget page and in the picker", async () => {
+    const p = await picture();
+    const view = await monthView();
+    const split = (await (await fetch(`${baseUrl}/budget/weekly-split`)).json()) as { itemId?: string | null };
+    const cats = await db.select().from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, HH));
+    const weekly = weeklyCategoryIdsOf(view.lines, split.itemId ?? weeklyItemId);
+    // The Budget page: its envelope groups (Bills / Everyday / Debt payments), the weekly lines shown under Everyday.
+    const budgetPage = new Map(envelopesFromLines(view.lines, weekly).map((e) => [e.id, e.group]));
+    const budgetGroups = budgetGroupsOf(view.lines, split.itemId ?? weeklyItemId);
+    const asPicker = { bills: "bills", everyday: "everyday", debt: "cards" } as const;
+    expect(p.lines.length).toBeGreaterThan(5);
+    for (const l of p.lines) {
+      const c = cats.find((x) => x.id === l.categoryId)!;
+      // The picker's group for the same category (the shared function the web picker calls).
+      const picker = categoryGroupOf(c, weekly, budgetGroups);
+      expect(l.group, l.name).toBe(picker);
+      // Budget's group, with the weekly lines in their own group on top.
+      const onBudget = weekly.has(l.categoryId) ? "weekly" : asPicker[budgetPage.get(l.categoryId)!];
+      expect(l.group, l.name).toBe(onBudget);
+    }
+    expect(p.lines.filter((l) => l.group === "weekly").length).toBe(weekly.size);
   });
 });

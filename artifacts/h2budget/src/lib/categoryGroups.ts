@@ -12,7 +12,10 @@
 // A category's own group name ("Housing & Utilities", "Savings & Debt Payoff") decides nothing any more.
 // No money figure is computed here and no filing rule: it only orders what the app already holds.
 
-import { envelopesFromLines, weeklyCategoryIdsOf, type EnvelopeGroup, type MonthLineLike } from "@/lib/envelopeOver";
+import { AVALANCHE_GROUP_NAME, budgetGroupsOf, categoryGroupOf } from "@workspace/avalanche-core";
+import type { EnvelopeGroup, MonthLineLike } from "@/lib/envelopeOver";
+
+export { AVALANCHE_GROUP_NAME, budgetGroupsOf };
 
 export type PickerCategory = {
   id: string;
@@ -41,8 +44,6 @@ export const GROUP_LABEL: Record<GroupKey, string> = {
   system: "Not spending",
 };
 
-/** The system group the server writes for the Avalanche payment line (avalanchePaymentCategory / budgetDebtSync). */
-export const AVALANCHE_GROUP_NAME = "Avalanche — Extra to Highest APR";
 
 export type GroupContext = {
   /** The weekly split's category ids, in the split's own order (empty when there is no valid split). */
@@ -54,33 +55,10 @@ export type GroupContext = {
   weeklyItemId?: string | null;
 };
 
-/**
- * ⭐ WHERE BUDGET PUTS EACH CATEGORY: the group `envelopesFromLines` gives its month line (the call the Budget page
- * makes, with the weekly set the Budget page uses). Income lines are not envelopes: they read "income".
- */
-export function budgetGroupsOf(lines: readonly MonthLineLike[] | undefined, weeklyItemId?: string | null): ReadonlyMap<string, EnvelopeGroup | "income"> {
-  const out = new Map<string, EnvelopeGroup | "income">();
-  if (!lines || lines.length === 0) return out;
-  for (const l of lines) if (l.kind === "income" || l.planSource === "income") out.set(l.categoryId, "income");
-  for (const e of envelopesFromLines(lines, weeklyCategoryIdsOf(lines, weeklyItemId))) out.set(e.id, e.group);
-  return out;
-}
-
-/** A Budget group as the picker names it. */
-const PICKER_GROUP_OF_BUDGET: Record<EnvelopeGroup, Exclude<GroupKey, "suggested">> = { bills: "bills", everyday: "everyday", debt: "cards" };
-
 const byName = (a: PickerCategory, b: PickerCategory) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
 
 export function classifyCategory(c: PickerCategory, weekly: ReadonlySet<string>, budget: ReadonlyMap<string, EnvelopeGroup | "income"> = new Map()): Exclude<GroupKey, "suggested"> {
-  if (c.excludeFromBudget === true) return "system";
-  if (weekly.has(c.id)) return "weekly";
-  if (c.kind === "income") return "income";
-  const g = budget.get(c.id);
-  if (g) return g === "income" ? "income" : PICKER_GROUP_OF_BUDGET[g];
-  // No line in this month yet: say what the category is.
-  if (c.sourceKind === "auto_debts" || c.groupName === AVALANCHE_GROUP_NAME) return "cards";
-  if (c.sourceKind === "auto_bills") return "bills";
-  return "everyday";
+  return categoryGroupOf(c, weekly, budget);
 }
 
 /** The categories sorted into their groups, each A to Z (weekly in the split's order; cards: Avalanche, cards, loans). */
