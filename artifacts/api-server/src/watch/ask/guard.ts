@@ -25,14 +25,21 @@ import { maskName, type Money, type ToolOut } from "./figures";
 //     "one" passes only in plain idioms ("the one thing");
 //   - "12 percent" and "12%" must be a percentage a tool returned, never a count.
 //
+//   - a digit touching "_" is refused like one touching a letter (markdown italics around a number);
+//   - a money figure followed by "." and a digit run that is not 2 digits ("$71.000") is refused;
+//   - any character of category Nl or No (Roman-numeral glyphs, CJK numerals, circled and superscript digits),
+//     any letter outside the Latin script, the number emoji, and an upper-case Roman numeral token ("MCDL")
+//     are refused: they write a number with no ASCII digit.
+//
 // WHAT THIS CANNOT CATCH, stated plainly. The guard proves a figure was in this turn's tool
 // results; it cannot prove the figure is about what the sentence says. So:
 //   - a figure that IS in the tool results but belongs to something else passes
 //     ("Dining is $1,200 over" with $1,200 taken from rent);
 //   - a sign flip or a left/over swap passes ("$40 left" when it is $40 over), except for the one
-//     cheap check below: where a figure appears under exactly one of the four labels
-//     spent / left / over / owed in the results, a different one of those four words directly
-//     next to it ("over $71" for a spent figure) is refused;
+//     cheap check below: where a figure appears under exactly one meaning in the results
+//     (spent; in hand = left, remaining, under, to spare, ahead, available, saved; in the red =
+//     over, short, behind, owed, past due, overdrawn), a word of another meaning within 3 words of
+//     it, either side, is refused when no word beside it agrees ("over $71" for a spent figure);
 //   - a true figure in a false claim passes ("you are debt free" next to a real date);
 //   - names, ordering and plain-language claims ("the biggest", "improving") are not checked.
 // Code computes figures; this check only keeps the model from inventing them.
@@ -52,15 +59,28 @@ export interface Known {
   labels: Map<number, Set<string>>;
 }
 
-const LABEL_WORDS = ["spent", "left", "over", "owed"] as const;
-type Label = (typeof LABEL_WORDS)[number] | "other";
+// Three meanings a figure can carry, and the words that say each. A figure the results show under exactly one meaning
+// may not sit beside a word of another (up to 3 words away, any punctuation between, either side).
+type Label = "spent" | "hand" | "red" | "other";
+const LABEL_GROUP: Record<string, Exclude<Label, "other">> = {
+  spent: "spent",
+  left: "hand", remaining: "hand", under: "hand", spare: "hand", ahead: "hand", available: "hand", saved: "hand",
+  over: "red", short: "red", behind: "red", owed: "red", pastdue: "red", overdrawn: "red",
+};
 
 function labelOf(tool: string, key: string): Label {
   if (key === "spent") return "spent";
-  if (key === "left") return "left";
-  if (key === "over" || key === "overTotal") return "over";
-  if (tool === "debts" && (key === "total" || key === "balance")) return "owed";
+  if (key === "left") return "hand";
+  if (key === "over" || key === "overTotal") return "red";
+  if (tool === "debts" && (key === "total" || key === "balance")) return "red"; // owed
   return "other";
+}
+
+/** The label words of a stretch of text, nearest first from `fromEnd` (true = the stretch sits before the figure). */
+function labelWords(segment: string, fromEnd: boolean): string[] {
+  const words = (segment.toLowerCase().replace(/\bto spare\b/g, "spare").replace(/\bpast due\b/g, "pastdue").match(/[a-z]+/g) ?? []);
+  const near = fromEnd ? words.slice(-3).reverse() : words.slice(0, 3);
+  return near.filter((w) => LABEL_GROUP[w] !== undefined);
 }
 
 function collectLabels(tool: string, node: unknown, key: string, into: Map<number, Set<string>>): void {
@@ -139,8 +159,8 @@ const monthIndex = (w: string): number => {
 };
 
 // Money: $1,234 · $1234.5 · $ 12 · -$40 · "1,234 dollars" · "1234 bucks"
-const MONEY_SIGN = /\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|,\d)(\s?(?:k|m|mm|thousand|million|grand|bn|billion)\b)?/gi;
-const MONEY_WORD = /\b(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s+(?:dollars|bucks)\b/gi;
+const MONEY_SIGN = /\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?!\d|,\d|\.\d)(\s?(?:k|m|mm|thousand|million|grand|bn|billion)\b)?/gi;
+const MONEY_WORD = /(?<![\d.,$])\b(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s+(?:dollars|bucks)\b/gi;
 const NUMBER_WORD_MONEY = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|grand)\b[\w\s-]{0,30}?\b(?:dollars|bucks)\b/gi;
 
 const MON = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
@@ -152,7 +172,7 @@ const DATE_SLASH = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g;
 const MONTH_ONLY = new RegExp(`\\b(${MON})(?![a-z])`, "g");
 const WEEKDAY = /\b(Mon|Tues?|Wed(?:nes)?|Thu(?:rs?)?|Fri|Sat(?:ur)?|Sun)(?:day)?\b/g;
 const PERCENT = /(\d+(?:\.\d+)?)\s?(?:%|(?:percent|per cent|pct)(?![a-z]))/gi;
-const BARE = /(?<![\w.$])-?\d+(?:\.\d+)?(?![\w])/g;
+const BARE = /(?<![\w$])-?\d+(?:\.\d+)?(?![\w])/g;
 const ORDINAL = /(?<![\w.])(\d{1,2})(?:st|nd|rd|th)(?![a-z0-9])/gi;
 
 export interface GuardResult {
@@ -178,6 +198,9 @@ export function checkAnswer(answer: string, k: Known): GuardResult {
   const used = new Map<number, Money>();
   // Fractions written as one glyph ("½") cannot be checked; refuse them before normalising turns them into "1⁄2".
   if (/[\u00bc-\u00be\u2150-\u215f\u2189]/.test(answer)) missing.push("a fraction glyph");
+  // A number written with no ASCII digit: Roman-numeral glyphs, CJK numerals, circled / superscript / vulgar forms (Nl, No), number emoji.
+  const glyph = answer.match(/[\p{Nl}\p{No}\u{1F51F}\u{1F4AF}]/u);
+  if (glyph) missing.push(glyph[0]);
   let s = answer.normalize("NFKC");
   // After NFKC only ASCII digits may remain: any other decimal digit (Arabic-Indic ...) hides a number from every check below.
   const oddDigit = s.match(/(?![0-9])\p{Nd}/u);
@@ -206,28 +229,35 @@ export function checkAnswer(answer: string, k: Known): GuardResult {
   };
   s = blank(s, NUMBER_WORD_MONEY, (m) => missing.push(String(m[0]).trim()));
   const moneyAt: Array<{ start: number; end: number; whole: number }> = [];
+  const moneySpans: Array<[number, number]> = [];
   s = s.replace(MONEY_SIGN, (...args) => {
     const m = args.slice(0, -2) as unknown as RegExpMatchArray;
     const at = args[args.length - 2] as number;
     money(m, String(args[0]));
-    if (!m[2] && !m[3]) moneyAt.push({ start: at, end: at + String(args[0]).length, whole: Number(String(m[1]).replace(/,/g, "")) });
+    moneySpans.push([at, at + String(args[0]).length]);
+    if (!m[3]) moneyAt.push({ start: at, end: at + String(args[0]).length, whole: Math.round((Number(String(m[1]).replace(/,/g, "")) * 100 + Number(String(m[2] ?? "0").padEnd(2, "0"))) / 100) });
     return " ".repeat(String(args[0]).length);
   });
   s = blank(s, MONEY_WORD, (m) => money(m, m[0]));
+  // A "$" figure the patterns above could not read whole ("$71.000", "$1,2345") is not a figure a tool gave.
+  s = blank(s, /\$\s?[.,]*\d[\d.,]*/g, (m) => missing.push(m[0]!.trim()));
 
-  // The one cheap label check: a figure that the results show under exactly one of spent / left / over / owed
-  // must not sit directly next to a different one of those words ("over $71" for a spent figure).
-  for (const f of moneyAt) {
+  // The label check: a figure the results show under exactly one meaning (spent / in hand / in the red) is refused when
+  // the nearest meaning-word on a side of it belongs to another meaning and no word beside it agrees with it.
+  // A word between two figures stops at the next figure and at a sentence end, so "Spent $71, left $79" is judged per figure.
+  moneyAt.sort((a, b) => a.start - b.start);
+  for (let i = 0; i < moneyAt.length; i++) {
+    const f = moneyAt[i]!;
     const set = k.labels.get(f.whole);
     if (!set || set.size !== 1) continue;
     const only = [...set][0] as Label;
     if (only === "other") continue;
-    const before = /([a-z]+)(?:\s+(?:by|of|is|was|at|about))?\s*-?$/i.exec(text0.slice(0, f.start).replace(/-$/, ""));
-    const after = /^\s*([a-z]+)/i.exec(text0.slice(f.end));
-    for (const w of [before?.[1], after?.[1]]) {
-      const lw = w?.toLowerCase();
-      if (lw && (LABEL_WORDS as readonly string[]).includes(lw) && lw !== only) missing.push(`${lw} ${text0.slice(f.start, f.end).trim()}`);
-    }
+    const prevEnd = i > 0 ? moneyAt[i - 1]!.end : 0;
+    const nextStart = i + 1 < moneyAt.length ? moneyAt[i + 1]!.start : text0.length;
+    const cutBefore = text0.slice(prevEnd, f.start).split(/[.!?;\n]/).pop() ?? "";
+    const cutAfter = text0.slice(f.end, nextStart).split(/[.!?;\n]/)[0] ?? "";
+    const sides = [labelWords(cutBefore, true)[0], labelWords(cutAfter, false)[0]].filter((w): w is string => w !== undefined);
+    if (sides.length > 0 && !sides.some((w) => LABEL_GROUP[w] === only)) missing.push(`${sides[0]} ${text0.slice(f.start, f.end).trim()}`);
   }
 
   // ── dates ────────────────────────────────────────────────────────────────
@@ -285,14 +315,21 @@ export function checkAnswer(answer: string, k: Known): GuardResult {
   for (const n of [...k.names].sort((a, c) => c.length - a.length)) {
     if (n.length >= 2 && /[a-z]/i.test(n)) s = s.split(n).join(" ".repeat(n.length));
   }
+  // Any letter outside the Latin script (CJK numerals, Greek, Cyrillic ...) can write a number the checks cannot read.
+  const foreign = s.match(/(?!\p{Script=Latin})\p{L}/u);
+  if (foreign) missing.push(foreign[0]);
+  // An upper-case Roman numeral ("MCDL"), unless a tool produced it as a name (names are already cut out above).
+  for (const m of s.matchAll(/(?<![A-Za-z])[IVXLCDM]{2,}(?![A-Za-z])/g)) {
+    if (/^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(m[0])) missing.push(m[0]);
+  }
   // An ordinal is a day-of-month: it must be one of a date a tool returned.
   s = blank(s, ORDINAL, (m) => {
     const day = Number(m[1]);
     if (![...k.dates].some((iso) => Number(iso.slice(8, 10)) === day)) missing.push(m[0]!);
   });
   // A digit run touching a letter ("1200k", "1234USD", "USD1234", "450dollars", "1.2k") is a figure written around the money check.
-  for (const m of s.matchAll(/[a-z]+[\d]+[\w.]*|\d[\d,.]*[a-z]+\w*/gi)) missing.push(m[0]);
-  s = s.replace(/[a-z]+[\d]+[\w.]*|\d[\d,.]*[a-z]+\w*/gi, (t) => " ".repeat(t.length));
+  for (const m of s.matchAll(/[a-z_]+[\d]+[\w.]*|_+\d[\w.]*|\d[\d,.]*[a-z_]+\w*/gi)) missing.push(m[0]);
+  s = s.replace(/[a-z_]+[\d]+[\w.]*|_+\d[\w.]*|\d[\d,.]*[a-z_]+\w*/gi, (t) => " ".repeat(t.length));
   s = s.replace(BARE, (tok) => {
     const v = Number(tok);
     const isYear = Number.isInteger(v) && v >= 1900 && v <= 2100 && k.years.has(v);
