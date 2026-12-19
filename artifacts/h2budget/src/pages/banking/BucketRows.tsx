@@ -1,3 +1,4 @@
+import { useCardNames } from "@/hooks/use-card-names";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import type {
@@ -144,7 +145,8 @@ function SuggestionAnswer({ row, target }: { row: BankingReviewRow; target: Targ
 
 function RowLine({ row, href, bucket, first, onOpen }: { row: BankingReviewRow; href: string | null; bucket: BankingReviewBucketName; first?: React.RefObject<HTMLLIElement | null>; onOpen?: (row: BankingReviewRow) => void }) {
   const plan = planLine(row);
-  const name = row.displayName || row.description;
+  const cardNames = useCardNames();
+  const name = cardNames.inLabel(row.displayName || row.description);
   const note = classificationNote(row);
   // (Task 6, A2) An Unclear row the bank's evidence leaves open: why, in Spending's words, and what it may be.
   const unresolved = row.reason === "evidence_unresolved";

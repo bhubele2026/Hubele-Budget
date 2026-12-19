@@ -1,3 +1,4 @@
+import { useCardNames } from "@/hooks/use-card-names";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Collapse } from "@/components/collapse";
 import {
@@ -54,6 +55,7 @@ export function OpenRow(props: {
   onClosed?: () => void;
 }) {
   const { line } = props;
+  const cardNames = useCardNames();
   // The details mount closed and glide open on the next frame (Collapse never animates its own first paint).
   const [shown, setShown] = useState(false);
   const wantOpen = props.open ?? true;
@@ -128,7 +130,7 @@ export function OpenRow(props: {
             <div key={t.id} role="row" data-testid={`charge-${t.id}`} className={`${CHARGE_GRID} border-b border-brand-line py-2 text-label`}>
               <span role="cell" className="whitespace-nowrap">{dayWord(t.occurredOn)}</span>
               <span role="cell" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-                {t.displayName || t.description}
+                {cardNames.inLabel(t.displayName || t.description)}
                 {t.pending ? <Chip>Pending</Chip> : null}
               </span>
               <span role="cell" className="hidden truncate text-secondary-ink sm:block">{t.account ?? ""}</span>
@@ -136,7 +138,7 @@ export function OpenRow(props: {
                 <CategorySelect
                   value={line.categoryId}
                   options={options}
-                  ariaLabel={`Category for ${t.displayName || t.description}`}
+                  ariaLabel={`Category for ${cardNames.inLabel(t.displayName || t.description)}`}
                   onChange={(next) => {
                     if (next !== line.categoryId) props.onReassign(t.id, next, t.categoryId ?? null);
                   }}

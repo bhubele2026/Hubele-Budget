@@ -5,6 +5,7 @@
 //   the week's biggest charges     : the Cards page's own first list (this week, both cards, 100 rows at most),
 //                                    ranked by size. A bounded read; never an unbounded pull.
 // The spine never carries an amount owed; balances come from the summary, as on the Cards page.
+import { useCardNames } from "@/hooks/use-card-names";
 import { useMemo } from "react";
 import { useListTransactions, getListTransactionsQueryKey } from "@workspace/api-client-react";
 import { useGetAmexSummary, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
@@ -33,16 +34,17 @@ export default function CardsCard() {
   );
   const maxOwed = cards.reduce((m, c) => Math.max(m, c.owed == null ? 0 : Number(c.owed)), 0);
 
+  const cardNames = useCardNames();
   const charges = useMemo(() => {
     const out: Array<{ id: string; name: string; amount: number }> = [];
     for (const t of listQ.data ?? []) {
       if (t.isTransfer || !isCountedSpend(t)) continue;
       const a = displayAmount(t.amount, null, t.source);
       if (!(a < 0)) continue;
-      out.push({ id: t.id, name: t.displayName || t.description, amount: -a });
+      out.push({ id: t.id, name: cardNames.inLabel(t.displayName || t.description), amount: -a });
     }
     return out.sort((x, y) => y.amount - x.amount).slice(0, CHARGES_SHOWN);
-  }, [listQ.data]);
+  }, [listQ.data, cardNames]);
   const maxCharge = charges[0]?.amount ?? 0;
 
   const period = cardsPeriodLabel("wk", first.summary);

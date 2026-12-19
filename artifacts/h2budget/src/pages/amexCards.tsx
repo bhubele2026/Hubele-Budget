@@ -1,3 +1,4 @@
+import { useCardNames } from "@/hooks/use-card-names";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -75,6 +76,7 @@ const MODES: ReadonlyArray<{ value: RangeMode; label: string }> = [
 const MODE_WORD: Record<RangeMode, string> = { wk: "week", mo: "month", yr: "year" };
 
 export default function CardsPage() {
+  const cardNames = useCardNames();
   const { toast } = useToast();
   const qc = useQueryClient();
   const { offerBulkRecategorize, previewDialog } = useBulkRecategorizePrompt();
@@ -438,7 +440,7 @@ export default function CardsPage() {
                 ) : (
                   shown.map((t) => {
                     const day = shortDate(t.occurredOn.slice(0, 10));
-                    const merchant = t.displayName || t.description;
+                    const merchant = cardNames.inLabel(t.displayName || t.description);
                     const noCategory = !t.categoryId || t.categoryId === uncategorizedId;
                     const open = openRow === t.id;
                     return (

@@ -1,3 +1,4 @@
+import { useCardNames } from "@/hooks/use-card-names";
 import { Collapse } from "@/components/collapse";
 import * as React from "react";
 import type { Transaction } from "@workspace/api-client-react";
@@ -163,7 +164,9 @@ export function AccountTransactionRow({
   unsure = false,
   nameRenames = false,
 }: AccountTransactionRowProps) {
-  const merchant = tx.displayName || tx.description;
+  const cardNames = useCardNames();
+  // The card is named once everywhere: a recorded payment's saved debt name prints as the card's one title (display only).
+  const merchant = cardNames.inLabel(tx.displayName || tx.description);
   return (
     <div
       className={cn(

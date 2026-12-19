@@ -9,7 +9,7 @@ import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate, weekdayDate } from "@/lib/dates";
 import { addDaysIso, dueNote, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
-import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, RankedBars, cents, table, td, tdNum, th, whole } from "@/ui";
+import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, cents, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
@@ -187,7 +187,7 @@ export function ForecastScreen({
         />
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-4" data-testid="forecast-lower">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,1.2fr)_minmax(0,0.8fr)]" data-testid="forecast-lower">
         <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
         <div className="space-y-4">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
@@ -378,7 +378,6 @@ function NextDays({
 
   return (
     <Card
-      className="lg:col-span-2"
       title={`Next ${days} days`}
       aside={
         <button
@@ -399,10 +398,10 @@ function NextDays({
         </p>
       ) : (
         <div className={days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}>
-          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4`} data-testid="next-days-list">
+          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
             <thead>
               <tr>
-                <th className={th}>Day</th>
+                <th className={`${th} w-px whitespace-nowrap`}>Day</th>
                 <th className={`${th} hidden sm:table-cell`}>
                   <span className="sr-only">Item</span>
                 </th>
@@ -424,9 +423,9 @@ function NextDays({
                     {/* A phone has no room for a column of names: the name sits under the day. */}
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
-                  <td className={`${td} hidden max-w-[20rem] sm:table-cell`}>
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="whitespace-nowrap">{r.name}</span>
+                  <td className={`${td} hidden w-full max-w-0 sm:table-cell`}>
+                    <div className="flex items-baseline gap-x-2 whitespace-nowrap">
+                      <span className="min-w-0 truncate" title={r.name}>{r.name}</span>
                       {r.note ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-note">· {r.note}</span> : null}
                     </div>
                   </td>
@@ -467,7 +466,22 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
   if (rows.length === 0) return null;
   return (
     <Card title="Biggest ahead" data-testid="biggest-ahead">
-      <RankedBars rows={rows} tone="ink" />
+      {/* No bars here: a bar shrinks the name's room. One line a row: the name takes the room, the date is quiet, the amount sits right. */}
+      <div data-testid="biggest-ahead-list">
+        {rows.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            onClick={r.onClick}
+            data-testid="biggest-ahead-row"
+            className="press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-control py-1.5 text-left text-body hover:bg-chrome-hover"
+          >
+            <span className="truncate text-foreground" title={r.name}>{r.name}</span>
+            <span className="whitespace-nowrap text-label text-secondary-ink">{r.note}</span>
+            <span className="fig min-w-[3.5rem] whitespace-nowrap text-right font-medium text-foreground">{r.amount}</span>
+          </button>
+        ))}
+      </div>
     </Card>
   );
 }
