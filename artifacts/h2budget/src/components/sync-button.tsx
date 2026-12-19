@@ -229,7 +229,7 @@ export function SyncButton({
             void runSync();
           }}
           disabled={isPending}
-          title={displayError ?? relative}
+          title={displayError ?? (tip || relative)}
           data-testid="button-sync-plaid"
         >
           Sync
