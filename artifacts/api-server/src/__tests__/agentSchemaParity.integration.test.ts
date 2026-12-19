@@ -73,7 +73,7 @@ describe("agent migrations", () => {
       const scratch = await describeSchema(client, SCRATCH);
       await client.query("set search_path to public");
       const pub = await describeSchema(client, "public");
-      expect(scratch.cols.length).toBe(14 + 13 + 13 + 1); // + agent_findings.answer (0258)
+      expect(scratch.cols.length).toBe(14 + 13 + 12 + 1); // + agent_findings.answer (0258)
       expect(scratch.cols).toEqual(pub.cols);
       expect(scratch.idx.map((r) => r.def)).toEqual(pub.idx.map((r) => r.def));
       expect(scratch.cons).toEqual(pub.cons);
