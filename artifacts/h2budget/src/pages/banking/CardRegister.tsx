@@ -19,7 +19,8 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { fmtMoney } from "@/lib/money";
 import { shiftedRange } from "@/lib/registerRange";
 import type { RangeMode } from "@/lib/timeRange";
-import { Chip, CategorySelect, emptyNote } from "@/ui";
+import { CategoryChooser } from "@/components/category-chooser";
+import { Chip, emptyNote } from "@/ui";
 import type { AccountEntry } from "@/pages/next/accounts/entries";
 import { RegisterFrame, RegisterGroup } from "./RegisterFrame";
 import { RegisterToolbar } from "./RegisterToolbar";
@@ -124,11 +125,11 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
       rows={rows === undefined ? "" : `${list.length}${capped ? "+" : ""} ${list.length === 1 ? "row" : "rows"}`}
     >
       {selected.size > 0 ? (
-        <CategorySelect
+        <CategoryChooser
           ariaLabel="Category for the selected rows"
           value=""
           placeholder={`Category · ${selected.size}`}
-          options={(categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
+          categories={categories}
           onChange={(v) => void bulkCategory(v)}
         />
       ) : null}

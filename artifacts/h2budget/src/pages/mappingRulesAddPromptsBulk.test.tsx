@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { pickCategoryValue } from "@/pages/__test-helpers__/pickCategory";
 import {
   render,
   screen,
@@ -36,6 +37,7 @@ const toastMock = vi.fn<(opts: ToastCall) => { dismiss: () => void }>(() => ({
 
 const offerBulkRecategorizeMock = vi.fn();
 
+vi.mock("@/hooks/use-category-picker-data", () => ({ useCategoryPickerData: () => ({ meta: new Map(), ctx: {}, candidates: [] }) }));
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: toastMock }),
 }));
@@ -295,17 +297,9 @@ describe("(#235) Mapping Rules — Add form still surfaces 'Apply to past' promp
     // category); the matchType already defaults to "contains" so we
     // only need to flip the category select to a real value before
     // the Add button enables.
-    const selects = screen.getAllByTestId("mock-select");
-    // Find the one whose options include "cat-1" (the category select).
-    const categorySelect = selects.find((sel) =>
-      Array.from(sel.querySelectorAll("option")).some(
-        (o) => (o as HTMLOptionElement).value === "cat-1",
-      ),
-    ) as HTMLSelectElement | undefined;
+    const categorySelect = screen.getByLabelText("Assign to category");
     expect(categorySelect).toBeTruthy();
-    await act(async () => {
-      fireEvent.change(categorySelect!, { target: { value: "cat-1" } });
-    });
+    await pickCategoryValue(categorySelect, "cat-1");
 
     // Click Add.
     const addBtn = screen.getByTestId("btn-add-rule") as HTMLButtonElement;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CategoryChooser } from "@/components/category-chooser";
 import { Filter, Search } from "lucide-react";
 import {
   Select,
@@ -139,23 +140,18 @@ export function AccountFilterBar({
             </div>
             <div className="flex flex-col gap-1">
               <label className={fieldLabel}>Category</label>
-              <Select
+              <CategoryChooser
                 value={categoryFilter}
-                onValueChange={onCategoryFilterChange}
-              >
-                <SelectTrigger className="h-9 w-44" data-testid="select-category">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All categories</SelectItem>
-                  <SelectItem value="uncategorized">Uncategorized</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={onCategoryFilterChange}
+                categories={categories}
+                leading={[
+                  { value: "all", label: "All categories" },
+                  { value: "uncategorized", label: "Uncategorized" },
+                ]}
+                ariaLabel="Category"
+                testId="select-category"
+                className="h-9 w-44"
+              />
             </div>
             {members.length > 0 && (
               <div className="flex flex-col gap-1">

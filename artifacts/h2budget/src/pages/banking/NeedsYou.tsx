@@ -32,7 +32,9 @@ import { householdToday } from "@/lib/householdDay";
 import { AddBillFromRowDialog, seedFromBankRow, type AddBillSeed } from "@/components/add-bill-from-row-dialog";
 import { isTyping } from "@/lib/reviewQueue";
 import { cn } from "@/lib/utils";
-import { btnLink, btnSecondarySm, btnSm, Card, cents, CategorySelect, Chip, emptyNote } from "@/ui";
+import { CategoryChooser } from "@/components/category-chooser";
+import { directionOfAmount } from "@/lib/categoryGroups";
+import { btnLink, btnSecondarySm, btnSm, Card, cents, ChoiceSelect, Chip, emptyNote } from "@/ui";
 import { useCardNames } from "@/hooks/use-card-names";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
 import { ProposedFixes } from "./ProposedFixes";
@@ -599,25 +601,37 @@ export function NeedsYou({
     return (
       <div className="relative min-w-0" data-testid={`ny-cat-${item.id}`} data-sure={sureDot ? "" : undefined}>
         {sureDot ? <span aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-2 -translate-y-1/2 rounded-full bg-chip-good-ink" data-testid={`ny-sure-${item.id}`} /> : null}
-        <CategorySelect
-          value={v}
-          onChange={onChange}
-          onClick={(e) => e.stopPropagation()}
-          ariaLabel={`${label}: ${item.name}`}
-          unsure={unsure}
-          testId={`ny-pick-${item.id}`}
-          className={cn("w-full", sureDot && "pl-6")}
-          placeholder={item.kind === "match" ? "Pick a match" : "Pick a category"}
-          options={
-            item.kind === "match"
-              ? [
-                  ...(item.suggestion && canOk(item) ? [{ value: "sug", label: shortMatchLabel(item.suggestion, planned) }] : []),
-                  ...candidates.map((p) => ({ value: `plan:${p.key}`, label: `${p.label} · ${dayWords(p.scheduledDate)}` })),
-                  { value: "none", label: "Not a planned payment" },
-                ]
-              : cats.map((c) => ({ value: c.id, label: c.name }))
-          }
-        />
+        {item.kind === "match" ? (
+          <ChoiceSelect
+            value={v}
+            onChange={onChange}
+            onClick={(e) => e.stopPropagation()}
+            ariaLabel={`${label}: ${item.name}`}
+            unsure={unsure}
+            testId={`ny-pick-${item.id}`}
+            className={cn("w-full", sureDot && "pl-6")}
+            placeholder="Pick a match"
+            options={[
+              ...(item.suggestion && canOk(item) ? [{ value: "sug", label: shortMatchLabel(item.suggestion, planned) }] : []),
+              ...candidates.map((p) => ({ value: `plan:${p.key}`, label: `${p.label} · ${dayWords(p.scheduledDate)}` })),
+              { value: "none", label: "Not a planned payment" },
+            ]}
+          />
+        ) : (
+          <CategoryChooser
+            value={v}
+            onChange={onChange}
+            onClick={(e) => e.stopPropagation()}
+            ariaLabel={`${label}: ${item.name}`}
+            unsure={unsure}
+            testId={`ny-pick-${item.id}`}
+            className={cn("w-full", sureDot && "pl-6")}
+            categories={cats}
+            direction={directionOfAmount(item.amount)}
+            suggestedIds={item.suggestion?.categoryId ? [item.suggestion.categoryId] : undefined}
+            amount={item.amount}
+          />
+        )}
       </div>
     );
   };

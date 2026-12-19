@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { pickCategoryValue } from "@/pages/__test-helpers__/pickCategory";
 import { openAllRuleCategories } from "./__test-helpers__/mapping-rules-mocks";
 import {
   render,
@@ -33,6 +34,7 @@ const toastMock = vi.fn<(opts: ToastCall) => { dismiss: () => void }>(() => ({
   dismiss: vi.fn(),
 }));
 
+vi.mock("@/hooks/use-category-picker-data", () => ({ useCategoryPickerData: () => ({ meta: new Map(), ctx: {}, candidates: [] }) }));
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: toastMock }),
 }));
@@ -307,9 +309,7 @@ describe("(#231) Mapping Rules — bulk change category", () => {
     // Sanity: the existing bulk-delete button is still adjacent.
     expect(screen.getByTestId("rule-bulk-delete")).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.change(changeSelect, { target: { value: "cat-2" } });
-    });
+    await pickCategoryValue(changeSelect, "cat-2");
 
     // One PATCH per selected rule, all swapping in cat-2.
     await waitFor(() => {
@@ -372,9 +372,7 @@ describe("(#231) Mapping Rules — bulk change category", () => {
     const changeSelect = screen.getByTestId(
       "rule-bulk-change-category",
     ) as HTMLSelectElement;
-    await act(async () => {
-      fireEvent.change(changeSelect, { target: { value: "cat-1" } });
-    });
+    await pickCategoryValue(changeSelect, "cat-1");
 
     await waitFor(() => {
       expect(updateMappingRuleMock).toHaveBeenCalledTimes(1);

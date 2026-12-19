@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { pickCategoryValue, pickerValue, pickerText } from "@/pages/__test-helpers__/pickCategory";
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
@@ -48,6 +49,7 @@ const createMutate = vi.fn();
 const toastMock = vi.fn((_t: unknown) => ({ dismiss: vi.fn() }));
 const location = vi.fn();
 
+vi.mock("@/hooks/use-category-picker-data", () => ({ useCategoryPickerData: () => ({ meta: new Map(), ctx: {}, candidates: [] }) }));
 vi.mock("wouter", () => ({
   useSearch: () => `month=${TEST_MONTH}`,
   useLocation: () => ["/budget", location],
@@ -230,7 +232,7 @@ describe("a row opens in place", () => {
     renderPage();
     fireEvent.click(screen.getByTestId("row-c-shop"));
     const picker = screen.getByLabelText("Category for SHOP ONE");
-    fireEvent.change(picker, { target: { value: "c-fun" } });
+    await pickCategoryValue(picker, "c-fun");
     await waitFor(() => expect(updateTxMock).toHaveBeenCalledWith({ id: "t1", data: { categoryId: "c-fun" } }));
     const toastArg = toastMock.mock.calls[0]![0] as { title: string; action: React.ReactElement };
     expect(toastArg.title).toBe("Categorized");
@@ -364,7 +366,7 @@ describe("the weekly spending amount", () => {
     txByCategory["c-dine"] = [{ id: "d1", description: "CAFE", amount: "-12.00", occurredOn: "2026-05-02", categoryId: "c-dine", isTransfer: false }];
     renderPage();
     openAll("c-dine");
-    fireEvent.change(screen.getByLabelText("Category for CAFE"), { target: { value: "c-fun" } });
+    await pickCategoryValue(screen.getByLabelText("Category for CAFE"), "c-fun");
     await waitFor(() => expect(updateTxMock).toHaveBeenCalledWith({ id: "d1", data: { categoryId: "c-fun" } }));
   });
 

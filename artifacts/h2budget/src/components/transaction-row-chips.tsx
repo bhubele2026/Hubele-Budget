@@ -1,19 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Wand2, X } from "lucide-react";
 import type { Transaction } from "@workspace/api-client-react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { CategoryChooser } from "@/components/category-chooser";
+import { displayAmount } from "@/lib/amountDisplay";
+import { directionOfAmount } from "@/lib/categoryGroups";
 
 export type TxRowCategory = { id: string; name: string };
 
@@ -86,6 +76,11 @@ function suggestCategories(
   return out;
 }
 
+const REMEMBERS = "Remembers this merchant.";
+
+/** The row's amount as the screen shows it (an Amex workbook row is stored the other way round). */
+const shownAmount = (tx: Transaction) => displayAmount(tx.amount, null, tx.source);
+
 /**
  * Task #451 — Inline category override surfaced on rows that already
  * have a category (whether assigned by a mapping rule or set manually).
@@ -107,10 +102,18 @@ function InlineCategoryPicker({
   categories: TxRowCategory[];
   onPick: (categoryId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <CategoryChooser
+      value={tx.categoryId ?? ""}
+      categories={categories}
+      direction={directionOfAmount(shownAmount(tx))}
+      amount={shownAmount(tx)}
+      footer={REMEMBERS}
+      // Skip the no-op PATCH when the user picks the category the row already has — avoids a misleading
+      // "Categorized" toast and the server's mapping-rule auto-learn / repoint side effects.
+      onChange={(id) => id !== tx.categoryId && onPick(id)}
+      optionTestId={(id) => `option-inline-category-${tx.id}-${id}`}
+      trigger={
         <span
           role="button"
           tabIndex={0}
@@ -120,41 +123,8 @@ function InlineCategoryPicker({
         >
           {currentName}
         </span>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Search category…" />
-          <CommandList>
-            <CommandEmpty>No category</CommandEmpty>
-            <CommandGroup>
-              {categories.map((c) => (
-                <CommandItem
-                  key={c.id}
-                  value={c.name}
-                  onSelect={() => {
-                    setOpen(false);
-                    // Skip the no-op PATCH when the user picks the
-                    // category the row already has — avoids surfacing
-                    // a misleading "Categorized" toast and prevents
-                    // the server's mapping-rule auto-learn / repoint
-                    // side effects from firing on a same-category
-                    // selection.
-                    if (c.id === tx.categoryId) return;
-                    onPick(c.id);
-                  }}
-                  data-testid={`option-inline-category-${tx.id}-${c.id}`}
-                >
-                  {c.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-          <div className="border-t border-brand-line px-2 py-1.5 text-micro text-neutral-500">
-            Remembers this merchant.
-          </div>
-        </Command>
-      </PopoverContent>
-    </Popover>
+      }
+    />
   );
 }
 
@@ -167,12 +137,23 @@ function CategorizeChip({
   categories: TxRowCategory[];
   onPick: (categoryId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const suggestions = useMemo(
     () => suggestCategories(tx.description, categories),
     [tx.description, categories],
   );
   const top = suggestions[0];
+  const picker = (trigger: ReactNode) => (
+    <CategoryChooser
+      value=""
+      categories={categories}
+      direction={directionOfAmount(shownAmount(tx))}
+      amount={shownAmount(tx)}
+      suggestedIds={suggestions.map((s) => s.id)}
+      footer={REMEMBERS}
+      onChange={(id) => id && onPick(id)}
+      trigger={trigger}
+    />
+  );
   if (top) {
     return (
       <span className="inline-flex items-center gap-1">
@@ -187,95 +168,18 @@ function CategorizeChip({
               the applied-category chip on the row above it. */}
           <Wand2 className="h-3 w-3" /> Use {top.name}
         </button>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={CHIP_INTERACTIVE}
-              data-testid={`badge-uncategorized-${tx.id}`}
-            >
-              Other…
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-64 p-0" align="start">
-            <Command>
-              <CommandInput placeholder="Search category…" />
-              <CommandList>
-                <CommandEmpty>No category</CommandEmpty>
-                {suggestions.length > 1 && (
-                  <CommandGroup heading="Suggested">
-                    {suggestions.slice(1).map((c) => (
-                      <CommandItem
-                        key={`s-${c.id}`}
-                        onSelect={() => {
-                          onPick(c.id);
-                          setOpen(false);
-                        }}
-                      >
-                        {c.name}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                )}
-                <CommandGroup heading="All categories">
-                  {categories.map((c) => (
-                    <CommandItem
-                      key={c.id}
-                      onSelect={() => {
-                        onPick(c.id);
-                        setOpen(false);
-                      }}
-                    >
-                      {c.name}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-              <div className="border-t border-brand-line px-2 py-1.5 text-micro text-neutral-500">
-                Remembers this merchant.
-              </div>
-            </Command>
-          </PopoverContent>
-        </Popover>
+        {picker(
+          <button type="button" className={CHIP_INTERACTIVE} data-testid={`badge-uncategorized-${tx.id}`}>
+            Other…
+          </button>,
+        )}
       </span>
     );
   }
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={`${CHIP_INTERACTIVE} inline-flex items-center gap-1`}
-          data-testid={`badge-uncategorized-${tx.id}`}
-        >
-          <Wand2 className="h-3 w-3" /> Categorize
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Search category…" />
-          <CommandList>
-            <CommandEmpty>No category</CommandEmpty>
-            <CommandGroup>
-              {categories.map((c) => (
-                <CommandItem
-                  key={c.id}
-                  onSelect={() => {
-                    onPick(c.id);
-                    setOpen(false);
-                  }}
-                >
-                  {c.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-          <div className="border-t border-brand-line px-2 py-1.5 text-micro text-neutral-500">
-            Remembers this merchant.
-          </div>
-        </Command>
-      </PopoverContent>
-    </Popover>
+  return picker(
+    <button type="button" className={`${CHIP_INTERACTIVE} inline-flex items-center gap-1`} data-testid={`badge-uncategorized-${tx.id}`}>
+      <Wand2 className="h-3 w-3" /> Categorize
+    </button>,
   );
 }
 

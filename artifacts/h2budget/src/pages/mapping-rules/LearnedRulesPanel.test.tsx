@@ -1,4 +1,5 @@
 import React from "react";
+import { pickCategoryValue, pickerValue, pickerText } from "@/pages/__test-helpers__/pickCategory";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, waitFor, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, MutationCache } from "@tanstack/react-query";
@@ -195,7 +196,7 @@ describe("LearnedRulesPanel (F2)", () => {
     await openRow("r2");
     expect(screen.getByTestId("learned-rule-confirmed-r1").textContent).toBe("Confirmed 6 times · last Oct 5");
     expect(screen.getByTestId("learned-rule-confirmed-r2").textContent).toBe("Confirmed 1 time · last Oct 6");
-    expect((screen.getByTestId("learned-rule-category-r1") as HTMLSelectElement).value).toBe("c1");
+    expect(pickerValue(screen.getByTestId("learned-rule-category-r1"))).toBe("c1");
     expect((screen.getByTestId("learned-rule-scope-r1") as HTMLSelectElement).value).toBe("merchant");
     expect(screen.getByTestId("learned-rule-off").dataset.disabled).toBe("true");
     expect(within(screen.getByTestId("learned-rule-off")).getByText("Off")).toBeTruthy();
@@ -218,11 +219,11 @@ describe("LearnedRulesPanel (F2)", () => {
       expect((screen.getByTestId("learned-rule-scope-r1") as HTMLSelectElement).value).toBe("merchant_account"),
     );
 
-    fireEvent.change(screen.getByTestId("learned-rule-category-r1"), { target: { value: "c3" } });
+    await pickCategoryValue(screen.getByTestId("learned-rule-category-r1"), "c3");
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
     expect(calls.filter((c) => c.method === "PATCH")[1]!.body).toEqual({ categoryId: "c3" });
     await waitFor(() =>
-      expect((screen.getByTestId("learned-rule-category-r1") as HTMLSelectElement).value).toBe("c3"),
+      expect(pickerValue(screen.getByTestId("learned-rule-category-r1"))).toBe("c3"),
     );
     // A learned-rule edit moves no money: no spine, report or ledger refresh.
     expect(invalidated(invalidate, ["/api/learned-rules"])).toBe(true);
@@ -236,14 +237,14 @@ describe("LearnedRulesPanel (F2)", () => {
       { method: "PATCH", path: /\/api\/learned-rules\/r1$/, status: 400, body: { error: "nope" } },
     ]);
     await openRow("r1");
-    fireEvent.change(await screen.findByTestId("learned-rule-category-r1"), { target: { value: "c2" } });
+    await pickCategoryValue(await screen.findByTestId("learned-rule-category-r1"), "c2");
     await waitFor(() =>
       expect(toastMock).toHaveBeenCalledWith({
         title: "Couldn't change the category. It's as it was.",
         variant: "destructive",
       }),
     );
-    expect((screen.getByTestId("learned-rule-category-r1") as HTMLSelectElement).value).toBe("c1");
+    expect(pickerValue(screen.getByTestId("learned-rule-category-r1"))).toBe("c1");
   });
 
   it("offers a narrower scope only when the rule has an account or an amount band", async () => {
@@ -296,9 +297,9 @@ describe("LearnedRulesPanel (F2)", () => {
   it("a rule pointing at a category outside the list still shows that category's name", async () => {
     setup([{ method: "GET", path: LIST, body: [rule("r1", { categoryId: "cx" })] }]);
     await openRow("r1");
-    const sel = (await screen.findByTestId("learned-rule-category-r1")) as HTMLSelectElement;
-    expect(sel.value).toBe("cx");
-    expect(sel.selectedOptions[0]!.textContent).toBe("Uncategorized");
+    const sel = await screen.findByTestId("learned-rule-category-r1");
+    expect(pickerValue(sel)).toBe("cx");
+    expect(pickerText(sel)).toBe("Uncategorized");
   });
 
   it("Turn off PATCHes disabled; an off rule cannot file past charges", async () => {

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Transaction } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
 import { SplitByCategoryHost } from "./SplitByCategoryHost";
+import { pickCategory, pickerValue } from "@/pages/__test-helpers__/pickCategory";
 import { MerchantRenamePopover } from "@/components/merchant-rename-popover";
 
 /**
@@ -88,7 +89,7 @@ describe("Split by category", () => {
     expect(remainder.textContent).toBe("Left to assign $8.40");
     expect(save.disabled).toBe(true);
     type("Amount for part 2", "8.40");
-    fireEvent.change(screen.getByLabelText("Category for part 2"), { target: { value: "c2" } });
+    await pickCategory(screen.getByLabelText("Category for part 2"), "Dining out");
     expect(remainder.textContent).toBe("Balanced $0.00");
     expect(save.disabled).toBe(false);
     type("Amount for part 2", "9");
@@ -141,7 +142,7 @@ describe("Split by category", () => {
     mount();
     await open();
     expect((screen.getByLabelText("Amount for part 1") as HTMLInputElement).value).toBe("10.00");
-    expect((screen.getByLabelText("Category for part 2") as HTMLSelectElement).value).toBe("c2");
+    expect(pickerValue(screen.getByLabelText("Category for part 2"))).toBe("c2");
     expect(screen.getByTestId("split-invalid").textContent).toContain("counts whole");
     fireEvent.click(screen.getByTestId("split-remove"));
     await waitFor(() => expect(api.find("DELETE")).toHaveLength(1));
@@ -154,7 +155,7 @@ describe("Split by category", () => {
     await open();
     type("Amount for part 1", "10");
     type("Amount for part 2", "8.40");
-    fireEvent.change(screen.getByLabelText("Category for part 2"), { target: { value: "c2" } });
+    await pickCategory(screen.getByLabelText("Category for part 2"), "Dining out");
     fireEvent.click(screen.getByTestId("split-save"));
     expect(await screen.findByText("Couldn't split that charge. Nothing changed.")).toBeTruthy();
   });
