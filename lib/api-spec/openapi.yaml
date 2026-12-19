@@ -865,6 +865,23 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AvalancheWeeklyPlan" }
+  /avalanche/weekly/picture:
+    get:
+      operationId: getAvalancheWeeklyPicture
+      # features: only the Debt page's lazy Picture reads it, so its hook stays off the landing chunk.
+      tags: [avalanche, features]
+      summary: What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+      description: |
+        A read of the SAME weekly plan `/avalanche/weekly` returns (`loadWeeklyAvalanchePlan`): per debt, what it
+        owes after each payment day (the debts of one week add up to that week's `owedAfter`), the debt's payoff
+        day, and the first payment day the plan aims the extra at it. Nothing is recomputed. With the monthly
+        cadence: no weeks and no debts.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AvalancheWeeklyPicture" }
   /avalanche/weekly/pay:
     post:
       operationId: payAvalancheWeek
@@ -6830,6 +6847,39 @@ components:
           oneOf:
             - $ref: "#/components/schemas/AvalancheWeeklyLastPaid"
             - type: "null"
+    AvalancheWeeklyPictureDebt:
+      type: object
+      required: [debtId, name, apr, balance, owed, firstExtraWeek, payoffDate]
+      properties:
+        debtId: { type: string }
+        name: { type: string }
+        apr: { type: number, description: "Decimal APR (0.2999 = 29.99%)." }
+        balance: { type: number, description: What the plan starts from (today, netted of pending payments). }
+        owed:
+          type: array
+          description: What the debt owes after each entry of `weeks`, same order.
+          items: { type: number }
+        firstExtraWeek:
+          type: ["integer", "null"]
+          description: Index into `weeks` of the first payment day that puts extra on this debt; null when none does.
+        payoffDate:
+          type: ["string", "null"]
+          description: The day the plan pays this debt off; null when it never does.
+    AvalancheWeeklyPicture:
+      type: object
+      required: [cadence, today, weeks, debts, debtFreeDate, ranOutOfTime]
+      properties:
+        cadence: { type: string, enum: [monthly, weekly] }
+        today: { type: string, description: The household's today (YYYY-MM-DD), the plan's day 0. }
+        weeks:
+          type: array
+          description: Every payment day from today (empty with the monthly cadence).
+          items: { type: string }
+        debts:
+          type: array
+          items: { $ref: "#/components/schemas/AvalancheWeeklyPictureDebt" }
+        debtFreeDate: { type: ["string", "null"] }
+        ranOutOfTime: { type: boolean }
     AvalancheWeekPaidTarget:
       type: object
       required: [debtId, name, amount, linked, paidOff]

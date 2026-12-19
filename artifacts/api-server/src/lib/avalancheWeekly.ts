@@ -124,6 +124,21 @@ export type WeeklyPlanWeek = {
   owedAfter: number;
 };
 
+/**
+ * What each debt still owes after each payment day: the plan's own `left`, read at the same moment as `owedAfter`
+ * (so the debts of one week add up to that week's `owedAfter`). A reading for the Debt page's Picture; the plan's
+ * numbers are not changed by it.
+ */
+export type WeeklyPlanDebtSeries = {
+  debtId: string;
+  name: string;
+  apr: number;
+  /** The balance the plan starts from (today). */
+  balance: number;
+  /** After each entry of `weeks`, same order. */
+  owed: number[];
+};
+
 export type WeeklyPlan = {
   weekday: number;
   /** `round2(monthlyTarget × 12 ÷ 52)`. */
@@ -138,6 +153,8 @@ export type WeeklyPlan = {
   ranOutOfTime: boolean;
   /** The interest the plan accrues on due days, from today to the end of the plan. */
   totalInterest: number;
+  /** Per debt, what it owes after each of `weeks` (see `WeeklyPlanDebtSeries`). */
+  debtSeries: WeeklyPlanDebtSeries[];
 };
 
 /** `amount × 12 ÷ 52`, to the cent. */
@@ -205,6 +222,8 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     for (let j = i; j < adj.length; j++) adj[j] = round2(adj[j]! + by);
   };
 
+  const startLeft = work.map((d) => d.left);
+  const snapshots: number[][] = [];
   const payoffs: WeeklyPlanPayoff[] = [];
   const weeks: WeeklyPlanWeek[] = [];
   let pendingPayoffs: WeeklyPlanPayoff[] = [];
@@ -296,6 +315,7 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
       paidOff: pendingPayoffs,
       owedAfter: round2(work.reduce((s, d) => s + d.left, 0)),
     });
+    snapshots.push(work.map((d) => d.left));
     pendingPayoffs = [];
   }
 
@@ -309,6 +329,13 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     curveThrough,
     ranOutOfTime: !done,
     totalInterest,
+    debtSeries: work.map((d, j) => ({
+      debtId: d.id,
+      name: d.name,
+      apr: d.apr,
+      balance: startLeft[j]!,
+      owed: snapshots.map((row) => row[j]!),
+    })),
   };
 }
 

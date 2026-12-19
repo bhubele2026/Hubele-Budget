@@ -41,6 +41,7 @@ import type {
   AvalancheWeekPayInput,
   AvalancheWeekPayRefusal,
   AvalancheWeekPayResult,
+  AvalancheWeeklyPicture,
   AvalancheWeeklyPlan,
   BadgeCount,
   BankBalanceExplain,
@@ -3100,6 +3101,90 @@ export function useGetAvalancheWeekly<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAvalancheWeeklyQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * A read of the SAME weekly plan `/avalanche/weekly` returns (`loadWeeklyAvalanchePlan`): per debt, what it
+owes after each payment day (the debts of one week add up to that week's `owedAfter`), the debt's payoff
+day, and the first payment day the plan aims the extra at it. Nothing is recomputed. With the monthly
+cadence: no weeks and no debts.
+
+ * @summary What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+ */
+export const getGetAvalancheWeeklyPictureUrl = () => {
+  return `/api/avalanche/weekly/picture`;
+};
+
+export const getAvalancheWeeklyPicture = async (
+  options?: RequestInit,
+): Promise<AvalancheWeeklyPicture> => {
+  return customFetch<AvalancheWeeklyPicture>(
+    getGetAvalancheWeeklyPictureUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAvalancheWeeklyPictureQueryKey = () => {
+  return [`/api/avalanche/weekly/picture`] as const;
+};
+
+export const getGetAvalancheWeeklyPictureQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAvalancheWeeklyPictureQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>
+  > = ({ signal }) => getAvalancheWeeklyPicture({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAvalancheWeeklyPictureQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>
+>;
+export type GetAvalancheWeeklyPictureQueryError = ErrorType<unknown>;
+
+/**
+ * @summary What each debt owes after each payment day of the weekly plan (for the Debt page's Picture)
+ */
+
+export function useGetAvalancheWeeklyPicture<
+  TData = Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAvalancheWeeklyPicture>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAvalancheWeeklyPictureQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

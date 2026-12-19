@@ -10,7 +10,7 @@
 // choice on screen, in the settings or in the API (the smallest-balance option
 // was removed at Stage 11).
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -59,6 +59,10 @@ import { PlanSettings } from "./debt/PlanSettings";
 import { usePayoffPlan, MANUAL_EXTRA_CAP } from "./debt/usePayoffPlan";
 import { useClosedDebts } from "./debt/closedDebts";
 import { useCardNames } from "@/hooks/use-card-names";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// The Picture (Mountain / Race) is its own lazy chunk: it never rides on the landing graph.
+const PicturePanel = lazy(() => import("./debt/picture/PicturePanel"));
 
 type Filter = "open" | "paid" | "archived";
 const PAID_OFF_EPSILON = 0.005;
@@ -323,6 +327,12 @@ export default function AvalanchePage() {
           }
         />
       </div>
+
+      {settings && openDebts.length > 0 ? (
+        <Suspense fallback={<Skeleton className="h-[520px] w-full rounded-card" />}>
+          <PicturePanel draftManualExtra={manualExtraDraft} />
+        </Suspense>
+      ) : null}
 
       <Card bare data-testid="payoff-order">
         <div className="flex flex-wrap items-center gap-3 px-5 pb-3 pt-5 md:px-6">
