@@ -484,6 +484,22 @@ export function isDebtCategory(
   return !!cat?.debtId;
 }
 
+/** Exact name of the household's system parking category (budgetSeed). */
+const SYSTEM_UNCATEGORIZED_NAME = "Uncategorized";
+
+/**
+ * Is the row filed on a spending line: its category resolves to an existing
+ * expense category that is not the system Uncategorized one? Only read after
+ * rules 1-9 have run, so a debt, excluded or income category never gets here.
+ * `categoryProvisional` is deliberately not read: the Budget month counts a
+ * provisional filing on its line, so this does too.
+ */
+function isFiledOnSpendingLine(
+  cat: { name: string; kind: string } | undefined,
+): boolean {
+  return !!cat && cat.kind === "expense" && cat.name !== SYSTEM_UNCATEGORIZED_NAME;
+}
+
 export type OutflowKind =
   | "not_outflow"
   | "transfer"
@@ -537,7 +553,8 @@ const out = (
  *   6. income category                                 → income
  *   8. Plaid PFC LOAN_PAYMENTS_CREDIT_CARD_PAYMENT     → card payment
  *   9. `CARD_PAYMENT_PATTERNS`                         → card payment
- *   9b. bank-noise patterns (ACH PMT, WEB ID:, …)      → bank noise
+ *   9b. bank-noise patterns (ACH PMT, WEB ID:, …), only
+ *       for a row NOT filed on a spending line             → bank noise
  *   10. otherwise                                      → spend
  *
  * A category id that no longer resolves (the category was deleted) is treated
@@ -576,7 +593,11 @@ export function classifyOutflow(
     return out("card_payment", "9-card-payment-pattern");
   }
 
-  if (matchesTransferPattern(tx.description)) {
+  // 9b only judges a row that is NOT filed on a spending line. A row on an
+  // existing expense category (not the system Uncategorized one) that got this
+  // far is spend whatever its raw bank string says: the Budget page counts it
+  // on its line, so the spending figures must too (`isFiledOnSpendingLine`).
+  if (!isFiledOnSpendingLine(cat) && matchesTransferPattern(tx.description)) {
     return out("bank_noise", "9b-bank-noise");
   }
 

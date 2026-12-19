@@ -181,13 +181,18 @@ beforeAll(async () => {
     createdAt: createdAtStartOfHouseholdDay(MONTH.start),
     ...o,
   });
+  const noiseRow = one({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: uncat });
   const fixed: Insert[] = [
     one({ description: "CORNER BISTRO", amount: "-41.10", categoryId: groceries }),
     one({ description: "AMEX EPAYMENT ACH PMT", amount: "-1200.00", categoryId: misc }),
     one({ description: "TEST LOAN PAYMENT", amount: "-245.00", categoryId: loan, debtId: debt!.id }),
     one({ description: "CASH TO SELF", amount: "-30.00", categoryId: ignore }),
     one({ description: "OFFICE SUPPLY CO", amount: "-60.00", categoryId: groceries }),
-    one({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: misc }),
+    // (2026-12-19) Filed on an expense line a noise-pattern row is spend, so the bankNoise term is held by a row
+    // that is NOT filed on one (the system Uncategorized category) whose split lands in an expense line.
+    noiseRow,
+    // ...and a noise-pattern row filed on an expense line is plain spend: it adds to neither term.
+    one({ description: "WALLET PURCHASE BIGSTORE WEB ID: X1", amount: "-64.25", categoryId: groceries }),
     one({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null }),
     one({ description: "STREET VENDOR", amount: "-15.00", categoryId: uncat }),
     one({ description: "CORNER BISTRO REFUND", amount: "20.00", categoryId: groceries }),
@@ -213,6 +218,7 @@ beforeAll(async () => {
   }
   splits.push({ householdId: HH, transactionId: splitRow.id!, categoryId: groceries!, amount: "-50.00" });
   splits.push({ householdId: HH, transactionId: splitRow.id!, categoryId: uncat!, amount: "-30.00" });
+  splits.push({ householdId: HH, transactionId: noiseRow.id!, categoryId: misc!, amount: "-500.00" });
   await db.insert(transactionSplitsTable).values(splits);
 
   server = createServer(app);

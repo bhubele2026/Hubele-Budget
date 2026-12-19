@@ -56,7 +56,10 @@ const cardPayment = row({ description: "AMEX EPAYMENT ACH PMT", amount: "-1200.0
 const debtPayment = row({ description: "UPSTART LOAN", amount: "-245.00", categoryId: CAT.debtLine, debtId: "debt-upstart" });
 const excludedName = row({ description: "CASH TO SELF", amount: "-30.00", categoryId: CAT.ignore });
 const reimbursable = row({ description: "OFFICE SUPPLY CO", amount: "-60.00" });
-const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.misc });
+// ⭐ (2026-12-19) A noise-pattern row FILED on an expense line is now spend, so the
+// bankNoise term is reached only by a row not filed on a spending line whose split
+// still lands $500 in an expense line (its own category: the system Uncategorized).
+const bankNoise = row({ description: "ONLINE TRANSFER TO SAV 9", amount: "-500.00", categoryId: CAT.uncategorized });
 const splitPurchase = row({ description: "BIG BOX STORE", amount: "-80.00" });
 const uncategorized = row({ description: "FOOD TRUCK", amount: "-25.00", categoryId: null });
 const parked = row({ description: "STREET VENDOR", amount: "-15.00", categoryId: CAT.uncategorized });
@@ -80,6 +83,7 @@ const supersede = {
 };
 // $50 of the split purchase is Groceries; $30 parked in Uncategorized (no line).
 const splitParts = new Map([
+  [bankNoise.id, [{ categoryId: CAT.misc, amount: "-500.00" }]],
   [splitPurchase.id, [{ categoryId: CAT.groceries, amount: "-50.00" }, { categoryId: CAT.uncategorized, amount: "-30.00" }]],
 ]);
 

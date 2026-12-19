@@ -62,10 +62,48 @@ const TABLE: Row[] = [
   ["6 · an income category", { categoryId: "paycheck", description: "PAYROLL REVERSAL" }, "income", "6-income-category", false],
   ["8 · Plaid calls it a credit-card payment", { categoryId: "misc", description: "PAYMENT 88231", pfcDetailed: PFC_CARD_PAYMENT }, "card_payment", "8-pfc-card-payment", false],
   ["9 · the description names a card payment", { categoryId: "misc", description: "CAPITAL ONE   CRCARDPMT 5KX9" }, "card_payment", "9-card-payment-pattern", false],
-  ["9b · bank noise, unchanged from before PR7", { categoryId: "misc", description: "ORIG CO NAME:ACME ACH PMT WEB ID: 1234" }, "bank_noise", "9b-bank-noise", false],
+  ["9b · bank noise on a row NOT filed on a spending line (parked in Uncategorized)", { categoryId: "uncat", description: "ORIG CO NAME:ACME ACH PMT WEB ID: 1234" }, "bank_noise", "9b-bank-noise", false],
   ["10 · a categorized purchase", {}, "spend", "10-spend", true],
   ["10 · an uncategorized purchase", { categoryId: null }, "spend", "10-spend", false],
 ];
+
+// ⭐ (2026-12-19) Rule 9b judges only a row that is NOT filed on a spending
+// line. The Budget page counts a filed row on its line whatever the bank string
+// says, so household spending, the weekly figure and Watch count it too.
+describe("classifyOutflow — rule 9b only for a row not filed on a spending line", () => {
+  const noise = "WALLET PURCHASE BIGSTORE WEB ID: X1";
+  const at = (patch: Partial<SpendTxn>) => classifyOutflow({ ...base, description: noise, ...patch }, ctx);
+
+  it("a noise-pattern row on an expense line is spend (categorized)", () => {
+    expect(at({ categoryId: "groceries" })).toEqual({ kind: "spend", rule: "10-spend", categorized: true });
+    expect(at({ categoryId: "misc", description: "ONLINE TRANSFER BIGSTORE" })).toEqual({ kind: "spend", rule: "10-spend", categorized: true });
+  });
+  it("every pattern in the list is spend on an expense line", () => {
+    for (const d of ["online transfer", "ach pmt", "ach payment", "web id: 9", "credit card pmt", "autopay", "payment thank you", "card pmt", "epay", "chase credit", "bk of amer", "wells fargo card"]) {
+      // Not a card-payment pattern (rule 9) for these made-up strings.
+      if (matchesCardPaymentPattern(`BIGSTORE ${d}`)) continue;
+      expect(at({ description: `BIGSTORE ${d}` }).kind).toBe("spend");
+    }
+  });
+  it("the same row uncategorized, with no category, or with a deleted category is still bank noise", () => {
+    expect(at({ categoryId: "uncat" })).toEqual({ kind: "bank_noise", rule: "9b-bank-noise", categorized: false });
+    expect(at({ categoryId: null }).kind).toBe("bank_noise");
+    expect(at({ categoryId: "deleted-category" }).kind).toBe("bank_noise");
+  });
+  it("a category's provisional state is not read: the Budget counts a provisional filing on its line", () => {
+    expect(at({ categoryId: "groceries", categoryProvisional: true } as Partial<SpendTxn>).kind).toBe("spend");
+  });
+  it("rules 1 to 9 still win over a filing", () => {
+    expect(at({ isTransfer: true }).kind).toBe("transfer");
+    expect(at({ debtId: "debt-sky" }).kind).toBe("debt_payment");
+    expect(at({ isExternalCardPayment: true }).kind).toBe("card_payment");
+    expect(at({ categoryId: "sky" }).kind).toBe("debt_payment");
+    expect(at({ categoryId: "ignore" }).kind).toBe("excluded_category");
+    expect(at({ categoryId: "paycheck" }).kind).toBe("income");
+    expect(at({ pfcDetailed: PFC_CARD_PAYMENT })).toMatchObject({ kind: "card_payment", rule: "8-pfc-card-payment" });
+    expect(at({ description: "CAPITAL ONE   CRCARDPMT 5KX9 WEB ID: 1" })).toMatchObject({ kind: "card_payment", rule: "9-card-payment-pattern" });
+  });
+});
 
 describe("classifyOutflow — the 11-row table", () => {
   it.each(TABLE)("%s", (_label, patch, kind, rule, categorized) => {
