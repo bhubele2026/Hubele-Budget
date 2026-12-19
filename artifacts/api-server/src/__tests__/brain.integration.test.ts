@@ -208,7 +208,7 @@ beforeAll(async () => {
   await spend(HH, OWNER, "CEDAR HARDWARE", 130, "2026-12-18", cat.fun);
   // A bakery club charged once in each of the last two months, on no plan.
   await spend(HH, OWNER, "MAPLE BAKERY CLUB", 30, "2026-10-09", null);
-  await spend(HH, OWNER, "MAPLE BAKERY CLUB", 31.5, "2026-11-09", null);
+  await spend(HH, OWNER, "MAPLE BAKERY CLUB", 30.5, "2026-11-09", null);
   await db.insert(budgetLinesTable).values([
     { userId: OWNER, householdId: HH, monthStart: "2026-12-01", categoryId: cat.fun, plannedAmount: "50.00" },
     { userId: OWNER, householdId: HH, monthStart: "2026-12-01", categoryId: cat.aval, plannedAmount: "400.00" },

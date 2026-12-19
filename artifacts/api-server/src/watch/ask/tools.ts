@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { loadDebtNamer } from "../../lib/debtNames";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -546,7 +547,8 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
   ]);
   const plan = await computeDebtPlan(ctx.householdId, ctx.ownerUserId, cashD.signal);
   const active = shaped.filter((d) => inPayoffPopulation(d));
-  const balances = active.map((d) => ({ name: d.name, cents: Math.round(effectiveDebtBalance(d) * 100) }));
+  const debtName = await loadDebtNamer(ctx.householdId, ctx.ownerUserId);
+  const balances = active.map((d) => ({ name: debtName(d), cents: Math.round(effectiveDebtBalance(d) * 100) }));
   const pct = payoffPct(shaped);
   const monthKey = today.slice(0, 7);
   const rest = plan.planned60d.filter((p) => p.date.slice(0, 7) === monthKey);
@@ -617,6 +619,15 @@ export async function dailyRecord(ctx: AskContext, input: { from: string; to: st
       ),
     )
     .orderBy(asc(householdMetricsDailyTable.asOf));
+  const debtSetOf = (r: (typeof rows)[number]): string | null => {
+    const w = (r.metrics as { watch?: { debtSet?: unknown } | null }).watch;
+    return typeof w?.debtSet === "string" ? w.debtSet : null;
+  };
+  const sameDebtSet = (a: (typeof rows)[number], z: (typeof rows)[number]): boolean => {
+    if (a === z) return true;
+    const x = debtSetOf(a);
+    return x !== null && x === debtSetOf(z);
+  };
   const point = (r: (typeof rows)[number]): DailyPoint => {
     const m = r.metrics as { totalDebtEffective?: number | null; debtPaidDownGenuineMtd?: number; newChargesMtd?: number };
     return {
@@ -634,7 +645,9 @@ export async function dailyRecord(ctx: AskContext, input: { from: string; to: st
     days: b.n(rows.length),
     first,
     last,
-    debtDown: first?.totalDebt && last?.totalDebt ? b.m(first.totalDebt.cents - last.totalDebt.cents) : null,
+    // A change in the debt total is stated only when both days sum the SAME debts (a loan added or paid off in between
+    // is a change of basis, not a change in debt). A day with no recorded debt set is unknown, so no change is stated.
+    debtDown: first?.totalDebt && last?.totalDebt && sameDebtSet(rows[0]!, rows[rows.length - 1]!) ? b.m(first.totalDebt.cents - last.totalDebt.cents) : null,
   };
   return {
     out: b.finish({

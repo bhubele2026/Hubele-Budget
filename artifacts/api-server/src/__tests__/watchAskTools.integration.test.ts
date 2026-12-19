@@ -17,8 +17,8 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, debtsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, debtsTable, householdMetricsDailyTable } from "@workspace/db";
+import { and, eq } from "drizzle-orm";
 import { effectiveDebtBalance } from "@workspace/avalanche-core";
 import spineRouter from "../routes/spine";
 import budgetRouter, { prepareBudgetCategories, prepareBudgetMonth } from "../routes/budget";
@@ -228,7 +228,20 @@ describe("daily_record", () => {
     expect([r.first.date, r.first.totalDebt.cents]).toEqual([api.rows[0]!.asOf, c(api.rows[0]!.metrics.totalDebtEffective)]);
     const last = api.rows[api.rows.length - 1]!;
     expect([r.last.date, r.last.totalDebt.cents, r.last.paidDownMtd.cents]).toEqual([last.asOf, c(last.metrics.totalDebtEffective), c(last.metrics.debtPaidDownGenuineMtd)]);
-    expect(r.debtDown.cents).toBe(c(api.rows[0]!.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
+    // ⭐ (fix pass 3) A change in the debt total is stated only when both days sum the SAME debts. Rows stored before the debt
+    // set was kept say nothing about a change.
+    expect(r.debtDown).toBeNull();
+    const stamp = async (date: string, debtSet: string) => {
+      const [row] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, S.householdId), eq(householdMetricsDailyTable.asOf, date)));
+      const m = row!.metrics as Record<string, unknown>;
+      await db.update(householdMetricsDailyTable).set({ metrics: { ...m, watch: { ...((m.watch as object) ?? {}), debtSet } } }).where(eq(householdMetricsDailyTable.id, row!.id));
+    };
+    await stamp(api.rows[0]!.asOf, "set-a");
+    await stamp(last.asOf, "set-a");
+    const same = (await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: { cents: number } } }).raw;
+    expect(same.debtDown.cents).toBe(c(api.rows[0]!.metrics.totalDebtEffective) - c(last.metrics.totalDebtEffective));
+    await stamp(last.asOf, "set-b"); // a loan was added in between: a different basis
+    expect((await dailyRecord(ctx, { from, to: S.today }) as { raw: { debtDown: unknown } }).raw.debtDown).toBeNull();
     expect(await dailyRecord(ctx, { from: addDaysISO(S.today, -200), to: S.today })).toContain("range_too_long");
   });
 });

@@ -10371,6 +10371,7 @@ components:
         avalanchePlanMonthly: { type: ["number", "null"] }
         needsYou: { type: ["integer", "null"] }
         debtFreeMonth: { type: ["string", "null"] }
+        debtSet: { type: ["string", "null"] }
 
     WatchRecordResponse:
       type: object

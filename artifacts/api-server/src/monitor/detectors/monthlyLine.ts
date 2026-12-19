@@ -1,12 +1,17 @@
 import { envelopesFromLines, summarizeEnvelopes } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
-import { OVER_FLOOR_DOLLARS } from "./weeklyLine";
 import { needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
-// monthly_line: a monthly budget line (not one the weekly amount feeds, not a debt payment, never the extra-to-debt
-// line) whose month-to-date spend is over its plan. The rows are the Overview card's: `summarizeEnvelopes` over
-// `envelopesFromLines` of the Budget month's lines, the same call, the same answer. The pace detector
-// (category_acceleration) says "on course to"; this one says "is".
+// monthly_line (fix pass 3, item 4): ONE line for everything Budget already shows as over. Budget lists every over
+// line; the Watch used to repeat each of them as its own finding (11 of 22 open). It keeps ONE: "9 lines over, $3,410",
+// which opens Budget. The count and the dollars are `summarizeEnvelopes(envelopesFromLines(...))`'s `overCount` and
+// `overTotal`: the very call the Budget page makes over the same month lines, so they equal the page to the cent.
+// The pace detector (category_acceleration) says "on course to"; this one says "is".
+
+/** "9 lines over, $3,410" (singular: "1 line over, $40"). */
+export function overLinesSummary(count: number, total: number): string {
+  return `${count} ${count === 1 ? "line" : "lines"} over, ${say(total)}`;
+}
 
 export function detectMonthlyLine(facts: MonitorFacts): CheckResult {
   const w = needWatch(facts);
@@ -14,24 +19,20 @@ export function detectMonthlyLine(facts: MonitorFacts): CheckResult {
   if (w.monthLines.length === 0) return { skipped: "the budget month has no lines" };
   const month = facts.month.start.slice(0, 7);
   const summary = summarizeEnvelopes(envelopesFromLines(w.monthLines, new Set(w.weeklyCategoryIds)));
-  const out: Finding[] = [];
-  for (const r of summary.overRows) {
-    // A line with no budget is never judged, and nothing is "over" by less than a dollar.
-    if (r.weekly || r.extraToDebt || r.group === "debt" || r.noBudget || Math.round(r.over * 100) < OVER_FLOOR_DOLLARS * 100) continue;
-    out.push({
+  if (summary.overCount === 0) return [];
+  const out: Finding[] = [
+    {
       kind: "monthly_line",
-      dedupeKey: `monthly_line:${r.id}:${month}`,
+      dedupeKey: `monthly_line:over:${month}`,
       severity: "watch",
       confidence: "confirmed",
-      payload: withSummary(`${r.name}: ${say(r.spent)} spent of ${say(r.plan)} this month, ${say(r.over)} over.`, {
-        categoryId: r.id,
-        line: r.name,
+      payload: withSummary(overLinesSummary(summary.overCount, summary.overTotal), {
+        kind: "over_lines",
         month,
-        spent: r.spent,
-        plan: r.plan,
-        over: r.over,
+        count: summary.overCount,
+        total: summary.overTotal,
       }),
-    });
-  }
+    },
+  ];
   return out;
 }

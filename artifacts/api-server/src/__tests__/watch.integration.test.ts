@@ -66,7 +66,9 @@ import {
   plaidItemsTable,
   budgetCategoriesTable,
   budgetLinesTable,
+  debtBalanceHistoryTable,
   debtProgressSnapshotsTable,
+  plaidAccountsTable,
   agentActionsTable,
   debtsTable,
   forecastResolutionsTable,
@@ -213,23 +215,30 @@ beforeAll(async () => {
   await tx("HARBOR STREAM PLUS", 15.99, "2026-12-17", cat.subs);
   // A repeat from last two months.
   await tx("MAPLE BAKERY CLUB", 30, "2026-10-09", null);
-  await tx("MAPLE BAKERY CLUB", 31.5, "2026-11-09", null);
-  // A card that crept up: $40 in 7 days.
+  await tx("MAPLE BAKERY CLUB", 30.5, "2026-11-10", null); // the same amount (within $1) on a steady spacing
+  // A card that crept up: $40 in 7 days, read from the bank both times (a balance row written on its own day), on a card the
+  // pages name by its account ("Platinum Card ••4410"), not by the saved debt name ("Harbor Card").
+  const [pItem] = await db
+    .insert(plaidItemsTable)
+    .values({ userId: OWNER, householdId: HH, itemId: "seed-fix3-card-item", accessToken: "synthetic-no-access", institutionName: "Harbor Credit", lastSyncedAt: new Date("2026-12-19T17:00:00Z") })
+    .returning({ id: plaidItemsTable.id });
+  const [pAcct] = await db
+    .insert(plaidAccountsTable)
+    .values({ userId: OWNER, householdId: HH, itemId: pItem!.id, accountId: "fix3-harbor-card", name: "Platinum Card", mask: "4410", type: "credit", subtype: "credit card" })
+    .returning({ id: plaidAccountsTable.id });
   const [card] = await db
     .insert(debtsTable)
-    .values({ userId: OWNER, householdId: HH, name: "Harbor Card", balance: "1040.00", apr: "0.2499", minPayment: "35.00", type: "credit", status: "active" })
+    .values({ userId: OWNER, householdId: HH, name: "Harbor Card", balance: "1040.00", apr: "0.2499", minPayment: "35.00", type: "credit_card", status: "active", balanceSource: "plaid", plaidAccountId: pAcct!.id })
     .returning({ id: debtsTable.id });
   cardId = card!.id;
-  const snap = (asOf: string, balance: string) => ({
-    householdId: HH, debtId: cardId, asOf, balanceEffective: balance, delta: "0", paymentsConfirmed: "0", interest: "0", fees: "0", newCharges: "0", unexplained: "0",
-  });
-  await db.insert(debtProgressSnapshotsTable).values([snap("2026-12-11", "1000.00"), snap("2026-12-19", "1040.00")]);
+  const reading = (recordedOn: string, balance: string) => ({ userId: OWNER, householdId: HH, debtId: cardId, recordedOn, balance });
+  await db.insert(debtBalanceHistoryTable).values([reading("2026-12-12", "1000.00"), reading("2026-12-19", "1040.00")]);
 });
 
 afterAll(async () => {
   vi.useRealTimers();
   for (const h of [HH, strangerHH]) {
-    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable, plaidItemsTable]) {
+    for (const t of [watchRunsTable, agentFindingsTable, householdMetricsDailyTable, debtBalanceHistoryTable, debtProgressSnapshotsTable, transactionsTable, weeklySplitLinesTable, budgetLinesTable, recurringItemsTable, debtsTable, plaidAccountsTable, budgetCategoriesTable, settingsTable, avalancheSettingsTable, plaidItemsTable]) {
       await db.delete(t).where(eq((t as any).householdId, h));
     }
   }
@@ -319,19 +328,20 @@ describe("one look, on invented data", () => {
     expect(factsOf(total)).toMatchObject({ spent: spentOf(cat.a) + spentOf(cat.b) + spentOf(cat.c), cap: 70, step: 0 });
   });
 
-  it("⭐ monthly_line: equals `summarizeEnvelopes` over the budget month's own lines", async () => {
+  it("⭐ monthly_line: ONE finding, and its count and dollars are `summarizeEnvelopes`' own, to the cent (what Budget shows)", async () => {
     const view = await buildBudgetMonthView({ householdId: HH, householdOwnerId: OWNER, userId: OWNER }, "2026-12-01");
     const lines = view.lines as unknown as MonthLineLike[];
     const weekly = new Set(lines.filter((l) => l.plannedSource?.bills?.some((b) => b.id === weeklyItemId)).map((l) => l.categoryId));
-    const card = summarizeEnvelopes(envelopesFromLines(lines, weekly)).overRows.filter((r) => !r.weekly && !r.extraToDebt && r.group !== "debt");
+    const card = summarizeEnvelopes(envelopesFromLines(lines, weekly));
     const rows = (await findings()).filter((f) => f.kind === "monthly_line");
-    expect(rows.map((f) => factsOf(f).categoryId).sort()).toEqual(card.map((r) => r.id).sort());
-    for (const c of card) {
-      const f = rows.find((x) => factsOf(x).categoryId === c.id)!;
-      expect(factsOf(f)).toMatchObject({ spent: c.spent, plan: c.plan, over: c.over });
-    }
-    // The $120 hardware charge put Fun money over its $50 line.
-    expect(card.find((r) => r.name === "Fun money")).toMatchObject({ plan: 50, spent: 120, over: 70 });
+    expect(card.overCount).toBeGreaterThan(1);
+    // BEFORE (watch/ship): one finding per over line. AFTER: one line that opens Budget.
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.dedupeKey).toBe("monthly_line:over:2026-12");
+    expect(factsOf(rows[0]!)).toMatchObject({ kind: "over_lines", count: card.overCount, total: card.overTotal });
+    expect(rows[0]!.payload).toMatchObject({ summary: `${card.overCount} lines over, $${Math.round(card.overTotal).toLocaleString("en-US")}` });
+    // The $120 hardware charge put Fun money over its $50 line: it is one of the lines counted.
+    expect(card.overRows.find((r) => r.name === "Fun money")).toMatchObject({ plan: 50, spent: 120, over: 70 });
   });
 
   it("big_charge, repeat_unplanned, new_subscription: one finding each, ids and figures only", async () => {
@@ -342,9 +352,9 @@ describe("one look, on invented data", () => {
     expect(big.dedupeKey).toBe(`big_charge:${bigTx}`);
     expect(big.payload).toMatchObject({ summary: "A charge of $237 on Dec 18 is not in any budget line." });
     const rep = one(rows, "repeat_unplanned");
-    expect(factsOf(rep)).toMatchObject({ amounts: [30, 31.5], months: ["2026-10", "2026-11"] });
+    expect(factsOf(rep)).toMatchObject({ amounts: [30, 30.5], months: ["2026-10", "2026-11"] });
     expect(rep.dedupeKey).toBe(`repeat_unplanned:${factsOf(rep).merchantHash}`);
-    expect(rep.payload).toMatchObject({ summary: "A charge of about $32 came in October and November and is on no plan." });
+    expect(rep.payload).toMatchObject({ summary: "A charge of about $31 came in October and November and is on no plan." });
     const sub = one(rows, "new_subscription");
     expect(factsOf(sub)).toMatchObject({ amount: 15.99, date: "2026-12-17" });
     expect(sub.payload).toMatchObject({ summary: "First charge H2 has seen from this store: $16 on Dec 17." });
@@ -390,6 +400,19 @@ describe("one look, on invented data", () => {
     await db.delete(forecastResolutionsTable).where(and(eq(forecastResolutionsTable.householdId, HH), eq(forecastResolutionsTable.recurringItemId, AVALANCHE_EXTRA_EVENT_ITEM_ID)));
   });
 
+  it("⭐ the missed payment is quoted at the amount the plan showed ON that day (an earlier day's different figure is not used)", async () => {
+    // BEFORE: the finding could quote the amount an older look saw. AFTER: the latest look made on the payment day itself.
+    const older = { householdId: HH, ranAt: new Date("2026-12-17T22:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 18040, answered: false } } };
+    const onTheDay = { householdId: HH, ranAt: new Date("2026-12-18T20:00:00Z"), trigger: "hourly", detail: { debtWeek: { date: "2026-12-18", due: 118.4, answered: false } } };
+    const rows = await db.insert(watchRunsTable).values([older, onTheDay]).returning({ id: watchRunsTable.id });
+    try {
+      const facts = await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true });
+      expect(facts.watch!.debt.missedWeek).toEqual({ date: "2026-12-18", due: 118.4 });
+    } finally {
+      await db.delete(watchRunsTable).where(inArray(watchRunsTable.id, rows.map((r) => r.id)));
+    }
+  });
+
   it("a past avalanche extra occurrence in the planned month's late items is skipped by bill_late (one missed payment, one finding)", async () => {
     const cash = await computeCashSignalDetailed(HH, OWNER, { horizonDays: POSITION_HORIZON_DAYS });
     const late = computePlannedMonth(cash.ledger.planOccurrences, TODAY, TODAY).lateItems;
@@ -401,9 +424,10 @@ describe("one look, on invented data", () => {
 
   it("card_creep: the live balance against the stored one a week ago, one finding per card", async () => {
     const f = one(await findings(), "card_creep");
-    expect(factsOf(f)).toMatchObject({ debtId: cardId, card: "Harbor Card", today: 1040, weekAgo: 1000, rose: 40 });
+    // ⭐ (fix pass 3) The card is named the way the pages name it, not by its saved debt name.
+    expect(factsOf(f)).toMatchObject({ debtId: cardId, card: "Platinum Card ••4410", today: 1040, weekAgo: 1000, rose: 40 });
     expect(f.dedupeKey).toBe(`card_creep:${cardId}`);
-    expect(f.payload).toMatchObject({ summary: "Harbor Card is $40 higher than a week ago." });
+    expect(f.payload).toMatchObject({ summary: "Platinum Card ••4410 is $40 higher than a week ago." });
   });
 
   it("⭐ the cash facts are the cash signal's own", async () => {
@@ -631,7 +655,8 @@ describe("a look that cannot be made", () => {
     expect((row!.metrics as any).watch).toBeNull();
     expect(typeof (row!.metrics as any).totalDebtEffective).toBe("number");
     // Readers of the record see nulls, not an error.
-    expect((await get(`/watch/record?from=${TODAY}&to=${TODAY}`)).body.days[0]).toMatchObject({ weeklySpent: null, bankBalance: null });
+    // ... and a day with no Watch part is not shown at all (the record starts on a real look; no row of dashes).
+    expect((await get(`/watch/record?from=${TODAY}&to=${TODAY}`)).body.days).toEqual([]);
     // Put the full row back for the record tests below.
     await writeDailyMetrics(HH, OWNER, TODAY);
   });
@@ -720,16 +745,25 @@ describe("⭐ it never calls Plaid and writes no money data", () => {
 });
 
 describe("the record", () => {
-  it("a version-1 row reads with nulls for the Watch fields, beside a version-2 row", async () => {
-    await db.insert(householdMetricsDailyTable).values({ householdId: HH, asOf: "2026-12-10", version: 1, metrics: { totalDebtEffective: 2500.5 } });
+  it("⭐ the record starts on the first real look: a day the nightly pass wrote alone (a Debt figure, dashes everywhere else) is not shown, and no row is deleted", async () => {
+    await db.insert(householdMetricsDailyTable).values([
+      { householdId: HH, asOf: "2026-12-10", version: 1, metrics: { totalDebtEffective: 2500.5 } },
+      // a version-2 row whose Watch part could not be built: nothing but the Debt figure, so it is not a full record either
+      { householdId: HH, asOf: "2026-12-11", version: 2, metrics: { totalDebtEffective: 2510, watch: null } },
+    ]);
     const { status, body } = await get("/watch/record?from=2026-12-10&to=2026-12-19");
     expect(status).toBe(200);
-    const old = body.days.find((d: any) => d.date === "2026-12-10");
-    expect(old).toMatchObject({ version: 1, debtTotal: 2500.5, bankBalance: null, weeklySpent: null, weeklyLines: null, needsYou: null, avalancheMtd: null, debtFreeMonth: null });
+    expect(body.days.map((d: any) => d.date)).toEqual([TODAY]);
+    // no row of dashes: every shown day carries its Watch figures
+    for (const d of body.days) expect([d.bankBalance, d.weeklySpent, d.avalancheMtd, d.needsYou].some((v) => typeof v === "number")).toBe(true);
     const today = body.days.find((d: any) => d.date === TODAY);
     expect(today).toMatchObject({ version: 2, weeklySpent: 69, weeklyCap: 70, avalanchePlanMonthly: 400 });
     expect(today.weeklyLines).toHaveLength(3);
-    expect(body.days.map((d: any) => d.date)).toEqual([...body.days.map((d: any) => d.date)].sort());
+    // the day carries a fingerprint of the debts its total sums, so a change of basis is never read as a change in debt
+    expect(typeof today.debtSet).toBe("string");
+    // nothing was deleted: the older rows are still stored
+    const stored = await db.select().from(householdMetricsDailyTable).where(eq(householdMetricsDailyTable.householdId, HH));
+    expect(stored.map((r) => r.asOf)).toEqual(expect.arrayContaining(["2026-12-10", "2026-12-11", TODAY]));
   });
 
   it("the cap is 93 days inclusive", async () => {

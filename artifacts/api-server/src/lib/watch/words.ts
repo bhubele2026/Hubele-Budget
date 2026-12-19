@@ -216,6 +216,13 @@ const MAKERS: Record<string, Maker> = {
     return `Everyday spending: ${dollars(spent!)} of ${dollars(cap!)} this week. ${dollars(Math.max(0, cap! - spent!))} left.`;
   },
   monthly_line: (f) => {
+    // (Fix pass 3) The ONE over-lines finding: the count and the dollars Budget shows.
+    if (f.kind === "over_lines") {
+      const count = num(f.count);
+      const total = num(f.total);
+      if (!needAll(count, total)) return null;
+      return `${count} ${count === 1 ? "line" : "lines"} over, ${dollars(total!)}.`;
+    }
     const spent = num(f.spent);
     const line = nm(f.line);
     if (!needAll(spent, line)) return null;
@@ -348,6 +355,12 @@ const PLAIN: Record<string, Maker> = {
     return `Everyday spending is ${dollars(spent!)} of ${dollars(cap!)} this week, with ${dollars(Math.max(0, cap! - spent!))} left.`;
   },
   monthly_line: (f) => {
+    if (f.kind === "over_lines") {
+      const count = num(f.count);
+      const total = num(f.total);
+      if (!needAll(count, total)) return null;
+      return `Budget has ${count} ${count === 1 ? "line" : "lines"} over, ${dollars(total!)} in all.`;
+    }
     const spent = num(f.spent);
     const line = nm(f.line);
     if (!needAll(spent, line)) return null;
@@ -419,7 +432,7 @@ const JABS: Record<string, (f: Facts) => string> = {
   goal_behind: () => "The wallet is very quiet about this.",
   weekly_line: (f) => ((num(f.over) ?? 0) > 0 ? "That line is quite loud." : "That line is very calm."),
   weekly_total: (f) => ((num(f.over) ?? 0) > 0 ? "That number is quite loud." : "That number is very calm."),
-  monthly_line: (f) => (f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
+  monthly_line: (f) => (f.kind === "over_lines" ? "That list is quite long." : f.noBudget === true ? "That line is feeling restless." : "That line is quite dramatic."),
   repeat_unplanned: () => "That card is quite busy.",
   new_subscription: () => "That button was very persuasive.",
   big_charge: () => "That receipt is quite dramatic.",

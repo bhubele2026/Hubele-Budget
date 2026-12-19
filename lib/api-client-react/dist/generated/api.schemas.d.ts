@@ -6618,6 +6618,8 @@ export interface WatchRecordDay {
     needsYou: number | null;
     /** @nullable */
     debtFreeMonth: string | null;
+    /** @nullable */
+    debtSet?: string | null;
 }
 export interface WatchRecordResponse {
     from: string;

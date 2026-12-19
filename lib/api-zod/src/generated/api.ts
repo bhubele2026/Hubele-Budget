@@ -12412,6 +12412,7 @@ export const GetWatchRecordResponse = zod.object({
       avalanchePlanMonthly: zod.number().nullable(),
       needsYou: zod.number().nullable(),
       debtFreeMonth: zod.string().nullable(),
+      debtSet: zod.string().nullish(),
     }),
   ),
 });

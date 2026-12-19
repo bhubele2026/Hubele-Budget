@@ -1,4 +1,5 @@
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { loadDebtNamer } from "../../lib/debtNames";
 import { addDaysISO, wholeMonthsBetween } from "@workspace/avalanche-core";
 import { agentFindingsTable, db, debtLedgerEventsTable, debtProgressSnapshotsTable, debtsTable, transactionsTable, watchBaselinesTable } from "@workspace/db";
 import type { CategoryBaseline, LearnedFacts, LineBaseline, MerchantBaseline, YearlyBaseline } from "../types";
@@ -28,6 +29,8 @@ export async function loadLearnedFacts(householdId: string, todayISO: string): P
         interest: debtProgressSnapshotsTable.interest,
         fees: debtProgressSnapshotsTable.fees,
         name: debtsTable.name,
+        type: debtsTable.type,
+        plaidAccountId: debtsTable.plaidAccountId,
       })
       .from(debtProgressSnapshotsTable)
       .innerJoin(debtsTable, eq(debtsTable.id, debtProgressSnapshotsTable.debtId))
@@ -57,6 +60,8 @@ export async function loadLearnedFacts(householdId: string, todayISO: string): P
     else if (b.kind === BASELINE_KIND.yearly) yearly.push(s as YearlyBaseline);
   }
   const firstDate = first[0]?.d ?? null;
+  // A card is named the way the pages name it (`debtDisplayName`).
+  const debtName = await loadDebtNamer(householdId);
   return {
     hasBaselines: baselines.length > 0,
     historyMonths: firstDate ? wholeMonthsBetween(firstDate, todayISO) : 0,
@@ -67,7 +72,7 @@ export async function loadLearnedFacts(householdId: string, todayISO: string): P
     yearly,
     openKeys: open.map((o) => o.key),
     debtPostings: snaps
-      .map((r) => ({ debtId: r.debtId, name: r.name, asOf: r.asOf, interest: Number(r.interest) || 0, fees: Number(r.fees) || 0 }))
+      .map((r) => ({ debtId: r.debtId, name: debtName(r), asOf: r.asOf, interest: Number(r.interest) || 0, fees: Number(r.fees) || 0 }))
       .filter((r) => r.interest > 0 || r.fees > 0),
     debtFeedExists: feed.length > 0,
   };

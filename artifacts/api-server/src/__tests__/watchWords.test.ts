@@ -75,6 +75,9 @@ describe("the Watch's kinds ({ summary, facts } payloads)", () => {
   it("monthly_line", () => {
     expect(alertLine(withFacts("monthly_line", { line: "Gifts", spent: 480, plan: 400, over: 80, noBudget: false }))).toBe("Gifts: $480 of $400 this month. $80 over.");
     expect(alertLine(withFacts("monthly_line", { line: "Gifts", spent: 60, noBudget: true }))).toBe("Gifts: $60 this month, no budget set.");
+    // (fix pass 3) the ONE over-lines finding: the count and dollars Budget shows
+    expect(alertLine(withFacts("monthly_line", { kind: "over_lines", count: 9, total: 3410 }))).toBe("9 lines over, $3,410.");
+    expect(alertLine(withFacts("monthly_line", { kind: "over_lines", count: 1, total: 40 }))).toBe("1 line over, $40.");
   });
   it("repeat_unplanned", () => {
     expect(alertLine(withFacts("repeat_unplanned", { amounts: [12, 12] }))).toBe("New repeat charge: about $12 a month. Not in the plan.");

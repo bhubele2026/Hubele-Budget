@@ -3,12 +3,19 @@ import type { Finding, MonitorFacts, WatchCharge } from "../types";
 import { shortHash } from "../hash";
 import { cents, needWatch, say, withSummary, type CheckResult } from "./watchHelpers";
 
-// repeat_unplanned: a merchant charged ONCE in EACH of the last two calendar months at a similar amount (within 10% or $2),
-// that no plan covers (no charge of it is matched to a planned item, and no active recurring item is named like it)
+// repeat_unplanned: a merchant charged ONCE in EACH of the last two calendar months at THE SAME amount (within $1) on a
+// STEADY spacing (the same day of the month, give or take 3 days), that no plan covers (no charge of it is matched to a planned item, and no active recurring item is named like it)
 // and that nobody has answered before. The merchant is the monitor's own signature (`merchantSignature`, as
 // duplicate_charge compares); the finding keys on a short hash of it, never the merchant string.
 
-export const REPEAT_AMOUNT_DOLLARS = 2;
+/** A repeat charge is the SAME amount: the two charges differ by no more than this ($1). Two restaurant visits are not one. */
+export const REPEAT_AMOUNT_DOLLARS = 1;
+/**
+ * A repeat charge keeps a STEADY spacing: its two charges fall on the same day of their months, give or take this many
+ * days (Oct 9 then Nov 12 is steady; Oct 4 then Nov 20 is a visit, not a bill). Month-ends count as one another's
+ * neighbours (a charge on the 31st and the 1st are a day apart).
+ */
+export const REPEAT_DAY_SLACK = 3;
 /** A $5 charge is a coffee, as in duplicate_charge. */
 export const REPEAT_MIN_DOLLARS = 5;
 /** A charge within 15% of an active recurring item's amount, in that item's category, IS that item. */
@@ -20,10 +27,20 @@ function monthBefore(month: string, n: number): string {
   return d.toISOString().slice(0, 7);
 }
 
+/** The same amount: within $1, in whole cents. */
 export function similarAmount(a: number, b: number): boolean {
-  const diff = Math.abs(cents(a) - cents(b));
-  // 10% of the smaller amount, in integer cents (diff x 10 <= smaller).
-  return diff <= REPEAT_AMOUNT_DOLLARS * 100 || diff * 10 <= Math.min(cents(a), cents(b));
+  return Math.abs(cents(a) - cents(b)) <= REPEAT_AMOUNT_DOLLARS * 100;
+}
+
+/** Steady spacing between a charge and the next month's: the same day of the month, within `REPEAT_DAY_SLACK` days. */
+export function steadySpacing(earlier: string, later: string): boolean {
+  const dim = (iso: string) => new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0)).getUTCDate();
+  const da = Number(earlier.slice(8, 10));
+  const db = Number(later.slice(8, 10));
+  const direct = Math.abs(da - db);
+  // across a month end: the 31st and the 1st are one day apart
+  const wrap = Math.min(Math.abs(da - dim(earlier) - db), Math.abs(db + dim(earlier) - da));
+  return Math.min(direct, wrap) <= REPEAT_DAY_SLACK;
 }
 
 /** True when an active recurring item sits in the charge's category at about its size. */
@@ -62,6 +79,7 @@ export function detectRepeatUnplanned(facts: MonitorFacts): CheckResult {
     const a = inM2[0]!;
     const b = inM1[0]!;
     if (!similarAmount(a.spend, b.spend)) continue;
+    if (!steadySpacing(a.date, b.date)) continue;
     out.push({
       kind: "repeat_unplanned",
       dedupeKey: `repeat_unplanned:${hash}`,

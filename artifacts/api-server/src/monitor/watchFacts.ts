@@ -4,7 +4,7 @@ import {
   avalancheSettingsTable,
   avalancheWeekPaymentsTable,
   db,
-  debtProgressSnapshotsTable,
+  debtBalanceHistoryTable,
   debtsTable,
   forecastResolutionsTable,
   plaidItemsTable,
@@ -24,6 +24,9 @@ import { AVALANCHE_PAYMENT_NAME } from "../lib/avalanchePaymentCategory";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "../lib/debtMinSchedule";
 import { isSyntheticPlaidItem } from "../lib/syntheticSeedIds";
 import { shortHash } from "./hash";
+import { loadDebtNamer } from "../lib/debtNames";
+import { quotedDue, rolledIntoNext, weekPair, type BalanceReading } from "./watchReadings";
+import { householdTodayISO } from "../lib/householdClock";
 import type { WatchCharge, WatchFacts, WatchWeekLine } from "./types";
 
 // (Watch W1) ONE READ of what the new checks need beyond the monitor's facts. Read-only and free: no Plaid call, no
@@ -54,7 +57,6 @@ export async function loadWatchFacts(args: {
   const month = monthBounds(todayISO);
   const week = weekBounds(todayISO);
   const chargesFrom = monthStartBefore(month.start, 2) < TRACKING_START ? TRACKING_START : monthStartBefore(month.start, 2);
-  const weekAgoISO = addDaysISO(todayISO, -7);
 
   const [split, monthView, weekFacts, allSpend, items, resolutions, answered, avalancheSettings, snapRows, debtRowsRaw] = await Promise.all([
     loadWeeklySplit(householdId, ownerUserId),
@@ -99,18 +101,19 @@ export async function loadWatchFacts(args: {
       )
       .limit(ANSWERED_CAP),
     db.select().from(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, ownerUserId)),
+    // Bank readings only: the balance rows written on their own day (never a snapshot's carried-forward figure).
     db
       .select({
-        debtId: debtProgressSnapshotsTable.debtId,
-        asOf: debtProgressSnapshotsTable.asOf,
-        balance: debtProgressSnapshotsTable.balanceEffective,
+        debtId: debtBalanceHistoryTable.debtId,
+        recordedOn: debtBalanceHistoryTable.recordedOn,
+        balance: debtBalanceHistoryTable.balance,
       })
-      .from(debtProgressSnapshotsTable)
+      .from(debtBalanceHistoryTable)
       .where(
         and(
-          eq(debtProgressSnapshotsTable.householdId, householdId),
-          gte(debtProgressSnapshotsTable.asOf, addDaysISO(todayISO, -SNAPSHOT_LOOKBACK_DAYS)),
-          lte(debtProgressSnapshotsTable.asOf, todayISO),
+          eq(debtBalanceHistoryTable.householdId, householdId),
+          gte(debtBalanceHistoryTable.recordedOn, addDaysISO(todayISO, -SNAPSHOT_LOOKBACK_DAYS)),
+          lte(debtBalanceHistoryTable.recordedOn, todayISO),
         ),
       ),
     db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
@@ -204,8 +207,9 @@ export async function loadWatchFacts(args: {
     // recent past payment day with a plan amount above $0, and the household's answer to that day now.
     let past = addDaysISO(todayISO, -1);
     for (let i = 0; i < 7 && new Date(`${past}T00:00:00Z`).getUTCDay() !== weekday; i++) past = addDaysISO(past, -1);
-    const [prior] = await db
-      .select({ due: sql<string>`${watchRunsTable.detail}->'debtWeek'->>'due'` })
+    // The amount is the one the plan showed ON that day: the latest look made on the payment day itself.
+    const priors = await db
+      .select({ ranAt: watchRunsTable.ranAt, due: sql<string>`${watchRunsTable.detail}->'debtWeek'->>'due'` })
       .from(watchRunsTable)
       .where(
         and(
@@ -214,8 +218,13 @@ export async function loadWatchFacts(args: {
         ),
       )
       .orderBy(desc(watchRunsTable.ranAt))
-      .limit(1);
-    const due = prior ? Number(prior.due) : 0;
+      .limit(60);
+    const quoted = quotedDue(
+      priors.map((p) => ({ ranAt: p.ranAt, due: Number(p.due) })),
+      past,
+      (at) => householdTodayISO(at),
+    );
+    const due = quoted ?? 0;
     if (due > 0.005) {
       const [[live], [settled]] = await Promise.all([
         db
@@ -236,25 +245,30 @@ export async function loadWatchFacts(args: {
           )
           .limit(1),
       ]);
-      if (!live && !settled) missedWeek = { date: past, due: r2(due) };
+      // The plan forgot the day and rolled what it did not pay into its next payment: when that payment is at least
+      // as big, the miss is closed (it is in the next payment); otherwise it stays open.
+      if (!live && !settled && !rolledIntoNext({ date: past, due: r2(due) }, nextWeek)) missedWeek = { date: past, due: r2(due) };
     }
   }
 
-  // ── card snapshots: the live balance (what the Debt page shows) against the stored one a week ago ──
+  // ── card readings: two balances the bank itself sent (one now, one about a week ago), never a carried-forward row ──
   const netted = await withPendingPayments(householdId, debtRowsRaw);
   const cardDebts = netted.filter((d) => (d.status ?? "active") === "active" && isCardDebt({ type: d.type, name: d.name }));
-  const byDebt = new Map<string, Array<{ asOf: string; balance: number }>>();
+  const byDebt = new Map<string, BalanceReading[]>();
   for (const r of snapRows) {
     const list = byDebt.get(r.debtId) ?? [];
-    list.push({ asOf: r.asOf, balance: num(r.balance) });
+    list.push({ recordedOn: r.recordedOn, balance: num(r.balance) });
     byDebt.set(r.debtId, list);
   }
   const cards: WatchFacts["snapshots"]["cards"] = [];
+  const debtName = await loadDebtNamer(householdId, ownerUserId);
   for (const d of cardDebts) {
-    const before = (byDebt.get(d.id) ?? []).filter((x) => x.asOf <= weekAgoISO).sort((a, b) => b.asOf.localeCompare(a.asOf))[0];
-    if (before) cards.push({ debtId: d.id, name: d.name, today: r2(effectiveDebtBalance(d)), weekAgo: r2(before.balance) });
+    // Only a card the bank feeds can have two bank readings.
+    if (d.balanceSource !== "plaid" || !d.plaidAccountId) continue;
+    const pair = weekPair(byDebt.get(d.id) ?? [], todayISO);
+    if (pair) cards.push({ debtId: d.id, name: debtName(d), today: r2(pair.today), weekAgo: r2(pair.weekAgo) });
   }
-  const days = new Set(snapRows.map((r) => r.asOf)).size;
+  const days = new Set(snapRows.map((r) => r.recordedOn)).size;
 
   // The bank-data time is the top bar's stamp, by the same rule: the OLDEST `lastSyncedAt` over the household's
   // real bank connections, and null when any has never synced or there are none. A table read, never Plaid.
@@ -282,6 +296,10 @@ export async function loadWatchFacts(args: {
     // ⭐ The Debt page's own population (`inPayoffPopulation`: active debts), the same one the Brain's "N debts, $X owed" sums,
     // so the Record's headline, today's Debt column, the Brain and the Debt page read one figure.
     debtTotal: netted.length > 0 ? netted.filter(inPayoffPopulation).reduce((t, d) => t + Math.round(effectiveDebtBalance(d) * 100), 0) / 100 : null,
+    debtSet: (() => {
+      const ids = netted.filter(inPayoffPopulation).map((d) => d.id).sort();
+      return ids.length > 0 ? shortHash(ids.join(",")) : null;
+    })(),
     budgetedCategoryIds: [...budgeted],
     plannedItems,
     plannedTxnIds: [...plannedTxnIds],

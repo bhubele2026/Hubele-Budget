@@ -156,6 +156,8 @@ export interface WatchFacts {
   avalanche: { mtd: number; planMonthly: number } | null;
   /** Σ effective (netted) debt balances over every debt: the figure the daily record and the Debt page total; null when there is no debt. */
   debtTotal: number | null;
+  /** (Fix pass 3) A fingerprint of which debts `debtTotal` sums; absent reads as unknown. */
+  debtSet?: string | null;
   budgetedCategoryIds: string[];
   /** Active recurring items' category and size: a charge in that category near that size is the item. */
   plannedItems: Array<{ categoryId: string; amount: number }>;

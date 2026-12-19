@@ -82,6 +82,12 @@ export interface WatchDayMetrics {
   avalanchePlanMonthly: number | null;
   /** `YYYY-MM`. */
   debtFreeMonth: string | null;
+  /**
+   * (Fix pass 3) A short fingerprint of WHICH debts the day's Debt total sums (the Debt page's population). Two days
+   * with different fingerprints are on a different basis (a loan was added or paid off): the change between their totals
+   * is never read as a change in debt. Absent on a row stored before it was added.
+   */
+  debtSet?: string | null;
 }
 
 export interface DailyMetrics {
