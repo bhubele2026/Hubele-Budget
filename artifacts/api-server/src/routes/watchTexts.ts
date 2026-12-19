@@ -294,9 +294,10 @@ router.post("/watch/texts/test", requireAuth, async (req, res): Promise<void> =>
 
 // ── the owner writes how the bot greets each member ─────────────────────────────────────────────────
 
-function firstNameOf(display: string | null | undefined): string {
+/** The first word of the profile name; "You" for the caller with no name on file, "Member" for anyone else. */
+function firstNameOf(display: string | null | undefined, isYou = false): string {
   const first = display?.trim().split(/\s+/)[0];
-  return first ? first : "Member";
+  return first ? first : isYou ? "You" : "Member";
 }
 
 async function memberView(householdId: string, userId: string, selfId: string) {
@@ -307,7 +308,7 @@ async function memberView(householdId: string, userId: string, selfId: string) {
   const [p] = await db.select({ displayName: profilesTable.displayName }).from(profilesTable).where(eq(profilesTable.id, userId));
   return {
     userId,
-    firstName: firstNameOf(p?.displayName),
+    firstName: firstNameOf(p?.displayName, userId === selfId),
     isYou: userId === selfId,
     verified: !!s && s.verifiedAt !== null && s.phoneE164 !== null,
     alertsOn: s?.alertsOn ?? true,
@@ -328,7 +329,7 @@ router.get("/watch/texts/members", requireAuth, async (req, res): Promise<void> 
   const out = rows
     .map((s) => ({
       userId: s.userId,
-      firstName: firstNameOf(nameOf.get(s.userId)),
+      firstName: firstNameOf(nameOf.get(s.userId), s.userId === userId),
       isYou: s.userId === userId,
       verified: s.verifiedAt !== null && s.phoneE164 !== null,
       alertsOn: s.alertsOn,
