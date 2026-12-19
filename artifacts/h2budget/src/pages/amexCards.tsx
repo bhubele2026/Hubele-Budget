@@ -1,3 +1,6 @@
+import { swapUntilReady } from "@/lib/motion";
+import { useSwapDim } from "@/lib/motion-page";
+import { Collapse, CollapseRow, GlideHeight } from "@/components/collapse";
 import { useCardNames } from "@/hooks/use-card-names";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -142,6 +145,10 @@ export default function CardsPage() {
   );
   const listQ = useListTransactions(listParams, { query: { queryKey: getListTransactionsQueryKey(listParams) } });
   const rows = listQ.isPlaceholderData ? undefined : listQ.data;
+  // (Every click glides) a period or card switch holds the old picture until this page's answers land, then cross-fades.
+  const everShown = useRef(false);
+  if (all !== undefined && rows !== undefined) everShown.current = true;
+  useSwapDim(everShown.current && (all === undefined || rows === undefined));
   const [showAll, setShowAll] = useState(false);
   useEffect(() => setShowAll(false), [mode, anchor, cardFilter]);
 
@@ -315,7 +322,9 @@ export default function CardsPage() {
   const dataTestId = "amex-page";
   return (
     <div className="space-y-4" data-testid={dataTestId}>
-      {scopedItems.length > 0 ? <PlaidReauthBannerView items={scopedItems} /> : null}
+      <Collapse open={scopedItems.length > 0}>
+        <PlaidReauthBannerView items={scopedItems} />
+      </Collapse>
       <PostLinkProgressBanner viewTransactionsPath="/amex" />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         {/* ── Left: owed, then charged this period. */}
@@ -323,6 +332,7 @@ export default function CardsPage() {
           <Card hero data-testid="cards-owed">
             <Label>Owed</Label>
             <BigNumber className="mb-4 mt-2.5" value={whole(owedTotal)} unit={owedOn} data-testid="cards-owed-total" />
+            <GlideHeight hold={all === undefined}>
             <div className="space-y-4">
               {cards.map((c) => {
                 const debt = c.debtId ? debtById.get(c.debtId) : undefined;
@@ -346,6 +356,7 @@ export default function CardsPage() {
                 );
               })}
             </div>
+            </GlideHeight>
             <div className={`${cards.length > 0 ? "mt-4 border-t border-hero-grid pt-4" : "mt-4"}`}>
               <PlaidLinkButton label="Connect a card" viewTransactionsPath="/amex" inlineProgress={false} />
             </div>
@@ -406,16 +417,16 @@ export default function CardsPage() {
               <ChoiceChips
                 ariaLabel="Card"
                 value={cardFilter}
-                onChange={setCardFilter}
+                onChange={(v) => swapUntilReady(() => setCardFilter(v))}
                 options={[{ value: "all", label: "Both" }, ...cards.map((c) => ({ value: c.accountId, label: c.name }))]}
               />
-              <ChoiceChips ariaLabel="Range" value={mode} onChange={setMode} options={MODES} />
+              <ChoiceChips ariaLabel="Range" value={mode} onChange={(v) => swapUntilReady(() => setMode(v))} options={MODES} />
               <div className="flex items-center gap-1" role="group" aria-label="Period">
                 <button
                   type="button"
                   aria-label="Earlier"
                   disabled={prevBlocked}
-                  onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, -1))}
+                  onClick={() => swapUntilReady(() => setAnchor((a) => shiftCardsAnchor(mode, a, -1)))}
                   className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-medium text-foreground hover:bg-chrome-press disabled:opacity-40"
                 >
                   ‹
@@ -427,7 +438,7 @@ export default function CardsPage() {
                   type="button"
                   aria-label="Later"
                   disabled={nextBlocked}
-                  onClick={() => setAnchor((a) => shiftCardsAnchor(mode, a, 1))}
+                  onClick={() => swapUntilReady(() => setAnchor((a) => shiftCardsAnchor(mode, a, 1)))}
                   className="press rounded-full bg-chip-bg px-2.5 py-1 text-micro font-medium text-foreground hover:bg-chrome-press disabled:opacity-40"
                 >
                   ›
@@ -441,7 +452,7 @@ export default function CardsPage() {
             ) : null}
           </div>
 
-          {selected.size > 0 ? (
+          <Collapse open={selected.size > 0}>
             <div className="mb-2 flex flex-wrap items-center gap-3 rounded-full bg-chip-bg px-4 py-2" data-testid="amex-bulk-bar">
               <span className="fig text-micro font-medium text-foreground">{selected.size} selected</span>
               <CategoryChooser
@@ -455,10 +466,10 @@ export default function CardsPage() {
                 Clear
               </button>
             </div>
-          ) : null}
+          </Collapse>
 
           <div className="overflow-x-auto">
-            <table className={table}>
+            <table className={`${table} table-fixed`}>
               <thead>
                 <tr>
                   <th scope="col" className={`${th} w-6 !px-1 sm:w-8`}>
@@ -468,11 +479,11 @@ export default function CardsPage() {
                       onCheckedChange={(v) => setSelected(v === true ? new Set(shown.map((t) => t.id)) : new Set())}
                     />
                   </th>
-                  <th scope="col" className={`${head} hidden sm:table-cell`}>Date</th>
+                  <th scope="col" className={`${head} hidden sm:table-cell sm:w-24`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell`}>Card</th>
-                  <th scope="col" className={head}>Category</th>
-                  <th scope="col" className={`${head} text-right`}>Amount</th>
+                  <th scope="col" className={`${head} hidden md:table-cell md:w-32`}>Card</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-64`}>Category</th>
+                  <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -540,21 +551,16 @@ export default function CardsPage() {
                             {formatDisplayAmount(displayAmount(t.amount, null, t.source))}
                           </td>
                         </tr>
-                        {open ? (
-                          <tr>
-                            <td />
-                            <td colSpan={5} className="border-b border-brand-line">
-                              <RowMore
-                                t={t}
-                                disabled={updateTx.isPending}
-                                onSplit={() => setSplitTx(t)}
-                                onClearTransfer={() => setFlag(t, { isTransfer: false })}
-                                onSetExternal={(v) => setFlag(t, { isExternalCardPayment: v })}
-                                onSetReviewed={(next) => void setReviewed(t, next)}
-                              />
-                            </td>
-                          </tr>
-                        ) : null}
+                        <CollapseRow open={open} colSpan={5} cellClassName="border-b border-brand-line">
+                          <RowMore
+                            t={t}
+                            disabled={updateTx.isPending}
+                            onSplit={() => setSplitTx(t)}
+                            onClearTransfer={() => setFlag(t, { isTransfer: false })}
+                            onSetExternal={(v) => setFlag(t, { isExternalCardPayment: v })}
+                            onSetReviewed={(next) => void setReviewed(t, next)}
+                          />
+                        </CollapseRow>
                       </Fragment>
                     );
                   })

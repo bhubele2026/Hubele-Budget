@@ -1,6 +1,6 @@
 import { useCardNames } from "@/hooks/use-card-names";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { Collapse } from "@/components/collapse";
+import { Collapse, GlideHeight } from "@/components/collapse";
 import {
   useListTransactions,
   getListTransactionsQueryKey,
@@ -106,7 +106,7 @@ export function OpenRow(props: {
           )}
           <span className="ml-auto flex flex-wrap items-center gap-2">
             <Chip>Spent {whole(line.actualAmount)}</Chip>
-            <Chip data-testid="open-count">{loading ? "…" : capped ? `Newest ${CHARGE_CAP} shown` : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}</Chip>
+            <Chip className="min-w-[7rem] justify-center" data-testid="open-count">{loading ? "…" : capped ? `Newest ${CHARGE_CAP} shown` : `${rows.length} ${rows.length === 1 ? "charge" : "charges"}`}</Chip>
           </span>
         </div>
         {sources.length > 0 ? (
@@ -118,7 +118,8 @@ export function OpenRow(props: {
             ))}
           </div>
         ) : null}
-        <div className="mt-3" role="table" aria-label="Charges">
+        <GlideHeight className="mt-3">
+        <div role="table" aria-label="Charges">
           <div role="row" className={`${CHARGE_GRID} hidden border-b border-brand-line pb-2 sm:grid`}>
             <span role="columnheader" className={head}>Date</span>
             <span role="columnheader" className={head}>Merchant</span>
@@ -153,6 +154,7 @@ export function OpenRow(props: {
           ))}
           {!loading && rows.length === 0 ? <div className="py-3 text-label text-secondary-ink">No charges</div> : null}
         </div>
+        </GlideHeight>
         {props.onRename || props.onDelete ? (
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
             {props.onRename ? <RenameField name={line.categoryName} onRename={props.onRename} /> : null}

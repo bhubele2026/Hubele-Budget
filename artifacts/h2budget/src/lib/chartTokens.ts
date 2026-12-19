@@ -307,10 +307,10 @@ export function catColor(index: number): string {
 export const SPEED = 1.3; // 2026-12-18: slowed 30% with the dials (index.css --anim-speed, kept equal)
 
 /** Full entrance sweep — bars grow, lines draw, areas rise. */
-export const REVEAL_MS = Math.round(700 * SPEED); // 910
+export const REVEAL_MS = Math.round(400 * SPEED); // 520
 
 /** A shape MOVING to a new value (rank change, rescale) rather than arriving. */
-export const MORPH_MS = Math.round(600 * SPEED); // 780
+export const MORPH_MS = Math.round(400 * SPEED); // 520
 
 /**
  * Recharts animates in JS, so the global CSS reduced-motion guard cannot
@@ -346,7 +346,7 @@ export const ANIM_AREA = ANIM_BAR;
  * `FOLLOW_MS`. Stroke widths for its one line, the cushion rule, the hover
  * hairline and the payday ticks live here too, so the chart file holds none.
  */
-export const DRAW_MS = Math.round(1100 * SPEED); // 1430
+export const DRAW_MS = Math.round(600 * SPEED); // 780
 export const PULSE_MS = Math.round(900 * SPEED); // 1170
 export const FOLLOW_MS = Math.round(160 * SPEED); // 208
 export const CALM_STROKE = {

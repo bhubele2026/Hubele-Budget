@@ -246,67 +246,33 @@ only: no figure, query or control changed with it.
   animating class is in the kill list, and dark is the same layout through
   the same tokens.
 
-### ⭐⭐ Motion — every click glides (owner, 2026-11-12)
+### ⭐⭐ Motion — every click is one soft cross-fade, in place (owner, 2026-11-12, reset 2026-12-19)
 
-This supersedes the restyle's "no entrance movement" and the 8/06 motion
-note. The pace is KFI-Housing v220's, number for number. Premium = ONE thing
-moving slowly and smoothly; the page arrives WHOLE and is readable almost at
-once (solid early) while the small rise settles. Never roulette, 3D, blur,
-overshoot, sideways slides or flying cards; keyframes move with opacity and
-transform only.
+2026-12-19 (owner: "clicking buttons is jumpy and choppy, should really be smooth no matter what I click, everywhere"):
+**things change by a soft cross-fade in place, never by popping, jumping, blanking, sliding or arriving one tile after
+another.** This replaces the rise/stagger half of the 11-12 and 12-18 notes. Opacity and (for a dialog, sheet, menu or
+toast only) a few pixels of settle; nothing else travels.
 
-- **Dials** (`index.css :root`, read in script by `cssMs`, never copied):
-  `--ease-out` (0.22,1,0.36,1) arrivals · `--ease-travel` (0.45,0,0.55,1)
-  anything you watch move · press 120 · in 320 · rise 1200 · tile 1300 · page
-  1300 · fade 1100 · pop 480 · overlay 800 · out 600 · travel 800 · roll 800 ·
-  stagger 120 (cap 8) · enter-dist 16px · page-dist 24px (slowed about 30%,
-  owner, 2026-12-18: "slow down the animations"). `--anim-speed` is 1.3 and
-  MUST equal `SPEED` in `chartTokens.ts`.
-- **A click into another page** (`lib/motion.ts`, wired as wouter's
-  `aroundNav` in `App.tsx`; only within `GESTURE_MS` of a click/Enter) is one
-  View Transition: the old page drifts up 12px and fades on `--dur-out`; the
-  new fades on `--dur-fade` and rises `--page-dist` from +30% of the exit —
-  overlapped, never a blank frame. The top bar (`data-vt-bar`) and section tabs
-  (`data-vt-tabs`, the thin tab row) are their own groups and stay put; the lit tab's underline
-  (`data-vt-line`) travels. The click waits ≤ `CHUNK_WAIT_MS` for the page's
-  chunk so the fade lands on the page. Back/Forward cross-fade the same way
-  (heard before wouter). No View Transitions → `.page-out` then
-  `.page-in.page-whole`. The FIRST page of a visit (deep link, reload) has no
-  page fade; its tiles rise softly from a VISIBLE start (`.rise-soft`, from
-  55%, never from zero: a fade from zero hid the real numbers, LCP 40 →
-  1,244 ms). `PageFrame` (`layout.tsx`) decides once; a filter or hash on
-  the same path never glides.
-- **Inside a page**: `Panel`, `PageHeader` and `SummaryGroup` rise once with
-  their page (`useRise`, `--stagger` apart, capped) — never twice (`.rise-in
-  .rise-in`), never after `RISE_WINDOW_MS`, never a sticky-safe panel. A
-  skeleton hands over by fading over its content (`useGhostExit`; every
-  skeleton container is a `GhostDiv`), never a cut.
-- **Same-page clicks**: segmented controls' pill travels (`useSlidingPill`);
-  `.disclose` details and row details (`Collapse`) glide open AND shut;
-  sheets, dialogs, menus, selects and toasts arrive on overlay/pop and leave on
-  a fade; a switch (month, range, horizon) dims the page's panels while the
-  next answer loads, then brings them back up (`useSwapDim`) — what is shown
-  and when stays the page's own rule; an answered Needs-you row collapses away
-  (`rowExitRef`); light ⇄ dark is one cross-fade (`theme.ts`).
-- **Figures never count.** A figure that changes after a click on the same page
-  ROLLS (`components/figure-roll.tsx`: old slides out, new rises in; only old or
-  new ever visible; assistive tech reads only the final value). The ONE number
-  a card is about (`BigNumber`) settles up into its cell once when it first
-  has its value (`SettleRoll`, `.settle-in`): it starts visible (55%, part-way
-  up) and KEEPS its cell afterwards, because a start at zero or a wrapper
-  removed at the end makes the browser count the largest paint from the end of
-  the roll (measured 0.9 s late on Budget). Never animate a payment or an
-  improvement that did not happen.
-- **Hover**: a clickable tile glows (`.tile-glow` + `glowAt`, navy ink token);
-  everything clickable takes `.press`.
-- **Perf**: the glide overlaps the data, never gates it (the ready marks fire
-  when the numbers are real). The click-only pieces load after the first page
-  (`lib/motion-extra.ts`); keep motion code off the landing graph.
-- **Lite** (`lib/motion-probe.ts`, measured frames → `html[data-motion=lite]`):
-  cascades, bars and the sheen shorten or stop; the page glide, overlays and
-  the theme fade keep their full length. **Reduced motion: none of it.**
-- Pins: `index.css.test.ts` ("every click glides"), `lib/motion.test.tsx`,
-  `lib/motion-probe.test.ts`. Rig: headless, frames + timing per click type.
+- **Dials** (`index.css :root`, read in script by `cssMs`, never copied): press 120 · in 320 · rise/tile/page/fade/out 400
+  · pop 320 · overlay 400 · travel 450 · roll 400 · **stagger 0** · enter-dist 4px · page-dist 0. `--dur-grand` 300 and
+  `--dur-draw` 600 ride `--anim-speed` (1.3, MUST equal `SPEED` in `chartTokens.ts`). Nothing runs past ~700 ms.
+- **A click into another page** (`lib/motion.ts`, wouter's `aroundNav`, only within `GESTURE_MS` of a click/Enter; Back and
+  Forward too) is one View Transition: the old page and the new fade into each other on `--dur-fade`, together, no delay,
+  no travel. The top bar and tab strip are their own groups and stay put. The click waits <= `CHUNK_WAIT_MS` for the chunk,
+  so the old page stays until the new one can show. The first page of a visit fades its sections in together once
+  (`useRise`, only while `firstOpen`); a page you click into has no per-section arrival.
+- **A switch that needs an answer** (month, range, horizon, card, period): `swapUntilReady` starts one View Transition on the
+  same page; the old picture stays still while the answer loads (`useSwapDim` reports it) and then fades into the new one.
+  A re-order with no new data (a sort) is `swapTransition`. Nothing dims, blanks or slides.
+- **Opening and closing**: `Collapse` / `CollapseRow` glide a block or a table row open and shut; `GlideHeight` eases a
+  region whose height changes when a result lands (charges into an opened row, a list that grows) and can hold its height
+  while an answer is on its way. A status line that would push the page is spoken (`sr-only`), not drawn.
+- **Never replays**: a refetch or mutation result never re-mounts a list or re-plays an arrival (`SettleRoll` plays only in
+  the first-open window; a figure that changes cross-fades in place, `figure-roll.tsx`).
+- **Press** = colour only (`.press:active` brightens; no scale). A label that changes with a click has a reserved width.
+- **Proof**: `scripts/verify-smooth.mts` (headless, 58 clicks; frames, `getAnimations`, layout shifts, screenshots every
+  ~50 ms) must pass; pins: `index.css.test.ts`, `lib/smoothClicks.test.ts`, `lib/motion.test.tsx`.
+- Lite mode (`lib/motion-probe.ts`) and the hover glow, hover lift and selection pills are unchanged. **Reduced motion: none of it.**
 
 ### Motion — reduced motion
 

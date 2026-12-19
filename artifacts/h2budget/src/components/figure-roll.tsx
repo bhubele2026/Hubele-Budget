@@ -44,7 +44,7 @@ export function Roll({ value, className = "" }: { value: string; className?: str
       </>
     );
   }
-  const style = { animationDelay: `${roll.delay}ms`, gridArea: "1 / 1" };
+  const style = { gridArea: "1 / 1" };
   return (
     <span ref={ref} className={`relative inline-grid overflow-clip ${className}`}>
       <span key={`o${roll.id}`} aria-hidden className="roll-out whitespace-nowrap" style={style} data-roll="out">

@@ -1,3 +1,4 @@
+import { swapUntilReady } from "@/lib/motion";
 import { useSwapDim } from "@/lib/motion-page";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
@@ -2772,17 +2773,21 @@ export default function TransactionsPage({
     clearSelection();
   };
   const stepRange = (dir: -1 | 1) => {
-    if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
-    else setShift((n) => Math.min(0, n + dir));
+    swapUntilReady(() => {
+      if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
+      else setShift((n) => Math.min(0, n + dir));
+    });
   };
   const nowMonth = { year: Number(ledgerToday.slice(0, 4)), month: Number(ledgerToday.slice(5, 7)) - 1 };
   const registerToolbar = reg ? (
     <RegisterToolbar
       mode={rangeMode}
-      onMode={(m) => {
-        setRangeMode(m);
-        setShift(0);
-      }}
+      onMode={(m) =>
+        swapUntilReady(() => {
+          setRangeMode(m);
+          setShift(0);
+        })
+      }
       label={range.label}
       onPrev={() => stepRange(-1)}
       onNext={() => stepRange(1)}
@@ -2977,7 +2982,7 @@ export default function TransactionsPage({
           )}
 
           {register.isPlaceholderData && !register.isLoadingError ? (
-            <div className={emptyNote} role="status" data-testid="chase-switching">
+            <div className="sr-only" role="status" data-testid="chase-switching">
               Loading…
             </div>
           ) : null}

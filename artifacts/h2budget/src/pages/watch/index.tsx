@@ -2,6 +2,7 @@
 // bank sends something new; this page shows when it last looked, what it found, this week's lines, and the
 // day-by-day record. It reads what the look stored (`GET /watch`, `GET /watch/record`): no figure is computed here,
 // no chart library is loaded (the sparklines are hand-drawn), and the page is a lazy chunk off the landing path.
+import { GlideHeight } from "@/components/collapse";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -127,7 +128,7 @@ export default function WatchPage() {
             <div className="mt-1 text-title font-medium text-foreground" data-testid="watch-last-look">
               {watch.isLoading ? "Looking…" : watch.isError ? "H2 could not read the last look." : lastLookLine(lastRun, open.length)}
             </div>
-            <div className="mt-1 text-label text-secondary-ink" data-testid="watch-bank-age">
+            <div className="mt-1 min-h-5 text-label text-secondary-ink" data-testid="watch-bank-age">
               {data ? bankAgeLine(lastRun) : ""}
             </div>
           </div>
@@ -151,6 +152,7 @@ export default function WatchPage() {
       </Suspense>
 
       <Card title="Open" aside={open.length > 0 ? `${open.length}` : undefined} className="span-12" data-testid="watch-open">
+        <GlideHeight>
         {open.length === 0 ? (
           <div className="py-2 text-body text-secondary-ink" data-testid="watch-open-none">
             Nothing open.
@@ -162,10 +164,12 @@ export default function WatchPage() {
             ))}
           </ul>
         )}
+        </GlideHeight>
         {answer.isError ? <div className="mt-2 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
       <Card title="This week" aside={weekLines && weekSpent != null && weekCap != null ? `${whole(weekSpent)} of ${whole(weekCap)}` : undefined} className="span-12" data-testid="watch-week">
+        <GlideHeight>
         {weekLines && weekLines.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
             {weekLines.map((l, i) => {
@@ -191,6 +195,7 @@ export default function WatchPage() {
             {!data?.week ? "Waiting for the first look." : "No weekly split is set."}
           </div>
         )}
+        </GlideHeight>
       </Card>
 
       <WeekReview />
@@ -208,6 +213,7 @@ export default function WatchPage() {
         className="span-12"
         data-testid="watch-record"
       >
+        <GlideHeight>
         <>
             <div className="mb-4 grid gap-6 md:grid-cols-2">
               <div data-testid="watch-spark-bank">
@@ -248,6 +254,7 @@ export default function WatchPage() {
               </table>
             </div>
         </>
+        </GlideHeight>
       </Card>
       ) : null}
 
@@ -255,7 +262,7 @@ export default function WatchPage() {
         title="Handled"
         aside={
           <button type="button" className={`${btnLink} min-h-9`} aria-expanded={showHandled} onClick={() => setShowHandled((v) => !v)} data-testid="watch-handled-toggle">
-            {showHandled ? "Hide" : `Show ${closed.length}`}
+            <span className="inline-block min-w-[4.5rem] text-right">{showHandled ? "Hide" : `Show ${closed.length}`}</span>
           </button>
         }
         className="span-12"

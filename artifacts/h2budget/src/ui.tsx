@@ -1,4 +1,4 @@
-import { RollIf, reducedMotion, useRise } from "@/lib/motion";
+import { RollIf, firstOpenWindow, reducedMotion, useRise } from "@/lib/motion";
 import { fmtMoney } from "@/lib/money";
 import { useGrow } from "@/lib/useGrow";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -373,7 +373,7 @@ function SettleRoll({ value }: { value: ReactNode }) {
   useLayoutEffect(() => {
     if (done.current || text == null || !/^[+\-−(]?\$?[+\-−]?\d/.test(text.trim())) return;
     done.current = true;
-    if (!reducedMotion()) setPlay(true);
+    if (!reducedMotion() && firstOpenWindow()) setPlay(true);
   }, [text]);
   // Once it has played, the figure KEEPS its cell: taking the wrapper away at the end repaints the text as a new, larger
   // node, and the browser then counts the page's largest paint from the END of the roll (Budget measured 0.9 s late).
@@ -452,7 +452,7 @@ export function Chip(props: { children: ReactNode; tone?: "plain" | "good" | "ba
  * — pills for a CHOICE (Week / Month / Year, Over / All). The picked one is filled navy (`--color-choice-on-bg`).
  */
 export function ChoiceChips<T extends string>(props: {
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: ReactNode }>;
   value: T;
   onChange: (v: T) => void;
   ariaLabel: string;
