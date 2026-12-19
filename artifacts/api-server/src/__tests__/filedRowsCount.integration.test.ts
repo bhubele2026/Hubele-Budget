@@ -75,26 +75,28 @@ type Picture = { calendar: { weeks: Array<{ start: string; end: string; started:
 
 // The seeded rows, all dated today (inside the month and the week, never in the future).
 //   plain, on weekly lines ............ 33.10 Groceries + 18.40 Dining
-//   FILED noise, weekly line .......... 64.25 Groceries "WALLET PURCHASE BIGSTORE WEB ID: X1", Plaid says merchandise
-//   FILED noise, monthly line ......... 80.00 Rent "ONLINE TRANSFER HOMESTORE", Plaid says home improvement
-//   SPLIT wallet purchase ............. 70.00 left on Uncategorized, parts 45.00 Groceries + 25.00 Dining, Plaid says food
-//   kept out, each failing ONE test:
-//     (b) savings transfer filed on Rent .... 120.00, Plaid TRANSFER_OUT
-//     (b) loan payment filed on Rent ........ 90.00, Plaid LOAN_PAYMENTS
-//     (b) no Plaid category, filed on Rent .. 22.00 (the Budget counts it; spending does not)
-//     (c) reads as a payment, filed on Rent . 55.00 "SOMEBANK CREDIT CRD AUTOPAY"
-//     (a) no category ....................... 500.00
+//   COUNTS (web id: alone, filed on lines, Plaid says purchase, not a payment):
+//     64.25 Groceries "WALLET PURCHASE BIGSTORE WEB ID: X1"
+//     80.00 Rent      "WALLET PURCHASE HOMESTORE WEB ID: X5"
+//     70.00 left on Uncategorized, parts 45.00 Groceries + 25.00 Dining
+//     100.00 left on Uncategorized, parts 60.00 Groceries + 40.00 Household (a line outside the weekly pool)
+//   KEPT OUT (bank noise), each failing ONE test, all counted by the Budget on their lines:
+//     120.00 Rent savings transfer (Plaid TRANSFER_OUT) · 90.00 Rent loan payment (LOAN_PAYMENTS)
+//     22.00 Rent, no Plaid category · 55.00 Rent "AUTOPAY" · 30.00 Rent "ONLINE TRANSFER" with a purchase PFC
+//     100.00 on Groceries, parts 60.00 Groceries + 40.00 Ignore (one part off the lines)
+//     50.00 on Groceries, parts 30.00 Groceries + 20.00 Test Loan (a debt-linked part)
+//     500.00 with no category
 //   debt payment 150.00, card payment 200.00, a flagged transfer 300.00: never spending
 const c = (dollars: number) => Math.round(dollars * 100);
-const FILED_NOISE_WEEKLY = c(64.25) + c(70); // Groceries 64.25 + the split's 45.00 and 25.00
-const FILED_NOISE_MONTHLY = c(80);
-const FILED_NOISE = c(64.25) + FILED_NOISE_MONTHLY + c(70); // every row that now counts and used to be left out
+const FILED_NOISE_WEEKLY = c(64.25) + c(70) + c(60); // what the weekly lines gain: Groceries 64.25 + 45 + 60, Dining 25
+const FILED_NOISE = c(64.25) + c(80) + c(70) + c(100); // every row that now counts and used to be left out
 const PLAIN = c(33.1) + c(18.4);
-const STILL_NOISE_ON_LINES = c(120) + c(90) + c(22) + c(55); // the bankNoise term after the change
-// What the figures were BEFORE this change: the noise-pattern rows were left out of every spending figure.
+// The bankNoise term after the change: rows kept out, counted by the Budget on lines (a split by its parts on lines).
+const STILL_NOISE_ON_LINES = c(120) + c(90) + c(22) + c(55) + c(30) + c(60) + c(50);
+// What the figures were BEFORE this change: every noise-pattern row was left out of every spending figure.
 const LEGACY_HOUSEHOLD_SPEND = PLAIN;
 const LEGACY_BANK_NOISE = STILL_NOISE_ON_LINES + FILED_NOISE;
-// The Budget counts every row on an expense line (the split by its parts), noise or not.
+// The Budget counts every row on an expense line (a split by its parts), noise or not.
 const BUDGET_ACTUAL = PLAIN + FILED_NOISE + STILL_NOISE_ON_LINES + c(150) + c(200);
 const PURCHASE = { pfcPrimary: "GENERAL_MERCHANDISE", pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" };
 
@@ -114,6 +116,8 @@ beforeAll(async () => {
   await mk("Dining", "expense", "manual", "Everyday");
   await mk("Weekly pool", "expense", "manual", "Everyday");
   await mk("Uncategorized", "expense", "manual", "Uncategorized", { excludeFromBudget: true });
+  await mk("Household", "expense", "manual", "Housing & Utilities");
+  await mk("Ignore", "expense", "manual", "System", { excludeFromBudget: true });
   const [debt] = await db.insert(debtsTable).values({ ...base, name: "Test Loan", balance: "5000.00", minPayment: "150.00" }).returning({ id: debtsTable.id });
   await mk("Test Loan", "expense", "auto_debts", "Debts", { debtId: debt!.id });
 
@@ -156,12 +160,19 @@ beforeAll(async () => {
     ...extra,
   });
   const wallet2 = tx("WALLET PURCHASE BIGSTORE WEB ID: X2", "-70.00", cat["Uncategorized"]!, { pfcPrimary: "FOOD_AND_DRINK", pfcDetailed: "FOOD_AND_DRINK_RESTAURANT" });
+  const walletHouse = tx("WALLET PURCHASE BIGSTORE WEB ID: X6", "-100.00", cat["Uncategorized"]!, { pfcPrimary: "GENERAL_MERCHANDISE", pfcDetailed: "GENERAL_MERCHANDISE_SUPERSTORES" });
+  const walletIgnore = tx("WALLET PURCHASE BIGSTORE WEB ID: X4", "-100.00", cat["Groceries"]!, PURCHASE);
+  const walletDebt = tx("WALLET PURCHASE BIGSTORE WEB ID: X7", "-50.00", cat["Groceries"]!, PURCHASE);
   await db.insert(transactionsTable).values([
     tx("CORNER GROCER", "-33.10", cat["Groceries"]!),
     tx("BISTRO TWO", "-18.40", cat["Dining"]!),
     tx("WALLET PURCHASE BIGSTORE WEB ID: X1", "-64.25", cat["Groceries"]!, PURCHASE),
-    tx("ONLINE TRANSFER HOMESTORE", "-80.00", cat["Rent"]!, { pfcPrimary: "HOME_IMPROVEMENT", pfcDetailed: "HOME_IMPROVEMENT_HARDWARE" }),
+    tx("WALLET PURCHASE HOMESTORE WEB ID: X5", "-80.00", cat["Rent"]!, { pfcPrimary: "HOME_IMPROVEMENT", pfcDetailed: "HOME_IMPROVEMENT_HARDWARE" }),
     wallet2,
+    walletHouse,
+    walletIgnore,
+    walletDebt,
+    tx("ONLINE TRANSFER HOMESTORE", "-30.00", cat["Rent"]!, { pfcPrimary: "HOME_IMPROVEMENT", pfcDetailed: "HOME_IMPROVEMENT_HARDWARE" }),
     tx("ONLINE TRANSFER TO SAV ...1234", "-120.00", cat["Rent"]!, { pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" }),
     tx("CREDIT UNION LOAN PAY WEB ID: 5", "-90.00", cat["Rent"]!, { pfcPrimary: "LOAN_PAYMENTS", pfcDetailed: "LOAN_PAYMENTS_PERSONAL_LOAN_PAYMENT" }),
     tx("WALLET PURCHASE NOPFC WEB ID: X3", "-22.00", cat["Rent"]!),
@@ -174,6 +185,12 @@ beforeAll(async () => {
   await db.insert(transactionSplitsTable).values([
     { householdId: HH, transactionId: wallet2.id, categoryId: cat["Groceries"]!, amount: "-45.00" },
     { householdId: HH, transactionId: wallet2.id, categoryId: cat["Dining"]!, amount: "-25.00" },
+    { householdId: HH, transactionId: walletHouse.id, categoryId: cat["Groceries"]!, amount: "-60.00" },
+    { householdId: HH, transactionId: walletHouse.id, categoryId: cat["Household"]!, amount: "-40.00" },
+    { householdId: HH, transactionId: walletIgnore.id, categoryId: cat["Groceries"]!, amount: "-60.00" },
+    { householdId: HH, transactionId: walletIgnore.id, categoryId: cat["Ignore"]!, amount: "-40.00" },
+    { householdId: HH, transactionId: walletDebt.id, categoryId: cat["Groceries"]!, amount: "-30.00" },
+    { householdId: HH, transactionId: walletDebt.id, categoryId: cat["Test Loan"]!, amount: "-20.00" },
   ]);
   server = createServer(app);
   await new Promise<void>((res) => server.listen(0, "127.0.0.1", res));
@@ -221,14 +238,17 @@ describe("a row filed on a spending line counts, whatever its bank string says",
     const weekly = [cat["Groceries"], cat["Dining"], cat["Weekly pool"]];
     const facts = await buildSpendingFacts(HH, WEEK.start, WEEK.end);
     const byCat = Object.fromEntries(facts.byCategory.map((c) => [c.categoryId, Math.round(c.total * 100)]));
-    expect(byCat[cat["Groceries"]!]).toBe(c(33.1) + c(64.25) + c(45));
+    expect(byCat[cat["Groceries"]!]).toBe(c(33.1) + c(64.25) + c(45) + c(60));
     expect(byCat[cat["Dining"]!]).toBe(c(18.4) + c(25));
     const weekTotal = weekly.reduce((t, id) => t + (byCat[id!] ?? 0), 0);
     expect(weekTotal).toBe(PLAIN + FILED_NOISE_WEEKLY);
 
-    // The Budget page's Groceries line counts the same dollars.
+    // The Budget page's Groceries line counts the same dollars, plus the parts of the two noise rows kept out
+    // (60.00 beside an Ignore part, 30.00 beside a debt-linked part): the Budget counts them, spending does not.
     const v = await monthView();
-    expect(c100(v.lines.find((l) => l.categoryId === cat["Groceries"])!.actualAmount)).toBe(byCat[cat["Groceries"]!]);
+    expect(c100(v.lines.find((l) => l.categoryId === cat["Groceries"])!.actualAmount)).toBe(byCat[cat["Groceries"]!] + c(60) + c(30));
+    // The Household line (outside the weekly pool) holds the 40.00 part of the row that counts whole.
+    expect(c100(v.lines.find((l) => l.categoryId === cat["Household"])!.actualAmount)).toBe(c(40));
 
     // The Budget picture's calendar week for today.
     const p = (await (await fetch(`${baseUrl}/budget/picture?month=${MS.slice(0, 7)}`)).json()) as Picture;
@@ -244,6 +264,6 @@ describe("a row filed on a spending line counts, whatever its bank string says",
     expect(watch.week.lines).not.toBeNull();
     const watchWeek = watch.week.lines!.reduce((t, l) => t + Math.round(l.spent * 100), 0);
     expect(watchWeek).toBe(weekTotal);
-    expect(Math.round(watch.week.lines!.find((l) => l.categoryId === cat["Groceries"])!.spent * 100)).toBe(c(33.1) + c(64.25) + c(45));
+    expect(Math.round(watch.week.lines!.find((l) => l.categoryId === cat["Groceries"])!.spent * 100)).toBe(c(33.1) + c(64.25) + c(45) + c(60));
   });
 });

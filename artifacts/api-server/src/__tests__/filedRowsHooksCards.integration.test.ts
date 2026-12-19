@@ -163,20 +163,28 @@ describe("the monthly hook's reserve counts a filed noise-pattern purchase, as t
   });
 });
 
-describe("a card row: a fuel PREPAY purchase with a fuel category is a purchase on the Cards page", () => {
+describe("a card row", () => {
   const week = { from: "2026-10-04", to: "2026-10-10" };
   const summary = async () => {
     const r = await fetch(`${baseUrl}/amex/summary?accountId=${CARD}&from=${week.from}&to=${week.to}`);
     expect(r.status).toBe(200);
     return (await r.json()) as { purchases: { amount: string; count: number }; otherCharges: { amount: string; count: number } };
   };
-  it("purchase 60.00 (fuel PREPAY) counts; the transfer-looking charge is an other charge; weekCharges follows the purchases", async () => {
-    await charge("MURPHY FUELCO PREPAY 7134", "-60.00", FUEL, { pfcPrimary: "TRANSPORTATION", pfcDetailed: "TRANSPORTATION_GAS" });
+  it("a wallet purchase (web id: alone, filed on a line, purchase PFC) is a purchase; a fuel PREPAY, a transfer-looking charge and a no-PFC row stay other charges; weekCharges follows the purchases", async () => {
+    await charge("WALLET PURCHASE FUELCO WEB ID: X7", "-60.00", FUEL, { pfcPrimary: "TRANSPORTATION", pfcDetailed: "TRANSPORTATION_GAS" });
+    await charge("MURPHY FUELCO PREPAY 7134", "-35.00", FUEL, { pfcPrimary: "TRANSPORTATION", pfcDetailed: "TRANSPORTATION_GAS" }); // unchanged: "epay"
     await charge("ONLINE TRANSFER TO CHK ...9", "-40.00", FUEL, { pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" });
+    await charge("WALLET PURCHASE NOPFC WEB ID: X8", "-20.00", FUEL);
     const s = await summary();
     expect(`${s.purchases.amount}/${s.purchases.count}`).toBe("60.00/1");
-    expect(`${s.otherCharges.amount}/${s.otherCharges.count}`).toBe("40.00/1");
+    expect(`${s.otherCharges.amount}/${s.otherCharges.count}`).toBe("95.00/3");
     const payoff = (await (await fetch(`${baseUrl}/amex/weekly-payoff?weekStart=${week.from}`)).json()) as { cards: { accountId: string; weekCharges: number }[] };
     expect(payoff.cards.find((c) => c.accountId === CARD)!.weekCharges).toBe(60);
+  });
+  it("a fuel PREPAY purchase with a fuel category stays an other charge: card figures do not move for it", async () => {
+    await charge("MURPHY FUELCO PREPAY 7134", "-60.00", FUEL, { pfcPrimary: "TRANSPORTATION", pfcDetailed: "TRANSPORTATION_GAS" });
+    const s = await summary();
+    expect(`${s.purchases.amount}/${s.purchases.count}`).toBe("0.00/0");
+    expect(`${s.otherCharges.amount}/${s.otherCharges.count}`).toBe("60.00/1");
   });
 });

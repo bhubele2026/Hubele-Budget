@@ -57,6 +57,7 @@ import { computeCashSignalDetailed } from "./cashSignal";
 import { loadLatestStatements } from "./debtLedger";
 import { householdTodayISO } from "./householdClock";
 import { loadMoneyContext } from "./moneyContext";
+import { withSplitCategoryIds } from "./categorizer/splits";
 import { POSITION_HORIZON_DAYS, tier2PairedTxnIdsOf } from "./moneyPosition";
 import { TRACKING_START } from "./spendingFacts";
 import { findSupersededPendingForRange, notCountedIdsOf } from "./supersededPending";
@@ -75,6 +76,8 @@ export interface CardTxn {
   isExternalCardPayment: boolean;
   pfcDetailed: string | null;
   pfcPrimary?: string | null;
+  /** The split parts' categories (when the splits add up), for rule 9b; set by the read. */
+  splitCategoryIds?: string[] | null;
   pending: boolean;
 }
 
@@ -278,7 +281,7 @@ export async function readClassifiedCardRows(
 ): Promise<{ classified: ClassifiedCardRow[]; cash: Awaited<ReturnType<typeof computeCashSignalDetailed>> }> {
   const { scopeIds, from, to } = scope;
   const cashRead = computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
-  const [txns, replacedPendingIds, cash] = await Promise.all([
+  const [txnsRead, replacedPendingIds, cash] = await Promise.all([
     // The period's rows on the card(s) — keyed on the external account id, as the payoff reads them.
     scopeIds.length > 0
       ? db
@@ -315,6 +318,8 @@ export async function readClassifiedCardRows(
       : Promise.resolve(new Set<string>()),
     cashRead,
   ]);
+  // (2026-12-19) Each row with its split parts' categories, for rule 9b's "filed on a spending line".
+  const txns = await withSplitCategoryIds(householdId, txnsRead as CardTxn[], { from, to });
   // The spending rule's context for the period, with the same ledger's tier-2 pairs (this request's one cash signal).
   const ctx = await loadMoneyContext(householdId, { start: from, end: to }, { tier2PairedTxnIds: tier2PairedTxnIdsOf(cash.ledger) });
   return { classified: classifyCardRows(txns, scope.inScope, replacedPendingIds, scope.roster.excludedTxnIds, ctx), cash };

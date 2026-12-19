@@ -12,7 +12,7 @@ import { computeBankFreshness } from "../lib/bankFreshness";
 import { loadPositionInputs, POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
 import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
 import { householdTodayISO } from "../lib/householdClock";
-import { storeSignature } from "../lib/merchantNameExtract";
+import { merchantSignature } from "../lib/merchantNameExtract";
 import { loadGoalsWithCurrent } from "../lib/goals";
 import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { readAnsweredRows } from "../lib/supersededPending";
@@ -208,7 +208,7 @@ export async function loadMonitorFacts(
         date: r.date,
         whenMs: Number.isFinite(at) ? at : Date.parse(`${r.date}T12:00:00Z`),
         amount: num(r.amount),
-        signature: storeSignature(r.description),
+        signature: merchantSignature(r.description),
       };
     });
 

@@ -7,7 +7,7 @@ import { findSupersededPendingForRange } from "../../lib/supersededPending";
 import { loadPaymentTwins } from "../../lib/paymentTwins";
 import { effectiveFiling, uncategorizedCategoryIds, type FilingContext } from "../../lib/pendingFiling";
 import { classifyOutflow, spendAmount, type SpendContext, type SpendTxn } from "../../lib/spendingFilter";
-import { storeSignature } from "../../lib/merchantNameExtract";
+import { merchantSignature } from "../../lib/merchantNameExtract";
 import { loadWeeklySplit } from "../../lib/weeklySplitStore";
 import { shortHash } from "../hash";
 import type { CategoryBaseline, LineBaseline, MerchantBaseline, YearlyBaseline } from "../types";
@@ -228,7 +228,7 @@ export async function computeBaselineRows(
   const rawFrom = addMonthsISO(todayISO, -13);
   const bySig = new Map<string, Charge[]>();
   const add = (desc: string, c: Charge): void => {
-    const sig = storeSignature(desc);
+    const sig = merchantSignature(desc);
     if (sig === "") return;
     const list = bySig.get(sig) ?? [];
     list.push(c);

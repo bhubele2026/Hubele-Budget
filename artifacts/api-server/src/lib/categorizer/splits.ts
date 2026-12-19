@@ -81,6 +81,20 @@ export function expandSplits(
   return out;
 }
 
+/**
+ * (2026-12-19) The rows, each with its split parts' category ids (only when the
+ * splits add up to the row): what the spending rule's rule 9b reads. Rows
+ * without valid splits get null.
+ */
+export async function withSplitCategoryIds<T extends { id: string; amount: string }>(
+  householdId: string,
+  rows: readonly T[],
+  range: { from: string; to: string },
+): Promise<Array<T & { splitCategoryIds: string[] | null }>> {
+  const parts = expandSplits(rows, await loadSplitsByTxn(householdId, range));
+  return rows.map((r) => ({ ...r, splitCategoryIds: parts.get(r.id)?.map((p) => p.categoryId) ?? null }));
+}
+
 /** Splits of a household's valid split parents dated in [from, to]. */
 export async function loadSplitsByTxn(
   householdId: string,

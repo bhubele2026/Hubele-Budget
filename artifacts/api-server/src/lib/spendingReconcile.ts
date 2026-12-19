@@ -145,7 +145,9 @@ export function reconcileMonthSpend(
     }
 
     // ── B: the one spending rule, as buildSpendingFacts applies it.
-    const c = classifyOutflow({ ...t, splitCategoryIds: parts?.map((p) => p.categoryId) ?? null }, spendCtx);
+    // (2026-12-19) The row as `buildSpendingFacts` hands the rule: with its split parts' categories.
+    const rt = { ...t, splitCategoryIds: parts?.map((p) => p.categoryId) ?? null };
+    const c = classifyOutflow(rt, spendCtx);
     const whole = spendCents(row.source, centsOf(row.amount));
     switch (c.kind) {
       case "spend": {
@@ -179,8 +181,8 @@ export function reconcileMonthSpend(
         terms.splitsOutsideLines += inLines;
         if (
           c.kind === "not_outflow" &&
-          !isRealIncome(t, spendCtx) &&
-          classifyRefund(t, spendCtx, { isCardAccount: onCardAccount(t, cardAccountIds) })
+          !isRealIncome(rt, spendCtx) &&
+          classifyRefund(rt, spendCtx, { isCardAccount: onCardAccount(t, cardAccountIds) })
         ) {
           add(refundByAcct, netAccountOf(t), Math.round(creditAmount(t) * 100));
         }

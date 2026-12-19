@@ -15,6 +15,7 @@ import {
 import { findSupersededPendingForRange, notCountedIdsOf } from "./supersededPending";
 import { patchRows, type CorrectionOverlay } from "./correctionOverlay";
 import { cleanMerchant } from "./merchantNameExtract";
+import { withSplitCategoryIds } from "./categorizer/splits";
 import { parseISO, fmtISO, addDays, weekStartFor, weekEndFor } from "./cashSignal";
 import { householdTodayDate } from "./householdClock";
 import { classifyCardCredit, creditAmount, normalizeCardAmount } from "@workspace/avalanche-core";
@@ -418,7 +419,7 @@ export async function computeWeeklyPayoff(
   // ⭐ (P2) The four reads below depend only on the cards found above, never
   // on each other: they run at once (they used to run one after the other).
   // Each result is used exactly where its read used to be.
-  const [cats, debtRows, txns, replacedPendingIds] = await Promise.all([
+  const [cats, debtRows, txnsRead, replacedPendingIds] = await Promise.all([
     // --- SpendContext (categories + debt linkage), same shape as the reports
     //     pipeline so isRealSpend behaves identically. ---------------------
     db
@@ -486,6 +487,8 @@ export async function computeWeeklyPayoff(
       ? findSupersededPendingForRange(householdId, queryStart, queryEnd).then(notCountedIdsOf)
       : Promise.resolve(new Set<string>()),
   ]);
+  // (2026-12-19) Each row with its split parts' categories, for rule 9b's "filed on a spending line".
+  const txns = await withSplitCategoryIds(householdId, txnsRead, { from: queryStart, to: queryEnd });
   const categoriesById = new Map<
     string,
     { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }
@@ -731,7 +734,7 @@ export async function readCardPeriods(
     // the rows the card cap reads — neither added to nor taken off owed-now.
     findSupersededPendingForRange(householdId, from, to).then(notCountedIdsOf),
   ]);
-  const txns = patchRows(txnsAsStored, opts.overlay);
+  const txns = await withSplitCategoryIds(householdId, patchRows(txnsAsStored, opts.overlay), { from, to });
   const categoriesById = new Map<string, { name: string; debtId: string | null; kind: string; excludeFromBudget?: boolean }>();
   const debtCategoryIds = new Set<string>();
   for (const c of cats) {

@@ -21,6 +21,7 @@ export function spendTxnOf(row: EngineRow): SpendTxn {
     debtId: row.debtId,
     isExternalCardPayment: row.isExternalCardPayment,
     pfcDetailed: row.pfcDetailed,
+    pfcPrimary: row.pfcPrimary,
   };
 }
 

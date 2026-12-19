@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { budgetCategoriesTable, db, debtsTable, householdFactsTable, householdMembersTable, recurringItemsTable, type HouseholdFact } from "@workspace/db";
-import { storeSignature } from "../../lib/merchantNameExtract";
+import { merchantSignature } from "../../lib/merchantNameExtract";
 import { MATERIAL_CHANGE, MAX_STATEMENT, MAX_TAUGHT_FACTS, TOPICS, type Fact, type FactView, type Origin, type Topic } from "./types";
 
 // (Watch W6) The facts table's rules, in one place.
@@ -147,7 +147,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** The key a store is kept under: the app's own merchant signature of what was given. */
 export function storeKeyOf(raw: string): string {
-  return storeSignature(raw) || raw.trim().toLowerCase().replace(/\s+/g, " ");
+  return merchantSignature(raw) || raw.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 /** Check a subject link against this household's own rows; return the normalised link or null. */

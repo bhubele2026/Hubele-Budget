@@ -206,6 +206,7 @@ export async function loadEngineContext(
         name: budgetCategoriesTable.name,
         debtId: budgetCategoriesTable.debtId,
         kind: budgetCategoriesTable.kind,
+        excludeFromBudget: budgetCategoriesTable.excludeFromBudget,
       })
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId)),
