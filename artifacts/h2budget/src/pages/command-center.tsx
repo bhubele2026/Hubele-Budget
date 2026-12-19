@@ -216,7 +216,7 @@ function BankAndH2({
           </select>
           <div className="flex gap-8">
           {(["in", "out"] as const).map((dir) => {
-            const make = () => flowRowsSource({ account: account || undefined, from: range.from, to: range.to, dir, title: dir === "in" ? `Money in · ${span.toLowerCase()}` : `Money out · ${span.toLowerCase()}` });
+            const make = () => flowRowsSource({ account: account || undefined, from: range.from, to: range.to, dir, title: dir === "in" ? `Money in · ${spanWords(range.from, range.to)}` : `Money out · ${spanWords(range.from, range.to)}` });
             const figure = dir === "in" ? d.cashFlow.moneyIn : d.cashFlow.moneyOut;
             return (
               <div key={dir} data-testid={`br-${dir}-cell`}>
