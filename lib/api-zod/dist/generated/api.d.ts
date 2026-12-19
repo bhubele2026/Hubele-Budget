@@ -29185,13 +29185,16 @@ export declare const GetWatchResponse: zod.ZodObject<{
     }>>;
     bank: zod.ZodNullable<zod.ZodObject<{
         balance: zod.ZodNullable<zod.ZodNumber>;
+        debtTotal: zod.ZodNullable<zod.ZodNumber>;
         asOf: zod.ZodNullable<zod.ZodDate>;
     }, "strip", zod.ZodTypeAny, {
         balance: number | null;
         asOf: Date | null;
+        debtTotal: number | null;
     }, {
         balance: number | null;
         asOf: Date | null;
+        debtTotal: number | null;
     }>>;
     runs: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
@@ -29300,6 +29303,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     bank: {
         balance: number | null;
         asOf: Date | null;
+        debtTotal: number | null;
     } | null;
     runs: {
         id: string;
@@ -29353,6 +29357,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     bank: {
         balance: number | null;
         asOf: Date | null;
+        debtTotal: number | null;
     } | null;
     runs: {
         id: string;
@@ -29453,6 +29458,7 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
         bankBalance: number | null;
         debtFreeMonth: string | null;
         weeklyCap: number | null;
+        debtTotal: number | null;
         weeklySpent: number | null;
         weeklyLines: {
             amount: number;
@@ -29460,7 +29466,6 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
             name: string;
             spent: number;
         }[] | null;
-        debtTotal: number | null;
         avalancheMtd: number | null;
         avalanchePlanMonthly: number | null;
         needsYou: number | null;
@@ -29470,6 +29475,7 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
         bankBalance: number | null;
         debtFreeMonth: string | null;
         weeklyCap: number | null;
+        debtTotal: number | null;
         weeklySpent: number | null;
         weeklyLines: {
             amount: number;
@@ -29477,7 +29483,6 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
             name: string;
             spent: number;
         }[] | null;
-        debtTotal: number | null;
         avalancheMtd: number | null;
         avalanchePlanMonthly: number | null;
         needsYou: number | null;
@@ -29491,6 +29496,7 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
         bankBalance: number | null;
         debtFreeMonth: string | null;
         weeklyCap: number | null;
+        debtTotal: number | null;
         weeklySpent: number | null;
         weeklyLines: {
             amount: number;
@@ -29498,7 +29504,6 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
             name: string;
             spent: number;
         }[] | null;
-        debtTotal: number | null;
         avalancheMtd: number | null;
         avalanchePlanMonthly: number | null;
         needsYou: number | null;
@@ -29512,6 +29517,7 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
         bankBalance: number | null;
         debtFreeMonth: string | null;
         weeklyCap: number | null;
+        debtTotal: number | null;
         weeklySpent: number | null;
         weeklyLines: {
             amount: number;
@@ -29519,7 +29525,6 @@ export declare const GetWatchRecordResponse: zod.ZodObject<{
             name: string;
             spent: number;
         }[] | null;
-        debtTotal: number | null;
         avalancheMtd: number | null;
         avalanchePlanMonthly: number | null;
         needsYou: number | null;

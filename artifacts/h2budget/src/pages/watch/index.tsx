@@ -97,8 +97,17 @@ export default function WatchPage() {
   const weekSpent = weekLines ? weekLines.reduce((t, l) => t + Math.round(l.spent * 100), 0) / 100 : null;
   const weekCap = weekLines ? weekLines.reduce((t, l) => t + Math.round(l.amount * 100), 0) / 100 : null;
   const rows = recordRowsNewestFirst(days, Number(span));
-  const bankSeries = seriesOf(days, (d) => d.bankBalance);
-  const debtSeries = seriesOf(days, (d) => d.debtTotal);
+  // ⭐ No figure has two values on one page: the headline Checking and Debt, and today's row, are the latest look's own
+  // figures (the same look the findings came from). Earlier days are the daily record's, each dated in its row.
+  const lookChecking = data?.bank?.balance ?? null;
+  const lookDebt = data?.bank?.debtTotal ?? null;
+  const rowsShown = rows.map((d) => (d.date === today && data?.bank ? { ...d, bankBalance: lookChecking ?? d.bankBalance, debtTotal: lookDebt ?? d.debtTotal, weeklySpent: weekSpent ?? d.weeklySpent } : d));
+  // With no look figure, the headline falls back to the record's latest value and says which day it is from.
+  const latestWith = (pick: (d: (typeof days)[number]) => number | null | undefined) => [...days].sort((a, b) => b.date.localeCompare(a.date)).find((d) => typeof pick(d) === "number") ?? null;
+  const bankFallback = lookChecking == null ? latestWith((d) => d.bankBalance) : null;
+  const debtFallback = lookDebt == null ? latestWith((d) => d.debtTotal) : null;
+  const bankSeries = seriesOf(days, (d) => (d.date === today && lookChecking != null ? lookChecking : d.bankBalance));
+  const debtSeries = seriesOf(days, (d) => (d.date === today && lookDebt != null ? lookDebt : d.debtTotal));
 
   const onAnswer = (id: string, a: "expected" | "dismiss") => answer.mutate({ id, data: { answer: a } });
 
@@ -168,7 +177,7 @@ export default function WatchPage() {
           </ul>
         ) : (
           <div className="py-2 text-body text-secondary-ink" data-testid="watch-week-none">
-            No weekly lines yet.
+            {!data?.week ? "Waiting for the first look." : "No weekly split is set."}
           </div>
         )}
       </Card>
@@ -187,13 +196,13 @@ export default function WatchPage() {
           <>
             <div className="mb-4 grid gap-6 md:grid-cols-2">
               <div data-testid="watch-spark-bank">
-                <Label>Checking</Label>
-                <BigNumber size="medium" value={bankSeries.length ? whole(bankSeries[bankSeries.length - 1]) : "—"} />
+                <Label>{bankFallback ? `Checking · ${shortDate(bankFallback.date)}` : "Checking"}</Label>
+                <BigNumber size="medium" value={lookChecking != null ? whole(lookChecking) : bankFallback ? whole(bankFallback.bankBalance as number) : "—"} />
                 <Sparkline data={bankSeries} variant="area" height={44} className="mt-2" />
               </div>
               <div data-testid="watch-spark-debt">
-                <Label>Debt</Label>
-                <BigNumber size="medium" value={debtSeries.length ? whole(debtSeries[debtSeries.length - 1]) : "—"} />
+                <Label>{debtFallback ? `Debt · ${shortDate(debtFallback.date)}` : "Debt"}</Label>
+                <BigNumber size="medium" value={lookDebt != null ? whole(lookDebt) : debtFallback ? whole(debtFallback.debtTotal as number) : "—"} />
                 <Sparkline data={debtSeries} variant="area" height={44} className="mt-2" />
               </div>
             </div>
@@ -210,7 +219,7 @@ export default function WatchPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((d) => (
+                  {rowsShown.map((d) => (
                     <tr key={d.date} data-testid={`watch-day-${d.date}`}>
                       <td className={td}>{shortDate(d.date)}</td>
                       <td className={tdNum}>{d.bankBalance != null ? whole(d.bankBalance) : "—"}</td>

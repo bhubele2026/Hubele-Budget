@@ -7191,6 +7191,11 @@ export type WatchResponseWeek = {
 export type WatchResponseBank = {
   /** @nullable */
   balance: number | null;
+  /**
+   * What is owed across every debt, netted as the Debt page nets it, as the latest look saw it.
+   * @nullable
+   */
+  debtTotal: number | null;
   /** @nullable */
   asOf: string | null;
 } | null;

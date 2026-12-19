@@ -9826,9 +9826,10 @@ components:
           description: "The checking balance the latest look used and when the bank last sent anything. Null before the first look."
           type: ["object", "null"]
           additionalProperties: false
-          required: [balance, asOf]
+          required: [balance, asOf, debtTotal]
           properties:
             balance: { type: ["number", "null"] }
+            debtTotal: { type: ["number", "null"], description: "What is owed across every debt, netted as the Debt page nets it, as the latest look saw it." }
             asOf: { type: ["string", "null"], format: date-time }
         runs:
           type: array

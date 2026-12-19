@@ -12193,6 +12193,12 @@ export const GetWatchResponse = zod.object({
   bank: zod
     .object({
       balance: zod.number().nullable(),
+      debtTotal: zod
+        .number()
+        .nullable()
+        .describe(
+          "What is owed across every debt, netted as the Debt page nets it, as the latest look saw it.",
+        ),
       asOf: zod.coerce.date().nullable(),
     })
     .nullable()

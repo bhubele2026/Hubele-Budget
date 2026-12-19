@@ -31,6 +31,7 @@ function watch(over: Partial<WatchFacts> = {}): WatchFacts {
     lateItems: [],
     charges: [],
     avalanche: null,
+    debtTotal: null,
     budgetedCategoryIds: [],
     plannedItems: [],
     plannedTxnIds: [],

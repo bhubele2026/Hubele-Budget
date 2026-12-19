@@ -559,6 +559,31 @@ describe("the Watch page's strip is the findings' own look", () => {
   });
 });
 
+describe("the strip and the headline figures", () => {
+  it("a valid weekly split with no spend yet in the week lists every line at $0 of its amount", async () => {
+    const later = new Date(NOW.getTime() + 8 * 86_400_000); // the next week: nothing spent yet
+    vi.setSystemTime(later);
+    try {
+      await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: later });
+      const { body } = await get("/watch");
+      expect(body.week.lines).toHaveLength(3);
+      for (const l of body.week.lines) expect(l.spent).toBe(0);
+      expect(body.week.lines.map((l: any) => l.amount).sort((x: number, y: number) => x - y)).toEqual([10, 20, 40]);
+    } finally {
+      vi.setSystemTime(NOW);
+      await db.delete(watchRunsTable).where(and(eq(watchRunsTable.householdId, HH), gte(watchRunsTable.ranAt, new Date(NOW.getTime() + 86_400_000))));
+    }
+  });
+
+  it("the headline debt is the daily record's own total (the same netted sum), as the latest look saw it", async () => {
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: tick() });
+    const { body } = await get("/watch");
+    const [row] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+    expect(body.bank.debtTotal).toBe((row!.metrics as any).totalDebtEffective);
+    expect(body.bank.debtTotal).toBe(1040);
+  });
+});
+
 describe("a look that cannot be made", () => {
   it("⭐ the nightly row is never lost: a Watch part that fails is stored as null and everything else stays", async () => {
     await db.delete(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));

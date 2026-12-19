@@ -632,7 +632,8 @@ async function buildSpendingFactsUncached(
       expiredHolds: round2(expiredHoldsTotal),
     },
     byCategory,
-    spendRows,
+    // Oldest first, ties by id: the database returns rows in no fixed order, and the same data must read the same.
+    spendRows: spendRows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     byMerchant,
     dailyBuckets,
     dailyNet,

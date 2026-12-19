@@ -147,6 +147,8 @@ export interface WatchFacts {
   /** Categories a weekly split line or a budgeted (plan above $0) monthly line covers. */
   /** The Budget month's "Avalanche payment" line: paid so far and planned, dollars; null when there is no such line. */
   avalanche: { mtd: number; planMonthly: number } | null;
+  /** Σ effective (netted) debt balances over every debt: the figure the daily record and the Debt page total; null when there is no debt. */
+  debtTotal: number | null;
   budgetedCategoryIds: string[];
   /** Active recurring items' category and size: a charge in that category near that size is the item. */
   plannedItems: Array<{ categoryId: string; amount: number }>;

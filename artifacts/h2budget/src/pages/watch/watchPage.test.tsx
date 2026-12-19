@@ -98,7 +98,7 @@ beforeEach(() => {
         { categoryId: "cb", name: "Line B", spent: 17, amount: 20 },
       ],
     },
-    bank: { balance: 2400.5, asOf: "2026-12-19T19:00:00.000Z" },
+    bank: { balance: 2400.5, asOf: "2026-12-19T19:00:00.000Z", debtTotal: 18250 },
     runs: [{ id: "r1", ranAt: "2026-12-19T21:05:00.000Z", trigger: "hourly", bankDataAsOf: "2026-12-19T19:00:00.000Z", checksRun: 10, findingsNew: 1, findingsOpen: 2, error: null }],
     open: [finding("f1"), finding("f2", { severity: "watch", summary: "Line B: $17 spent of $20 this week.", merchant: "HOLLOW CAFE" })],
     closed: [finding("c1", { closedAt: "2026-12-18T16:00:00.000Z", answer: "expected", summary: "A charge of $120 on Dec 18 is not in any budget line." })],
@@ -196,6 +196,33 @@ describe("the Watch page", () => {
     expect(screen.getByTestId("watch-day-2026-12-18").textContent).toMatch(/—$/);
     expect(screen.getByTestId("watch-spark-bank").querySelector("svg")).toBeTruthy();
     expect(screen.getByTestId("watch-spark-debt").querySelector("svg")).toBeTruthy();
+  });
+
+  it("⭐ no figure has two values: the headline Checking and Debt, and today's row, are the latest look's; an older day keeps the record's, dated", () => {
+    (h.watch as { bank: unknown }).bank = { balance: 2111, asOf: "2026-12-19T19:00:00.000Z", debtTotal: 17999 };
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-spark-bank").textContent).toContain("$2,111");
+    expect(screen.getByTestId("watch-spark-debt").textContent).toContain("$17,999");
+    const today = screen.getByTestId("watch-day-2026-12-19").textContent!;
+    expect(today).toContain("$2,111");
+    expect(today).toContain("$17,999");
+    expect(today).not.toContain("$2,401");
+    expect(screen.getByTestId("watch-day-2026-12-18").textContent).toContain("$2,300");
+  });
+
+  it("with no look figure the headline says which day it is from", () => {
+    (h.watch as { bank: unknown }).bank = null;
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-spark-bank").textContent).toContain("Checking · Dec 19");
+  });
+
+  it("a valid split with no spend yet lists every line at $0 of its amount, and never says 'No weekly lines yet'", () => {
+    (h.watch as { week: unknown }).week = { start: "2026-12-20", end: "2026-12-26", weeklyAmount: 60, lines: [{ categoryId: "ca", name: "Line A", spent: 0, amount: 40 }, { categoryId: "cb", name: "Line B", spent: 0, amount: 20 }] };
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-week-ca").textContent).toContain("$0 of $40");
+    expect(screen.getByTestId("watch-week-cb").textContent).toContain("$0 of $20");
+    expect(screen.queryByTestId("watch-week-none")).toBeNull();
+    expect(screen.getByTestId("watch-week").textContent).not.toContain("No weekly lines yet");
   });
 
   it("Record: 30 days by default, 90 days on the toggle", () => {
