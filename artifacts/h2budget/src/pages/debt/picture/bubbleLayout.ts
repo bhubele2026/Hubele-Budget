@@ -293,6 +293,12 @@ export function pillBoxWidth(p: PictureData, j: number, label?: string): number 
 }
 
 type Static = { locals: Local[]; capR: number[][]; centre: Array<[number, number]>; cpos: Array<Array<[number, number]>>; pill: Array<Box | null>; label: string[] };
+/** Operations counters, read by the speed test: packing attempts (one full pass placing every cluster), and plan points laid out (the scale search visits none). */
+export const perf = { packs: 0, points: 0 };
+/** The most pack attempts one scale search may spend, and the longest it may run (ms), whichever comes first; then the best fit so far is used. */
+export const PACK_CAP = 40;
+const SEARCH_MS = 120;
+let packBudget = Infinity;
 const staticCache = new WeakMap<object, Map<string, Static | null>>();
 const gridCache = new Map<string, Array<[number, number]>>();
 /** Frame positions, nearest the middle first (the width counts for more than the height, so a wide frame fills sideways). */
@@ -333,10 +339,10 @@ const circleRectGap = (cx: number, cy: number, r: number, b: Box) => {
  * shifted only as far as the frame's edge needs. Footprints are packed densely (the biggest in the middle), never closer than CLUSTER_GAP (circles) or
  * PILL_AIR (a pill and anything). When the long pills are what costs the room, their NAMES are cut with an ellipsis (to 12 letters at the least) before
  * the scale gives way. Null when the footprints do not fit at this k. */
-export function staticArr(p: PictureData, k: number, W: number, H: number): Static | null {
+export function staticArr(p: PictureData, k: number, W: number, H: number, quick = false): Static | null {
   let m = staticCache.get(p);
   if (!m) staticCache.set(p, (m = new Map()));
-  const key = `${k}|${Math.round(W)}|${Math.round(H)}`;
+  const key = `${k}|${Math.round(W)}|${Math.round(H)}${quick ? "|q" : ""}`;
   if (m.has(key)) return m.get(key)!;
   const capR = capsOf(p).map((cs) => cs.map((v) => radiusOf(k, v)));
   const locals = capR.map((r) => localPack(r));
@@ -369,17 +375,46 @@ export function staticArr(p: PictureData, k: number, W: number, H: number): Stat
   };
   type Try = { ok: true; centre: Array<[number, number]>; pill: Array<Box | null>; label: string[] } | { ok: false; fail: number };
   const attempt = (label: string[]): Try => {
+    perf.packs++;
+    packBudget--;
     const pw = locals.map((l, j) => (hasPill(j) ? pillBoxWidth(p, j, label[j]) : 0));
     const centre: Array<[number, number]> = locals.map(() => [W / 2, H / 2]);
     const pill: Array<Box | null> = locals.map(() => null);
     const done: number[] = [];
+    const tagOf: Array<Box | null> = locals.map(() => null);
+    const tw = tagWidth() + 5;
     for (const j of order) {
       const R = locals[j]!.R;
       const w = pw[j]!;
       let hit = false;
+      let blocker = -1;
+      let blocker2 = -1;
       for (const [cx, cy] of grid) {
         if (cx - R < EDGE || cx + R > W - EDGE || cy - R < EDGE || cy + R > H - EDGE) continue;
-        if (R > 0 && cx + R + tagWidth() + 5 > W - EDGE) continue;
+        if (R > 0 && cx + R + tw > W - EDGE) continue;
+        {
+          // neighbouring candidates meet the same blocker: ask the last one that blocked first
+          let near = false;
+          if (blocker >= 0) {
+            const dx0 = cx - centre[blocker]![0];
+            const dy0 = cy - centre[blocker]![1];
+            const need = R + locals[blocker]!.R + CLUSTER_GAP;
+            near = dx0 * dx0 + dy0 * dy0 < need * need;
+          }
+          if (!near) {
+            for (const o of done) {
+              const dx0 = cx - centre[o]![0];
+              const dy0 = cy - centre[o]![1];
+              const need = R + locals[o]!.R + CLUSTER_GAP;
+              if (dx0 * dx0 + dy0 * dy0 < need * need) {
+                near = true;
+                blocker = o;
+                break;
+              }
+            }
+          }
+          if (near) continue;
+        }
         let box: Box | null = null;
         if (w > 0) {
           const x = Math.max(EDGE + w / 2, Math.min(W - EDGE - w / 2, cx));
@@ -388,26 +423,44 @@ export function staticArr(p: PictureData, k: number, W: number, H: number): Stat
           if (y + PILL_H / 2 > H - EDGE || y - PILL_H / 2 < EDGE) continue;
           box = { x, y, w, h: PILL_H };
         }
-        let clash = false;
-        for (const o of done) {
+        const tb = tagBox(cx, cy, R);
+        const clashes = (o: number): boolean => {
           const [ox, oy] = centre[o]!;
           const Ro = locals[o]!.R;
-          if (Math.hypot(cx - ox, cy - oy) < R + Ro + CLUSTER_GAP) clash = true;
-          else if (circleRectGap(ox, oy, Ro, tagBox(cx, cy, R)) < 2 || circleRectGap(cx, cy, R, tagBox(ox, oy, Ro)) < 2) clash = true;
-          else if (rectGap(tagBox(cx, cy, R), tagBox(ox, oy, Ro)) < 2) clash = true;
-          else if ((pill[o] && rectGap(tagBox(cx, cy, R), pill[o]!) < 2) || (box && rectGap(tagBox(ox, oy, Ro), box) < 2)) clash = true;
-          else if (box && circleRectGap(ox, oy, Ro, box) < PILL_AIR) clash = true;
-          else if (pill[o] && circleRectGap(cx, cy, R, pill[o]!) < PILL_AIR) clash = true;
-          else if (box && pill[o]) {
+          const dx0 = cx - ox;
+          const dy0 = cy - oy;
+          const need = R + Ro + CLUSTER_GAP;
+          if (dx0 * dx0 + dy0 * dy0 < need * need) return true;
+          if (Math.abs(dx0) > 700 + R + Ro) return false; // too far for any pill or tag strip to reach
+          const to = tagOf[o]!;
+          const po = pill[o];
+          if (circleRectGap(ox, oy, Ro, tb) < 2 || circleRectGap(cx, cy, R, to) < 2) return true;
+          if (rectGap(tb, to) < 2) return true;
+          if ((po && rectGap(tb, po) < 2) || (box && rectGap(to, box) < 2)) return true;
+          if (box && circleRectGap(ox, oy, Ro, box) < PILL_AIR) return true;
+          if (po && circleRectGap(cx, cy, R, po) < PILL_AIR) return true;
+          if (box && po) {
             // two pills of different clusters: never touching, and never stacked within PILL_STACK of each other where they overlap sideways (that reads as one two-line label)
-            const dx = Math.abs(box.x - pill[o]!.x) - (box.w + pill[o]!.w) / 2;
-            const dy = Math.abs(box.y - pill[o]!.y) - (box.h + pill[o]!.h) / 2;
-            if (Math.max(dx, dy) < PILL_AIR || (dx < 0 && dy < PILL_STACK)) clash = true;
+            const dx = Math.abs(box.x - po.x) - (box.w + po.w) / 2;
+            const dy = Math.abs(box.y - po.y) - (box.h + po.h) / 2;
+            if (Math.max(dx, dy) < PILL_AIR || (dx < 0 && dy < PILL_STACK)) return true;
           }
-          if (clash) break;
+          return false;
+        };
+        // neighbouring candidates meet the same blocker: ask the last one that blocked first
+        let clash = blocker2 >= 0 && clashes(blocker2);
+        if (!clash) {
+          for (const o of done) {
+            if (clashes(o)) {
+              clash = true;
+              blocker2 = o;
+              break;
+            }
+          }
         }
         if (clash) continue;
         centre[j] = [cx, cy];
+        tagOf[j] = tb;
         pill[j] = box;
         done.push(j);
         hit = true;
@@ -419,13 +472,17 @@ export function staticArr(p: PictureData, k: number, W: number, H: number): Stat
   };
   const floor = ds.map((_, j) => (hasPill(j) ? NAME_LIMITS.length - 1 : 0));
   const sure = attempt(labelsFor(floor));
-  if (sure.ok) {
+  if (sure.ok && quick) {
+    const { centre, pill, label } = sure;
+    const cpos = locals.map((lc, j) => lc.pos.map((q) => [centre[j]![0] + q[0] - lc.cx, centre[j]![1] + q[1] - lc.cy] as [number, number]));
+    out = { locals, capR, centre, cpos, pill, label };
+  } else if (sure.ok) {
     // It fits with every long name cut to the floor: now cut as little as possible. Paid pills carry the least, so they are cut first, then the pill that did
     // not fit, then the longest names; each round cuts one step more where it is needed.
-    let res: Try = attempt(labelsFor(ds.map(() => 0)));
+    let res: Try = packBudget > 0 ? attempt(labelsFor(ds.map(() => 0))) : sure;
     const lvl = ds.map(() => 0);
     const max = NAME_LIMITS.length - 1;
-    for (let r = 0; r < 60 && !res.ok; r++) {
+    for (let r = 0; r < 8 && !res.ok && packBudget > 0; r++) {
       const cuttable = ds.map((_, j) => j).filter((j) => hasPill(j) && lvl[j]! < max && ds[j]!.name.length > NAME_LIMITS[lvl[j]! + 1]!);
       if (!cuttable.length) break;
       const longest = (a: number[]) => a.slice().sort((x, y) => ds[y]!.name.length - ds[x]!.name.length)[0]!;
@@ -452,11 +509,13 @@ export function arrange(p: PictureData, dollars: number[][], k: number, W: numbe
   return st ? { ...st, radii: dollars.map((ds) => ds.map((v) => radiusOf(k, v))) } : null;
 }
 
-const marksCache = new WeakMap<object, Array<NextToPop | null>>();
-const marksOf = (p: PictureData) => {
+const marksCache = new WeakMap<object, Map<number, NextToPop | null>>();
+/** The next circle to go at plan point `i`, read when that point is shown (never all points up front). */
+const markAt = (p: PictureData, i: number): NextToPop | null => {
   let m = marksCache.get(p);
-  if (!m) marksCache.set(p, (m = p.xs.map((x) => nextToPop(p, x))));
-  return m;
+  if (!m) marksCache.set(p, (m = new Map()));
+  if (!m.has(i)) m.set(i, nextToPop(p, p.xs[i]!));
+  return m.get(i)!;
 };
 /** The width of the "Next" tag (the one word). */
 export const tagWidth = () => Math.ceil(textWidth("Next", 12, 500)) + 20;
@@ -502,27 +561,6 @@ export function placeTag(p: PictureData, res: Static & { radii: number[][] }, ma
   return null;
 }
 
-const dollarsCache = new WeakMap<object, number[][][]>();
-const dollarsAll = (p: PictureData) => {
-  let m = dollarsCache.get(p);
-  if (!m) dollarsCache.set(p, (m = p.xs.map((_, i) => dollarsAt(p, i))));
-  return m;
-};
-/** True when every plan point's Next tag finds its place at this k. */
-export function tagsFit(p: PictureData, k: number, W: number, H: number): boolean {
-  const st = staticArr(p, k, W, H);
-  if (!st) return false;
-  const marks = marksOf(p);
-  const all = dollarsAll(p);
-  for (let i = 0; i < p.xs.length; i++) {
-    const mk = marks[i];
-    if (!mk) continue;
-    const res = { ...st, radii: all[i]!.map((ds) => ds.map((v) => radiusOf(k, v))) };
-    if (!placeTag(p, res, mk, W, H)) return false;
-  }
-  return true;
-}
-
 const kCache = new WeakMap<object, Map<string, number>>();
 
 /** The card's one scale: the LARGEST k (up to the biggest circle being about 60% of the frame's height) at which every cluster's box, its pill and its
@@ -537,30 +575,39 @@ export function bubbleK(p: PictureData, width: number, height: number): number {
   if (hit !== undefined) return hit;
   const max = Math.max(...capsOf(p).flat(), 1);
   const kMax = Math.min((0.3 * height) / Math.sqrt(max), (0.5 * Math.min(width, height) - EDGE) / Math.sqrt(max));
-  const fits = (kk: number) => tagsFit(p, kk, width, height);
-  let k: number;
-  if (fits(kMax)) k = kMax;
-  else {
-    // down from the top in 7% steps to the first k that fits, then bisect between it and the one above (the fit is nearly, not strictly, monotone)
-    let hi = kMax;
-    let lo = kMax * 0.93;
-    for (let t = 0; t < 120 && !fits(lo); t++) {
+  // One search, a fixed small number of pack attempts and a time cap; no plan point is visited. Whether a scale fits is decided by the static arrangement alone
+  // (every cluster's circle, pill and reserved tag strip); the tag itself is placed lazily for the point shown.
+  packBudget = PACK_CAP;
+  const t0 = performance.now();
+  const over = () => packBudget <= 0 || performance.now() - t0 > SEARCH_MS;
+  const fits = (kk: number) => staticArr(p, kk, width, height, true) !== null;
+  // No scale can pack more circle area than the frame holds (circles never fill more than ~80% of it): start the search under that, not at the top.
+  const areaCaps = capsOf(p).flat().reduce((t, v) => t + v, 0);
+  const kArea = Math.sqrt((0.8 * width * height) / (Math.PI * Math.max(areaCaps, 1)));
+  const top = Math.min(kMax, kArea);
+  let k = top;
+  if (!fits(top)) {
+    let hi = top;
+    let lo = top * 0.7;
+    // down in 30% steps to the first fit (a failed scale costs one pack: the sure attempt), then four bisections between it and the one above
+    for (let t = 0; t < 40 && !fits(lo); t++) {
       hi = lo;
-      lo *= 0.93;
+      lo *= t < 3 ? 0.7 : 0.5;
     }
-    for (let t = 0; t < 10; t++) {
+    for (let t = 0; t < 4 && !over(); t++) {
       const mid = (lo + hi) / 2;
       if (fits(mid)) lo = mid;
       else hi = mid;
     }
-    // the fit is only nearly monotone: probe a little higher for a k that still fits, and keep the largest
-    let best = lo;
-    for (let t = 1; t <= 16; t++) {
-      const kk = Math.min(kMax, lo * (1 + 0.01 * t));
-      if (fits(kk)) best = kk;
+    k = lo;
+    // the fit is only nearly monotone: a few probes above, the largest that fits stays
+    for (let t = 1; t <= 1 && !over(); t++) {
+      const kk = Math.min(top, lo * (1 + 0.04 * t));
+      if (fits(kk)) k = kk;
     }
-    k = best;
   }
+  staticArr(p, k, width, height); // the names cut only as far as they must, once, at the chosen scale
+  packBudget = Infinity;
   m.set(key, k);
   return k;
 }
@@ -581,10 +628,11 @@ export function bubbleLayout(p: PictureData, x: number, width: number, height: n
   const k = bubbleK(p, width, height);
   const pl = piecePlan(p);
   const dollars = dollarsAt(p, i0);
-  const mark = marksOf(p)[i0] ?? null;
+  perf.points++;
+  const mark = markAt(p, i0);
   let res = arrange(p, dollars, k, width, height);
   // Not expected (k is chosen so the boxes fit), but never return circles that overlap: one smaller k for all of them.
-  for (let t = 1; !res && t <= 80; t++) res = arrange(p, dollars, k * 0.95 ** t, width, height);
+  for (let t = 1; !res && t <= 8; t++) res = arrange(p, dollars, k * 0.8 ** t, width, height);
   let circleIdx = 0;
   if (mark) {
     for (let j = 0; j < mark.debt; j++) circleIdx += pl.count[j]!;

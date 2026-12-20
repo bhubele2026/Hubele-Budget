@@ -102,10 +102,25 @@ const Piece = memo(function Piece({ c, R0, capR, fs, lines, color, amt, ring, pu
   );
 });
 
+/** The frame: measured first, and nothing is laid out until it has a width (a guessed width would cost a whole search for a size that never shows). */
 export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; label: string }) {
   const frame = useRef<HTMLDivElement>(null);
+  const measured = useWidth(frame, 0);
+  // where nothing is ever measured (a test's jsdom), the phone-safe guess the other views start from
+  const [blind, setBlind] = useState(false);
+  useLayoutEffect(() => {
+    if (!frame.current || frame.current.clientWidth <= 0) setBlind(true);
+  }, []);
+  const width = measured > 0 ? measured : blind ? 640 : 0;
+  return (
+    <div ref={frame} className="relative w-full" data-testid="picture-bubbles">
+      {width > 0 ? <BubblesBody p={p} clock={clock} label={label} width={width} frame={frame} /> : null}
+    </div>
+  );
+}
+
+function BubblesBody({ p, clock, label, width, frame }: { p: PictureData; clock: Clock; label: string; width: number; frame: React.RefObject<HTMLDivElement | null> }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const width = useWidth(frame);
   const fonts = useFontsReady();
   const { tip, bind, clear } = useTip(frame);
   const uid = useId().replace(/:/g, "");
@@ -563,7 +578,7 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
   const gid = `dp-hi-${uid}`;
   const free = idx === last;
   return (
-    <div ref={frame} className="relative w-full" data-testid="picture-bubbles">
+    <>
       <svg
         ref={svgRef}
         width={width}
@@ -661,6 +676,6 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
         </g>
       </svg>
       <TipBox tip={tip} width={width} resolve={resolveTip} />
-    </div>
+    </>
   );
 }
