@@ -31,6 +31,18 @@ No household figures here. Each line says what is left and where the code is.
 - De-dupe of never-listed rows (merge keeps the legacy behaviour; existing tests assert it): `lib/dedupePlaidAccounts.ts` 403-411.
 - Replay under new transaction ids: cannot be caught by transaction id. The unique index already stops a same-id replay.
 
+## Found by the last review (failure paths; not fixed)
+
+These need Plaid's account list to fail twice in a row while the transaction sync succeeds, or an unusual id change. A household with one bank and two cards cannot hit them.
+
+- F1. The owner ticks the issuer's checking account, then both the accounts-added list call and the sync's re-read fail: the skip list is empty, so that account's full history is stored with no account row and no floor, on the card ledger. Nothing removes it later. `plaidSync.ts` ~1435-1460, `upsertPlaidAccount.ts` ~373.
+- F2. The floor's delete at row creation keeps the guards of a Plaid `removed` delete, including "no category". Rows are categorised when stored, so pre-floor history from a failed first sync that got a category survives the floor. `upsertPlaidAccount.ts` ~427-440, `plaidSync.ts` ~1559-1572.
+- L1. The main bank's Plaid account id changes and the account has no last four (or its type and both names changed): it is treated as a second bank and its new rows are dropped while the second bank is off. Main made a duplicate account instead.
+- L2. "Created before this month" (the test for a recreated row being an existing account) is read in the database session's zone, while the floor is the household's date. Rows created in the last hours of a month, household time, can count as this month.
+- L3. A card added by this feature in an earlier month whose row is deleted and recreated becomes "existing": its payments stop pairing and count as spending again.
+- The issuer words that let an unnamed bank debit pair match on the start of a word, so a short issuer word can match a longer unrelated one. Each pair still needs the card-payment category, the exact amount and a sole candidate.
+- Whether Plaid applies `account_filters` in update mode with account selection is unverified; the server-side skip is the guarantee.
+
 ## Migration number
 
 - 0271 is shared with another branch. It appears in `lib/db/migrations/0271_plaid_accounts_import_floor.sql` (file name and comment), the table row in `lib/db/migrations/README.md`, and the comment in `lib/db/src/schema/index.ts` above `importFloorDate`/`monthlyByDefault`. Renumber all three together if the other branch lands first.
