@@ -82,3 +82,19 @@ describe("a debt netted to $0 or a credit (still active, stored balance not zero
     expect(paidOffMonthLabel(null)).toBeNull();
   });
 });
+
+describe("a debt added and set to $0 on the same day", () => {
+  const first = (m: Date | null) => m && [m.getFullYear(), m.getMonth() + 1, m.getDate()];
+  it("archived at $0 with an opening balance above zero, only $0 rows: the month of its first $0 row", () => {
+    expect(first(killMonthForHistory([h("2026-12-19", "0.00"), h("2026-12-20", "0.00")], { openedAbove: true }))).toEqual([2026, 12, 19]);
+    expect(first(killMonthForHistory([h("2026-12-19", "0.00")], { openedAbove: true }))).toEqual([2026, 12, 19]);
+  });
+  it("created at $0 with no opening balance still has no month", () => {
+    expect(killMonthForHistory([h("2026-12-19", "0.00")])).toBeNull();
+    expect(killMonthForHistory([h("2026-12-19", "0.00")], { openedAbove: false })).toBeNull();
+  });
+  it("a history that ever held a balance is read as before, flag or not", () => {
+    expect(first(killMonthForHistory([h("2026-11-30", "500.00"), h("2026-12-19", "0.00")], { openedAbove: true }))).toEqual([2026, 12, 19]);
+    expect(killMonthForHistory([h("2026-12-18", "0.00"), h("2026-12-19", "40.00")], { openedAbove: true })).toBeNull();
+  });
+});

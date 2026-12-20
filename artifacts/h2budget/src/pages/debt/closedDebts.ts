@@ -44,8 +44,13 @@ function parseRecordedOn(s: string): Date | null {
 // balance (so we can prove a transition). If the debt was already $0
 // the very first time we recorded it, return null and let the UI fall
 // back to "Paid off" with no month.
+//
+// One more case, told by the caller (`openedAbove`: the debt is archived at $0 and its opening
+// balance was above zero): a debt added and set to $0 on the same day has only $0 rows (the
+// same-day write replaced the opening row). It was paid, so it takes the month of its FIRST $0 row.
 export function killMonthForHistory(
   history: DebtBalanceHistoryEntry[],
+  opts: { openedAbove?: boolean } = {},
 ): Date | null {
   if (history.length === 0) return null;
   const sorted = [...history].sort((a, b) =>
@@ -65,6 +70,9 @@ export function killMonthForHistory(
       firstZeroIdx = i;
       break;
     }
+  }
+  if (firstZeroIdx === 0 && opts.openedAbove && sorted.every((h) => isPaidOff(Number(h.balance)))) {
+    return parseRecordedOn(sorted[0].recordedOn);
   }
   if (firstZeroIdx <= 0) return null;
   const hadPositive = sorted
@@ -111,9 +119,15 @@ export function useClosedDebts(debts: Debt[] | undefined): ClosedDebts {
       byDebt.set(h.debtId, arr);
     }
     const m = new Map<string, Date | null>();
-    for (const [id, arr] of byDebt) m.set(id, killMonthForHistory(arr));
+    const byId = new Map((debts ?? []).map((d) => [d.id, d] as const));
+    for (const [id, arr] of byDebt) {
+      const d = byId.get(id);
+      // archived at $0 with an opening balance above zero: a same-day add-and-pay has only $0 rows
+      const openedAbove = !!d && d.status !== "active" && isPaidOff(Number(d.balance)) && Number(d.originalBalance) > 0;
+      m.set(id, killMonthForHistory(arr, { openedAbove }));
+    }
     return m;
-  }, [balanceHistory]);
+  }, [balanceHistory, debts]);
 
   return useMemo(() => {
     const words = (d: Debt): string | null => {

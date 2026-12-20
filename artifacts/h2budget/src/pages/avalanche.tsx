@@ -678,7 +678,7 @@ const DEBT_ROW_PHONE = "max-sm:grid max-sm:grid-cols-10 max-sm:items-center max-
 const PHONE_LABEL = "max-sm:before:block max-sm:before:text-micro max-sm:before:font-normal max-sm:before:text-secondary-ink max-sm:before:content-[attr(data-label)]";
 
 /** Paid off / Archived: the old Debts page's rows, in the same table style. */
-function ClosedList({
+export function ClosedList({
   debts,
   closed,
   kind,
