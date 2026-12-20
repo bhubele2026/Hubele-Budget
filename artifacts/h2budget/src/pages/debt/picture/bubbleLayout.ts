@@ -320,6 +320,13 @@ const gridOf = (W: number, H: number) => {
 };
 /** The air kept between a pill and anything else. */
 const PILL_AIR = 5;
+/** The room a name brought back after the fit was found keeps from every other debt's circles: a "Next" tag (TAG_H) and its gaps either side. */
+/** How many packings the name-restoring step may spend (a count, never a clock): the first layout stays near its old cost. */
+const RESTORE_PACKS = 1;
+/** How many of the shortest cut names that packing tries to bring back whole. */
+const RESTORE_NAMES = 2;
+const PILL_WIDE = PILL_AIR + TAG_H + 4;
+const NONE: ReadonlySet<number> = new Set();
 /** How far above (or below) its cluster's circle a pill's edge sits. */
 const PILL_STAND = 4;
 /** Two pills of different clusters that overlap sideways keep this much between them vertically. */
@@ -379,7 +386,7 @@ export function staticArr(p: PictureData, k: number, W: number, H: number, quick
     return labels;
   };
   type Try = { ok: true; centre: Array<[number, number]>; pill: Array<Box | null>; label: string[] } | { ok: false; fail: number };
-  const attempt = (label: string[]): Try => {
+  const attempt = (label: string[], wide: ReadonlySet<number> = NONE): Try => {
     perf.packs++;
     packBudget--;
     const pw = locals.map((l, j) => (hasPill(j) ? pillBoxWidth(p, j, label[j]) : 0));
@@ -442,13 +449,15 @@ export function staticArr(p: PictureData, k: number, W: number, H: number, quick
           if (circleRectGap(ox, oy, Ro, tb) < 2 || circleRectGap(cx, cy, R, to) < 2) return true;
           if (rectGap(tb, to) < 2) return true;
           if ((po && rectGap(tb, po) < 2) || (box && rectGap(to, box) < 2)) return true;
-          if (box && circleRectGap(ox, oy, Ro, box) < PILL_AIR) return true;
-          if (po && circleRectGap(cx, cy, R, po) < PILL_AIR) return true;
+          // a name brought back after the fit was found keeps a tag's height clear of every other debt's circles, so the "Next" tag always has a place beside them
+          if (box && circleRectGap(ox, oy, Ro, box) < (wide.has(j) ? PILL_WIDE : PILL_AIR)) return true;
+          if (po && circleRectGap(cx, cy, R, po) < (wide.has(o) ? PILL_WIDE : PILL_AIR)) return true;
           if (box && po) {
             // two pills of different clusters: never touching, and never stacked within PILL_STACK of each other where they overlap sideways (that reads as one two-line label)
             const dx = Math.abs(box.x - po.x) - (box.w + po.w) / 2;
             const dy = Math.abs(box.y - po.y) - (box.h + po.h) / 2;
-            if (Math.max(dx, dy) < PILL_AIR || (dx < 0 && dy < PILL_STACK)) return true;
+            const air = wide.has(j) || wide.has(o) ? PILL_WIDE : PILL_AIR;
+            if (Math.max(dx, dy) < air || (dx < 0 && dy < PILL_STACK)) return true;
           }
           return false;
         };
@@ -482,22 +491,26 @@ export function staticArr(p: PictureData, k: number, W: number, H: number, quick
     const cpos = locals.map((lc, j) => lc.pos.map((q) => [centre[j]![0] + q[0] - lc.cx, centre[j]![1] + q[1] - lc.cy] as [number, number]));
     out = { locals, capR, centre, cpos, pill, label };
   } else if (sure.ok) {
-    // It fits with every long name cut to the floor: now cut as little as possible. Paid pills carry the least, so they are cut first, then the pill that did
-    // not fit, then the longest names; each round cuts one step more where it is needed.
-    let res: Try = packBudget > 0 ? attempt(labelsFor(ds.map(() => 0))) : sure;
-    const lvl = ds.map(() => 0);
-    const max = NAME_LIMITS.length - 1;
-    for (let r = 0; r < 8 && !res.ok && packBudget > 0; r++) {
-      const cuttable = ds.map((_, j) => j).filter((j) => hasPill(j) && lvl[j]! < max && ds[j]!.name.length > NAME_LIMITS[lvl[j]! + 1]!);
-      if (!cuttable.length) break;
-      const longest = (a: number[]) => a.slice().sort((x, y) => ds[y]!.name.length - ds[x]!.name.length)[0]!;
-      const paid = cuttable.filter((j) => ds[j]!.paid);
-      const fail = (res as { fail: number }).fail;
-      const pick = paid.length ? longest(paid) : cuttable.includes(fail) ? fail : longest(cuttable);
-      lvl[pick]!++;
-      res = attempt(labelsFor(lvl));
+    // It fits with every long name cut to the floor: now cut as little as possible. First every name whole; when that does not fit, bring back the SHORTEST of
+    // the cut names first (they cost the least room): one more packing, never one per name and never one per plan point. The room at a name's spot is measured by the packing itself (no overlap, inside the frame), and a name brought back keeps a tag's
+    // height clear of the other debts' circles and pills (PILL_WIDE), so the "Next" tag still has a place at every point.
+    let use: Try = sure;
+    const whole = packBudget > 0 ? attempt(labelsFor(ds.map(() => 0))) : sure;
+    if (whole.ok) use = whole;
+    else {
+      const cut = ds
+        .map((_, j) => j)
+        .filter((j) => hasPill(j) && shortName(ds[j]!.name, NAME_LIMITS[NAME_LIMITS.length - 1]!) !== ds[j]!.name)
+        .sort((x, y) => ds[x]!.name.length - ds[y]!.name.length || x - y);
+      // One packing, fixed: the shortest RESTORE_NAMES of the cut names come back together. Where they do not fit, the floor stands.
+      for (let probe = 0; probe < RESTORE_PACKS && cut.length > 0 && packBudget > 0; probe++) {
+        const back = cut.slice(0, Math.min(cut.length, RESTORE_NAMES));
+        const lv = floor.slice();
+        for (const j of back) lv[j] = 0;
+        const r = attempt(labelsFor(lv), new Set(back));
+        if (r.ok) use = r;
+      }
     }
-    const use = res.ok ? res : sure;
     if (use.ok) {
       const { centre, pill, label } = use;
       const cpos = locals.map((lc, j) => lc.pos.map((q) => [centre[j]![0] + q[0] - lc.cx, centre[j]![1] + q[1] - lc.cy] as [number, number]));
