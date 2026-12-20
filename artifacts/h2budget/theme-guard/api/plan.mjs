@@ -165,6 +165,8 @@ export function billsSummary(q) {
   });
   const tIncome = sum(income, (r) => Number(r.monthlyAmount));
   const tBills = sum(bills, (r) => Number(r.monthlyAmount));
+  // The weekly everyday item's withdrawals (the invented household's weekly groceries) are the Weekly chip, not Bills.
+  const tWeekly = sum(bills.filter((r) => r.item.id === "ri-groceries"), (r) => Number(r.monthlyAmount));
   const tDebt = sum(debtMins, (r) => Number(r.amount));
   return {
     income,
@@ -173,6 +175,8 @@ export function billsSummary(q) {
     monthly: {
       income: money(tIncome),
       bills: money(tBills),
+      weekly: money(tWeekly),
+      billsExWeekly: money(tBills - tWeekly),
       debtMin: money(tDebt),
       totalOutflow: money(tBills + tDebt),
       net: money(tIncome - tBills - tDebt),

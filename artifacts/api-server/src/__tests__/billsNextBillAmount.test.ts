@@ -13,7 +13,7 @@ const item = (o: Partial<Row["item"]>): Row["item"] =>
   }) as Row["item"];
 const summary = (bills: Row[], debtMins: BillsSummary["debtMins"] = []): BillsSummary => ({
   income: [], bills, debtMins,
-  monthly: { income: "0.00", bills: "0.00", debtMin: "0.00", totalOutflow: "0.00", net: "0.00", active: bills.length, monthStart: "2026-10-01", monthEnd: "2026-10-31" },
+  monthly: { income: "0.00", bills: "0.00", weekly: "0.00", billsExWeekly: "0.00", debtMin: "0.00", totalOutflow: "0.00", net: "0.00", active: bills.length, monthStart: "2026-10-01", monthEnd: "2026-10-31" },
 });
 const TODAY = new Date(2026, 9, 9); // Fri Oct 9 2026, local midnight
 

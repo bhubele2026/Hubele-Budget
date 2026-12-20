@@ -66,7 +66,7 @@ const GET = {
     fx.cashSignal({ horizonDays: num(q.get("horizonDays")) ?? 90, fromDate: q.get("fromDate") || undefined }),
   "/api/forecast/avalanche-schedule": () => fx.avalancheSchedule(),
   "/api/forecast/settings": () => fx.forecastSettings,
-  "/api/forecast/review-count": () => ({ count: fx.spine().reviewCount }),
+  "/api/forecast/review-count": () => ({ count: home.spine().reviewCount }),
   "/api/spine": () => home.spine(),
   "/api/settings": () => home.settings,
   "/api/avalanche/weekly": () => home.avalancheWeekly(),

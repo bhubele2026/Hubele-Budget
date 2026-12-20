@@ -3571,6 +3571,10 @@ export interface BillsSummaryRow {
 export interface BillsSummaryMonthly {
     income: string;
     bills: string;
+    /** Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates */
+    weekly: string;
+    /** `bills` less `weekly`: the Bills page's Bills chip */
+    billsExWeekly: string;
     debtMin: string;
     totalOutflow: string;
     net: string;
@@ -4591,6 +4595,8 @@ export interface BankingNeedsYou {
     throughDate: string;
     /** Every charge on the list — the number every badge shows */
     count: number;
+    /** Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange "Pick a category" is drawn from */
+    ids: string[];
     /** True when `limit` cut the list (count > items.length) */
     truncated: boolean;
     items: BankingNeedsYouItem[];

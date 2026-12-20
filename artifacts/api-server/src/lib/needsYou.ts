@@ -69,6 +69,8 @@ export interface NeedsYouItem {
 export interface NeedsYou {
   throughDate: string;
   count: number;
+  /** ⭐ Every charge the count counts (the match rows plus the category-only ones): the ONE predicate the web draws its orange "Pick a category", its chips and its lists from. `count === ids.length`. */
+  ids: string[];
   truncated: boolean;
   items: NeedsYouItem[];
   autoDone: { matched: number; categorized: number; since: string };
@@ -273,10 +275,11 @@ export async function computeNeedsYou(
   opts: { limit?: number; since?: string } = {},
 ): Promise<NeedsYou> {
   const limit = Math.min(Math.max(1, opts.limit ?? NEEDS_YOU_DEFAULT_LIMIT), NEEDS_YOU_MAX_LIMIT);
-  const { waiting, ledger, matchIds, pairIds, unsureOnlyIds, unsureHasCategory, categoryOnly } = await readNeedsYouIds(householdId, ownerUserId);
+  const { waiting, ledger, matchIds, pairIds, categoryIds, unsureOnlyIds, unsureHasCategory } = await readNeedsYouIds(householdId, ownerUserId);
   const throughDate = waiting.today;
   const since = opts.since ?? addDaysISO(throughDate, -7);
-  const count = matchIds.length + categoryOnly;
+  const ids = [...matchIds, ...categoryIds];
+  const count = ids.length;
 
   const cd = categoryDecisionsTable;
   const decisionCols = {
@@ -432,6 +435,7 @@ export async function computeNeedsYou(
   return {
     throughDate,
     count,
+    ids,
     truncated: count > items.length,
     items,
     autoDone: { matched: autoDone.matched, categorized: autoDone.categorized, since },
