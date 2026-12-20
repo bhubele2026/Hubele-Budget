@@ -84,8 +84,8 @@ describe("rows that arrive before their account is listed", () => {
     expect(await bySource("pt-card")).toBe("plaid:amex");
     const accts = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
     expect(accts.map((a) => a.accountId).sort()).toEqual([CARD, CHK]);
-    // An account the background refresh adds is never the owner's own link: it cannot switch pairing on.
-    expect(accts.find((a) => a.accountId === CHK)!.beforeOwnTransfers).toBe(true);
+    // Any account first stored after this feature is new, whichever path stores it.
+    expect(accts.find((a) => a.accountId === CHK)!.beforeOwnTransfers).toBe(false);
   });
 
   it("when every row's account is already listed, no account call is made", async () => {

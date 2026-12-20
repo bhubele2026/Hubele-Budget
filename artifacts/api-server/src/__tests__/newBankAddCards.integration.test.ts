@@ -410,16 +410,15 @@ describe("adding accounts never spends the billed balance call", () => {
   });
 });
 
-describe("every other way an account is added leaves own-account pairing off", () => {
-  it("the plain upsert, the background refresh and a missing row each insert it as already-there", async () => {
+describe("every way an account is first stored makes it a new account", () => {
+  it("the plain upsert, the background refresh, a missing row and the owner link all insert it as new (false)", async () => {
     const it = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
     const bank = (id: string, mask: string) => ({ account_id: id, name: `Account ${mask}`, mask, type: "depository", subtype: "checking" });
     await upsertPlaidAccountFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", account: bank("z1", "1212") });
     await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z2", "3434")] });
     await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z3", "5656")], insertOnly: true });
     const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
-    expect(Object.fromEntries(rows.map((x) => [x.accountId, x.beforeOwnTransfers]))).toEqual({ z1: true, z2: true, z3: true });
-    // The same call made as the owner's link is the one that creates a false.
+    expect(Object.fromEntries(rows.map((x) => [x.accountId, x.beforeOwnTransfers]))).toEqual({ z1: false, z2: false, z3: false });
     await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z4", "7878")], ownerLinking: true });
     const after = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.accountId, "z4"));
     expect(after[0]!.beforeOwnTransfers).toBe(false);
@@ -443,6 +442,23 @@ describe("every other way an account is added leaves own-account pairing off", (
     expect(rows[0]!.id).toBe(row.id);
     expect(rows[0]!.itemId).toBe(i1.id);
     expect(await count("dup-1")).toBe(3);
+  });
+});
+
+describe("an id change on the SAME connection is repaired by Sync and the background refresh", () => {
+  it("the row keeps its history and takes the new id; a row on another connection is still never moved", async () => {
+    const i1 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const row = await seedAccount(i1.id, { account_id: "old-id", name: "Cedar Checking", type: "depository", subtype: "checking", mask: "7070" });
+    await seedTxn("old-id", 3);
+    const res = await upsertPlaidAccountsFromApi({
+      householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: i1.id, institutionName: "Cedar Hollow Bank", insertOnly: true,
+      accounts: [{ account_id: "new-id", name: "Cedar Checking", mask: "7070", type: "depository", subtype: "checking" }],
+    });
+    expect(res.map((r) => r.outcome)).toEqual(["updated-same-item"]);
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(rows.map((r) => [r.id, r.accountId])).toEqual([[row.id, "new-id"]]);
+    expect(await count("new-id")).toBe(3);
+    expect(await count("old-id")).toBe(0);
   });
 });
 

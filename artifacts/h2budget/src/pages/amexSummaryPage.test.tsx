@@ -167,6 +167,7 @@ vi.mock("@workspace/api-client-react", () => {
     useListCategories: () => ({ data: [] }),
     useListDebts: () => ({ data: [] }),
     useUpdateTransaction: mutation,
+    useUpdateSettings: mutation,
     useBulkUpdateTransactions: () => ({
       mutateAsync: async (vars: { data: { ids: string[] } }) => ({
         results: vars.data.ids.map((id) => ({ id, ok: true })),

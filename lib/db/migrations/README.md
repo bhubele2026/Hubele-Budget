@@ -84,6 +84,7 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0261 | BRAIN (household facts: what H2 knows about us) |
 | | | 0262 | WATCH-W7 (the Sunday week review) |
 | | | 0263–0266 | NEWBANK (card-issuer bank ledger, own-account transfers, listed_at, before_own_transfers) |
+| | | 0271 | NEWBANK (import_floor_date: an added account never imports before its link month) |
 | | | 0270 | PERF-2 (revision triggers for the page answers' cache: debt milestones, sync attempts) |
 
 Packages may merge out of numeric order. The runner applies any file it has not

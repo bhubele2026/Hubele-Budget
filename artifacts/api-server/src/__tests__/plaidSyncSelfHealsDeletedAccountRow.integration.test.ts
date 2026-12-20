@@ -413,7 +413,8 @@ describe("owner Sync with twin connections never moves an account", () => {
     });
     // Connection B reports the same card under a different id.
     nextAccounts = [{ account_id: "twin-card-b", name: "Sample Card", type: "credit", subtype: "credit card", mask: "4321" }];
-    const r = await fetch(`${baseUrl}/plaid/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ force: false }) });
+    // Sync of connection B (which lists the card under another id): the card stays on A.
+    const r = await fetch(`${baseUrl}/plaid/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: B.id, force: false }) });
     expect(r.status).toBe(200);
     const after = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.id, card!.id));
     expect(after[0]!.itemId).toBe(A.id);

@@ -1454,26 +1454,50 @@ export async function syncPlaidItem(
     }
     // A second connection to an issuer that is already linked (a fresh Link) took the cards over under new
     // account ids; this older connection still reports the same purchases under the OLD ids, which no account
-    // row carries any more. Those rows are the same purchases the new connection already stores: keep none.
-    // Only when a sibling connection at the same institution exists; elsewhere the old behaviour stands.
+    // row carries any more. A row is dropped ONLY when this connection's own (fresh) account list names its
+    // account AND a LIVE sibling connection (no error on it) holds an account with the same identity (last
+    // four, name, kind): then the row arrives there. A failed or empty list, a dead sibling, an account no
+    // sibling holds: the row is kept, as ever.
     if (batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
-      const siblings = await db
-        .select({ id: plaidItemsTable.id })
-        .from(plaidItemsTable)
-        .where(
-          and(
-            eq(plaidItemsTable.householdId, householdId),
-            ne(plaidItemsTable.id, itemRowId),
-            item.institutionId
-              ? eq(plaidItemsTable.institutionId, item.institutionId)
-              : eq(plaidItemsTable.institutionSlug, slug),
-          ),
-        )
-        .limit(1);
-      if (siblings.length > 0) {
-        const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id));
-        batchRows.length = 0;
-        batchRows.push(...kept);
+      try {
+        const live = await db
+          .select({ itemId: plaidItemsTable.id })
+          .from(plaidItemsTable)
+          .where(
+            and(
+              eq(plaidItemsTable.householdId, householdId),
+              ne(plaidItemsTable.id, itemRowId),
+              sql`${plaidItemsTable.lastSyncErrorCode} is null`,
+              item.institutionId
+                ? eq(plaidItemsTable.institutionId, item.institutionId)
+                : eq(plaidItemsTable.institutionSlug, slug),
+            ),
+          );
+        const liveIds = live.map((l) => l.itemId);
+        if (liveIds.length > 0) {
+          const listing = await plaid().accountsGet({ access_token: item.accessToken });
+          const named = new Map(listing.data.accounts.map((x) => [x.account_id, x] as const));
+          const siblingAccts = await db
+            .select()
+            .from(plaidAccountsTable)
+            .where(and(eq(plaidAccountsTable.householdId, householdId), inArray(plaidAccountsTable.itemId, liveIds)));
+          const { normalizeName } = await import("./upsertPlaidAccount");
+          const heldElsewhere = (accountId: string): boolean => {
+            const x = named.get(accountId);
+            if (!x || !x.mask) return false;
+            return siblingAccts.some(
+              (s2) =>
+                s2.mask === x.mask &&
+                normalizeName(s2.name ?? s2.officialName) === normalizeName(x.name ?? x.official_name) &&
+                (!s2.type || !x.type || s2.type === x.type),
+            );
+          };
+          const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id) || !heldElsewhere(r.account_id));
+          batchRows.length = 0;
+          batchRows.push(...kept);
+        }
+      } catch (err) {
+        logger.warn({ err, itemRowId }, "Plaid sync: could not confirm which rows another connection holds; keeping every row");
       }
     }
     const batchEntries = remintBatchEntries(
@@ -1486,6 +1510,10 @@ export async function syncPlaidItem(
     const insertedTxnIds = new Set<string>();
     for (const [batchIndex, t] of batchRows.entries()) {
       // The ledger this row lands on follows its ACCOUNT's type (plaid.ts `plaidSourceFor`).
+      // An account added after this feature stores nothing dated before its link month: not on any sync,
+      // not for modified rows, not for pending ones (plaid_accounts.import_floor_date, set once).
+      const floorDate = acctByExternalId.get(t.account_id)?.importFloorDate;
+      if (floorDate && t.date < floorDate) continue;
       const source = plaidSourceFor(slug, acctByExternalId.get(t.account_id)?.type);
       const description = t.merchant_name || t.name || "(no description)";
       // `personal_finance_category` is the modern Plaid taxonomy used to

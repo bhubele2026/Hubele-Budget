@@ -72,7 +72,7 @@ export function freshOwnTransferAccounts<T extends { createdAt: Date | null; bef
   return accounts.filter((a) => !a.beforeOwnTransfers && a.createdAt != null && householdDayOf(a.createdAt) >= start);
 }
 
-export async function syncOwnAccountTransfers(
+async function syncBankTransfers(
   householdId: string,
   opts: { today?: string } = {},
 ): Promise<OwnTransferSyncResult> {
@@ -199,6 +199,7 @@ export async function syncOwnAccountTransfers(
     return c.occurredOn >= start || freshIds.has(c.plaidAccountId);
   };
 
+  const cardPaired = await rowsPairedWithCardRows(candidates.filter((c) => c.ownTransferPairId).map((c) => [c.id, c.ownTransferPairId!] as const));
   let paired = 0;
   let cleared = 0;
   await db.transaction(async (tx) => {
@@ -223,6 +224,7 @@ export async function syncOwnAccountTransfers(
       // Cleared only when the row may be written, and its pairing no longer holds: the partner is
       // gone, or the pair no longer qualifies.
       if (!c.ownTransferPairId || c.isTransferUserOverridden) continue;
+      if (cardPaired.has(c.id)) continue; // paired with a card's payment row: that pass owns it
       if (!writable(c.id) || pairs.has(c.id)) continue;
       // The sync's own heuristic marks nothing as a transfer (#666), so a pair that lapses is a plain row again.
       await tx
@@ -238,4 +240,157 @@ export async function syncOwnAccountTransfers(
     }
   });
   return { paired, cleared };
+}
+
+/** Ids (of the first of each pair) whose partner row sits on a credit-card account. */
+async function rowsPairedWithCardRows(pairsIn: ReadonlyArray<readonly [string, string]>): Promise<Set<string>> {
+  if (pairsIn.length === 0) return new Set();
+  const partnerIds = pairsIn.map((p) => p[1]);
+  const onCard = await db
+    .select({ id: transactionsTable.id })
+    .from(transactionsTable)
+    .innerJoin(plaidAccountsTable, eq(plaidAccountsTable.accountId, transactionsTable.plaidAccountId))
+    .where(and(inArray(transactionsTable.id, partnerIds), sql`lower(coalesce(${plaidAccountsTable.type}, '')) = 'credit'`));
+  const cardRowIds = new Set(onCard.map((r) => r.id));
+  return new Set(pairsIn.filter((p) => cardRowIds.has(p[1])).map((p) => p[0]));
+}
+
+const CARD_PAYMENT_PFC = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+
+/**
+ * A bank payment to a card the owner linked (a card first stored after this feature) is a move between the
+ * household's own accounts, not spending: when the bank's debit and the card's payment credit are both in
+ * the ledger (same amount, opposite sign, within the pairing window, each saying it is a card payment), they
+ * pair as an own-account transfer and count nowhere. Cards that existed before the feature, and any row filed
+ * on a card's debt line (the Budget's own rule for those), are never touched here.
+ */
+async function syncCardPaymentTransfers(
+  householdId: string,
+  opts: { today?: string } = {},
+): Promise<OwnTransferSyncResult> {
+  const none: OwnTransferSyncResult = { paired: 0, cleared: 0 };
+  const t = transactionsTable;
+  const accts = await db
+    .select({
+      accountId: plaidAccountsTable.accountId,
+      type: plaidAccountsTable.type,
+      name: plaidAccountsTable.name,
+      mask: plaidAccountsTable.mask,
+      createdAt: plaidAccountsTable.createdAt,
+      beforeOwnTransfers: plaidAccountsTable.beforeOwnTransfers,
+    })
+    .from(plaidAccountsTable)
+    .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
+  const cards = accts.filter((a) => (a.type ?? "").toLowerCase() === "credit" && !a.beforeOwnTransfers);
+  const banks = accts.filter((a) => (a.type ?? "").toLowerCase() === "depository");
+  if (cards.length === 0 || banks.length === 0) return none;
+  const cardIds = new Set(cards.map((c) => c.accountId!));
+  const earliest = cards.map((c) => (c.createdAt ? householdDayOf(c.createdAt) : null)).filter((d): d is string => !!d).sort()[0];
+  if (!earliest) return none;
+  const today = opts.today ?? householdTodayISO();
+  const lookback = addDaysISO(today, -OWN_TRANSFER_LOOKBACK_DAYS);
+  const from = `${earliest.slice(0, 7)}-01`; // the cards' own import floor: nothing earlier exists on them
+  const floorDay = from > lookback ? from : lookback;
+  const rowsAll = await db
+    .select({
+      id: t.id,
+      plaidAccountId: t.plaidAccountId,
+      amount: t.amount,
+      description: t.description,
+      occurredOn: t.occurredOn,
+      isTransferUserOverridden: t.isTransferUserOverridden,
+      pending: t.pending,
+      categoryId: t.categoryId,
+      categoryLockedByUser: t.categoryLockedByUser,
+      debtId: t.debtId,
+      paymentState: t.paymentState,
+      pfcDetailed: t.pfcDetailed,
+      ownTransferPairId: t.ownTransferPairId,
+    })
+    .from(t)
+    .where(
+      and(
+        eq(t.householdId, householdId),
+        inArray(t.plaidAccountId, [...banks.map((b) => b.accountId!), ...cardIds]),
+        gte(t.occurredOn, addDaysISO(floorDay, -OWN_TRANSFER_DAYS)),
+      ),
+    );
+  if (rowsAll.length === 0) return none;
+  const filed = await db
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
+    .from(budgetCategoriesTable)
+    .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.kind, ["income", "expense"])));
+  const filedCats = new Set(filed.filter((c) => c.name.trim().toLowerCase() !== "transfer").map((c) => c.id));
+  const hasPending = rowsAll.some((c) => c.pending);
+  const dead = hasPending ? await findSupersededPending(householdId) : null;
+  const rows: OwnTransferRow[] = [];
+  for (const c of rowsAll) {
+    if (!c.plaidAccountId || c.isTransferUserOverridden || c.debtId || c.paymentState) continue;
+    if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) continue;
+    // A line a rule filed it on does not make it spending; a line the person chose by hand does.
+    if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) continue;
+    const cents = Math.round(Number(c.amount) * 100);
+    const saysCardPayment = (c.pfcDetailed ?? "").toUpperCase() === CARD_PAYMENT_PFC;
+    const onCard = cardIds.has(c.plaidAccountId);
+    if (onCard) {
+      if (cents <= 0 || !(saysCardPayment || /\bpayment\b/i.test(c.description))) continue;
+    } else {
+      const text = c.description.toLowerCase();
+      const namesCard = cards.some((k) => {
+        const m = (k.mask ?? "").replace(/\W/g, "");
+        const n = (k.name ?? "").trim().toLowerCase();
+        return (m.length >= 4 && new RegExp(`(^|\\D)${m}(\\D|$)`).test(text)) || (n.length >= 6 && text.includes(n));
+      });
+      if (cents >= 0 || !(saysCardPayment || namesCard)) continue;
+    }
+    rows.push({ id: c.id, accountKey: c.plaidAccountId, cents, date: c.occurredOn, evidence: ["*"] });
+  }
+  const pairs = pairOwnAccountTransfers(rows);
+  const byId = new Map(rowsAll.map((c) => [c.id, c] as const));
+  const writable = (id: string): boolean => {
+    const c = byId.get(id);
+    return !!c && c.occurredOn >= floorDay;
+  };
+  let paired = 0;
+  let cleared = 0;
+  await db.transaction(async (tx) => {
+    for (const [id, partner] of [...pairs.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      if (!writable(id) || !writable(partner)) continue;
+      if (byId.get(id)!.ownTransferPairId === partner) continue;
+      await tx.update(t).set({ isTransfer: true, ownTransferPairId: partner }).where(and(eq(t.id, id), eq(t.isTransferUserOverridden, false)));
+      paired += 1;
+    }
+    // A pair that lapsed (a partner gone) is plain again, but only for the pairs this pass wrote: those whose
+    // partner sat on a card row, or whose own row is a card's payment credit.
+    const cardPairIds = await rowsPairedWithCardRows(rowsAll.filter((c) => c.ownTransferPairId).map((c) => [c.id, c.ownTransferPairId!] as const));
+    const partnerIds = rowsAll.filter((c) => c.ownTransferPairId).map((c) => c.ownTransferPairId!);
+    const alive = new Set(
+      partnerIds.length === 0 ? [] : (await tx.select({ id: t.id }).from(t).where(inArray(t.id, partnerIds))).map((r) => r.id),
+    );
+    for (const c of rowsAll) {
+      if (!c.ownTransferPairId || c.isTransferUserOverridden) continue;
+      // A bank row whose partner row is gone altogether is a lapsed pair of this pass too (a bank row paired with a card
+      // row cannot be told apart once the card row is deleted).
+      const mine = cardIds.has(c.plaidAccountId ?? "") || cardPairIds.has(c.id) || !alive.has(c.ownTransferPairId);
+      if (!mine || !writable(c.id) || pairs.has(c.id)) continue;
+      await tx
+        .update(t)
+        .set({
+          isTransfer: sql`COALESCE((SELECT lower(btrim(bc.name)) = 'transfer' FROM budget_categories bc WHERE bc.id = ${t.categoryId}), false)`,
+          ownTransferPairId: null,
+        })
+        .where(and(eq(t.id, c.id), eq(t.isTransferUserOverridden, false)));
+      cleared += 1;
+    }
+  });
+  return { paired, cleared };
+}
+
+export async function syncOwnAccountTransfers(
+  householdId: string,
+  opts: { today?: string } = {},
+): Promise<OwnTransferSyncResult> {
+  const a = await syncBankTransfers(householdId, opts);
+  const b = await syncCardPaymentTransfers(householdId, opts);
+  return { paired: a.paired + b.paired, cleared: a.cleared + b.cleared };
 }

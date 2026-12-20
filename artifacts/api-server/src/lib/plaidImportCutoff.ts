@@ -1,5 +1,4 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { readMainBank } from "./mainBank";
 import {
   db,
   debtsTable,
@@ -178,22 +177,11 @@ export async function autoDetectCutoffsForItem(
     // (#403) Once first sync stamps `firstSyncCompletedAt` the gate is
     // permanently off — never recompute.
     if (acct.firstSyncCompletedAt) continue;
-    let cutoff = await computeImportCutoffForAccount(
+    const cutoff = await computeImportCutoffForAccount(
       userId,
       acct,
       institutionSlug,
     );
-    // An account the owner linked after the new-bank feature (a card, or a bank that is not the main bank)
-    // has no history of ours to protect, and must not rewrite the months already closed: nothing dated
-    // before this month is imported. The main bank keeps the old rule (its history is its own).
-    if (cutoff == null && acct.beforeOwnTransfers === false) {
-      let isMainBank = false;
-      if (acct.type === "depository") {
-        const main = acct.householdId ? await readMainBank(acct.householdId, userId) : null;
-        isMainBank = main?.mainBankId === acct.id;
-      }
-      if (!isMainBank) cutoff = priorMonthEndStr;
-    }
     const existing = acct.importCutoffDate;
     // (#409) When an existing cutoff is already on file from a prior
     // link, NEVER let a relink silently move it earlier — doing so

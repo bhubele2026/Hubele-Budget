@@ -3,10 +3,12 @@ import { render, screen, cleanup, fireEvent, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /** (F4) "How this card is paid": the words, the owner-only change, the confirm. Never set by itself. */
-const h = vi.hoisted(() => ({ me: { isOwner: true } as unknown, save: vi.fn(), toast: vi.fn() }));
+const h = vi.hoisted(() => ({ me: { isOwner: true } as unknown, save: vi.fn(), toast: vi.fn(), settingsSave: vi.fn(async () => ({})) }));
 vi.mock("@workspace/api-client-react", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   useGetMe: () => ({ data: h.me, isLoading: false }),
+  useGetSettings: () => ({ data: { preferences: { amexCardNames: { other: "x" } } } }),
+  useUpdateSettings: () => ({ mutateAsync: h.settingsSave, isPending: false }),
 }));
 vi.mock("@workspace/api-client-react/features", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
@@ -25,7 +27,7 @@ const card = (o: Record<string, unknown> = {}) =>
   }) as never;
 
 const mount = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
-beforeEach(() => { h.me = { isOwner: true }; h.save.mockReset(); h.toast.mockReset(); });
+beforeEach(() => { h.me = { isOwner: true }; h.save.mockReset(); h.toast.mockReset(); h.settingsSave.mockClear(); });
 afterEach(() => cleanup());
 
 describe("card pay mode words", () => {
@@ -263,5 +265,26 @@ describe("one label set, from paidAs (Q6b)", () => {
     mount(<CardPayModes cards={[card(), card({ accountId: "ext-gold", name: "Gold", mask: "2002" })]} />);
     expect(screen.getByTestId("amex-paymodes").textContent).toContain("Platinum");
     expect(screen.getByTestId("amex-paymodes").textContent).toContain("Gold");
+  });
+});
+
+describe("the cadence, set from the same dialog", () => {
+  it("offers Weekly and Monthly, saves the owner's choice with the rest of the settings only on Confirm, then the mode", async () => {
+    mount(<CardPayMode card={card({ cadence: "monthly" })} />);
+    fireEvent.click(screen.getByTestId("amex-paymode-change"));
+    const group = screen.getByTestId("amex-paymode-cadence");
+    expect(within(group).getByTestId("amex-paymode-cadence-monthly").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(group).getByTestId("amex-paymode-cadence-weekly"));
+    expect(h.settingsSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("amex-paymode-go"));
+    await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
+    expect(h.settingsSave).toHaveBeenCalledWith({ data: { preferences: { amexCardNames: { other: "x" }, amexCardCadence: { "ext-plat": "weekly" } } } });
+  });
+  it("leaving it alone saves no setting", async () => {
+    mount(<CardPayMode card={card()} />);
+    fireEvent.click(screen.getByTestId("amex-paymode-change"));
+    fireEvent.click(screen.getByTestId("amex-paymode-go"));
+    await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
+    expect(h.settingsSave).not.toHaveBeenCalled();
   });
 });

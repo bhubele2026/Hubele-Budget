@@ -722,6 +722,8 @@ export const plaidAccountsTable = pgTable(
     // balance, even after it posts in place). Same migration (0210).
     liabilityPendingAfterSync: boolean("liability_pending_after_sync"),
     importCutoffDate: date("import_cutoff_date"),
+    // Added by lib/db/migrations/0271_plaid_accounts_import_floor.sql (keep them equal).
+    importFloorDate: date("import_floor_date"),
     firstSyncCompletedAt: timestamp("first_sync_completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

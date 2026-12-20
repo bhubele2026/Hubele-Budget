@@ -27,7 +27,8 @@
 //   Tier 3 (incoming has no name at all): allow every mask match. We
 //     can't disambiguate further without a name, and this preserves the
 //     legacy re-link path.
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { householdTodayISO } from "./householdClock";
 import {
   db,
   householdsTable,
@@ -97,7 +98,7 @@ interface UpsertOpts {
   insertOnly?: boolean;
 }
 
-function normalizeName(name: string | null | undefined): string {
+export function normalizeName(name: string | null | undefined): string {
   return (name ?? "").toLowerCase().trim();
 }
 
@@ -303,9 +304,16 @@ export async function upsertPlaidAccountFromApi(
 
     if (opts.insertOnly) {
       // A look-alike already on file (this item or another) is that account: never add its twin here.
-      const twin = eligible[0];
-      if (twin) return { outcome: "skipped", rowId: twin.id, accountId: a.account_id };
-      candidatesByName = [];
+      // One exception, on THIS connection only: a single row of this item that fits is the same account under a
+      // changed id, and is repaired (id, balance and history follow it). A row on another connection is never moved.
+      const sameItemRepair = candidatesByName.filter((c) => c.itemId === itemRowId);
+      if (sameItemRepair.length === 1 && !opts.hasLookalikeInResponse) {
+        candidatesByName = sameItemRepair;
+      } else {
+        const twin = eligible[0];
+        if (twin) return { outcome: "skipped", rowId: twin.id, accountId: a.account_id };
+        candidatesByName = [];
+      }
     }
     // Two or more rows that fit and two or more incoming accounts that look the same: no guess.
     if (opts.hasLookalikeInResponse && candidatesByName.length >= 2) candidatesByName = [];
@@ -347,6 +355,16 @@ export async function upsertPlaidAccountFromApi(
   }
 
   // Step 2: nothing matched — a new account.
+  // An account first stored on a household that already has accounts (a card, or a second bank) never
+  // imports anything dated before its link month, on any sync. The household's first accounts, and the
+  // first bank account (the main bank), keep their whole history.
+  const others = await db
+    .select({ id: plaidAccountsTable.id, type: plaidAccountsTable.type })
+    .from(plaidAccountsTable)
+    .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
+  const prior = others.filter((o) => !claimed.has(o.id));
+  const firstBank = (a.type ?? "") === "depository" && !prior.some((o) => o.type === "depository");
+  const importFloorDate = prior.length > 0 && !firstBank ? `${householdTodayISO().slice(0, 7)}-01` : null;
   const inserted = await db
     .insert(plaidAccountsTable)
     .values({
@@ -360,7 +378,9 @@ export async function upsertPlaidAccountFromApi(
       type: a.type ?? null,
       subtype: a.subtype ?? null,
       listedAt: new Date(),
-      beforeOwnTransfers: !opts.ownerLinking,
+      // Every account first seen after this feature is new, whichever path stores it first.
+      beforeOwnTransfers: false,
+      importFloorDate,
     })
     .onConflictDoUpdate({
       target: plaidAccountsTable.accountId,
