@@ -288,7 +288,7 @@ export default function WatchPage() {
               </div>
             </div>
             <div className="-mx-5 overflow-x-auto md:-mx-6">
-              <table className={`${table} max-sm:[&_td]:px-1.5 max-sm:[&_th]:whitespace-normal max-sm:[&_th]:px-1.5 max-sm:[&_th]:leading-tight max-sm:[&_td:first-child]:pl-5 max-sm:[&_th:first-child]:pl-5 max-sm:[&_td:last-child]:pr-5 max-sm:[&_th:last-child]:pr-5`} data-testid="watch-record-table">
+              <table className={`${table} max-sm:[&_td]:px-1.5 max-sm:[&_th]:whitespace-normal max-sm:[&_th]:px-1.5 max-sm:[&_th]:leading-tight max-sm:[&_td:first-child]:pl-5 max-sm:[&_th:first-child]:pl-5 max-sm:[&_td:last-child]:pr-5 max-sm:[&_th:last-child]:pr-5 md:[&_td:first-child]:pl-6 md:[&_th:first-child]:pl-6 md:[&_td:last-child]:pr-6 md:[&_th:last-child]:pr-6`} data-testid="watch-record-table">
                 <thead>
                   <tr>
                     <th className={th}>Date</th>

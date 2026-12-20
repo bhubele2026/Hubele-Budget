@@ -50,7 +50,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
   const levels = useMemo(() => m.stages.map((x) => x.level), [m]);
   const has = useMemo(() => m.stages.map(() => true), [m]);
   const dollarsText = m.stages.map((x) => usd(x.shown));
-  const wordsAt = useMemo(() => dollarsText.map((t, i) => dollarsAt(s, i, t.length)), [s, dollarsText.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wordsAt = useMemo(() => dollarsText.map((t, i) => dollarsAt(s, i, t.length, levels[i] ?? 0)), [s, levels, dollarsText.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the one clock: it draws straight into the SVG; React never renders a frame ──
   const svg = useRef<SVGSVGElement>(null);
@@ -360,7 +360,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
                     <path data-spout="" fill={glass.spout} />
                   </g>
                   <text
-                    x={narrow ? s.cx : s.cx + sp.top + 8}
+                    x={narrow ? s.cx : s.cx + sp.top + 12}
                     y={narrow ? spoutEnd(s) + 16 : spMid + 1}
                     textAnchor={narrow ? "middle" : "start"}
                     dominantBaseline="central"

@@ -1047,7 +1047,7 @@ function StatusChip({ row }: { row: BillRow }) {
   if (!s) return null;
   if (s.kind === "paused") return <Chip className="font-normal text-secondary-ink">Paused</Chip>;
   if (s.kind === "paid") return <Chip tone="good">Paid</Chip>;
-  if (s.kind === "off") return <Chip tone="bad">Paid {cents(row.actual)}</Chip>;
+  if (s.kind === "off") return <Chip tone="good">Paid {cents(row.actual)}</Chip>;
   if (s.kind === "late") return <Chip tone="bad">Late</Chip>;
   return <Chip>Due</Chip>;
 }

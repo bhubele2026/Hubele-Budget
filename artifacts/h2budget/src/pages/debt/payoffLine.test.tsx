@@ -9,6 +9,24 @@ const DATA = [
   { month: "2027-03-01", balance: 0 },
 ];
 
+describe("PayoffLine with no payoff date", () => {
+  it("a point with no balance is never drawn: no NaN anywhere, and fewer than two real points is the empty state", () => {
+    const bad = [
+      { month: "2027-01-01", balance: 1000 },
+      { month: "2027-02-01", balance: Number.NaN },
+      { month: "2027-03-01", balance: 0 },
+    ];
+    const some = render(<PayoffLine data={bad} />);
+    expect(some.container.innerHTML).not.toMatch(/NaN/);
+    expect(some.container.querySelector("g.line-draw path")).not.toBeNull();
+    some.unmount();
+    const none = render(<PayoffLine data={[{ month: "2027-01-01", balance: Number.NaN }, { month: "2027-02-01", balance: Number.NaN }]} />);
+    expect(none.container.innerHTML).not.toMatch(/NaN/);
+    expect(none.container.querySelector("path")).toBeNull();
+    expect(none.container.querySelector('[data-testid="payoff-line-empty"]')).not.toBeNull();
+  });
+});
+
 describe("PayoffLine", () => {
   it("draws one smooth line inside the draw clip, a fill and four-or-fewer date labels, with no chart library", () => {
     const { container } = render(<PayoffLine data={DATA} />);

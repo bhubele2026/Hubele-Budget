@@ -63,13 +63,13 @@ export default function DetailsPopup({
   }, [source.id]);
   const reserved = Math.min(Math.max(source.expectedCount ?? DEFAULT_ROWS, 1), MAX_ROWS);
   const rows = useMemo(() => {
-    const list = [...(data?.rows ?? [])];
+    const list = [...(data?.rows ?? [])];  // an answer with no rows is the empty state, never a crash
     // `rows` arrive largest first (ties newest first): "by date" is newest first, the larger first within a day.
     if (sort === "date") list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.amount) - Number(a.amount)));
     return list;
   }, [data, sort]);
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
-  const listLength = data ? (data.pieces ? data.pieces.length : data.rows.length) : 0;
+  const listLength = data ? (data.pieces ? data.pieces.length : (data.rows ?? []).length) : 0;
   const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
   const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
   const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
@@ -104,7 +104,7 @@ export default function DetailsPopup({
                     {data ? (moneyFigure ? whole(data.total) : String(data.count)) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
                   </span>
                   {data ? (
-                    <span className="fig text-label text-secondary-ink fade-swap" data-testid="details-count">{`${data.count} ${noun(data.count)}`}</span>
+                    <span className="fig text-label text-secondary-ink fade-swap" data-testid="details-count">{moneyFigure ? `${data.count} ${noun(data.count)}` : noun(data.count)}</span>
                   ) : null}
                 </div>
               </DialogDescription>
@@ -134,7 +134,7 @@ export default function DetailsPopup({
                     <tr>
                       <th className={`${th} pl-6`}>Date</th>
                       <th className={th}>Name</th>
-                      <th className={`${th} hidden sm:table-cell`}>Card</th>
+                      <th className={`${th} hidden sm:table-cell`} data-testid="details-account-head">{rows.some((r) => r.kind !== "adjustment" && isBankAccount(r.accountName)) ? "Account" : "Card"}</th>
                       <th className={`${th} hidden md:table-cell`}>Category</th>
                       <th className={`${th} pr-6 text-right`}>Amount</th>
                     </tr>
@@ -166,7 +166,7 @@ export default function DetailsPopup({
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-brand-line px-6 py-3 text-label" data-testid="details-footer">
             <span className="text-secondary-ink" data-testid="details-cap">
-              {[data?.capped ? `Showing the largest ${data.rows.filter((r) => !r.id.startsWith("adj:")).length} of ${data.count}` : null, data?.note].filter(Boolean).join(" · ")}
+              {[data?.capped ? `Showing the largest ${(data.rows ?? []).filter((r) => !r.id.startsWith("adj:")).length} of ${data.count}` : null, data?.note].filter(Boolean).join(" · ")}
             </span>
             {data ? (
               <span className="fig font-medium text-foreground fade-swap" data-testid="details-total">
@@ -179,6 +179,11 @@ export default function DetailsPopup({
       <TxDrawer row={opened} onOpenChange={(o) => !o && setOpened(null)} />
     </>
   );
+}
+
+/** A checking or savings account (not a card): when any row is one, the column is "Account", not "Card". */
+function isBankAccount(name: string | null | undefined): boolean {
+  return /\b(checking|savings)\b/i.test(name ?? "");
 }
 
 function drawerRowOf(r: DetailsRow, source: RowsSource): DrawerRow {

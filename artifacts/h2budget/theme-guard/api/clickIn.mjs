@@ -10,7 +10,7 @@ const c = (v) => Math.round(Number(v) * 100);
 const WEEKLY_CATS = new Set(["cat-groceries", "cat-fuel", "cat-dining"]);
 const catKind = (id) => fx.categories.find((x) => x.id === id)?.kind ?? "expense";
 
-const rowOf = (t, cents) => {
+export const rowOf = (t, cents) => {
   const a = L.accountOf(t);
   return {
     id: t.id, key: t.id, date: t.occurredOn, name: t.displayName || t.description, description: t.description,

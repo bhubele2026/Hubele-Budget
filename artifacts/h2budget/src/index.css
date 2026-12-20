@@ -1372,12 +1372,15 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   @keyframes modalOut { to { opacity: 0; transform: translate(-50%, -50%); } }
 
+  /* A leaving layer never catches a click: Radix writes `pointer-events: auto` inline on the scrim and the panel, so the leave needs !important (a real pointer fell onto the fading scrim and was swallowed). */
   .anim-overlay[data-state="open"] { animation: overlayIn var(--dur-overlay) var(--ease-out); }
-  .anim-overlay[data-state="closed"] { animation: overlayOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none; }
+  .anim-overlay[data-state="closed"] { animation: overlayOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none !important; }
   .anim-pop[data-state="open"] { animation: popIn var(--dur-pop) var(--ease-out); }
-  .anim-pop[data-state="closed"] { animation: popOut var(--dur-in) var(--ease-travel) forwards; pointer-events: none; }
+  .anim-pop[data-state="closed"] { animation: popOut var(--dur-in) var(--ease-travel) forwards; pointer-events: none !important; }
   .anim-modal[data-state="open"] { animation: modalIn var(--dur-overlay) var(--ease-out); }
-  .anim-modal[data-state="closed"] { animation: modalOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none; }
+  .anim-modal[data-state="closed"] { animation: modalOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none !important; }
+  /* The box Radix lays a popover, menu or select in is a fixed, empty-looking wrapper the size of the leaving panel; it caught the click aimed at whatever sat under it. */
+  [data-radix-popper-content-wrapper]:has(> [data-state="closed"]) { pointer-events: none !important; }
 
   @keyframes sheetInRight { from { opacity: 0; transform: translateX(8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
   @keyframes sheetInLeft { from { opacity: 0; transform: translateX(-8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }

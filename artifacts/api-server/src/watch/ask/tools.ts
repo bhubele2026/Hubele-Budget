@@ -10,7 +10,7 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { debtBasisLabels, effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { debtBasisLabels, envelopeRow, groupOfLine, effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
 import { basisDayOf, isFullRecordDay } from "../../lib/watch/recordDays";
 import type { AgentTool } from "../../ai/provider";
 import { buildBudgetMonthView } from "../../routes/budget";
@@ -188,11 +188,19 @@ export async function budgetMonth(ctx: AskContext, input: { month?: string | und
   const all = view.lines
     .filter((l) => l.kind !== "income" && l.planSource !== "income")
     .map((l) => {
-      const plan = cents(l.plannedAmount);
-      const spent = cents(l.actualAmount);
-      const extra = l.categoryName === EXTRA_TO_DEBT_NAME;
-      const noBudget = !extra && plan <= 0 && spent > 0;
-      const over = extra ? 0 : noBudget ? spent : Math.max(0, spent - plan);
+      // The one rule (avalanche-core `envelopeRow`): never over for the extra-to-debt line or a debt payment.
+      const r = envelopeRow({
+        id: l.categoryId,
+        name: l.categoryName,
+        group: groupOfLine(l) ?? "everyday",
+        plan: l.plannedAmount,
+        spent: l.actualAmount,
+        extraToDebt: l.categoryName === EXTRA_TO_DEBT_NAME,
+      });
+      const plan = cents(r.plan);
+      const spent = cents(r.spent);
+      const over = cents(r.over);
+      const noBudget = r.noBudget;
       return { name: l.categoryName, plan, spent, over, noBudget };
     });
   const overRows = all.filter((l) => l.over > 0);

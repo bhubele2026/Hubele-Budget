@@ -56,7 +56,7 @@ export function OwedCardLine({
   return (
     <div className={`border-t pt-4 ${hero ? "border-hero-grid" : "border-brand-line"}`} data-testid={`cards-owed-${card.accountId}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className={`min-w-0 text-title font-medium [overflow-wrap:anywhere] ${hero ? "text-hero-ink" : "text-foreground"}`}>{label}</h3>
+        <h3 title={label} className={`line-clamp-2 min-w-0 text-title font-medium [overflow-wrap:anywhere] ${hero ? "text-hero-ink" : "text-foreground"}`}>{label}</h3>
         <button
           type="button"
           onClick={onToggleHistory}

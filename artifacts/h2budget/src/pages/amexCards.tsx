@@ -75,11 +75,11 @@ import { cardChipOptions, distinctCardNames } from "@/lib/cardsLayout";
 
 const LIST_LIMIT = CARDS_LIST_LIMIT;
 /** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
-const cell = `${td} !px-1.5 sm:!px-3`;
+const cell = `${td} !px-1.5 sm:!px-4 md:!px-3`;
 /** Phone: the category cell keeps room for a whole category name (the select fills it), so it never clips. */
-const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0`;
-const cellNum = `${tdNum} !px-1.5 sm:!px-3`;
-const head = `${th} !px-1.5 sm:!px-3`;
+const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0 md:!px-2`;
+const cellNum = `${tdNum} !px-1.5 sm:!px-4 md:!px-3`;
+const head = `${th} !px-1.5 sm:!px-4 md:!px-3`;
 const SHOWN_FIRST = 13;
 const MODES: ReadonlyArray<{ value: RangeMode; label: string }> = [
   { value: "wk", label: "Week" },
@@ -470,13 +470,20 @@ export default function CardsPage() {
 
         {/* ── Right: the charges of both cards. */}
         <Card bare className="px-3 pb-2 pt-4 md:px-6" data-testid="cards-list">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-start justify-between gap-x-3 pb-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
               <ChoiceChips
                 ariaLabel="Card"
                 value={cardFilter}
                 onChange={(v) => swapUntilReady(() => setCardFilter(v))}
-                options={cardChipOptions(cards)}
+                options={cardChipOptions(cards).map((o) => ({
+                  value: o.value,
+                  label: (
+                    <span title={o.label} className="block max-w-[11rem] truncate">
+                      {o.label}
+                    </span>
+                  ),
+                }))}
               />
               <ChoiceChips ariaLabel="Range" value={mode} onChange={(v) => swapUntilReady(() => setMode(v))} options={MODES} />
               <div className="flex items-center gap-1" role="group" aria-label="Period">
@@ -508,7 +515,7 @@ export default function CardsPage() {
                 label={"Show the charges"}
                 onOpen={(el) => details.open(needsYouRowsSource({ expectedCount: needsYou }), el)}
                 onWarm={() => details.warm(needsYouRowsSource({ expectedCount: needsYou }))}
-                className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
+                className="min-h-0 min-w-0 shrink-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
                 data-testid="cards-needs-you-open"
               >
                 <Chip tone="bad" data-testid="cards-needs-you">
@@ -545,10 +552,10 @@ export default function CardsPage() {
                       onCheckedChange={(v) => setSelected(v === true ? new Set(shown.map((t) => t.id)) : new Set())}
                     />
                   </th>
-                  <th scope="col" className={`${head} hidden sm:table-cell sm:w-24`}>Date</th>
+                  <th scope="col" className={`${head} hidden sm:table-cell sm:w-24 md:w-20`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell md:w-32`}>Card</th>
-                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-80`}>Category</th>
+                  <th scope="col" className={`${head} hidden md:table-cell md:w-36`}>Card</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-72`}>Category</th>
                   <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
                 </tr>
               </thead>
@@ -588,17 +595,22 @@ export default function CardsPage() {
                               aria-expanded={open}
                               onClick={() => setOpenRow(open ? null : t.id)}
                               data-testid={`cards-row-toggle-${t.id}`}
-                              className="press max-w-[6rem] truncate text-left font-medium text-foreground sm:max-w-[14rem]"
+                              title={merchant}
+                              className="press block max-w-[6rem] truncate text-left font-medium text-foreground sm:max-w-full"
                             >
                               {merchant}
                             </button>
-                            {t.pending ? <span className="ml-2 hidden sm:inline-block"><Chip>Pending</Chip></span> : null}
+                            {t.pending ? <span className="mt-0.5 hidden sm:block"><Chip>Pending</Chip></span> : null}
                             <span className="block text-micro text-secondary-ink sm:hidden">
                               {day}
                               {t.pending ? " · Pending" : ""}
                             </span>
                           </td>
-                          <td className={`${cell} hidden w-24 min-w-[6rem] max-w-[7rem] text-secondary-ink [overflow-wrap:anywhere] md:table-cell`}>
+                          <td
+                            className={`${cell} hidden overflow-hidden text-ellipsis whitespace-nowrap text-secondary-ink md:table-cell`}
+                            title={(t.plaidAccountId && cardName.get(t.plaidAccountId)) || undefined}
+                            data-testid={`card-cell-${t.id}`}
+                          >
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
                           <td className={catCell}>
@@ -610,7 +622,7 @@ export default function CardsPage() {
                               direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
                               amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-full sm:w-36 md:w-[17.5rem] ${counted(t.id) ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-full ${counted(t.id) ? "!ring-bad" : ""}`}
                             />
                           </td>
                           <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>
