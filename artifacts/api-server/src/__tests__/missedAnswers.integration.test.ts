@@ -868,7 +868,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
       const h = await household(true, {
         extra: [
           { key: "c5", on: "2026-10-13", desc, amt: "-100.00", acct: "checking", category: "buffer", tag: "platinum" },
-          { key: "kB5", on: "2026-10-12", desc: "ONLINE PAYMENT - THANK YOU", amt: "100.00", acct: "blue", notFromChecking: true },
+          { key: "kB5", on: "2026-10-12", desc: "ONLINE PAYMENT - THANK YOU", amt: "100.00", acct: "blue" },
         ],
       });
       expect(await liabilityRead(h, 150, true)).toEqual(["p8pending"]);
@@ -882,7 +882,7 @@ describe("⭐ F5 round 6 · never over: credits pending at any read, refunds, pa
     const c = await household(false, {
       extra: [
         { key: "c5", on: "2026-10-12", desc: "ONLINE PMT CARD 7101", amt: "-150.00", acct: "checking", category: "buffer", tag: "platinum" },
-        { key: "kB5", on: "2026-10-12", desc: "ONLINE PAYMENT - THANK YOU", amt: "150.00", acct: "blue", notFromChecking: true },
+        { key: "kB5", on: "2026-10-12", desc: "ONLINE PAYMENT - THANK YOU", amt: "150.00", acct: "blue" },
       ],
     });
     expect(await liabilityRead(c, 330, true)).toEqual(["p8pending"]);
