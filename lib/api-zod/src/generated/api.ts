@@ -5360,6 +5360,39 @@ export const SetForecastBankSnapshotResponse = zod.object({
   mask: zod.string().nullish(),
 });
 
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+export const GetMainBankResponse = zod.object({
+  state: zod
+    .enum(["ok", "pick", "none"])
+    .describe(
+      "ok = one account is the main bank; pick = two or more are linked and none is chosen; none = no bank account is linked.",
+    ),
+  mainBankId: zod
+    .string()
+    .nullable()
+    .describe("The main bank's plaid_accounts.id"),
+  accounts: zod.array(
+    zod.object({
+      id: zod.string(),
+      accountId: zod.string(),
+      name: zod.string().nullish(),
+      mask: zod.string().nullish(),
+      subtype: zod.string().nullish(),
+      institutionName: zod.string().nullish(),
+      isMain: zod.boolean(),
+    }),
+  ),
+});
+
 export const DedupeTransactionsResponse = zod.object({
   groupsScanned: zod.number(),
   duplicatesRemoved: zod.number(),
@@ -7129,11 +7162,132 @@ export const CreatePlaidUpdateLinkTokenBody = zod.object({
     .describe(
       "Internal Plaid item row id (UUID) of the item that needs\nre-authentication. Used to look up the stored access_token and\ncreate a Plaid Link token in update mode.\n",
     ),
+  addAccounts: zod
+    .boolean()
+    .optional()
+    .describe(
+      "True opens Link in update mode WITH account selection, so the person\ncan add accounts (new cards, a new checking account) at this bank to\nthe item that already exists. After Link succeeds, call\nPOST \/plaid\/accounts-added. Omitted or false: plain re-authentication.\n",
+    ),
 });
 
 export const CreatePlaidUpdateLinkTokenResponse = zod.object({
   linkToken: zod.string(),
   expiration: zod.string(),
+});
+
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export const PullPlaidAccountsAddedBody = zod.object({
+  itemId: zod.string().describe("Internal Plaid item row id (UUID)."),
+});
+
+export const PullPlaidAccountsAddedResponse = zod.object({
+  id: zod.string(),
+  itemId: zod.string(),
+  institutionId: zod.string().nullish(),
+  institutionName: zod.string().nullish(),
+  institutionSlug: zod.string(),
+  lastSyncedAt: zod.string().nullish(),
+  lastSyncError: zod.string().nullish(),
+  lastSyncErrorCode: zod
+    .string()
+    .nullish()
+    .describe(
+      'Plaid\'s structured `error_code` from the most recent failed\nsync (e.g. ITEM_LOGIN_REQUIRED, INVALID_CREDENTIALS,\nPENDING_EXPIRATION). Null when sync is healthy or when the\nprevious failure had no structured code. Used by the UI to\ndecide when to surface the \"Reconnect\" button next to the\nsync chip.\n',
+    ),
+  stillPreparing: zod.boolean().optional(),
+  stillPreparingSince: zod.string().nullish(),
+  consentExpirationAt: zod.string().nullish(),
+  consentExpirationLastRefreshedAt: zod.string().nullish(),
+  consentExpirationLastRefreshError: zod.string().nullish(),
+  consentExpirationLastRefreshErrorCode: zod.string().nullish(),
+  consentWarningDismissedForCutoff: zod.string().nullish(),
+  errorKind: zod.string().nullish(),
+  lastBankTxOn: zod.string().nullish(),
+  refreshProductDisabledAt: zod.string().nullish(),
+  freshness: zod
+    .object({
+      state: zod.enum([
+        "ok",
+        "stale",
+        "refresh_failed",
+        "needs_reconnect",
+        "never",
+      ]),
+      stale: zod.boolean(),
+      staleReason: zod
+        .union([
+          zod.literal("refresh_failed"),
+          zod.literal("old"),
+          zod.literal("manual_old"),
+          zod.literal(null),
+        ])
+        .nullable(),
+      fetchedAt: zod
+        .string()
+        .nullable()
+        .describe(
+          "When the bank last told us anything: the later of its newest balance reading and its last successful sync",
+        ),
+      lastContactAt: zod
+        .string()
+        .nullable()
+        .describe("The last successful sync"),
+      lastFailureAt: zod
+        .string()
+        .nullable()
+        .describe(
+          "The newest transactions or balance failure not yet followed by a success of the same kind",
+        ),
+    })
+    .optional()
+    .describe(
+      "(Q1) This connection's freshness by the bank balance's own rule\n(computeBankFreshness): never read failure from lastSyncError (the\nliabilities refresh writes it too). GET \/plaid\/items always sends\nit; the single-item mutation responses leave it out.\n",
+    ),
+  autoUpdates: zod
+    .object({
+      on: zod.boolean(),
+      reason: zod.enum(["ok", "no_url", "not_registered", "error"]),
+      checkedAt: zod.string().nullable(),
+      error: zod.string().nullable(),
+    })
+    .optional()
+    .describe(
+      "(V3) Whether this bank tells H2 when something changes. `on` only\nwhen the webhook address Plaid holds equals the server's current\nPLAID_WEBHOOK_URL.\n",
+    ),
+  accounts: zod.array(
+    zod.object({
+      id: zod.string(),
+      accountId: zod.string(),
+      name: zod.string().nullish(),
+      officialName: zod.string().nullish(),
+      mask: zod.string().nullish(),
+      type: zod.string().nullish(),
+      subtype: zod.string().nullish(),
+      importCutoffDate: zod.string().nullish(),
+      firstSyncCompletedAt: zod.string().nullish(),
+      snapshot: zod
+        .union([
+          zod.object({
+            balance: zod
+              .string()
+              .describe("The balance as read, as a money string."),
+            at: zod.string().describe("ISO timestamp of the reading."),
+            source: zod.enum(["manual", "plaid"]),
+          }),
+          zod.null(),
+        ])
+        .optional()
+        .describe(
+          "(WP3) The account's last balance READING — a snapshot, never\nrolled forward through the ledger. The account the household's\nbank snapshot points at reads the `bank_snapshot_\*` columns;\nany other account its `forecast_settings.account_snapshots`\nentry. null = no reading yet (a screen says \"not tracked yet\",\nnever $0). GET \/plaid\/items always sends it; the single-item\nmutation responses leave it out.\n",
+        ),
+    }),
+  ),
 });
 
 export const ExchangePlaidPublicTokenBody = zod.object({
