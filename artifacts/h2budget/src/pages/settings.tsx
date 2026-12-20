@@ -10,8 +10,8 @@ import { AppearanceCard, DataCard } from "./settings/DataCard";
 import { partOf } from "./settings/settingsTabList";
 
 /**
- * ⭐ SETTINGS (Stage 8): one page, no tabs (mockup 12). Left: Banks, Household. Right: Money, Appearance, Data (with
- * What's new and Privacy). The parts are separate files; each keeps the hooks and confirms the old tabs had.
+ * ⭐ SETTINGS (Stage 8): one page, no tabs (mockup 12). Left: Banks, Household, Appearance, Data (with
+ * What's new and Privacy). Right: Money, Texts. The parts are separate files; each keeps the hooks and confirms the old tabs had.
  * An old `/settings?tab=…` link lands here scrolled to the part that replaced the tab (`settingsTabList.partOf`).
  */
 export default function SettingsPage() {
@@ -40,6 +40,12 @@ export default function SettingsPage() {
         <div id="settings-part-household" className="scroll-mt-4">
           <OwnerInvitationsSection />
         </div>
+        <div id="settings-part-appearance" className="scroll-mt-4">
+          <AppearanceCard />
+        </div>
+        <div id="settings-part-data" className="scroll-mt-4">
+          <DataCard />
+        </div>
       </div>
       <div className="min-w-0 space-y-4">
         <div id="settings-part-money" className="scroll-mt-4">
@@ -47,12 +53,6 @@ export default function SettingsPage() {
         </div>
         <div id="settings-part-texts" className="scroll-mt-4">
           <TextsCard />
-        </div>
-        <div id="settings-part-appearance" className="scroll-mt-4">
-          <AppearanceCard />
-        </div>
-        <div id="settings-part-data" className="scroll-mt-4">
-          <DataCard />
         </div>
       </div>
     </div>

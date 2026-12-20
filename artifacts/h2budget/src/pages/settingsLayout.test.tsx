@@ -210,6 +210,16 @@ describe("(Stage 8) Settings — one page", () => {
   });
 });
 
+describe("(Polish Q2) the two columns", () => {
+  it("the left holds Banks, Household, Appearance, Data in that order; the right holds Money, then Texts", () => {
+    open("/settings");
+    const [left, right] = Array.from(screen.getByTestId("settings-page").children).filter((c) => c.tagName === "DIV") as HTMLElement[];
+    const ids = (col: HTMLElement) => Array.from(col.children).map((c) => c.id);
+    expect(ids(left!)).toEqual(["settings-part-banks", "settings-part-household", "settings-part-appearance", "settings-part-data"]);
+    expect(ids(right!)).toEqual(["settings-part-money", "settings-part-texts"]);
+  });
+});
+
 describe("(Stage 8) old /settings?tab= links land on the one page, never blank", () => {
   const scrolled: string[] = [];
   beforeEach(() => {
