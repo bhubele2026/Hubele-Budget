@@ -51,7 +51,8 @@ export type PlaidAccountUpsertOutcome =
   | "inserted"
   | "updated-same-item"
   | "updated-cross-item"
-  | "noop-no-changes";
+  | "noop-no-changes"
+  | "skipped";
 
 export interface PlaidAccountUpsertResult {
   outcome: PlaidAccountUpsertOutcome;
@@ -81,29 +82,63 @@ interface UpsertOpts {
    * each is added as its own account and the older rows keep their history where it is.
    */
   hasLookalikeInResponse?: boolean;
+  /**
+   * The OWNER just linked this (a new bank through Link, or "add another account from this bank"):
+   * a new account is created with `before_own_transfers = false`, the only way own-account pairing
+   * can switch on. Every other insert path leaves it true.
+   */
+  ownerLinking?: boolean;
+  /**
+   * The in-sync accounts refresh (the webhook path). It may ADD an account missing from its OWN
+   * item, and refresh one the item already has. It never moves a row between items, never matches
+   * by last four and name, never adds a look-alike of an account another item lists, and so never
+   * rewrites a row's history. Only an owner-started Sync or Link does those.
+   */
+  insertOnly?: boolean;
 }
 
 function normalizeName(name: string | null | undefined): string {
   return (name ?? "").toLowerCase().trim();
 }
 
-/** A card moved to a new Plaid account_id (a re-link): what is keyed on the old text follows it. */
-async function followRotatedAccountId(householdId: string, oldId: string, newId: string): Promise<void> {
-  if (!oldId || oldId === newId) return;
-  await db
-    .update(transactionsTable)
-    .set({ plaidAccountId: newId })
-    .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.plaidAccountId, oldId)));
-  // The owner's per-card names, tiers and billing cadence are keyed by the external id.
-  const [h] = await db.select({ owner: householdsTable.ownerUserId }).from(householdsTable).where(eq(householdsTable.id, householdId));
-  if (!h) return;
-  const [row] = await db.select({ preferences: settingsTable.preferences }).from(settingsTable).where(eq(settingsTable.userId, h.owner));
+const CARD_PREF_KEYS = ["amexCardNames", "amexCardBrands", "amexCardCadence", "amexCardPayoffMode"] as const;
+export type PrefExecutor = Pick<typeof db, "select" | "update">;
+type Executor = PrefExecutor;
+
+/** The owner's settings row for a household. */
+async function ownerPrefs(ex: Executor, householdId: string) {
+  const [h] = await ex.select({ owner: householdsTable.ownerUserId }).from(householdsTable).where(eq(householdsTable.id, householdId));
+  if (!h) return null;
+  const [row] = await ex.select({ preferences: settingsTable.preferences }).from(settingsTable).where(eq(settingsTable.userId, h.owner));
   const prefs = row?.preferences as Record<string, unknown> | null | undefined;
-  if (!prefs) return;
+  return prefs ? { owner: h.owner, prefs } : null;
+}
+
+/**
+ * A card moved to a new Plaid account_id (a re-link, or a merge of twins): what is keyed on the old
+ * text follows it. `skipTransactions` is for a merge that has already repointed the rows itself.
+ */
+export async function followRotatedAccountId(
+  householdId: string,
+  oldId: string,
+  newId: string,
+  opts: { ex?: Executor; skipTransactions?: boolean } = {},
+): Promise<void> {
+  if (!householdId || !oldId || oldId === newId) return;
+  const ex = opts.ex ?? db;
+  if (!opts.skipTransactions) {
+    await ex
+      .update(transactionsTable)
+      .set({ plaidAccountId: newId })
+      .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.plaidAccountId, oldId)));
+  }
+  // The owner's per-card names, tiers, billing cadence and payoff choice are keyed by the external id.
+  const o = await ownerPrefs(ex, householdId);
+  if (!o) return;
   let dirty = false;
-  const next: Record<string, unknown> = { ...prefs };
-  for (const key of ["amexCardNames", "amexCardBrands", "amexCardCadence", "amexCardPayoffMode"]) {
-    const m = prefs[key];
+  const next: Record<string, unknown> = { ...o.prefs };
+  for (const key of CARD_PREF_KEYS) {
+    const m = o.prefs[key];
     if (m && typeof m === "object" && oldId in (m as Record<string, unknown>) && !(newId in (m as Record<string, unknown>))) {
       const { [oldId]: v, ...rest } = m as Record<string, unknown>;
       next[key] = { ...rest, [newId]: v };
@@ -111,8 +146,62 @@ async function followRotatedAccountId(householdId: string, oldId: string, newId:
     }
   }
   if (dirty) {
-    await db.update(settingsTable).set({ preferences: next, updatedAt: new Date() }).where(eq(settingsTable.userId, h.owner));
+    await ex.update(settingsTable).set({ preferences: next, updatedAt: new Date() }).where(eq(settingsTable.userId, o.owner));
   }
+}
+
+const parkedKey = (mask: string | null | undefined, name: string | null | undefined): string =>
+  `parked:${(mask ?? "").trim()}|${normalizeName(name)}`;
+
+/**
+ * A bank connection is being removed: the owner's per-card settings (names, tiers, cadence, payoff
+ * choice) for its cards are parked under last four + name, so the same card linked again takes them
+ * back. A card whose last four and name are shared by another card of the item is not parked (which
+ * is which cannot be told).
+ */
+export async function parkCardPrefs(
+  householdId: string,
+  accounts: ReadonlyArray<{ accountId: string | null; mask: string | null; name: string | null }>,
+): Promise<void> {
+  const o = await ownerPrefs(db, householdId);
+  if (!o) return;
+  const count = new Map<string, number>();
+  for (const a of accounts) count.set(parkedKey(a.mask, a.name), (count.get(parkedKey(a.mask, a.name)) ?? 0) + 1);
+  let dirty = false;
+  const next: Record<string, unknown> = { ...o.prefs };
+  for (const a of accounts) {
+    if (!a.accountId || !a.mask) continue;
+    const pk = parkedKey(a.mask, a.name);
+    if ((count.get(pk) ?? 0) !== 1) continue;
+    for (const key of CARD_PREF_KEYS) {
+      const m = next[key];
+      if (m && typeof m === "object" && a.accountId in (m as Record<string, unknown>)) {
+        const { [a.accountId]: v, ...rest } = m as Record<string, unknown>;
+        next[key] = { ...rest, [pk]: v };
+        dirty = true;
+      }
+    }
+  }
+  if (dirty) await db.update(settingsTable).set({ preferences: next, updatedAt: new Date() }).where(eq(settingsTable.userId, o.owner));
+}
+
+/** A card was added: take back what was parked for its last four and name, if anything. */
+async function adoptParkedCardPrefs(householdId: string, accountId: string, mask: string | null | undefined, name: string | null | undefined): Promise<void> {
+  if (!mask) return;
+  const o = await ownerPrefs(db, householdId);
+  if (!o) return;
+  const pk = parkedKey(mask, name);
+  let dirty = false;
+  const next: Record<string, unknown> = { ...o.prefs };
+  for (const key of CARD_PREF_KEYS) {
+    const m = o.prefs[key];
+    if (m && typeof m === "object" && pk in (m as Record<string, unknown>) && !(accountId in (m as Record<string, unknown>))) {
+      const { [pk]: v, ...rest } = m as Record<string, unknown>;
+      next[key] = { ...rest, [accountId]: v };
+      dirty = true;
+    }
+  }
+  if (dirty) await db.update(settingsTable).set({ preferences: next, updatedAt: new Date() }).where(eq(settingsTable.userId, o.owner));
 }
 
 export async function upsertPlaidAccountFromApi(
@@ -128,6 +217,10 @@ export async function upsertPlaidAccountFromApi(
     .select({ id: plaidAccountsTable.id, itemId: plaidAccountsTable.itemId })
     .from(plaidAccountsTable)
     .where(eq(plaidAccountsTable.accountId, a.account_id));
+  if (opts.insertOnly && exact && exact.itemId !== itemRowId) {
+    // Another item lists this account: only an owner-started Sync or Link may move it.
+    return { outcome: "skipped", rowId: exact.id, accountId: a.account_id };
+  }
   if (exact && !claimed.has(exact.id)) {
     await db
       .update(plaidAccountsTable)
@@ -208,6 +301,12 @@ export async function upsertPlaidAccountFromApi(
       }
     }
 
+    if (opts.insertOnly) {
+      // A look-alike already on file (this item or another) is that account: never add its twin here.
+      const twin = eligible[0];
+      if (twin) return { outcome: "skipped", rowId: twin.id, accountId: a.account_id };
+      candidatesByName = [];
+    }
     // Two or more rows that fit and two or more incoming accounts that look the same: no guess.
     if (opts.hasLookalikeInResponse && candidatesByName.length >= 2) candidatesByName = [];
 
@@ -261,6 +360,7 @@ export async function upsertPlaidAccountFromApi(
       type: a.type ?? null,
       subtype: a.subtype ?? null,
       listedAt: new Date(),
+      beforeOwnTransfers: !opts.ownerLinking,
     })
     .onConflictDoUpdate({
       target: plaidAccountsTable.accountId,
@@ -277,6 +377,7 @@ export async function upsertPlaidAccountFromApi(
     .returning({ id: plaidAccountsTable.id });
   const rowId = inserted[0]?.id ?? "";
   if (rowId) claimed.add(rowId);
+  await adoptParkedCardPrefs(householdId, a.account_id, a.mask, a.name ?? a.official_name);
   return {
     outcome: "inserted",
     rowId,
@@ -298,6 +399,8 @@ export async function upsertPlaidAccountsFromApi(opts: {
   institutionName: string | null;
   accounts: readonly PlaidApiAccount[];
   onError?: (a: PlaidApiAccount, e: unknown) => void;
+  ownerLinking?: boolean;
+  insertOnly?: boolean;
 }): Promise<PlaidAccountUpsertResult[]> {
   const claimed = new Set<string>();
   const out: PlaidAccountUpsertResult[] = [];
@@ -331,6 +434,8 @@ export async function upsertPlaidAccountsFromApi(opts: {
           institutionName: opts.institutionName,
           account: a,
           claimedRowIds: claimed,
+          ownerLinking: opts.ownerLinking,
+          insertOnly: opts.insertOnly,
         }),
       );
     } catch (e) {
@@ -372,6 +477,8 @@ export async function refreshPlaidAccountsForItem(opts: {
   userId: string;
   itemRowId: string;
   logger?: RefreshLogger;
+  /** The in-sync (webhook path) refresh: add what this item is missing, move nothing. */
+  insertOnly?: boolean;
 }): Promise<RefreshAccountsResult> {
   const { userId, itemRowId, logger } = opts;
   const result: RefreshAccountsResult = {
@@ -429,6 +536,7 @@ export async function refreshPlaidAccountsForItem(opts: {
     itemRowId: item.id,
     institutionName: item.institutionName ?? null,
     accounts: acctResp.data.accounts,
+    insertOnly: opts.insertOnly,
     onError: (a, e) =>
       logger?.warn?.(
         {

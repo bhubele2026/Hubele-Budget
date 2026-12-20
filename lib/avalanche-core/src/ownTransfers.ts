@@ -14,9 +14,10 @@
 //   - candidates are taken closest-in-date first, then by the outflow's date,
 //     the outflow's id, the inflow's date, the inflow's id;
 //   - a row pairs at most once, so two same-amount transfers pair one to one.
-// A PAIR NEEDS EVIDENCE on at least one side (`evidence` below): equal cents within
-// three days alone is not enough, a paycheck and a rent payment can match to the
-// cent. The caller decides which rows may pair at all (never a row a person or a
+// A PAIR NEEDS EVIDENCE ON BOTH ROWS (`evidence` below): equal cents within three
+// days alone is not enough (a paycheck and a rent payment can match to the cent),
+// and one side saying "transfer" is not enough either (a Zelle to a landlord and a
+// Zelle from a relative can match too). The caller decides which rows may pair at all (never a row a person or a
 // rule filed on an income or expense category, a card payment, a debt row).
 //
 // A one-sided case (the other account is not linked, or its row has not
@@ -34,8 +35,8 @@ export interface OwnTransferRow {
   date: string;
   /**
    * What says this row is a move between the household's own accounts: "*" when
-   * the bank itself calls it a transfer (its category or the words on the row),
-   * or the `accountKey` of the other account the row's description names.
+   * Plaid's detailed category is an account transfer or a savings move, or the
+   * `accountKey` of the other account the row's description names.
    */
   evidence: readonly string[];
 }
@@ -72,7 +73,7 @@ export function pairOwnAccountTransfers(
     const dn = dayNumber(o.date);
     for (const i of insByCents.get(-o.cents) ?? []) {
       if (i.accountKey === o.accountKey) continue;
-      if (!saysTransferTo(o, i) && !saysTransferTo(i, o)) continue;
+      if (!saysTransferTo(o, i) || !saysTransferTo(i, o)) continue;
       const gap = Math.abs(dayNumber(i.date) - dn);
       if (gap <= days) edges.push({ o, i, gap });
     }
@@ -103,20 +104,23 @@ export interface OwnTransferAccountName {
 
 /**
  * What a row says about being a move between the household's own accounts:
- *   - Plaid's personal-finance category is TRANSFER_IN or TRANSFER_OUT ("*");
- *   - the description says "transfer" ("*");
+ *   - Plaid's DETAILED category is an account transfer or a savings move
+ *     (TRANSFER_IN_ACCOUNT_TRANSFER, TRANSFER_OUT_SAVINGS, and the like): "*";
  *   - the description names another of the household's accounts, by its last
- *     four or its full name (that account's key).
- * Nothing broader: no guessing from an amount, a merchant or a round number.
+ *     four or its full name: that account's key.
+ * Nothing else is evidence: not the bare word "transfer", not a TRANSFER primary
+ * alone (Plaid files Zelle, Venmo, ATM withdrawals, check and cash deposits and
+ * loan proceeds there), and never a row whose detailed category is a deposit, a
+ * withdrawal, a cash advance or loan, or income (`ownTransferBlocked`).
  */
 export function ownTransferEvidence(
-  row: { accountKey: string; description: string; pfcPrimary: string | null },
+  row: { accountKey: string; description: string; pfcDetailed: string | null },
   accounts: readonly OwnTransferAccountName[],
 ): string[] {
   const out: string[] = [];
-  const pfc = (row.pfcPrimary ?? "").toUpperCase();
+  const detailed = (row.pfcDetailed ?? "").toUpperCase();
   const text = row.description.toLowerCase();
-  if (pfc === "TRANSFER_IN" || pfc === "TRANSFER_OUT" || /\btransfers?\b/.test(text)) out.push("*");
+  if (/^TRANSFER_(IN|OUT)_(ACCOUNT_TRANSFER|SAVINGS)$/.test(detailed)) out.push("*");
   for (const a of accounts) {
     if (a.key === row.accountKey) continue;
     const mask = (a.mask ?? "").trim();
@@ -129,4 +133,13 @@ export function ownTransferEvidence(
     }
   }
   return out;
+}
+
+/** A row that never pairs: a deposit, a withdrawal, a cash advance or loan, income, or a person-to-person payment. */
+export function ownTransferBlocked(row: { description: string; pfcPrimary: string | null; pfcDetailed: string | null }): boolean {
+  const detailed = (row.pfcDetailed ?? "").toUpperCase();
+  const primary = (row.pfcPrimary ?? "").toUpperCase();
+  if (primary === "INCOME" || detailed.startsWith("INCOME_")) return true;
+  if (/_(DEPOSIT|WITHDRAWAL|CASH_ADVANCES_AND_LOANS)$/.test(detailed)) return true;
+  return /\b(zelle|venmo|cash\s?app|paypal)\b/i.test(row.description);
 }

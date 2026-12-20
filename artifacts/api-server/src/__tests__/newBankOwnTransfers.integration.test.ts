@@ -34,10 +34,12 @@ describe("pairOwnAccountTransfers (pure)", () => {
     expect(p.get("o1")).toBe("i1");
     expect(p.get("i1")).toBe("o1");
   });
-  it("equal cents alone is not a pair: it needs evidence on one side", () => {
+  it("equal cents alone is not a pair: both rows need evidence", () => {
     expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", []), row("i", "B", 100, "2026-12-01", [])]).size).toBe(0);
-    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", []), row("i", "B", 100, "2026-12-01", ["A"])]).size).toBe(2);
-    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", ["C"]), row("i", "B", 100, "2026-12-01", [])]).size).toBe(0);
+    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", []), row("i", "B", 100, "2026-12-01", ["A"])]).size).toBe(0);
+    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", ["*"]), row("i", "B", 100, "2026-12-01", [])]).size).toBe(0);
+    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", ["B"]), row("i", "B", 100, "2026-12-01", ["A"])]).size).toBe(2);
+    expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01", ["C"]), row("i", "B", 100, "2026-12-01", ["A"])]).size).toBe(0);
   });
   it("does not pair across 4 days, the same account, or different amounts", () => {
     expect(pairOwnAccountTransfers([row("o", "A", -100, "2026-12-01"), row("i", "B", 100, "2026-12-05")]).size).toBe(0);
@@ -138,13 +140,13 @@ async function seedAccounts(withIssuerChecking: boolean) {
   };
   itemBank = await mk("Cedar Hollow Bank", "cedar-hollow-bank");
   itemIssuer = await mk("American Express", "amex");
-  const acct = (itemId: string, accountId: string, name: string, mask: string, type: string, subtype: string, createdAt?: Date) =>
-    db.insert(plaidAccountsTable).values({ userId: USER, householdId: H, itemId, accountId, name, mask, type, subtype, ...(createdAt ? { createdAt } : {}) });
+  const acct = (itemId: string, accountId: string, name: string, mask: string, type: string, subtype: string, createdAt?: Date, fresh = false) =>
+    db.insert(plaidAccountsTable).values({ userId: USER, householdId: H, itemId, accountId, name, mask, type, subtype, ...(createdAt ? { createdAt } : {}), beforeOwnTransfers: !fresh });
   await acct(itemBank, EXT.bank, "Cedar Checking", "1111", "depository", "checking", new Date("2026-06-01T12:00:00Z"));
   await acct(itemIssuer, EXT.cardA, "Platinum Card", "2222", "credit", "credit card");
   await acct(itemIssuer, EXT.cardB, "Gold Card", "2222", "credit", "credit card");
   if (withIssuerChecking) {
-    await acct(itemIssuer, EXT.issuerChecking, "Rewards Checking", "3333", "depository", "checking", new Date("2026-12-01T12:00:00Z"));
+    await acct(itemIssuer, EXT.issuerChecking, "Rewards Checking", "3333", "depository", "checking", new Date("2026-12-01T12:00:00Z"), true);
   }
   // The card ledger and the existing bank's rows (the shape linked today).
   await insertTxn({ acct: EXT.cardA, source: "plaid:amex", amount: "-40.00", on: "2026-12-02", desc: "Corner Market" });
@@ -195,7 +197,7 @@ describe("finding 3: own-account transfers", () => {
   it("a paired transfer changes no spending or income figure; an unpaired similar outflow still counts", async () => {
     const base = JSON.parse(await figures());
     const out = await insertTxn({ acct: EXT.bank, source: "plaid:cedar-hollow-bank", amount: "-500.00", on: "2026-12-10", desc: "Moving money to ending 3333" });
-    const inn = await insertTxn({ acct: EXT.issuerChecking, source: "plaid:amex-bank", amount: "500.00", on: "2026-12-11", desc: "Moving money" });
+    const inn = await insertTxn({ acct: EXT.issuerChecking, source: "plaid:amex-bank", amount: "500.00", on: "2026-12-11", desc: "Moving money from ending 1111" });
     // Before the rule: the outflow counts.
     const unpaired = JSON.parse(await figures());
     expect(unpaired.spend.total - base.spend.total).toBeCloseTo(500, 2);
@@ -218,7 +220,7 @@ describe("finding 3: own-account transfers", () => {
   });
 
   it("two same-amount transfers pair one to one; a lapsed pair is cleared; a hand-flagged row is never touched", async () => {
-    const mk = (acct: string, src: string, amt: string, on: string) => insertTxn({ acct, source: src, amount: amt, on, desc: "Online transfer" });
+    const mk = (acct: string, src: string, amt: string, on: string) => insertTxn({ acct, source: src, amount: amt, on, desc: Number(amt) < 0 ? "Moving money to ending 3333" : "Moving money from ending 1111" });
     const o1 = await mk(EXT.bank, "plaid:cedar-hollow-bank", "-200.00", "2026-12-08");
     const o2 = await mk(EXT.bank, "plaid:cedar-hollow-bank", "-200.00", "2026-12-09");
     const i1 = await mk(EXT.issuerChecking, "plaid:amex-bank", "200.00", "2026-12-08");

@@ -132,4 +132,33 @@ describe("a new card is never made a debt on its own", () => {
     expect(listed.find((c) => c[0] === "g-delta")?.[1]).toBe(true);
     expect(Number(summary.owed.current)).toBeCloseTo(9280.25, 2);
   });
+
+  it("the payoff choice is read by the owner's user id, whatever household the settings row carries", async () => {
+    await seedCards();
+    await db.insert(settingsTable).values({ userId: USER, preferences: { amexCardPayoffMode: { "g-delta": "debt_plan" } } }); // household_id left empty
+    expect((await linkRevolvingAmexDebts({ householdId: H })).linked).toBe(1);
+  });
+
+  it("after a disconnect and re-link, the owner's own debt for the same card is taken back (never a new one)", async () => {
+    await seedCards();
+    // The debt the owner kept when the connection was removed: same name as the card's suggested name, no Plaid link.
+    const [debt] = await db.insert(debtsTable).values({
+      userId: USER, householdId: H, name: "American Express ••7733", type: "credit_card", balance: "950.00", apr: "22.49", minPayment: "35.00", originalBalance: "950.00",
+    } as typeof debtsTable.$inferInsert).returning();
+    const auto = await linkRevolvingAmexDebts({ householdId: H });
+    expect(auto.linked).toBe(1);
+    const debts = await db.select().from(debtsTable).where(eq(debtsTable.userId, USER));
+    expect(debts).toHaveLength(1); // adopted, nothing created
+    expect(debts[0]!.id).toBe(debt!.id);
+    const [blue] = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.accountId, "g-blue"));
+    expect(debts[0]!.plaidAccountId).toBe(blue!.id);
+  });
+
+  it("a card with no matching debt of the owner's gets none, and a card the owner set to pay in full is not taken back", async () => {
+    await seedCards();
+    await db.insert(debtsTable).values({ userId: USER, householdId: H, name: "American Express ••7733", type: "credit_card", balance: "950.00", apr: "22.49", minPayment: "35.00", originalBalance: "950.00" } as typeof debtsTable.$inferInsert);
+    await db.insert(settingsTable).values({ userId: USER, householdId: H, preferences: { amexCardPayoffMode: { "g-blue": "in_full" } } });
+    expect((await linkRevolvingAmexDebts({ householdId: H })).linked).toBe(0);
+    expect(await db.select().from(debtsTable).where(eq(debtsTable.userId, USER))).toHaveLength(1);
+  });
 });
