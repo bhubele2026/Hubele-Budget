@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   placeholder: false,
   /** (Q4) Holds `getBankingReview` (the Show more cursor request) until released. */
   hold: null as Promise<void> | null,
+  /** (On its way) The held card payments the chip reads (null: none). */
+  onWay: null as null | { total: string; count: number },
   /** The next Show more request fails once. */
   failNext: false,
   /** (Q5) The signed-in person is the household owner. */
@@ -79,6 +81,8 @@ vi.mock("@workspace/api-client-react/features", async (orig) => ({
     return { ...h.review, page: h.pages[key] ?? { bucket: params.bucket, kind: params.kind ?? null, rows: [], nextCursor: null, limit: 25 } };
   },
   // (click-in 2) the rows behind In, Out and the planned chips; each answers with the figure it was asked for.
+  useGetOnItsWay: () => ({ data: h.onWay ? { ...h.onWay, capped: false, limit: 100, rows: [] } : { total: "0.00", count: 0, capped: false, limit: 100, rows: [] } }),
+  useSetNotFromChecking: () => ({ mutateAsync: vi.fn(), isPending: false }),
   getGetBankingFlowRowsQueryKey: (p: unknown) => ["/api/banking/flow-rows", p],
   getBankingFlowRows: async (p: { dir: string }) => {
     h.flowAsked.push(p);
@@ -264,6 +268,7 @@ beforeEach(() => {
   h.refreshError = false;
   h.placeholder = false;
   h.hold = null;
+  h.onWay = null;
   h.proposals = undefined;
   h.proposalCalls = 0;
   h.owner = true;
@@ -489,6 +494,31 @@ describe("(Stage 3) Reconcile: Bank and H2, Planned this month", () => {
     expect(text("br-tie")).toBe("Matches");
     expect(text("br-in-cell")).toContain("$2,425");
     expect(text("br-out-cell")).toContain("$2,219");
+  });
+
+  it("(on its way) one chip under the balance, 'On its way −$X'; the bank and H2 figures do not move; none when nothing is held", () => {
+    h.review = review({
+      balance: { today: "3170.00", asOf: "2026-10-14T13:00:00.000Z", reading: "3170.00", start: "3000.00", end: "3170.00", unavailableReason: null },
+      balanceCheck: check({ status: "matches", checkedAt: "2026-10-14T15:00:00.000Z" }),
+    });
+    mount();
+    expect(screen.queryByTestId("br-on-its-way")).toBeNull();
+    cleanup();
+    h.onWay = { total: "-770.50", count: 2 };
+    mount();
+    expect(text("br-on-its-way")).toMatch(/^On its way −\$771\b/);
+    expect(screen.getByTestId("br-chips").contains(screen.getByTestId("br-on-its-way"))).toBe(true);
+    // Reconcile still compares the bank to H2 as the bank reads it.
+    expect(text("br-bank")).toBe("$3,170.00");
+    expect(text("br-balance")).toBe("$3,170.00");
+    expect(text("br-tie")).toBe("Matches");
+  });
+
+  it("(on its way) the hold is against the main checking account only: another account shows no chip", () => {
+    h.onWay = { total: "-770.50", count: 2 };
+    h.review = review({ account: { id: "acct-cu", institution: "Fox Valley CU", name: "Checking", mask: "1111", isForecastAccount: false, lastSyncedAt: null } });
+    mount();
+    expect(screen.queryByTestId("br-on-its-way")).toBeNull();
   });
 
   it("Stage 7: the Forecast card's Late number is the number this page shows (one hook, one field, one fixture)", () => {

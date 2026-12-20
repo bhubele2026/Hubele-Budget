@@ -17,7 +17,9 @@ import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { piecesSource } from "@/components/details/piecesSource";
 import { KindName } from "./KindName";
-import { buildDayRows, splitKind, type DayRow } from "./nextDays";
+import { buildDayRows, splitKind, withOnItsWay, type DayRow } from "./nextDays";
+import { nameWithMask } from "@/lib/accountIdentity";
+import { useOnItsWay } from "@/components/on-its-way/useOnItsWay";
 import { balancePieces, forecastItems, inOutPieces } from "./forecastPieces";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
 import type { ForecastNextCtx } from "../next/forecast/types";
@@ -437,7 +439,16 @@ function NextDays({
   matchH: number | null;
 }) {
   const [days, setDays] = useState<14 | 30>(14);
-  const rows = useMemo<DayRow[]>(() => (noCurve ? [] : buildDayRows(ctx.dailySeries, kinded, bank, today, days)), [noCurve, kinded, bank, ctx.dailySeries, today, days]);
+  // (On its way) The card payments the bank has not matched yet, on their dates, marked. Already in the curve's start: listed, never counted.
+  const onWay = useOnItsWay().data;
+  const held = useMemo(
+    () => (onWay?.rows ?? []).map((h) => ({ id: h.id, date: h.date.slice(0, 10), name: nameWithMask(h.accountName, h.mask), title: h.name, amount: Number(h.amount) })).filter((h) => Number.isFinite(h.amount)),
+    [onWay],
+  );
+  const rows = useMemo<DayRow[]>(
+    () => (noCurve ? [] : withOnItsWay(buildDayRows(ctx.dailySeries, kinded, bank, today, days), held)),
+    [noCurve, kinded, bank, ctx.dailySeries, today, days, held],
+  );
   const listRef = useRef<HTMLDivElement>(null);
   const [cap, setCap] = useState<number | null>(null);
   // The list may be as tall as the column beside the card, less what sits above it in the card and the card's own bottom padding.
@@ -497,8 +508,9 @@ function NextDays({
                   key={r.key}
                   data-testid={`next-day-${r.date}`}
                   data-selected={r.date === selectedDate ? "true" : undefined}
-                  onClick={() => onSelect(r.date)}
-                  className={`cursor-pointer hover:bg-chrome-hover ${r.last ? "[&>td]:border-b-input" : ""} ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
+                  data-held={r.held ? "true" : undefined}
+                  onClick={r.held && r.date < today ? undefined : () => onSelect(r.date)}
+                  className={`${r.held && r.date < today ? "" : "cursor-pointer hover:bg-chrome-hover"} ${r.last ? "[&>td]:border-b-input" : ""} ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
                 >
                   <td className={`${td} whitespace-nowrap`}>
                     {/* The day is printed once, on its first row; the others keep it for a screen reader. */}
@@ -512,8 +524,8 @@ function NextDays({
                   <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
                     {cents(r.amount, { signed: true })}
                   </td>
-                  <td className={`${tdNum} whitespace-nowrap ${r.last && r.close < 0 ? "font-medium text-bad-ink" : "text-secondary-ink"}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
-                    {r.last ? cents(r.close) : ""}
+                  <td className={`${tdNum} whitespace-nowrap ${r.last && r.close < 0 ? "font-medium text-bad-ink" : "text-secondary-ink"}`} data-testid={r.last && Number.isFinite(r.close) ? `next-day-balance-${r.date}` : undefined}>
+                    {r.last && Number.isFinite(r.close) ? cents(r.close) : ""}
                   </td>
                 </tr>
               ))}

@@ -60,6 +60,8 @@ export const WATCH_BRAIN_KEY = ["/api/watch/brain"] as const;
 export const BUDGET_PICTURE_KEY = ["/api/budget/picture"] as const;
 /** (New bank) Which bank account is the main bank: a choice, a link or a sync can move it (and the "Pick your main bank" state). */
 export const MAIN_BANK_KEY = ["/api/forecast/main-bank"] as const;
+/** (On its way) The card payments held against checking (the chip, its rows, the Forecast's marked rows): any write can pair one with its bank debit. */
+export const ON_ITS_WAY_KEY = ["/api/forecast/on-its-way"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 
@@ -88,6 +90,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ predicate: (q) => CLICK_IN_ROWS_PATTERN.test(String(q.queryKey[0])) });
   // (C5) The forecast's hook reserves move with a plan write (and with any spend).
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });
+  // (On its way) A bank row that arrives (or a card row that is edited) can pair a held payment; a mark "Not from checking" drops one.
+  void queryClient.invalidateQueries({ queryKey: ON_ITS_WAY_KEY });
   // (AVAL-W) The weekly avalanche is priced on that curve.
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
   // (Budget Picture) Plan lines, spending and the weekly figure all feed it.

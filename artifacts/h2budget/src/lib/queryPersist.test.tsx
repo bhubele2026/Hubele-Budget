@@ -48,6 +48,8 @@ describe("what may sit on disk", () => {
       ["/api/banking/review", { from: "2026-12-01", to: "2026-12-19", rowsPerBucket: 25 }],
       ["/api/banking/review", { account: "acct", from: "2026-12-01", to: "2026-12-19", rowsPerBucket: 25 }],
       ["/api/amex/summary", { accountId: "all", from: "2026-12-13", to: "2026-12-19" }], ["/api/watch"],
+      // (On its way) the chip's own answer, the one call the chip, its pop-up and the Forecast's marks share
+      ["/api/forecast/on-its-way", { limit: 100 }],
     ];
     const no = [
       ["/api/transactions", { from: "", to: "", limit: 100 }], ["/api/transactions", { from: "a", to: "b", limit: 5000 }],
@@ -56,6 +58,7 @@ describe("what may sit on disk", () => {
       ["/api/review/proposals"], ["/api/watch/ask/history"], ["/api/watch/ask"],
       ["/api/whats-new/me"], ["/api/budget/months/2026-12-01/rows"], ["/api/amex/summary/rows"], ["infinite", "/api/transactions/ledger"],
       ["/api/plaid/link-token"], [], [5],
+      ["/api/forecast/on-its-way"], ["/api/forecast/on-its-way", { limit: 5 }], ["/api/forecast/on-its-way", { limit: 100, x: 1 }],
     ];
     for (const k of yes) expect(p.persistable(k), JSON.stringify(k)).toBe(true);
     for (const k of no) expect(p.persistable(k), JSON.stringify(k)).toBe(false);

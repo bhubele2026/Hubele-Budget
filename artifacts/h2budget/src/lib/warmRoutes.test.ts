@@ -10,7 +10,7 @@ import { QueryClient } from "@tanstack/react-query";
 const pre = vi.hoisted(() => ({ chunks: [] as string[] }));
 vi.mock("./routePrefetch", () => ({ prefetchRoute: (h: string) => pre.chunks.push(h) }));
 
-import { getGetBankingNeedsYouQueryKey, getGetBankingReviewQueryKey } from "@workspace/api-client-react/features";
+import { getGetBankingNeedsYouQueryKey, getGetBankingReviewQueryKey, getGetOnItsWayQueryKey } from "@workspace/api-client-react/features";
 import { getGetPeriodBreakdownQueryKey, getGetAmexSummaryQueryKey } from "@workspace/api-client-react/features";
 import { getGetTransactionsLedgerInfiniteQueryKey } from "@workspace/api-client-react/ledger";
 import {
@@ -56,7 +56,9 @@ const settle = () => vi.waitFor(() => expect(keys.length).toBeGreaterThan(0));
 describe("warmRoute — each section warms its real first queries", () => {
   it("Banking: the review's first call (summary + first pages), Needs you and the Plaid items", async () => {
     warmRoute(qc, "/banking");
-    await vi.waitFor(() => expect(keys.length).toBe(4));
+    await vi.waitFor(() => expect(keys.length).toBe(5));
+    // (On its way) The chip under Reconcile's balance is asked beside the review, under the chip's own key.
+    expect(has(getGetOnItsWayQueryKey({ limit: 100 }))).toBe(true);
     expect(has(getListCategoriesQueryKey())).toBe(true); // (PERF) Needs you mounts after the review: its list is asked beside it
     expect(has(getGetBankingReviewQueryKey(bankingDefaultSummaryParams(NOW)))).toBe(true);
     // (perf phase 2) The page's own Needs-you key (needsYouApi.ts), asked beside the review.
@@ -66,7 +68,7 @@ describe("warmRoute — each section warms its real first queries", () => {
 
   it("Banking from a tile that names its account warms that account's review", async () => {
     warmRoute(qc, "/banking?account=c1");
-    await vi.waitFor(() => expect(keys.length).toBe(4));
+    await vi.waitFor(() => expect(keys.length).toBe(5));
     expect(has(getGetBankingReviewQueryKey(bankingDefaultSummaryParams(NOW, "c1")))).toBe(true);
   });
 
@@ -88,6 +90,14 @@ describe("warmRoute — each section warms its real first queries", () => {
     expect(has(getGetAmexSummaryQueryKey(first.summary))).toBe(true);
     expect(has(getListTransactionsQueryKey(first.list))).toBe(true);
     expect(first.summary.accountId).toBe("all");
+  });
+
+  it("(on its way) the Overview and the Forecast ask for the held payments with their first reads, so the chip and the marks never pop in", async () => {
+    warmRoute(qc, "/home");
+    await vi.waitFor(() => expect(has(getGetOnItsWayQueryKey({ limit: 100 }))).toBe(true));
+    keys.length = 0;
+    warmRoute(qc, "/forecast");
+    await vi.waitFor(() => expect(has(getGetOnItsWayQueryKey({ limit: 100 }))).toBe(true));
   });
 
   it("Forecast: forecast 90 and cash-signal 90", () => {

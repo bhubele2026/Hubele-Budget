@@ -7,7 +7,7 @@ import { useGetAvalancheSettings } from "@workspace/api-client-react";
 import { useSpine } from "@/hooks/useSpine";
 import { lastKnown } from "@/lib/lastKnown";
 import { useReadyMark } from "@/lib/perfMarks";
-import OverviewChecking, { importForecastLine } from "./dashboard/OverviewChecking";
+import OverviewChecking, { importForecastLine, importOnItsWayChip } from "./dashboard/OverviewChecking";
 import { CardSkeleton, GoCard } from "./dashboard/overviewParts";
 
 // ⭐ STAGE 2: THE OVERVIEW. It shows nothing of its own: every card is the owning page's code and figures.
@@ -32,7 +32,7 @@ const PayFriday = lazyWithPreload(importPayFriday);
 const OverBudgetCard = lazyWithPreload(importOverBudget);
 const CardsCard = lazyWithPreload(importCards);
 /** Every lazy card on the Overview (the lockstep test reads this list). */
-export const OVERVIEW_CARD_IMPORTERS = [importDebtCard, importPayFriday, importOverBudget, importCards, importForecastLine, importDebtLine] as const;
+export const OVERVIEW_CARD_IMPORTERS = [importDebtCard, importPayFriday, importOverBudget, importCards, importForecastLine, importDebtLine, importOnItsWayChip] as const;
 
 /**
  * (perf) Start the weekly plan at the open, beside the spine (App.tsx, landing only): the chunk that holds the Debt

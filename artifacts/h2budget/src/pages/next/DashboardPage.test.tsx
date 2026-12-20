@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   amex: { data: undefined as unknown, isError: false },
   txns: [] as unknown[],
   plan: undefined as unknown,
+  onWay: undefined as undefined | { total: string; count: number },
 }));
 
 vi.mock("wouter", () => ({
@@ -46,6 +47,8 @@ vi.mock("@workspace/api-client-react/features", async (orig) => ({
   usePayAvalancheWeek: () => ({ mutate: vi.fn(), isPending: false }),
   useUndoAvalancheWeekPay: () => ({ mutate: vi.fn(), isPending: false }),
   useGetAmexSummary: () => h.amex,
+  useGetOnItsWay: () => ({ data: h.onWay ? { ...h.onWay, capped: false, limit: 100, rows: [] } : undefined }),
+  useSetNotFromChecking: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@/lib/invalidateForecast", () => ({ invalidateForecastFamily: () => {} }));
 
@@ -129,6 +132,7 @@ beforeEach(() => {
   h.spine = { ...h.spine, state: "loaded", data: spine(), older: false, olderWords: null };
   h.cash = { data: cashSignal(), isError: false };
   h.settings.cadence = "weekly";
+  h.onWay = undefined;
   h.month = { data: budgetMonth(), isError: false };
   h.split = { weeklyItemId: null };
   h.amex = { data: amexSummary(), isError: false };
@@ -165,6 +169,20 @@ describe("Overview: the five cards, in the mockup's order", () => {
     expect(screen.getByTestId("overview-matches").textContent).toBe("Matches bank");
     expect(screen.getByTestId("overview-low").textContent).toBe("Low $750 · Jan 27");
     expect(screen.getByTestId("overview-payday").textContent).toBe("Payday Jan 16");
+  });
+
+  it("Checking: one chip under the balance, 'On its way −$X', only while a card payment is held; the balance is the spine's own", async () => {
+    wrap(<DashboardPage />);
+    expect(screen.queryByTestId("overview-on-its-way")).toBeNull();
+    cleanup();
+    h.onWay = { total: "-770.50", count: 2 };
+    wrap(<DashboardPage />);
+    expect((await screen.findByTestId("overview-on-its-way")).textContent).toMatch(/^On its way −\$771\b/);
+    expect(screen.getByTestId("overview-checking-chips").contains(screen.getByTestId("overview-on-its-way"))).toBe(true);
+    expect(screen.getByTestId("overview-checking-value").textContent).toBe("$2,275today");
+    // A click on the chip opens its rows and never takes the card to the Forecast.
+    fireEvent.click(screen.getByTestId("overview-on-its-way"));
+    expect(h.navigate).not.toHaveBeenCalled();
   });
 
   it("Checking: a difference reads Off $N, an unchecked bank reads Not checked (the Banking chip's own words)", () => {

@@ -18,6 +18,10 @@ const ForecastLine = lazyWithPreload(importForecastLine);
 // (click-in 2b) The pop-up for the Checking figure: its own chunk, fetched on hover or focus, so the landing carries only the button.
 const importDetails = () => import("./CheckingDetails");
 const CheckingDetails = lazy(importDetails);
+// (On its way) The chip under the balance and its rows: its own chunk (it reads the `features` module), asked for at the open
+// with the cards' (`warmPayThisWeek`), so it mounts with its chunk in hand and nothing pops in.
+export const importOnItsWayChip = () => import("@/components/on-its-way/OnItsWayChip");
+const OnItsWayChip = lazyWithPreload(importOnItsWayChip);
 
 const LINE_H = "h-[190px]";
 
@@ -99,6 +103,11 @@ export default function OverviewChecking() {
           ) : match ? (
             <Chip data-testid="overview-matches">Not checked</Chip>
           ) : null}
+          <Suspense fallback={null}>
+            <WhenLoaded importer={importOnItsWayChip} fallback={null}>
+              <OnItsWayChip data-testid="overview-on-its-way" />
+            </WhenLoaded>
+          </Suspense>
           {match?.history ? (
             <span className="self-center text-micro text-hero-ink" data-testid="overview-check-history">
               Earlier check{match.history.checkedAt ? ` ${shortDateOfInstant(match.history.checkedAt)}` : ""}: off {offAmount(match.history.difference)}

@@ -28,6 +28,9 @@ import { prefetchRoute } from "./routePrefetch";
 const pathOf = (href: string) => href.split(/[?#]/)[0]!;
 const lazyWarm = (load: () => Promise<void>) => void load().catch(() => {});
 
+/** (On its way) The chip's read (a `features` operation, so loaded on its own, as the Watch warm is). */
+const warmOnItsWay = (qc: QueryClient) => lazyWarm(async () => (await import("./warmFeatures")).warmOnItsWay(qc));
+
 /** (Q4) Every ledger row's category word reads this list: warmed so it is not "Unknown" on the first paint. */
 function warmCategories(qc: QueryClient): void {
   void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories(), ...WARM_SLOW });
@@ -39,6 +42,7 @@ function warmCategories(qc: QueryClient): void {
  */
 export function warmHome(qc: QueryClient): void {
   warmBudgetMonth(qc);
+  warmOnItsWay(qc);
   lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
   void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts(), ...WARM_SLOW });
   void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings(), ...WARM_SLOW });
@@ -72,6 +76,7 @@ export function warmDebt(qc: QueryClient): void {
 
 /** (PERF) The Forecast page's first reads: the 90-day bundle and its cash signal, and the three lists it reads beside them. */
 export function warmForecast(qc: QueryClient): void {
+  warmOnItsWay(qc);
   void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }), ...WARM_FORECAST });
   void qc.prefetchQuery({
     queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
@@ -99,6 +104,7 @@ export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
     // A tile names its account (`?account=`); that is the account the page asks for.
     const account = query.get("account") ?? "";
     lazyWarm(async () => (await import("@/pages/banking/reviewParams")).warmBanking(qc, account));
+    warmOnItsWay(qc);
     // (PERF) Needs you reads the category list; it mounts only after the review, so it asked a round trip late.
     warmCategories(qc);
   } else if ([...query.keys()].some((k) => !(href.startsWith("/forecast") && (k === "horizon" || k === "day")))) {

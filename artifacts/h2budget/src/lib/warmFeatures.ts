@@ -4,6 +4,7 @@ import {
   getAvalancheWeeklyPicture,
   getGetAvalancheWeeklyPictureQueryKey,
   getGetAvalancheWeeklyQueryKey,
+  getGetOnItsWayQueryKey,
   getGetWatchBrainQueryKey,
   getGetWatchCardPlanQueryKey,
   getGetWatchFixesQueryKey,
@@ -12,6 +13,7 @@ import {
   getGetWatchQueryKey,
   getGetWatchRecordQueryKey,
   getGetWatchReviewQueryKey,
+  getOnItsWay,
   getWatch,
   getWatchBrain,
   getWatchCardPlan,
@@ -24,6 +26,15 @@ import {
 
 // (PERF) The warm-ups whose operations live in the `features` sub-module. `warmRoutes.ts` (and, through it, warmRoutesData.ts) is not to import it statically and may not
 // import that module (featuresImportGraph.test.ts), so it loads THIS file with a dynamic import, the way it loads warmAmex.
+
+/**
+ * (On its way) The chip's read, asked beside the page's first reads (Overview, Reconcile, Forecast) under the chip's own key
+ * and cache (`components/on-its-way/useOnItsWay.ts`), so it is there with the page and nothing pops in after it.
+ */
+export function warmOnItsWay(qc: QueryClient): void {
+  const params = { limit: 100 } as const;
+  void qc.prefetchQuery({ queryKey: getGetOnItsWayQueryKey(params), queryFn: ({ signal }) => getOnItsWay(params, { signal }), staleTime: 60_000, gcTime: 30 * 60_000 });
+}
 
 /** The Debt page's weekly plan and the picture's weekly curve, asked beside the settings (see `warmDebt`). */
 export function warmDebtWeekly(qc: QueryClient): void {
