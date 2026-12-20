@@ -131,6 +131,7 @@ import { ForecastBody, TAB_OF_MODE, forecastTitle } from "./forecast/ForecastBod
 import { ForecastScreen } from "./forecast/ForecastScreen";
 import { statusBadge, isPlanRowMatchEligible } from "./forecast/statusBadge";
 import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
+import { snapshotMainBankId } from "@/lib/mainBankView";
 
 // Re-exported here so existing imports (and the Task #285 test) keep
 // working after the component moved to a shared location for use on the
@@ -452,6 +453,8 @@ export default function ForecastPage({
   const { data: avaSettings } = useGetAvalancheSettings();
   const { data: resolvedExtra } = useGetAvalancheExtra();
   const qc = useQueryClient();
+  // The main bank (the one server pointer Settings → Banks also moves): the checking account the snapshot reads.
+  const mainBankId = snapshotMainBankId(data?.plaidCheckingAccounts, data?.bankSnapshot?.accountId);
   const { toast } = useToast();
 
   const upsertResolution = useUpsertForecastResolution();
@@ -1281,7 +1284,7 @@ export default function ForecastPage({
       {
         onSuccess: () => {
           invalidate();
-          toast({ title: "Linked checking account · pulled live balance" });
+          toast({ title: "Main bank set · pulled live balance" });
         },
         onError: (e) => {
           showNoBalanceOrGenericToast(e, "Couldn't link account");
@@ -1706,14 +1709,14 @@ export default function ForecastPage({
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               {data.plaidCheckingAccounts.length > 0 && (
-                <Select onValueChange={onLinkChecking}>
-                  <SelectTrigger className="h-7 w-44 text-micro" aria-label="Link a checking account">
-                    <SelectValue placeholder="Link a checking account" />
+                <Select value={mainBankId} onValueChange={onLinkChecking}>
+                  <SelectTrigger className="h-7 w-52 text-micro" aria-label="Main bank" data-testid="select-main-bank">
+                    <SelectValue placeholder="Pick your main bank" />
                   </SelectTrigger>
                   <SelectContent>
                     {data.plaidCheckingAccounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.institutionName ?? a.name ?? "Bank"}
+                        {a.name ?? a.institutionName ?? "Bank"}
                         {a.mask ? ` ${maskOf(a.mask)}` : ""}
                       </SelectItem>
                     ))}

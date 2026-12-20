@@ -109,6 +109,10 @@ vi.mock("@workspace/api-client-react", () => {
   );
 
   return {
+    // (new bank) The Main bank choice and the add-an-account button read these.
+    useGetMainBank: () => ({ data: undefined }),
+    useSetForecastBankSnapshot: () => mutation,
+    usePullPlaidAccountsAdded: () => mutation,
     useGetSettings: () => SETTINGS_RESULT,
     useUpdateSettings: () => mutation,
     useImportWorkbook: () => mutation,

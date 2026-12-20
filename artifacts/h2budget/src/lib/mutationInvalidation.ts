@@ -58,6 +58,8 @@ export const NEEDS_YOU_KEY = ["/api/banking/needs-you"] as const;
 export const WATCH_BRAIN_KEY = ["/api/watch/brain"] as const;
 /** (Budget Picture) The Budget page's Picture card (funnel, river, boxes, calendar): a prefix, so every month is covered. */
 export const BUDGET_PICTURE_KEY = ["/api/budget/picture"] as const;
+/** (New bank) Which bank account is the main bank: a choice, a link or a sync can move it (and the "Pick your main bank" state). */
+export const MAIN_BANK_KEY = ["/api/forecast/main-bank"] as const;
 /** (AVAL-W) The weekly avalanche plan: priced on the forecast curve. */
 export const AVALANCHE_WEEKLY_KEY = ["/api/avalanche/weekly"] as const;
 
@@ -90,6 +92,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: AVALANCHE_WEEKLY_KEY });
   // (Budget Picture) Plan lines, spending and the weekly figure all feed it.
   void queryClient.invalidateQueries({ queryKey: BUDGET_PICTURE_KEY });
+  // (New bank) The main bank answer: a choice, a link or a sync can move it.
+  void queryClient.invalidateQueries({ queryKey: MAIN_BANK_KEY });
   // (Watch W6) The Brain's facts.
   void queryClient.invalidateQueries({ queryKey: WATCH_BRAIN_KEY });
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL

@@ -26,6 +26,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { usePlaidSync, formatPlaidErrorForDisplay } from "@/hooks/use-plaid-sync";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
+import { PlaidAddAccountButton } from "@/components/plaid-add-account-button";
+import { MainBankChoice } from "@/components/main-bank-choice";
 import {
   formatPreparingElapsed,
   formatRelativeTimeFromNow,
@@ -263,6 +265,8 @@ export function BanksCard() {
       )}
       {plaidEnv?.configError && <p className={errorBanner}>{plaidEnv.configError}</p>}
 
+      {items.length > 0 ? <MainBankChoice className="mb-4 border-b border-brand-line pb-4" /> : null}
+
       {items.length === 0 ? (
         <p className="py-3 text-body text-secondary-ink">No banks linked yet.</p>
       ) : (
@@ -345,6 +349,15 @@ export function BanksCard() {
                               itemId={item.id}
                               institutionName={item.institutionName ?? null}
                               size="sm"
+                            />
+                          </span>
+                        )}
+                        {isSyntheticPlaidItem({ itemId: item.itemId }) ? null : (
+                          <span className="mr-3 inline-block align-middle">
+                            <PlaidAddAccountButton
+                              itemId={item.id}
+                              institutionName={item.institutionName}
+                              className="press min-h-9 text-label font-medium text-brand-navy underline-offset-2 hover:underline disabled:opacity-55"
                             />
                           </span>
                         )}

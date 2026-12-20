@@ -1,5 +1,5 @@
 import type { AmexWeeklyPayoffCard } from "@workspace/api-client-react";
-import { BRAND_LABEL, cardBrandOverrides, effectiveBrand } from "@/lib/amexBrand";
+import { cardBrandOverrides, cardLabel, tellApart } from "@/lib/amexBrand";
 import { amexCardHref, type SectionTab } from "@/lib/navModel";
 import { nameWithMask } from "@/lib/accountIdentity";
 
@@ -10,8 +10,8 @@ export interface MaskSource {
 
 /**
  * ⭐ ONE TAB PER AMEX CARD, named the way the card band names it: the name the
- * household gave it (Settings → `amexCardNames`), else its tier word, else
- * Plaid's name; then `••last4` from the linked accounts. Pure — it reads data
+ * household gave it (Settings → `amexCardNames`), else its own name's known word (Platinum, Gold, Blue Cash, Delta, Green …), else
+ * its own name; then `••last4` from the linked accounts. Pure — it reads data
  * the Amex page already loaded and fetches nothing. No cards yet → no tabs.
  */
 export function amexCardTabs(
@@ -29,12 +29,14 @@ export function amexCardTabs(
       if (a.accountId && m) masks.set(a.accountId, m);
     }
   }
+  // The label comes from the card's own name (a Gold card reads Gold, an unknown one its own name); two cards that still
+  // read alike are told apart by name, never by last four alone.
+  const labelled = cards.map((c) => ({ accountId: c.accountId, name: cardLabel({ accountId: c.accountId, plaidName: c.name, names, brands: overrides }), mask: masks.get(c.accountId) }));
+  const distinct = tellApart(labelled);
   return cards.map((c) => {
-    const tier = effectiveBrand(c.accountId, c.brand, overrides);
-    const name = names[c.accountId] || BRAND_LABEL[tier] || c.name;
     const mask = masks.get(c.accountId);
     return {
-      name: nameWithMask(name, mask),
+      name: nameWithMask(distinct.get(c.accountId) ?? c.name, mask),
       href: amexCardHref(c.accountId),
       testId: `amex-card-${c.accountId}`,
     };

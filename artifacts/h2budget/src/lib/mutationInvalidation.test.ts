@@ -156,6 +156,15 @@ describe("invalidateAfterWrite — the literal keys", () => {
     expect([...AVALANCHE_WEEKLY_KEY]).toEqual((await import("@workspace/api-client-react")).getGetAvalancheWeeklyQueryKey());
     const { BUDGET_PICTURE_KEY } = await import("./mutationInvalidation");
     expect([...BUDGET_PICTURE_KEY]).toEqual((await import("@workspace/api-client-react")).getGetBudgetPictureQueryKey().slice(0, 1));
+    const { MAIN_BANK_KEY } = await import("./mutationInvalidation");
+    expect([...MAIN_BANK_KEY]).toEqual((await import("@workspace/api-client-react")).getGetMainBankQueryKey());
+  });
+
+  it("any write marks the main-bank answer stale (a choice moves Banking, Forecast, Overview, Pay this Friday and Watch)", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/forecast/main-bank"], { state: "ok" });
+    invalidateAfterWrite(qc);
+    expect(qc.getQueryState(["/api/forecast/main-bank"])?.isInvalidated).toBe(true);
   });
 });
 

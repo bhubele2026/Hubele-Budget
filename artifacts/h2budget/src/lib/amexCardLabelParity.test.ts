@@ -14,18 +14,24 @@ describe("Amex card names — the web chain = the server's", () => {
     expect(BRAND_LABEL).toEqual(AMEX_TIER_LABEL);
   });
 
-  it("the effective tier and the name agree on every override, guess and saved name", () => {
-    const overrides: Array<Record<string, AmexTier | "gold"> | Record<string, never>> = [{}, { a1: "blue" }, { a1: "silver" }, { a1: "gold" }];
-    for (const serverBrand of ["blue", "silver", "gold"]) {
+  // (New bank) The web names a card from its OWN name (Gold reads Gold; an unknown card reads its own name), and the
+  // server's `amexCardLabel` still names by tier until the server side adopts the same rule. So the two are pinned equal
+  // where they must already agree (a saved name, a tier chosen by hand to Blue or Platinum, a card whose own name says
+  // Platinum or Blue). The cases where they differ on purpose are in `cardLabel.test.ts`, the table the server follows.
+  it("the effective tier and the name agree where the rule is the same", () => {
+    const overrides: Array<Record<string, AmexTier> | Record<string, never>> = [{}, { a1: "blue" }, { a1: "silver" }];
+    const cases: Array<{ serverBrand: string; plaidName: string }> = [
+      { serverBrand: "blue", plaidName: "Blue Cash Everyday" },
+      { serverBrand: "silver", plaidName: "Platinum Card" },
+    ];
+    for (const { serverBrand, plaidName } of cases) {
       for (const o of overrides) {
-        expect(effectiveBrand("a1", serverBrand, o as Record<string, AmexTier>), `${serverBrand} ${JSON.stringify(o)}`).toBe(
-          amexEffectiveTier("a1", serverBrand, o),
-        );
-        for (const names of [{}, { a1: "Travel card" }, { a1: "" }]) {
+        expect(effectiveBrand("a1", serverBrand, o as Record<string, AmexTier>)).toBe(amexEffectiveTier("a1", serverBrand, o));
+        for (const names of [{}, { a1: "Travel card" }]) {
           const settings = { preferences: { amexCardBrands: o, amexCardNames: names } } as never;
-          const [tab] = amexCardTabs([{ accountId: "a1", brand: serverBrand as never, name: "Gold Card" }], settings, []);
+          const [tab] = amexCardTabs([{ accountId: "a1", brand: serverBrand as never, name: plaidName }], settings, []);
           expect(tab!.name, `${serverBrand} ${JSON.stringify(o)} ${JSON.stringify(names)}`).toBe(
-            amexCardLabel({ accountId: "a1", serverBrand, plaidName: "Gold Card", names, brands: o }),
+            amexCardLabel({ accountId: "a1", serverBrand, plaidName, names, brands: o }),
           );
         }
       }

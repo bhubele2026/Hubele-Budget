@@ -67,6 +67,11 @@ vi.mock("@workspace/api-client-react", () => {
   const CATEGORIES_RESULT = { data: [] as unknown[] };
 
   return {
+    // (new bank) The Main bank choice and the add-an-account button read these.
+    useGetMainBank: () => ({ data: undefined }),
+    useSetForecastBankSnapshot: () => mutation,
+    usePullPlaidAccountsAdded: () => mutation,
+    useCreatePlaidUpdateLinkToken: () => mutation,
     useGetSettings: () => SETTINGS_RESULT,
     useUpdateSettings: () => mutation,
     useImportWorkbook: () => mutation,
