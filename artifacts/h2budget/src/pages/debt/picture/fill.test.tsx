@@ -175,8 +175,10 @@ describe("names cut per pill, never losing what tells debts apart", () => {
     });
   }
   it("the cut: the mask stays, a word boundary is used, never ends on a space, comma or opening bracket, floor 18 means 18 letters at most before the ellipsis", () => {
-    expect(shortName("Harbor Bank Silverline \u00b7\u00b71234", 20)).toBe("Harbor Bank\u2026 \u00b7\u00b71234");
-    expect(shortName("Harbor Bank Silverline", 18)).toBe("Harbor Bank\u2026");
+    expect(shortName("Harbor Bank Silverline \u00b7\u00b71234", 20)).toBe("Harbor Bank Silverl\u2026 \u00b7\u00b71234");
+    expect(shortName("Harbor Bank Silverline Extra \u00b7\u00b71234", 26)).toBe("Harbor Bank Silverline\u2026 \u00b7\u00b71234");
+    expect(shortName("Harbor Bank Silverline Extra", 18)).toBe("Harbor Bank Silverline\u2026");
+    expect(shortName("Harbor Bank Silverline Extra", 18).replace("\u2026", "").length).toBeGreaterThanOrEqual(18);
     expect(shortName("Cedar Hollow Bank (joint), account", 18)).toMatch(/[^ ,(]\u2026$/);
     expect(shortName("Short name", 18)).toBe("Short name");
     expect(shortName("Card A \u2022\u20221007", 18)).toBe("Card A \u2022\u20221007");
