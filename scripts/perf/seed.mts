@@ -39,7 +39,7 @@ if (!exists) sh("createdb", ["-h", "localhost", DB]);
 sh("pnpm", ["--filter", "@workspace/db", "run", "push"], { ...process.env, DATABASE_URL });
 // drizzle-kit push makes tables only: the data-revision triggers the ledger cache needs come from their migration
 // (idempotent). Without them the server simply runs with no cache.
-for (const f of ["0251_household_data_revisions.sql"]) {
+for (const f of ["0251_household_data_revisions.sql", "0252_savings_from_paycheck.sql", "0253_weekly_split_lines.sql"]) {
   sh("psql", ["-h", "localhost", "-d", DB, "-v", "ON_ERROR_STOP=1", "-q", "-f", join(ROOT, "lib/db/migrations", f)]);
 }
 console.log(`schema pushed → ${DB}`);
@@ -69,6 +69,14 @@ for (const scale of SCALES) {
            where household_id = $1`);
   await q(`update forecast_resolutions set occurrence_date = occurrence_date + $2::int where household_id = $1`);
   await q(`update forecast_settings set bank_snapshot_at = bank_snapshot_at + make_interval(days => $2::int) where household_id = $1`);
+  // The brief's size: about 20 debts. The fixture has 5; add invented ones (balances, rates and days made up).
+  for (let n = 1; n <= 15; n++) {
+    await pool.query(
+      `insert into debts (user_id, household_id, name, balance, original_balance, apr, min_payment, payment, type, status, sort_order, due_day)
+       values ($1, $2, $3, $4, $5, $6, $7, $7, $8, 'active', $9, $10)`,
+      [owner, hh, `Perf debt ${n}`, 400 + n * 310, 900 + n * 350, (5 + (n % 9) * 2.5).toFixed(4), 25 + n * 3, n % 3 === 0 ? "loan" : "credit_card", 20 + n, 1 + ((n * 2) % 28)],
+    );
+  }
   households.push({ scale, ownerUserId: owner, householdId: hh, rows: rich.rowCount, accounts: rich.accounts });
   console.log(`scale ${scale}: ${rich.rowCount} transactions, owner ${owner}, dates +${shiftDays} days`);
 }
