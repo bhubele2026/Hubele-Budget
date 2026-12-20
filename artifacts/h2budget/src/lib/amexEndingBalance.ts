@@ -64,6 +64,8 @@ export type AmexPlaidAccountLike = {
   id?: string | null;
   mask?: string | null;
   name?: string | null;
+  /** Plaid's account type ("credit", "depository"): the issuer's CHECKING account is never a card. */
+  type?: string | null;
 };
 
 export type AmexPlaidItemLike = {
@@ -177,15 +179,28 @@ export function resolveAmexDebt<T extends AmexDebtLike>(args: {
     // The server's `/api/amex/anchor` and reportsBalances' DELTA_RE must follow, or the page and the tile disagree.
     return true;
   });
-  if (creditCardDebts.length === 0) return null;
+  // (New bank) A bank account at the card issuer (type "depository") is never a card: a debt row pointing at one is not
+  // counted, whatever the issuer is called.
+  const bankAccountIds = new Set<string>();
+  for (const item of plaidItemsForScope ?? []) {
+    for (const acct of item.accounts ?? []) {
+      const id = acct.accountId ?? acct.id ?? null;
+      if (id && (acct.type ?? "").toLowerCase() === "depository") {
+        bankAccountIds.add(id);
+        if (acct.id) bankAccountIds.add(acct.id);
+      }
+    }
+  }
+  const cardOnly = creditCardDebts.filter((d) => !d.plaidAccountId || !bankAccountIds.has(d.plaidAccountId));
+  if (cardOnly.length === 0) return null;
   let matches: T[] = [];
   if (amexPlaidAccountIds.size > 0) {
-    matches = creditCardDebts.filter(
+    matches = cardOnly.filter(
       (d) => !!d.plaidAccountId && amexPlaidAccountIds.has(d.plaidAccountId),
     );
   }
   if (matches.length === 0) {
-    matches = creditCardDebts.filter((d) => AMEX_NAME_REGEX.test(d.name));
+    matches = cardOnly.filter((d) => AMEX_NAME_REGEX.test(d.name));
   }
   if (matches.length === 0) return null;
   if (matches.length > 1) {

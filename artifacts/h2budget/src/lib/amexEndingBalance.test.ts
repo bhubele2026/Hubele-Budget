@@ -574,6 +574,16 @@ describe("(new bank) every linked card counts, and two cards sharing a last four
     expect(got!.balance).toBe("1000");
   });
 
+  it("a debt row on the issuer's CHECKING account is never a card: the four cards still sum to 1,000", () => {
+    const withBank = { ...item, accounts: [...item.accounts, { id: "r5", mask: "3301", name: "Issuer Checking", type: "depository" }] };
+    const got = resolveAmexDebt({
+      debts: [...four, debt("r5", "Amex Checking", "7000.00")],
+      amexPlaidAccountIds: new Set(["r1", "r2", "r3", "r4", "r5"]),
+      plaidItemsForScope: [withBank],
+    });
+    expect(got!.balance).toBe("1000");
+  });
+
   it("the card picked on the page answers for itself", () => {
     const got = resolveAmexDebt({ debts: four, amexPlaidAccountIds: new Set(), plaidItemsForScope: [item], selectedCardPlaidAccountRowId: "r4" });
     expect(got!.balance).toBe("400.00");
