@@ -187,7 +187,7 @@ describe("monthly_line", () => {
     expect(f[0]!.payload.facts).toMatchObject({ count: 3, total: 129.55 });
   });
 
-  it("counts what Budget counts: a line with no budget, a weekly-fed line and a debt line are over lines too; income and the extra-to-debt line are not", () => {
+  it("counts what Budget counts: a line with no budget and a weekly-fed line are over lines; a debt line (a minimum payment), income and the extra-to-debt line are not", () => {
     const lines = [
       ml("w1", "Line A", "10.00", "99.00"),
       ml("d1", "Card minimum", "10.00", "99.00", { planSource: "debts" }),
@@ -200,7 +200,14 @@ describe("monthly_line", () => {
     const f = run(lines, ["w1"]);
     expect(f).toHaveLength(1);
     expect(f[0]!.payload.facts).toMatchObject({ count: card.overCount, total: card.overTotal });
-    expect(card.overCount).toBe(4);
+    expect(card.overCount).toBe(3);
+    expect(card.rows.find((r) => r.id === "d1")).toMatchObject({ over: 0, noBudget: false });
+  });
+
+  it("⭐ a debt line over its plan, or with no plan, is never named: no finding when it is the only one", () => {
+    const lines = [ml("d1", "Card minimum", "10.00", "99.00", { planSource: "debts" }), ml("d2", "Loan minimum", "0.00", "50.00", { planSource: "debts" })];
+    expect(run(lines)).toEqual([]);
+    expect(run([...lines, ml("m1", "Fun", "10.00", "15.00")])[0]!.payload.facts).toMatchObject({ count: 1, total: 5 });
   });
 
   it("⭐ parity: the count and the dollars equal `summarizeEnvelopes` on the same lines, to the cent", () => {

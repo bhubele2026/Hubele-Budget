@@ -60,7 +60,7 @@ const MIN_MONTH = BUDGET_MIN_MONTH;
 /** The group a hand-made envelope is filed under (the server's name for it). */
 const MY_BUDGET_GROUP = "My budget";
 const BIGGEST_SHOWN = 7;
-/** The debt card shows its biggest rows and folds the rest into one row (an over row or an open row is never folded). */
+/** The debt card shows its biggest rows and folds the rest into one row (an open row is never folded; a debt row is never over). */
 const DEBT_ROWS_SHOWN = 6;
 
 /** ⭐ The Picture card (funnel, river, boxes, calendar): lazy, so none of it is on the landing path. */
