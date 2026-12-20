@@ -26,6 +26,7 @@ export interface PlanRuleFacts {
   amount: number | null;
   period: "monthly" | "yearly" | null;
   dueDate: string | null;
+  /** A row dated before this is not judged by merchant_account / left_account checks; expected_posting starts looking here. Null = no start. */
   fromDate: string | null;
 }
 

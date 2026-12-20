@@ -69,7 +69,7 @@ function wrongAccount(facts: CardPlanFacts, out: Out): void {
   const since = sinceRecent(facts);
   for (const rule of facts.rules.filter((r) => r.kind === "merchant_account" && hasMatcher(r) && r.accountKey)) {
     const target = accountOf(facts, rule.accountKey);
-    const hits = facts.rows.filter((r) => isSpend(r) && r.plaidAccountId !== null && r.date >= since && r.date <= facts.today && matchesRule(rule, r));
+    const hits = facts.rows.filter((r) => isSpend(r) && r.plaidAccountId !== null && r.date >= since && r.date <= facts.today && (!rule.fromDate || r.date >= rule.fromDate) && matchesRule(rule, r));
     const wrong = hits.filter((r) => r.accountKey !== rule.accountKey && !pastRetirement(facts, r));
     const right = hits.filter((r) => r.accountKey === rule.accountKey);
     if (wrong.length > 0) {
@@ -111,7 +111,7 @@ function retiring(facts: CardPlanFacts, out: Out): void {
     // A rule's merchant still on the account is its own line (a subscription that never moved).
     const left = new Set<string>();
     for (const rule of facts.rules.filter((x) => (x.kind === "merchant_account" || x.kind === "plan_recurring") && hasMatcher(x) && !!x.accountKey && x.accountKey !== acct.key)) {
-      const hit = fresh.filter((r) => matchesRule(rule, r));
+      const hit = fresh.filter((r) => (!rule.fromDate || r.date >= rule.fromDate) && matchesRule(rule, r));
       if (hit.length === 0) continue;
       hit.forEach((r) => left.add(r.id));
       out.broken.push({

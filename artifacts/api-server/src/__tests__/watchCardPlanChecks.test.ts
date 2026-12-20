@@ -355,3 +355,34 @@ describe("exact-match terms (a term starting with =)", () => {
     expect(of(buildCardPlanReport(facts({ rules: [cap], rows })).followed, "cap")[0]!.text).toContain("$40 of the $100 cap");
   });
 });
+
+describe("a rule judges no row dated before its fromDate", () => {
+  const mk = (fromDate: string | null) => rule({ ref: "groceries", kind: "merchant_account", label: "Corner Grocer", accountKey: "rewards", terms: ["corner grocer"], fromDate });
+  it("wrong account: the day before raises nothing; on the date and after it raises the line", () => {
+    const before = row({ acct: EVERYDAY, date: "2026-12-09" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk("2026-12-10")], rows: [before] })).broken, "wrong_account")).toHaveLength(0);
+    const on = row({ acct: EVERYDAY, date: "2026-12-10" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk("2026-12-10")], rows: [on] })).broken, "wrong_account")).toHaveLength(1);
+    const after = row({ acct: EVERYDAY, date: "2026-12-11" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk("2026-12-10")], rows: [after, before] })).broken, "wrong_account")[0]!.txnIds).toEqual([after.id]);
+  });
+  it("a right-account charge before fromDate is not counted as planned", () => {
+    const before = row({ acct: REWARDS, date: "2026-12-09" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk("2026-12-10")], rows: [before] })).followed, "wrong_account")).toHaveLength(0);
+    const on = row({ acct: REWARDS, date: "2026-12-10" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk("2026-12-10")], rows: [before, on] })).followed, "wrong_account")[0]!.txnIds).toEqual([on.id]);
+  });
+  it("null fromDate is unchanged", () => {
+    const old = row({ acct: EVERYDAY, date: "2026-12-09" });
+    expect(of(buildCardPlanReport(facts({ rules: [mk(null)], rows: [old] })).broken, "wrong_account")).toHaveLength(1);
+  });
+  it("left_account: a charge before the rule's fromDate is not its hit and falls to the new-charges line", () => {
+    const rl = rule({ ref: "ring", kind: "merchant_account", label: "Corner Grocer", accountKey: "rewards", terms: ["corner grocer"], fromDate: "2026-12-12" });
+    const early = row({ acct: OLD, date: "2026-12-10" });
+    const rep = buildCardPlanReport(facts({ rules: [rl], rows: [early] }));
+    expect(of(rep.broken, "left_account")).toHaveLength(0);
+    expect(of(rep.broken, "retiring")).toHaveLength(1);
+    const late = row({ acct: OLD, date: "2026-12-13" });
+    expect(of(buildCardPlanReport(facts({ rules: [rl], rows: [late] })).broken, "left_account")).toHaveLength(1);
+  });
+});
