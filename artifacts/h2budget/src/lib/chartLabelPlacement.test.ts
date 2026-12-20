@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIR, CUSHION_CLEAR, placeCushionLabel, BUF_CHAR_PX, bufferBox, bufferLabelAbove, FOOT, LOW_CHAR_PX, lowBox, overlaps, PLATE_PAD, placeCalmLabels, placeLowLabel, type Box } from "./chartLabelPlacement";
+import { AIR, CUSHION_CLEAR, placeCushionLabel, BUF_CHAR_PX, bufferBox, bufferLabelAbove, FOOT, LOW_CHAR_PX, lowBox, overlaps, PLATE_PAD, placeCalmLabels, placeLowLabel, LEADER_FROM, leaderFor, type Box } from "./chartLabelPlacement";
 
 const plot = { plotTop: 14, plotH: 300, plotLeft: 56, plotRight: 380 };
 const buf = (y: number) => bufferBox(380, y, 110);
@@ -145,5 +145,96 @@ describe("⭐ the cushion label is drawn only where the balance line clears it b
     expect(placeCushionLabel({ plot: P, y: Y, width: W, curveSpan: line(5) })).toBeNull();
     // gap 7: under the rule clears it.
     expect(placeCushionLabel({ plot: P, y: Y, width: W, curveSpan: line(7) })).toMatchObject({ end: "right", above: false });
+  });
+});
+
+// (Polish Q2, items 7 and 8) The low label never covers the balance line, whatever shape the line has.
+describe("⭐ the low label's plate is clear of the balance line, with a leader when it sits away from the dot", () => {
+  const P: Box = { x0: 56, x1: 878, y0: 14, y1: 414 };
+  const N = 31;
+  const xAt = (i: number) => P.x0 + (i / (N - 1)) * (P.x1 - P.x0);
+  /** A balance line from one y (px) per day: its span between two x's (whole segments) and its y at one x (the chord). */
+  const curve = (ys: number[]) => ({
+    curveSpan: (x0: number, x1: number) => {
+      const a = Math.max(0, Math.floor(((x0 - P.x0) / (P.x1 - P.x0)) * (N - 1)));
+      const b = Math.min(N - 1, Math.ceil(((x1 - P.x0) / (P.x1 - P.x0)) * (N - 1)));
+      const seg = ys.slice(a, b + 1);
+      return { y0: Math.min(...seg), y1: Math.max(...seg) };
+    },
+    curveAt: (x: number) => {
+      const f = ((x - P.x0) / (P.x1 - P.x0)) * (N - 1);
+      if (f < 0 || f > N - 1) return null;
+      const i = Math.min(N - 2, Math.floor(f));
+      return ys[i]! + (ys[i + 1]! - ys[i]!) * (f - i);
+    },
+  });
+  /** True when the plate (no air) meets the line anywhere along its width, walked every pixel. */
+  const meetsLine = (b: Box, at: (x: number) => number | null) => {
+    for (let x = Math.ceil(b.x0); x <= b.x1; x++) {
+      const y = at(x);
+      if (y != null && y >= b.y0 && y <= b.y1) return true;
+    }
+    return false;
+  };
+  const lowW = "Low $420.00 · Mar 3".length * LOW_CHAR_PX;
+  const todayW = 5 * BUF_CHAR_PX + 2 * PLATE_PAD;
+  const run = (ys: number[], lowI: number, cushionY: number | null = 100) => {
+    const c = curve(ys);
+    const r = placeCalmLabels({ plot: P, todayX: xAt(2), todayWidth: todayW, low: { dotX: xAt(lowI), dotY: ys[lowI]!, width: lowW, anchor: lowI <= 6 ? "start" : lowI >= 24 ? "end" : "middle" }, cushion: cushionY == null ? null : { y: cushionY, width: 100 }, ...c });
+    return { r, c, dot: { x: xAt(lowI), y: ys[lowI]! } };
+  };
+  const inside = (b: Box) => b.x0 >= P.x0 && b.x1 <= P.x1 && b.y0 >= P.y0 && b.y1 <= P.y1;
+  const shapes: Record<string, { ys: number[]; low: number }> = {
+    "flat low": { ys: Array.from({ length: N }, () => 300), low: 15 },
+    "a V dip": { ys: Array.from({ length: N }, (_, i) => 60 + Math.abs(i - 15) * -0 + (15 - Math.abs(i - 15)) * -0 + (i === 15 ? 330 : Math.max(60, 330 - Math.abs(i - 15) * 70))), low: 15 },
+    "a long flat stretch after the low": { ys: Array.from({ length: N }, (_, i) => (i < 8 ? 100 + i * 5 : i === 8 ? 390 : 388)), low: 8 },
+    "the low at the left edge": { ys: Array.from({ length: N }, (_, i) => Math.max(120, 380 - i * 40)), low: 0 },
+    "the low at the right edge": { ys: Array.from({ length: N }, (_, i) => Math.max(120, 380 - (N - 1 - i) * 40)), low: N - 1 },
+    "the low hard against the floor of the plot": { ys: Array.from({ length: N }, (_, i) => (i === 12 ? 408 : Math.max(40, 408 - Math.abs(i - 12) * 90))), low: 12 },
+  };
+  for (const [name, { ys, low }] of Object.entries(shapes)) {
+    it(`${name}: the plate never meets the line, stays in the plot, and a leader joins it to the dot when it sits away`, () => {
+      const { r, c, dot } = run(ys, low);
+      const l = r.low!;
+      expect(inside(l.box)).toBe(true);
+      expect(meetsLine(l.box, c.curveAt)).toBe(false);
+      const near = { x: Math.max(l.box.x0, Math.min(dot.x, l.box.x1)), y: Math.max(l.box.y0, Math.min(dot.y, l.box.y1)) };
+      const gap = Math.hypot(near.x - dot.x, near.y - dot.y);
+      if (gap > LEADER_FROM) {
+        expect(l.leader).not.toBeNull();
+        // The leader runs from beside the dot to the plate's nearest edge.
+        expect(l.leader!.x1).toBeCloseTo(near.x, 5);
+        expect(l.leader!.y1).toBeCloseTo(near.y, 5);
+      } else expect(l.leader).toBeNull();
+      // The cushion label, when drawn, is off the low plate too.
+      if (r.cushion) expect(overlaps(r.cushion.box, l.box, 0)).toBe(false);
+    });
+  }
+  it("a low point in a narrow V against the floor sits away from its dot, with a leader", () => {
+    const { r } = run(shapes["the low hard against the floor of the plot"]!.ys, 12);
+    expect(r.low!.leader).not.toBeNull();
+  });
+  it("blockers (bill markers) are kept off by the low plate and the cushion label", () => {
+    const ys = Array.from({ length: N }, () => 200);
+    const c = curve(ys);
+    const marker: Box = { x0: P.x1 - 60, x1: P.x1 - 40, y0: 205, y1: 225 };
+    const r = placeCalmLabels({ plot: P, todayX: null, todayWidth: todayW, low: { dotX: xAt(5), dotY: 200, width: lowW, anchor: "middle" }, cushion: { y: 207, width: 100 }, blockers: [marker], ...c });
+    expect(r.cushion == null || !overlaps(r.cushion.box, marker, 0)).toBe(true);
+    expect(overlaps(r.low!.box, marker, 0)).toBe(false);
+  });
+  it("leaderFor: none beside the dot, a short line from the dot's edge to the nearest plate edge when away", () => {
+    const near: Box = { x0: 100, x1: 200, y0: 105, y1: 120 };
+    expect(leaderFor(150, 100, near)).toBeNull();
+    const away = leaderFor(150, 100, { x0: 100, x1: 200, y0: 160, y1: 175 })!;
+    expect(away).toMatchObject({ x1: 150, y1: 160 });
+    expect(away.y0).toBeGreaterThan(100);
+    expect(away.y0).toBeLessThan(160);
+  });
+  it("the legacy low label (bills, no plate) also passes over a side the line runs through when another clears it", () => {
+    // The line runs through the spot above the dot (277..288) and the dot is in the bottom half, which prefers above.
+    const through = (x0: number, x1: number) => (x0 < 400 && x1 > 100 ? { y0: 270, y1: 290 } : null);
+    const r = placeLowLabel({ plotTop: 14, plotH: 300, plotLeft: 56, plotRight: 380, dotX: 200, dotY: 300, anchor: "middle", lowWidth: 150, buffer: null, curveSpan: through });
+    expect(r.below).toBe(true);
+    expect(placeLowLabel({ plotTop: 14, plotH: 300, plotLeft: 56, plotRight: 380, dotX: 200, dotY: 300, anchor: "middle", lowWidth: 150, buffer: null }).below).toBe(false);
   });
 });

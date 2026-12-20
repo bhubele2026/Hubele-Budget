@@ -364,8 +364,43 @@ export function ProjectedBalanceChart({
     : quiet
       ? `Low ${formatCurrency(lowestPoint.y)} · ${longTick(lowestPoint.rawDate)}`
       : `Lowest ${formatCurrency(lowestPoint.y)} · ${formatDate(lowestPoint.rawDate)}`;
-  // (Clean forecast line) On the clean chart the rule is the "Cushion".
-  const bufText = `${quiet ? "Cushion" : "Cash buffer"} ${formatCurrency(cashBuffer)}`;
+  // One word for the rule, on every chart: "Cushion".
+  const bufText = `Cushion ${formatCurrency(cashBuffer)}`;
+  // The balance line in plot px: its top and bottom between two x positions (whole segments, so a label is never judged
+  // against a thinner line than the one drawn), and its y at one x (the chord between neighbouring days).
+  const curveGeom = (() => {
+    if (!box) return null;
+    const plotW = box.w - LEFT - RIGHT;
+    const plotH = box.h - TOP - BOTTOM;
+    const [d0, d1] = scale.domain as [number, number];
+    const n = series.length;
+    if (plotW <= 0 || plotH <= 0 || !(d1 > d0) || n < 2) return null;
+    const yPx = (v: number) => TOP + ((d1 - v) / (d1 - d0)) * plotH;
+    const xPx = (i: number) => LEFT + (i / (n - 1)) * plotW;
+    const curveSpan = (x0: number, x1: number) => {
+      const a = Math.max(0, Math.floor(((x0 - LEFT) / plotW) * (n - 1)));
+      const b = Math.min(n - 1, Math.ceil(((x1 - LEFT) / plotW) * (n - 1)));
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (let i = a; i <= b; i++) {
+        const v = series[i]?.balance;
+        if (v == null || !Number.isFinite(v)) continue;
+        top = Math.min(top, yPx(v));
+        bottom = Math.max(bottom, yPx(v));
+      }
+      return top <= bottom ? { y0: top, y1: bottom } : null;
+    };
+    const curveAt = (x: number) => {
+      const f = ((x - LEFT) / plotW) * (n - 1);
+      if (f < 0 || f > n - 1) return null;
+      const i = Math.min(n - 2, Math.floor(f));
+      const v0 = series[i]?.balance;
+      const v1 = series[i + 1]?.balance;
+      if (v0 == null || v1 == null || !Number.isFinite(v0) || !Number.isFinite(v1)) return null;
+      return yPx(v0 + (v1 - v0) * (f - i));
+    };
+    return { plotW, plotH, yPx, xPx, curveSpan, curveAt };
+  })();
   const placed = (() => {
     if (!expanded || !box || !lowestPoint) return null;
     const plotW = box.w - LEFT - RIGHT;
@@ -388,39 +423,47 @@ export function ProjectedBalanceChart({
         anchor: lowAnchor,
         lowWidth: lowText.length * LOW_CHAR_PX,
         buffer: buf,
+        curveSpan: curveGeom?.curveSpan,
       }),
     };
   })();
   // ⭐ (Clean forecast line) The clean chart's three plated labels, placed together from the measured plot.
   const todayIdx = todayISO ? series.findIndex((d) => d.rawDate === todayISO) : -1;
   const calmPlaced = (() => {
-    if (!quiet || !box) return null;
-    const plotW = box.w - LEFT - RIGHT;
-    const plotH = box.h - TOP - BOTTOM;
-    const [d0, d1] = scale.domain as [number, number];
-    const n = series.length;
-    if (plotW <= 0 || plotH <= 0 || !(d1 > d0) || n < 2) return null;
-    const yPx = (v: number) => TOP + ((d1 - v) / (d1 - d0)) * plotH;
-    const xPx = (i: number) => LEFT + (i / (n - 1)) * plotW;
+    if (!calmX || !box || !curveGeom) return null;
+    const { plotH, yPx, xPx, curveSpan, curveAt } = curveGeom;
+    // With the bills shown, the words "Today" keep their old place left of the rule, and the markers and rings are
+    // blockers: the low and cushion labels are placed clear of all of them.
+    const blockers: Box[] = [];
+    if (!quiet) {
+      if (todayIdx >= 0) {
+        const w = TODAY_TEXT.length * BUF_CHAR_PX + 2 * PLATE_PAD;
+        blockers.push({ x0: xPx(todayIdx) - 5 - w, x1: xPx(todayIdx) - 5, y0: TOP + 2, y1: TOP + 16 });
+      }
+      const at = (date: string) => series.findIndex((d) => d.rawDate === date);
+      for (const m of markers ?? []) {
+        const big = bigBillMarkers.some((b) => b.date === m.date);
+        if (!(m.kinds.includes("payday") || big)) continue;
+        const i = at(m.date);
+        if (i < 0 || !Number.isFinite(m.balance)) continue;
+        const r = big ? MARKER_BLOCK_RING : MARKER_BLOCK;
+        blockers.push({ x0: xPx(i) - r, x1: xPx(i) + r, y0: yPx(m.balance) - r, y1: yPx(m.balance) + r });
+      }
+      for (const b of bigBillMarkers) {
+        const i = at(b.date);
+        if (i < 0 || !Number.isFinite(b.balance)) continue;
+        blockers.push({ x0: xPx(i) - MARKER_BLOCK_RING, x1: xPx(i) + MARKER_BLOCK_RING, y0: yPx(b.balance) - MARKER_BLOCK_RING, y1: yPx(b.balance) + MARKER_BLOCK_RING });
+      }
+    }
     return placeCalmLabels({
       plot: { x0: LEFT, x1: box.w - RIGHT, y0: TOP, y1: TOP + plotH },
-      todayX: todayIdx >= 0 ? xPx(todayIdx) : null,
+      todayX: quiet && todayIdx >= 0 ? xPx(todayIdx) : null,
       todayWidth: TODAY_TEXT.length * BUF_CHAR_PX + 2 * PLATE_PAD,
       low: lowestPoint && lowIdx >= 0 ? { dotX: xPx(lowIdx), dotY: yPx(lowestPoint.y), width: lowText.length * LOW_CHAR_PX, anchor: lowAnchor } : null,
       cushion: Number.isFinite(cashBuffer) ? { y: yPx(cashBuffer), width: bufText.length * BUF_CHAR_PX + 2 * PLATE_PAD } : null,
-      curveSpan: (x0, x1) => {
-        const a = Math.max(0, Math.floor(((x0 - LEFT) / plotW) * (n - 1)));
-        const b = Math.min(n - 1, Math.ceil(((x1 - LEFT) / plotW) * (n - 1)));
-        let top = Infinity;
-        let bottom = -Infinity;
-        for (let i = a; i <= b; i++) {
-          const v = series[i]?.balance;
-          if (v == null || !Number.isFinite(v)) continue;
-          top = Math.min(top, yPx(v));
-          bottom = Math.max(bottom, yPx(v));
-        }
-        return top <= bottom ? { y0: top, y1: bottom } : null;
-      },
+      curveSpan,
+      curveAt,
+      blockers,
     });
   })();
   const lowBelow = calmPlaced?.low ? calmPlaced.low.below : placed?.below ?? false;
@@ -823,7 +866,7 @@ export function ProjectedBalanceChart({
             >
               {/* Expanded: the right end, under the line, and hidden when the low-point label cannot clear it (the
                   legend names the buffer). Classic keeps the left end. */}
-              {!hideBufferLabel && quiet && (
+              {!hideBufferLabel && calmX && (
                 <RechartsLabel
                   value={bufText}
                   content={(p: unknown) => {
@@ -834,7 +877,7 @@ export function ProjectedBalanceChart({
                   }}
                 />
               )}
-              {!hideBufferLabel && !quiet && (
+              {!hideBufferLabel && !calmX && (
                 <RechartsLabel
                   value={bufText}
                   position={expanded ? (bufAbove ? "insideBottomRight" : "insideTopRight") : "insideTopLeft"}
@@ -1026,8 +1069,14 @@ export function ProjectedBalanceChart({
                   );
                   if (!calm) return label;
                   // (Clean forecast line) The clean chart draws the plate where the three labels were placed together.
-                  if (quiet && calmPlaced?.low) {
-                    return <LabelPlate box={calmPlaced.low.box} text={lowText} fill={lowInk} size={11} testid="chart-low-plate" textTestid="chart-low-label" tone={lowNegative ? "bad" : "neutral"} />;
+                  if (calmPlaced?.low) {
+                    const ld = calmPlaced.low.leader;
+                    return (
+                      <g>
+                        {ld && <line x1={ld.x0} y1={ld.y0} x2={ld.x1} y2={ld.y1} stroke={CHART.steel} strokeWidth={1} pointerEvents="none" data-testid="chart-low-leader" />}
+                        <LabelPlate box={calmPlaced.low.box} text={lowText} fill={lowInk} size={11} testid="chart-low-plate" textTestid="chart-low-label" tone={lowNegative ? "bad" : "neutral"} />
+                      </g>
+                    );
                   }
                   return (
                     <g data-testid="chart-low-plate" data-plate="">
@@ -1044,6 +1093,10 @@ export function ProjectedBalanceChart({
     </div>
   );
 }
+
+/** Half-sides (px) of the boxes the cushion and low labels keep clear of: a payday or bill marker, and a big bill's ring. */
+const MARKER_BLOCK = 9;
+const MARKER_BLOCK_RING = 13;
 
 /** "2026-05-14" → "05-14". Axis ticks have ~40px; the full date does not fit. */
 function shortDate(iso: string): string {

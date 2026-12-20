@@ -48,8 +48,10 @@ export function placeLowLabel(g: {
   anchor: LowAnchor;
   lowWidth: number;
   buffer: Box | null;
+  /** The curve's top and bottom (px) between two x positions. A spot the line runs through is passed over while another clears it. */
+  curveSpan?: (x0: number, x1: number) => { y0: number; y1: number } | null;
 }): { below: boolean; anchor: LowAnchor; hideBuffer: boolean } {
-  const { dotX, dotY, plotTop, plotH, plotLeft, plotRight, anchor, lowWidth, buffer } = g;
+  const { dotX, dotY, plotTop, plotH, plotLeft, plotRight, anchor, lowWidth, buffer, curveSpan } = g;
   const topHalf = dotY - plotTop < plotH / 2;
   const nearBuffer = buffer != null && dotY >= buffer.y0 - NEAR - 11 && dotY <= buffer.y1 + NEAR;
   const preferBelow = topHalf || nearBuffer;
@@ -57,9 +59,16 @@ export function placeLowLabel(g: {
     const b = lowBox(dotX, dotY, lowWidth, a, false);
     return a === anchor || (b.x0 >= plotLeft && b.x1 <= plotRight);
   });
-  for (const below of [preferBelow, !preferBelow]) {
-    for (const a of anchors) {
-      if (buffer == null || !overlaps(lowBox(dotX, dotY, lowWidth, a, below), buffer)) return { below, anchor: a, hideBuffer: false };
+  const offLine = (b: Box) => {
+    const span = curveSpan?.(b.x0 - 2, b.x1 + 2);
+    return !span || span.y1 < b.y0 - AIR || span.y0 > b.y1 + AIR;
+  };
+  for (const needClear of curveSpan ? [true, false] : [false]) {
+    for (const below of [preferBelow, !preferBelow]) {
+      for (const a of anchors) {
+        const b = lowBox(dotX, dotY, lowWidth, a, below);
+        if ((buffer == null || !overlaps(b, buffer)) && (!needClear || offLine(b))) return { below, anchor: a, hideBuffer: false };
+      }
     }
   }
   return { below: preferBelow, anchor, hideBuffer: true };
@@ -87,8 +96,31 @@ export type CalmLabels = {
   today: Box | null;
   cushion: { box: Box; above: boolean; end: "left" | "right" } | null;
   /** `dy`: extra px the label is moved down from its usual place under the dot (to sit under the cushion rule). */
-  low: { box: Box; below: boolean; anchor: LowAnchor; dy: number } | null;
+  low: { box: Box; below: boolean; anchor: LowAnchor; dy: number; leader: Leader | null } | null;
 };
+
+/** A short thin line from the low point to its label, drawn when the label sits away from the point. */
+export interface Leader { x0: number; y0: number; x1: number; y1: number }
+
+/** The label is "away" from its point when the nearest edge of its box is further than this (px). */
+export const LEADER_FROM = 9;
+/** The leader starts this far from the dot's centre (the dot's radius plus its ring). */
+const DOT_EDGE = 7;
+
+/** The nearest point of a box to (x, y). */
+const nearestOn = (b: Box, x: number, y: number) => ({ x: Math.max(b.x0, Math.min(x, b.x1)), y: Math.max(b.y0, Math.min(y, b.y1)) });
+
+/** A leader from the dot to the label's nearest edge, or null when the label sits right at the dot. */
+export function leaderFor(dotX: number, dotY: number, b: Box): Leader | null {
+  const n = nearestOn(b, dotX, dotY);
+  const d = Math.hypot(n.x - dotX, n.y - dotY);
+  if (d <= LEADER_FROM) return null;
+  const k = DOT_EDGE / d;
+  return { x0: dotX + (n.x - dotX) * k, y0: dotY + (n.y - dotY) * k, x1: n.x, y1: n.y };
+}
+
+/** Sample step along a box's width when walking the curve under it (px). */
+const SAMPLE_PX = 2;
 
 /** ⭐ The balance line must clear the cushion label by this many px, or the label is not drawn there. */
 export const CUSHION_CLEAR = 6;
@@ -132,6 +164,72 @@ export function placeCushionLabel(g: {
   return all.find((c) => inPlot(c.box) && blockers.every((o) => o == null || !overlaps(c.box, o)) && clearsLine(c.box)) ?? null;
 }
 
+
+/** True when the curve, walked every few px under the box (and the air kept round it), never comes inside it. */
+function curveMiss(b: Box, curveAt: (x: number) => number | null): boolean {
+  for (let x = b.x0 - 2; x <= b.x1 + 2 + SAMPLE_PX; x += SAMPLE_PX) {
+    const y = curveAt(Math.min(x, b.x1 + 2));
+    if (y != null && y >= b.y0 - AIR && y <= b.y1 + AIR) return false;
+  }
+  return true;
+}
+
+/** How much of the curve, walked under the box, lies inside it (a count of samples): 0 means clear. */
+function curveHits(b: Box, curveAt: ((x: number) => number | null) | undefined): number {
+  if (!curveAt) return 0;
+  let n = 0;
+  for (let x = b.x0 - 2; x <= b.x1 + 2 + SAMPLE_PX; x += SAMPLE_PX) {
+    const y = curveAt(Math.min(x, b.x1 + 2));
+    if (y != null && y >= b.y0 - AIR && y <= b.y1 + AIR) n++;
+  }
+  return n;
+}
+
+/**
+ * ⭐ The low label's far search: when no usual spot clears the line, walk outward from the dot, above and below, shifted
+ * left and right, and take the NEAREST plate that is inside the plot, off the other labels and clear of the line. When the
+ * plot has no clear plate at all, the one with the fewest samples of the line under it. Pure pixel geometry.
+ */
+function farSpot(g: {
+  plot: Box;
+  dotX: number;
+  dotY: number;
+  width: number;
+  inPlot: (b: Box) => boolean;
+  free: (b: Box) => boolean;
+  offCurve: (b: Box) => boolean;
+  offRule: (b: Box) => boolean;
+  curveAt?: (x: number) => number | null;
+}): { box: Box } {
+  const { plot, dotX, dotY, width, inPlot, free, offCurve, offRule, curveAt } = g;
+  const H = 15;
+  const ups: number[] = [];
+  for (let o = 0; o <= plot.y1 - plot.y0; o += 6) ups.push(o);
+  const shifts: number[] = [0];
+  for (let o = 12; o <= plot.x1 - plot.x0; o += 12) shifts.push(-o, o);
+  const cands: Array<{ box: Box; cost: number }> = [];
+  for (const below of [true, false]) {
+    for (const off of ups) {
+      const y0 = below ? dotY + 5 + off : dotY - 5 - H - off;
+      for (const sh of shifts) {
+        const x0 = Math.max(plot.x0 + 2, Math.min(dotX - width / 2 + sh, plot.x1 - 2 - width));
+        const box = { x0, x1: x0 + width, y0, y1: y0 + H };
+        if (!inPlot(box) || !free(box)) continue;
+        const near = nearestOn(box, dotX, dotY);
+        cands.push({ box, cost: Math.hypot(near.x - dotX, near.y - dotY) + (offRule(box) ? 0 : 40) });
+      }
+    }
+  }
+  cands.sort((a, b) => a.cost - b.cost);
+  const clear = cands.find((c) => offCurve(c.box));
+  if (clear) return { box: clear.box };
+  // No plate in the plot is clear of the line: the one with the least of it under, as far from the line as the plot allows.
+  const least = [...cands].sort((a, b) => curveHits(a.box, curveAt) - curveHits(b.box, curveAt) || a.cost - b.cost)[0];
+  if (least) return { box: least.box };
+  const x0 = Math.max(plot.x0 + 2, Math.min(dotX - width / 2, plot.x1 - 2 - width));
+  return { box: { x0, x1: x0 + width, y0: dotY + 5, y1: dotY + 5 + H } };
+}
+
 export function placeCalmLabels(g: {
   /** The plot rectangle (inside the axes). */
   plot: Box;
@@ -141,8 +239,12 @@ export function placeCalmLabels(g: {
   cushion: { y: number; width: number } | null;
   /** The curve's top and bottom (px) between two x positions; null when it is not known. */
   curveSpan?: (x0: number, x1: number) => { y0: number; y1: number } | null;
+  /** The curve's y (px) at one x, null where it has no point. Walked along a box's width when the span alone says "crossed". */
+  curveAt?: (x: number) => number | null;
+  /** Anything else the labels must keep off: bill markers, rings, the Today words. */
+  blockers?: ReadonlyArray<Box | null>;
 }): CalmLabels {
-  const { plot, todayX, todayWidth, low, cushion, curveSpan } = g;
+  const { plot, todayX, todayWidth, low, cushion, curveSpan, curveAt, blockers = [] } = g;
   let today: Box | null = null;
   if (todayX != null) {
     const right = todayX + 5 + todayWidth <= plot.x1;
@@ -153,8 +255,10 @@ export function placeCalmLabels(g: {
   const clearOf = (b: Box, other: Box | null) => other == null || !overlaps(b, other);
   const offCurve = (b: Box) => {
     const span = curveSpan?.(b.x0 - 2, b.x1 + 2);
-    return !span || span.y1 < b.y0 - AIR || span.y0 > b.y1 + AIR;
+    if (!span || span.y1 < b.y0 - AIR || span.y0 > b.y1 + AIR) return true;
+    return curveAt != null && curveMiss(b, curveAt);
   };
+  const free = (b: Box) => clearOf(b, today) && blockers.every((o) => clearOf(b, o));
   const offRule = (b: Box) => !cushion || cushion.y < b.y0 - 2 || cushion.y > b.y1 + 2;
 
   let lowOut: CalmLabels["low"] = null;
@@ -172,8 +276,15 @@ export function placeCalmLabels(g: {
     const all = sides.flatMap(({ below, dy }) =>
       anchors.map((anchor) => ({ below, anchor, dy, box: pad(lowBox(low.dotX, low.dotY, low.width, anchor, below), dy) })),
     );
-    const ok = all.filter((c) => inPlot(c.box) && clearOf(c.box, today));
-    lowOut = ok.find((c) => offRule(c.box) && offCurve(c.box)) ?? ok.find((c) => offCurve(c.box)) ?? ok[0] ?? all[0]!;
+    const ok = all.filter((c) => inPlot(c.box) && free(c.box));
+    const usual = ok.find((c) => offRule(c.box) && offCurve(c.box)) ?? ok.find((c) => offCurve(c.box));
+    if (usual) lowOut = { ...usual, leader: leaderFor(low.dotX, low.dotY, usual.box) };
+    else {
+      // ⭐ Nowhere near the dot is clear of the line: look further out (above and below, shifted left and right), keep the
+      // plate inside the plot, and let the leader make the link. Never a spot on the line.
+      const far = farSpot({ plot, dotX: low.dotX, dotY: low.dotY, width: low.width + 2 * PLATE_PAD, inPlot, free, offCurve, offRule, curveAt });
+      lowOut = { below: far.box.y0 > low.dotY, anchor: "middle", dy: 0, box: far.box, leader: leaderFor(low.dotX, low.dotY, far.box) };
+    }
   }
 
   const cush: CalmLabels["cushion"] = cushion
@@ -182,7 +293,7 @@ export function placeCalmLabels(g: {
         y: cushion.y,
         width: cushion.width,
         curveSpan,
-        blockers: [today, lowOut?.box ?? null],
+        blockers: [today, lowOut?.box ?? null, ...blockers],
         inside: inPlot,
       })
     : null;

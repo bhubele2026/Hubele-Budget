@@ -186,9 +186,25 @@ describe("ProjectedBalanceChart — calm (readable forecast)", () => {
     expect(grids[0]!.strokeDasharray).toBe("3 3");
     expect(grids[0]!.vertical).toBeUndefined();
     expect(lines.find((l) => l["data-testid"] === "ref-cash-buffer")!.strokeWidth).toBe(1.5);
-    expect(screen.getByTestId("ref-cash-buffer").textContent).toBe("Cash buffer $500.00");
+    // (Polish Q2) One word, "Cushion", on the plated label where the plain chart puts it (it said "Cash buffer $500.00").
+    expect(screen.getByTestId("ref-cash-buffer").textContent).toBe("Cushion $500.00");
+    expect(screen.getByTestId("chart-cushion-plate")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Cash buffer");
     expect(screen.queryByTestId("chart-today-plate")).toBeNull();
     expect(screen.getByTestId("chart-low-plate").textContent).toBe("Lowest $900.00 · Nov 12");
+  });
+
+  it("(Polish Q2) with the bills shown the cushion plate is the plain chart's, same words and same place", () => {
+    const plate = () => {
+      const r = screen.getByTestId("chart-cushion-plate").querySelector("rect")!;
+      return ["x", "y", "width", "height"].map((a) => r.getAttribute(a)).join(",");
+    };
+    const { unmount } = render(<ProjectedBalanceChart {...props} calm />);
+    const plain = plate();
+    unmount();
+    render(<ProjectedBalanceChart {...props} calm showBills />);
+    expect(screen.getByTestId("chart-cushion-plate").textContent).toMatch(/^Cushion /);
+    expect(plate()).toBe(plain);
   });
 
   it("off (default) the expanded chart is unchanged: markers and rings as before", () => {
