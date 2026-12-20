@@ -10,7 +10,7 @@ import { aprWords, figureAt, longMonth, shortDate, type PictureData, type Pictur
 import { TipBox, heatColor, textWidth, useFontsReady, useTip, useWidth, victimTitle, wrapLines } from "./chartKit";
 import { pieceName } from "./pieceNames";
 import { fitSingle } from "./fitText";
-import { CLUSTER_GAP, EDGE, bubbleDebts, bubbleFrameHeight, bubbleK, bubbleLayout, dollarsAt, PILL_H, TAG_H, tagWidth, nextToPop, piecePlan, radiusOf, ringCaps, type BubbleLayout } from "./bubbleLayout";
+import { CLUSTER_GAP, EDGE, bubbleDebts, bubbleFrameHeight, bubbleK, bubbleLayout, dollarsAt, PILL_H, TAG_H, tagWidth, nextToPop, piecePlan, piecesOfBalance, radiusOf, ringCaps, type BubbleLayout } from "./bubbleLayout";
 import { stepsOnly, type Clock } from "./useClock";
 import { SETTLE_MS, TAU_GONE_MS, TAU_MOVE_MS, TAU_SHAPE_MS } from "./motion";
 
@@ -206,7 +206,7 @@ function BubblesBody({ p, clock, label, width, frame }: { p: PictureData; clock:
     () =>
       ds.map((d, j) => {
         const left = perDebt[j]!.filter((v) => v > 0.005).length;
-        const tail = d.paid ? "\u00b7  Paid" : plan.count[j]! > 1 ? (left === 0 ? "Paid" : `${whole(figureAt(d, p, idx))}  \u00b7  ${left} of ${plan.count[j]} left`) : whole(figureAt(d, p, idx));
+        const tail = d.paid ? "\u00b7  Paid" : plan.count[j]! > 1 ? (left === 0 ? "Paid" : `${whole(figureAt(d, p, idx))}  \u00b7  ${left} of ${piecesOfBalance(d, plan.piece[j]!, plan.count[j]!, left)} left`) : whole(figureAt(d, p, idx));
         const nm = lay.clusters[j]?.label ?? d.name;
         return { name: nm, tail, w: Math.ceil(textWidth(nm, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24 };
       }),
@@ -570,7 +570,7 @@ function BubblesBody({ p, clock, label, width, frame }: { p: PictureData; clock:
       ? { title: d.name, lines: ["Paid"] }
       : {
     title: victimTitle(j, d.name),
-    lines: [whole(figureAt(d, p, idx)), ...(plan.count[j]! > 1 ? [`${perDebt[j]!.filter((v) => v > 0.005).length} of ${plan.count[j]} left`] : []), aprWords(d.apr) === "No interest" ? "No interest" : `${aprWords(d.apr)} APR`, `Gone ${longMonth(d.payoffDate)}`, ...(nxt && nxt.debt === j ? [`Next \u00b7 ${shortDate(p, nxt.date)}`] : [])],
+    lines: [whole(figureAt(d, p, idx)), ...(plan.count[j]! > 1 ? [`${perDebt[j]!.filter((v) => v > 0.005).length} of ${piecesOfBalance(d, plan.piece[j]!, plan.count[j]!, perDebt[j]!.filter((v) => v > 0.005).length)} left`] : []), aprWords(d.apr) === "No interest" ? "No interest" : `${aprWords(d.apr)} APR`, `Gone ${longMonth(d.payoffDate)}`, ...(nxt && nxt.debt === j ? [`Next \u00b7 ${shortDate(p, nxt.date)}`] : [])],
   };
   const resolveTip = (key: string) => {
     const j = ds.findIndex((q) => q.id === key);

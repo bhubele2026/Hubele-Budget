@@ -117,6 +117,12 @@ export function ringCaps(d: { basis: number; ringBasis?: number }, piece: number
   return d.ringBasis == null || d.ringBasis >= d.basis ? slotCaps(d.basis, piece, count) : pieceDollars(d.ringBasis, piece, count);
 }
 
+/** The second number in "n of m left": the pieces the balance as it stands fills (its `ringBasis`, no growth peak), and never fewer than the `left` showing now. */
+export function piecesOfBalance(d: { basis: number; ringBasis?: number }, piece: number, count: number, left: number): number {
+  const own = pieceDollars(d.ringBasis == null ? d.basis : Math.min(d.ringBasis, d.basis), piece, count).filter((v) => v > 0.005).length;
+  return Math.min(count, Math.max(own, left));
+}
+
 /** Every debt's circle dollars at plan point `i`, in `p.debts` order. */
 export function dollarsAt(p: PictureData, i: number): number[][] {
   const pl = piecePlan(p);
