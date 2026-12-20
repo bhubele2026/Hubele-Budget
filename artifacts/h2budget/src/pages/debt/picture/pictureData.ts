@@ -4,8 +4,10 @@
 //   - month i (1..N) is the END of the plan's i-th month (that month's endBalance);
 //   - N is the plan's own length, so the last month is the debt-free month the page prints.
 // The sum of the layers in any month is the plan's `totalBalanceEnd` for that month (pinned in the tests).
-import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, type PendingAwareDebt } from "@workspace/avalanche-core/pendingDebt";
+import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, pendingPaymentTotalOf, type PendingAwareDebt } from "@workspace/avalanche-core/pendingDebt";
 import type { SimResult } from "@/lib/avalanche";
+
+const EPS = 0.005;
 
 /** What the debts list says has been paid: the sum, over exactly the debts the Overview's "% paid" uses, of what each started from
  * (`payoffBasisOf`) less what it owes now. Those are the active debts with a basis, and the finished ones (`isPaidOffDebt`: their whole anchor
@@ -28,15 +30,29 @@ export function paidSoFar(debts: ReadonlyArray<PendingAwareDebt & { originalBala
 }
 
 /** The picture with its finished debts attached: newest first (by `lastBalanceUpdate`), at most PAID_CAP, each a zero-balance debt carrying its anchor as `basis`. */
+type FinishedInput = PendingAwareDebt & { id: string; name: string; originalBalance?: number | string | null; status?: string | null; lastBalanceUpdate?: string | null; paidOffOn?: string | null };
+
+/**
+ * A debt is FINISHED for the picture when it is archived at $0 (`isPaidOffDebt`), or when it is still active but what is paid and not yet posted covers it
+ * (its netted figure, `effectiveDebtBalance`, is $0 or a credit) and it has a starting balance. The plan already reads such a debt as $0 and gives it no payment
+ * (it nets before it plans), so the picture agrees with the plan: it is drawn as paid, not left out. No figure reads this: "% paid" and "$ left" already count
+ * it as fully paid through its netted balance (`paidSoFar`), and `isPaidOffDebt` itself is unchanged.
+ */
+export function isFinishedForPicture(d: PendingAwareDebt & { originalBalance?: number | string | null; status?: string | null }): boolean {
+  if (isPaidOffDebt(d)) return true;
+  return (d.status ?? "active") === "active" && effectiveDebtBalance(d) <= EPS && pendingPaymentTotalOf(d) > 0 && (Number(d.originalBalance ?? 0) || 0) > 0;
+}
+
 export function withPaidDebts(
   p: PictureData,
-  debts: ReadonlyArray<PendingAwareDebt & { id: string; name: string; originalBalance?: number | string | null; status?: string | null; lastBalanceUpdate?: string | null }>,
+  debts: ReadonlyArray<FinishedInput>,
   nameOf: (d: { id: string; name: string }) => string = (d) => d.name,
 ): PictureData {
+  const day = (d: FinishedInput) => String(d.paidOffOn ?? d.lastBalanceUpdate ?? "");
   const done = debts
-    .filter(isPaidOffDebt)
+    .filter(isFinishedForPicture)
     .slice()
-    .sort((a, b) => String(b.lastBalanceUpdate ?? "").localeCompare(String(a.lastBalanceUpdate ?? "")))
+    .sort((a, b) => day(b).localeCompare(day(a)))
     .slice(0, PAID_CAP);
   const paidDebts: PictureDebt[] = done.map((d) => ({
     id: d.id,
@@ -111,7 +127,6 @@ export type PictureData = {
 /** The most paid clusters the card draws. */
 export const PAID_CAP = 6;
 
-const EPS = 0.005;
 
 /** The monthly plan's run as a picture; null when there is nothing to draw (no debts, or the plan never finishes). */
 export function buildPicture(

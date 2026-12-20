@@ -1753,6 +1753,12 @@ export const ListDebtsResponseItem = zod.object({
     .describe(
       "(#421) Number of tagged payments counted in\n`pendingPaymentTotal`. Null \/ 0 when there are none.\n",
     ),
+  paidOffOn: zod
+    .string()
+    .nullish()
+    .describe(
+      "The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on\nwhich what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the\ndebt is not netted to $0 (an archived debt's month comes from its balance history).\n",
+    ),
   liabilityAsOf: zod
     .string()
     .nullish()
@@ -1922,6 +1928,12 @@ export const LinkDebtToPlaidResponse = zod.object({
     .describe(
       "(#421) Number of tagged payments counted in\n`pendingPaymentTotal`. Null \/ 0 when there are none.\n",
     ),
+  paidOffOn: zod
+    .string()
+    .nullish()
+    .describe(
+      "The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on\nwhich what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the\ndebt is not netted to $0 (an archived debt's month comes from its balance history).\n",
+    ),
   liabilityAsOf: zod
     .string()
     .nullish()
@@ -2071,6 +2083,12 @@ export const UnlinkDebtFromPlaidResponse = zod.object({
     .describe(
       "(#421) Number of tagged payments counted in\n`pendingPaymentTotal`. Null \/ 0 when there are none.\n",
     ),
+  paidOffOn: zod
+    .string()
+    .nullish()
+    .describe(
+      "The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on\nwhich what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the\ndebt is not netted to $0 (an archived debt's month comes from its balance history).\n",
+    ),
   liabilityAsOf: zod
     .string()
     .nullish()
@@ -2219,6 +2237,12 @@ export const RefreshDebtFromPlaidResponse = zod.object({
     .nullish()
     .describe(
       "(#421) Number of tagged payments counted in\n`pendingPaymentTotal`. Null \/ 0 when there are none.\n",
+    ),
+  paidOffOn: zod
+    .string()
+    .nullish()
+    .describe(
+      "The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on\nwhich what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the\ndebt is not netted to $0 (an archived debt's month comes from its balance history).\n",
     ),
   liabilityAsOf: zod
     .string()
@@ -2927,6 +2951,12 @@ export const UpdateDebtResponse = zod.object({
     .nullish()
     .describe(
       "(#421) Number of tagged payments counted in\n`pendingPaymentTotal`. Null \/ 0 when there are none.\n",
+    ),
+  paidOffOn: zod
+    .string()
+    .nullish()
+    .describe(
+      "The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on\nwhich what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the\ndebt is not netted to $0 (an archived debt's month comes from its balance history).\n",
     ),
   liabilityAsOf: zod
     .string()
