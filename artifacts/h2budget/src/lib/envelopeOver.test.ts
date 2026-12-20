@@ -42,6 +42,15 @@ describe("envelopeRow", () => {
     expect(none.over).toBe(0);
     expect(none.noBudget).toBe(false);
   });
+  it("a debt-minimum line (Debt payments group) is never over and never No budget, with a plan or without", () => {
+    const over = envelopeRow(env({ id: "c", group: "debt", plan: 100, spent: 900 }));
+    expect(over).toMatchObject({ over: 0, noBudget: false, spent: 900, plan: 100, extraToDebt: false });
+    const none = envelopeRow(env({ id: "c", group: "debt", plan: 0, spent: 900 }));
+    expect(none).toMatchObject({ over: 0, noBudget: false, spent: 900 });
+    // The same numbers on any other group are over (a card line in Bills / Everyday is a spending line).
+    expect(envelopeRow(env({ id: "c", group: "everyday", plan: 0, spent: 900 }))).toMatchObject({ over: 900, noBudget: true });
+    expect(envelopeRow(env({ id: "c", group: "bills", plan: 100, spent: 900 })).over).toBe(800);
+  });
   it("adds in whole cents (no float drift)", () => {
     expect(envelopeRow(env({ id: "a", plan: 0.1, spent: 0.3 })).over).toBe(0.2);
   });
@@ -60,9 +69,11 @@ describe("summarizeEnvelopes", () => {
   const s = summarizeEnvelopes(inputs);
 
   it("ranks the overs biggest first and counts them", () => {
-    expect(s.overRows.map((r) => r.id)).toEqual(["shop", "util", "dine", "card"]);
-    expect(s.overCount).toBe(4);
-    expect(s.overTotal).toBe(300 + 60 + 50 + 0.01);
+    // The debt-minimum "card" line (100.01 on a 100 plan) is not over: a debt line never is.
+    expect(s.overRows.map((r) => r.id)).toEqual(["shop", "util", "dine"]);
+    expect(s.overCount).toBe(3);
+    expect(s.overTotal).toBe(300 + 60 + 50);
+    expect(s.rows.find((r) => r.id === "card")).toMatchObject({ spent: 100.01, plan: 100, over: 0 });
   });
   it("totals spent and plan across all three groups", () => {
     expect(s.spentTotal).toBe(1000 + 160 + 300 + 250 + 20 + 100.01 + 800);

@@ -250,3 +250,44 @@ describe("⭐ (F5 round 3/4/6) the liability fetch keeps, with each balance it c
     expect(p.liabilityPendingAfterSync).toBe(false);
   });
 });
+
+describe("a finished (archived) debt keeps the balance it closed at, so % paid does not flip with a Sync", () => {
+  it("an archived Plaid-owned debt at $0 with a starting balance is not rewritten by a Sync, and % paid is unchanged; an active Plaid debt still takes its new balance", async () => {
+    const { itemRowId, plat, blue } = await seed();
+    const [done] = await db
+      .insert(debtsTable)
+      .values({
+        userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, name: "Finished card", balance: "0.00", originalBalance: "4000.00", apr: "0.2", minPayment: "0",
+        plaidAccountId: plat.rowId, balanceSource: "plaid", status: "archived",
+      })
+      .returning();
+    const [live] = await db
+      .insert(debtsTable)
+      .values({
+        userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, name: "Open card", balance: "700.00", originalBalance: "1000.00", apr: "0.2", minPayment: "40",
+        plaidAccountId: blue.rowId, balanceSource: "plaid", status: "active",
+      })
+      .returning();
+    const pct = async () => {
+      const rows = await db.select().from(debtsTable).where(eq(debtsTable.userId, TEST_USER));
+      const { payoffPct } = await import("@workspace/avalanche-core");
+      return payoffPct(rows);
+    };
+    const before = await pct();
+    expect(before).toBeCloseTo(((4000 + 300) / 5000) * 100, 6);
+    // the card is used again: Plaid now reports 600 on the finished card; the open card moves to 650
+    accounts = [
+      { account_id: plat.ext, type: "credit", subtype: "credit card", balances: { current: 600 } },
+      { account_id: blue.ext, type: "credit", subtype: "credit card", balances: { current: 650 } },
+    ];
+    const r = await fetch(`${baseUrl}/plaid/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: itemRowId }) });
+    expect(r.status).toBe(200);
+    const [doneAfter] = await db.select().from(debtsTable).where(eq(debtsTable.id, done!.id));
+    const [liveAfter] = await db.select().from(debtsTable).where(eq(debtsTable.id, live!.id));
+    expect(Number(doneAfter!.balance)).toBe(0);
+    expect(doneAfter!.status).toBe("archived");
+    expect(Number(liveAfter!.balance)).toBe(650);
+    // only the open card moved: 4,000 + (1,000 - 650) paid of 5,000
+    expect(await pct()).toBeCloseTo(((4000 + 350) / 5000) * 100, 6);
+  });
+});
