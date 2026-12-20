@@ -6,6 +6,8 @@ import {
   plaidAccountsTable,
   transactionsTable,
 } from "@workspace/db";
+import type { CreditAccountSubtype } from "plaid";
+import { secondBankEnabled } from "../lib/secondBank";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireOwner } from "../middlewares/requireOwner";
 import { maybeAlertOnMalformedTokenSpike } from "../lib/plaidMalformedTokenAlert";
@@ -484,6 +486,12 @@ router.post(
         // "Add another account from this bank": update mode WITH account
         // selection, so the person can tick new accounts into this same item.
         ...(addAccounts === true ? { update: { account_selection_enabled: true } } : {}),
+        // With the second bank off, adding accounts offers credit cards only (the SDK's link-token request takes
+        // `account_filters`; whether Plaid applies it in update mode is Plaid's call, so the sync side also stores
+        // nothing but cards: upsertPlaidAccount skips a bank account, plaidSync drops its rows).
+        ...(addAccounts === true && !secondBankEnabled()
+          ? { account_filters: { credit: { account_subtypes: ["credit card" as CreditAccountSubtype] } } }
+          : {}),
         country_codes: PLAID_COUNTRY_CODES,
         language: "en",
         ...(redirectUri ? { redirect_uri: redirectUri } : {}),

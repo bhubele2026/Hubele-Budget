@@ -540,6 +540,25 @@ describe("second bank switched off (H2_SECOND_BANK=off): adding accounts stores 
     expect(m.accounts[0]!.accountId).toBe("hb-chk");
   });
 
+  it("the add-accounts link token asks for credit cards only with the flag off, and for everything with it on", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("e1", "Platinum Card", "7070"));
+    const ask = async () => {
+      await fetch(`${baseUrl}/plaid/link-token/update`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: it.id, addAccounts: true }) });
+      return lastLinkTokenRequest as { account_filters?: unknown; update?: unknown };
+    };
+    process.env["H2_SECOND_BANK"] = "off";
+    const off = await ask();
+    expect(off.account_filters).toEqual({ credit: { account_subtypes: ["credit card"] } });
+    expect(off.update).toEqual({ account_selection_enabled: true });
+    process.env["H2_SECOND_BANK"] = "on";
+    expect((await ask()).account_filters).toBeUndefined();
+    // Plain re-auth never carries a filter.
+    process.env["H2_SECOND_BANK"] = "off";
+    await fetch(`${baseUrl}/plaid/link-token/update`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: it.id }) });
+    expect((lastLinkTokenRequest as { account_filters?: unknown }).account_filters).toBeUndefined();
+  });
+
   it("a household's first bank still stores with the flag off", async () => {
     process.env["H2_SECOND_BANK"] = "off";
     const it = await seedItem("harbor", "Harbor Bank");

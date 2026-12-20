@@ -1027,8 +1027,6 @@ export async function syncPlaidItem(
   let accountsRefreshed = false;
   const startedFromNullCursor = item.cursor == null;
   let cursor = item.cursor ?? undefined;
-  // Rows held back for an account with no account row yet (see where they are held): the cursor does not move past them.
-  let heldUnknownAccountRows = 0;
   let added: PlaidTxn[] = [];
   let modified: PlaidTxn[] = [];
   let removed: { transaction_id: string }[] = [];
@@ -1437,7 +1435,18 @@ export async function syncPlaidItem(
       accountsRefreshed = true;
       try {
         const { refreshPlaidAccountsForItem } = await import("./upsertPlaidAccount");
-        await refreshPlaidAccountsForItem({ userId, itemRowId, insertOnly: true });
+        const refreshed = await refreshPlaidAccountsForItem({ userId, itemRowId, insertOnly: true });
+        // An account the refresh DELIBERATELY skipped (the second bank is off: a bank account that is not the household's
+        // first) stores nothing: its rows are dropped here, with one log line, and the cursor moves on as ever.
+        const skipped = new Set(refreshed.skippedAccountIds);
+        if (skipped.size > 0) {
+          const before = batchRows.length;
+          const drop = (r: { account_id: string }) => skipped.has(r.account_id);
+          for (const arr of [batchRows, added, modified] as { account_id: string }[][]) {
+            for (let i = arr.length - 1; i >= 0; i--) if (drop(arr[i]!)) arr.splice(i, 1);
+          }
+          logger.info({ itemRowId, dropped: before - batchRows.length }, "Plaid sync: rows of an account that is not stored (second bank is off) were dropped");
+        }
         const fresh = await db
           .select()
           .from(plaidAccountsTable)
@@ -1500,23 +1509,6 @@ export async function syncPlaidItem(
         }
       } catch (err) {
         logger.warn({ err, itemRowId }, "Plaid sync: could not confirm which rows another connection holds; keeping every row");
-      }
-    }
-    // Rows of an account this item has no account row for (the account list could not be read), on a household that
-    // already has accounts: they would land with no import floor and no ledger. They are HELD: stored nowhere, and the
-    // cursor is not advanced past them, so Plaid hands them again on the next sync, once the account row exists.
-    // (Every row is keyed on its Plaid transaction id, so the replay of the rest is a no-op.)
-    if (batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
-      const [anyAcct] = await db
-        .select({ id: plaidAccountsTable.id })
-        .from(plaidAccountsTable)
-        .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`))
-        .limit(1);
-      if (anyAcct) {
-        const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id));
-        heldUnknownAccountRows = batchRows.length - kept.length;
-        batchRows.length = 0;
-        batchRows.push(...kept);
       }
     }
     const batchEntries = remintBatchEntries(
@@ -2302,7 +2294,7 @@ export async function syncPlaidItem(
     await db
       .update(plaidItemsTable)
       .set({
-        cursor: heldUnknownAccountRows > 0 ? (item.cursor ?? null) : cursor,
+        cursor,
         lastSyncedAt: new Date(),
         lastSyncError: null,
         lastSyncErrorCode: null,

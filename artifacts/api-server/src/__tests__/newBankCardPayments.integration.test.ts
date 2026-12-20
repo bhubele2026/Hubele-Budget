@@ -157,6 +157,32 @@ describe("card-payment pairs are never a guess", () => {
   });
 });
 
+describe("an unnamed debit pairs only when its text names the card's issuer", () => {
+  const dayRow = (acct: string, source: string, amount: string, on: string, description: string, pfc: string | null = null) =>
+    db.insert(transactionsTable).values({ userId: USER, householdId: H, occurredOn: on, description, amount, source, plaidAccountId: acct, plaidTransactionId: `pt-${randomUUID()}`, pending: false, pfcDetailed: pfc }).returning().then((r) => r[0]!);
+  const PFC = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+
+  it("an unnamed debit paying an unlinked store card 250 while the new card got a 250 payment from elsewhere: no pair, spending unchanged", async () => {
+    await seed(true);
+    await db.delete(transactionsTable).where(eq(transactionsTable.userId, USER));
+    await dayRow(CARD, "plaid:harbor-cards", "250.00", "2026-12-11", "Payment Thank You");
+    await dayRow(BANK, "plaid:cedar-hollow-bank", "-250.00", "2026-12-10", "STORE CARD AUTOPAY", PFC);
+    const before = await figures();
+    expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 0, cleared: 0 });
+    expect(await figures()).toEqual(before);
+  });
+
+  it("an unnamed debit that names the issuer and is the sole candidate pairs", async () => {
+    await seed(true);
+    await db.delete(transactionsTable).where(eq(transactionsTable.userId, USER));
+    const credit = await dayRow(CARD, "plaid:harbor-cards", "250.00", "2026-12-11", "Payment Thank You");
+    const debit = await dayRow(BANK, "plaid:cedar-hollow-bank", "-250.00", "2026-12-10", "HARBOR CARDS AUTOPAY", PFC);
+    expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 2, cleared: 0 });
+    const g = (await db.select().from(transactionsTable).where(eq(transactionsTable.id, debit.id)))[0]!;
+    expect(g.ownTransferPairId).toBe(credit.id);
+  });
+});
+
 describe("a new card that becomes a debt line: the Budget counts the payment once, in the link month and after", () => {
   it("exact Budget spent: the payment filed on the debt line is out in December (floor month) and in January; without a floor December would count it", async () => {
     await seed(true);

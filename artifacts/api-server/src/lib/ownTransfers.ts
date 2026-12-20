@@ -30,7 +30,7 @@
 //     payment, a row a person flagged by hand, or a pending row that was replaced.
 
 import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
-import { budgetCategoriesTable, db, plaidAccountsTable, transactionsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import {
   OWN_TRANSFER_DAYS,
   ownTransferBlocked,
@@ -262,8 +262,20 @@ export type NamedCard =
   | { kind: "linked"; accountIds: string[] }
   | { kind: "other" }
   | { kind: "none" };
-export interface CardPayDebit { id: string; cents: number; date: string; named: NamedCard }
-export interface CardPayCredit { id: string; accountKey: string; cents: number; date: string; pairable: boolean }
+export interface CardPayDebit { id: string; cents: number; date: string; named: NamedCard; text?: string }
+export interface CardPayCredit { id: string; accountKey: string; cents: number; date: string; pairable: boolean; issuer?: string[] }
+
+const ISSUER_STOP = new Set(["the", "and", "bank", "card", "cards", "credit", "union", "financial", "services", "national", "trust", "company", "inc", "llc", "corp", "usa", "co"]);
+/** The words of an issuer's name (the item's institution name and its slug) that can show up in a bank's debit text. */
+export function issuerTokens(name: string | null | undefined, slug: string | null | undefined): string[] {
+  const words = `${name ?? ""} ${slug ?? ""}`.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !ISSUER_STOP.has(w));
+  return [...new Set(words)];
+}
+const namesIssuer = (text: string | undefined, issuer: string[] | undefined): boolean => {
+  if (!text || !issuer || issuer.length === 0) return false;
+  const low = text.toLowerCase();
+  return issuer.some((w) => new RegExp(`(^|[^a-z0-9])${w}`).test(low));
+};
 
 export function namedCards(
   description: string,
@@ -302,7 +314,8 @@ export function pairCardPayments(debits: readonly CardPayDebit[], credits: reado
       const rivalsForThat = rivals.filter((o) => o.named.kind === "linked" && o.named.accountIds.some((x) => ids.has(x)));
       if (onThat.length === 1 && onThat[0]!.pairable && rivalsForThat.length === 0 && !out.has(onThat[0]!.id)) pick = onThat[0]!;
     } else {
-      if (near.length === 1 && near[0]!.pairable && rivals.length === 0 && !out.has(near[0]!.id)) pick = near[0]!;
+      // Unnamed: the sole candidate, and the debit's text must also name that card's issuer.
+      if (near.length === 1 && near[0]!.pairable && rivals.length === 0 && !out.has(near[0]!.id) && namesIssuer(d.text, near[0]!.issuer)) pick = near[0]!;
     }
     if (pick) {
       out.set(d.id, pick.id);
@@ -333,9 +346,13 @@ async function syncCardPaymentTransfers(
       mask: plaidAccountsTable.mask,
       createdAt: plaidAccountsTable.createdAt,
       beforeOwnTransfers: plaidAccountsTable.beforeOwnTransfers,
+      institutionName: plaidItemsTable.institutionName,
+      institutionSlug: plaidItemsTable.institutionSlug,
     })
     .from(plaidAccountsTable)
+    .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
     .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
+  const issuerOf = new Map(accts.map((a) => [a.accountId!, issuerTokens(a.institutionName, a.institutionSlug)] as const));
   const cards = accts.filter((a) => (a.type ?? "").toLowerCase() === "credit" && !a.beforeOwnTransfers);
   const banks = accts.filter((a) => (a.type ?? "").toLowerCase() === "depository");
   if (cards.length === 0 || banks.length === 0) return none;
@@ -395,14 +412,14 @@ async function syncCardPaymentTransfers(
       if (c.isTransferUserOverridden || c.debtId || c.paymentState) pairable = false;
       if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) pairable = false;
       if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) pairable = false;
-      credits.push({ id: c.id, accountKey: c.plaidAccountId, cents, date: c.occurredOn, pairable });
+      credits.push({ id: c.id, accountKey: c.plaidAccountId, cents, date: c.occurredOn, pairable, issuer: issuerOf.get(c.plaidAccountId) });
     } else {
       if (cents >= 0 || c.isTransferUserOverridden || c.debtId || c.paymentState) continue;
       if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) continue;
       if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) continue;
       const named = namedCards(c.description, allCards);
       if (!(saysCardPayment || named.kind === "linked")) continue;
-      debits.push({ id: c.id, cents, date: c.occurredOn, named });
+      debits.push({ id: c.id, cents, date: c.occurredOn, named, text: c.description });
     }
   }
   const pairs = pairCardPayments(debits, credits);

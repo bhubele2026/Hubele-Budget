@@ -372,8 +372,25 @@ export async function upsertPlaidAccountFromApi(
   if ((a.type ?? "") === "depository" && !firstBank && !secondBankEnabled()) {
     return { outcome: "skipped", rowId: "", accountId: a.account_id };
   }
-  const importFloorDate = prior.length > 0 && !firstBank ? `${householdTodayISO().slice(0, 7)}-01` : null;
-  const inserted = await db
+  // A row recreated for an account the household's ledger ALREADY holds rows for, stored before this month (the
+  // account row was deleted and comes back), is an EXISTING account: no floor, and it counts as one that was there
+  // before this feature. Rows stored this month (a first sync whose account list failed) do not make it existing.
+  const monthStart = `${householdTodayISO().slice(0, 7)}-01`;
+  const [oldRows] = await db
+    .select({ id: transactionsTable.id })
+    .from(transactionsTable)
+    .where(
+      and(
+        eq(transactionsTable.householdId, householdId),
+        eq(transactionsTable.plaidAccountId, a.account_id),
+        sql`${transactionsTable.createdAt} < ${monthStart}::timestamptz`,
+      ),
+    )
+    .limit(1);
+  const existedBefore = !!oldRows;
+  const importFloorDate = prior.length > 0 && !firstBank && !existedBefore ? monthStart : null;
+  const inserted = await db.transaction(async (tx) => {
+  const rows = await tx
     .insert(plaidAccountsTable)
     .values({
       userId,
@@ -387,8 +404,8 @@ export async function upsertPlaidAccountFromApi(
       subtype: a.subtype ?? null,
       listedAt: new Date(),
       // Every account first seen after this feature is new, whichever path stores it first.
-      beforeOwnTransfers: false,
-      monthlyByDefault: !!opts.addingAccounts && (a.type ?? "") === "credit",
+      beforeOwnTransfers: existedBefore,
+      monthlyByDefault: !existedBefore && !!opts.addingAccounts && (a.type ?? "") === "credit",
       importFloorDate,
     })
     .onConflictDoUpdate({
@@ -403,7 +420,28 @@ export async function upsertPlaidAccountFromApi(
         listedAt: new Date(),
       },
     })
-    .returning({ id: plaidAccountsTable.id });
+    .returning({ id: plaidAccountsTable.id, floor: plaidAccountsTable.importFloorDate });
+  // The floor is enforced when the row is CREATED: rows already stored for this Plaid account (a first sync whose
+  // account list failed stored them with no floor) dated before the floor go, the way a Plaid `removed` row goes
+  // (a row a person worked stays). Rows on or after the floor stay.
+  if (importFloorDate && rows[0]?.floor === importFloorDate) {
+    await tx.delete(transactionsTable).where(
+      and(
+        eq(transactionsTable.householdId, householdId),
+        eq(transactionsTable.plaidAccountId, a.account_id),
+        sql`${transactionsTable.occurredOn} < ${importFloorDate}`,
+        sql`${transactionsTable.categoryId} is null`,
+        eq(transactionsTable.reviewed, false),
+        eq(transactionsTable.worked, false),
+        eq(transactionsTable.isTransferUserOverridden, false),
+        eq(transactionsTable.occurredOnUserOverridden, false),
+        eq(transactionsTable.categoryLockedByUser, false),
+        sql`NOT EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = ${transactionsTable.id})`,
+      ),
+    );
+  }
+  return rows;
+  });
   const rowId = inserted[0]?.id ?? "";
   if (rowId) claimed.add(rowId);
   await adoptParkedCardPrefs(householdId, a.account_id, a.mask, a.name ?? a.official_name);
@@ -482,6 +520,8 @@ export interface RefreshAccountsResult {
   upserted: number;
   inserted: number;
   updated: number;
+  /** Accounts the refresh deliberately did not store (the second bank is off). */
+  skippedAccountIds: string[];
   error: string | null;
 }
 
@@ -517,6 +557,7 @@ export async function refreshPlaidAccountsForItem(opts: {
     upserted: 0,
     inserted: 0,
     updated: 0,
+    skippedAccountIds: [],
     error: null,
   };
   const [item] = await db
@@ -581,6 +622,7 @@ export async function refreshPlaidAccountsForItem(opts: {
       ),
   });
   for (const r of results) {
+    if (r.outcome === "skipped" && !r.rowId) { result.skippedAccountIds.push(r.accountId); continue; }
     result.upserted += 1;
     if (r.outcome === "inserted") result.inserted += 1;
     else result.updated += 1;

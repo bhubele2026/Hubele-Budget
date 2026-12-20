@@ -101,11 +101,7 @@ describe("a fresh Link to an already-linked issuer", () => {
     const other = await mkItem();
     current = "other"; listing = { other: "fail" }; feed = { other: [t("f-1", "old-1", 30)] };
     await syncPlaidItem(TEST_USER, other.id);
-    // Nothing is dropped: with no account row to hold them the rows are held back and the cursor stays, so the next
-    // sync that can read the list stores them (newBankFloorHoles covers that second step).
-    expect(await total()).toEqual({ n: 0, sum: 0 });
-    const [after] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.id, other.id));
-    expect(after!.cursor ?? null).toBeNull();
+    expect(await total()).toEqual({ n: 1, sum: -30 });
   });
 
   it("with NO live sibling holding the account nothing is dropped", async () => {
@@ -114,11 +110,7 @@ describe("a fresh Link to an already-linked issuer", () => {
     const other = await mkItem();
     current = "other"; listing = { other: [OLD_ACCT] }; feed = { other: [t("k-1", "old-1", 45)] };
     await syncPlaidItem(TEST_USER, other.id);
-    // Not dropped, held: no account row holds old-1 on a household that already has accounts, so nothing is stored
-    // and the cursor stays where it was.
-    expect(await total()).toEqual({ n: 0, sum: 0 });
-    const [after] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.id, other.id));
-    expect(after!.cursor ?? null).toBeNull();
+    expect(await total()).toEqual({ n: 1, sum: -45 });
   });
 
   it("live sibling holding the account: over three syncs (add, pending to posted, removal) totals equal the single-connection totals", async () => {
