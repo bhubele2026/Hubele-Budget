@@ -53,6 +53,8 @@ const get = async (path: string) => {
 const pct = (a: number[], p: number) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.ceil(p * s.length) - 1)]! : NaN; };
 const f = (n: number) => (Number.isFinite(n) ? n.toFixed(0) : "-");
 try {
+  // BURST_DELAY_MS: how long after the server started the person opens the app (the background re-warm needs a few seconds).
+  await new Promise((r) => setTimeout(r, Number(process.env.BURST_DELAY_MS ?? 0)));
   const burst = await Promise.all(EP.map(async ([n, p]) => [n, await get(p)] as const));
   const firstBurst = new Map(burst);
   const out: string[] = [];
@@ -68,7 +70,19 @@ try {
     const rs = await Promise.all(OV.map(([, p]) => get(p)));
     slow.push(Math.max(...rs.map((r) => r.ms)));
   }
+  // After a write: a row the household's figures read moves, then the same burst (cold) and again after the re-warm.
+  const hhId = (await import("./rig.mts")).seeded.households.find((h) => h.scale === SCALE)!.householdId;
+  process.env.DATABASE_URL = (await import("./rig.mts")).seeded.databaseUrl;
+  const { pool: db } = await import("@workspace/db");
+  const burstMs = async () => { const t = performance.now(); const rs = await Promise.all(OV.map(([, p]) => get(p))); return { all: performance.now() - t, worst: Math.max(...rs.map((r) => r.ms)) }; };
+  await db.query("update forecast_settings set updated_at = now() where user_id = (select owner_user_id from households where id = $1)", [hhId]);
+  const w0 = await burstMs();
+  await db.query("update forecast_settings set updated_at = now() where user_id = (select owner_user_id from households where id = $1)", [hhId]);
+  await new Promise((r) => setTimeout(r, Number(process.env.REWARM_WAIT_MS ?? 15000)));
+  const w1 = await burstMs();
+  await db.end();
   out.push("", `Overview set fired together (${OV.length} requests), slowest member: p50 ${f(pct(slow, 0.5))} ms, p95 ${f(pct(slow, 0.95))} ms`);
+  out.push(`First burst delay after start: ${process.env.BURST_DELAY_MS ?? 0} ms. After a write, burst at once: slowest ${f(w0.worst)} ms; after a write and ${process.env.REWARM_WAIT_MS ?? 15000} ms of quiet: slowest ${f(w1.worst)} ms`);
   const md = out.join("\n");
   console.log(md);
   writeFileSync(join(PERF, `endpoints-${LABEL}.md`), md);

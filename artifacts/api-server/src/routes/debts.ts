@@ -22,6 +22,7 @@ import {
   AprValidationError,
   applyLiabilityToDebt,
   recordBalanceSnapshot,
+  recordBalanceSnapshots,
   validateAprDecimal,
 } from "../lib/debtLiabilityApply";
 import {
@@ -261,10 +262,11 @@ router.get("/debts", requireAuth, async (req, res): Promise<void> => {
 
   // Ensure every active debt has at least one balance snapshot so the
   // reports thermometer and per-debt rings have a starting reference.
-  for (const d of rows) {
-    if (d.status !== "active") continue;
-    await recordBalanceSnapshot(userId, householdId, d.id, d.balance);
-  }
+  await recordBalanceSnapshots(
+    userId,
+    householdId,
+    rows.filter((d) => d.status === "active"),
+  );
 
   // Backfill `originalBalance` for any debts that pre-date the column.
   // The original is the highest balance we've ever seen for the debt —

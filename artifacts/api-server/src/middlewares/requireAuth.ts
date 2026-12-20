@@ -9,6 +9,7 @@ import {
 import { eq } from "drizzle-orm";
 import { getOwnerEmail } from "./requireOwner";
 import { addAuthMs } from "../lib/requestTiming";
+import { internalCaller } from "../lib/internalCaller";
 
 declare global {
   namespace Express {
@@ -327,6 +328,7 @@ export async function requireAuth(
   // idempotent per person. Fall back to the custom claim only if auth.userId
   // is somehow absent.
   const actualUserId =
+    internalCaller(req) ?? // (PERF) the server's own page warm (lib/internalCaller.ts): loopback + a boot-time secret only
     auth?.userId ??
     (auth?.sessionClaims as unknown as { userId?: string } | undefined)
       ?.userId;

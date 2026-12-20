@@ -27,6 +27,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
+import { appendFileSync } from "node:fs";
+import { internalCaller } from "./internalCaller";
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 
 export interface RequestTiming {
@@ -229,6 +231,16 @@ const INSTRUMENTED = Symbol.for("h2.requestTiming.pool");
  * originals run untouched. Behaviour is unchanged: same arguments, same results,
  * same errors.
  */
+const QUERY_LOG: ((ms: number, text: string) => void) | null = process.env.PERF_QUERY_LOG
+  ? (ms, text) => {
+      try {
+        appendFileSync(process.env.PERF_QUERY_LOG!, `${ms.toFixed(1)}\t${text.replace(/\s+/g, " ").slice(0, 400)}\n`);
+      } catch {
+        /* profiling only */
+      }
+    }
+  : null;
+
 export function instrumentPool(pool: object): void {
   const p = pool as PoolLike & { [INSTRUMENTED]?: boolean };
   if (p[INSTRUMENTED]) return;
@@ -324,6 +336,8 @@ export function instrumentPool(pool: object): void {
       if (finished) return;
       finished = true;
       s.dbMs += Math.max(0, performance.now() - t0 - rec.wait);
+      // Profiling only (scripts/perf): one line per query, off unless PERF_QUERY_LOG names a file.
+      if (QUERY_LOG) QUERY_LOG(performance.now() - t0 - rec.wait, textOf(args[0]));
       // Committed now (a pool query is its own transaction): a revision read while it ran is stale.
       if (writes) s.memo.clear();
     };
@@ -409,9 +423,13 @@ export function requestTiming(opts: { log?: DebugLogger } = {}): RequestHandler 
     const store = newRequestTiming();
     store.method = req.method;
     // (PERF) A live request: background work steps aside (lib/ledgerRewarm.ts) and its throttled queries go now.
-    liveRequests += 1;
-    wakeThrottled();
-    let counted = true;
+    // The server's own page warm is not a person waiting: it never counts (lib/pageWarm.ts).
+    const own = internalCaller(req) !== null;
+    if (!own) {
+      liveRequests += 1;
+      wakeThrottled();
+    }
+    let counted = !own;
     const uncount = () => {
       if (!counted) return;
       counted = false;

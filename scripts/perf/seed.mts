@@ -39,7 +39,7 @@ if (!exists) sh("createdb", ["-h", "localhost", DB]);
 sh("pnpm", ["--filter", "@workspace/db", "run", "push"], { ...process.env, DATABASE_URL });
 // drizzle-kit push makes tables only: the data-revision triggers the ledger cache needs come from their migration
 // (idempotent). Without them the server simply runs with no cache.
-for (const f of ["0251_household_data_revisions.sql", "0252_savings_from_paycheck.sql", "0253_weekly_split_lines.sql"]) {
+for (const f of ["0251_household_data_revisions.sql", "0252_savings_from_paycheck.sql", "0253_weekly_split_lines.sql", "0270_response_cache_revisions.sql"]) {
   sh("psql", ["-h", "localhost", "-d", DB, "-v", "ON_ERROR_STOP=1", "-q", "-f", join(ROOT, "lib/db/migrations", f)]);
 }
 console.log(`schema pushed → ${DB}`);
@@ -69,6 +69,9 @@ for (const scale of SCALES) {
            where household_id = $1`);
   await q(`update forecast_resolutions set occurrence_date = occurrence_date + $2::int where household_id = $1`);
   await q(`update forecast_settings set bank_snapshot_at = bank_snapshot_at + make_interval(days => $2::int) where household_id = $1`);
+  // A real household has a few pending rows (the last days' card swipes), not a fifth of its history: the fixture marks
+  // many pending so the supersede tests have material; here only the last three days stay pending.
+  await q(`update transactions set pending = false where household_id = $1 and pending and occurred_on < current_date - 3 + 0 * $2::int`);
   // The brief's size: about 20 debts. The fixture has 5; add invented ones (balances, rates and days made up).
   for (let n = 1; n <= 15; n++) {
     await pool.query(

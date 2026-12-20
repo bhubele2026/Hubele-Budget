@@ -50,7 +50,7 @@ export async function startRig(o: { port: number; scale: number; label: string; 
     dbUrl = u.toString();
   }
   const log = openSync(join(PERF, `rig-${o.label}.log`), "w");
-  const server: ChildProcess = spawn("node", [join(PERF, "server-dist/index.mjs")], {
+  const server: ChildProcess = spawn("node", [join(process.env.SERVER_DIST ?? join(PERF, "server-dist"), "index.mjs")], {
     cwd: ROOT,
     env: {
       PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: dbUrl, PORT: String(o.port),

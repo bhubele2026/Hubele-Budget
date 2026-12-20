@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, debtBalanceHistoryTable, debtsTable, plaidAccountsTable } from "@workspace/db";
 import { householdTodayISO } from "./householdClock";
 import type { Exec } from "./categorizer/db";
@@ -50,6 +50,39 @@ export async function recordBalanceSnapshot(
         debtBalanceHistoryTable.recordedOn,
       ],
       set: { balance: balStr },
+    });
+}
+
+/**
+ * (PERF) Today's snapshot for several debts in ONE statement (GET /debts used to ask once per active debt, one after
+ * another). The same upsert as `recordBalanceSnapshot`, row for row: the day's row is written, a later same-day balance wins.
+ */
+export async function recordBalanceSnapshots(
+  userId: string,
+  householdId: string,
+  debts: ReadonlyArray<{ id: string; balance: string | number }>,
+  exec: Exec = db,
+): Promise<void> {
+  if (debts.length === 0) return;
+  const recordedOn = todayISO();
+  await exec
+    .insert(debtBalanceHistoryTable)
+    .values(
+      debts.map((d) => ({
+        userId,
+        householdId,
+        debtId: d.id,
+        recordedOn,
+        balance: typeof d.balance === "number" ? d.balance.toFixed(2) : String(d.balance),
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [
+        debtBalanceHistoryTable.householdId,
+        debtBalanceHistoryTable.debtId,
+        debtBalanceHistoryTable.recordedOn,
+      ],
+      set: { balance: sql`excluded.balance` },
     });
 }
 
