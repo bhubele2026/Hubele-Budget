@@ -47,13 +47,13 @@ export function debtLeftSource(debts: Balances[0], nameOf: Balances[1], figure?:
   });
 }
 
-export function debtOrderSource(weekly: boolean, ...[debts, ids, goneOn, nameOf]: Order) {
+export function debtOrderSource(weekly: boolean, ...[debts, goneOn, nameOf]: Order) {
   return piecesSource({
     id: `debt-order-${weekly ? "w" : "m"}`,
     title: "The payoff order",
     noun: { one: "debt", many: "debts" },
     empty: "Nothing left.",
-    pieces: payoffOrderPieces(debts, ids, goneOn, nameOf),
+    pieces: payoffOrderPieces(debts, goneOn, nameOf),
     labelHead: "Debt",
     subHead: "Gone",
     amountHead: "Left now",

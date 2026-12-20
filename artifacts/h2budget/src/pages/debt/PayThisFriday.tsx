@@ -28,7 +28,7 @@ import { useCardNames } from "@/hooks/use-card-names";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { piecesSource } from "@/components/details/piecesSource";
-import { weekFigureAndTargets, weekTargetPieces } from "@/lib/clickIn/debt";
+import { weekFigureAndTargets, weekTargetPieces, weeklyFinishRank } from "@/lib/clickIn/debt";
 import type { DetailsPiece } from "@/components/details/types";
 
 const MIN = 60_000;
@@ -75,6 +75,8 @@ export function usePayThisFriday() {
     [plan],
   );
 
+  const finishRank = useMemo(() => weeklyFinishRank(debts, plan, cardNames.debtName), [debts, plan, cardNames]);
+
   return {
     cadence,
     plan,
@@ -94,6 +96,8 @@ export function usePayThisFriday() {
     failed: cadence === "weekly" && q.isError && !plan,
     lastPaid: plan?.lastPaid ?? null,
     debtFreeDate: plan?.debtFreeDate ?? null,
+    /** Each debt's place in the order the plan finishes them (`finishOrder`, fed the server's payoff days). */
+    finishRank,
     /** The server's payoff day per debt (weekly only). */
     payoffs: plan?.payoffs ?? null,
   };
@@ -114,10 +118,10 @@ function usePayPieces(s: PayThisFridayState) {
     );
   const thisWeek = () => {
     const f = weekFigureAndTargets(s.week, s.paidHere);
-    return f ? weekTargetPieces(f.targets, f.figure, names.savedName) : [];
+    return f ? weekTargetPieces(f.targets, f.figure, names.savedName, s.finishRank) : [];
   };
   const forWeek = (w: { date: string; paid: number; targets: Array<{ debtId: string; name: string; amount: number; paidOff: boolean }> }) =>
-    weekTargetPieces(w.targets, w.paid, names.savedName);
+    weekTargetPieces(w.targets, w.paid, names.savedName, s.finishRank);
   return { details, thisWeek, forWeek, open };
 }
 

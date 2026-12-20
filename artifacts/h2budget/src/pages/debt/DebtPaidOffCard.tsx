@@ -94,9 +94,8 @@ export function DebtPaidOffCard({
   const openLeft = (el: HTMLElement) => void loadSources().then((m) => details.open(m.debtLeftSource(p.debts, names.debtName, p.totalBalance), el));
   const openOrder = (el: HTMLElement) => {
     const monthIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-15`;
-    const ids = weeklyOn ? (wk?.payoffs ?? []).map((x) => x.debtId) : p.payoffOrder.map((d) => d.id);
     const goneOn = weeklyOn ? weeklyGoneOn(wk) : (id: string) => (p.killById.get(id) ? monthIso(p.killById.get(id)!.date) : null);
-    void loadSources().then((m) => details.open(m.debtOrderSource(!!weeklyOn, p.debts, ids, goneOn, names.debtName), el));
+    void loadSources().then((m) => details.open(m.debtOrderSource(!!weeklyOn, p.debts, goneOn, names.debtName), el));
   };
   const chipBtn = `!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 ${hero ? "focus-visible:ring-hero-ink/60" : ""}`;
 

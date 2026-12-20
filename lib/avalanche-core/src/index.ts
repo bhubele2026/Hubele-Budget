@@ -208,6 +208,7 @@ export {
   type RunSummary,
   type DebtFreeRange,
 } from "./debtPlan";
+export { finishOrder, isoDayNumber } from "./finishOrder";
 export {
   classifyLiabilityRow,
   decomposeDelta,

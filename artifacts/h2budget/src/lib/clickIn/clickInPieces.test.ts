@@ -36,10 +36,12 @@ describe("debt pieces", () => {
     expect(debtBalancePieces([DEBTS[3]!], nameOf)).toEqual([]);
   });
   it("the payoff order lists the same debts and the same total", () => {
-    const p = payoffOrderPieces(DEBTS, ["d3", "d1", "d2"], (id) => (id === "d2" ? null : "2028-03-15"), nameOf);
-    expect(p.map((x) => x.key)).toEqual(["d3", "d1", "d2"]);
+    const p = payoffOrderPieces(DEBTS, (id) => (id === "d2" ? null : "2028-03-15"), nameOf);
+    // d1 and d3 go the same day at the same rate, so the name decides (Cedar, Maple); d2 never goes, last.
+    expect(p.map((x) => x.key)).toEqual(["d1", "d3", "d2"]);
     expect(total(p)).toBe(toCents(remainingDebtTotal(DEBTS)));
     expect(p[0]!.sub).toBe("Gone Mar 2028");
+    expect(p[1]!.sub).toBe("Gone Mar 2028");
     expect(p[2]!.sub).toBe("No payoff date");
   });
   it("a week's targets add up to the figure; a cent the plan did not place is one line", () => {

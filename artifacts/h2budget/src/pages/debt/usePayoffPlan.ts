@@ -8,6 +8,8 @@
 import { useMemo } from "react";
 import { useGetAvalancheExtra, useGetAvalancheSettings, useListDebts } from "@workspace/api-client-react";
 import { useSpine } from "@/hooks/useSpine";
+import { useCardNames } from "@/hooks/use-card-names";
+import { finishOrder } from "@workspace/avalanche-core";
 import {
   fmtMonth,
   simulateWithSolvableFallback,
@@ -49,6 +51,8 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
   const activeDebts = useMemo(() => simDebts.filter((d) => (d.status ?? "active") === "active"), [simDebts]);
   const sortedActive = useMemo(() => sortDebts(activeDebts), [activeDebts]);
 
+  const cardNames = useCardNames();
+  const debtById = useMemo(() => new Map((debts ?? []).map((d) => [d.id, d] as const)), [debts]);
   const killById = useMemo(() => {
     const m = new Map<string, { date: Date; monthIndex: number }>();
     for (const k of sim.killedOrder) m.set(k.id, { date: k.date, monthIndex: k.monthIndex });
@@ -72,16 +76,15 @@ export function usePayoffPlan(draftManualExtra: number | null = null) {
   }, [sim.months, activeDebts, fallback.effectiveDebts, sortedActive]);
   const planTargetIds = useMemo(() => new Set(planTargets.map((d) => d.id)), [planTargets]);
 
-  /** The open debts in the avalanche's order: the month each one is gone, soonest first; any that never go last. */
+  /** The open debts in the order the plan finishes them (`finishOrder`: the month each one is gone, soonest first; a tie goes to the higher rate, then name); any the plan never finishes go last. */
   const payoffOrder = useMemo(() => {
-    const rank = new Map<string, number>();
-    sim.killedOrder.forEach((k, i) => rank.set(k.id, i));
-    const never = sortedActive.filter((d) => !rank.has(d.id));
-    const dies = [...activeDebts]
-      .filter((d) => rank.has(d.id))
-      .sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    const dies = finishOrder(
+      activeDebts.filter((d) => killById.has(d.id)).map((d) => ({ ...d, name: cardNames.debtName(debtById.get(d.id) ?? ({ name: d.name } as never)) })),
+      (d) => killById.get(d.id)!.monthIndex,
+    ).map((d) => activeDebts.find((x) => x.id === d.id)!);
+    const never = sortedActive.filter((d) => !killById.has(d.id));
     return [...dies, ...never];
-  }, [sim.killedOrder, activeDebts, sortedActive]);
+  }, [killById, activeDebts, sortedActive, cardNames, debtById]);
 
   /** Balance left at the end of each month, for the payoff line (the plan's own months). */
   const lineData = useMemo(

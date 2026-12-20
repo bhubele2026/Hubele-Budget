@@ -53,6 +53,7 @@ import {
   interestIfMinOnly,
   monthsIfMinOnly,
 } from "@/lib/avalanche";
+import { finishOrder, isoDayNumber } from "@workspace/avalanche-core";
 import { debtToSim, effectiveDebtBalance } from "@/lib/debtBalance";
 import { DebtPendingHint } from "@/components/debt-pending-hint";
 import { Trash2, Plus, RefreshCw, X, ClipboardPaste } from "lucide-react";
@@ -210,8 +211,16 @@ export default function AvalanchePage() {
   const openDebts = useMemo(() => {
     const open = payoffOrder.filter((d) => d.balance > PAID_OFF_EPSILON);
     if (!serverPayoff) return open;
-    return [...open].sort((a, b) => (serverPayoff.get(a.id) ?? "9999").localeCompare(serverPayoff.get(b.id) ?? "9999"));
-  }, [payoffOrder, serverPayoff]);
+    // The one rule (`finishOrder`), fed the server's payoff days: the picture reads the same days.
+    const rows = new Map((debts ?? []).map((r) => [r.id, r] as const));
+    return finishOrder(
+      open.map((d) => ({ ...d, name: rows.get(d.id) ? cardNames.debtName(rows.get(d.id)!) : d.name })),
+      (d) => {
+        const day = serverPayoff.get(d.id);
+        return day ? isoDayNumber(day) : null;
+      },
+    ).map((d) => open.find((x) => x.id === d.id)!);
+  }, [payoffOrder, serverPayoff, debts, cardNames]);
   // "Now": the debt(s) this week's payment goes to (weekly), else this month's targets.
   const nowIds = useMemo(() => {
     if (weeklyOn && fri.week) {

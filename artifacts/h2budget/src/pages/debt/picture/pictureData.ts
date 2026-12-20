@@ -5,6 +5,7 @@
 //   - N is the plan's own length, so the last month is the debt-free month the page prints.
 // The sum of the layers in any month is the plan's `totalBalanceEnd` for that month (pinned in the tests).
 import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, pendingPaymentTotalOf, type PendingAwareDebt } from "@workspace/avalanche-core/pendingDebt";
+import { finishOrder } from "@workspace/avalanche-core";
 import type { SimResult } from "@/lib/avalanche";
 
 const EPS = 0.005;
@@ -172,7 +173,7 @@ export function buildPicture(
     });
   }
   if (debts.length === 0) return null;
-  debts.sort(byPayoff);
+  sortByPayoff(debts);
   const xs = Array.from({ length: N + 1 }, (_, i) => i);
   return {
     unit: "month",
@@ -189,9 +190,8 @@ export function buildPicture(
   };
 }
 
-/** The order the plan finishes the debts, which is the victim number: the day it is gone, and when two go the same day the HIGHER rate first, then name. */
-export const byPayoff = (a: PictureDebt, b: PictureDebt) =>
-  a.payoffX - b.payoffX || b.apr - a.apr || a.name.localeCompare(b.name);
+/** The order the plan finishes the debts, which is the victim number: `finishOrder`, the one rule every page reads (the day it is gone; a tie goes to the higher rate, then name). */
+const sortByPayoff = (debts: PictureDebt[]): void => void debts.splice(0, debts.length, ...finishOrder(debts, (d) => d.payoffX));
 const sum = (debts: PictureDebt[], i: number) => debts.reduce((s, d) => s + d.series[i]!, 0);
 
 /** The shape of `GET /avalanche/weekly/picture` this file reads (the generated type carries the same fields). */
@@ -269,7 +269,7 @@ export function buildWeeklyPicture(
       };
     });
   if (debts.length === 0) return null;
-  debts.sort(byPayoff);
+  sortByPayoff(debts);
   const xMax = dayX(w.debtFreeDate);
   // Axis: today, then the 1st of every month up to the debt-free day.
   const ticks: PictureData["ticks"] = [{ x: 0, label: "Today" }];
