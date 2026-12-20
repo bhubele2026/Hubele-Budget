@@ -87,6 +87,7 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0271 | NEWBANK (import_floor_date: an added account never imports before its link month) |
 | | | 0270 | PERF-2 (revision triggers for the page answers' cache: debt milestones, sync attempts) |
 | | | 0272 | WATCH card plan (card_plan_accounts, card_plan_rules: the Watch's card-plan stage) |
+| | | 0273 | ON-ITS-WAY (transactions.not_from_checking: a card payment paid from somewhere other than the main checking account) |
 
 Packages may merge out of numeric order. The runner applies any file it has not
 recorded, whatever its number, so a lower-numbered file that lands later still

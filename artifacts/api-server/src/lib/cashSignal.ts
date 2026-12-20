@@ -1,7 +1,7 @@
 import { recurringItemsTable } from "@workspace/db";
 import { curveStartBalance, selectNextPaycheck, walkLedger } from "@workspace/avalanche-core";
 import { savingsDepositsOf } from "./savingsLedger";
-import { buildForecastLedger, type ForecastLedger, type LedgerItem } from "./forecastLedger";
+import { buildForecastLedger, curveHeldDollars, type ForecastLedger, type LedgerItem } from "./forecastLedger";
 import type { HookPayoff } from "./everydayHooks";
 import type { CorrectionOverlay } from "./correctionOverlay";
 import type { SnapshotAccountResolution } from "./resolveSnapshotAccount";
@@ -557,7 +557,7 @@ async function buildCashSignalDetailed(
   // Roll the balance forward from anchor up to (but not including) fromDate
   // so `startingBalance` reflects what the bank should be on the chart's
   // first day.
-  const startingBalance = curveStartBalance(items, ledger.startBalanceAtAnchor, fromISO, ledger.savings.heldCents / 100);
+  const startingBalance = curveStartBalance(items, ledger.startBalanceAtAnchor, fromISO, curveHeldDollars(ledger));
 
   // ⭐ (PR-B1) The daily series in [fromDate, toDate] and the window stats —
   // `walkLedger` (avalanche-core) is this loop, moved verbatim; the three

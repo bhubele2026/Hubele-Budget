@@ -6089,6 +6089,17 @@ export interface BudgetDayRows {
     limit: number;
     rows: ClickInRow[];
 }
+/**
+ * The card payments on their way to checking (click-in shape). Each row's `amount` is negative; `id` is the card's payment row.
+ */
+export interface OnItsWayRows {
+    /** Dollars, two decimals, negative: the sum of ALL the held rows. */
+    total: string;
+    count: number;
+    capped: boolean;
+    limit: number;
+    rows: ClickInRow[];
+}
 export type BankingFlowRowsDir = (typeof BankingFlowRowsDir)[keyof typeof BankingFlowRowsDir];
 export declare const BankingFlowRowsDir: {
     readonly in: "in";

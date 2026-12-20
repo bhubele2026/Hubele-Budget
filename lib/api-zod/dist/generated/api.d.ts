@@ -10054,6 +10054,131 @@ export declare const GetMainBankResponse: zod.ZodObject<{
     }[];
     mainBankId: string | null;
 }>;
+/**
+ * (On its way) The payments a linked card shows that the main checking account's debit has not matched yet (`lib/onItsWay.ts`, the one function that decides it): each is held against checking from the card's date until its debit arrives. Rows are the card's own payment credits, largest first, each signed as the figure counts it: money leaving checking is negative, so `total` is the chip's "On its way −$X". `total` and `count` are for ALL the held rows; `rows` holds at most `limit`. Empty (`total` 0.00, no rows) for a household with nothing on its way. Read-only; no Plaid call.
+ * @summary The card payments on their way to checking, listed
+ */
+export declare const getOnItsWayQueryLimitDefault = 100;
+export declare const getOnItsWayQueryLimitMax = 100;
+export declare const GetOnItsWayQueryParams: zod.ZodObject<{
+    limit: zod.ZodDefault<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    limit: number;
+}, {
+    limit?: number | undefined;
+}>;
+export declare const GetOnItsWayResponse: zod.ZodObject<{
+    total: zod.ZodString;
+    count: zod.ZodNumber;
+    capped: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        kind: zod.ZodOptional<zod.ZodEnum<["adjustment"]>>;
+        id: zod.ZodString;
+        key: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        description: zod.ZodString;
+        accountName: zod.ZodString;
+        mask: zod.ZodNullable<zod.ZodString>;
+        categoryId: zod.ZodNullable<zod.ZodString>;
+        categoryName: zod.ZodNullable<zod.ZodString>;
+        pending: zod.ZodBoolean;
+        amount: zod.ZodString;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }, {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+}, {
+    count: number;
+    total: string;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        description: string;
+        amount: string;
+        categoryId: string | null;
+        pending: boolean;
+        categoryName: string | null;
+        name: string;
+        mask: string | null;
+        key: string;
+        accountName: string;
+        kind?: "adjustment" | undefined;
+    }[];
+    capped: boolean;
+}>;
+/**
+ * Sets or clears the flag on one card payment row. With `notFromChecking: true` the payment is never held as on its way; with `false` it is held again until its debit pairs. Writes the one flag and nothing else. 404 when the row is not a payment credit on one of this household's linked cards.
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export declare const SetNotFromCheckingParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+export declare const SetNotFromCheckingBody: zod.ZodObject<{
+    notFromChecking: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    notFromChecking: boolean;
+}, {
+    notFromChecking: boolean;
+}>;
+export declare const SetNotFromCheckingResponse: zod.ZodObject<{
+    id: zod.ZodString;
+    notFromChecking: zod.ZodBoolean;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+    notFromChecking: boolean;
+}, {
+    id: string;
+    notFromChecking: boolean;
+}>;
 export declare const DedupeTransactionsResponse: zod.ZodObject<{
     groupsScanned: zod.ZodNumber;
     duplicatesRemoved: zod.ZodNumber;

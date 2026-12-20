@@ -379,6 +379,10 @@ export const transactionsTable = pgTable(
     // `lib/ownTransfers.ts` together with `is_transfer`; null on every other
     // row. Added by lib/db/migrations/0264_own_account_transfers.sql (keep them equal).
     ownTransferPairId: uuid("own_transfer_pair_id"),
+    // A card payment row the owner marked as paid from somewhere other than the main checking account: it is never
+    // held as "on its way" (lib/onItsWay.ts). Set and unset by hand only. Added by
+    // lib/db/migrations/0273_transactions_not_from_checking.sql (keep them equal).
+    notFromChecking: boolean("not_from_checking").notNull().default(false),
     // (FIN-2) A row the household typed in that a Plaid sync merge adopted
     // (it took the Plaid transaction id). The pending-payment rule still reads
     // it as the household's own row. Set only by the two merges; added by
