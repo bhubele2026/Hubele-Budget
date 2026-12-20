@@ -112,6 +112,8 @@ export async function resolveAmexAnchor(
       and(
         eq(plaidAccountsTable.householdId, householdId),
         sql`${plaidItemsTable.institutionSlug} ~* '(amex|american[-_\\s]*express)'`,
+        // A checking or savings account at the issuer is a bank account, not a card.
+        sql`coalesce(${plaidAccountsTable.type}, '') <> 'depository'`,
       ),
     );
   for (const r of amexAcctRows) {

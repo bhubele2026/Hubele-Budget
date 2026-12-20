@@ -66,10 +66,12 @@ export async function computeImportCutoffForAccount(
   account: PlaidAccountRow,
   institutionSlug: string | null,
 ): Promise<string | null> {
+  // A bank account at the card issuer is not card-like: the card workbook's
+  // last day must not cut its history off.
   const isCreditLike =
     account.type === "credit" ||
     account.type === "loan" ||
-    institutionSlug === "amex";
+    (institutionSlug === "amex" && (account.type ?? "").toLowerCase() !== "depository");
   if (isCreditLike) {
     const linkedDebts = await db
       .select({ id: debtsTable.id })

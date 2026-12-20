@@ -230,3 +230,24 @@ export function institutionSlug(name: string | null | undefined): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 32) || "bank";
 }
+
+/**
+ * THE LEDGER A ROW'S SOURCE NAMES: decided by the ACCOUNT's type, never by
+ * the institution alone. `plaid:amex` is the CARD ledger (`CARD_LEDGER_SOURCES`),
+ * so a checking or savings account at a card issuer must not write it: its
+ * rows carry `plaid:<slug>-bank` instead and behave as the household's other
+ * bank rows do (Banking, the spending rules, the forecast, the Watch). Cards,
+ * loans and every other institution keep `plaid:<slug>` exactly as before.
+ */
+export const CARD_ISSUER_SLUGS: readonly string[] = ["amex", "apple-card"];
+
+/** Plaid account type of a bank account (cash), as opposed to a card or loan. */
+export function isDepositoryType(type: string | null | undefined): boolean {
+  return (type ?? "").trim().toLowerCase() === "depository";
+}
+
+export function plaidSourceFor(slug: string, accountType: string | null | undefined): string {
+  return CARD_ISSUER_SLUGS.includes(slug) && isDepositoryType(accountType)
+    ? `plaid:${slug}-bank`
+    : `plaid:${slug}`;
+}
