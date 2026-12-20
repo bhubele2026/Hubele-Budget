@@ -20,8 +20,10 @@ import { fmtMonth } from "@/lib/avalanche";
 // from rate or rounding never keeps a card stuck in the "active" layout.
 const PAID_OFF_EPSILON = 0.005;
 
+// A card paid past its balance reads a CREDIT (a negative figure, which the bank keeps and the server archives at: `<= 0.005`).
+// That is paid off the same as exactly $0.00: the sign never keeps a finished card out of "Paid off" or out of its month.
 export function isPaidOff(balance: number): boolean {
-  return Number.isFinite(balance) && Math.abs(balance) < PAID_OFF_EPSILON;
+  return Number.isFinite(balance) && balance < PAID_OFF_EPSILON;
 }
 
 // Parse a YYYY-MM-DD snapshot date in the local calendar so the rendered
