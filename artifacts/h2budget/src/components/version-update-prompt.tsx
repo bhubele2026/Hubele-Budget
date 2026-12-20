@@ -6,6 +6,7 @@ import {
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { APP_VERSION } from "@/lib/version";
+import { retirePersistence } from "@/lib/queryPersist";
 import { RefreshCw } from "lucide-react";
 
 // (#823) New-version reload prompt. The loaded bundle bakes its build
@@ -67,6 +68,8 @@ export function VersionUpdatePrompt() {
     const served = data?.version;
     if (served && served !== APP_VERSION) {
       setOutdated(true);
+      // (PERF) The device's copy of the last visit belongs to the build that wrote it: wipe it, write no more.
+      retirePersistence();
     }
   }, [data?.version, enabled]);
 
