@@ -520,7 +520,9 @@ export default function BillsPage() {
 
   // ── The month's three figures: the summary's own, as before (income and bills at their monthly rate, debt minimums) ──
   const incomeMonthly = Number(summary.monthly.income) || 0;
-  const billsMonthly = Number(summary.monthly.bills) || 0;
+  // (F2 item 4) Bills is the plain bills; the weekly everyday item's withdrawals are their own chip. Both are the server's figures.
+  const billsMonthly = Number(summary.monthly.billsExWeekly) || 0;
+  const weeklyMonthly = Number(summary.monthly.weekly) || 0;
   const debtMin = debtMinRows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
   const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", year: Number(currentMonth.slice(0, 4)) === Number(today.slice(0, 4)) ? undefined : "numeric" }).format(new Date(currentMonth + "T00:00:00"));
   const monthLong = new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(currentMonth + "T00:00:00"));
@@ -596,6 +598,7 @@ export default function BillsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone="good" data-testid="chip-in">In {whole(incomeMonthly)}</Chip>
             <Chip data-testid="chip-bills">Bills {whole(billsMonthly)}</Chip>
+            {weeklyMonthly > 0 ? <Chip data-testid="chip-weekly">Weekly {whole(weeklyMonthly)}</Chip> : null}
             <Chip data-testid="chip-debt">Debt {whole(debtMin)}</Chip>
             <span className="ml-1 inline-flex items-center rounded-full bg-hero-chip text-micro font-medium text-hero-ink">
               <button

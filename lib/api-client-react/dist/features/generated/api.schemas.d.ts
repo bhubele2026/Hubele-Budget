@@ -3574,6 +3574,10 @@ export interface BillsSummaryRow {
 export interface BillsSummaryMonthly {
     income: string;
     bills: string;
+    /** Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates */
+    weekly: string;
+    /** `bills` less `weekly`: the Bills page's Bills chip */
+    billsExWeekly: string;
     debtMin: string;
     totalOutflow: string;
     net: string;

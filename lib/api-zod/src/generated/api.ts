@@ -7914,6 +7914,14 @@ export const GetBillsSummaryResponse = zod.object({
   monthly: zod.object({
     income: zod.string(),
     bills: zod.string(),
+    weekly: zod
+      .string()
+      .describe(
+        "Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates",
+      ),
+    billsExWeekly: zod
+      .string()
+      .describe("`bills` less `weekly`: the Bills page's Bills chip"),
     debtMin: zod.string(),
     totalOutflow: zod.string(),
     net: zod.string(),

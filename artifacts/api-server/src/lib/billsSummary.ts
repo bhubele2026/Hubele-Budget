@@ -7,7 +7,9 @@ import {
   forecastResolutionsTable,
   transactionsTable,
   avalancheSettingsTable,
+  settingsTable,
 } from "@workspace/db";
+import { readEverydayHooks } from "@workspace/avalanche-core";
 import { expandItem, fmtISO, isPastOneTime, parseISO } from "./cashSignal";
 import { householdTodayDate } from "./householdClock";
 import { expiredHoldsRuleOn, readAnsweredRows } from "./supersededPending";
@@ -53,6 +55,13 @@ export type BillsSummary = {
   monthly: {
     income: string;
     bills: string;
+    /**
+     * ⭐ (F2 item 4) Of `bills`, the weekly everyday item's withdrawals this month (counted on its dates, as `bills` counts
+     * them): the Bills page's own "Weekly" chip. `bills` itself is unchanged (it still holds them).
+     */
+    weekly: string;
+    /** `bills` less `weekly`: the page's "Bills" chip. */
+    billsExWeekly: string;
     debtMin: string;
     totalOutflow: string;
     net: string;
@@ -390,7 +399,14 @@ export async function buildBillsSummary(
   const billRows: BillsSummaryRow[] = [];
   let incomeTotal = 0;
   let billsTotal = 0;
+  let weeklyTotal = 0;
   let active = 0;
+  // ⭐ (F2 item 4) The weekly everyday item (`preferences.everydayHooks.weekly`): its withdrawals are the Weekly chip, not Bills.
+  const [hookSettings] = await db
+    .select({ preferences: settingsTable.preferences })
+    .from(settingsTable)
+    .where(eq(settingsTable.userId, ownerUserId));
+  const weeklyHookId = readEverydayHooks(hookSettings?.preferences ?? null).weekly?.recurringItemId ?? null;
 
   const sortedItems = [...items].sort((a, b) => a.name.localeCompare(b.name));
   for (const item of sortedItems) {
@@ -408,7 +424,10 @@ export async function buildBillsSummary(
     if (item.active === "true" && !isPastOneTime(item, fmtISO(today))) {
       active++;
       if (item.kind === "income") incomeTotal += monthlyAmount;
-      else billsTotal += monthlyAmount;
+      else {
+        billsTotal += monthlyAmount;
+        if (weeklyHookId !== null && item.id === weeklyHookId) weeklyTotal += monthlyAmount;
+      }
     }
   }
 
@@ -428,6 +447,8 @@ export async function buildBillsSummary(
     monthly: {
       income: fixed2(incomeTotal),
       bills: fixed2(billsTotal),
+      weekly: fixed2(weeklyTotal),
+      billsExWeekly: fixed2(billsTotal - weeklyTotal),
       debtMin: fixed2(debtMin),
       totalOutflow: fixed2(totalOutflow),
       net: fixed2(net),

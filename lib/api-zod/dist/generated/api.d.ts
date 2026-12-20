@@ -15151,6 +15151,8 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
     monthly: zod.ZodObject<{
         income: zod.ZodString;
         bills: zod.ZodString;
+        weekly: zod.ZodString;
+        billsExWeekly: zod.ZodString;
         debtMin: zod.ZodString;
         totalOutflow: zod.ZodString;
         net: zod.ZodString;
@@ -15162,8 +15164,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     }, {
@@ -15171,8 +15175,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     }>;
@@ -15200,8 +15206,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     };
@@ -15259,8 +15267,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     };

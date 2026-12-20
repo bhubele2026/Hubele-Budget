@@ -7435,10 +7435,12 @@ components:
         actualAmount: { type: string }
     BillsSummaryMonthly:
       type: object
-      required: [income, bills, debtMin, totalOutflow, net, active, monthStart, monthEnd]
+      required: [income, bills, weekly, billsExWeekly, debtMin, totalOutflow, net, active, monthStart, monthEnd]
       properties:
         income: { type: string }
         bills: { type: string }
+        weekly: { type: string, description: "Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates" }
+        billsExWeekly: { type: string, description: "`bills` less `weekly`: the Bills page's Bills chip" }
         debtMin: { type: string }
         totalOutflow: { type: string }
         net: { type: string }
