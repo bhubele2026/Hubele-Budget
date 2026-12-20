@@ -71,6 +71,7 @@ import {
 import {
   upsertPlaidAccountsFromApi,
   refreshPlaidAccountsForItem,
+  parkCardPrefs,
 } from "../lib/upsertPlaidAccount";
 import { cleanupMalformedTokenSiblings } from "../lib/plaidMalformedSiblingCleanup";
 import { debtsTable, forecastSettingsTable } from "@workspace/db";
@@ -555,13 +556,15 @@ router.post("/plaid/accounts-added", requireAuth, async (req, res): Promise<void
       itemRowId: item.id,
       institutionName: item.institutionName ?? null,
       accounts: acctResp.data.accounts,
+      ownerLinking: true,
     });
     try {
       await autoDetectCutoffsForItem(req.userId!, item.id, item.institutionSlug);
     } catch (e) {
       req.log.warn({ err: e, plaidItemRowId: item.id }, "autoDetectCutoffsForItem failed after adding accounts");
     }
-    await syncPlaidItemSerialized(req.userId!, item.id, { forceRefresh: true, syncOrigin: "manual" });
+    // The free sync only: adding accounts never calls the paid /transactions/refresh.
+    await syncPlaidItemSerialized(req.userId!, item.id, { syncOrigin: "manual" });
     try {
       await fetchLiabilitiesForItem(req.userId!, item.id);
     } catch (e) {
@@ -832,6 +835,7 @@ router.post("/plaid/exchange", requireAuth, async (req, res): Promise<void> => {
         itemRowId: item!.id,
         institutionName: item!.institutionName ?? null,
         accounts: acctResp.data.accounts,
+        ownerLinking: true,
       });
     } catch (e) {
       // (#367) Unify Plaid log context: every line touching a Plaid
@@ -1381,7 +1385,7 @@ router.delete("/plaid/items/:id", requireAuth, async (req, res): Promise<void> =
   // itself is cleared automatically; we just need to flip Plaid-sourced
   // fields back to manual so they no longer display Plaid badges/timestamps.
   const itemAccounts = await db
-    .select({ id: plaidAccountsTable.id })
+    .select({ id: plaidAccountsTable.id, accountId: plaidAccountsTable.accountId, mask: plaidAccountsTable.mask, name: plaidAccountsTable.name })
     .from(plaidAccountsTable)
     .where(
       and(
@@ -1390,6 +1394,13 @@ router.delete("/plaid/items/:id", requireAuth, async (req, res): Promise<void> =
       ),
     );
   const itemAcctIds = itemAccounts.map((a) => a.id);
+  // The owner's per-card names, tiers, cadence and payoff choice wait under last four + name, so the
+  // same card linked again takes them back.
+  try {
+    await parkCardPrefs(req.householdId!, itemAccounts);
+  } catch (e) {
+    req.log.warn({ err: e }, "could not park card settings on disconnect");
+  }
   if (itemAcctIds.length > 0) {
     await db
       .update(debtsTable)

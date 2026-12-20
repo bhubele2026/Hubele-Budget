@@ -1,3 +1,4 @@
+import { followRotatedAccountId, type PrefExecutor } from "./upsertPlaidAccount";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -173,6 +174,13 @@ export async function dedupePlaidAccountsForUser(
       survivor: Bundle,
       loser: Bundle,
     ): Promise<void> => {
+      // The owner's per-card names, tiers, cadence and payoff choice follow the merged card.
+      await followRotatedAccountId(
+        loser.acct.householdId ?? survivor.acct.householdId ?? "",
+        loser.acct.accountId,
+        survivor.acct.accountId,
+        { ex: tx as unknown as PrefExecutor, skipTransactions: true },
+      );
       // transactions.plaidAccountId is the external Plaid account_id text.
       if (loser.acct.accountId !== survivor.acct.accountId) {
         const updatedTxns = await tx
@@ -426,15 +434,16 @@ export async function dedupePlaidAccountsForUser(
         if (xs !== ys) return xs - ys;
         return y.length - x.length;
       });
+      // Never a guess. Rows fold into each other only when the match is certain: every live lane
+      // holds EXACTLY ONE row of this kind (a re-link's twin), and old rows the latest list no longer
+      // names fold only into a single live row. Two alike cards on a lane, or three alike in all,
+      // are left exactly as they are (history, names and payoff choice stay on the row they were on).
       const lead = laneList[0]!;
-      for (const other of laneList.slice(1)) {
-        for (let k = 0; k < Math.min(lead.length, other.length); k++) {
-          await mergeLoserIntoSurvivor(lead[k]!, other[k]!);
-        }
+      if (laneList.every((l) => l.length === 1)) {
+        for (const other of laneList.slice(1)) await mergeLoserIntoSurvivor(lead[0]!, other[0]!);
       }
-      // Rows the latest list no longer names fold into a live account, one each.
-      for (let k = 0; k < Math.min(stale.length, lead.length); k++) {
-        await mergeLoserIntoSurvivor(lead[k]!, stale[k]!);
+      if (listed.length === 1 || (laneList.length > 1 && laneList.every((l) => l.length === 1))) {
+        for (const old of stale) await mergeLoserIntoSurvivor(lead[0]!, old);
       }
     }
 

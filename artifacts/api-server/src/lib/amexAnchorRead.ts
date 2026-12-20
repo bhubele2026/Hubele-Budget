@@ -124,7 +124,7 @@ export async function resolveAmexAnchor(
     if (r.accountId) amexPlaidAccountIdSet.add(r.accountId);
   }
   // (#gold, retired 12/19) The Delta SkyMiles charge card used to be left out of
-  // this set so its (~$11.5k) balance could not inflate the anchor and the chart.
+  // this set so its large balance could not inflate the anchor and the chart.
   // The owner's rule now: every linked card is paid in full and must be visible,
   // so a Delta card counts here like any other card (the Plaid-liability sum, the
   // debt-row sum and the combined chart all read this one set). What the

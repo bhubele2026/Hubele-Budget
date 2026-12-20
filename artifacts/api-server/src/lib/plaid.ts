@@ -208,22 +208,30 @@ export const PLAID_COUNTRY_CODES = [CountryCode.Us];
 
 export type { PlaidTxn, RemovedTransaction };
 
-const SLUG_OVERRIDES: Record<string, string> = {
-  "american express": "amex",
-  "amex": "amex",
+// The card issuers' own names, matched as the issuer, not as a piece of some other
+// bank's name ("Pineapple Federal Credit Union", "Apple Bank", "Goldman Sachs Bank
+// Savings" are not the card issuers). Whole words for the long names, the whole name
+// for the short ones.
+const SLUG_WORDS: Array<[RegExp, string]> = [
+  [/(^|[^a-z0-9])american express($|[^a-z0-9])/, "amex"],
+  [/(^|[^a-z0-9])amex($|[^a-z0-9])/, "amex"],
   // Apple Card (issued by Goldman Sachs) — pin to a stable slug so its rows
   // carry source "plaid:apple-card" and can be folded into the Amex/cards
   // page without renaming anything.
-  "apple card": "apple-card",
-  "apple": "apple-card",
+  [/(^|[^a-z0-9])apple card($|[^a-z0-9])/, "apple-card"],
+];
+const SLUG_EXACT: Record<string, string> = {
+  apple: "apple-card",
   "goldman sachs": "apple-card",
 };
 
 export function institutionSlug(name: string | null | undefined): string {
   if (!name) return "bank";
   const lower = name.toLowerCase().trim();
-  for (const [needle, slug] of Object.entries(SLUG_OVERRIDES)) {
-    if (lower.includes(needle)) return slug;
+  const exact = SLUG_EXACT[lower];
+  if (exact) return exact;
+  for (const [re, slug] of SLUG_WORDS) {
+    if (re.test(lower)) return slug;
   }
   return lower
     .replace(/[^a-z0-9]+/g, "-")

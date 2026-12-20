@@ -1435,7 +1435,7 @@ export async function syncPlaidItem(
       accountsRefreshed = true;
       try {
         const { refreshPlaidAccountsForItem } = await import("./upsertPlaidAccount");
-        await refreshPlaidAccountsForItem({ userId, itemRowId });
+        await refreshPlaidAccountsForItem({ userId, itemRowId, insertOnly: true });
         const fresh = await db
           .select()
           .from(plaidAccountsTable)

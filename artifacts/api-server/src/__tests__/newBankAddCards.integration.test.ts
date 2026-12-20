@@ -27,6 +27,7 @@ type Acct = { account_id: string; name: string; official_name?: string; type: st
 let nextExchangeItemId = "item-x";
 let nextAccounts: Acct[] = [];
 let lastLinkTokenRequest: Record<string, unknown> | null = null;
+let refreshCalls = 0;
 
 vi.mock("../lib/plaid", async () => {
   const actual = await vi.importActual<typeof import("../lib/plaid")>("../lib/plaid");
@@ -41,6 +42,7 @@ vi.mock("../lib/plaid", async () => {
         lastLinkTokenRequest = req;
         return { data: { link_token: "link-sandbox-test", expiration: "2026-12-31T00:00:00Z" } };
       },
+      transactionsRefresh: async () => { refreshCalls += 1; return { data: {} }; },
       transactionsSync: async () => ({ data: { added: [], modified: [], removed: [], next_cursor: "c1", has_more: false } }),
       transactionsGet: async () => ({ data: { transactions: [], total_transactions: 0 } }),
       accountsBalanceGet: async () => ({ data: { accounts: [] } }),
@@ -54,7 +56,8 @@ import plaidRouter from "../routes/plaid";
 import { dedupePlaidAccountsForUser, splitByKind } from "../lib/dedupePlaidAccounts";
 import { readMainBank } from "../lib/mainBank";
 import { listCheckingAccounts } from "../routes/forecast";
-import { upsertPlaidAccountsFromApi } from "../lib/upsertPlaidAccount";
+import { upsertPlaidAccountsFromApi, upsertPlaidAccountFromApi } from "../lib/upsertPlaidAccount";
+import { institutionSlug } from "../lib/plaid";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -90,6 +93,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await cleanup();
   lastLinkTokenRequest = null;
+  refreshCalls = 0;
 });
 
 const card = (id: string, name: string, mask: string, extra: Partial<Acct> = {}): Acct => ({
@@ -147,6 +151,9 @@ describe("fresh link of a second item at the same institution", () => {
     const accts = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
     expect(accts).toHaveLength(4);
     expect(new Set(accts.map((x) => x.accountId))).toEqual(new Set(["new-a", "new-b", "new-c", "new-d"]));
+    // Only what the owner linked just now can switch own-account pairing on: the two cards that
+    // were already there keep their flag, the two the owner added are the owner's own link.
+    expect(accts.filter((x) => !x.beforeOwnTransfers).map((x) => x.accountId).sort()).toEqual(["new-c", "new-d"]);
     // The two existing rows kept their row ids.
     const ids = new Set(accts.map((x) => x.id));
     expect(ids.has(a.id) && ids.has(b.id)).toBe(true);
@@ -239,29 +246,64 @@ describe("two accounts in one Plaid response are two accounts", () => {
     expect(await count("q2")).toBe(2);
   });
 
-  it("a re-link twin on another item still merges, one per card", async () => {
+  it("a re-link twin on another item merges when each side holds exactly one such card", async () => {
     const i1 = await seedItem();
     const i2 = await seedItem();
     await seedAccount(i1.id, card("r1", "Platinum Card", "4040"));
-    await seedAccount(i1.id, card("r2", "Platinum Card", "4040"));
     await seedAccount(i2.id, card("r3", "Platinum Card", "4040"));
-    await seedAccount(i2.id, card("r4", "Platinum Card", "4040"));
-    const report = await dedupePlaidAccountsForUser(TEST_USER);
-    expect(report.duplicatesRemoved).toBe(2);
-    expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(2);
-  });
-
-  it("a stale twin the latest list no longer names folds into the live card; the live sibling stays", async () => {
-    const it = await seedItem();
-    await seedAccount(it.id, card("t1", "Platinum Card", "6061"));
-    await seedAccount(it.id, card("t2", "Platinum Card", "6061"));
-    await seedAccount(it.id, card("t3-old", "Platinum Card", "6061"), false);
-    await seedTxn("t3-old", 2);
     const report = await dedupePlaidAccountsForUser(TEST_USER);
     expect(report.duplicatesRemoved).toBe(1);
+    expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(1);
+  });
+
+  it("alike cards on both items are not guessed: nothing folds, history stays where it is", async () => {
+    const i1 = await seedItem();
+    const i2 = await seedItem();
+    await seedAccount(i1.id, card("r1", "Platinum Card", "4041"));
+    await seedAccount(i1.id, card("r2", "Platinum Card", "4041"));
+    await seedAccount(i2.id, card("r3", "Platinum Card", "4041"));
+    await seedAccount(i2.id, card("r4", "Platinum Card", "4041"));
+    for (const [id, n] of [["r1", 1], ["r2", 2], ["r3", 3], ["r4", 4]] as const) await seedTxn(id, n);
+    const report = await dedupePlaidAccountsForUser(TEST_USER);
+    expect(report.duplicatesRemoved).toBe(0);
+    expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(4);
+    expect([await count("r1"), await count("r2"), await count("r3"), await count("r4")]).toEqual([1, 2, 3, 4]);
+  });
+
+  it("a card with one live row takes its stale twin; with two alike live rows the stale ones stay", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("u1", "Platinum Card", "6062"));
+    await seedAccount(it.id, card("u1-old", "Platinum Card", "6062"), false);
+    await seedTxn("u1-old", 2);
+    expect((await dedupePlaidAccountsForUser(TEST_USER)).duplicatesRemoved).toBe(1);
+    expect(await count("u1")).toBe(2);
+    await cleanup();
+    const it2 = await seedItem();
+    await seedAccount(it2.id, card("t1", "Platinum Card", "6061"));
+    await seedAccount(it2.id, card("t2", "Platinum Card", "6061"));
+    await seedAccount(it2.id, card("t3-old", "Platinum Card", "6061"), false);
+    await seedTxn("t3-old", 2);
+    expect((await dedupePlaidAccountsForUser(TEST_USER)).duplicatesRemoved).toBe(0);
     const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
-    expect(rows.map((r) => r.accountId).sort()).toEqual(["t1", "t2"]);
-    expect((await count("t1")) + (await count("t2"))).toBe(2);
+    expect(rows.map((r) => r.accountId).sort()).toEqual(["t1", "t2", "t3-old"]);
+    expect(await count("t3-old")).toBe(2);
+  });
+
+  it("a merge carries the card's names and payoff choice to the row that stays, whichever row held them", async () => {
+    for (const holder of ["m1", "m2"]) {
+      await cleanup();
+      const i1 = await seedItem();
+      const i2 = await seedItem();
+      await seedAccount(i1.id, card("m1", "Gold Card", "4242"));
+      await seedAccount(i2.id, card("m2", "Gold Card", "4242"));
+      await db.insert(settingsTable).values({ userId: TEST_USER, preferences: { amexCardNames: { [holder]: "Travel" }, amexCardPayoffMode: { [holder]: "debt_plan" } } });
+      expect((await dedupePlaidAccountsForUser(TEST_USER)).duplicatesRemoved).toBe(1);
+      const [left] = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+      const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, TEST_USER));
+      const prefs = s!.preferences as Record<string, Record<string, string>>;
+      expect(prefs.amexCardNames).toEqual({ [left!.accountId]: "Travel" });
+      expect(prefs.amexCardPayoffMode).toEqual({ [left!.accountId]: "debt_plan" });
+    }
   });
 
   it("a card and a checking account that share a last four are never twins", async () => {
@@ -342,6 +384,99 @@ describe("Add another account from this bank", () => {
     expect(rows.map((x) => x.accountId).sort()).toEqual(["e1", "e2", "e3"]);
     expect(rows.every((x) => x.itemId === it.id)).toBe(true);
     expect(await count("e1")).toBe(4);
+    // The owner's act of adding accounts is the owner's link: the two new accounts are false, e1 is untouched.
+    expect(Object.fromEntries(rows.map((x) => [x.accountId, x.beforeOwnTransfers]))).toEqual({ e1: true, e2: false, e3: false });
+    // The free sync only: never the paid /transactions/refresh.
+    expect(refreshCalls).toBe(0);
     expect(await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.userId, TEST_USER))).toHaveLength(1);
+  });
+});
+
+describe("every other way an account is added leaves own-account pairing off", () => {
+  it("the plain upsert, the background refresh and a missing row each insert it as already-there", async () => {
+    const it = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const bank = (id: string, mask: string) => ({ account_id: id, name: `Account ${mask}`, mask, type: "depository", subtype: "checking" });
+    await upsertPlaidAccountFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", account: bank("z1", "1212") });
+    await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z2", "3434")] });
+    await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z3", "5656")], insertOnly: true });
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(Object.fromEntries(rows.map((x) => [x.accountId, x.beforeOwnTransfers]))).toEqual({ z1: true, z2: true, z3: true });
+    // The same call made as the owner's link is the one that creates a false.
+    await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Cedar Hollow Bank", accounts: [bank("z4", "7878")], ownerLinking: true });
+    const after = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.accountId, "z4"));
+    expect(after[0]!.beforeOwnTransfers).toBe(false);
+  });
+
+  it("the background refresh never moves an account another item lists, nor adds its look-alike", async () => {
+    const i1 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const i2 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const row = await seedAccount(i1.id, { account_id: "dup-1", name: "Cedar Checking", type: "depository", subtype: "checking", mask: "9090" });
+    await seedTxn("dup-1", 3);
+    const res = await upsertPlaidAccountsFromApi({
+      householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: i2.id, institutionName: "Cedar Hollow Bank", insertOnly: true,
+      accounts: [
+        { account_id: "dup-1", name: "Cedar Checking", mask: "9090", type: "depository", subtype: "checking" },
+        { account_id: "dup-2", name: "Cedar Checking", mask: "9090", type: "depository", subtype: "checking" },
+      ],
+    });
+    expect(res.map((r) => r.outcome)).toEqual(["skipped", "skipped"]);
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(row.id);
+    expect(rows[0]!.itemId).toBe(i1.id);
+    expect(await count("dup-1")).toBe(3);
+  });
+});
+
+describe("a disconnected card linked again takes its settings back", () => {
+  it("names and the payoff choice wait under last four and name, and follow the new account id", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("gone-1", "Gold Card", "9933"));
+    await seedAccount(it.id, card("gone-2", "Blue Cash Everyday", "9944"));
+    await db.insert(settingsTable).values({
+      userId: TEST_USER,
+      preferences: {
+        amexCardNames: { "gone-1": "Travel" },
+        amexCardPayoffMode: { "gone-1": "debt_plan", "gone-2": "in_full" },
+        amexCardCadence: { "gone-2": "monthly" },
+      },
+    });
+    const del = await fetch(`${baseUrl}/plaid/items/${it.id}`, { method: "DELETE" });
+    expect(del.status).toBe(204);
+    expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(0);
+    nextExchangeItemId = `again-${randomUUID().slice(0, 8)}`;
+    nextAccounts = [card("back-2", "Blue Cash Everyday", "9944"), card("back-1", "Gold Card", "9933")];
+    const r = await fetch(`${baseUrl}/plaid/exchange`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ publicToken: "public-sandbox-x" }) });
+    expect(r.status).toBe(200);
+    const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, TEST_USER));
+    const prefs = s!.preferences as Record<string, Record<string, string>>;
+    expect(prefs.amexCardNames).toEqual({ "back-1": "Travel" });
+    expect(prefs.amexCardPayoffMode).toEqual({ "back-1": "debt_plan", "back-2": "in_full" });
+    expect(prefs.amexCardCadence).toEqual({ "back-2": "monthly" });
+  });
+
+  it("two cards sharing last four and name are not parked (which is which cannot be told)", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("same-1", "Platinum Card", "9955"));
+    await seedAccount(it.id, card("same-2", "Platinum Card", "9955"));
+    await db.insert(settingsTable).values({ userId: TEST_USER, preferences: { amexCardPayoffMode: { "same-1": "in_full" } } });
+    await fetch(`${baseUrl}/plaid/items/${it.id}`, { method: "DELETE" });
+    const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, TEST_USER));
+    expect(JSON.stringify((s!.preferences as Record<string, unknown>).amexCardPayoffMode)).not.toContain("parked");
+  });
+});
+
+describe("the issuer is matched as the issuer", () => {
+  it("only the card issuers' own names get the card slugs", () => {
+    expect(institutionSlug("American Express")).toBe("amex");
+    expect(institutionSlug("American Express National Bank")).toBe("amex");
+    expect(institutionSlug("Amex")).toBe("amex");
+    expect(institutionSlug("Apple Card")).toBe("apple-card");
+    expect(institutionSlug("Apple")).toBe("apple-card");
+    expect(institutionSlug("Goldman Sachs")).toBe("apple-card");
+    expect(institutionSlug("Pineapple Federal Credit Union")).toBe("pineapple-federal-credit-union");
+    expect(institutionSlug("Apple Bank")).toBe("apple-bank");
+    expect(institutionSlug("Goldman Sachs Bank USA")).toBe("goldman-sachs-bank-usa");
+    expect(institutionSlug("Examexample Savings")).toBe("examexample-savings");
   });
 });

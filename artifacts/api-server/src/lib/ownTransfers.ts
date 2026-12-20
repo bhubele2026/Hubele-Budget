@@ -14,21 +14,26 @@
 //     has been linked AFTER own-account transfers shipped (`before_own_transfers`,
 //     migration 0266, is false on it). A household whose accounts were all there
 //     at the release changes no stored row: deploying is a no-op.
-//   - Only rows dated on or after the day that second account was first listed.
-//     Months before the household had two banks are never read or rewritten.
+//   - Only rows dated on or after the day that second account was first listed are
+//     written. One exception, one-sided on purpose: the NEW account's own rows from
+//     before that day may pair with the old account's rows, and only the new
+//     account's row is written (the transfer that funded it is not income); an old
+//     account's stored row is never touched, so past months do not move.
 //   - Only inside the lookback window. A mark older than the window, or on an
 //     account that is no longer listed, is never touched (past months stay put).
 //
 // WHICH ROWS MAY PAIR
-//   - Evidence on at least one side (Plaid's transfer category, the word
-//     "transfer", or the other account named): equal cents alone is not enough.
+//   - Evidence on BOTH rows (Plaid's detailed account-transfer or savings category,
+//     or the other account named): equal cents alone is not enough.
 //   - Never a row filed on an income or expense category, a card payment, a debt
-//     row, a row a person flagged by hand, or a pending row that was replaced.
+//     row, a deposit, a withdrawal, a cash advance, income, a Zelle/Venmo-type
+//     payment, a row a person flagged by hand, or a pending row that was replaced.
 
 import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { budgetCategoriesTable, db, plaidAccountsTable, transactionsTable } from "@workspace/db";
 import {
   OWN_TRANSFER_DAYS,
+  ownTransferBlocked,
   ownTransferEvidence,
   pairOwnAccountTransfers,
   type OwnTransferRow,
@@ -57,6 +62,14 @@ export function ownTransferStart(
   // With older accounts already there, the first new one is the second bank; otherwise the second account listed.
   const second = fresh.length < byCreated.length ? fresh[0]! : byCreated[1]!;
   return second.createdAt ? householdDayOf(second.createdAt) : null;
+}
+
+/** The accounts the owner linked on or after the start day: the only ones whose earlier rows may pair. */
+export function freshOwnTransferAccounts<T extends { createdAt: Date | null; beforeOwnTransfers: boolean }>(
+  accounts: readonly T[],
+  start: string,
+): T[] {
+  return accounts.filter((a) => !a.beforeOwnTransfers && a.createdAt != null && householdDayOf(a.createdAt) >= start);
 }
 
 export async function syncOwnAccountTransfers(
@@ -95,16 +108,18 @@ export async function syncOwnAccountTransfers(
       ),
     );
   const start = ownTransferStart(accounts);
-  if (!start) return none; // off: fewer than two banks, or nothing linked since the release
+  if (!start) return none; // off: fewer than two banks, or nothing linked by the owner since the release
   const externalIds = accounts.map((a) => a.accountId).filter((v): v is string => !!v);
   if (externalIds.length < 2) return none;
+  const freshIds = new Set(
+    freshOwnTransferAccounts(accounts, start)
+      .map((a) => a.accountId)
+      .filter((v): v is string => !!v),
+  );
 
-  // The window: the lookback, and never before the second bank was listed.
+  // The window is the lookback. Partners sit up to OWN_TRANSFER_DAYS earlier, so they are read too.
   const lookback = addDaysISO(today, -OWN_TRANSFER_LOOKBACK_DAYS);
-  const since = start > lookback ? start : lookback;
-  // Partners sit up to OWN_TRANSFER_DAYS earlier; they are read but never written outside the window.
-  const readFrom = addDaysISO(since, -OWN_TRANSFER_DAYS);
-  const readFromBounded = readFrom < start ? start : readFrom;
+  const readFrom = addDaysISO(lookback, -OWN_TRANSFER_DAYS);
 
   const candidates = await db
     .select({
@@ -120,6 +135,7 @@ export async function syncOwnAccountTransfers(
       isExternalCardPayment: t.isExternalCardPayment,
       paymentState: t.paymentState,
       pfcPrimary: t.pfcPrimary,
+      pfcDetailed: t.pfcDetailed,
       ownTransferPairId: t.ownTransferPairId,
     })
     .from(t)
@@ -127,7 +143,7 @@ export async function syncOwnAccountTransfers(
       and(
         eq(t.householdId, householdId),
         inArray(t.plaidAccountId, externalIds),
-        gte(t.occurredOn, readFromBounded),
+        gte(t.occurredOn, readFrom),
       ),
     );
   if (candidates.length === 0) return none;
@@ -159,28 +175,44 @@ export async function syncOwnAccountTransfers(
     if (c.categoryId && filedCats.has(c.categoryId)) continue;
     if (c.debtId || c.isExternalCardPayment || c.paymentState) continue;
     if ((c.pfcPrimary ?? "").toUpperCase() === "LOAN_PAYMENTS") continue;
+    if (ownTransferBlocked(c)) continue;
     rows.push({
       id: c.id,
       accountKey: c.plaidAccountId,
       cents: Math.round(Number(c.amount) * 100),
       date: c.occurredOn,
       evidence: ownTransferEvidence(
-        { accountKey: c.plaidAccountId, description: c.description, pfcPrimary: c.pfcPrimary },
+        { accountKey: c.plaidAccountId, description: c.description, pfcDetailed: c.pfcDetailed },
         names,
       ),
     });
   }
   const pairs = pairOwnAccountTransfers(rows);
-  const dateOf = new Map(candidates.map((c) => [c.id, c.occurredOn] as const));
-  const partnerNow = new Map(candidates.map((c) => [c.id, c.ownTransferPairId] as const));
+  const byId = new Map(candidates.map((c) => [c.id, c] as const));
+
+  // Which of a row's writes are allowed. A row dated before the start day is written only when it
+  // sits on an account the owner linked on or after that day (the transfer that funded it).
+  const writable = (id: string): boolean => {
+    const c = byId.get(id);
+    if (!c || !c.plaidAccountId) return false;
+    if (c.occurredOn < lookback) return false;
+    return c.occurredOn >= start || freshIds.has(c.plaidAccountId);
+  };
 
   let paired = 0;
   let cleared = 0;
   await db.transaction(async (tx) => {
     for (const [id, partner] of [...pairs.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-      // Only rows inside the window are written; an older row keeps whatever it carries.
-      if ((dateOf.get(id) ?? "") < since) continue;
-      if (partnerNow.get(id) === partner) continue;
+      if (!writable(id)) continue;
+      // A pair is written whole, or not at all: no half pair when the partner is older than the
+      // window. The one deliberate half: the partner is an old account's row from before the start
+      // day (the new account's own funding transfer), which is never touched.
+      if (!writable(partner)) {
+        const p = byId.get(partner);
+        const funding = !!p && p.occurredOn >= lookback && p.occurredOn < start && !freshIds.has(p.plaidAccountId ?? "");
+        if (!funding) continue;
+      }
+      if (byId.get(id)!.ownTransferPairId === partner) continue;
       await tx
         .update(t)
         .set({ isTransfer: true, ownTransferPairId: partner })
@@ -188,10 +220,10 @@ export async function syncOwnAccountTransfers(
       paired += 1;
     }
     for (const c of candidates) {
-      // Cleared only when the row is inside the window, still listed (it was read through a listed
-      // account), and its pairing no longer holds: the partner is gone, or the pair no longer qualifies.
+      // Cleared only when the row may be written, and its pairing no longer holds: the partner is
+      // gone, or the pair no longer qualifies.
       if (!c.ownTransferPairId || c.isTransferUserOverridden) continue;
-      if (c.occurredOn < since || pairs.has(c.id)) continue;
+      if (!writable(c.id) || pairs.has(c.id)) continue;
       // The sync's own heuristic marks nothing as a transfer (#666), so a pair that lapses is a plain row again.
       await tx
         .update(t)
