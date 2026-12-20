@@ -72,6 +72,23 @@ export function inflowCents(source: string, cents: number): number {
   return cents > 0 ? cents : 0;
 }
 
+/**
+ * ⭐ THE ONE PREDICATE for "a payment to a card H2 already reads is not spending". A row filed on the debt line of a
+ * credit card that is LINKED to a Plaid account (its purchases are already ledger rows on their own lines) counts on no
+ * budget line: the payment only moves money between the household's own accounts. A loan, or a card that is not
+ * linked, keeps counting (the payment is the only record H2 has). Exported; every reader of the month gets this set
+ * from `readBudgetMonthSpend` and passes it on, so the rule is never written twice.
+ */
+export function budgetExcludedCategoryIds(
+  cats: ReadonlyArray<{ id: string; debtId: string | null; sourceKind?: string | null }>,
+  debts: ReadonlyArray<{ id: string; type: string | null; plaidAccountId: string | null }>,
+): Set<string> {
+  const linkedCards = new Set(debts.filter((d) => d.type === "credit_card" && d.plaidAccountId != null).map((d) => d.id));
+  return new Set(
+    cats.filter((c) => c.debtId != null && c.sourceKind === "auto_debts" && linkedCards.has(c.debtId)).map((c) => c.id),
+  );
+}
+
 export function aggregateBudgetMonth(
   rows: readonly BudgetMonthRow[],
   supersede: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds">,
@@ -81,6 +98,8 @@ export function aggregateBudgetMonth(
    * from its splits (they add up to the row, to the cent). Nothing else moves.
    */
   splitParts: ReadonlyMap<string, readonly { categoryId: string; amount: string }[]> = new Map(),
+  /** `budgetExcludedCategoryIds`: shares filed on these lines count nowhere (no line, no total, no row behind a figure). */
+  excludedCategoryIds: ReadonlySet<string> = new Set(),
 ): BudgetMonthSpend {
   const byCategory = new Map<string, CategoryActual>();
   const shareList: BudgetShare[] = [];
@@ -112,6 +131,7 @@ export function aggregateBudgetMonth(
       return { categoryId: p.categoryId, spend: spendCents(row.source, c), inflow: inflowCents(row.source, c) };
     }) ?? (t.categoryId ? [{ categoryId: t.categoryId, spend, inflow }] : []);
     if (!t.isTransfer) for (const { categoryId, spend, inflow } of shares) {
+      if (excludedCategoryIds.has(categoryId)) continue;
       const a = byCategory.get(categoryId) ?? {
         spend: { posted: 0, pending: 0 },
         inflow: { posted: 0, pending: 0 },

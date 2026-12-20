@@ -2,6 +2,7 @@ import {
   addDaysISO,
   budgetGroupsOf,
   envelopeRow,
+  groupOfLine,
   monthBounds,
   weekBounds,
   weeklyCategoryIdsOf,
@@ -123,7 +124,8 @@ export async function readPictureLines(
     const row = envelopeRow({
       id: l.categoryId,
       name: l.categoryName,
-      group: "bills",
+      // Only the envelope rule reads this group: a debt line (planSource "debts") is never over (envelopeOver.ts).
+      group: groupOfLine(l, weekly) ?? "bills",
       plan: l.plannedAmount,
       spent: l.actualAmount,
       extraToDebt,
