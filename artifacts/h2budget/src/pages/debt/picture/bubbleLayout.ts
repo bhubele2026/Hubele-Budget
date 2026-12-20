@@ -250,10 +250,21 @@ const orderOf = (p: PictureData) => {
   return ds.map((_, i) => i).sort((a, b) => ds[b]!.series[0]! - ds[a]!.series[0]! || a - b);
 };
 
-/** The name a pill shows when the room is short: cut with an ellipsis at a letter limit (never ending on a space or punctuation); the full name stays in the hover. */
+const MASK = /\s*([\u00b7\u2022]{2}\s*\d+)\s*$/;
+/** The name a pill shows when the room is short: cut with an ellipsis at a word where there is one (never ending on a space, comma or opening bracket), and a
+ * trailing card mask ("\u00b7\u00b7 1234") always stays, so debts that differ only there still read differently. The full name stays in the hover. */
 export function shortName(name: string, limit: number): string {
   if (name.length <= limit) return name;
-  return `${name.slice(0, Math.max(1, limit - 1)).replace(/[\s,;:.\-\u2013\u2014(/&]+$/, "")}\u2026`;
+  const m = MASK.exec(name);
+  const mask = m ? m[1]!.replace(/\s+/g, "") : "";
+  const base = m ? name.slice(0, m.index) : name;
+  const room = Math.max(4, limit - (mask ? mask.length + 1 : 0) - 1);
+  if (base.length <= room) return name;
+  let cut = base.slice(0, room);
+  const sp = cut.lastIndexOf(" ");
+  if (sp >= 6) cut = cut.slice(0, sp);
+  cut = cut.replace(/[\s,;:.\-\u2013\u2014(\[/&]+$/, "");
+  return `${cut}\u2026${mask ? ` ${mask}` : ""}`;
 }
 /** The widest a cluster's pill ever reads (the whole debt, nothing paid), so its room is reserved once and never changes; 0 when it has no pill. */
 export function pillBoxWidth(p: PictureData, j: number, label?: string): number {
@@ -286,8 +297,10 @@ const gridOf = (W: number, H: number) => {
 const PILL_AIR = 5;
 /** How far above (or below) its cluster's circle a pill's edge sits. */
 const PILL_STAND = 4;
-/** Name lengths a pill may be cut to, in order, before the scale gives way (never under 12 letters). */
-const NAME_LIMITS = [Infinity, 28, 24, 20, 17, 14, 12];
+/** Two pills of different clusters that overlap sideways keep this much between them vertically. */
+const PILL_STACK = 12;
+/** Name lengths a pill may be cut to, in order, before the scale gives way (never under 18 letters). */
+const NAME_LIMITS = [Infinity, 28, 24, 21, 18];
 
 const rectGap = (a: Box, b: Box) => Math.max(Math.abs(a.x - b.x) - (a.w + b.w) / 2, Math.abs(a.y - b.y) - (a.h + b.h) / 2);
 const circleRectGap = (cx: number, cy: number, r: number, b: Box) => {
@@ -312,13 +325,35 @@ function staticArr(p: PictureData, k: number, W: number, H: number): Static | nu
   let out: Static | null = null;
   const order = orderOf(p).filter((j) => locals[j]!.R > 0);
   const grid = gridOf(W, H);
-  for (const lim of NAME_LIMITS) {
-    const label = ds.map((d) => shortName(d.name, lim));
-    const pw = locals.map((l, j) => (l.R > 0 ? pillBoxWidth(p, j, label[j]) : 0));
+  const hasPill = (j: number) => locals[j]!.R > 0 && (ds[j]!.paid || piecePlan(p).count[j]! > 1);
+  /** The labels for these cut levels; two pills that would read the same (and are not the same name) are each lengthened until they differ. */
+  const labelsFor = (lvl: number[]): string[] => {
+    const eff = lvl.slice();
+    let labels = ds.map((d, j) => shortName(d.name, NAME_LIMITS[eff[j]!]!));
+    for (let it = 0; it < 8; it++) {
+      const seen = new Map<string, number[]>();
+      ds.forEach((_, j) => {
+        if (!hasPill(j)) return;
+        const g = seen.get(labels[j]!) ?? [];
+        g.push(j);
+        seen.set(labels[j]!, g);
+      });
+      let changed = false;
+      for (const g of seen.values()) {
+        if (g.length < 2 || new Set(g.map((j) => ds[j]!.name)).size < 2) continue;
+        for (const j of g) if (eff[j]! > 0) ((eff[j] = eff[j]! - 1), (changed = true));
+      }
+      if (!changed) break;
+      labels = ds.map((d, j) => shortName(d.name, NAME_LIMITS[eff[j]!]!));
+    }
+    return labels;
+  };
+  type Try = { ok: true; centre: Array<[number, number]>; pill: Array<Box | null>; label: string[] } | { ok: false; fail: number };
+  const attempt = (label: string[]): Try => {
+    const pw = locals.map((l, j) => (hasPill(j) ? pillBoxWidth(p, j, label[j]) : 0));
     const centre: Array<[number, number]> = locals.map(() => [W / 2, H / 2]);
     const pill: Array<Box | null> = locals.map(() => null);
     const done: number[] = [];
-    let ok = true;
     for (const j of order) {
       const R = locals[j]!.R;
       const w = pw[j]!;
@@ -340,7 +375,12 @@ function staticArr(p: PictureData, k: number, W: number, H: number): Static | nu
           if (Math.hypot(cx - ox, cy - oy) < R + Ro + CLUSTER_GAP) clash = true;
           else if (box && circleRectGap(ox, oy, Ro, box) < PILL_AIR) clash = true;
           else if (pill[o] && circleRectGap(cx, cy, R, pill[o]!) < PILL_AIR) clash = true;
-          else if (box && pill[o] && rectGap(box, pill[o]!) < PILL_AIR) clash = true;
+          else if (box && pill[o]) {
+            // two pills of different clusters: never touching, and never stacked within PILL_STACK of each other where they overlap sideways (that reads as one two-line label)
+            const dx = Math.abs(box.x - pill[o]!.x) - (box.w + pill[o]!.w) / 2;
+            const dy = Math.abs(box.y - pill[o]!.y) - (box.h + pill[o]!.h) / 2;
+            if (Math.max(dx, dy) < PILL_AIR || (dx < 0 && dy < PILL_STACK)) clash = true;
+          }
           if (clash) break;
         }
         if (clash) continue;
@@ -350,15 +390,33 @@ function staticArr(p: PictureData, k: number, W: number, H: number): Static | nu
         hit = true;
         break;
       }
-      if (!hit) {
-        ok = false;
-        break;
-      }
+      if (!hit) return { ok: false, fail: j };
     }
-    if (ok) {
+    return { ok: true, centre, pill, label };
+  };
+  const floor = ds.map((_, j) => (hasPill(j) ? NAME_LIMITS.length - 1 : 0));
+  const sure = attempt(labelsFor(floor));
+  if (sure.ok) {
+    // It fits with every long name cut to the floor: now cut as little as possible. Paid pills carry the least, so they are cut first, then the pill that did
+    // not fit, then the longest names; each round cuts one step more where it is needed.
+    let res: Try = attempt(labelsFor(ds.map(() => 0)));
+    const lvl = ds.map(() => 0);
+    const max = NAME_LIMITS.length - 1;
+    for (let r = 0; r < 60 && !res.ok; r++) {
+      const cuttable = ds.map((_, j) => j).filter((j) => hasPill(j) && lvl[j]! < max && ds[j]!.name.length > NAME_LIMITS[lvl[j]! + 1]!);
+      if (!cuttable.length) break;
+      const longest = (a: number[]) => a.slice().sort((x, y) => ds[y]!.name.length - ds[x]!.name.length)[0]!;
+      const paid = cuttable.filter((j) => ds[j]!.paid);
+      const fail = (res as { fail: number }).fail;
+      const pick = paid.length ? longest(paid) : cuttable.includes(fail) ? fail : longest(cuttable);
+      lvl[pick]!++;
+      res = attempt(labelsFor(lvl));
+    }
+    const use = res.ok ? res : sure;
+    if (use.ok) {
+      const { centre, pill, label } = use;
       const cpos = locals.map((lc, j) => lc.pos.map((q) => [centre[j]![0] + q[0] - lc.cx, centre[j]![1] + q[1] - lc.cy] as [number, number]));
       out = { locals, capR, centre, cpos, pill, label };
-      break;
     }
   }
   m.set(key, out);
@@ -380,8 +438,8 @@ const marksOf = (p: PictureData) => {
 /** The width of the "Next" tag (the one word). */
 export const tagWidth = () => Math.ceil(textWidth("Next", 12, 500)) + 20;
 
-/** The tag's place: touching the marked circle (6 px off its ring when there is room, further only when there is none), clear of every filled circle, every
- * other debt's ring, every pill and the frame. It never limits the scale. */
+/** The tag's place: touching the marked circle (4 to 10 px off its ring), and nearer to it than to any other circle, ring or pill; clear of every filled circle,
+ * every other debt's ring, every pill and the frame. Null when there is no such place (then the scale gives way, see `bubbleK`). */
 function placeTag(p: PictureData, res: Static & { radii: number[][] }, mark: NextToPop, W: number, H: number): NextTag | null {
   const pl = piecePlan(p);
   let circle = 0;
@@ -392,39 +450,54 @@ function placeTag(p: PictureData, res: Static & { radii: number[][] }, mark: Nex
   if (mr <= 0) return null;
   const w = tagWidth();
   const h = TAG_H;
-  const hit = (b: Box, x: number, y: number, r: number) => {
-    const qx = Math.max(b.x - b.w / 2, Math.min(x, b.x + b.w / 2));
-    const qy = Math.max(b.y - b.h / 2, Math.min(y, b.y + b.h / 2));
-    return Math.hypot(x - qx, y - qy) < r;
-  };
-  const bad = (t: Box) => {
+  const gapC = (b: Box, x: number, y: number, r: number) => circleRectGap(x, y, r, b);
+  const bad = (t: Box, own: number) => {
     if (t.x - w / 2 < EDGE || t.x + w / 2 > W - EDGE || t.y - h / 2 < EDGE || t.y + h / 2 > H - EDGE) return true;
-    for (const pb of res.pill) if (pb && rectGap(t, pb) < 3) return true;
+    for (const pb of res.pill) if (pb && (rectGap(t, pb) < 3 || rectGap(t, pb) <= own)) return true;
     for (let j = 0; j < res.radii.length; j++) {
       for (let q = 0; q < res.radii[j]!.length; q++) {
         const r = res.radii[j]![q]!;
         const [x, y] = res.cpos[j]![q]!;
-        if (j === mark.debt && q === mark.slot) {
-          if (hit(t, x, y, r + 5)) return true;
-          continue;
-        }
-        if (r > 0 && hit(t, x, y, r + 2)) return true;
-        if (j !== mark.debt && res.capR[j]![q]! > 0 && hit(t, x, y, res.capR[j]![q]! + 2)) return true;
+        if (j === mark.debt && q === mark.slot) continue;
+        if (r > 0 && (gapC(t, x, y, r) < 2 || gapC(t, x, y, r) <= own)) return true;
+        if (j !== mark.debt && res.capR[j]![q]! > 0 && gapC(t, x, y, res.capR[j]![q]!) < 2) return true;
       }
     }
     return false;
   };
-  const angles = [-90, 0, 90, 180, -45, 45, 135, -135, -67.5, -22.5, 22.5, 67.5, 112.5, 157.5, -157.5, -112.5];
-  for (const gap of [6, 8, 14, 24, 40]) {
+  const angles = [-90, 0, 90, 180, -45, 45, 135, -135, -67.5, -22.5, 22.5, 67.5, 112.5, 157.5, -157.5, -112.5, -78.75, -101.25, -33.75, 33.75, 78.75, 101.25, 146.25, 168.75, -168.75, -146.25, -123.75, -56.25, -11.25, 11.25, 123.75, 56.25];
+  for (const gap of [5, 7, 9]) {
     for (const deg of angles) {
       const ux = Math.cos((deg * Math.PI) / 180);
       const uy = Math.sin((deg * Math.PI) / 180);
       const d = mr + gap + (Math.abs(ux) * w) / 2 + (Math.abs(uy) * h) / 2;
       const t = { x: mx + ux * d, y: my + uy * d, w, h };
-      if (!bad(t)) return { ...t, circle };
+      const own = gapC(t, mx, my, mr);
+      if (own <= 10 && !bad(t, own)) return { ...t, circle };
     }
   }
   return null;
+}
+
+const dollarsCache = new WeakMap<object, number[][][]>();
+const dollarsAll = (p: PictureData) => {
+  let m = dollarsCache.get(p);
+  if (!m) dollarsCache.set(p, (m = p.xs.map((_, i) => dollarsAt(p, i))));
+  return m;
+};
+/** True when every plan point's Next tag finds its place at this k. */
+function tagsFit(p: PictureData, k: number, W: number, H: number): boolean {
+  const st = staticArr(p, k, W, H);
+  if (!st) return false;
+  const marks = marksOf(p);
+  const all = dollarsAll(p);
+  for (let i = 0; i < p.xs.length; i++) {
+    const mk = marks[i];
+    if (!mk) continue;
+    const res = { ...st, radii: all[i]!.map((ds) => ds.map((v) => radiusOf(k, v))) };
+    if (!placeTag(p, res, mk, W, H)) return false;
+  }
+  return true;
 }
 
 const kCache = new WeakMap<object, Map<string, number>>();
@@ -439,7 +512,7 @@ export function bubbleK(p: PictureData, width: number, height: number): number {
   if (hit !== undefined) return hit;
   const max = Math.max(...capsOf(p).flat(), 1);
   const kMax = Math.min((0.3 * height) / Math.sqrt(max), (0.5 * Math.min(width, height) - EDGE) / Math.sqrt(max));
-  const fits = (kk: number) => staticArr(p, kk, width, height) !== null;
+  const fits = (kk: number) => tagsFit(p, kk, width, height);
   let k: number;
   if (fits(kMax)) k = kMax;
   else {

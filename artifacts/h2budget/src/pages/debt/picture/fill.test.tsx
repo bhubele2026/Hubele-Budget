@@ -4,20 +4,20 @@
 import { describe, expect, it } from "vitest";
 import type { PictureData } from "./pictureData";
 import { withPaidDebts } from "./pictureData";
-import { bubbleLayout, piecePlan, nextToPop, EDGE, GAP, type Box, type BubbleLayout } from "./bubbleLayout";
+import { bubbleLayout, bubbleDebts, piecePlan, nextToPop, EDGE, GAP, shortName, type Box, type BubbleLayout } from "./bubbleLayout";
 import { weeklyPicture } from "./household";
 
 const SPLIT = [20000, 12500, 8200, 6400, 3000, 2600, 9000, 45000, 16000];
 const SINGLES = [940, 880, 720, 640, 510, 430, 330, 215];
 const NAMES = ["Harbor Freight Account", "Maple Street Rewards", "Cedar Hollow Visa Signature", "Pine Ridge Auto Loan", "Northwind Store Card", "Willow Creek Credit", "Summit Student Loan", "Evergreen Equipment", "Lakeside Term Loan", "Sofa financing plan", "Fridge plan 2026", "Camera lens plan", "Standing desk plan", "Speaker plan 2025", "Orchard Rewards Card", "Dental plan family", "Phone installment plan"];
-export function bookPlan(): PictureData {
+export function bookPlan(paidNames = ["Willow Store Card", "Fernbank Personal Loan", "Rewards Visa Retired"], names?: string[]): PictureData {
   const base = weeklyPicture();
   const n = base.xs.length;
   const bals = [...SPLIT, ...SINGLES];
   const debts = bals.map((b, i) => ({
     ...base.debts[0]!,
     id: `b${i}`,
-    name: NAMES[i % NAMES.length]!,
+    name: names?.[i] ?? NAMES[i % NAMES.length]!,
     apr: 0.3 * ((i * 3) % 7) / 6,
     balance: b,
     basis: b,
@@ -27,7 +27,7 @@ export function bookPlan(): PictureData {
     firstExtraX: null,
   }));
   const p: PictureData = { ...base, real: base.xs.map(() => true), debts, total: bals.reduce((s, v) => s + v, 0), totals: base.xs.map((_, j) => debts.reduce((t, d) => t + d.series[j]!, 0)) };
-  const done = ["Willow Store Card", "Fernbank Personal Loan", "Rewards Visa Retired"].map((name, i) => ({ id: `paid${i}`, name, balance: "0", originalBalance: String(3000 + i * 1500), status: "archived", lastBalanceUpdate: `2026-0${i + 1}-01` }));
+  const done = paidNames.map((name, i) => ({ id: `paid${i}`, name, balance: "0", originalBalance: String(3000 + i * 1500), status: "archived", lastBalanceUpdate: `2026-0${i + 1}-01` }));
   return withPaidDebts(p, done as never);
 }
 
@@ -105,24 +105,48 @@ describe("the book: 20 debts, nine split, three paid, eight singles", () => {
           }
         });
       });
-      it("the Next tag touches the marked circle (gap at most 8 px) wherever the room allows; how often it must stand further off is counted", () => {
+      it("the Next tag at EVERY plan point: within 10 px of the marked circle, which is the nearest circle to it, and nearer to it than to any pill", () => {
         let marked = 0;
-        let near = 0;
-        let missing = 0;
-        p.xs.forEach((x) => {
+        p.xs.forEach((x, i) => {
           const a = bubbleLayout(p, x, W, H);
           if (!nextToPop(p, x)) return;
           marked++;
-          if (!a.tag) return void missing++;
-          const c = a.circles[a.tag.circle]!;
-          const qx = Math.max(a.tag.x - a.tag.w / 2, Math.min(c.cx, a.tag.x + a.tag.w / 2));
-          const qy = Math.max(a.tag.y - a.tag.h / 2, Math.min(c.cy, a.tag.y + a.tag.h / 2));
-          if (Math.hypot(c.cx - qx, c.cy - qy) - c.r <= 8 + 1e-6) near++;
+          expect(a.tag, `tag at ${i}`).not.toBeNull();
+          const t = a.tag!;
+          const gapC = (c: { cx: number; cy: number }, r: number) => {
+            const qx = Math.max(t.x - t.w / 2, Math.min(c.cx, t.x + t.w / 2));
+            const qy = Math.max(t.y - t.h / 2, Math.min(c.cy, t.y + t.h / 2));
+            return Math.hypot(c.cx - qx, c.cy - qy) - r;
+          };
+          const own = gapC(a.circles[t.circle]!, a.circles[t.circle]!.r);
+          expect(own, `gap to the marked circle at ${i}`).toBeLessThanOrEqual(10 + 1e-6);
+          a.circles.forEach((c, ci) => {
+            if (ci !== t.circle && c.r > 0) expect(gapC(c, c.r), `another circle is nearer the tag at ${i}`).toBeGreaterThan(own);
+          });
+          for (const c of a.clusters) if (c.pill) expect(Math.max(Math.abs(t.x - c.pill.x) - (t.w + c.pill.w) / 2, Math.abs(t.y - c.pill.y) - (t.h + c.pill.h) / 2), `a pill is nearer the tag at ${i}`).toBeGreaterThan(own);
         });
-        console.log(`TAG ${W}: ${near}/${marked} within 8 px, ${missing} with no place`);
         expect(marked).toBeGreaterThan(5);
-        expect(missing).toBe(0);
-        expect(near / marked).toBeGreaterThanOrEqual(0.8);
+      });
+      it("two pills of different clusters are never within 12 px vertically while overlapping sideways, and no two pills read the same unless the names are the same", () => {
+        const a = bubbleLayout(p, p.xs[0]!, W, H);
+        const cs = a.clusters.filter((c) => c.pill);
+        for (let u = 0; u < cs.length; u++) {
+          for (let v = u + 1; v < cs.length; v++) {
+            const b1 = cs[u]!.pill!;
+            const b2 = cs[v]!.pill!;
+            const dx = Math.abs(b1.x - b2.x) - (b1.w + b2.w) / 2;
+            const dy = Math.abs(b1.y - b2.y) - (b1.h + b2.h) / 2;
+            if (dx < 0) expect(dy, `${cs[u]!.id} and ${cs[v]!.id} read as one label`).toBeGreaterThanOrEqual(12 - 1e-6);
+          }
+        }
+        const byLabel = new Map<string, Set<string>>();
+        const all = bubbleDebts(p);
+        for (const c of cs) {
+          const nm = all.find((d) => d.id === c.id)!.name;
+          byLabel.set(c.label, (byLabel.get(c.label) ?? new Set()).add(nm));
+        }
+        for (const [l, names] of byLabel) expect(names.size, `pills read "${l}"`).toBe(1);
+        for (const c of cs) if (c.label.length < all.find((d) => d.id === c.id)!.name.length) expect(c.label.replace(/ [\u00b7\u2022]{2}\d+$/, "").replace(/\u2026$/, "").length, c.label).toBeGreaterThanOrEqual(4);
       });
       it("the arrangement uses the frame: at least 80% of its height or 90% of its width, (the scale is the largest at which the labels and circles fit)", () => {
         const a = bubbleLayout(p, p.xs[0]!, W, H);
@@ -135,4 +159,27 @@ describe("the book: 20 debts, nine split, three paid, eight singles", () => {
       });
     });
   }
+});
+
+describe("names cut per pill, never losing what tells debts apart", () => {
+  const SIM = ["Harbor Bank Silverline \u00b7\u00b71234", "Harbor Bank Platinum \u00b7\u00b75678", "Harbor Bank Hardware \u00b7\u00b79012"];
+  for (const W of [1120, 1280, 1512]) {
+    it(`three paid debts sharing their first 11 letters read three different pills at ${W}`, () => {
+      const p = bookPlan(SIM);
+      const a = bubbleLayout(p, p.xs[0]!, W, 500);
+      const cs = a.clusters.filter((c) => c.id.startsWith("paid"));
+      const labels = cs.map((c) => c.label);
+      expect(labels).toHaveLength(3);
+      expect(new Set(labels).size).toBe(3);
+      cs.forEach((c) => expect(c.label.endsWith(SIM[Number(c.id.slice(4))]!.slice(-6))).toBe(true));
+      console.log(`LABELS ${W}: ${labels.join(" | ")}`);
+    });
+  }
+  it("the cut: the mask stays, a word boundary is used, never ends on a space, comma or opening bracket, floor 18 means 18 letters at most before the ellipsis", () => {
+    expect(shortName("Harbor Bank Silverline \u00b7\u00b71234", 20)).toBe("Harbor Bank\u2026 \u00b7\u00b71234");
+    expect(shortName("Harbor Bank Silverline", 18)).toBe("Harbor Bank\u2026");
+    expect(shortName("Cedar Hollow Bank (joint), account", 18)).toMatch(/[^ ,(]\u2026$/);
+    expect(shortName("Short name", 18)).toBe("Short name");
+    expect(shortName("Card A \u2022\u20221007", 18)).toBe("Card A \u2022\u20221007");
+  });
 });
