@@ -59,6 +59,8 @@ import { useDetails } from "@/components/details/useDetails";
 import { amexRowsSource, dayTitle, type AmexRowsBucket } from "@/components/details/amexRowsSource";
 import { needsYouRowsSource, noun, piecesSource, withRemainder } from "@/components/details/clickInSources";
 import { nameWithMask } from "@/lib/accountIdentity";
+import { PlaidAddAccountButton } from "@/components/plaid-add-account-button";
+import { cardChipOptions, distinctCardNames } from "@/lib/cardsLayout";
 
 /**
  * ⭐ CARDS (Stage 4, mockup 04): one page for every card, in place of the per-card pages.
@@ -134,7 +136,11 @@ export default function CardsPage() {
   const { data: categories } = useListCategories();
   const debtById = useMemo(() => new Map((debts ?? []).map((d) => [d.id, d] as const)), [debts]);
   const maxOwed = cards.reduce((m, c) => Math.max(m, c.owed == null ? 0 : Number(c.owed)), 0);
-  const cardName = useMemo(() => new Map(cards.map((c) => [c.accountId, c.name] as const)), [cards]);
+  // Two cards can share a last four: every place that names a card uses its NAME (told apart if two read alike).
+  const cardName = useMemo(() => distinctCardNames(cards), [cards]);
+  const nameOf = (c: (typeof cards)[number]) => cardName.get(c.accountId) ?? c.name;
+  // The Card column keeps its small width for short names; a long name gets a wider (still capped) column, the merchant gives way.
+  const wideCardCol = [...cardName.values()].some((n) => n.length > 6);
 
   // ── The charges: one bounded read of the period (newest first), by card when one is picked.
   const listParams = useMemo(
@@ -334,8 +340,8 @@ export default function CardsPage() {
         // A card's own balance, or a plain dash when it could not be read (never $0.00).
         cards.map((c) =>
           c.owed == null
-            ? { key: c.accountId, label: `${nameWithMask(c.name, c.mask)}: balance not read`, value: null }
-            : { key: c.accountId, label: nameWithMask(c.name, c.mask), value: String(c.owed) },
+            ? { key: c.accountId, label: `${nameWithMask(nameOf(c), c.mask)}: balance not read`, value: null }
+            : { key: c.accountId, label: nameWithMask(nameOf(c), c.mask), value: String(c.owed) },
         ),
         owedTotal ?? "0",
         // The gap is only ever a card's credit taken off the combined total (each card shows what it owes, never below zero), or an unread balance.
@@ -380,6 +386,7 @@ export default function CardsPage() {
                   <OwedCardLine
                     key={c.accountId}
                     card={c}
+                    name={nameOf(c)}
                     debt={debt}
                     max={maxOwed}
                     historyOpen={historyCard === c.accountId}
@@ -397,7 +404,20 @@ export default function CardsPage() {
             </div>
             </GlideHeight>
             <div className={`${cards.length > 0 ? "mt-4 border-t border-hero-grid pt-4" : "mt-4"}`}>
-              <PlaidLinkButton label="Connect a card" viewTransactionsPath="/amex" inlineProgress={false} />
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid="cards-connect">
+                <PlaidLinkButton label="Connect a card" viewTransactionsPath="/amex" inlineProgress={false} />
+                {/* A bank that is already linked: add its new card or account to the SAME link (update mode). */}
+                {scopedItems.map((it) => (
+                  <PlaidAddAccountButton
+                    key={it.id}
+                    itemId={it.id}
+                    institutionName={it.institutionName}
+                    label={scopedItems.length > 1 && it.institutionName ? `Add another account from ${it.institutionName}` : "Add another account from this bank"}
+                    className="press text-label font-medium text-hero-ink underline underline-offset-4 disabled:opacity-55"
+                    data-testid={`cards-add-account-${it.id}`}
+                  />
+                ))}
+              </div>
             </div>
           </Card>
 
@@ -452,13 +472,20 @@ export default function CardsPage() {
 
         {/* ── Right: the charges of both cards. */}
         <Card bare className="px-3 pb-2 pt-4 md:px-6" data-testid="cards-list">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex items-start justify-between gap-x-3 pb-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
               <ChoiceChips
                 ariaLabel="Card"
                 value={cardFilter}
                 onChange={(v) => swapUntilReady(() => setCardFilter(v))}
-                options={[{ value: "all", label: "Both" }, ...cards.map((c) => ({ value: c.accountId, label: c.name }))]}
+                options={cardChipOptions(cards).map((o) => ({
+                  value: o.value,
+                  label: (
+                    <span title={o.label} className="block max-w-[11rem] truncate">
+                      {o.label}
+                    </span>
+                  ),
+                }))}
               />
               <ChoiceChips ariaLabel="Range" value={mode} onChange={(v) => swapUntilReady(() => setMode(v))} options={MODES} />
               <div className="flex items-center gap-1" role="group" aria-label="Period">
@@ -490,7 +517,7 @@ export default function CardsPage() {
                 label={"Show the charges"}
                 onOpen={(el) => details.open(needsYouRowsSource({ expectedCount: needsYou }), el)}
                 onWarm={() => details.warm(needsYouRowsSource({ expectedCount: needsYou }))}
-                className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
+                className="min-h-0 min-w-0 shrink-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
                 data-testid="cards-needs-you-open"
               >
                 <Chip tone="bad" data-testid="cards-needs-you">
@@ -529,9 +556,9 @@ export default function CardsPage() {
                   </th>
                   <th scope="col" className={`${head} hidden sm:table-cell sm:w-24 md:w-20`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell md:w-20`}>Card</th>
+                  <th scope="col" className={`${head} hidden md:table-cell ${wideCardCol ? "md:w-28" : "md:w-20"}`}>Card</th>
                   <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-72`}>Category</th>
-                  <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
+                  <th scope="col" className={`${head} w-24 text-right sm:w-28 ${wideCardCol ? "md:w-24" : ""}`}>Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -581,7 +608,11 @@ export default function CardsPage() {
                               {t.pending ? " · Pending" : ""}
                             </span>
                           </td>
-                          <td className={`${cell} hidden whitespace-nowrap text-secondary-ink md:table-cell`}>
+                          <td
+                            className={`${cell} hidden overflow-hidden text-ellipsis whitespace-nowrap text-secondary-ink md:table-cell`}
+                            title={(t.plaidAccountId && cardName.get(t.plaidAccountId)) || undefined}
+                            data-testid={`card-cell-${t.id}`}
+                          >
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
                           <td className={catCell}>

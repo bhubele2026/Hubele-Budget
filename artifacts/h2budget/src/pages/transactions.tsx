@@ -182,10 +182,14 @@ function ledgerTone(n: number): string {
   return n > 0 ? "text-[hsl(var(--positive))]" : n < 0 ? "text-foreground" : "text-neutral-500";
 }
 
-function formatTransactionSource(source: string | null | undefined): string {
+/** A bank account at a card issuer is stored as `plaid:<issuer>-bank`: it reads as that account's own name, never "Amex-bank · Plaid". */
+const isIssuerBankSource = (s: string) => /^plaid:.+-bank$/i.test(s);
+
+export function formatTransactionSource(source: string | null | undefined, accountName?: string | null): string {
   if (!source) return "";
   const s = source.trim();
   if (!s) return "";
+  if (isIssuerBankSource(s)) return accountName?.trim() || "Bank account";
   const titleCase = (w: string) =>
     w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
   if (s.toLowerCase().startsWith("plaid:")) {
@@ -2371,11 +2375,11 @@ export default function TransactionsPage({
   // The row's card column: the source ("Chase · Plaid", CH-26) plus the
   // selected account's digits when the row is that account's.
   const rowCard = (tx: Transaction): { label: string; accent: "checking" | null } => {
-    const label = formatTransactionSource(tx.source);
     const own =
       !!tx.plaidAccountId &&
       !!chasePlaidAccountIds &&
       chasePlaidAccountIds.has(tx.plaidAccountId);
+    const label = formatTransactionSource(tx.source, own ? accountIdentity?.shortLabel : null);
     const mask = own ? (accountIdentity?.mask4 ?? "") : "";
     return {
       label: mask && label ? nameWithMask(label, mask) : label,

@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { th, td, tdNum, inputInline, Help } from "@/ui";
 import {
   BRAND_LABEL,
+  cardLabelOf,
   brandColor,
   cardBrandOverrides,
   effectiveBrand,
@@ -160,7 +161,7 @@ export function AvalancheCardConfig() {
                   <td className={`${td} min-w-[180px]`}>
                     <CardConfig
                       name={names[c.accountId] ?? ""}
-                      placeholder={BRAND_LABEL[tier]}
+                      placeholder={cardLabelOf(c, null, overrides)}
                       onName={(v) => void setName(c.accountId, v)}
                     />
                   </td>

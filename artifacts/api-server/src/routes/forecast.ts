@@ -1,3 +1,5 @@
+import { readMainBank } from "../lib/mainBank";
+import { secondBankEnabled } from "../lib/secondBank";
 import { Router, type IRouter } from "express";
 import { withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
 import { and, eq, gte, lte, sql, ne, inArray } from "drizzle-orm";
@@ -13,6 +15,7 @@ import {
   plaidAccountsTable,
   avalancheSettingsTable,
   householdMembersTable,
+  type BankBalanceCheckRecord,
 } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import {
@@ -67,6 +70,7 @@ import { recordPlaidSyncAttempt } from "../lib/plaidSyncAttempts";
 import { archiveExpiredOneTime } from "./bills";
 import {
   dedupePlaidAccountsForUser,
+  splitByKind,
 } from "../lib/dedupePlaidAccounts";
 import {
   countDuplicateTransactionsForUser,
@@ -176,7 +180,10 @@ export async function listCheckingAccounts(
     else groups.set(key, [r]);
   }
   const survivors: Row[] = [...passthrough];
-  for (const arr of groups.values()) {
+  // A subtype is a kind: checking and savings never collapse. A row with none (an older link) is the typed row it twins.
+  const grouped: Row[][] = [];
+  for (const arr of groups.values()) grouped.push(...splitByKind(arr, (r) => r.subtype));
+  for (const arr of grouped) {
     if (arr.length === 1) {
       survivors.push(arr[0]);
       continue;
@@ -642,6 +649,10 @@ router.get(
   },
 );
 
+router.get("/forecast/main-bank", requireAuth, async (req, res): Promise<void> => {
+  res.json(await readMainBank(req.householdId!, req.householdOwnerId!));
+});
+
 router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<void> => {
   const userId = req.userId!;
   const householdId = req.householdId!;
@@ -654,6 +665,8 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
   let accountId: string | null = null;
   let accountName: string | null = null;
   let accountMask: string | null = null;
+  let accountExternalId: string | null = null;
+  let readField: "available" | "current" = "available";
 
   if (plaidAccountId) {
     // Plaid refresh: look up account, fetch live balance
@@ -669,6 +682,24 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
     if (!acct) {
       res.status(404).json({ error: "Plaid account not found" });
       return;
+    }
+    // A card or a loan is never the bank balance.
+    if (acct.type === "credit" || acct.type === "loan") {
+      res.status(400).json({ error: "Only a bank account can be the main bank" });
+      return;
+    }
+    // Switching the main bank waits until the Forecast can read more than one bank. Choosing the account that already is
+    // the main bank (or the household's first one) stays allowed.
+    if (!secondBankEnabled()) {
+      const current = await resolveSnapshotAccount({
+        householdId,
+        bankSnapshotAccountId: settings.bankSnapshotAccountId ?? null,
+        bankSnapshotMask: settings.bankSnapshotMask ?? null,
+      });
+      if (current.rowId && current.rowId !== acct.id) {
+        res.status(409).json({ error: "Switching the main bank is not supported yet", code: "second_bank_off" });
+        return;
+      }
     }
     const [item] = await db
       .select()
@@ -716,6 +747,7 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
       // `available` = Chase's Available/Present balance (what the owner sees);
       // fall back to `current` (posted) only when available is null.
       const live = a?.balances.available ?? a?.balances.current;
+      readField = a?.balances.available != null ? "available" : "current";
       if (live == null) {
         // Task #546 — mirror the structured `no_balance` body that
         // /forecast/refresh-bank returns (Task #385) so the Forecast
@@ -758,6 +790,7 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
       accountId = acct.id;
       accountName = acct.name;
       accountMask = acct.mask;
+      accountExternalId = acct.accountId;
       // Mirror into per-account snapshot map (#296) so the Chase
       // page can anchor balance math for this account too.
       const prevMap = (
@@ -840,9 +873,34 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
   }
 
   const at = new Date();
+  // ⭐ MOVING THE MAIN BANK. The last Sync's check compared the OLD account's
+  // balance with the ledger; none of its difference, its drift or its pending
+  // deposits belongs to the new account. A fresh reading of the new account IS
+  // the anchor, so "Bank = H2" starts true on it: a tie record for the new
+  // account, with no carried-over difference.
+  const movedTo =
+    accountId != null && accountExternalId != null && settings.bankSnapshotAccountId !== accountId
+      ? ({
+          checkedAt: at.toISOString(),
+          accountId: accountExternalId,
+          unexplained: "0.00",
+          status: "ties",
+          reason: null,
+          prevAnchor: null,
+          bank: { balance: snapshotBalance!, at: at.toISOString(), field: readField },
+          anchor: { balance: snapshotBalance!, at: at.toISOString(), field: readField },
+          predicted: snapshotBalance,
+          pendingDeposits: null,
+          excluded: null,
+          added: null,
+          fieldChanged: false,
+          lastDrift: null,
+        } satisfies BankBalanceCheckRecord)
+      : null;
   const [row] = await db
     .update(forecastSettingsTable)
     .set({
+      ...(movedTo ? { lastBankReconciliation: movedTo } : {}),
       bankSnapshotBalance: snapshotBalance,
       bankSnapshotAt: at,
       bankSnapshotSource: source,

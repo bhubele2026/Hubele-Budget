@@ -817,13 +817,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -951,13 +951,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1055,13 +1055,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1159,13 +1159,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1263,13 +1263,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1367,13 +1367,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1471,13 +1471,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -1575,13 +1575,13 @@
     "scope": {
       "kind": "card",
       "accountId": "s5-amex-gold-2002",
-      "name": "Platinum",
+      "name": "Gold",
       "mask": "2002",
       "institution": "American Express",
       "cards": [
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -2531,7 +2531,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -2723,7 +2723,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -2885,7 +2885,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3047,7 +3047,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3209,7 +3209,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3371,7 +3371,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3533,7 +3533,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3695,7 +3695,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",
@@ -3857,7 +3857,7 @@
         },
         {
           "accountId": "s5-amex-gold-2002",
-          "name": "Platinum",
+          "name": "Gold",
           "mask": "2002",
           "institution": "American Express",
           "brand": "silver",

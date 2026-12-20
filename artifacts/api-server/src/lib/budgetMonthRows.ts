@@ -23,6 +23,8 @@ export async function buildBudgetMonthRows(
   monthStart: string,
   scope: BudgetRowsScope,
   limit?: number,
+  /** (card paid) List the card payments Rule B left out of the lines (the rows behind a line's "Paid" figure), not the counted ones. */
+  cardPaid = false,
 ): Promise<ClickInAnswer & { monthStart: string }> {
   // Below the Budget's floor (data starts April 2026) the month view is empty, so its rows are too.
   if (monthStart < "2026-04-01") return { monthStart, ...(await answerOf(householdId, [], limit)) };
@@ -41,7 +43,7 @@ export async function buildBudgetMonthRows(
   const nameOf = new Map(cats.map((c) => [c.id, c.name] as const));
 
   const items: ClickInItem[] = [];
-  for (const s of monthSpend.shares) {
+  for (const s of cardPaid ? monthSpend.cardPaidShares : monthSpend.shares) {
     if (!wanted.has(s.categoryId)) continue;
     // A line's actual is its spend (an expense line) or its inflow (an income line), as the month view's `actualAmount`.
     const cents = kindOf.get(s.categoryId) === "income" ? s.inflow : s.spend;

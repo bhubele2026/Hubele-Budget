@@ -95,3 +95,15 @@ describe("mask — one account mask (F3)", () => {
     expect(nameWithMask("Platinum", null)).toBe("Platinum");
   });
 });
+
+describe("(new bank) the issuer's CHECKING account is not a card", () => {
+  it("a plaid:amex-bank row that is no longer linked reads as a bank, never as an Amex card", () => {
+    const r = resolveTxnAccount({ plaidAccountId: "z", source: "plaid:amex-bank" }, []);
+    expect(r.kind).not.toBe("amex");
+    expect(r.isCard).toBe(false);
+    expect(r.accent).not.toBe("amex");
+  });
+  it("a plaid:amex row is still a card", () => {
+    expect(resolveTxnAccount({ plaidAccountId: "z", source: "plaid:amex" }, [])).toMatchObject({ kind: "amex", isCard: true });
+  });
+});

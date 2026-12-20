@@ -1,3 +1,4 @@
+import { managedLinePlanFor, syncManagedLinesToSetting } from "../lib/avalancheLinePlan";
 import { Router, type IRouter } from "express";
 import { and, eq, ne, sql, asc, desc, lt, gte, inArray, isNull, notInArray } from "drizzle-orm";
 import { readBudgetMonthSpend } from "../lib/budgetMonthSpend";
@@ -2099,7 +2100,7 @@ export async function buildBudgetMonthView(
 
     // ⭐ (click-in 2) The month's one read of its ledger (pending pairs, filing, splits, one pass of `aggregateBudgetMonth`),
     // now in `lib/budgetMonthSpend.ts` so the rows behind a figure come from the same read. Moved unchanged.
-    const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
+    const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend, exclusions } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
     const replacedInMonth = monthSpend.replacedPendingIds;
 
     type SourceBucket = { source: string; count: number; amount: number };
@@ -2125,6 +2126,8 @@ export async function buildBudgetMonthView(
     const linesByCat = new Map(lines.map((l) => [l.categoryId, l]));
 
     const monthPinned = month?.pinned === true;
+    // The managed Avalanche payment line IS the household's setting from the current month on (before any total below).
+    const managedPlan = await managedLinePlanFor(householdOwnerId, monthStart);
     const responseLines = cats.map((c) => {
       const line = linesByCat.get(c.id);
       // (PR-D) posted + still-pending, in cents. A replaced pending row is in
@@ -2152,11 +2155,14 @@ export async function buildBudgetMonthView(
       const linePinned = line?.pinned === true;
       const usePinnedLine =
         isAuto && line !== undefined && (monthPinned || linePinned);
-      const plannedAmount = usePinnedLine
-        ? line!.plannedAmount
-        : isAuto && derived !== undefined
-          ? derived
-          : line?.plannedAmount ?? "0";
+      const plannedAmount =
+        c.name === AVALANCHE_PAYMENT_NAME && managedPlan !== null
+          ? managedPlan
+          : usePinnedLine
+            ? line!.plannedAmount
+            : isAuto && derived !== undefined
+              ? derived
+              : line?.plannedAmount ?? "0";
       const buckets = breakdownByCat.get(c.id) ?? [];
       // Collapse "plaid:bank", "plaid:capitalone", etc. into a single "Bank"
       // bucket; Amex stays as Amex; everything else (manual, import) groups
@@ -2164,7 +2170,7 @@ export async function buildBudgetMonthView(
       type Label = "Bank" | "Amex" | "Other";
       const labelFor = (s: string): Label => {
         if (s === "amex") return "Amex";
-        if (s.startsWith("plaid:amex")) return "Amex";
+        if (s === "plaid:amex") return "Amex";
         if (s.startsWith("plaid:")) return "Bank";
         return "Other";
       };
@@ -2220,6 +2226,8 @@ export async function buildBudgetMonthView(
         postedAmount: (actualSplit.posted / 100).toFixed(2),
         pendingAmount: (actualSplit.pending / 100).toFixed(2),
         combinedAmount: actualAmount,
+        // ⭐ (card paid) The payments Rule B left out of this line (posted + pending). In NO total: shown only so the line reads paid.
+        cardPaidAmount: (((monthSpend.cardPaid.get(c.id)?.posted ?? 0) + (monthSpend.cardPaid.get(c.id)?.pending ?? 0)) / 100).toFixed(2),
         note: line?.note ?? null,
         groupName: c.groupName,
         sourceKind: c.sourceKind,
@@ -2330,6 +2338,7 @@ export async function buildBudgetMonthView(
           expenseLineIds: new Set(responseLines.filter((l) => l.kind !== "income").map((l) => l.categoryId)),
           // (S6) A return on any credit card nets, as householdSpend nets it.
           cardAccountIds: await loadCardAccountIds(householdId),
+          exclusions,
         },
       );
       if (recon.unexplained !== 0) {
@@ -2457,6 +2466,8 @@ router.post("/budget/lines", requireAuth, async (req, res): Promise<void> => {
           updatedAt: new Date(),
         },
       });
+    // The setting moved: the stored managed rows from the current month on follow it.
+    await syncManagedLinesToSetting(householdId, parsed.data.plannedAmount);
   }
   res.json(row);
 });

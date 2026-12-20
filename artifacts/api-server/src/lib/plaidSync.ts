@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, ne, inArray, sql, type SQL } from "drizzle-orm";
 import {
   db,
   debtsTable,
@@ -13,6 +13,9 @@ import {
 import {
   plaid,
   institutionSlug,
+  plaidSourceFor,
+  CARD_ISSUER_SLUGS,
+  isDepositoryType,
   isValidPlaidAccessToken,
   isAccessTokenForCurrentEnv,
   isSyntheticPlaidItem,
@@ -20,6 +23,7 @@ import {
   ENV_MISMATCH_PLAID_TOKEN_MESSAGE,
   type PlaidTxn,
 } from "./plaid";
+import { syncOwnAccountTransfers } from "./ownTransfers";
 import { categorize, directionGuard, loadRuleContext } from "./autoCategorize";
 import { expandItem, parseISO, addDays, fmtISO } from "./cashSignal";
 import {
@@ -686,6 +690,31 @@ export function accountMergeSummary(m: DedupeReport): string {
   return `${head.charAt(0).toUpperCase()}${head.slice(1)}${tail}.`;
 }
 
+/**
+ * Rows of a bank account at a card issuer that took the card source before the account's type was
+ * known move to the bank source (`plaid:<slug>` to `plaid:<slug>-bank`). Only that one change, only
+ * for depository accounts of this item; no other row's source is touched.
+ */
+async function moveIssuerBankRowsOffCardLedger(
+  householdId: string,
+  slug: string,
+  accounts: ReadonlyArray<{ accountId: string | null; type: string | null }>,
+): Promise<void> {
+  if (!CARD_ISSUER_SLUGS.includes(slug)) return;
+  const ids = accounts.filter((a) => a.accountId && isDepositoryType(a.type)).map((a) => a.accountId as string);
+  if (ids.length === 0) return;
+  await db
+    .update(transactionsTable)
+    .set({ source: `plaid:${slug}-bank` })
+    .where(
+      and(
+        eq(transactionsTable.householdId, householdId),
+        eq(transactionsTable.source, `plaid:${slug}`),
+        inArray(transactionsTable.plaidAccountId, ids),
+      ),
+    );
+}
+
 export async function syncPlaidItem(
   userId: string,
   itemRowId: string,
@@ -870,7 +899,6 @@ export async function syncPlaidItem(
   }
 
   const slug = item.institutionSlug || institutionSlug(item.institutionName);
-  const source = `plaid:${slug}`;
   // (WP5d) The rules plus the categories the insert-time direction guard reads.
   const ruleCtx = await loadRuleContext(householdId);
   const rules = ruleCtx.rules;
@@ -981,6 +1009,7 @@ export async function syncPlaidItem(
   const acctByExternalId = new Map(
     itemAccounts.map((a) => [a.accountId, a] as const),
   );
+  await moveIssuerBankRowsOffCardLedger(householdId, slug, itemAccounts);
   // Map plaid account row id → linked debt ids (debts whose
   // `plaidAccountId` points at this Plaid account row). Used as the
   // merge-scope for credit-card accounts so the ±7-day merge only
@@ -995,6 +1024,7 @@ export async function syncPlaidItem(
 
   // (PR4d) From a null cursor Plaid replays the item's whole history in `added`,
   // so an id absent from this sync's rows no longer exists (re-mint evidence).
+  let accountsRefreshed = false;
   const startedFromNullCursor = item.cursor == null;
   let cursor = item.cursor ?? undefined;
   let added: PlaidTxn[] = [];
@@ -1398,6 +1428,89 @@ export async function syncPlaidItem(
     // (PR4d review) The batch in order, for the re-mint tie-break: a gone row goes
     // to the incoming row nearest its date, not to the first in the list.
     const batchRows = [...added, ...modified];
+    // A row on an account this item has not listed yet (a webhook sync right after an
+    // update-mode Link, or after a failed accounts pull) would land on the wrong ledger
+    // for good. List the item's accounts first, once per sync, and read them again.
+    if (!accountsRefreshed && batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
+      accountsRefreshed = true;
+      try {
+        const { refreshPlaidAccountsForItem } = await import("./upsertPlaidAccount");
+        const refreshed = await refreshPlaidAccountsForItem({ userId, itemRowId, insertOnly: true });
+        // An account the refresh DELIBERATELY skipped (the second bank is off: a bank account that is not the household's
+        // first) stores nothing: its rows are dropped here, with one log line, and the cursor moves on as ever.
+        const skipped = new Set(refreshed.skippedAccountIds);
+        if (skipped.size > 0) {
+          const before = batchRows.length;
+          const drop = (r: { account_id: string }) => skipped.has(r.account_id);
+          for (const arr of [batchRows, added, modified] as { account_id: string }[][]) {
+            for (let i = arr.length - 1; i >= 0; i--) if (drop(arr[i]!)) arr.splice(i, 1);
+          }
+          logger.info({ itemRowId, dropped: before - batchRows.length }, "Plaid sync: rows of an account that is not stored (second bank is off) were dropped");
+        }
+        const fresh = await db
+          .select()
+          .from(plaidAccountsTable)
+          .where(
+            and(
+              eq(plaidAccountsTable.itemId, itemRowId),
+              eq(plaidAccountsTable.householdId, householdId),
+            ),
+          );
+        acctByExternalId.clear();
+        for (const a of fresh) acctByExternalId.set(a.accountId, a);
+        await moveIssuerBankRowsOffCardLedger(householdId, slug, fresh);
+      } catch (err) {
+        logger.warn({ err, itemRowId }, "Plaid sync: could not list the item's accounts before its rows");
+      }
+    }
+    // A second connection to an issuer that is already linked (a fresh Link) took the cards over under new
+    // account ids; this older connection still reports the same purchases under the OLD ids, which no account
+    // row carries any more. A row is dropped ONLY when this connection's own (fresh) account list names its
+    // account AND a LIVE sibling connection (no error on it) holds an account with the same identity (last
+    // four, name, kind): then the row arrives there. A failed or empty list, a dead sibling, an account no
+    // sibling holds: the row is kept, as ever.
+    if (batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
+      try {
+        const live = await db
+          .select({ itemId: plaidItemsTable.id })
+          .from(plaidItemsTable)
+          .where(
+            and(
+              eq(plaidItemsTable.householdId, householdId),
+              ne(plaidItemsTable.id, itemRowId),
+              sql`${plaidItemsTable.lastSyncErrorCode} is null`,
+              item.institutionId
+                ? eq(plaidItemsTable.institutionId, item.institutionId)
+                : eq(plaidItemsTable.institutionSlug, slug),
+            ),
+          );
+        const liveIds = live.map((l) => l.itemId);
+        if (liveIds.length > 0) {
+          const listing = await plaid().accountsGet({ access_token: item.accessToken });
+          const named = new Map(listing.data.accounts.map((x) => [x.account_id, x] as const));
+          const siblingAccts = await db
+            .select()
+            .from(plaidAccountsTable)
+            .where(and(eq(plaidAccountsTable.householdId, householdId), inArray(plaidAccountsTable.itemId, liveIds)));
+          const { normalizeName } = await import("./upsertPlaidAccount");
+          const heldElsewhere = (accountId: string): boolean => {
+            const x = named.get(accountId);
+            if (!x || !x.mask) return false;
+            return siblingAccts.some(
+              (s2) =>
+                s2.mask === x.mask &&
+                normalizeName(s2.name ?? s2.officialName) === normalizeName(x.name ?? x.official_name) &&
+                (!s2.type || !x.type || s2.type === x.type),
+            );
+          };
+          const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id) || !heldElsewhere(r.account_id));
+          batchRows.length = 0;
+          batchRows.push(...kept);
+        }
+      } catch (err) {
+        logger.warn({ err, itemRowId }, "Plaid sync: could not confirm which rows another connection holds; keeping every row");
+      }
+    }
     const batchEntries = remintBatchEntries(
       batchRows,
       await plaidIdsOnFile(batchRows.map((r) => r.transaction_id)),
@@ -1407,6 +1520,12 @@ export async function syncPlaidItem(
     const syncedTxnIds: string[] = [];
     const insertedTxnIds = new Set<string>();
     for (const [batchIndex, t] of batchRows.entries()) {
+      // The ledger this row lands on follows its ACCOUNT's type (plaid.ts `plaidSourceFor`).
+      // An account added after this feature stores nothing dated before its link month: not on any sync,
+      // not for modified rows, not for pending ones (plaid_accounts.import_floor_date, set once).
+      const floorDate = acctByExternalId.get(t.account_id)?.importFloorDate;
+      if (floorDate && t.date < floorDate) continue;
+      const source = plaidSourceFor(slug, acctByExternalId.get(t.account_id)?.type);
       const description = t.merchant_name || t.name || "(no description)";
       // `personal_finance_category` is the modern Plaid taxonomy used to
       // detect transfers (TRANSFER_IN/OUT) and as a fallback signal when no
@@ -1858,6 +1977,17 @@ export async function syncPlaidItem(
             occurredAt: keepFirstRealTime(sql`excluded.occurred_at`),
             description: values.description,
             amount: values.amount,
+            // A bank account at a card issuer is not on the card ledger. A row stored before its
+            // account's type was known (so it took the card source) moves to the bank source now;
+            // only between `plaid:<slug>` and `plaid:<slug>-bank`, only for a depository account at
+            // a card issuer, and never any other row's source.
+            ...(CARD_ISSUER_SLUGS.includes(slug) &&
+            isDepositoryType(acctByExternalId.get(t.account_id)?.type) &&
+            source === `plaid:${slug}-bank`
+              ? {
+                  source: sql`CASE WHEN ${transactionsTable.source} = ${`plaid:${slug}`} THEN ${source} ELSE ${transactionsTable.source} END`,
+                }
+              : {}),
             // (#728) Refresh the pending boolean on every upsert so the
             // pending→posted lifecycle flip Plaid surfaces via a
             // `modified` row actually lands in the DB (and the UI's
@@ -1869,7 +1999,7 @@ export async function syncPlaidItem(
             // `is_transfer_user_overridden` is true on the existing row,
             // preserve its current value instead of letting the auto-
             // categorize transfer heuristic re-flip it on every sync.
-            isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
+            isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} OR ${transactionsTable.ownTransferPairId} IS NOT NULL THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
             // (#636) Refresh persisted PFC on every sync so the
             // startup audit always sees the latest taxonomy. These
             // come straight from Plaid and are not user-editable.
@@ -3168,7 +3298,19 @@ export async function syncPlaidItemSerialized(
     .then(() => syncPlaidItem(userId, itemRowId, opts));
   itemSyncChain.set(itemRowId, next);
   try {
-    return await next;
+    const result = await next;
+    // Money moved between the household's own bank accounts is never spending
+    // (ownTransfers.ts). Best-effort: a failure never fails the sync.
+    try {
+      const [it] = await db
+        .select({ householdId: plaidItemsTable.householdId })
+        .from(plaidItemsTable)
+        .where(eq(plaidItemsTable.id, itemRowId));
+      if (it?.householdId) await syncOwnAccountTransfers(it.householdId);
+    } catch (e) {
+      logger.warn({ err: e, itemRowId }, "[plaid-sync] own-account transfer pairing failed (non-fatal)");
+    }
+    return result;
   } finally {
     if (itemSyncChain.get(itemRowId) === next) {
       itemSyncChain.delete(itemRowId);
@@ -3552,7 +3694,6 @@ export async function runGapBackfillForItem(
     .where(eq(householdsTable.id, householdId));
   const ownerUserId = householdRow?.ownerUserId ?? userId;
   const slug = item.institutionSlug || institutionSlug(item.institutionName);
-  const source = `plaid:${slug}`;
   // (WP5d) The rules plus the categories the insert-time direction guard reads.
   const ruleCtx = await loadRuleContext(householdId);
   const rules = ruleCtx.rules;
@@ -3623,6 +3764,7 @@ export async function runGapBackfillForItem(
 
   for (const acct of accounts) {
     const externalAcctId = acct.accountId;
+    const source = plaidSourceFor(slug, acct.type);
     // Newest Plaid-sourced row for this account on file. Source is
     // matched via the plaid_account_id column rather than `source`
     // since rows merged in from manual entries also carry that fk.
@@ -3682,6 +3824,8 @@ export async function runGapBackfillForItem(
         startStr = oldestLocalPendingOn;
       }
     }
+    // An account added after the new-bank feature never asks for, or stores, anything before its import floor.
+    if (startStr && acct.importFloorDate && startStr < acct.importFloorDate) startStr = acct.importFloorDate;
     if (!startStr || startStr > todayStr) {
       perAccount.push({
         externalAcctId,
@@ -3729,6 +3873,10 @@ export async function runGapBackfillForItem(
 
       // (PR4d) /transactions/get returned every transaction in [startStr, todayStr],
       // so inside that window an id absent from `all` no longer exists.
+      if (acct.importFloorDate) {
+        const floor = acct.importFloorDate;
+        for (let i = all.length - 1; i >= 0; i--) if (all[i]!.date < floor) all.splice(i, 1);
+      }
       const fetchedIds = new Set(all.map((x) => x.transaction_id));
       const successorIds = new Set(
         all.map((x) => x.pending_transaction_id).filter((id): id is string => !!id),
@@ -4029,7 +4177,7 @@ export async function runGapBackfillForItem(
               // (#479) See twin onConflictDoUpdate above — the gap-backfill
               // path must honor the user's manual `isTransfer` override the
               // same way as the cursor sync path.
-              isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
+              isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} OR ${transactionsTable.ownTransferPairId} IS NOT NULL THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
               // (#636) Refresh persisted PFC on the gap-backfill
               // upsert too — twin of the cursor-sync block above.
               pfcPrimary: values.pfcPrimary,

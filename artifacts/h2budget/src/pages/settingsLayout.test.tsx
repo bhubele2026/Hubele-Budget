@@ -67,6 +67,11 @@ vi.mock("@workspace/api-client-react", () => {
   const plaidEnvResult = () => ({ data: { env: plaidEnvName.value, configured: true, nonProdItemCount: 0, nonProdItems: [] } });
   const CATEGORIES_RESULT = { data: [] as unknown[] };
   return {
+    // (new bank) The Main bank choice and the add-an-account button read these.
+    useGetMainBank: () => ({ data: undefined }),
+    useSetForecastBankSnapshot: () => mutation,
+    usePullPlaidAccountsAdded: () => mutation,
+    useCreatePlaidUpdateLinkToken: () => mutation,
     useGetSettings: () => SETTINGS_RESULT,
     useUpdateSettings: () => ({ mutate: updateSettings, isPending: false }),
     useImportWorkbook: () => mutation,

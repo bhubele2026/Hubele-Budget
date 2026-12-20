@@ -1,3 +1,4 @@
+import { followRotatedAccountId, type PrefExecutor } from "./upsertPlaidAccount";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   budgetCategoriesTable,
@@ -153,6 +154,14 @@ export async function dedupePlaidAccountsForUser(
       if (arr) arr.push(b);
       else groups.set(key, [b]);
     }
+    // Two kinds of account (a card and a checking account) never merge. A row from an older link
+    // that stored no type is read as the typed row it twins, not as a third kind.
+    for (const [key, arr] of [...groups.entries()]) {
+      const parts = splitByKind(arr, (b) => b.acct.type);
+      if (parts.length <= 1) continue;
+      groups.delete(key);
+      parts.forEach((part, i) => groups.set(`${key}|${i}`, part));
+    }
 
     const repointSnapshotTo = async (newId: string): Promise<void> => {
       await tx
@@ -165,6 +174,13 @@ export async function dedupePlaidAccountsForUser(
       survivor: Bundle,
       loser: Bundle,
     ): Promise<void> => {
+      // The owner's per-card names, tiers, cadence and payoff choice follow the merged card.
+      await followRotatedAccountId(
+        loser.acct.householdId ?? survivor.acct.householdId ?? "",
+        loser.acct.accountId,
+        survivor.acct.accountId,
+        { ex: tx as unknown as PrefExecutor, skipTransactions: true },
+      );
       // transactions.plaidAccountId is the external Plaid account_id text.
       if (loser.acct.accountId !== survivor.acct.accountId) {
         const updatedTxns = await tx
@@ -380,9 +396,54 @@ export async function dedupePlaidAccountsForUser(
         const bt = b.acct.createdAt?.getTime() ?? 0;
         return bt - at;
       });
-      const survivor = arr[0];
-      for (let i = 1; i < arr.length; i++) {
-        await mergeLoserIntoSurvivor(survivor, arr[i]);
+      // Two accounts that the SAME item's latest account list from the bank
+      // both named are two accounts, however alike (same last four, same
+      // name): never each other's duplicate. Only a row on ANOTHER item, or
+      // one the latest list no longer names, can be a re-link twin; each
+      // survivor takes at most one twin per other item. A row never listed
+      // (listed_at null) keeps the earlier behaviour.
+      const itemNewest = new Map<string, number>();
+      for (const b of all) {
+        const t = b.acct.listedAt?.getTime();
+        if (t != null && t > (itemNewest.get(b.acct.itemId) ?? 0)) itemNewest.set(b.acct.itemId, t);
+      }
+      const listedNow = (b: Bundle): boolean => {
+        const t = b.acct.listedAt?.getTime();
+        return t != null && t >= (itemNewest.get(b.acct.itemId) ?? 0) - 10 * 60_000;
+      };
+      const listed = arr.filter(listedNow);
+      const stale = arr.filter((b) => !listedNow(b));
+      if (listed.length === 0) {
+        const survivor = arr[0];
+        for (let i = 1; i < arr.length; i++) await mergeLoserIntoSurvivor(survivor, arr[i]);
+        continue;
+      }
+      const lanes = new Map<string, Bundle[]>();
+      for (const b of listed) {
+        const lane = lanes.get(b.acct.itemId);
+        if (lane) lane.push(b);
+        else lanes.set(b.acct.itemId, [b]);
+      }
+      const laneList = [...lanes.values()];
+      for (const l of laneList) {
+        l.sort((x, y) => (x.acct.createdAt?.getTime() ?? 0) - (y.acct.createdAt?.getTime() ?? 0) || (x.acct.id < y.acct.id ? -1 : 1));
+      }
+      laneList.sort((x, y) => {
+        const xs = x.some((b) => b.acct.id === snapshotAccountId) ? 0 : 1;
+        const ys = y.some((b) => b.acct.id === snapshotAccountId) ? 0 : 1;
+        if (xs !== ys) return xs - ys;
+        return y.length - x.length;
+      });
+      // Never a guess. Rows fold into each other only when the match is certain: every live lane
+      // holds EXACTLY ONE row of this kind (a re-link's twin), and old rows the latest list no longer
+      // names fold only into a single live row. Two alike cards on a lane, or three alike in all,
+      // are left exactly as they are (history, names and payoff choice stay on the row they were on).
+      const lead = laneList[0]!;
+      if (laneList.every((l) => l.length === 1)) {
+        for (const other of laneList.slice(1)) await mergeLoserIntoSurvivor(lead[0]!, other[0]!);
+      }
+      if (listed.length === 1 || (laneList.length > 1 && laneList.every((l) => l.length === 1))) {
+        for (const old of stale) await mergeLoserIntoSurvivor(lead[0]!, old);
       }
     }
 
@@ -467,3 +528,27 @@ export async function dedupePlaidAccountsForUser(
 // only when a bank sync runs (lib/plaidSync.ts syncPlaidItem), never on a page
 // read. `forecast_settings.auto_dedupe_ran_at` stays in the schema, unread
 // (additive-only migrations: a later release may drop it).
+
+
+/**
+ * Split rows that share an institution, mask and name by their kind (account type, or subtype).
+ * A row with no kind at all (an older link) belongs with the typed rows: with one kind present it
+ * joins that group; with two or more it is ambiguous and stays on its own, never merged.
+ */
+export function splitByKind<T>(rows: readonly T[], kindOf: (r: T) => string | null | undefined): T[][] {
+  const kinds = new Map<string, T[]>();
+  const blank: T[] = [];
+  for (const r of rows) {
+    const k = (kindOf(r) ?? "").trim().toLowerCase();
+    if (!k) blank.push(r);
+    else {
+      const arr = kinds.get(k);
+      if (arr) arr.push(r);
+      else kinds.set(k, [r]);
+    }
+  }
+  const groups = [...kinds.values()];
+  if (groups.length === 0) return blank.length ? [blank] : [];
+  if (groups.length === 1) return [[...groups[0]!, ...blank]];
+  return blank.length ? [...groups, ...blank.map((b) => [b])] : groups;
+}

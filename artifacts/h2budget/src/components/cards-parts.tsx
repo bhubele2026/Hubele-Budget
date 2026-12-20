@@ -27,6 +27,7 @@ export function cardLabelOf(c: Pick<AmexSummaryCard, "name" | "mask">): string {
 /** One card in the Owed card: name, balance (click for its history), bar, then the chips. A missing figure stays blank. */
 export function OwedCardLine({
   card,
+  name,
   debt,
   max,
   historyOpen,
@@ -35,6 +36,8 @@ export function OwedCardLine({
   history,
 }: {
   card: AmexSummaryCard;
+  /** The name every place uses for this card (told apart from a card that reads alike); the card's own when absent. */
+  name?: string;
   debt: Debt | undefined;
   /** The largest balance of the cards, for the bar. */
   max: number;
@@ -49,17 +52,18 @@ export function OwedCardLine({
   const minimum = debt && Number(debt.minPayment) > 0 ? whole(debt.minPayment) : null;
   const pct = owed != null && max > 0 ? Math.max(2, Math.min(100, (owed / max) * 100)) : 0;
   const hero = useHero();
+  const label = cardLabelOf({ name: name ?? card.name, mask: card.mask });
   return (
     <div className={`border-t pt-4 ${hero ? "border-hero-grid" : "border-brand-line"}`} data-testid={`cards-owed-${card.accountId}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className={`text-title font-medium ${hero ? "text-hero-ink" : "text-foreground"}`}>{cardLabelOf(card)}</h3>
+        <h3 title={label} className={`line-clamp-2 min-w-0 text-title font-medium [overflow-wrap:anywhere] ${hero ? "text-hero-ink" : "text-foreground"}`}>{label}</h3>
         <button
           type="button"
           onClick={onToggleHistory}
           aria-expanded={historyOpen}
-          aria-label={`${cardLabelOf(card)} balance history`}
+          aria-label={`${label} balance history`}
           data-testid={`cards-balance-${card.accountId}`}
-          className={`press fig rounded-control px-1.5 text-medium font-medium leading-tight tracking-figure ${hero ? "text-hero-ink hover:bg-hero-chip" : "text-foreground hover:bg-chrome-hover"}`}
+          className={`press fig shrink-0 rounded-control px-1.5 text-medium font-medium leading-tight tracking-figure ${hero ? "text-hero-ink hover:bg-hero-chip" : "text-foreground hover:bg-chrome-hover"}`}
         >
           {whole(card.owed)}
         </button>

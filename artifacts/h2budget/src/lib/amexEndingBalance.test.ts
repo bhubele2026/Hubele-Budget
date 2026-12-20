@@ -523,6 +523,73 @@ describe("(#442/#449) resolveAmexDebt counts a re-linked card once", () => {
   });
 });
 
+// (New bank) Four cards at one issuer, two sharing a last four: no card is dropped, none is merged, and a Delta card
+// counts like any other. A re-linked copy of one card (a second link, same name) is still counted once.
+describe("(new bank) every linked card counts, and two cards sharing a last four stay two", () => {
+  const debt = (id: string, name: string, balance: string, updated = "2026-12-01T10:00:00.000Z"): AmexDebtLike => ({
+    name,
+    balance,
+    plaidAccountId: id,
+    lastBalanceUpdate: updated,
+    plaidLastSyncedAt: null,
+    type: "credit",
+  });
+  const four = [
+    debt("r1", "Amex Blue", "100.00"),
+    debt("r2", "Amex Platinum", "200.00"),
+    debt("r3", "Amex Gold", "300.00"),
+    debt("r4", "Amex Delta SkyMiles", "400.00"),
+  ];
+  const item = {
+    id: "item-1",
+    institutionName: "American Express",
+    accounts: [
+      { id: "r1", mask: "1007", name: "Blue Cash" },
+      { id: "r2", mask: "2044", name: "Platinum Card" },
+      { id: "r3", mask: "2044", name: "Gold Card" },
+      { id: "r4", mask: "9015", name: "Delta SkyMiles" },
+    ],
+  };
+
+  it("a Delta card is no longer left out: 100 + 200 + 300 + 400 = 1,000", () => {
+    const got = resolveAmexDebt({ debts: four, amexPlaidAccountIds: new Set(["r1", "r2", "r3", "r4"]), plaidItemsForScope: [item] });
+    expect(got!.balance).toBe("1000");
+  });
+
+  it("two cards that share a last four are both counted", () => {
+    const got = resolveAmexDebt({ debts: four, amexPlaidAccountIds: new Set(["r2", "r3"]), plaidItemsForScope: [item] });
+    expect(got!.balance).toBe("500");
+  });
+
+  it("two cards from one link that read alike are still two cards (never merged)", () => {
+    const same = { ...item, accounts: item.accounts.map((a) => (a.id === "r3" ? { ...a, name: "Platinum Card" } : a)) };
+    const got = resolveAmexDebt({ debts: four, amexPlaidAccountIds: new Set(["r2", "r3"]), plaidItemsForScope: [same] });
+    expect(got!.balance).toBe("500");
+  });
+
+  it("a re-linked copy of one card (another link, same name and last four) is counted once", () => {
+    const dup = debt("r3-dup", "Amex Gold", "300.00", "2026-12-02T10:00:00.000Z");
+    const relinked = { id: "item-2", institutionName: "American Express", accounts: [{ id: "r3-dup", mask: "2044", name: "Gold Card" }] };
+    const got = resolveAmexDebt({ debts: [...four, dup], amexPlaidAccountIds: new Set(["r1", "r2", "r3", "r4", "r3-dup"]), plaidItemsForScope: [item, relinked] });
+    expect(got!.balance).toBe("1000");
+  });
+
+  it("a debt row on the issuer's CHECKING account is never a card: the four cards still sum to 1,000", () => {
+    const withBank = { ...item, accounts: [...item.accounts, { id: "r5", mask: "3301", name: "Issuer Checking", type: "depository" }] };
+    const got = resolveAmexDebt({
+      debts: [...four, debt("r5", "Amex Checking", "7000.00")],
+      amexPlaidAccountIds: new Set(["r1", "r2", "r3", "r4", "r5"]),
+      plaidItemsForScope: [withBank],
+    });
+    expect(got!.balance).toBe("1000");
+  });
+
+  it("the card picked on the page answers for itself", () => {
+    const got = resolveAmexDebt({ debts: four, amexPlaidAccountIds: new Set(), plaidItemsForScope: [item], selectedCardPlaidAccountRowId: "r4" });
+    expect(got!.balance).toBe("400.00");
+  });
+});
+
 // ⭐ (F6 round 4, review finding 3 — merged onto Q3's walk) An expired hold
 // counts nowhere on the card page either: not in the ending-balance tile, not in
 // the 12-month chart, and the per-row walk skips it — so they agree, and each

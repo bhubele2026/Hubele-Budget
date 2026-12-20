@@ -378,7 +378,7 @@ describe("click-in 1 · GET /amex/summary/rows — the rows are the figure, to t
     expect(by("WHOLE FOODS #123")).toMatchObject({ categoryName: "Groceries", amount: "60.00", date: "2026-10-05" });
     // All cards: the card each row is on, named as the Cards page names it (the tier word, unless the household named it).
     const all = await rowsOf("all", "purchases");
-    expect(all.rows.find((x) => x.description === "DELTA AIR 006")).toMatchObject({ accountName: "Platinum", mask: "2002" });
+    expect(all.rows.find((x) => x.description === "DELTA AIR 006")).toMatchObject({ accountName: "Gold", mask: "2002" });
   });
 
   it("capped: more rows than `limit` → capped, the largest only, and total and count are still the whole figure", async () => {

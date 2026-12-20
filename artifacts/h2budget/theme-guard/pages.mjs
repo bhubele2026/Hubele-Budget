@@ -21,6 +21,12 @@ export const PAGES = [
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
   // (Fix pass 3) Watch: the open findings, this week's lines and the daily record.
   { id: "watch", path: "/watch", ready: ['[data-testid="watch-head"]', '[data-testid="watch-open-f1"]', '[data-testid="watch-record-table"]', '[data-testid="watch-card-plan"]'] },
+  // (New bank) The household with a second checking at the card issuer and four cards (`household` → x-household, api/newBank.mjs):
+  // Settings → Banks with the Main bank choice, the same with none chosen, Banking asking to pick, and the Cards page with four cards.
+  { id: "newbank-banks", path: "/settings", household: "newbank", ready: ['[data-testid="main-bank-list"]', '[data-testid="plaid-item-pi-juniper-cards"]'] },
+  { id: "newbank-banks-pick", path: "/settings", household: "pick", ready: ['[data-testid="main-bank-pick"]', '[data-testid="main-bank-list"]'] },
+  { id: "newbank-banking-pick", path: "/banking", household: "pick", ready: ['[data-testid="br-pick-main-bank"]', '[data-testid="main-bank-list"]'] },
+  { id: "newbank-cards", path: "/amex", household: "newbank", ready: ['[data-testid="cards-owed-total"]', '[data-testid="cards-owed-acc-ext-card-d-9015"]', '[data-testid^="row-amex-"]'] },
   // Stage 8: Rules (the counts, the learned names and the ranked categories).
   { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
 ];
@@ -30,8 +36,20 @@ export const TZ = "America/Chicago";
 /** The browser key lib/theme.ts and index.html's boot script keep the pick in. */
 export const APPEARANCE_KEY = "h2:appearance";
 
+/** The household a page asks for (`p.household`), sent as a header on every /api call the page makes; none = the usual one. */
+const HOUSEHOLD_ROUTE = new WeakMap();
+async function useHousehold(page, household) {
+  const prev = HOUSEHOLD_ROUTE.get(page);
+  if (prev) { await page.unroute("**/api/**", prev); HOUSEHOLD_ROUTE.delete(page); }
+  if (!household) return;
+  const h = (route) => route.continue({ headers: { ...route.request().headers(), "x-household": household } });
+  await page.route("**/api/**", h);
+  HOUSEHOLD_ROUTE.set(page, h);
+}
+
 /** Open `p` and wait for its content. Returns "" or what never came. */
 export async function visit(page, base, p) {
+  await useHousehold(page, p.household);
   await page.goto(base + p.path, { waitUntil: "load" });
   let miss = "";
   for (const sel of p.ready) {

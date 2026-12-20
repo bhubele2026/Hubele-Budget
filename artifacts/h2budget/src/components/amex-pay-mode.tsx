@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AmexSummaryCard } from "@workspace/api-client-react";
 import { useOwner } from "@/hooks/useOwner";
+import { getSettings, useGetSettings, useUpdateSettings } from "@workspace/api-client-react";
 import { useSetAmexCardPayoffMode } from "@workspace/api-client-react/features";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -168,6 +169,10 @@ export function CardPayMode({
   const canSet = owner === true;
   const save = useSetAmexCardPayoffMode();
   const [pick, setPick] = useState<Mode | "default" | null>(null);
+  // The card's billing cadence, set from the same dialog: weekly or monthly, kept in the owner's settings.
+  const { data: settings } = useGetSettings();
+  const updateSettings = useUpdateSettings();
+  const [cadencePick, setCadencePick] = useState<"weekly" | "monthly" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [whyOpen, setWhyOpen] = useState(false);
   const whyId = useId();
@@ -175,16 +180,41 @@ export function CardPayMode({
 
   const close = () => {
     setPick(null);
+    setCadencePick(null);
     setError(null);
   };
-  const confirm = () => {
-    if (!pick) return;
+  // The settings are saved as one object, so the write starts from a FRESH read (never the cached copy, which may be
+  // missing or old) and changes only this card's key; every other preference travels back untouched.
+  const writeCadence = async (value: "weekly" | "monthly" | null) => {
+    const fresh = await getSettings();
+    if (!fresh) throw new Error("settings not loaded");
+    const prev = (fresh.preferences ?? {}) as Record<string, unknown>;
+    const cadences = { ...((prev.amexCardCadence ?? {}) as Record<string, "weekly" | "monthly">) };
+    if (value === null) delete cadences[card.accountId];
+    else cadences[card.accountId] = value;
+    await updateSettings.mutateAsync({ data: { preferences: { ...prev, amexCardCadence: cadences } } });
+  };
+  const hadExplicitCadence = ((settings?.preferences as Record<string, unknown> | undefined)?.amexCardCadence as Record<string, string> | undefined)?.[card.accountId] != null;
+  const settingsLoaded = settings != null;
+  const confirm = async () => {
+    if (!pick || !settingsLoaded) return;
+    const cadence = cadencePick ?? card.cadence;
+    let cadenceWritten = false;
+    if (cadence !== card.cadence) {
+      try {
+        await writeCadence(cadence);
+        cadenceWritten = true;
+      } catch (e) {
+        setError(planErrorWords(e));
+        return;
+      }
+    }
     save.mutate(
       { accountId: card.accountId, data: { mode: pick === "default" ? null : pick } },
       {
         onSuccess: (answer) => {
           void qc.invalidateQueries({
-            predicate: (q) => typeof q.queryKey[0] === "string" && /^\/api\/(amex|forecast)/.test(q.queryKey[0]),
+            predicate: (q) => typeof q.queryKey[0] === "string" && /^\/api\/(amex|forecast|settings)/.test(q.queryKey[0]),
           });
           // Saved, but a choice that resolves to no mode is not in effect: say so, never "updated".
           // The words come from the server's answer (never the card as last shown).
@@ -200,7 +230,11 @@ export function CardPayMode({
           }
           close();
         },
-        onError: (e) => setError(planErrorWords(e)),
+        onError: (e) => {
+          setError(planErrorWords(e));
+          // The mode did not save: the cadence goes back to what it was (an unset key stays unset).
+          if (cadenceWritten) void writeCadence(hadExplicitCadence ? (card.cadence as "weekly" | "monthly") : null).catch(() => undefined);
+        },
       },
     );
   };
@@ -282,6 +316,21 @@ export function CardPayMode({
               </button>
             ))}
           </div>
+          <div role="radiogroup" aria-label="How often this card is paid" className="flex gap-1.5" data-testid="amex-paymode-cadence">
+            {(["weekly", "monthly"] as const).map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={(cadencePick ?? card.cadence) === c}
+                onClick={() => setCadencePick(c)}
+                data-testid={`amex-paymode-cadence-${c}`}
+                className={`press flex-1 rounded-control px-3 py-2 text-center text-body ring-1 ${(cadencePick ?? card.cadence) === c ? "bg-brand-tint ring-2 ring-brand-navy" : "bg-white ring-brand-line hover:bg-neutral-50"}`}
+              >
+                {c === "weekly" ? "Weekly" : "Monthly"}
+              </button>
+            ))}
+          </div>
           {block ? (
             <p className="text-label text-neutral-600" data-testid="amex-paymode-debt-reason">
               {block.text}{" "}
@@ -300,7 +349,7 @@ export function CardPayMode({
           {error ? <p className="text-label text-bad" role="alert">{error}</p> : null}
           <DialogFooter>
             <button type="button" className={btnSecondary} onClick={close} data-testid="amex-paymode-cancel">Cancel</button>
-            <button type="button" className={btn} disabled={save.isPending || effectless} onClick={confirm} data-testid="amex-paymode-go">Confirm</button>
+            <button type="button" className={btn} disabled={save.isPending || updateSettings.isPending || effectless || !settingsLoaded} onClick={() => void confirm()} data-testid="amex-paymode-go">Confirm</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

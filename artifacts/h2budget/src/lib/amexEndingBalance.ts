@@ -63,9 +63,14 @@ export type AmexPlaidAccountLike = {
   accountId?: string | null;
   id?: string | null;
   mask?: string | null;
+  name?: string | null;
+  /** Plaid's account type ("credit", "depository"): the issuer's CHECKING account is never a card. */
+  type?: string | null;
 };
 
 export type AmexPlaidItemLike = {
+  /** The link's own id: accounts that came in ONE link are different cards, whatever they are called. */
+  id?: string | null;
   institutionName?: string | null;
   accounts?: ReadonlyArray<AmexPlaidAccountLike> | null;
 };
@@ -168,26 +173,38 @@ export function resolveAmexDebt<T extends AmexDebtLike>(args: {
     const t = (d.type ?? "").toLowerCase();
     if (t === "loan") return false;
     if (AMEX_LOAN_NAME_REGEX.test(d.name)) return false;
-    // Delta SkyMiles is a pay-in-full CHARGE card, not revolving Amex credit —
-    // exclude it from the ending-balance anchor so it doesn't inflate the Amex
-    // chart/tile (~$11.5k). Mirrors reportsBalances' DELTA_RE exclusion. This is
-    // Delta-specific and does NOT touch plain "Amex Gold" / "American Express Gold".
-    if (/delta/i.test(d.name)) return false;
+    // (New bank) EVERY linked card counts, Delta SkyMiles included: it is the household's card like any other, and a
+    // card left out of the ending balance is a card whose spending the books would not see. This used to drop Delta
+    // as a "pay-in-full CHARGE card" (its ~$11.5k balance inflated the Amex chart); the owner's rule now is that it counts.
+    // The server's `/api/amex/anchor` and reportsBalances' DELTA_RE must follow, or the page and the tile disagree.
     return true;
   });
-  if (creditCardDebts.length === 0) return null;
+  // (New bank) A bank account at the card issuer (type "depository") is never a card: a debt row pointing at one is not
+  // counted, whatever the issuer is called.
+  const bankAccountIds = new Set<string>();
+  for (const item of plaidItemsForScope ?? []) {
+    for (const acct of item.accounts ?? []) {
+      const id = acct.accountId ?? acct.id ?? null;
+      if (id && (acct.type ?? "").toLowerCase() === "depository") {
+        bankAccountIds.add(id);
+        if (acct.id) bankAccountIds.add(acct.id);
+      }
+    }
+  }
+  const cardOnly = creditCardDebts.filter((d) => !d.plaidAccountId || !bankAccountIds.has(d.plaidAccountId));
+  if (cardOnly.length === 0) return null;
   let matches: T[] = [];
   if (amexPlaidAccountIds.size > 0) {
-    matches = creditCardDebts.filter(
+    matches = cardOnly.filter(
       (d) => !!d.plaidAccountId && amexPlaidAccountIds.has(d.plaidAccountId),
     );
   }
   if (matches.length === 0) {
-    matches = creditCardDebts.filter((d) => AMEX_NAME_REGEX.test(d.name));
+    matches = cardOnly.filter((d) => AMEX_NAME_REGEX.test(d.name));
   }
   if (matches.length === 0) return null;
   if (matches.length > 1) {
-    const accountMeta = new Map<string, { institution: string; mask: string }>();
+    const accountMeta = new Map<string, { institution: string; mask: string; name: string; item: string | null }>();
     for (const item of plaidItemsForScope ?? []) {
       const inst = (item.institutionName ?? "").toLowerCase();
       for (const acct of item.accounts ?? []) {
@@ -196,11 +213,16 @@ export function resolveAmexDebt<T extends AmexDebtLike>(args: {
           accountMeta.set(id, {
             institution: inst,
             mask: acct.mask.toLowerCase(),
+            name: (acct.name ?? "").trim().toLowerCase(),
+            item: item.id ?? null,
           });
         }
       }
     }
-    const byPhysicalCard = new Map<string, T>();
+    // One liability twice (a relink left two rows for the same card) collapses to the freshest row. Two DIFFERENT cards
+    // never do, even when they share a last four: the key carries the card's own name, and two accounts that came in
+    // the same link are two cards whatever they are called.
+    const byPhysicalCard = new Map<string, { d: T; item: string | null }>();
     const ungrouped: T[] = [];
     for (const d of matches) {
       const meta = d.plaidAccountId ? accountMeta.get(d.plaidAccountId) : undefined;
@@ -208,17 +230,19 @@ export function resolveAmexDebt<T extends AmexDebtLike>(args: {
         ungrouped.push(d);
         continue;
       }
-      const key = `${meta.institution}|${meta.mask}`;
+      const key = `${meta.institution}|${meta.mask}|${meta.name}`;
       const existing = byPhysicalCard.get(key);
       if (!existing) {
-        byPhysicalCard.set(key, d);
+        byPhysicalCard.set(key, { d, item: meta.item });
+      } else if (meta.item != null && existing.item != null && meta.item === existing.item) {
+        ungrouped.push(d);
       } else {
-        const a = existing.lastBalanceUpdate ?? existing.plaidLastSyncedAt ?? "";
+        const a = existing.d.lastBalanceUpdate ?? existing.d.plaidLastSyncedAt ?? "";
         const b = d.lastBalanceUpdate ?? d.plaidLastSyncedAt ?? "";
-        if (b > a) byPhysicalCard.set(key, d);
+        if (b > a) byPhysicalCard.set(key, { d, item: meta.item });
       }
     }
-    matches = [...byPhysicalCard.values(), ...ungrouped];
+    matches = [...[...byPhysicalCard.values()].map((x) => x.d), ...ungrouped];
   }
   if (matches.length === 1) return matches[0];
   const totalBalance = matches.reduce(

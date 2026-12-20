@@ -393,7 +393,7 @@ describe("S5 · the debt-linked card and every card", () => {
   it("the Gold card (a debt): its own balance and statement, its debt as the plan", async () => {
     const s = await summary(ext.gold!);
     const e = S5_EXPECTED.gold;
-    expect(s.scope.cards[0]).toMatchObject({ accountId: ext.gold, name: "Platinum", mask: "2002", debtLinked: true, debtId: debtId.gold, owed: e.owed });
+    expect(s.scope.cards[0]).toMatchObject({ accountId: ext.gold, name: "Gold", mask: "2002", debtLinked: true, debtId: debtId.gold, owed: e.owed });
     expect(s.owed).toMatchObject({ current: e.owed, statement: e.statement, asOf: LIABILITY_AT.toISOString(), source: "plaid" });
     // (Task 6, matrix) The payoff plan's own figure for the card: the debt row, synced from the card (= Owed here).
     expect(s.owed.tracked).toMatchObject({ debtId: debtId.gold, name: S5_DEBTS.gold.name, balance: e.owed, source: "plaid" });
@@ -431,7 +431,7 @@ describe("S5 · the debt-linked card and every card", () => {
     expect(s.scope).toMatchObject({ kind: "all", accountId: null, name: null, mask: null, institution: null });
     expect(s.scope.cards.map((c: any) => [c.accountId, c.name, c.mask, c.debtLinked, c.owed])).toEqual([
       [ext.blue, "Blue Cash", "3003", false, null],
-      [ext.gold, "Platinum", "2002", true, S5_EXPECTED.gold.owed],
+      [ext.gold, "Gold", "2002", true, S5_EXPECTED.gold.owed],
       [ext.plat, "Everyday Plat", "1001", false, S5_EXPECTED.plat.owed],
     ]);
     expect(s.owed.current).toBe(e.owed);

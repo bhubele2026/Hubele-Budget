@@ -1,11 +1,14 @@
-import { and, eq, getTableColumns, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import {
   db,
   debtsTable,
   plaidAccountsTable,
   plaidItemsTable,
+  householdsTable,
+  settingsTable,
 } from "@workspace/db";
 import { logger } from "./logger";
+import { explicitPayoffMode } from "./cardPayoffMode";
 
 /**
  * Minimum carried balance (USD) for a revolving Amex card to auto-move into
@@ -16,8 +19,10 @@ import { logger } from "./logger";
 const AUTO_LINK_MIN_BALANCE = 1000;
 
 /**
- * Auto-link revolving Amex credit cards to Avalanche debts — no clicks, no
- * typed numbers. A card qualifies when Plaid reports BOTH an APR and a minimum
+ * Auto-link revolving Amex credit cards to Avalanche debts — no typed numbers —
+ * but ONLY a card the owner set to carry a balance (payoff choice `debt_plan`):
+ * the household pays its cards in full, so a new card never becomes a debt on
+ * its own. A card qualifies when Plaid reports BOTH an APR and a minimum
  * payment (the revolving-debt signal — charge cards like Platinum report
  * neither) AND a materially carried balance (>= AUTO_LINK_MIN_BALANCE, so a
  * paid-off card isn't grabbed). Every figure — balance, APR, minimum — comes
@@ -44,12 +49,6 @@ export async function linkRevolvingAmexDebts(opts?: {
       sql`${plaidItemsTable.institutionSlug} ~* '(amex|american[-_\\s]*express)'`,
       eq(plaidAccountsTable.type, "credit"),
       sql`(${plaidAccountsTable.liabilityKind} is null or ${plaidAccountsTable.liabilityKind} = 'credit')`,
-      // Revolving-debt signal from Plaid: an APR AND a minimum payment. Charge
-      // cards (Platinum) carry neither, so they never qualify.
-      isNotNull(plaidAccountsTable.liabilityApr),
-      isNotNull(plaidAccountsTable.liabilityMinPayment),
-      // Materially carried balance so a pay-in-full card isn't grabbed.
-      sql`${plaidAccountsTable.liabilityBalance} is not null and ${plaidAccountsTable.liabilityBalance}::numeric >= ${AUTO_LINK_MIN_BALANCE}`,
       // Not already linked to a debt (left-join yields null).
       isNull(debtsTable.id),
     ];
@@ -73,11 +72,42 @@ export async function linkRevolvingAmexDebts(opts?: {
     summary.scanned = rows.length;
     if (rows.length === 0) return summary;
 
+    // The owner's payoff choices, read by the OWNER's user id like every other reader.
+    const households = [...new Set(rows.map((r) => r.account.householdId).filter((v): v is string => !!v))];
+    const owners = households.length
+      ? await db
+          .select({ id: householdsTable.id, owner: householdsTable.ownerUserId })
+          .from(householdsTable)
+          .where(inArray(householdsTable.id, households))
+      : [];
+    const ownerOf = new Map(owners.map((o) => [o.id, o.owner] as const));
+    const ownerIds = [...new Set(owners.map((o) => o.owner))];
+    const prefRows = ownerIds.length
+      ? await db
+          .select({ userId: settingsTable.userId, preferences: settingsTable.preferences })
+          .from(settingsTable)
+          .where(inArray(settingsTable.userId, ownerIds))
+      : [];
+    const prefsOf = new Map(prefRows.map((p) => [p.userId, p.preferences] as const));
+    const explicit = (householdId: string, accountId: string) => {
+      const owner = ownerOf.get(householdId);
+      return owner ? explicitPayoffMode(prefsOf.get(owner), accountId) : null;
+    };
+    // Debts with no Plaid link, by household and lower-cased name: a card linked again after a
+    // disconnect takes its own debt back (adoption only, never a new debt).
+    const unlinked = households.length
+      ? await db
+          .select({ householdId: debtsTable.householdId, name: debtsTable.name })
+          .from(debtsTable)
+          .where(and(inArray(debtsTable.householdId, households), isNull(debtsTable.plaidAccountId)))
+      : [];
+    const unlinkedNames = new Set(unlinked.map((d) => `${d.householdId}|${d.name.trim().toLowerCase()}`));
+
     // Lazy import breaks the module cycle: routes/plaid already imports
     // lib/plaidLiabilities (which calls this sweep on Sync). Resolving
     // createOrLinkDebtFromPlaidAccount at call time keeps the static graph
     // acyclic.
-    const { createOrLinkDebtFromPlaidAccount, PlaidAccountAlreadyLinkedError } =
+    const { createOrLinkDebtFromPlaidAccount, PlaidAccountAlreadyLinkedError, suggestedDebtName } =
       await import("../routes/plaid");
 
     for (const r of rows) {
@@ -85,10 +115,28 @@ export async function linkRevolvingAmexDebts(opts?: {
         summary.skipped += 1;
         continue;
       }
+      const hh = r.account.householdId;
+      const choice = explicit(hh, r.account.accountId);
+      // A card becomes a debt only when the OWNER set it to carry a balance (payoff choice
+      // `debt_plan`) and Plaid shows a revolving balance. Otherwise the one thing allowed is
+      // taking back the owner's own debt for this same card (same name, which carries the last
+      // four) that lost its link when the connection was removed: adoption, never creation.
+      const revolving =
+        r.account.liabilityApr != null &&
+        r.account.liabilityMinPayment != null &&
+        r.account.liabilityBalance != null &&
+        Number(r.account.liabilityBalance) >= AUTO_LINK_MIN_BALANCE;
+      const wantsDebt = choice === "debt_plan" && revolving;
+      const adoptName = `${hh}|${suggestedDebtName(r.account, r.institutionName).trim().toLowerCase()}`;
+      const adopts = choice !== "in_full" && unlinkedNames.has(adoptName);
+      if (!wantsDebt && !adopts) {
+        summary.skipped += 1;
+        continue;
+      }
       try {
         const { action } = await createOrLinkDebtFromPlaidAccount({
           userId: r.account.userId,
-          householdId: r.account.householdId,
+          householdId: hh,
           account: r.account,
           institutionName: r.institutionName,
         });

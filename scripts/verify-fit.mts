@@ -212,9 +212,48 @@ async function cardsCases(browser: import("@playwright/test").Browser): Promise<
     }
   }
 }
+// The card's pay-mode dialog (Weekly / Monthly beside how it is paid): opens, both choices on screen inside the dialog, nothing sideways.
+async function payModeDialogCases(browser: import("@playwright/test").Browser): Promise<void> {
+  const target = guard.PAGES.find((p) => p.id === "newbank-cards");
+  if (!target) return;
+  for (const scheme of ["light", "dark"] as const) {
+    for (const w of [1280, 1440]) {
+      const label = `pay-mode dialog @${w} ${scheme}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
+      await ctx.addInitScript("window.__name = (f) => f;");
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(NOW));
+      const miss = await visit(page, BASE, target);
+      if (miss) { results.push({ ok: false, name: `${label}: loaded`, detail: miss }); await ctx.close(); continue; }
+      await page.locator('[data-testid^="amex-paymode-chip-"]').first().click();
+      await page.locator('[data-testid="amex-paymode-change"]').first().click();
+      await page.waitForSelector('[data-testid="amex-paymode-cadence"]', { timeout: 10_000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      const found = (await page.evaluate(`(() => {
+        const out = [];
+        const d = document.querySelector('[data-testid="amex-paymode-dialog"]');
+        const g = document.querySelector('[data-testid="amex-paymode-cadence"]');
+        if (!d || !g) return ["dialog or cadence choice not on screen"];
+        const dr = d.getBoundingClientRect();
+        for (const b of g.querySelectorAll("button")) {
+          const r = b.getBoundingClientRect();
+          if (r.left < dr.left - 1 || r.right > dr.right + 1) out.push("choice leaves the dialog: " + (b.textContent || ""));
+          const range = document.createRange(); range.selectNodeContents(b);
+          if (new Set(Array.from(range.getClientRects()).filter((x) => x.width > 0).map((x) => Math.round(x.top / 4))).size > 1) out.push("choice wraps: " + (b.textContent || ""));
+        }
+        if (document.documentElement.scrollWidth > window.innerWidth + 1) out.push("page scrolls sideways");
+        return out;
+      })()`)) as string[];
+      await page.screenshot({ path: join(OUT, `paymode-dialog-${w}-${scheme}.png`) });
+      results.push(found.length === 0 ? { ok: true, name: label } : { ok: false, name: label, detail: found.join("; ") });
+      await ctx.close();
+    }
+  }
+}
 await up();
 const browser = await chromium.launch();
 try {
+  await payModeDialogCases(browser);
   if (!ONLY || ONLY.includes("amex")) await cardsCases(browser);
   for (const scheme of ["light", "dark"] as const) {
     for (const w of [1280, 1440]) {

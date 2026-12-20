@@ -407,6 +407,9 @@
   --color-card-blue: hsl(var(--card-blue));
   --color-card-silver: hsl(var(--card-silver));
   --color-card-gold: hsl(var(--card-gold));
+  --color-card-delta: hsl(var(--card-delta));
+  --color-card-green: hsl(var(--card-green));
+  --color-card-extra: hsl(var(--card-extra));
 
   --color-sidebar: hsl(var(--sidebar));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
@@ -532,7 +535,11 @@
 
   --card-blue: 216.4 41.6% 39.6%;
   --card-silver: 215 27.3% 65.5%;
-  --card-gold: 215 27.3% 65.5%;
+  /* The third and later cards' identity dots (new bank): the accent family's next steps, never brown. */
+  --card-gold: 248 40% 51%;           /* violet, the card2 accent */
+  --card-delta: 338 52% 50%;          /* rose */
+  --card-green: 152 45% 36%;          /* green */
+  --card-extra: 196 55% 38%;          /* any other card: cyan */
 
   --shadow-2xs: 0 1px 1px rgb(17 24 39 / 0.03);
   --shadow-xs: 0 1px 2px rgb(17 24 39 / 0.04);
@@ -1649,7 +1656,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
 
     --card-blue: 216.9 55.6% 75.3%;
     --card-silver: 217.8 23.5% 77.5%;   /* #b8c2d3 */
-    --card-gold: 217.8 23.5% 77.5%;
+    --card-gold: 248 72% 76%;
+    --card-delta: 338 70% 76%;
+    --card-green: 152 45% 60%;
+    --card-extra: 196 55% 62%;
 
     --selection-alpha: 0.28;
   }

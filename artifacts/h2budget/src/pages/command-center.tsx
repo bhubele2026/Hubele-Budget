@@ -27,12 +27,15 @@ import { BigNumber, Card, Chip, GrowFill, Label, MediumNumber, cents, table, td,
 import { Collapse } from "@/components/collapse";
 import { useRise } from "@/lib/motion";
 import { useSpine } from "@/hooks/useSpine";
-import { bankMatches } from "@/lib/bankMatches";
+import { bankMatches, offAmount } from "@/lib/bankMatches";
 import { shortDateOfInstant } from "@/lib/dates";
 import { useReadyMark } from "@/lib/perfMarks";
 import { isDay, presetOf, presetRange, PRESETS, sanitizeRange, type Preset } from "./banking/reviewDates";
 import { bankingBase, bankingSummaryParams } from "./banking/reviewParams";
 import { NeedsYou } from "./banking/NeedsYou";
+import { PickMainBank } from "./banking/PickMainBank";
+import { useMainBank } from "@/lib/newBankApi";
+import { needsPick } from "@/lib/mainBankView";
 import { CheckExplain } from "./banking/CheckExplain";
 import { dayWords } from "./banking/words";
 import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
@@ -146,7 +149,7 @@ function BankAndH2({
   const known = bank != null && h2 != null;
   const verdict = bankMatches({ status: check.status, difference: check.difference, checkedAt: check.checkedAt, bank, h2 });
   const same = verdict.state === "matches";
-  const ownDiff = verdict.state === "off" && verdict.difference != null ? cents(verdict.difference) : null;
+  const ownDiff = verdict.state === "off" && verdict.difference != null ? offAmount(verdict.difference) : null;
   const identity = [d.account.institution, maskOf(d.account.mask) || null].filter(Boolean).join(" ");
   const span = spanWords(range.from, range.to).toUpperCase();
   const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;
@@ -195,7 +198,7 @@ function BankAndH2({
             {pending != null && pending > 0 ? <Chip data-testid="br-pending">{pending} pending</Chip> : null}
             {verdict.history ? (
               <span className="text-micro text-hero-ink" data-testid="br-check-history">
-                Earlier check{verdict.history.checkedAt ? ` ${shortDateOfInstant(verdict.history.checkedAt)}` : ""}: off {cents(verdict.history.difference)}
+                Earlier check{verdict.history.checkedAt ? ` ${shortDateOfInstant(verdict.history.checkedAt)}` : ""}: off {offAmount(verdict.history.difference)}
               </span>
             ) : null}
             {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} triggerClassName="text-micro text-hero-ink" /> : null}
@@ -425,9 +428,12 @@ export default function BankingReconcilePage() {
   const base: GetBankingReviewParams = bankingBase(accountParam, range);
   // ONE first call, as the nav's warm-up asks it.
   const summaryParams = bankingSummaryParams(base);
-  const q = useGetBankingReview(summaryParams, { query: { queryKey: getGetBankingReviewQueryKey(summaryParams), staleTime: MIN } });
-  const d = scoped(q, (r) => r.period.to === range.to).data;
-  useReadyMark("h2:page-ready:/banking", d !== undefined);
+  // Two bank accounts and none chosen: no balance is read or shown, only the choice (never a guessed account's figure).
+  const mainBank = useMainBank();
+  const picking = needsPick(mainBank.data) && accountParam === "";
+  const q = useGetBankingReview(summaryParams, { query: { queryKey: getGetBankingReviewQueryKey(summaryParams), staleTime: MIN, enabled: !picking } });
+  const d = picking ? undefined : scoped(q, (r) => r.period.to === range.to).data;
+  useReadyMark("h2:page-ready:/banking", d !== undefined || picking);
 
   const items = useListPlaidItems({ query: { staleTime: MIN } as never });
   const entries = useMemo(() => buildEntries(items.data), [items.data]);
@@ -472,7 +478,8 @@ export default function BankingReconcilePage() {
   return (
     <div className="space-y-4" data-testid="banking-review">
       <QueryRefreshBanner q={q} data-testid="br-error" />
-      {d === undefined ? (
+      {picking ? <PickMainBank /> : null}
+      {picking ? null : d === undefined ? (
         q.isError ? null : <TopSkeleton />
       ) : (
         <BankAndH2
@@ -490,7 +497,7 @@ export default function BankingReconcilePage() {
           details={details}
         />
       )}
-      {d === undefined && !q.isError ? null : (
+      {picking || (d === undefined && !q.isError) ? null : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-4">
             <NeedsYou planned={d?.planned} hrefOfTx={hrefOfTx} />

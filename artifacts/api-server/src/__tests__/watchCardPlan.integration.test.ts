@@ -277,7 +277,7 @@ describe("the Watch look", () => {
 describe("the migration", () => {
   it("only adds: no drop, truncate or delete, and the kind CHECK only widens", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const sql = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0271_card_plan.sql"), "utf8").replace(/--.*$/gm, "");
+    const sql = readFileSync(path.resolve(here, "../../../../lib/db/migrations/0272_card_plan.sql"), "utf8").replace(/--.*$/gm, "");
     expect(sql).not.toMatch(/drop\s+table|drop\s+column|truncate|delete\s+from/i);
     expect(sql).toContain("'card_plan'");
     expect(sql).toContain("'fees_interest'");

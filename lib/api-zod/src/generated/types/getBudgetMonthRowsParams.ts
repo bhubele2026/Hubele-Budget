@@ -5,6 +5,7 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetBudgetMonthRowsCardPaid } from "./getBudgetMonthRowsCardPaid";
 import type { GetBudgetMonthRowsScope } from "./getBudgetMonthRowsScope";
 
 export type GetBudgetMonthRowsParams = {
@@ -17,6 +18,10 @@ export type GetBudgetMonthRowsParams = {
    * @maxLength 4000
    */
   categoryIds?: string;
+  /**
+   * "1" = list the card payments the Budget left out of the lines named (the rows behind a line's `cardPaidAmount`) instead of the rows it counted. Omit it for the counted rows.
+   */
+  cardPaid?: GetBudgetMonthRowsCardPaid;
   /**
    * @minimum 1
    * @maximum 100

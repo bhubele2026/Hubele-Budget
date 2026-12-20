@@ -1859,6 +1859,8 @@ export type BudgetPictureLinesItem = {
     group: BudgetPictureLinesItemGroup;
     plan: string;
     actual: string;
+    /** The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total. */
+    cardPaid: string;
     over: string;
     noBudget: boolean;
     weekly: boolean;
@@ -3809,6 +3811,8 @@ export interface BudgetLineWithActual {
     pendingAmount: string;
     /** (PR-D) postedAmount + pendingAmount. Always equal to actualAmount. */
     combinedAmount: string;
+    /** (Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted ("0.00" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation). */
+    cardPaidAmount: string;
     /** @nullable */
     note?: string | null;
     groupName: string;
@@ -6023,6 +6027,8 @@ export type BudgetLayerLinesPiecesItem = {
     name: string;
     plan: string;
     paid: string;
+    /** The card payments the Budget left out of this line; in no total (not `paid`). */
+    cardPaid: string;
     over: string;
     noBudget: boolean;
 };
@@ -6311,6 +6317,48 @@ export interface PlaidUpdateLinkTokenInput {
   create a Plaid Link token in update mode.
    */
     itemId: string;
+    /** True opens Link in update mode WITH account selection, so the person
+  can add accounts (new cards, a new checking account) at this bank to
+  the item that already exists. After Link succeeds, call
+  POST /plaid/accounts-added. Omitted or false: plain re-authentication.
+   */
+    addAccounts?: boolean;
+}
+export interface PlaidAccountsAddedInput {
+    /** Internal Plaid item row id (UUID). */
+    itemId: string;
+}
+export interface MainBankAccount {
+    id: string;
+    accountId: string;
+    /** @nullable */
+    name?: string | null;
+    /** @nullable */
+    mask?: string | null;
+    /** @nullable */
+    subtype?: string | null;
+    /** @nullable */
+    institutionName?: string | null;
+    isMain: boolean;
+}
+/**
+ * ok = one account is the main bank; pick = two or more are linked and none is chosen; none = no bank account is linked.
+ */
+export type MainBankState = (typeof MainBankState)[keyof typeof MainBankState];
+export declare const MainBankState: {
+    readonly ok: "ok";
+    readonly pick: "pick";
+    readonly none: "none";
+};
+export interface MainBank {
+    /** ok = one account is the main bank; pick = two or more are linked and none is chosen; none = no bank account is linked. */
+    state: MainBankState;
+    /**
+     * The main bank's plaid_accounts.id
+     * @nullable
+     */
+    mainBankId: string | null;
+    accounts: MainBankAccount[];
 }
 export interface PlaidExchangeInput {
     publicToken: string;
@@ -8763,6 +8811,10 @@ export type GetBudgetMonthRowsParams = {
      */
     categoryIds?: string;
     /**
+     * "1" = list the card payments the Budget left out of the lines named (the rows behind a line's `cardPaidAmount`) instead of the rows it counted. Omit it for the counted rows.
+     */
+    cardPaid?: GetBudgetMonthRowsCardPaid;
+    /**
      * @minimum 1
      * @maximum 100
      */
@@ -8772,6 +8824,10 @@ export type GetBudgetMonthRowsScope = (typeof GetBudgetMonthRowsScope)[keyof typ
 export declare const GetBudgetMonthRowsScope: {
     readonly expenses: "expenses";
     readonly income: "income";
+};
+export type GetBudgetMonthRowsCardPaid = (typeof GetBudgetMonthRowsCardPaid)[keyof typeof GetBudgetMonthRowsCardPaid];
+export declare const GetBudgetMonthRowsCardPaid: {
+    readonly NUMBER_1: "1";
 };
 export type GetBudgetLayerLinesParams = {
     /**

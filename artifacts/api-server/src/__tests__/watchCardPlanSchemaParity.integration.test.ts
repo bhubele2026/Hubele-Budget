@@ -4,12 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 
-// (Watch: card plan) lib/db/migrations/0271_card_plan.sql (run in production by the migration runner) and the drizzle schema
+// (Watch: card plan) lib/db/migrations/0272_card_plan.sql (run in production by the migration runner) and the drizzle schema
 // (pushed in dev and tests) must describe the same `card_plan_accounts` and `card_plan_rules` tables. Run the SQL twice in a
 // scratch schema that has the tables it touches, then compare every column, index and constraint with `public`.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SQL_FILE = path.resolve(here, "../../../../lib/db/migrations/0271_card_plan.sql");
+const SQL_FILE = path.resolve(here, "../../../../lib/db/migrations/0272_card_plan.sql");
 const SCRATCH = `card_plan_sql_check_${process.pid}`;
 const TABLES = ["card_plan_accounts", "card_plan_rules"];
 

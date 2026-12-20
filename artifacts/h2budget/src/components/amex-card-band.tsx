@@ -9,8 +9,9 @@ import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AddToAvalanche } from "@/components/add-card-to-avalanche";
 import {
-  BRAND_LABEL,
+  cardLabelOf,
   brandColor,
+  cardAccentKey,
   cardBrandOverrides,
   effectiveBrand,
 } from "@/lib/amexBrand";
@@ -187,7 +188,7 @@ export function AmexCardBand({
 
       {cards.map((c) => {
         const tier = effectiveBrand(c.accountId, c.brand, overrides);
-        const color = brandColor(tier);
+        const color = brandColor(cardAccentKey({ accountId: c.accountId, plaidName: c.name, serverBrand: c.brand, brands: overrides }));
         const active = selected === c.accountId;
         const mask = masks?.get(c.accountId) ?? "";
         return (
@@ -221,7 +222,7 @@ export function AmexCardBand({
                       aria-hidden
                     />
                     <span className="min-w-0 [overflow-wrap:anywhere]">
-                      {names[c.accountId] || BRAND_LABEL[tier] || c.name}
+                      {cardLabelOf(c, names, overrides)}
                     </span>
                     {mask ? (
                       <span className="shrink-0 fig normal-case tracking-normal text-neutral-500">
@@ -240,7 +241,7 @@ export function AmexCardBand({
       })}
       {planCards.map((c) => {
         const tier = effectiveBrand(c.accountId, c.brand, overrides);
-        const color = brandColor(tier);
+        const color = brandColor(cardAccentKey({ accountId: c.accountId, plaidName: c.name, serverBrand: c.brand, brands: overrides }));
         const active = selected === c.accountId;
         const mask = masks?.get(c.accountId) || c.mask || "";
         return (
@@ -265,7 +266,7 @@ export function AmexCardBand({
             <span className={cn(fieldLabel, "flex flex-wrap items-center gap-x-1.5")}>
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                {names[c.accountId] || BRAND_LABEL[tier] || c.name}
+                {cardLabelOf(c, names, overrides)}
               </span>
               {mask ? (
                 <span className="shrink-0 fig normal-case tracking-normal text-neutral-500">{maskOf(mask)}</span>
@@ -302,9 +303,8 @@ export function useAmexCardName(
   const c = [...(data.cards ?? []), ...(data.debtLinkedCards ?? [])].find((x) => x.accountId === selected);
   if (!c) return null;
   const names = (settings?.preferences?.amexCardNames as Record<string, string>) ?? {};
-  const tier = effectiveBrand(c.accountId, c.brand, cardBrandOverrides(settings));
   const mask = masks?.get(c.accountId) || ("mask" in c ? c.mask : null) || "";
-  return { name: names[c.accountId] || BRAND_LABEL[tier] || c.name, mask };
+  return { name: cardLabelOf(c, names, cardBrandOverrides(settings)), mask };
 }
 
 /**

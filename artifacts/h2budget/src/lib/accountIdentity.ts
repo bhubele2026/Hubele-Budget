@@ -182,7 +182,8 @@ export function resolveTxnAccount(
     input = { id, name: "Manual entry" };
   } else if (source.startsWith("plaid:")) {
     const slug = source.slice(6);
-    const amex = /amex|american/.test(slug);
+    // `plaid:amex-bank` is the issuer's CHECKING account, not a card: only a card source is read as an Amex card.
+    const amex = /amex|american/.test(slug) && !/-bank$/.test(slug);
     input = {
       id,
       name: `${institutionFromSlug(slug, list)} (no longer linked)`,

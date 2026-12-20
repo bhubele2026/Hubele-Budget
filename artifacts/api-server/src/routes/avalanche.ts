@@ -1,3 +1,4 @@
+import { managedLinePlanFor, syncManagedLinesToSetting } from "../lib/avalancheLinePlan";
 import { Router, type IRouter } from "express";
 import { and, eq, notInArray, sql } from "drizzle-orm";
 import {
@@ -289,7 +290,7 @@ export async function resolveExtraForUser(
 
   // Headroom is computed for every source so the UI can always show the
   // "Room left in budget / Over budget by" indicator next to the slider.
-  const headroom = await computeBudgetHeadroom(householdId, monthStart);
+  const headroom = await computeBudgetHeadroom(householdId, ownerUserId, monthStart);
 
   if (source === "manual") {
     return {
@@ -361,7 +362,9 @@ export async function resolveExtraForUser(
         ),
       );
 
-    const planned = line?.plannedAmount ?? "0";
+    // The managed line itself, chosen as the extra's line, reads the setting (as the month view does).
+    const managedPlan = cat?.name === AVALANCHE_PAYMENT_NAME ? await managedLinePlanFor(ownerUserId, monthStart) : null;
+    const planned = managedPlan ?? line?.plannedAmount ?? "0";
     const actual = actualRow?.total ?? "0";
     const amount = mode === "actual" ? actual : planned;
 
@@ -389,6 +392,7 @@ export async function resolveExtraForUser(
   const plannedRows = await db
     .select({
       kind: budgetCategoriesTable.kind,
+      name: budgetCategoriesTable.name,
       total: sql<string>`coalesce(sum(${budgetLinesTable.plannedAmount})::text, '0')`,
     })
     .from(budgetLinesTable)
@@ -402,7 +406,14 @@ export async function resolveExtraForUser(
         eq(budgetLinesTable.monthStart, monthStart),
       ),
     )
-    .groupBy(budgetCategoriesTable.kind);
+    .groupBy(budgetCategoriesTable.kind, budgetCategoriesTable.name);
+  // The managed Avalanche payment line is the setting from the current month on, before the totals.
+  const managedPlan = await managedLinePlanFor(ownerUserId, monthStart);
+  if (managedPlan !== null) {
+    const managed = plannedRows.filter((r) => r.name === AVALANCHE_PAYMENT_NAME);
+    if (managed.length > 0) for (const r of managed) r.total = managedPlan;
+    else plannedRows.push({ kind: "expense", name: AVALANCHE_PAYMENT_NAME, total: managedPlan });
+  }
   for (const r of plannedRows) {
     const v = Number(r.total);
     if (r.kind === "income") plannedIncome += v;
@@ -476,7 +487,7 @@ export async function resolveExtraForUser(
 // We exclude the avalanche payment itself from the expense side so the slider
 // represents "everything else is already accounted for, here's how much room
 // you have to throw at debt" rather than fighting itself.
-async function computeBudgetHeadroom(householdId: string, monthStart: string) {
+async function computeBudgetHeadroom(householdId: string, ownerUserId: string, monthStart: string) {
   const rows = await db
     .select({
       kind: budgetCategoriesTable.kind,
@@ -495,6 +506,13 @@ async function computeBudgetHeadroom(householdId: string, monthStart: string) {
       ),
     )
     .groupBy(budgetCategoriesTable.kind, budgetCategoriesTable.name);
+  // The managed line is the setting from the current month on, before any total.
+  const managedPlan = await managedLinePlanFor(ownerUserId, monthStart);
+  if (managedPlan !== null) {
+    const managed = rows.filter((r) => r.name === AVALANCHE_PAYMENT_NAME);
+    if (managed.length > 0) for (const r of managed) r.planned = managedPlan;
+    else rows.push({ kind: "expense", name: AVALANCHE_PAYMENT_NAME, planned: managedPlan });
+  }
 
   let plannedIncome = 0;
   let plannedExpenses = 0;
@@ -571,6 +589,8 @@ router.put("/avalanche/settings", requireAuth, async (req, res): Promise<void> =
       req.householdOwnerId!,
       currentMonthStart(),
     );
+    // Every later month's stored managed row follows too (one statement); past months are left as stored.
+    await syncManagedLinesToSetting(req.householdId!, row!.manualExtra ?? "0");
   }
   res.json(present(row));
 });

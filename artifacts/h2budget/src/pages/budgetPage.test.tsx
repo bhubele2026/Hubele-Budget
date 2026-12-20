@@ -111,6 +111,8 @@ import { makeBudgetMonth as makeMonth, makeLine } from "./__test-helpers__/budge
 
 const line = (o: Parameters<typeof makeLine>[0]) => makeLine({ id: `l-${o?.categoryId}`, ...o });
 
+let extraLines: ReturnType<typeof line>[] = [];
+
 function month() {
   return makeMonth({
     monthStart: TEST_MONTH,
@@ -124,6 +126,7 @@ function month() {
       line({ categoryId: "c-gift", categoryName: "Gifts", planSource: "unbacked", plannedAmount: "0", actualAmount: "0" }),
       line({ categoryId: "c-card", categoryName: "Card A", planSource: "debts", sourceKind: "auto_debts", plannedAmount: "100", actualAmount: "130", plannedSource: { kind: "derived", bills: [] } }),
       line({ categoryId: "c-extra", categoryName: "Avalanche payment", planSource: "debts", plannedAmount: "500", actualAmount: "900" }),
+      ...extraLines,
     ],
   });
 }
@@ -143,6 +146,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-05-17T18:00:00Z"));
   for (const m of [updateTxMock, upsertMutate, pinMutate, pinMonthMutate, createMutate, toastMock, location]) m.mockClear();
   txParams.length = 0;
+  extraLines = [];
   queryFailure = "none";
   weeklySplit = { weeklyItemId: "wk", weeklyAmount: "350.00", effectiveFrom: "2026-05-01", valid: true, lines: [
     { categoryId: "c-dine", categoryName: "Dining", amount: "150.00" },
@@ -217,6 +221,21 @@ describe("All view", () => {
     fireEvent.click(screen.getByTestId("empty-everyday"));
     expect(screen.getByTestId("row-c-gift")).toBeTruthy();
     expect(screen.getByTestId("day-chip").textContent).toBe("Day 17 of 31");
+  });
+});
+
+describe("a paid card is never an empty row", () => {
+  it("a card line with no plan and nothing counted, but paid this month, is listed with its Paid chip", () => {
+    extraLines = [
+      line({ categoryId: "c-paid", categoryName: "Card B", planSource: "debts", sourceKind: "auto_debts", plannedAmount: "0", actualAmount: "0", cardPaidAmount: "500.00", plannedSource: { kind: "derived", bills: [] } }),
+      line({ categoryId: "c-idle", categoryName: "Card C", planSource: "debts", sourceKind: "auto_debts", plannedAmount: "0", actualAmount: "0", plannedSource: { kind: "derived", bills: [] } }),
+    ];
+    budgetMonth = month();
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByTestId("row-c-paid")).toBeTruthy();
+    expect(screen.getByTestId("paid-c-paid").textContent).toBe("Paid $500");
+    expect(screen.queryByTestId("row-c-idle")).toBeNull(); // nothing planned, spent or paid: still behind the empty chip
   });
 });
 

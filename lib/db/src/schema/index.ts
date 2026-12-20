@@ -374,6 +374,11 @@ export const transactionsTable = pgTable(
     isExternalCardPayment: boolean("is_external_card_payment")
       .notNull()
       .default(false),
+    // The row on the household's OTHER bank account this row pairs with as an
+    // own-account transfer (same amount, opposite sign, within 3 days). Set by
+    // `lib/ownTransfers.ts` together with `is_transfer`; null on every other
+    // row. Added by lib/db/migrations/0264_own_account_transfers.sql (keep them equal).
+    ownTransferPairId: uuid("own_transfer_pair_id"),
     // (FIN-2) A row the household typed in that a Plaid sync merge adopted
     // (it took the Plaid transaction id). The pending-payment rule still reads
     // it as the household's own row. Set only by the two merges; added by
@@ -688,6 +693,16 @@ export const plaidAccountsTable = pgTable(
     liabilityDueDay: integer("liability_due_day"),
     liabilityStatementDay: integer("liability_statement_day"),
     liabilityLastFetchedAt: timestamp("liability_last_fetched_at", { withTimezone: true }),
+    // The last time Plaid's own account list for the item NAMED this account
+    // (`upsertPlaidAccountsFromApi`). Two rows of one item that were both named
+    // in the item's latest list are two accounts, however alike; the dedupe
+    // never merges them. Null on a row never listed since this column was added.
+    // Added by lib/db/migrations/0265_plaid_accounts_listed_at.sql (keep them equal).
+    listedAt: timestamp("listed_at", { withTimezone: true }),
+    // true unless the OWNER linked this account (a new bank through Link, or "add another account
+    // from this bank"): every account that existed at migration 0266, and every account a
+    // background path adds, is true. Own-account pairing switches on only for a false one.
+    beforeOwnTransfers: boolean("before_own_transfers").notNull().default(true),
     // (F5 round 3) The ids of this account's rows that were PENDING when
     // `liability_balance` was read (written with it, by the same liability
     // fetch). Plaid's current balance holds posted rows only, and Plaid's
@@ -707,6 +722,11 @@ export const plaidAccountsTable = pgTable(
     // balance, even after it posts in place). Same migration (0210).
     liabilityPendingAfterSync: boolean("liability_pending_after_sync"),
     importCutoffDate: date("import_cutoff_date"),
+    // Added by lib/db/migrations/0271_plaid_accounts_import_floor.sql (keep them equal).
+    importFloorDate: date("import_floor_date"),
+    // true only for a card the owner added with "Add another account": its billing cadence reads monthly until the owner sets
+    // one. Every other card (and every card that existed before) keeps its brand default. Migration 0271.
+    monthlyByDefault: boolean("monthly_by_default").notNull().default(false),
     firstSyncCompletedAt: timestamp("first_sync_completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

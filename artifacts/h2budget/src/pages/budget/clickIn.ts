@@ -25,6 +25,10 @@ export const lineSource = (monthStart: string, id: string, name: string, income 
     ...(income ? { rowSign: 1 as const, noun: noun("deposit"), empty: "Nothing came in on this line this month." } : {}),
   });
 
+/** (card paid) The payments to a linked card the Budget left out of its line: what its "Paid" figure opens. */
+export const paidSource = (monthStart: string, id: string, name: string): RowsSource =>
+  budgetRowsSource({ monthStart, categoryIds: [id], title: `${name} this month`, cardPaid: true, noun: noun("payment") });
+
 /** A group's spending: the charges on all the group's lines. */
 export const groupSpentSource = (monthStart: string, g: Pick<GroupTotals, "group" | "label" | "rows">): RowsSource =>
   budgetRowsSource({ monthStart, categoryIds: g.rows.map((r) => r.id), title: `${g.label} spending` });

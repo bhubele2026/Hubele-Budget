@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { RowsSource } from "@/components/details/types";
-import { budgetRowsSource, dayRowsSource, layerSource, money2, noun, piecesSource, withRemainder } from "@/components/details/clickInSources";
+import { budgetRowsSource, dayRowsSource, layerSource, money2, noun, paidWords, piecesSource, withRemainder } from "@/components/details/clickInSources";
+import { paidSource } from "../clickIn";
 import type { FunnelStage } from "./funnelModel";
 import type { CalDay, CalWeek } from "./calendarModel";
 import type { RiverNode } from "./riverModel";
@@ -88,7 +89,15 @@ export function riverSource(picture: Picture, node: RiverNode): RowsSource | nul
   const linePieces = (ls: readonly PictureLine[]) =>
     [...ls]
       .sort((a, b) => toCents(b.plan) - toCents(a.plan) || a.name.localeCompare(b.name))
-      .map((l) => ({ key: l.categoryId, label: l.name, value: l.plan, side: l.actual, drill: lineRows(ms, l.categoryId, l.name) }));
+      .map((l) => ({
+        key: l.categoryId,
+        label: l.name,
+        // (card paid) A payment to a linked card is on no figure here; the line says it was paid and opens that payment.
+        ...(toCents(l.cardPaid) > 0 ? { note: paidWords(l.cardPaid) } : {}),
+        value: l.plan,
+        side: l.actual,
+        drill: toCents(l.cardPaid) > 0 && toCents(l.actual) === 0 ? paidSource(ms, l.categoryId, l.name) : lineRows(ms, l.categoryId, l.name),
+      }));
   const make = (id: string, ls: PictureLine[], title: string) =>
     piecesSource({
       id: `river:${ms}:${id}:${node.cents}`,

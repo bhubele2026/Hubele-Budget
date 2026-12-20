@@ -6,6 +6,8 @@ import {
   plaidAccountsTable,
   transactionsTable,
 } from "@workspace/db";
+import type { CreditAccountSubtype } from "plaid";
+import { secondBankEnabled } from "../lib/secondBank";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireOwner } from "../middlewares/requireOwner";
 import { maybeAlertOnMalformedTokenSpike } from "../lib/plaidMalformedTokenAlert";
@@ -69,8 +71,9 @@ import {
   dedupePlaidAccountsForUser,
 } from "../lib/dedupePlaidAccounts";
 import {
-  upsertPlaidAccountFromApi,
+  upsertPlaidAccountsFromApi,
   refreshPlaidAccountsForItem,
+  parkCardPrefs,
 } from "../lib/upsertPlaidAccount";
 import { cleanupMalformedTokenSiblings } from "../lib/plaidMalformedSiblingCleanup";
 import { debtsTable, forecastSettingsTable } from "@workspace/db";
@@ -413,7 +416,7 @@ router.post(
   "/plaid/link-token/update",
   requireAuth,
   async (req, res): Promise<void> => {
-    const { itemId } = req.body ?? {};
+    const { itemId, addAccounts } = req.body ?? {};
     if (!itemId || typeof itemId !== "string") {
       res.status(400).json({ error: "itemId is required" });
       return;
@@ -480,6 +483,15 @@ router.post(
         client_name: "H2 Family Budget",
         // Update mode: pass the existing access_token, omit `products`.
         access_token: item.accessToken,
+        // "Add another account from this bank": update mode WITH account
+        // selection, so the person can tick new accounts into this same item.
+        ...(addAccounts === true ? { update: { account_selection_enabled: true } } : {}),
+        // With the second bank off, adding accounts offers credit cards only (the SDK's link-token request takes
+        // `account_filters`; whether Plaid applies it in update mode is Plaid's call, so the sync side also stores
+        // nothing but cards: upsertPlaidAccount skips a bank account, plaidSync drops its rows).
+        ...(addAccounts === true && !secondBankEnabled()
+          ? { account_filters: { credit: { account_subtypes: ["credit card" as CreditAccountSubtype] } } }
+          : {}),
         country_codes: PLAID_COUNTRY_CODES,
         language: "en",
         ...(redirectUri ? { redirect_uri: redirectUri } : {}),
@@ -522,6 +534,86 @@ router.post(
     }
   },
 );
+
+// After Link in update mode WITH account selection closes: ask the bank for the
+// item's accounts, upsert them (new ones appear; existing ones keep their rows,
+// ids and history), pull their transactions and liabilities. No new item is made.
+router.post("/plaid/accounts-added", requireAuth, async (req, res): Promise<void> => {
+  const { itemId } = req.body ?? {};
+  if (!itemId || typeof itemId !== "string") {
+    res.status(400).json({ error: "itemId is required" });
+    return;
+  }
+  const [item] = await db
+    .select()
+    .from(plaidItemsTable)
+    .where(and(eq(plaidItemsTable.id, itemId), eq(plaidItemsTable.householdId, req.householdId!)));
+  if (!item) {
+    res.status(404).json({ error: "Plaid item not found" });
+    return;
+  }
+  if (!isValidPlaidAccessToken(item.accessToken) || !isAccessTokenForCurrentEnv(item.accessToken)) {
+    res.status(409).json({ error: MALFORMED_PLAID_TOKEN_MESSAGE, code: "ITEM_LOGIN_REQUIRED", action: "relink" });
+    return;
+  }
+  try {
+    const acctResp = await plaid().accountsGet({ access_token: item.accessToken });
+    await upsertPlaidAccountsFromApi({
+      householdId: req.householdId!,
+      userId: req.userId!,
+      itemRowId: item.id,
+      institutionName: item.institutionName ?? null,
+      accounts: acctResp.data.accounts,
+      ownerLinking: true,
+      addingAccounts: true,
+    });
+    try {
+      await autoDetectCutoffsForItem(req.userId!, item.id, item.institutionSlug);
+    } catch (e) {
+      req.log.warn({ err: e, plaidItemRowId: item.id }, "autoDetectCutoffsForItem failed after adding accounts");
+    }
+    // The free sync only: adding accounts never calls the paid /transactions/refresh.
+    // Not a "manual" sync: that origin also spends the billed per-account balance call on the main bank.
+    await syncPlaidItemSerialized(req.userId!, item.id, { syncOrigin: "webhook" });
+    try {
+      await fetchLiabilitiesForItem(req.userId!, item.id);
+    } catch (e) {
+      req.log.warn({ err: e, plaidItemRowId: item.id }, "fetchLiabilitiesForItem failed after adding accounts");
+    }
+    const accounts = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.itemId, item.id));
+    const [fresh] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.id, item.id));
+    res.json({
+      id: item.id,
+      itemId: item.itemId,
+      institutionId: item.institutionId,
+      institutionName: item.institutionName,
+      institutionSlug: item.institutionSlug,
+      relinked: true,
+      lastSyncedAt: (fresh?.lastSyncedAt ?? new Date()).toISOString(),
+      lastSyncError: null,
+      lastSyncErrorCode: null,
+      consentExpirationAt: item.consentExpirationAt ? item.consentExpirationAt.toISOString() : null,
+      consentExpirationLastRefreshedAt: item.consentExpirationLastRefreshedAt
+        ? item.consentExpirationLastRefreshedAt.toISOString()
+        : null,
+      accounts: accounts.map((a) => ({
+        id: a.id,
+        accountId: a.accountId,
+        name: a.name,
+        officialName: a.officialName,
+        mask: a.mask,
+        type: a.type,
+        subtype: a.subtype,
+        importCutoffDate: a.importCutoffDate,
+        firstSyncCompletedAt: a.firstSyncCompletedAt ? a.firstSyncCompletedAt.toISOString() : null,
+      })),
+    });
+  } catch (e) {
+    const { message: msg } = extractPlaidError(e);
+    req.log.error({ err: e, ...plaidLogContext(e, "/accounts/get (accounts-added)") }, "Plaid accounts-added failed");
+    res.status(500).json({ error: msg });
+  }
+});
 
 router.post("/plaid/exchange", requireAuth, async (req, res): Promise<void> => {
   const { publicToken, institutionId, institutionName } = req.body ?? {};
@@ -747,15 +839,14 @@ router.post("/plaid/exchange", requireAuth, async (req, res): Promise<void> => {
     // a manual re-link.
     try {
       const acctResp = await plaid().accountsGet({ access_token: accessToken });
-      for (const a of acctResp.data.accounts) {
-        await upsertPlaidAccountFromApi({
-          householdId: req.householdId!,
-          userId: req.userId!,
-          itemRowId: item!.id,
-          institutionName: item!.institutionName ?? null,
-          account: a,
-        });
-      }
+      await upsertPlaidAccountsFromApi({
+        householdId: req.householdId!,
+        userId: req.userId!,
+        itemRowId: item!.id,
+        institutionName: item!.institutionName ?? null,
+        accounts: acctResp.data.accounts,
+        ownerLinking: true,
+      });
     } catch (e) {
       // (#367) Unify Plaid log context: every line touching a Plaid
       // item must carry userId + plaidItemRowId + plaidItemIdExternal
@@ -1304,7 +1395,7 @@ router.delete("/plaid/items/:id", requireAuth, async (req, res): Promise<void> =
   // itself is cleared automatically; we just need to flip Plaid-sourced
   // fields back to manual so they no longer display Plaid badges/timestamps.
   const itemAccounts = await db
-    .select({ id: plaidAccountsTable.id })
+    .select({ id: plaidAccountsTable.id, accountId: plaidAccountsTable.accountId, mask: plaidAccountsTable.mask, name: plaidAccountsTable.name })
     .from(plaidAccountsTable)
     .where(
       and(
@@ -1313,6 +1404,13 @@ router.delete("/plaid/items/:id", requireAuth, async (req, res): Promise<void> =
       ),
     );
   const itemAcctIds = itemAccounts.map((a) => a.id);
+  // The owner's per-card names, tiers, cadence and payoff choice wait under last four + name, so the
+  // same card linked again takes them back.
+  try {
+    await parkCardPrefs(req.householdId!, itemAccounts);
+  } catch (e) {
+    req.log.warn({ err: e }, "could not park card settings on disconnect");
+  }
   if (itemAcctIds.length > 0) {
     await db
       .update(debtsTable)
@@ -2429,6 +2527,10 @@ router.post("/plaid/sync", requireAuth, async (req, res): Promise<void> => {
           userId: req.userId!,
           itemRowId: it.id,
           logger: req.log,
+          // Same guard as the background refresh: with twin connections a Sync only adds what is
+          // missing; it never moves an account (and its history) from one connection to another.
+          // Only a Link moves accounts.
+          insertOnly: true,
         });
         if (r.inserted > 0 || r.error) {
           req.log.info(

@@ -18,6 +18,8 @@ export type BudgetPictureLinesItem = {
   group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
+  /** The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total. */
+  cardPaid: string;
   over: string;
   noBudget: boolean;
   weekly: boolean;

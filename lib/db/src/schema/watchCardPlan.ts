@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { householdsTable } from "./index";
 
 // (Watch: card plan) The household's own card-plan rules, as rows. The code holds no merchant, card or figure: it reads
-// these. The SQL twin is lib/db/migrations/0271_card_plan.sql.
+// these. The SQL twin is lib/db/migrations/0272_card_plan.sql.
 //
 // `card_plan_accounts`: the accounts the plan names. `key` is the household's short name for it; the linked account is
 // found by its last digits (`mask`) and, when two share them, part of its name. `retiring_after`: nothing new should

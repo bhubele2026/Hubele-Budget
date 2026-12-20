@@ -70,7 +70,7 @@ export const ACCOUNTS = [CHECKING, CARD_A, CARD_B];
 /** The app's own source key for a card row (its list of card sources is fixed in the app). */
 export const CARD_SOURCE = "plaid:amex";
 export const accountOf = (t) => ACCOUNTS.find((a) => a.externalId === t.plaidAccountId) ?? null;
-export const isCardRow = (t) => t.plaidAccountId === CARD_A.externalId || t.plaidAccountId === CARD_B.externalId;
+export const isCardRow = (t) => CARDS.some((c) => c.externalId === t.plaidAccountId);
 
 export const categoryName = (id) => fx.categories.find((c) => c.id === id)?.name ?? null;
 

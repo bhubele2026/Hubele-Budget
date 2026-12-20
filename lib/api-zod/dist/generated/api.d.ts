@@ -5293,6 +5293,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         group: zod.ZodEnum<["everyday", "bills", "cards", "income"]>;
         plan: zod.ZodString;
         actual: zod.ZodString;
+        cardPaid: zod.ZodString;
         over: zod.ZodString;
         noBudget: zod.ZodBoolean;
         weekly: zod.ZodBoolean;
@@ -5310,6 +5311,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5325,6 +5327,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5450,6 +5453,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5509,6 +5513,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5549,13 +5554,16 @@ export declare const getBudgetMonthRowsQueryLimitMax = 100;
 export declare const GetBudgetMonthRowsQueryParams: zod.ZodObject<{
     scope: zod.ZodOptional<zod.ZodEnum<["expenses", "income"]>>;
     categoryIds: zod.ZodOptional<zod.ZodString>;
+    cardPaid: zod.ZodOptional<zod.ZodEnum<["1"]>>;
     limit: zod.ZodDefault<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
     limit: number;
+    cardPaid?: "1" | undefined;
     scope?: "income" | "expenses" | undefined;
     categoryIds?: string | undefined;
 }, {
     limit?: number | undefined;
+    cardPaid?: "1" | undefined;
     scope?: "income" | "expenses" | undefined;
     categoryIds?: string | undefined;
 }>;
@@ -5672,6 +5680,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         name: zod.ZodString;
         plan: zod.ZodString;
         paid: zod.ZodString;
+        cardPaid: zod.ZodString;
         over: zod.ZodString;
         noBudget: zod.ZodBoolean;
     }, "strip", zod.ZodTypeAny, {
@@ -5680,6 +5689,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }, {
         categoryId: string;
@@ -5687,6 +5697,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
@@ -5701,6 +5712,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }[];
 }, {
@@ -5715,6 +5727,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }[];
 }>;
@@ -6076,6 +6089,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: zod.ZodString;
         pendingAmount: zod.ZodString;
         combinedAmount: zod.ZodString;
+        cardPaidAmount: zod.ZodString;
         note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         groupName: zod.ZodString;
         sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
@@ -6169,6 +6183,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6204,6 +6219,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6240,6 +6256,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: zod.ZodString;
             pendingAmount: zod.ZodString;
             combinedAmount: zod.ZodString;
+            cardPaidAmount: zod.ZodString;
             note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
             groupName: zod.ZodString;
             sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
@@ -6333,6 +6350,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6368,6 +6386,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6405,6 +6424,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6445,6 +6465,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6751,6 +6772,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6789,6 +6811,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6898,6 +6921,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6936,6 +6960,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -9965,6 +9990,69 @@ export declare const SetForecastBankSnapshotResponse: zod.ZodObject<{
     name?: string | null | undefined;
     mask?: string | null | undefined;
     accountId?: string | null | undefined;
+}>;
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+export declare const GetMainBankResponse: zod.ZodObject<{
+    state: zod.ZodEnum<["ok", "pick", "none"]>;
+    mainBankId: zod.ZodNullable<zod.ZodString>;
+    accounts: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        accountId: zod.ZodString;
+        name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        subtype: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        institutionName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        isMain: zod.ZodBoolean;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        accountId: string;
+        isMain: boolean;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        institutionName?: string | null | undefined;
+    }, {
+        id: string;
+        accountId: string;
+        isMain: boolean;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        institutionName?: string | null | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    state: "none" | "ok" | "pick";
+    accounts: {
+        id: string;
+        accountId: string;
+        isMain: boolean;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        institutionName?: string | null | undefined;
+    }[];
+    mainBankId: string | null;
+}, {
+    state: "none" | "ok" | "pick";
+    accounts: {
+        id: string;
+        accountId: string;
+        isMain: boolean;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        institutionName?: string | null | undefined;
+    }[];
+    mainBankId: string | null;
 }>;
 export declare const DedupeTransactionsResponse: zod.ZodObject<{
     groupsScanned: zod.ZodNumber;
@@ -13220,10 +13308,13 @@ ITEM_LOGIN_REQUIRED (or another re-auth code).
  */
 export declare const CreatePlaidUpdateLinkTokenBody: zod.ZodObject<{
     itemId: zod.ZodString;
+    addAccounts: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
     itemId: string;
+    addAccounts?: boolean | undefined;
 }, {
     itemId: string;
+    addAccounts?: boolean | undefined;
 }>;
 export declare const CreatePlaidUpdateLinkTokenResponse: zod.ZodObject<{
     linkToken: zod.ZodString;
@@ -13234,6 +13325,230 @@ export declare const CreatePlaidUpdateLinkTokenResponse: zod.ZodObject<{
 }, {
     linkToken: string;
     expiration: string;
+}>;
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export declare const PullPlaidAccountsAddedBody: zod.ZodObject<{
+    itemId: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    itemId: string;
+}, {
+    itemId: string;
+}>;
+export declare const PullPlaidAccountsAddedResponse: zod.ZodObject<{
+    id: zod.ZodString;
+    itemId: zod.ZodString;
+    institutionId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    institutionName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    institutionSlug: zod.ZodString;
+    lastSyncedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    lastSyncError: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    lastSyncErrorCode: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    stillPreparing: zod.ZodOptional<zod.ZodBoolean>;
+    stillPreparingSince: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    consentExpirationAt: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    consentExpirationLastRefreshedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    consentExpirationLastRefreshError: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    consentExpirationLastRefreshErrorCode: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    consentWarningDismissedForCutoff: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    errorKind: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    lastBankTxOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    refreshProductDisabledAt: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    freshness: zod.ZodOptional<zod.ZodObject<{
+        state: zod.ZodEnum<["ok", "stale", "refresh_failed", "needs_reconnect", "never"]>;
+        stale: zod.ZodBoolean;
+        staleReason: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"refresh_failed">, zod.ZodLiteral<"old">, zod.ZodLiteral<"manual_old">, zod.ZodLiteral<null>]>>;
+        fetchedAt: zod.ZodNullable<zod.ZodString>;
+        lastContactAt: zod.ZodNullable<zod.ZodString>;
+        lastFailureAt: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        state: "never" | "ok" | "stale" | "refresh_failed" | "needs_reconnect";
+        lastContactAt: string | null;
+        lastFailureAt: string | null;
+        fetchedAt: string | null;
+        stale: boolean;
+        staleReason: "refresh_failed" | "old" | "manual_old" | null;
+    }, {
+        state: "never" | "ok" | "stale" | "refresh_failed" | "needs_reconnect";
+        lastContactAt: string | null;
+        lastFailureAt: string | null;
+        fetchedAt: string | null;
+        stale: boolean;
+        staleReason: "refresh_failed" | "old" | "manual_old" | null;
+    }>>;
+    autoUpdates: zod.ZodOptional<zod.ZodObject<{
+        on: zod.ZodBoolean;
+        reason: zod.ZodEnum<["ok", "no_url", "not_registered", "error"]>;
+        checkedAt: zod.ZodNullable<zod.ZodString>;
+        error: zod.ZodNullable<zod.ZodString>;
+    }, "strip", zod.ZodTypeAny, {
+        on: boolean;
+        error: string | null;
+        reason: "error" | "ok" | "no_url" | "not_registered";
+        checkedAt: string | null;
+    }, {
+        on: boolean;
+        error: string | null;
+        reason: "error" | "ok" | "no_url" | "not_registered";
+        checkedAt: string | null;
+    }>>;
+    accounts: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        accountId: zod.ZodString;
+        name: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        officialName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        subtype: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        importCutoffDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        firstSyncCompletedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        snapshot: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
+            balance: zod.ZodString;
+            at: zod.ZodString;
+            source: zod.ZodEnum<["manual", "plaid"]>;
+        }, "strip", zod.ZodTypeAny, {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        }, {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        }>, zod.ZodNull]>>;
+    }, "strip", zod.ZodTypeAny, {
+        id: string;
+        accountId: string;
+        type?: string | null | undefined;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        officialName?: string | null | undefined;
+        snapshot?: {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        } | null | undefined;
+        importCutoffDate?: string | null | undefined;
+        firstSyncCompletedAt?: string | null | undefined;
+    }, {
+        id: string;
+        accountId: string;
+        type?: string | null | undefined;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        officialName?: string | null | undefined;
+        snapshot?: {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        } | null | undefined;
+        importCutoffDate?: string | null | undefined;
+        firstSyncCompletedAt?: string | null | undefined;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+    itemId: string;
+    institutionSlug: string;
+    accounts: {
+        id: string;
+        accountId: string;
+        type?: string | null | undefined;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        officialName?: string | null | undefined;
+        snapshot?: {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        } | null | undefined;
+        importCutoffDate?: string | null | undefined;
+        firstSyncCompletedAt?: string | null | undefined;
+    }[];
+    institutionName?: string | null | undefined;
+    institutionId?: string | null | undefined;
+    freshness?: {
+        state: "never" | "ok" | "stale" | "refresh_failed" | "needs_reconnect";
+        lastContactAt: string | null;
+        lastFailureAt: string | null;
+        fetchedAt: string | null;
+        stale: boolean;
+        staleReason: "refresh_failed" | "old" | "manual_old" | null;
+    } | undefined;
+    lastSyncedAt?: string | null | undefined;
+    lastSyncError?: string | null | undefined;
+    lastSyncErrorCode?: string | null | undefined;
+    stillPreparing?: boolean | undefined;
+    stillPreparingSince?: string | null | undefined;
+    consentExpirationAt?: string | null | undefined;
+    consentExpirationLastRefreshedAt?: string | null | undefined;
+    consentExpirationLastRefreshError?: string | null | undefined;
+    consentExpirationLastRefreshErrorCode?: string | null | undefined;
+    consentWarningDismissedForCutoff?: string | null | undefined;
+    errorKind?: string | null | undefined;
+    lastBankTxOn?: string | null | undefined;
+    refreshProductDisabledAt?: string | null | undefined;
+    autoUpdates?: {
+        on: boolean;
+        error: string | null;
+        reason: "error" | "ok" | "no_url" | "not_registered";
+        checkedAt: string | null;
+    } | undefined;
+}, {
+    id: string;
+    itemId: string;
+    institutionSlug: string;
+    accounts: {
+        id: string;
+        accountId: string;
+        type?: string | null | undefined;
+        name?: string | null | undefined;
+        mask?: string | null | undefined;
+        subtype?: string | null | undefined;
+        officialName?: string | null | undefined;
+        snapshot?: {
+            at: string;
+            source: "plaid" | "manual";
+            balance: string;
+        } | null | undefined;
+        importCutoffDate?: string | null | undefined;
+        firstSyncCompletedAt?: string | null | undefined;
+    }[];
+    institutionName?: string | null | undefined;
+    institutionId?: string | null | undefined;
+    freshness?: {
+        state: "never" | "ok" | "stale" | "refresh_failed" | "needs_reconnect";
+        lastContactAt: string | null;
+        lastFailureAt: string | null;
+        fetchedAt: string | null;
+        stale: boolean;
+        staleReason: "refresh_failed" | "old" | "manual_old" | null;
+    } | undefined;
+    lastSyncedAt?: string | null | undefined;
+    lastSyncError?: string | null | undefined;
+    lastSyncErrorCode?: string | null | undefined;
+    stillPreparing?: boolean | undefined;
+    stillPreparingSince?: string | null | undefined;
+    consentExpirationAt?: string | null | undefined;
+    consentExpirationLastRefreshedAt?: string | null | undefined;
+    consentExpirationLastRefreshError?: string | null | undefined;
+    consentExpirationLastRefreshErrorCode?: string | null | undefined;
+    consentWarningDismissedForCutoff?: string | null | undefined;
+    errorKind?: string | null | undefined;
+    lastBankTxOn?: string | null | undefined;
+    refreshProductDisabledAt?: string | null | undefined;
+    autoUpdates?: {
+        on: boolean;
+        error: string | null;
+        reason: "error" | "ok" | "no_url" | "not_registered";
+        checkedAt: string | null;
+    } | undefined;
 }>;
 export declare const ExchangePlaidPublicTokenBody: zod.ZodObject<{
     publicToken: zod.ZodString;

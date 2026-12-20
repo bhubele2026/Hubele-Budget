@@ -26,6 +26,8 @@ export interface BudgetMonthRow extends Filing {
   amount: string;
   pending: boolean;
   isExternalCardPayment: boolean;
+  /** The account the row sits on (external id); null for a hand-recorded row. */
+  plaidAccountId?: string | null;
 }
 
 /** Whole cents, split by posting state. */
@@ -58,6 +60,13 @@ export interface BudgetMonthSpend {
   replacedPendingIds: string[];
   /** Posted rows counted under a category they do not store. Sorted by id. */
   inheritedCategories: { transactionId: string; categoryId: string }[];
+  /**
+   * ⭐ (card paid) What Rule B left OUT of a line, per category: the card payments `isExcludedShare` named, as spend cents
+   * (the sign the line would have used), posted and pending. Shown beside the line as "paid"; in NO total.
+   */
+  cardPaid: Map<string, PostingSplit>;
+  /** The excluded shares themselves, in the order the rows were read: the rows behind a "paid" figure. */
+  cardPaidShares: BudgetShare[];
 }
 
 const centsOf = (amount: string): number => Math.round((parseFloat(amount) || 0) * 100);
@@ -72,6 +81,54 @@ export function inflowCents(source: string, cents: number): number {
   return cents > 0 ? cents : 0;
 }
 
+/** A credit card debt linked to a Plaid account, with the facts the exclusion rule needs. */
+export interface LinkedCardFacts {
+  debtId: string;
+  debtType: string | null;
+  /** The linked `plaid_accounts.type` ("credit" for a card). */
+  accountType: string | null;
+  /** The linked account's external id: what `transactions.plaid_account_id` holds for rows ON the card. */
+  accountId: string;
+  /** The date of the earliest ledger row on that account (null: none): the card's feed has started by then. */
+  firstRowOn: string | null;
+}
+
+/** Excluded line (category id) -> the card's own account id (a row on that account is never excluded). */
+export type BudgetExclusions = ReadonlyMap<string, string>;
+
+/**
+ * ⭐ THE ONE PREDICATE for "a payment to a card H2 already reads is not spending". A payment is excluded from the Budget's
+ * lines only when ALL hold: it is filed on the debt line of a debt that is a credit card (`type === "credit_card"`) linked
+ * to a Plaid account of type "credit", the ledger holds a row on that card's own account dated on or before the month's
+ * start (so the card's purchases ARE rows: a linked debt alone is not proof), and the row is on the PAYING side (its
+ * account is not the card's own: interest, a fee or a purchase on the card filed on the card's line keep counting). A
+ * loan, a card not linked, a line of credit, or a month before the feed starts keeps counting as today. Exported; every
+ * reader of the month gets this from `readBudgetMonthSpend` and the line-by-line test is `isExcludedShare`.
+ */
+export function budgetExclusions(
+  cats: ReadonlyArray<{ id: string; debtId: string | null; sourceKind: string | null }>,
+  cards: ReadonlyArray<LinkedCardFacts>,
+  monthStart: string,
+): Map<string, string> {
+  const byDebt = new Map(
+    cards
+      .filter((d) => d.debtType === "credit_card" && d.accountType === "credit" && d.firstRowOn !== null && d.firstRowOn <= monthStart)
+      .map((d) => [d.debtId, d.accountId] as const),
+  );
+  const out = new Map<string, string>();
+  for (const c of cats) {
+    const acct = c.debtId != null && c.sourceKind === "auto_debts" ? byDebt.get(c.debtId) : undefined;
+    if (acct !== undefined) out.set(c.id, acct);
+  }
+  return out;
+}
+
+/** Is this share (a row's part on `categoryId`, the row sitting on `rowAccountId`) one the Budget does not count? */
+export function isExcludedShare(exclusions: BudgetExclusions, categoryId: string, rowAccountId: string | null | undefined): boolean {
+  const own = exclusions.get(categoryId);
+  return own !== undefined && rowAccountId !== own;
+}
+
 export function aggregateBudgetMonth(
   rows: readonly BudgetMonthRow[],
   supersede: Pick<SupersededPending, "replacedIds" | "replacedBy" | "expiredIds">,
@@ -81,11 +138,15 @@ export function aggregateBudgetMonth(
    * from its splits (they add up to the row, to the cent). Nothing else moves.
    */
   splitParts: ReadonlyMap<string, readonly { categoryId: string; amount: string }[]> = new Map(),
+  /** `budgetExclusions`: shares `isExcludedShare` names count nowhere (no line, no total, no row behind a figure). */
+  exclusions: BudgetExclusions = new Map(),
 ): BudgetMonthSpend {
   const byCategory = new Map<string, CategoryActual>();
   const shareList: BudgetShare[] = [];
   const replacedPendingIds: string[] = [];
   const inheritedCategories: { transactionId: string; categoryId: string }[] = [];
+  const cardPaid = new Map<string, PostingSplit>();
+  const cardPaidShares: BudgetShare[] = [];
 
   for (const row of rows) {
     // A pending row its posted row replaced counts nowhere: the posted row
@@ -112,6 +173,17 @@ export function aggregateBudgetMonth(
       return { categoryId: p.categoryId, spend: spendCents(row.source, c), inflow: inflowCents(row.source, c) };
     }) ?? (t.categoryId ? [{ categoryId: t.categoryId, spend, inflow }] : []);
     if (!t.isTransfer) for (const { categoryId, spend, inflow } of shares) {
+      if (isExcludedShare(exclusions, categoryId, row.plaidAccountId)) {
+        // Left out of every figure; remembered only so the line can say it was paid (spend side: a payment is money out).
+        if (spend > 0) {
+          const p = cardPaid.get(categoryId) ?? { posted: 0, pending: 0 };
+          if (row.pending) p.pending += spend;
+          else p.posted += spend;
+          cardPaid.set(categoryId, p);
+          cardPaidShares.push({ rowId: row.id, categoryId, spend, inflow, pending: row.pending });
+        }
+        continue;
+      }
       const a = byCategory.get(categoryId) ?? {
         spend: { posted: 0, pending: 0 },
         inflow: { posted: 0, pending: 0 },
@@ -136,5 +208,5 @@ export function aggregateBudgetMonth(
 
   replacedPendingIds.sort();
   inheritedCategories.sort((a, b) => a.transactionId.localeCompare(b.transactionId));
-  return { byCategory, shares: shareList, replacedPendingIds, inheritedCategories };
+  return { byCategory, shares: shareList, replacedPendingIds, inheritedCategories, cardPaid, cardPaidShares };
 }

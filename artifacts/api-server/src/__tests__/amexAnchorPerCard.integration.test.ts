@@ -186,8 +186,9 @@ describe("(WP8b) GET /amex/anchor?accountId= answers the card's own figure for A
     }
   });
 
-  it("the combined answer is unchanged: the Amex set's Plaid figures only (no Delta, no other bank's card)", async () => {
-    // Platinum 3842.98 + Blue (no figure). Freedom, Citi, Sapphire and Delta stay out.
-    expect(await anchor()).toMatchObject({ amexEndingBalance: 3842.98, source: "plaid" });
+  it("the combined answer is the Amex set's Plaid figures: every linked card counts, the Delta card included; no other bank's card", async () => {
+    // Owner's rule: every linked card counts and must be visible. Platinum + Delta + Blue (no figure).
+    // Other banks' cards stay out; so does a bank account at the issuer.
+    expect(await anchor()).toMatchObject({ amexEndingBalance: 15342.98, source: "plaid" });
   });
 });

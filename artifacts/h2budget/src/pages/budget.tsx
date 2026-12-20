@@ -49,7 +49,7 @@ import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import type { RowsSource } from "@/components/details/types";
 import { budgetRowsSource } from "@/components/details/clickInSources";
-import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource } from "./budget/clickIn";
+import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource, paidSource } from "./budget/clickIn";
 import { OpenRow } from "./budget/openRow";
 import { BIGGEST_LIMIT, BUDGET_MIN_MONTH, biggestParams as biggestParamsOf } from "./budget/warm";
 import { importBudgetPicture } from "@/lib/routePrefetch";
@@ -473,6 +473,7 @@ export default function BudgetPage() {
         spentFig={figOf(incoming ? `Show the deposits on ${line.categoryName}` : `Show the charges on ${line.categoryName}`, () =>
           lineSource(shownMonth, line.categoryId, line.categoryName, incoming),
         )}
+        paidFig={figOf(`Show the payments to ${line.categoryName}`, () => paidSource(shownMonth, line.categoryId, line.categoryName))}
         onRename={handByHand ? (name) => handleRename(line.categoryId, name) : undefined}
         onDelete={handByHand ? () => handleDelete(line) : undefined}
       />
@@ -517,10 +518,12 @@ export default function BudgetPage() {
   };
 
   const rowList = (rows: readonly EnvelopeRow[], groupKey: string, tone?: "ink" | "money", incoming = false, fold = false) => {
-    const live = rows.filter((r) => r.plan > 0 || r.spent > 0 || r.id === openId);
+    // A card that was paid this month is never an "empty" row and never folded away, even with no plan and nothing counted as spent.
+    const paidOf = (r: EnvelopeRow) => Number.parseFloat(lineById.get(r.id)?.cardPaidAmount ?? "0") || 0;
+    const live = rows.filter((r) => r.plan > 0 || r.spent > 0 || paidOf(r) > 0 || r.id === openId);
     const empty = rows.length - live.length;
     const shown = showEmpty[groupKey] ? rows : live;
-    const keep = (r: EnvelopeRow, i: number) => !fold || foldOpen || i < DEBT_ROWS_SHOWN || r.over > 0 || r.id === openId;
+    const keep = (r: EnvelopeRow, i: number) => !fold || foldOpen || i < DEBT_ROWS_SHOWN || r.over > 0 || paidOf(r) > 0 || r.id === openId;
     const visible = shown.filter(keep);
     const hidden = shown.filter((r, i) => !keep(r, i));
     const folded = fold && hidden.length >= 2;
@@ -540,6 +543,8 @@ export default function BudgetPage() {
               index={i}
               spentFig={figOf(incoming ? `Show the deposits on ${r.name}` : `Show the charges on ${r.name}`, () => lineSource(shownMonth, r.id, r.name, incoming))}
               planFig={line ? figOf(`Show what makes the ${r.name} plan`, () => linePlanSource(shownMonth, line)) : undefined}
+              paid={line ? Number.parseFloat(line.cardPaidAmount) || 0 : 0}
+              paidFig={figOf(`Show the payments to ${r.name}`, () => paidSource(shownMonth, r.id, r.name))}
             />
           );
           return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, row, incoming, openId === r.id)}</div> : <div key={r.id}>{row}</div>;

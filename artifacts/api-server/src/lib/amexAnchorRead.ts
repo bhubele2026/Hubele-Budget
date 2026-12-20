@@ -116,37 +116,21 @@ export async function resolveAmexAnchor(
       and(
         eq(plaidAccountsTable.householdId, householdId),
         sql`${plaidItemsTable.institutionSlug} ~* '(amex|american[-_\\s]*express)'`,
+        // A checking or savings account at the issuer is a bank account, not a card.
+        sql`coalesce(${plaidAccountsTable.type}, '') <> 'depository'`,
       ),
     );
   for (const r of amexAcctRows) {
     if (r.accountId) amexPlaidAccountIdSet.add(r.accountId);
   }
-  // (#gold) Exclude the Delta SkyMiles charge card from the Amex ending-balance
-  // account set. It's a pay-in-full CHARGE card, not revolving Amex credit, so
-  // its (~$11.5k) balance must never inflate the anchor / chart. Mirrors
-  // reportsBalances' /delta/i exclusion and the client resolver. Filtering the
-  // account SET here covers BOTH the Plaid-liability sum and the debt-row sum.
-  if (amexPlaidAccountIdSet.size > 0) {
-    const namedRows = await db
-      .select({
-        accountId: plaidAccountsTable.accountId,
-        name: plaidAccountsTable.name,
-        officialName: plaidAccountsTable.officialName,
-      })
-      .from(plaidAccountsTable)
-      .where(
-        and(
-          eq(plaidAccountsTable.householdId, householdId),
-          inArray(plaidAccountsTable.accountId, [...amexPlaidAccountIdSet]),
-        ),
-      );
-    for (const r of namedRows) {
-      const nm = `${r.name ?? ""} ${r.officialName ?? ""}`;
-      if (r.accountId && /delta/i.test(nm)) {
-        amexPlaidAccountIdSet.delete(r.accountId);
-      }
-    }
-  }
+  // (#gold, retired 12/19) The Delta SkyMiles charge card used to be left out of
+  // this set so its large balance could not inflate the anchor and the chart.
+  // The owner's rule now: every linked card is paid in full and must be visible,
+  // so a Delta card counts here like any other card (the Plaid-liability sum, the
+  // debt-row sum and the combined chart all read this one set). What the
+  // exclusion protected stays true by construction: the set is the card ACCOUNTS
+  // only (type credit; a bank account at the issuer is not in it), and the
+  // computed fallback sums every card row, so the sum and the rows agree.
   // (#748) Per-card scope filter. If the client passed
   // `?accountId=...` we only proceed for that single card; if the
   // requested account is not a card here we short-circuit to
@@ -177,6 +161,9 @@ export async function resolveAmexAnchor(
     }
     amexPlaidAccountIds = [scopedAccountId];
   } else {
+    // Every card the Cards page lists, a debt-linked one included (the page shows it as
+    // `debtLinked`; only the weekly payoff band leaves it to Avalanche). A card becomes a debt
+    // only by the owner's choice (linkRevolvingAmexDebts), never on its own.
     amexPlaidAccountIds = Array.from(amexPlaidAccountIdSet);
   }
 

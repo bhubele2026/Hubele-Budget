@@ -1,4 +1,4 @@
--- 0271_card_plan.sql — the Watch's card-plan stage.
+-- 0272_card_plan.sql — the Watch's card-plan stage.
 --
 -- Idempotent and additive. Must agree column for column with lib/db/src/schema/watchCardPlan.ts.
 --

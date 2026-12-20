@@ -242,6 +242,8 @@ export function budgetMonth(month) {
         postedAmount: money(posted),
         pendingAmount: money(pending),
         combinedAmount: money(posted + pending),
+        // (card paid) The invented household paid a linked card on its debt line this month: left out of every figure, shown as paid.
+        cardPaidAmount: c.id === "cat-debt" && ms === monthStart(TODAY) ? "120.00" : "0.00",
         note: c.id === "cat-travel" && ms === "2026-11-01" ? "Holiday flights on the 24th" : null,
         groupName: c.groupName,
         sourceKind: c.id === "cat-debt" ? "auto_debts" : fromBills > 0 && manual == null ? "auto_bills" : "manual",

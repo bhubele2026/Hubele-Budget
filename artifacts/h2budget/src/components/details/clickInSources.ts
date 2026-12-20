@@ -43,10 +43,18 @@ export interface BudgetRowsInput {
   rowSign?: 1 | -1;
   expectedCount?: number;
   back?: RowsSource;
+  /** (card paid) The payments to a linked card the Budget left out of its line, not the charges it counted. */
+  cardPaid?: boolean;
 }
 
+/** "Paid $120": the words the app already uses for a paid debt (Bills' "Paid $X" chip), whole dollars. */
+export const paidWords = (v: string | number | null | undefined): string => `Paid $${Math.round(toCents(v) / 100).toLocaleString("en-US")}`;
+
 export function budgetRowsSource(input: BudgetRowsInput): RowsSource {
-  const params = input.scope ? { scope: input.scope } : { categoryIds: (input.categoryIds ?? []).join(",") };
+  const params = {
+    ...(input.scope ? { scope: input.scope } : { categoryIds: (input.categoryIds ?? []).join(",") }),
+    ...(input.cardPaid ? { cardPaid: "1" as const } : {}),
+  };
   return {
     id: `budget-rows:${input.monthStart}:${JSON.stringify(params)}`,
     title: input.title,
@@ -115,10 +123,17 @@ export function layerSource(input: { month: string; layer: GetBudgetLayerLinesLa
           pieces: r.pieces.map((p) => ({
             key: p.categoryId,
             label: p.name,
-            ...(toCents(p.over) > 0 ? { note: `Over by $${Math.round(toCents(p.over) / 100).toLocaleString("en-US")}` } : p.noBudget ? { note: "No plan" } : {}),
+            ...(toCents(p.over) > 0 ? { note: `Over by $${Math.round(toCents(p.over) / 100).toLocaleString("en-US")}` } : p.noBudget ? { note: "No plan" } : toCents(p.cardPaid) > 0 ? { note: paidWords(p.cardPaid) } : {}),
             value: byPaid ? p.paid : p.plan,
             side: byPaid ? p.plan : p.paid,
-            drill: budgetRowsSource({ monthStart, categoryIds: [p.categoryId], title: `${p.name} this month`, back: source }),
+            // A line whose only money is a payment to a linked card opens that payment's rows (the counted rows would be none).
+            drill: budgetRowsSource({
+              monthStart,
+              categoryIds: [p.categoryId],
+              title: `${p.name} this month`,
+              back: source,
+              ...(toCents(p.cardPaid) > 0 && toCents(p.paid) === 0 ? { cardPaid: true, noun: noun("payment") } : {}),
+            }),
           })),
         };
       },

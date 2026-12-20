@@ -29,6 +29,8 @@ export type TestLine = {
   postedAmount?: string;
   pendingAmount?: string;
   combinedAmount?: string;
+  /** Payments to a linked card left out of every total; shown as paid on the line. */
+  cardPaidAmount?: string;
   plannedSource?: {
     kind: "bills" | "pinned" | "derived" | "manual";
     bills: Array<{

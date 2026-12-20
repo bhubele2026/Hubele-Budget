@@ -109,3 +109,17 @@ describe("OwnerInvitationsSection", () => {
     expect(screen.queryByTestId("badge-owner-u-other")).toBeNull();
   });
 });
+
+describe("OwnerInvitationsSection columns", () => {
+  it("invitation rows sit in the members table, one cell per column", () => {
+    meData = { isOwner: true };
+    invitationsData = [{ id: "inv-9", emailAddress: "guest@example.com", status: "pending", createdAt: 1700000000000, updatedAt: 1700000000000 }];
+    membersData = [{ id: "u1", email: "a@example.com", displayName: "Ann", isOwner: true, createdAt: 1700000000000 }];
+    renderSection();
+    const member = screen.getByTestId("row-member-u1");
+    const inv = screen.getByTestId("row-invitation-inv-9");
+    expect(inv.closest("table")).toBe(member.closest("table"));
+    expect(inv.children.length).toBe(member.children.length);
+    expect(inv.children[1]?.textContent).toBe("guest@example.com");
+  });
+});

@@ -8,12 +8,15 @@
 // Test hooks (all per request, by header, so a browser context can choose them
 // with `extraHTTPHeaders`):
 //   x-scenario: under|topay2|paid1|paid2|paidmulti   the home page's scenario (home.mjs)
+//   x-household: base|newbank|pick    the household (newBank.mjs): `newbank` adds a second checking at the card issuer, set as
+//                                      the main bank, and four cards; `pick` is the same with no main bank chosen
 //   x-guard-appearance: auto|light|dark|time|none
 //                                      sets `guardState.appearance` first (`none` → null)
 //   x-guard-fail-put: 1                PUT /api/me/ui-preferences answers 500
 //   x-guard-me-delay: <ms>             GET /api/me waits that long
 import * as fx from "./fixture.mjs";
 import * as home from "./home.mjs";
+import { applyHousehold } from "./newBank.mjs";
 import { weeklyPicture } from "./weeklyPicture.mjs";
 import { GET_EXACT, GET_PATTERNS, QUIET_EMPTY, WRITES } from "./routes.mjs";
 
@@ -99,6 +102,8 @@ export function fixtureApi({ log = true } = {}) {
     const path = url.pathname.replace(/\/+$/, "");
     const method = (req.method ?? "GET").toUpperCase();
     home.state.scenario = String(req.headers["x-scenario"] ?? "under");
+    // x-household: newbank | pick (the new-bank household: a second checking at the card issuer, four cards); absent = the usual one.
+    applyHousehold(String(req.headers["x-household"] ?? "base"));
     const wanted = req.headers["x-guard-appearance"];
     if (wanted != null) {
       const w = String(wanted);
