@@ -1,5 +1,5 @@
 import type { AmexWeeklyPayoffCard } from "@workspace/api-client-react";
-import { BRAND_LABEL, cardBrandOverrides, effectiveBrand } from "@/lib/amexBrand";
+import { cardBrandOverrides, cardLabelOf } from "@/lib/amexBrand";
 import { amexCardHref, type SectionTab } from "@/lib/navModel";
 import { nameWithMask } from "@/lib/accountIdentity";
 
@@ -30,8 +30,7 @@ export function amexCardTabs(
     }
   }
   return cards.map((c) => {
-    const tier = effectiveBrand(c.accountId, c.brand, overrides);
-    const name = names[c.accountId] || BRAND_LABEL[tier] || c.name;
+    const name = cardLabelOf(c, names, overrides);
     const mask = masks.get(c.accountId);
     return {
       name: nameWithMask(name, mask),

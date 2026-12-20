@@ -1,4 +1,5 @@
 import type { Settings } from "@workspace/api-client-react";
+import { amexCardLabel } from "@workspace/avalanche-core";
 
 // Amex per-card tier. Brand is normally regex-guessed server-side from the
 // card name; the user can override it (Settings preferences.amexCardBrands)
@@ -39,4 +40,17 @@ export function effectiveBrand(
   if (o === "silver" || o === "gold") return "silver"; // legacy Gold → Platinum
   // Server guess: only Blue stays Blue; everything else (incl. legacy Gold) is Platinum.
   return serverBrand === "blue" ? "blue" : "silver";
+}
+
+/**
+ * A card's name, from its own account name: the household's name, else the tier the owner set, else the word its
+ * own name carries (Platinum, Gold, Blue Cash, Delta, Green, …), else the account's own name. Never "Platinum" by
+ * default. The same function the server names it with (avalanche-core `amexCardLabel`).
+ */
+export function cardLabelOf(
+  c: { accountId: string; brand?: string | null; name?: string | null },
+  names: Readonly<Record<string, string>> | null | undefined,
+  overrides: Readonly<Record<string, string>> | null | undefined,
+): string {
+  return amexCardLabel({ accountId: c.accountId, serverBrand: c.brand, plaidName: c.name, names, brands: overrides });
 }
