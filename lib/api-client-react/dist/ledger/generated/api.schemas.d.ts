@@ -6852,6 +6852,7 @@ export declare const WatchFindingKind: {
     readonly category_trend: "category_trend";
     readonly fees_interest: "fees_interest";
     readonly card_plan: "card_plan";
+    readonly on_its_way: "on_its_way";
 };
 export type WatchFindingSeverity = (typeof WatchFindingSeverity)[keyof typeof WatchFindingSeverity];
 export declare const WatchFindingSeverity: {

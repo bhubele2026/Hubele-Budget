@@ -11082,7 +11082,7 @@ components:
         id: { type: string }
         kind:
           type: string
-          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep, pace_ahead, price_creep, renewal_ahead, line_habit, category_trend, fees_interest, card_plan]
+          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep, pace_ahead, price_creep, renewal_ahead, line_habit, category_trend, fees_interest, card_plan, on_its_way]
         severity: { type: string, enum: [info, watch, high] }
         summary: { type: string, description: One plain line with the figures. }
         facts:
