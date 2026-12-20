@@ -504,7 +504,7 @@ export function BanksCard() {
               </Chip>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 sm:pr-4" data-testid="row-bank-upkeep-actions">
             {duplicateCount > 0 && (
               <button
                 type="button"

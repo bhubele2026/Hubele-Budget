@@ -107,7 +107,7 @@ export function CategoryChooser(
               props.className,
             )}
           >
-            <span className={cn("min-w-0 flex-1 truncate", empty && "text-secondary-ink")}><FadeSwap value={empty ? "" : label}>{empty ? props.placeholder ?? PICK_A_CATEGORY : label}</FadeSwap></span>
+            <span className={cn("min-w-0 flex-1 truncate", empty && "text-secondary-ink")} title={empty ? undefined : label}><FadeSwap value={empty ? "" : label}>{empty ? props.placeholder ?? PICK_A_CATEGORY : label}</FadeSwap></span>
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-secondary-ink" />
           </button>
         )}
@@ -115,7 +115,7 @@ export function CategoryChooser(
       <PopoverContent
         align="start"
         collisionPadding={8}
-        className="flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-[max(var(--radix-popover-trigger-width),17rem)] max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0"
+        className="flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-max min-w-[max(var(--radix-popover-trigger-width),17rem)] max-w-[min(30rem,var(--radix-popover-content-available-width),calc(100vw-1rem))] flex-col overflow-hidden p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
         onClick={(e) => e.stopPropagation()}
         data-testid="category-chooser-list"
@@ -279,7 +279,7 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
                 )}
               >
                 <ChevronRight aria-hidden className={cn("size-3.5 shrink-0", r.open && "rotate-90")} />
-                <span className="min-w-0 flex-1 truncate">{r.label}</span>
+                <span className="min-w-0 flex-1 truncate" title={r.label}>{r.label}</span>
               </div>
             );
           }
@@ -299,7 +299,7 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
                 data-testid={typeof props.optionTestId === "function" ? props.optionTestId(r.value) : props.optionTestId}
                 aria-selected={selected}
                 aria-disabled={r.disabled || undefined}
-                title={r.title}
+                title={r.title ?? r.label}
                 data-value={r.value}
                 data-group={r.groupKey}
                 data-active={i === active ? "" : undefined}
