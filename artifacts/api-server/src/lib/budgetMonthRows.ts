@@ -9,6 +9,7 @@
 import { eq } from "drizzle-orm";
 import { budgetCategoriesTable, db } from "@workspace/db";
 import { readBudgetMonthSpend } from "./budgetMonthSpend";
+import { loadCardSidePayments } from "./budgetCardPaid";
 import { answerOf, type ClickInAnswer, type ClickInItem } from "./clickInRows";
 
 export type BudgetRowsScope =
@@ -25,6 +26,8 @@ export async function buildBudgetMonthRows(
   limit?: number,
   /** (card paid) List the card payments Rule B left out of the lines (the rows behind a line's "Paid" figure), not the counted ones. */
   cardPaid = false,
+  /** (card paid) The household's owner: the Cards page's reads are the owner's. Required to list a card's own payments. */
+  ownerUserId: string | null = null,
 ): Promise<ClickInAnswer & { monthStart: string }> {
   // Below the Budget's floor (data starts April 2026) the month view is empty, so its rows are too.
   if (monthStart < "2026-04-01") return { monthStart, ...(await answerOf(householdId, [], limit)) };
@@ -38,13 +41,37 @@ export async function buildBudgetMonthRows(
       : cats.filter((c) => (scope.kind === "income" ? c.kind === "income" : c.kind !== "income")).map((c) => c.id),
   );
 
-  const { snapshot, monthSpend, splitParts } = await readBudgetMonthSpend(householdId, monthStart, allCats);
+  const { snapshot, monthSpend, splitParts, exclusions } = await readBudgetMonthSpend(householdId, monthStart, allCats);
   const rowById = new Map(snapshot.monthRows.map((r) => [r.id, r] as const));
   const nameOf = new Map(cats.map((c) => [c.id, c.name] as const));
 
   const items: ClickInItem[] = [];
+  // ⭐ (card paid) A linked card's chip is what the card itself shows as paid that month, so its rows are those payments
+  // (`lib/budgetCardPaid.ts`); a line whose card the Cards page does not read keeps the bank-side rows.
+  const cardSide = cardPaid && ownerUserId ? await loadCardSidePayments(householdId, ownerUserId, monthStart, exclusions.values()).catch(() => new Map<string, never[]>()) : new Map<string, never[]>();
+  const cardSideCats = new Set<string>();
+  if (cardPaid) {
+    for (const [categoryId, accountId] of exclusions) {
+      const payments = cardSide.get(accountId);
+      if (!payments || !wanted.has(categoryId)) continue;
+      cardSideCats.add(categoryId);
+      for (const p of payments) {
+        items.push({
+          txId: p.txn.id,
+          key: `${p.txn.id}:${categoryId}:${items.length}`,
+          date: p.txn.occurredOn,
+          description: p.txn.description,
+          plaidAccountId: p.txn.plaidAccountId,
+          categoryId,
+          pending: p.txn.pending,
+          cents: p.cents,
+        });
+      }
+    }
+  }
   for (const s of cardPaid ? monthSpend.cardPaidShares : monthSpend.shares) {
     if (!wanted.has(s.categoryId)) continue;
+    if (cardSideCats.has(s.categoryId)) continue;
     // A line's actual is its spend (an expense line) or its inflow (an income line), as the month view's `actualAmount`.
     const cents = kindOf.get(s.categoryId) === "income" ? s.inflow : s.spend;
     if (cents <= 0) continue;

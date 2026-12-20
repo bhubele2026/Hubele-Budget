@@ -2,6 +2,7 @@ import { managedLinePlanFor, syncManagedLinesToSetting } from "../lib/avalancheL
 import { Router, type IRouter } from "express";
 import { and, eq, ne, sql, asc, desc, lt, gte, inArray, isNull, notInArray } from "drizzle-orm";
 import { readBudgetMonthSpend } from "../lib/budgetMonthSpend";
+import { cardSidePaidCents, loadCardSidePayments, type CardSidePayments } from "../lib/budgetCardPaid";
 import type { CorrectionOverlay } from "../lib/correctionOverlay";
 import { reconcileMonthSpend, type MonthSpendReconciliation } from "../lib/spendingReconcile";
 import { TRACKING_START } from "../lib/spendingFacts";
@@ -53,7 +54,7 @@ import {
 } from "../lib/mappingSeed";
 import { expandItem, parseISO, addDays, isPastOneTime, fmtISO } from "../lib/cashSignal";
 import { addDaysISO, householdTodayISO } from "../lib/householdClock";
-import { logger } from "../lib/logger";
+import { logger, scrubbedErr } from "../lib/logger";
 import { planSourceOf, rollUpPlanBySource } from "../lib/budgetPlanSource";
 import {
   dollarsToCents,
@@ -2101,6 +2102,13 @@ export async function buildBudgetMonthView(
     // ⭐ (click-in 2) The month's one read of its ledger (pending pairs, filing, splits, one pass of `aggregateBudgetMonth`),
     // now in `lib/budgetMonthSpend.ts` so the rows behind a figure come from the same read. Moved unchanged.
     const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend, exclusions } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
+    // ⭐ The Paid chip is what the card itself shows as paid that month (the Cards page's figure); in NO total.
+    // Started now, read where the lines are built: it runs beside the month's other reads. ANY failure of the Cards read leaves the
+    // chip on its bank-side figure (an empty answer); it can never take the month down.
+    const cardSideRead = loadCardSidePayments(householdId, householdOwnerId, monthStart, exclusions.values()).catch((err: unknown) => {
+      ctx.log?.warn?.({ householdId, monthStart, err: scrubbedErr(err) }, "[budget] the Cards read for the Paid chip failed; the chip keeps its bank-side figure");
+      return new Map() as CardSidePayments;
+    });
     const replacedInMonth = monthSpend.replacedPendingIds;
 
     type SourceBucket = { source: string; count: number; amount: number };
@@ -2128,6 +2136,7 @@ export async function buildBudgetMonthView(
     const monthPinned = month?.pinned === true;
     // The managed Avalanche payment line IS the household's setting from the current month on (before any total below).
     const managedPlan = await managedLinePlanFor(householdOwnerId, monthStart);
+    const cardSide = await cardSideRead;
     const responseLines = cats.map((c) => {
       const line = linesByCat.get(c.id);
       // (PR-D) posted + still-pending, in cents. A replaced pending row is in
@@ -2227,7 +2236,11 @@ export async function buildBudgetMonthView(
         pendingAmount: (actualSplit.pending / 100).toFixed(2),
         combinedAmount: actualAmount,
         // ⭐ (card paid) The payments Rule B left out of this line (posted + pending). In NO total: shown only so the line reads paid.
-        cardPaidAmount: (((monthSpend.cardPaid.get(c.id)?.posted ?? 0) + (monthSpend.cardPaid.get(c.id)?.pending ?? 0)) / 100).toFixed(2),
+        cardPaidAmount: (
+          (cardSide.has(exclusions.get(c.id) ?? "")
+            ? cardSidePaidCents(cardSide.get(exclusions.get(c.id)!)!)
+            : (monthSpend.cardPaid.get(c.id)?.posted ?? 0) + (monthSpend.cardPaid.get(c.id)?.pending ?? 0)) / 100
+        ).toFixed(2),
         note: line?.note ?? null,
         groupName: c.groupName,
         sourceKind: c.sourceKind,
