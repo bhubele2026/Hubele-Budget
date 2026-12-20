@@ -1,3 +1,4 @@
+import { ArriveGlide } from "@/components/collapse";
 import { useEffect, useMemo, useState } from "react";
 import { fmtMoney } from "@/lib/money";
 import { useQueryClient } from "@tanstack/react-query";
@@ -963,6 +964,7 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
   const consentRefreshError = worst.consentExpirationLastRefreshError;
 
   return (
+    <ArriveGlide>
     <div
       className="relative flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap sm:items-center rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-brand-navy"
       data-testid="banner-debt-reauth"
@@ -1010,6 +1012,7 @@ export function DebtReauthBanner({ debts }: { debts: Debt[] | null | undefined }
       </Button>
       </div>
     </div>
+    </ArriveGlide>
   );
 }
 

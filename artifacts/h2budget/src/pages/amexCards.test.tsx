@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   listParams: [] as Array<Record<string, unknown>>,
   summaryParams: [] as Array<Record<string, unknown>>,
   needs: 3 as number | null,
+  counted: new Set<string>(["t2"]),
   rows: null as unknown[] | null,
 }));
 
@@ -26,6 +27,7 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: () => ({ id: "t", update: () => {} }) }) }));
 vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => state.needs, useReviewInboxSplit: () => { const v = (state.needs) as number | null; return v == null ? null : { card: v, other: v }; }}));
+vi.mock("@/hooks/useNeedsYouMark", () => ({ useNeedsYouMark: () => (id: string) => state.counted.has(id) }));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: ({ label }: { label: string }) => <button>{label}</button> }));
 vi.mock("@/components/post-link-progress", () => ({ PostLinkProgressBanner: () => null }));
 vi.mock("@/components/plaid-reauth-banner", () => ({ PlaidReauthBannerView: () => null }));
@@ -200,6 +202,20 @@ describe("Cards page (Stage 4)", () => {
     state.needs = null;
     renderPage();
     expect(screen.queryByTestId("cards-needs-you")).toBeNull();
+  });
+
+  it("(F2 item 3) the orange is the count's own set: a counted row is unsure, an uncounted one never is", () => {
+    // Mystery Shop (t2) has no category and is counted; Corner Cafe (t1) is not counted.
+    renderPage();
+    expect(screen.getByLabelText("Category for Mystery Shop").hasAttribute("data-unsure")).toBe(true);
+    expect(screen.getByLabelText("Category for Corner Cafe").hasAttribute("data-unsure")).toBe(false);
+    cleanup();
+    // Counted wins over the row's own fields both ways: an uncounted blank row is not orange, a counted filed row is.
+    state.counted = new Set(["t1"]);
+    renderPage();
+    expect(screen.getByLabelText("Category for Mystery Shop").hasAttribute("data-unsure")).toBe(false);
+    expect(screen.getByLabelText("Category for Corner Cafe").hasAttribute("data-unsure")).toBe(true);
+    state.counted = new Set(["t2"]);
   });
 
   it("a row without a category is marked unsure; picking one uses the update", async () => {

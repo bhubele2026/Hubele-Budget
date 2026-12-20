@@ -34,8 +34,11 @@ export function effectiveDebtBalance(d: PendingAwareDebt): number {
  * ⭐ (WP4b) THE DEBTS ON THE PAYOFF PLAN: every ACTIVE debt — one population for
  * every figure ("$X left" and the names it covers, the Avalanche rows and their
  * Totals, "% paid", the milestones), so no figure drops money another counts.
- * An archived debt (paid off, or taken off the plan) is out of all of them. A
- * missing status reads as active, as the plan's other filters read it (the
+ * An archived debt that still owes, or has no starting balance (taken off the
+ * plan), is out of all of them. ONE exception, by owner decision (2026-12-19):
+ * a FINISHED debt (`isPaidOffDebt`: archived, $0, anchored) is not on the plan
+ * but keeps counting as paid in "% paid" (`payoffPct`) and its milestones; it
+ * never joins "$X left", the plan rows or the minimums. A missing status reads as active, as the plan's other filters read it (the
  * server always sends one).
  *
  * History: WP4 also required an anchor (`originalBalance > 0`). The anchor is
@@ -43,10 +46,20 @@ export function effectiveDebtBalance(d: PendingAwareDebt): number {
  * kept "0.00" after Plaid raised its balance — and dropped out of "$X left"
  * while the Accounts row, the Avalanche table and Reports still counted it.
  * (Before WP4 the filter was `status !== "paid_off"`, which nothing writes, so
- * every archived debt counted.)
+ * every archived debt counted; today only a finished one does, and only in "% paid".)
  */
 export function inPayoffPopulation(d: { status?: string | null }): boolean {
   return (d.status ?? "active") === "active";
+}
+
+/**
+ * ⭐ A FINISHED DEBT (owner's decision, 2026-12-19): archived, owing nothing (≤ $0.005, netted) and carrying an anchor (`originalBalance` above 0).
+ * It is PAID, and keeps counting toward "% paid" (its anchor is in both the basis and the paid amount) and shows on the Debt picture as a paid
+ * cluster. An archived debt that still owes something, or has no anchor, was taken off the plan, not paid: it stays out of every figure.
+ * ONE function owns the rule; nothing else decides it. It never puts a debt back on the plan: `inPayoffPopulation` is unchanged.
+ */
+export function isPaidOffDebt(d: PendingAwareDebt & { originalBalance?: number | string | null; status?: string | null }): boolean {
+  return (d.status ?? "active") === "archived" && effectiveDebtBalance(d) <= 0.005 && (Number(d.originalBalance ?? 0) || 0) > 0;
 }
 
 /**

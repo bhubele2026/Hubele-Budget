@@ -1,9 +1,12 @@
 // MOUNTAIN: every active debt as a layer, today's balance falling to $0 at the plan's debt-free month.
-// Bottom layer = paid off last, top = paid off first. Geometry and type follow the owner-approved design.
-import { useEffect, useMemo, useRef } from "react";
+// Bottom layer = paid off last, top = paid off first; each layer wears its debt's rate colour. A playhead stands on the ridge
+// at the clock's point (the plan's `totals`): behind it the stack fades to a ghost, ahead of it the stack stays solid. A pin sits
+// on the ridge where debts end (debts ending the same day share one pin). Geometry and type follow the owner-approved design.
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { whole } from "@/ui";
-import { axisMoney, longMonth, niceScale, rampColor, thinTicks, type PictureData } from "./pictureData";
-import { TipBox, textWidth, useFontsReady, useTip, useWidth, wrapLines } from "./chartKit";
+import { axisMoney, longMonth, niceScale, pointAt, thinTicks, totalAt, type PictureData } from "./pictureData";
+import { TipBox, heatColor, textWidth, useFontsReady, useTip, useWidth, victimTitle, wrapLines } from "./chartKit";
+import { stepsOnly, type Clock } from "./useClock";
 
 const LABEL_MIN = 15; // a layer thinner than this at the start is not labelled (the table has it)
 const LINE = 14; // label line height
@@ -26,7 +29,7 @@ export function mountainLayout(p: PictureData, width: number, height: number) {
     return { d, k, thick: Y(lo) - Y(acc), mid: Y((lo + acc) / 2) };
   });
   // Labels only where the layer has room beside it at the left edge AND stays on the chart a while.
-  const cand = rows.filter((r) => r.thick >= LABEL_MIN && r.d.payoffX / p.xMax >= SEEN_MIN);
+  const cand = rows.filter((r) => r.thick >= LABEL_MIN && r.d.payoffX / (p.xMax || 1) >= SEEN_MIN);
   const nameCap = narrow ? Math.max(80, width * 0.4) : NAME_MAX;
   const widest = (rs: typeof cand) => rs.reduce((w, r) => Math.max(w, textWidth(r.d.name, 12, 500)), 0);
   const linesOf = (name: string, col: number) => wrapLines(name, col, 12, 500);
@@ -36,7 +39,7 @@ export function mountainLayout(p: PictureData, width: number, height: number) {
   col = Math.min(nameCap, widest(kept));
   const balW = narrow ? 0 : kept.reduce((w, r) => Math.max(w, textWidth(whole(r.d.balance), 12, 400)), 0);
   const x0 = narrow ? Math.ceil(col) + 12 : Math.ceil(col + 16 + balW + 14);
-  const X = (x: number) => x0 + ((x1 - x0) * x) / p.xMax;
+  const X = (x: number) => x0 + ((x1 - x0) * x) / (p.xMax > 0 ? p.xMax : 1);
   const keptIds = new Set(kept.map((r) => r.d.id));
   const layers = (() => {
     const base = new Array<number>(p.xs.length).fill(0);
@@ -55,7 +58,30 @@ export function mountainLayout(p: PictureData, width: number, height: number) {
   return { narrow, x0, x1, yT, yB, top, step, X, Y, layers, labelled, col, balRight: x0 - 14, hidden: layers.length - labelled.length };
 }
 
-export function Mountain({ p, label, onHidden }: { p: PictureData; label: string; onHidden?: (n: number) => void }) {
+/** The ridge (the stack's top edge) at x, read off the plan's totals along the line the chart draws between two points. */
+export function ridgeAt(p: PictureData, x: number): number {
+  const i = pointAt(p, x);
+  if (i >= p.xs.length - 1) return p.totals[p.xs.length - 1]!;
+  const a = p.xs[i]!;
+  const u = Math.min(1, Math.max(0, (x - a) / (p.xs[i + 1]! - a)));
+  return p.totals[i]! + (p.totals[i + 1]! - p.totals[i]!) * u;
+}
+
+export type Pin = { x: number; index: number; ids: string[]; names: string[]; date: Date };
+/** One pin for every moment a debt ends; debts that end the same day share it. In order along the ridge. */
+export function mountainPins(p: PictureData): Pin[] {
+  const by = new Map<number, Pin>();
+  for (const d of p.debts) {
+    const hit = by.get(d.payoffX);
+    if (hit) {
+      hit.ids.push(d.id);
+      hit.names.push(d.name);
+    } else by.set(d.payoffX, { x: d.payoffX, index: d.payoffIndex, ids: [d.id], names: [d.name], date: d.payoffDate });
+  }
+  return [...by.values()].sort((a, b) => a.x - b.x);
+}
+
+export function Mountain({ p, clock, label, onHidden }: { p: PictureData; clock: Clock; label: string; onHidden?: (n: number) => void }) {
   const frame = useRef<HTMLDivElement>(null);
   const width = useWidth(frame);
   const fonts = useFontsReady();
@@ -65,11 +91,63 @@ export function Mountain({ p, label, onHidden }: { p: PictureData; label: string
   const g = useMemo(() => mountainLayout(p, width, height), [p, width, height, fonts]);
   const hidden = g.hidden;
   useEffect(() => onHidden?.(hidden), [hidden, onHidden]);
-  const n = p.debts.length;
+  const { idx } = clock;
+  const x = p.xs[idx]!;
+  const pins = useMemo(() => mountainPins(p), [p]);
+  const head = useRef<SVGGElement>(null);
+  const headLine = useRef<SVGLineElement>(null);
+  const pillG = useRef<SVGGElement>(null);
+  const clip = useRef<SVGRectElement>(null);
+  const gid = useRef(`dp-m-${Math.random().toString(36).slice(2, 8)}`).current;
   const ticks = useMemo(() => thinTicks(p.ticks, g.X, 62, g.x1 + 24), [p.ticks, g]);
   const gridVals: number[] = [];
   for (let v = 0; v <= g.top + 1e-6; v += g.step) gridVals.push(v);
-  const free = `Debt-free, ${longMonth(p.debtFreeDate)}`;
+  const { subscribe, getX } = clock;
+  const totalNow = totalAt(p, idx);
+  const endedNow = idx === p.xs.length - 1;
+  const pillWidth = Math.max(76, Math.ceil(textWidth(endedNow ? "$0" : whole(totalNow), 12, 500)) + 24);
+  // Where each pin stands (its disc and stem), so the playhead's pill can keep clear of them.
+  const pinBoxes = useMemo(
+    () =>
+      pins.map((pin) => {
+        const r = pin.ids.length > 1 ? 9 : 4.5;
+        const cy = g.Y(p.totals[pin.index]!) - 14;
+        return { x: g.X(pin.x), y0: cy - r - 2, y1: cy + 14 + 2, r };
+      }),
+    [pins, g, p],
+  );
+  // The playhead walks the drawn ridge between points; React is not asked per frame. Stepped pictures stand on the plan point.
+  useLayoutEffect(() => {
+    const place = (cx: number) => {
+      const at = stepsOnly() ? p.xs[pointAt(p, cx)]! : cx;
+      const px = g.X(at);
+      const py = g.Y(ridgeAt(p, at));
+      head.current?.setAttribute("transform", `translate(${px.toFixed(1)} ${py.toFixed(1)})`);
+      headLine.current?.setAttribute("y2", (g.yB - py).toFixed(1));
+      clip.current?.setAttribute("x", px.toFixed(1));
+      // The pill sits above the dot; if a pin would be under it, it rises until it is clear (never over a pin).
+      let off = -30;
+      for (let t = 0; t < 8; t++, off -= 26) {
+        const x0 = px - pillWidth / 2 - 3;
+        const x1 = px + pillWidth / 2 + 3;
+        const y0 = py + off - 12 - 3;
+        const y1 = py + off + 12 + 3;
+        if (!pinBoxes.some((b) => b.x + b.r > x0 && b.x - b.r < x1 && b.y1 > y0 && b.y0 < y1)) break;
+      }
+      pillG.current?.setAttribute("transform", `translate(0 ${off})`);
+    };
+    place(getX());
+    return subscribe(place);
+  }, [p, g, subscribe, getX, pinBoxes, pillWidth]);
+  const total = totalAt(p, idx);
+  const ended = idx === p.xs.length - 1;
+  const pillText = ended ? "$0" : whole(total);
+  const pillW = pillWidth;
+  // "Debt-free" and the month stand above the end of the slope: over the ridge under the words, never on the fill.
+  const freeW = Math.max(textWidth("Debt-free", 13, 500), textWidth(longMonth(p.debtFreeDate), 12, 400)) + 8;
+  let ridgeTop = g.yB;
+  for (let t = 0; t <= 16; t++) ridgeTop = Math.min(ridgeTop, g.Y(ridgeAt(p, p.xMax - (t / 16) * (freeW + 12) * (p.xMax / Math.max(1, g.X(p.xMax) - g.X(0))))));
+  const freeY = Math.max(40, Math.min(g.yB - 26, ridgeTop - 10));
   const txt = { fontFamily: "var(--font-figure, inherit)" } as const;
   return (
     <div ref={frame} className="relative w-full" data-testid="picture-mountain">
@@ -82,25 +160,37 @@ export function Mountain({ p, label, onHidden }: { p: PictureData; label: string
             </text>
           </g>
         ))}
+        <defs>
+          <clipPath id={gid}>
+            <rect ref={clip} x={g.X(0)} y={-20} width={width + 60} height={height + 40} />
+          </clipPath>
+        </defs>
+        <g pointerEvents="none" aria-hidden="true">
+          {g.layers.map(({ d, path }) => (
+            <path key={d.id} d={path} style={{ fill: "var(--dp-ghost-fill)" }} stroke="var(--dp-gap)" strokeWidth={2} strokeLinejoin="round" />
+          ))}
+        </g>
+        <g clipPath={`url(#${gid})`}>
         {g.layers.map(({ d, k, path }) => {
-          const title = `${d.name}: ${whole(d.balance)} today`;
-          const lines = [`Gone ${longMonth(d.payoffDate)}`];
+          const title = victimTitle(p.debts.indexOf(d), d.name);
+          const lines = [`${whole(d.balance)} today`, `Gone ${longMonth(d.payoffDate)}`];
           return (
             <path
               key={d.id}
               d={path}
               tabIndex={0}
               role="img"
-              aria-label={`${title}, gone ${longMonth(d.payoffDate)}`}
-              fill={rampColor(k, n)}
+              aria-label={`${d.name}: ${whole(d.balance)} today, gone ${longMonth(d.payoffDate)}`}
+              fill={heatColor(d.apr)}
               stroke="var(--dp-gap)"
               strokeWidth={2}
               strokeLinejoin="round"
-              className="outline-none hover:opacity-80 focus-visible:opacity-80"
+              className="outline-none hover:brightness-110 focus-visible:brightness-110"
               {...bind(title, lines)}
             />
           );
         })}
+        </g>
         {g.labelled.map(({ d, mid, thick, lines }) => {
           const withBal = g.narrow && (lines.length + 1) * LINE + 2 <= thick;
           const all = withBal ? [...lines, whole(d.balance)] : lines;
@@ -130,11 +220,53 @@ export function Mountain({ p, label, onHidden }: { p: PictureData; label: string
             {t.label}
           </text>
         ))}
-        <line x1={g.X(p.xMax)} x2={g.X(p.xMax)} y1={g.yT - 14} y2={g.yB} stroke="var(--color-brand-orange)" strokeWidth={2} />
-        <circle cx={g.X(p.xMax)} cy={g.yB} r={5} fill="var(--color-brand-orange)" stroke="var(--dp-gap)" strokeWidth={2} />
-        <text x={g.X(p.xMax) - 10} y={g.yT - 4} textAnchor="end" fontSize={13} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
-          {free}
-        </text>
+        {pins.map((pin) => {
+          const px = g.X(pin.x);
+          const py = g.Y(p.totals[pin.index]!);
+          const passed = x >= pin.x - 1e-9;
+          const many = pin.ids.length > 1;
+          const title = `Gone ${longMonth(pin.date)}`;
+          return (
+            <g
+              key={pin.x}
+              transform={`translate(${px.toFixed(1)} ${(py - 14).toFixed(1)})`}
+              opacity={passed ? 1 : 0.4}
+              tabIndex={0}
+              role="img"
+              aria-label={`${pin.names.join(", ")}: gone ${longMonth(pin.date)}`}
+              className="dp-lane outline-none"
+              {...bind(title, pin.names, `pin${pin.x}`)}
+            >
+              <line x1={0} x2={0} y1={many ? 9 : 5} y2={14} stroke="var(--color-foreground)" strokeWidth={1.4} />
+              <circle r={many ? 9 : 4.5} fill="var(--color-card)" stroke="var(--color-foreground)" strokeWidth={1.6} />
+              {many ? (
+                <text y={4} textAnchor="middle" fontSize={11} fontWeight={500} style={{ ...txt, fill: "var(--color-foreground)" }}>
+                  {pin.ids.length}
+                </text>
+              ) : null}
+              <circle r={14} fill="transparent" />
+              <circle className="dp-focusbox" r={15} fill="none" strokeWidth={2} pointerEvents="none" />
+            </g>
+          );
+        })}
+        <g pointerEvents="none" style={txt} data-testid="picture-debtfree">
+          <text x={g.X(p.xMax) - 12} y={freeY - 16} textAnchor="end" fontSize={13} fontWeight={500} style={{ fill: "var(--color-foreground)" }}>
+            Debt-free
+          </text>
+          <text x={g.X(p.xMax) - 12} y={freeY} textAnchor="end" fontSize={12} style={{ fill: "var(--color-secondary-ink)" }}>
+            {longMonth(p.debtFreeDate)}
+          </text>
+        </g>
+        <g ref={head} pointerEvents="none" data-testid="picture-playhead">
+          <line ref={headLine} x1={0} x2={0} y1={0} y2={0} stroke="var(--color-foreground)" strokeWidth={1.2} strokeDasharray="3 4" opacity={0.55} />
+          <circle r={6} fill="var(--color-card)" stroke="var(--color-foreground)" strokeWidth={2.4} />
+          <g ref={pillG} transform="translate(0 -30)" opacity={ended ? 0 : 1}>
+            <rect x={-pillW / 2} y={-12} width={pillW} height={24} rx={12} style={{ fill: "var(--color-foreground)" }} />
+            <text y={4} textAnchor="middle" fontSize={12} fontWeight={500} data-testid="picture-pill" style={{ ...txt, fill: "var(--color-card)" }}>
+              {pillText}
+            </text>
+          </g>
+        </g>
       </svg>
       <TipBox tip={tip} width={width} />
     </div>

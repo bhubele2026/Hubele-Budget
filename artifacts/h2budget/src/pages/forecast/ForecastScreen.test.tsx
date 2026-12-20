@@ -174,8 +174,9 @@ describe("ForecastScreen", () => {
     const today = screen.queryAllByTestId("next-day-2026-11-10").map((n) => n.textContent ?? "").join(" ");
     expect(today).not.toContain("Avalanche");
     const monday = screen.getAllByTestId("next-day-2026-11-13").map((n) => n.textContent ?? "").join(" ");
-    expect(screen.getAllByTestId(/^next-day-2026-/).filter((r) => (r.textContent ?? "").includes("Avalanche"))).toHaveLength(1);
-    expect(monday).toContain("Avalanche → Maple Rewards Card");
+    expect(screen.getAllByTestId(/^next-day-2026-/).filter((r) => (r.textContent ?? "").includes("Maple Rewards Card"))).toHaveLength(1);
+    expect(monday).toContain("Maple Rewards CardExtra");
+    expect(monday).not.toContain("Avalanche");
     expect(monday).toContain("· due Nov 10");
     expect(monday).toContain("Other bill");
     expect(text("next-days-list")).not.toContain("Carried");
@@ -210,10 +211,12 @@ describe("ForecastScreen", () => {
     expect(text("forecast-date-balance-figure")).toBe("$2,291");
   });
 
-  it("Late is Reconcile's own count (plannedMonth.late), in the mockup's words, and links to Banking", () => {
+  it("Late is Reconcile's own count (plannedMonth.late), titled Late, and links to Banking", () => {
     late.review = { plannedMonth: { late: 4 } };
     show({ listCounts: { unpaid: 2, incomeNotArrived: 0, olderUnpaid: 1 } });
-    expect(text("forecast-late-count")).toBe("4off the line");
+    expect(text("forecast-late-count")).toBe("4");
+    expect(text("forecast-late")).toContain("Late");
+    expect(text("forecast-late")).not.toContain("off the line");
     late.review = undefined;
     expect(screen.getByTestId("link-reconcile").getAttribute("href")).toBe("/banking");
     cleanup();
@@ -264,3 +267,144 @@ describe("ForecastScreen", () => {
 vi.mock("@/hooks/use-card-names", () => ({
   useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n, inLabel: (l: string) => l }),
 }));
+
+
+// ── Words and formatting pass (item numbers are the owner's list for the page) ──────────────────────────
+describe("ForecastScreen words and formatting", () => {
+  const busy = () =>
+    signal({
+      dayItems: [
+        { date: "2026-11-11", kind: "income", amount: "660.00", label: "Sold items deposit 2", itemId: "s2" },
+        { date: "2026-11-11", kind: "income", amount: "612.00", label: "Sold items deposit 1", itemId: "s1" },
+        { date: "2026-11-11", kind: "expense", amount: "-350.00", label: "Weekly Spend", itemId: "wk" },
+        { date: "2026-11-11", kind: "expense", amount: "-12.95", label: "Northwind Card minimum", itemId: "debt:d1" },
+        { date: "2026-11-13", kind: "expense", amount: "-620.00", label: "Avalanche payment → A + B + C + D + E", itemId: "avalanche:extra" },
+        { date: "2026-11-17", kind: "expense", amount: "-47.00", label: "A Very Long Debt Name Here (Affirm Plus Extra) minimum", itemId: "debt:d2" },
+      ],
+    });
+  const open = (over: Record<string, unknown> = {}) => render(<ForecastScreen ctx={make(over, busy())} selectedDate={null} setSelectedDate={() => {}} />);
+  const rowsOf = (date: string) => screen.getAllByTestId(`next-day-${date}`);
+
+  it("1: a day is printed once, on its first row; the repeats keep it for a screen reader only", () => {
+    open();
+    const rows = rowsOf("2026-11-11");
+    expect(rows).toHaveLength(4);
+    const cell = (r: HTMLElement) => r.querySelector("td")!;
+    expect(cell(rows[0]!).querySelector(".sr-only")).toBeNull();
+    expect(cell(rows[0]!).textContent).toContain("Wed Nov 11");
+    for (const r of rows.slice(1)) {
+      expect(cell(r).querySelector(".sr-only")?.textContent).toBe("Wed Nov 11");
+    }
+  });
+
+  it("1: the last row of each day carries the stronger rule between days", () => {
+    open();
+    const rows = rowsOf("2026-11-11");
+    expect(rows.map((r) => r.className.includes("border-b-input"))).toEqual([false, false, false, true]);
+  });
+
+  it("2: one end-of-day balance per day, on the last row, in the secondary ink, nothing on the other rows", () => {
+    open();
+    const rows = rowsOf("2026-11-11");
+    const bal = (r: HTMLElement) => r.querySelectorAll("td")[3]!;
+    expect(rows.slice(0, 3).map((r) => bal(r).textContent)).toEqual(["", "", ""]);
+    expect(bal(rows[3]!).textContent).toBe("$2,341.90");
+    expect(bal(rows[3]!).className).toContain("text-secondary-ink");
+    expect(bal(rows[3]!).className).toContain("text-right");
+    expect(text("next-days-list")).not.toMatch(/—|–/);
+    expect(within(screen.getByTestId("next-days-list")).getAllByRole("columnheader").map((h) => h.textContent)).toContain("Balance");
+  });
+
+  it("3: a minimum and an extra payment show the plain name and one small tag, never the word as well", () => {
+    open();
+    const day = rowsOf("2026-11-11").at(-1)!;
+    expect(day.textContent).toContain("Northwind Card");
+    expect(day.textContent).not.toContain("minimum");
+    expect(day.querySelector('[data-testid="kind-tag"]')?.textContent).toBe("Min");
+    const extra = rowsOf("2026-11-13")[0]!;
+    expect(extra.textContent).toContain("5 debts");
+    expect(extra.textContent).not.toContain("Avalanche");
+    expect(extra.querySelector('[data-testid="kind-tag"]')?.textContent).toBe("Extra");
+    // the whole name is on hover
+    expect(extra.querySelector("[title]")?.getAttribute("title")).toBe("Avalanche → A + B + C + D + E");
+    // a plain row has no tag
+    expect(rowsOf("2026-11-11")[2]!.querySelector('[data-testid="kind-tag"]')).toBeNull();
+  });
+
+  it("3: a long name is cut at a word, with the whole name on hover", () => {
+    open();
+    const row = rowsOf("2026-11-17")[0]!;
+    const name = row.querySelector("[title]")!;
+    expect(name.textContent).toBe("A Very Long Debt Name Here…");
+    expect(name.getAttribute("title")).toBe("A Very Long Debt Name Here (Affirm Plus Extra) minimum");
+    expect(row.querySelector('[data-testid="kind-tag"]')?.textContent).toBe("Min");
+  });
+
+  it("4: the table keeps its own height; its list is capped only when a column beside it says how tall", () => {
+    open();
+    expect(screen.getByTestId("forecast-lower").className).toContain("lg:items-start");
+    expect(screen.getByTestId("next-days-scroll").getAttribute("style")).toBeNull();
+    expect(screen.getByTestId("forecast-side")).toBeTruthy();
+  });
+
+  it("4: with a column beside it, the list is capped to that column's height and scrolls inside", () => {
+    const box = (h: number) => ({ height: h, top: 0, bottom: h, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) });
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return box(this.getAttribute("data-testid") === "forecast-side" ? 700 : 0);
+    });
+    try {
+      open();
+      const list = screen.getByTestId("next-days-scroll");
+      expect(list.getAttribute("style")).toContain("max-height: 712px");
+      expect(list.className).toContain("overflow-y-auto");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("5: Biggest ahead is three fixed columns: name, date, amount right-aligned", () => {
+    open();
+    const row = screen.getAllByTestId("biggest-ahead-row")[0]!;
+    expect(row.className).toContain("grid-cols-[minmax(0,1fr)_3.25rem_4.5rem]");
+    const [, date, amount] = Array.from(row.children) as HTMLElement[];
+    expect(date!.textContent).toBe("Nov 13");
+    expect(amount!.className).toContain("text-right");
+    expect(amount!.className).toContain("fig");
+    expect(row.querySelector('[data-testid="kind-tag"]')?.textContent).toBe("Extra");
+    expect(row.textContent).not.toContain("Avalanche");
+  });
+
+  it("6: the balance on a day is one card: title Balance, the date field beside it, the figure under; it follows a picked day", () => {
+    render(<ForecastScreen ctx={make({}, busy())} selectedDate="2026-11-12" setSelectedDate={() => {}} />);
+    const card = screen.getByTestId("forecast-date-balance");
+    expect(card.querySelector("h2")?.textContent).toBe("Balance");
+    const input = within(card).getByLabelText("Balance on") as HTMLInputElement;
+    expect(input.type).toBe("date");
+    expect(input.value).toBe("2026-11-12");
+    expect(input.className).toContain("ring-input");
+    expect(text("forecast-date-balance-figure")).toBe("$2,291");
+    fireEvent.change(input, { target: { value: "2026-11-13" } });
+    expect(text("forecast-date-balance-figure")).toBe("$4,121");
+  });
+
+  it("7: Late says Late with the count and a Reconcile link, no arrow typed in the words", () => {
+    open();
+    const card = screen.getByTestId("forecast-late");
+    expect(card.querySelector("h2")?.textContent).toBe("Late");
+    expect(text("forecast-late-count")).toBe("4");
+    const link = screen.getByTestId("link-reconcile");
+    expect(link.textContent).toBe("Reconcile");
+    expect(link.getAttribute("href")).toBe("/banking");
+    expect(card.textContent).not.toMatch(/→|off the line/);
+  });
+
+  it("8: the small cards share one title style and the Use it control stays", () => {
+    open();
+    for (const id of ["forecast-date-balance", "forecast-late", "forecast-savings", "in-out", "biggest-ahead"]) {
+      const h = screen.getByTestId(id).querySelector("h2")!;
+      expect(h.className).toContain("text-title");
+    }
+    expect(screen.getByTestId("savings-use").textContent).toBe("Use it");
+    expect(screen.getByTestId("forecast-figures").children).toHaveLength(2);
+  });
+});

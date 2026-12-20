@@ -202,13 +202,15 @@ describe("milestonesFor", () => {
     expect(m.find((x) => x.key === "first_card_zero")!.debtId).toBe("k");
   });
 
-  it("(WP4) an ARCHIVED debt is out of the % basis, as in payoffPct: the steps are the plan's own", () => {
-    // Paid off and archived: before WP4 its 4,000 anchor and $0 balance moved
-    // the start from 16.2% to 31.1% paid, so "25% paid" vanished from the list.
+  it("(WP4) a finished ARCHIVED debt (balance $0, anchored) counts as paid in the % basis, as in payoffPct; one that still owes, or has no anchor, stays out", () => {
+    // Paid off and archived: its 4,000 anchor and $0 balance count as paid (owner, 2026-12-19), moving the start from 16.2% to 31.1% paid.
     const archived: PlanDebt = { id: "z", name: "Old loan", apr: 0.09, balance: 0, minPayment: 0, status: "archived", originalBalance: 4000 };
-    const withArchived = milestonesFor(sim, [...debts, archived]);
-    expect(withArchived).toEqual(milestonesFor(sim, debts));
-    expect(withArchived.some((x) => x.key === "pct_25")).toBe(true);
+    expect(milestonesFor(sim, [...debts, archived])).not.toEqual(milestonesFor(sim, debts));
+    // The plan itself is untouched: it simulates active debts only.
+    const stillOwing: PlanDebt = { ...archived, balance: 500 };
+    expect(milestonesFor(sim, [...debts, stillOwing])).toEqual(milestonesFor(sim, debts));
+    const noAnchor: PlanDebt = { ...archived, originalBalance: null as never };
+    expect(milestonesFor(sim, [...debts, noAnchor])).toEqual(milestonesFor(sim, debts));
   });
 
   it("(WP4b) an active debt anchored at $0.00 is in the basis at what it owes, exactly as payoffPct reads it", () => {

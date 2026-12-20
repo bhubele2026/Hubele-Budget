@@ -1,3 +1,4 @@
+import { swapTransition, swapUntilReady } from "@/lib/motion";
 import { useEffect, useMemo, useState } from "react";
 import { CategoryChooser } from "@/components/category-chooser";
 import { useLocation, useSearch } from "wouter";
@@ -200,10 +201,12 @@ export default function BillsPage() {
     const raw = `${targetY}-${String(targetM + 1).padStart(2, "0")}-01`;
     const next = raw < MIN_BILLS_MONTH ? MIN_BILLS_MONTH : raw;
     if (next === currentMonth) return;
-    setCurrentMonth(next);
-    const params = new URLSearchParams(search);
-    params.set("month", next);
-    setLocation(`/bills?${params.toString()}`, { replace: true });
+    swapUntilReady(() => {
+      setCurrentMonth(next);
+      const params = new URLSearchParams(search);
+      params.set("month", next);
+      setLocation(`/bills?${params.toString()}`, { replace: true });
+    });
   };
 
   const atFloor = currentMonth <= MIN_BILLS_MONTH;
@@ -520,7 +523,9 @@ export default function BillsPage() {
 
   // ── The month's three figures: the summary's own, as before (income and bills at their monthly rate, debt minimums) ──
   const incomeMonthly = Number(summary.monthly.income) || 0;
-  const billsMonthly = Number(summary.monthly.bills) || 0;
+  // (F2 item 4) Bills is the plain bills; the weekly everyday item's withdrawals are their own chip. Both are the server's figures.
+  const billsMonthly = Number(summary.monthly.billsExWeekly) || 0;
+  const weeklyMonthly = Number(summary.monthly.weekly) || 0;
   const debtMin = debtMinRows.reduce((s, r) => s + Math.abs(Number(r.amount) || 0), 0);
   const monthShort = new Intl.DateTimeFormat("en-US", { month: "short", year: Number(currentMonth.slice(0, 4)) === Number(today.slice(0, 4)) ? undefined : "numeric" }).format(new Date(currentMonth + "T00:00:00"));
   const monthLong = new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(currentMonth + "T00:00:00"));
@@ -594,9 +599,10 @@ export default function BillsPage() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Label>{monthLong} · day by day</Label>
           <div className="flex flex-wrap items-center gap-2">
-            <Chip tone="good" data-testid="chip-in">In {whole(incomeMonthly)}</Chip>
-            <Chip data-testid="chip-bills">Bills {whole(billsMonthly)}</Chip>
-            <Chip data-testid="chip-debt">Debt {whole(debtMin)}</Chip>
+            <Chip tone="good" className="min-w-[6.5rem] justify-center" data-testid="chip-in">In {whole(incomeMonthly)}</Chip>
+            <Chip className="min-w-[6.5rem] justify-center" data-testid="chip-bills">Bills {whole(billsMonthly)}</Chip>
+            {weeklyMonthly > 0 ? <Chip className="min-w-[6.5rem] justify-center" data-testid="chip-weekly">Weekly {whole(weeklyMonthly)}</Chip> : null}
+            <Chip className="min-w-[6.5rem] justify-center" data-testid="chip-debt">Debt {whole(debtMin)}</Chip>
             <span className="ml-1 inline-flex items-center rounded-full bg-hero-chip text-micro font-medium text-hero-ink">
               <button
                 type="button"
@@ -608,7 +614,7 @@ export default function BillsPage() {
               >
                 ‹
               </button>
-              <span className="min-w-[2.5rem] text-center" data-testid="text-current-month" aria-live="polite">
+              <span className="min-w-[5rem] text-center" data-testid="text-current-month" aria-live="polite">
                 {monthShort}
               </span>
               <button type="button" className="press rounded-full px-2.5 py-1" onClick={() => changeMonth(1)} aria-label="Next month" data-testid="button-next-month">
@@ -635,7 +641,7 @@ export default function BillsPage() {
             <ChoiceChips<"date" | "size">
               ariaLabel="Order"
               value={sortBy}
-              onChange={setSortBy}
+              onChange={(v) => swapTransition(() => setSortBy(v))}
               options={[
                 { value: "date", label: "By date" },
                 { value: "size", label: "By size" },

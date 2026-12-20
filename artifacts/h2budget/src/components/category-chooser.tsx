@@ -1,3 +1,4 @@
+import { FadeSwap } from "@/components/fade-swap";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -106,7 +107,7 @@ export function CategoryChooser(
               props.className,
             )}
           >
-            <span className={cn("min-w-0 flex-1 truncate", empty && "text-secondary-ink")}>{empty ? props.placeholder ?? PICK_A_CATEGORY : label}</span>
+            <span className={cn("min-w-0 flex-1 truncate", empty && "text-secondary-ink")}><FadeSwap value={empty ? "" : label}>{empty ? props.placeholder ?? PICK_A_CATEGORY : label}</FadeSwap></span>
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-secondary-ink" />
           </button>
         )}

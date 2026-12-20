@@ -1,3 +1,4 @@
+import { householdToday } from "@/lib/householdDay";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor, fireEvent, within, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -40,8 +41,7 @@ const state = vi.hoisted(() => ({
   bulk: [] as Array<{ ids: string[]; patch: Record<string, unknown> }>,
 }));
 
-const today = new Date();
-const todayIso = today.toISOString().slice(0, 10);
+const todayIso = householdToday();
 const txn = (o: Record<string, unknown>) => ({
   id: "tx",
   occurredOn: todayIso,

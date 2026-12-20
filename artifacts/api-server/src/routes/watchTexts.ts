@@ -33,9 +33,6 @@ import { sendSms } from "../lib/sms/send";
 import { looksLikeContact, smsFreeText } from "../lib/sms/sanitize";
 import { TEXTS_UNAVAILABLE, textsAvailable } from "../lib/watch/gate";
 import { logger, scrubbedErr } from "../lib/logger";
-import { householdTodayISO } from "../lib/householdClock";
-import { loadNames } from "../lib/watch/names";
-import { morningFacts, morningText } from "../lib/watch/morning";
 import { CONSENT_TEXT, CONSENT_TEXT_VERSION, testBody, verificationBody } from "../recap/messages";
 import { toTone, toVolume } from "../lib/watch/words";
 import { ensureHouseholdTextSettings, ensureTextSettings, isTextable } from "../lib/watch/settings";
@@ -423,37 +420,33 @@ router.put("/watch/texts/members/:userId", requireAuth, async (req, res): Promis
 
 // ── the latest morning read ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * ⭐ THE MORNING READ IS WRITTEN ONCE A DAY (`runMorning`, at the member's morning time) and only READ here. Today's if it
+ * is written; before it is, the latest one stored (yesterday's), which the page shows under its own date. `generatedAt`
+ * is the moment it was written and never moves. Nothing is computed, stored or stamped by opening the page, and no
+ * look rewrites it. A member whose first read has not been written yet (no morning has passed) has none: `morning: null`.
+ */
 router.get("/watch/morning", requireAuth, async (req, res): Promise<void> => {
   const { userId, householdId } = who(req);
-  const today = householdTodayISO();
   const [row] = await db
     .select()
     .from(recapsTable)
     .where(and(eq(recapsTable.householdId, householdId), eq(recapsTable.userId, userId)))
     .orderBy(desc(recapsTable.forDate))
     .limit(1);
-  if (row && row.forDate >= today) {
-    const previewed = row.status === "sent" && getSmsConfig().mode !== "live";
-    res.json(
-      GetWatchMorningResponse.parse({
-        morning: {
-          forDate: row.forDate,
-          text: row.text,
-          status: previewed ? "previewed" : row.status,
-          generatedAt: row.generatedAt.toISOString(),
-        },
-      }),
-    );
+  if (!row) {
+    res.json(GetWatchMorningResponse.parse({ morning: null }));
     return;
   }
-  // Nothing stored for today yet (the morning job has not reached this member): compute today's read now, from the
-  // same functions the job uses. It is shown, not sent, and not stored.
-  const s = await ensureTextSettings(householdId, userId);
-  const facts = await morningFacts(householdId, today, userId);
-  const names = await loadNames(householdId, facts.went);
+  const previewed = row.status === "sent" && getSmsConfig().mode !== "live";
   res.json(
     GetWatchMorningResponse.parse({
-      morning: { forDate: today, text: morningText(facts, s, { names }), status: "drafted", generatedAt: new Date().toISOString() },
+      morning: {
+        forDate: row.forDate,
+        text: row.text,
+        status: previewed ? "previewed" : row.status,
+        generatedAt: row.generatedAt.toISOString(),
+      },
     }),
   );
 });

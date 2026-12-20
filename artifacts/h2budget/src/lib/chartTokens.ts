@@ -307,10 +307,10 @@ export function catColor(index: number): string {
 export const SPEED = 1.3; // 2026-12-18: slowed 30% with the dials (index.css --anim-speed, kept equal)
 
 /** Full entrance sweep — bars grow, lines draw, areas rise. */
-export const REVEAL_MS = Math.round(700 * SPEED); // 910
+export const REVEAL_MS = Math.round(400 * SPEED); // 520
 
 /** A shape MOVING to a new value (rank change, rescale) rather than arriving. */
-export const MORPH_MS = Math.round(600 * SPEED); // 780
+export const MORPH_MS = Math.round(400 * SPEED); // 520
 
 /**
  * Recharts animates in JS, so the global CSS reduced-motion guard cannot
@@ -346,7 +346,7 @@ export const ANIM_AREA = ANIM_BAR;
  * `FOLLOW_MS`. Stroke widths for its one line, the cushion rule, the hover
  * hairline and the payday ticks live here too, so the chart file holds none.
  */
-export const DRAW_MS = Math.round(1100 * SPEED); // 1430
+export const DRAW_MS = Math.round(600 * SPEED); // 780
 export const PULSE_MS = Math.round(900 * SPEED); // 1170
 export const FOLLOW_MS = Math.round(160 * SPEED); // 208
 export const CALM_STROKE = {
@@ -455,7 +455,7 @@ export function barColorForSign(value: number): string {
  * turn the orange brown on a dark card, dark uses a neutral link and the node keeps the solid orange.
  *   quiet / soft  a box on or under plan, a day with nothing spent
  *   cal / calInk  the calendar's four shades (under $50 … $150 and up) and the ink on each
- *   group         the river's six tones: bills, weekly spending, cards and loans, extra payment, neutral (left over, paychecks, savings), everyday
+ *   group         the river's six tones: bills, everyday (tone 1: the weekly lines are in it), cards and loans, extra payment, neutral (left over, paychecks, savings), tone 5 (unused by the picture)
  *   link          the translucent link of each group, pre-mixed to a solid so no half-alpha orange ever sits on black
  *   under         the "Under by" marker
  */

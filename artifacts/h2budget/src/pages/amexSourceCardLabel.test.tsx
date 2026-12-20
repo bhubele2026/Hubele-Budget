@@ -1,3 +1,4 @@
+import { householdToday } from "@/lib/householdDay";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -58,8 +59,7 @@ const state = vi.hoisted(() => ({
   plaidItems: [] as Array<Record<string, unknown>>,
 }));
 
-const today = new Date();
-const todayIso = today.toISOString().slice(0, 10);
+const todayIso = householdToday();
 
 function makeTxn(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

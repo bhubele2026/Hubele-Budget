@@ -5235,7 +5235,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         leftOver: zod.ZodString;
         toCardsAndLoans: zod.ZodString;
         layers: zod.ZodArray<zod.ZodObject<{
-            key: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra"]>;
+            key: zod.ZodEnum<["bills", "minimums", "everyday", "extra"]>;
             lineCount: zod.ZodNumber;
             plan: zod.ZodString;
             paid: zod.ZodString;
@@ -5244,14 +5244,14 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
         }, {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5264,7 +5264,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5277,7 +5277,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5290,7 +5290,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: zod.ZodString;
         sourceKind: zod.ZodString;
         planSource: zod.ZodString;
-        group: zod.ZodEnum<["weekly", "everyday", "bills", "cards", "income", "system"]>;
+        group: zod.ZodEnum<["everyday", "bills", "cards", "income"]>;
         plan: zod.ZodString;
         actual: zod.ZodString;
         over: zod.ZodString;
@@ -5309,7 +5309,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
+        group: "income" | "bills" | "everyday" | "cards";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5324,7 +5324,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
+        group: "income" | "bills" | "everyday" | "cards";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5432,7 +5432,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5449,7 +5449,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
+        group: "income" | "bills" | "everyday" | "cards";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5491,7 +5491,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         layers: {
             paid: string;
             plan: string;
-            key: "weekly" | "bills" | "minimums" | "everyday" | "extra";
+            key: "bills" | "minimums" | "everyday" | "extra";
             lineCount: number;
             over: string;
             leftAfter: string;
@@ -5508,7 +5508,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         groupName: string;
         sourceKind: string;
         planSource: string;
-        group: "income" | "weekly" | "bills" | "everyday" | "cards" | "system";
+        group: "income" | "bills" | "everyday" | "cards";
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5653,17 +5653,17 @@ export declare const GetBudgetMonthRowsResponse: zod.ZodObject<{
 export declare const getBudgetLayerLinesQueryMonthRegExp: RegExp;
 export declare const GetBudgetLayerLinesQueryParams: zod.ZodObject<{
     month: zod.ZodString;
-    layer: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "cards"]>;
+    layer: zod.ZodEnum<["bills", "minimums", "everyday", "extra", "cards"]>;
 }, "strip", zod.ZodTypeAny, {
     month: string;
-    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    layer: "bills" | "minimums" | "everyday" | "extra" | "cards";
 }, {
     month: string;
-    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    layer: "bills" | "minimums" | "everyday" | "extra" | "cards";
 }>;
 export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
     monthStart: zod.ZodString;
-    layer: zod.ZodEnum<["bills", "minimums", "everyday", "weekly", "extra", "cards"]>;
+    layer: zod.ZodEnum<["bills", "minimums", "everyday", "extra", "cards"]>;
     count: zod.ZodNumber;
     plan: zod.ZodString;
     paid: zod.ZodString;
@@ -5694,7 +5694,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
     monthStart: string;
     paid: string;
     plan: string;
-    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    layer: "bills" | "minimums" | "everyday" | "extra" | "cards";
     pieces: {
         categoryId: string;
         name: string;
@@ -5708,7 +5708,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
     monthStart: string;
     paid: string;
     plan: string;
-    layer: "weekly" | "bills" | "minimums" | "everyday" | "extra" | "cards";
+    layer: "bills" | "minimums" | "everyday" | "extra" | "cards";
     pieces: {
         categoryId: string;
         name: string;
@@ -7337,7 +7337,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "system" | "person" | "seed" | "script";
+        actorKind: "person" | "seed" | "script" | "system";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -7358,7 +7358,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "system" | "person" | "seed" | "script";
+        actorKind: "person" | "seed" | "script" | "system";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -7382,7 +7382,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "system" | "person" | "seed" | "script";
+        actorKind: "person" | "seed" | "script" | "system";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -7407,7 +7407,7 @@ export declare const GetMappingRuleHistoryResponse: zod.ZodObject<{
         note: string | null;
         action: "created" | "updated" | "deleted" | "reordered" | "seeded";
         actor: string;
-        actorKind: "system" | "person" | "seed" | "script";
+        actorKind: "person" | "seed" | "script" | "system";
         byYou: boolean;
         previous: {
             categoryId: string | null;
@@ -15441,6 +15441,8 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
     monthly: zod.ZodObject<{
         income: zod.ZodString;
         bills: zod.ZodString;
+        weekly: zod.ZodString;
+        billsExWeekly: zod.ZodString;
         debtMin: zod.ZodString;
         totalOutflow: zod.ZodString;
         net: zod.ZodString;
@@ -15452,8 +15454,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     }, {
@@ -15461,8 +15465,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     }>;
@@ -15490,8 +15496,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     };
@@ -15549,8 +15557,10 @@ export declare const GetBillsSummaryResponse: zod.ZodObject<{
         net: string;
         monthStart: string;
         income: string;
+        weekly: string;
         monthEnd: string;
         bills: string;
+        billsExWeekly: string;
         debtMin: string;
         totalOutflow: string;
     };
@@ -27283,6 +27293,7 @@ export declare const GetBankingNeedsYouQueryParams: zod.ZodObject<{
 export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     throughDate: zod.ZodString;
     count: zod.ZodNumber;
+    ids: zod.ZodArray<zod.ZodString, "many">;
     truncated: zod.ZodBoolean;
     items: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
@@ -27369,6 +27380,7 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     }>;
 }, "strip", zod.ZodTypeAny, {
     count: number;
+    ids: string[];
     truncated: boolean;
     items: {
         date: string;
@@ -27398,6 +27410,7 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     };
 }, {
     count: number;
+    ids: string[];
     truncated: boolean;
     items: {
         date: string;

@@ -2,6 +2,9 @@
 // bank sends something new; this page shows when it last looked, what it found, this week's lines, and the
 // day-by-day record. It reads what the look stored (`GET /watch`, `GET /watch/record`): no figure is computed here,
 // no chart library is loaded (the sparklines are hand-drawn), and the page is a lazy chunk off the landing path.
+import { rowExitRef } from "@/lib/motion-page";
+import { GlideHeight } from "@/components/collapse";
+import { GhostDiv } from "@/components/ui/skeleton";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -65,7 +68,7 @@ function isOverLinesFinding(f: WatchFinding): boolean {
 
 function FindingRow({ f, onAnswer, busy }: { f: WatchFinding; onAnswer: (id: string, answer: "expected" | "dismiss") => void; busy: boolean }) {
   return (
-    <li className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid={`watch-open-${f.id}`}>
+    <li ref={rowExitRef} className="flex items-start gap-3 border-b border-brand-line py-3 last:border-b-0" data-testid={`watch-open-${f.id}`}>
       <SeverityDot severity={f.severity} />
       <div className="min-w-0 flex-1">
         <div className="text-body text-foreground">
@@ -152,7 +155,7 @@ export default function WatchPage() {
             <div className="mt-1 text-title font-medium text-foreground" data-testid="watch-last-look">
               {watch.isLoading ? "Looking…" : watch.isError ? "H2 could not read the last look." : lastLookLine(lastRun, open.length)}
             </div>
-            <div className="mt-1 text-label text-secondary-ink" data-testid="watch-bank-age">
+            <div className="mt-1 min-h-5 text-label text-secondary-ink" data-testid="watch-bank-age">
               {data ? bankAgeLine(lastRun) : ""}
             </div>
           </div>
@@ -171,11 +174,14 @@ export default function WatchPage() {
         {run.isError ? <div className="mt-3 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
-      <Suspense fallback={null}>
-        <MorningRead />
-      </Suspense>
+      <GlideHeight className="span-12 empty:hidden">
+        <Suspense fallback={<GhostDiv className="skeleton h-[150px] w-full rounded-card" aria-busy="true" />}>
+          <MorningRead />
+        </Suspense>
+      </GlideHeight>
 
       <Card title="Open" aside={open.length > 0 ? `${open.length}` : undefined} className="span-12" data-testid="watch-open">
+        <GlideHeight>
         {open.length === 0 ? (
           <div className="py-2 text-body text-secondary-ink" data-testid="watch-open-none">
             Nothing open.
@@ -187,6 +193,7 @@ export default function WatchPage() {
             ))}
           </ul>
         )}
+        </GlideHeight>
         {answer.isError ? <div className="mt-2 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
 
@@ -211,6 +218,7 @@ export default function WatchPage() {
         className="span-12"
         data-testid="watch-week"
       >
+        <GlideHeight>
         {weekLines && weekLines.length > 0 ? (
           <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
             {weekLines.map((l, i) => {
@@ -245,13 +253,16 @@ export default function WatchPage() {
             {!data?.week ? "Waiting for the first look." : "No weekly split is set."}
           </div>
         )}
+        </GlideHeight>
       </Card>
 
       <WeekReview />
 
-      <Suspense fallback={null}>
-        <AskBox />
-      </Suspense>
+      <GlideHeight className="span-12">
+        <Suspense fallback={<GhostDiv className="skeleton h-[144px] w-full rounded-card" aria-busy="true" />}>
+          <AskBox />
+        </Suspense>
+      </GlideHeight>
 
       <Brain />
 
@@ -262,6 +273,7 @@ export default function WatchPage() {
         className="span-12"
         data-testid="watch-record"
       >
+        <GlideHeight>
         <>
             <div className="mb-4 grid gap-6 md:grid-cols-2">
               <div data-testid="watch-spark-bank">
@@ -334,6 +346,7 @@ export default function WatchPage() {
               </table>
             </div>
         </>
+        </GlideHeight>
       </Card>
       ) : null}
 
@@ -341,7 +354,7 @@ export default function WatchPage() {
         title="Handled"
         aside={
           <button type="button" className={`${btnLink} min-h-9`} aria-expanded={showHandled} onClick={() => setShowHandled((v) => !v)} data-testid="watch-handled-toggle">
-            {showHandled ? "Hide" : `Show ${closed.length}`}
+            <span className="inline-block min-w-[4.5rem] text-right">{showHandled ? "Hide" : `Show ${closed.length}`}</span>
           </button>
         }
         className="span-12"
