@@ -2099,7 +2099,7 @@ export async function buildBudgetMonthView(
 
     // ⭐ (click-in 2) The month's one read of its ledger (pending pairs, filing, splits, one pass of `aggregateBudgetMonth`),
     // now in `lib/budgetMonthSpend.ts` so the rows behind a figure come from the same read. Moved unchanged.
-    const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
+    const { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend, excludedCategoryIds } = await readBudgetMonthSpend(householdId, monthStart, allCats, opts);
     const replacedInMonth = monthSpend.replacedPendingIds;
 
     type SourceBucket = { source: string; count: number; amount: number };
@@ -2330,6 +2330,7 @@ export async function buildBudgetMonthView(
           expenseLineIds: new Set(responseLines.filter((l) => l.kind !== "income").map((l) => l.categoryId)),
           // (S6) A return on any credit card nets, as householdSpend nets it.
           cardAccountIds: await loadCardAccountIds(householdId),
+          excludedCategoryIds,
         },
       );
       if (recon.unexplained !== 0) {

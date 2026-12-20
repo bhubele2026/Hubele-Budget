@@ -315,8 +315,10 @@ describe("item 3: a hand-recorded payment is counted once", () => {
     const raw = await db.select({ amount: transactionsTable.amount }).from(transactionsTable).where(eq(transactionsTable.householdId, HH[OWNER]!.householdId));
     expect(raw.reduce((s, r) => s + cents(r.amount.replace("-", "")), 0)).toBe(458000);
     const view = await buildBudgetMonthView(ctx(), MONTH);
-    expect(cents(view.summary.expenses.actual)).toBe(233000); // 900 + 200 + 150 + 1000 + 80, each once
-    expect(lineActual(view, "harbor")).toBe(90000);
+    // Each once: 200 + 150 + 1000 + 80. The 900 to Harbor Platinum (a credit card LINKED to a Plaid account: its purchases are
+    // already rows on their own lines) is a payment to a card H2 reads, so it counts on no line (budgetCardPayments test).
+    expect(cents(view.summary.expenses.actual)).toBe(143000);
+    expect(lineActual(view, "harbor")).toBe(0);
     expect(lineActual(view, "corner")).toBe(35000); // 200 + 150
     expect(lineActual(view, "retired")).toBe(100000);
     expect(lineActual(view, "misc")).toBe(0);

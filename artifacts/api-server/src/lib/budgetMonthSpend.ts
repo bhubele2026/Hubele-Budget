@@ -5,10 +5,10 @@
 // expansion, one pass of `aggregateBudgetMonth`. So a figure and its rows cannot disagree. Moved here from the route,
 // unchanged (the route's answer is pinned byte for byte by clickIn2Unchanged.integration.test.ts). Reads only.
 import { and, eq, sql } from "drizzle-orm";
-import { db, transactionsTable } from "@workspace/db";
+import { db, debtsTable, transactionsTable } from "@workspace/db";
 import { findSupersededPendingForRange } from "./supersededPending";
 import { uncategorizedCategoryIds } from "./pendingFiling";
-import { aggregateBudgetMonth } from "./budgetActuals";
+import { aggregateBudgetMonth, budgetExcludedCategoryIds } from "./budgetActuals";
 import { loadPaymentTwins, withSkipped } from "./paymentTwins";
 import { patchRows, patchSupersede, type CorrectionOverlay } from "./correctionOverlay";
 import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
@@ -18,7 +18,7 @@ import { monthEndExclusive } from "./monthBounds";
 export async function readBudgetMonthSpend(
   householdId: string,
   monthStart: string,
-  allCats: ReadonlyArray<{ id: string; name: string }>,
+  allCats: ReadonlyArray<{ id: string; name: string; debtId?: string | null; sourceKind?: string | null }>,
   opts: { overlay?: CorrectionOverlay | null } = {},
 ) {
   const monthEndStr = monthEndExclusive(monthStart);
@@ -95,6 +95,15 @@ export async function readBudgetMonthSpend(
   const uncategorizedIds = uncategorizedCategoryIds(allCats);
   // (PR-A) Category totals of split rows come from their splits.
   const splitParts = expandSplits(snapshot.monthRows, await loadSplitsByTxn(householdId, { from: monthStart, to: addDaysISO(monthEndStr, -1) }));
-  const monthSpend = aggregateBudgetMonth(snapshot.monthRows, snapshot.supersede, { uncategorizedIds }, splitParts);
-  return { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend };
+  // ⭐ A payment to a credit card H2 already reads (linked to Plaid) counts on no line: `budgetExcludedCategoryIds`.
+  const debtRows = await db
+    .select({ id: debtsTable.id, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId })
+    .from(debtsTable)
+    .where(eq(debtsTable.householdId, householdId));
+  const excludedCategoryIds = budgetExcludedCategoryIds(
+    allCats.map((c) => ({ id: c.id, debtId: c.debtId ?? null, sourceKind: c.sourceKind ?? null })),
+    debtRows,
+  );
+  const monthSpend = aggregateBudgetMonth(snapshot.monthRows, snapshot.supersede, { uncategorizedIds }, splitParts, excludedCategoryIds);
+  return { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend, excludedCategoryIds };
 }

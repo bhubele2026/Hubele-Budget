@@ -77,14 +77,14 @@ describe("Over budget card = the Budget page, on one fixture", () => {
   it("same envelopes, same order, same count and total, same spent of plan", () => {
     render(<QueryClientProvider client={qc()}><BudgetPage /></QueryClientProvider>);
     const budgetRows = within(screen.getByTestId("over-list")).getAllByRole("button").filter((r) => r.getAttribute("data-testid")).map((r) => r.getAttribute("data-testid")!.replace(/^row-/, ""));
-    const budgetChip = screen.getByTestId("over-chip").textContent!; // "$390 over · 3 envelopes"
+    const budgetChip = screen.getByTestId("over-chip").textContent!; // "$360 over · 2 envelopes"
     const budgetHead = screen.getByTestId("headline").textContent!; // "$2,610of $2,650 plan"
     cleanup();
 
     render(<QueryClientProvider client={qc()}><OverBudgetCard /></QueryClientProvider>);
     const cardRows = within(screen.getByTestId("overview-over-list")).getAllByTestId(/^overview-over-/).map((r) => r.getAttribute("data-testid")!.replace(/^overview-over-/, "")).filter((id) => id !== "more");
     expect(cardRows).toEqual(budgetRows);
-    expect(cardRows).toEqual(["c-shop", "c-dine", "c-card"]);
+    expect(cardRows).toEqual(["c-shop", "c-dine"]);
 
     // count and total, read from the rows the card draws
     const card = screen.getByTestId("overview-over");

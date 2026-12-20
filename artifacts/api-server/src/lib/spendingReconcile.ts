@@ -102,9 +102,16 @@ export function reconcileMonthSpend(
   filingCtx: FilingContext,
   spendCtx: SpendContext,
   splitParts: ReadonlyMap<string, readonly { categoryId: string; amount: string }[]>,
-  opts: { today: string; expenseLineIds: ReadonlySet<string>; cardAccountIds: ReadonlySet<string> },
+  opts: {
+    today: string;
+    expenseLineIds: ReadonlySet<string>;
+    cardAccountIds: ReadonlySet<string>;
+    /** `budgetExcludedCategoryIds`: the Budget counts nothing on these lines (a payment to a card H2 already reads). */
+    excludedCategoryIds?: ReadonlySet<string>;
+  },
 ): MonthSpendReconciliation {
   const { today, expenseLineIds, cardAccountIds } = opts;
+  const excludedCategoryIds = opts.excludedCategoryIds ?? new Set<string>();
   const terms: Record<ReconcileTerm, number> = {
     futureDated: 0,
     cardPayments: 0,
@@ -135,7 +142,7 @@ export function reconcileMonthSpend(
         ? [{ categoryId: t.categoryId, spend: spendCents(row.source, centsOf(row.amount)) }]
         : [];
     let inLines = 0;
-    if (!t.isTransfer) for (const s of shares) if (expenseLineIds.has(s.categoryId)) inLines += s.spend;
+    if (!t.isTransfer) for (const s of shares) if (expenseLineIds.has(s.categoryId) && !excludedCategoryIds.has(s.categoryId)) inLines += s.spend;
     attributedA += inLines;
 
     // ── B's window ends today: a later row is A's alone.
@@ -198,7 +205,7 @@ export function reconcileMonthSpend(
 
   // A as the Budget page computes it — the canonical figure.
   let budgetActual = 0;
-  for (const [categoryId, a] of aggregateBudgetMonth(rows, supersede, filingCtx, splitParts).byCategory) {
+  for (const [categoryId, a] of aggregateBudgetMonth(rows, supersede, filingCtx, splitParts, excludedCategoryIds).byCategory) {
     if (expenseLineIds.has(categoryId)) budgetActual += a.spend.posted + a.spend.pending;
   }
 
