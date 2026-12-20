@@ -106,11 +106,11 @@ describe("what the warm-up asks for is what the pages ask for", () => {
 
   it("Watch: the page, its 30-day record, this morning's read and the week review", async () => {
     warmRouteData(qc, "/watch");
-    await vi.waitFor(() => expect(keys.length).toBe(7), { timeout: 5000 });
+    await vi.waitFor(() => expect(keys.length).toBe(8), { timeout: 5000 });
     const p = watchRecordParams(new Date("2026-12-15T18:00:00Z"));
     expect(p).toEqual({ from: "2026-11-16", to: "2026-12-15" });
     expect(keys.map((k) => k[0]).sort()).toEqual([
-      "/api/watch", "/api/watch/brain", "/api/watch/fixes", "/api/watch/learned", "/api/watch/morning", "/api/watch/record", "/api/watch/review",
+      "/api/watch", "/api/watch/brain", "/api/watch/card-plan", "/api/watch/fixes", "/api/watch/learned", "/api/watch/morning", "/api/watch/record", "/api/watch/review",
     ]);
     expect(src("pages/watch/index.tsx")).toContain("addDaysISO(today, -(Number(span) - 1))"); // the page's own default window
   });
@@ -135,7 +135,7 @@ describe("each page's first screen can be kept (so a return visit has it)", () =
     "/budget": [["/api/budget/months/2026-12-01"], ["/api/budget/categories"], ["/api/budget/weekly-split"], ["/api/budget/picture", { month: "2026-12" }]],
     "/debt": [["/api/debts"], ["/api/avalanche/settings"], ["/api/avalanche/extra"], ["/api/avalanche/weekly"], ["/api/avalanche/weekly/picture"], ["/api/debts/balance-history"]],
     "/forecast": [["/api/forecast", { days: 90 }], ["/api/forecast/cash-signal", { horizonDays: 90 }], ["/api/recurring-items"]],
-    "/watch": [["/api/watch"], ["/api/watch/record", {}], ["/api/watch/review"]],
+    "/watch": [["/api/watch"], ["/api/watch/record", {}], ["/api/watch/review"], ["/api/watch/card-plan"]],
   };
   it.each(Object.entries(GATES))("%s", (_page, ks) => {
     for (const k of ks) expect(persistable(k), JSON.stringify(k)).toBe(true);

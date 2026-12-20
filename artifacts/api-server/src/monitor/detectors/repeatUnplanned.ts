@@ -45,7 +45,7 @@ export function steadySpacing(earlier: string, later: string): boolean {
 }
 
 /** True when an active recurring item sits in the charge's category at about its size. */
-function isItsCategorysPlan(c: WatchCharge, items: ReadonlyArray<{ categoryId: string; amount: number }>): boolean {
+export function isItsCategorysPlan(c: Pick<WatchCharge, "categoryId" | "spend">, items: ReadonlyArray<{ categoryId: string; amount: number }>): boolean {
   if (!c.categoryId) return false;
   return items.some((i) => i.categoryId === c.categoryId && Math.abs(cents(c.spend) - cents(i.amount)) * 100 <= cents(i.amount) * PLANNED_ITEM_FRACTION_PERCENT);
 }

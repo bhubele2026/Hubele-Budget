@@ -31,7 +31,9 @@ export type FindingKind =
   | "renewal_ahead"
   | "line_habit"
   | "category_trend"
-  | "fees_interest";
+  | "fees_interest"
+  // (Watch: card plan) The household's own card-plan rules, checked daily
+  | "card_plan";
 
 export type FindingSeverity = "info" | "watch" | "high";
 export type FindingConfidence = "estimate" | "confirmed";
@@ -275,6 +277,8 @@ export interface LearnedFacts {
   debtFeedExists: boolean;
 }
 
+import type { CardPlanFacts } from "./cardPlan/types";
+
 export interface MonitorFacts {
   householdId: string;
   todayISO: string;
@@ -306,6 +310,8 @@ export interface MonitorFacts {
   watch?: WatchFacts;
   /** (Watch W3) Present only on a Watch run. */
   learned?: LearnedFacts;
+  /** (Watch: card plan) The household's card-plan rules and the rows they read. Present only on a Watch run. */
+  cardPlan?: CardPlanFacts | null;
 }
 
 /** A Watch check that could not run: why, in plain words. */

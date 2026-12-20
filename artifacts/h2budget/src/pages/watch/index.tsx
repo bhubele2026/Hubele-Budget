@@ -20,6 +20,7 @@ import {
 import { Sparkline } from "@/components/viz/Sparkline";
 import Brain from "./brain/Brain";
 import WeekReview from "./WeekReview";
+import CardPlan from "./CardPlan";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { piecesSource } from "@/components/details/piecesSource";
@@ -199,6 +200,8 @@ export default function WatchPage() {
         </GlideHeight>
         {answer.isError ? <div className="mt-2 text-label text-bad-ink">That did not go through. Try again.</div> : null}
       </Card>
+
+      <CardPlan />
 
       <Card
         title="This week"

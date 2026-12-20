@@ -16,6 +16,7 @@ import { detectLineHabit } from "./lineHabit";
 import { detectPaceAhead, paceKey } from "./paceAhead";
 import { detectPriceCreep } from "./priceCreep";
 import { detectRenewalAhead } from "./renewalAhead";
+import { detectCardPlan } from "../cardPlan/detector";
 import { detectBankStale } from "./bankStale";
 import { detectBillIncrease } from "./billIncrease";
 import { detectCategoryAcceleration } from "./categoryAcceleration";
@@ -56,6 +57,8 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
   { kind: "line_habit", run: detectLineHabit },
   { kind: "category_trend", run: detectCategoryTrend },
   { kind: "fees_interest", run: detectFeesInterest },
+  // (Watch: card plan) Once per household day: the household's own card-plan rules against its stored rows.
+  { kind: "card_plan", run: detectCardPlan },
 ];
 
 /**
@@ -71,6 +74,38 @@ export function dropSharedHeadsUp(findings: Finding[]): Finding[] {
     const facts = (f.payload.facts ?? {}) as { categoryId?: string; weekStart?: string; step?: number };
     if (!facts.categoryId || !facts.weekStart || (facts.step ?? 0) >= 1) return true;
     return !pace.has(paceKey(facts.categoryId, facts.weekStart));
+  });
+}
+
+/**
+ * (Watch: card plan) One open finding per recurring charge across the pair. `repeat_unplanned` already speaks for a charge
+ * (two months, the same amount, a steady day, no plan); while it does, the card-plan finding of the same merchant is not
+ * filed (the Card plan list on the Watch page still names it).
+ */
+export function dropSharedRecurring(findings: Finding[], openKeys: ReadonlyArray<string> = []): Finding[] {
+  const spoken = new Set([...findings.filter((f) => f.kind === "repeat_unplanned").map((f) => f.dedupeKey), ...openKeys.filter((k) => k.startsWith("repeat_unplanned:"))]);
+  if (spoken.size === 0) return findings;
+  return findings.filter((f) => !(f.kind === "card_plan" && f.dedupeKey.startsWith("card_plan:recurring:") && spoken.has(`repeat_unplanned:${f.dedupeKey.slice("card_plan:recurring:".length)}`)));
+}
+
+/**
+ * (Watch: card plan) One finding per interest charge. A card-plan interest finding (a card's own interest row) is not
+ * filed while a `fees_interest` finding of the same look speaks for the same amount on the same day (the debt feed's
+ * nightly posting of it); the card-plan report line itself stays.
+ */
+export function dropSharedInterest(findings: Finding[]): Finding[] {
+  const spoken = new Set(
+    findings
+      .filter((f) => f.kind === "fees_interest")
+      .map((f) => (f.payload.facts ?? {}) as { date?: string; interest?: number })
+      .filter((x) => typeof x.date === "string" && typeof x.interest === "number")
+      .map((x) => `${x.date}:${Math.round(x.interest! * 100)}`),
+  );
+  if (spoken.size === 0) return findings;
+  return findings.filter((f) => {
+    if (f.kind !== "card_plan" || !f.dedupeKey.startsWith("card_plan:interest:")) return true;
+    const x = (f.payload.facts ?? {}) as { date?: string; amount?: number };
+    return !(typeof x.date === "string" && typeof x.amount === "number" && spoken.has(`${x.date}:${Math.round(x.amount * 100)}`));
   });
 }
 
@@ -100,7 +135,7 @@ export function runWatchChecks(facts: MonitorFacts): { findings: Finding[]; ranK
       detail[c.kind] = { status: "failed", reason: (err instanceof Error ? err.message : String(err)).slice(0, 160) };
     }
   }
-  return { findings: dropSharedHeadsUp(findings), ranKinds, detail };
+  return { findings: dropSharedInterest(dropSharedRecurring(dropSharedHeadsUp(findings), facts.learned?.openKeys)), ranKinds, detail };
 }
 
 export function runDetectors(facts: MonitorFacts): Finding[] {

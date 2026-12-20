@@ -33,4 +33,5 @@ export const WatchFindingKind = {
   line_habit: "line_habit",
   category_trend: "category_trend",
   fees_interest: "fees_interest",
+  card_plan: "card_plan",
 } as const;

@@ -65,7 +65,9 @@ const asFindings = (r: ReturnType<typeof detectWeeklyLine>): Finding[] => {
 describe("a check without the watch facts", () => {
   it("every new check skips with a reason", () => {
     const f = facts(null);
-    for (const c of WATCH_CHECKS) expect(c.run(f), c.kind).toEqual({ skipped: "the watch facts were not loaded" });
+    // (card plan) reads its own rules, not the watch facts: it skips for lack of rules.
+    for (const c of WATCH_CHECKS.filter((x) => x.kind !== "card_plan")) expect(c.run(f), c.kind).toEqual({ skipped: "the watch facts were not loaded" });
+    expect(WATCH_CHECKS.find((x) => x.kind === "card_plan")!.run(f)).toEqual({ skipped: "the household has no card-plan rules" });
   });
 });
 
@@ -469,10 +471,10 @@ describe("runWatchChecks", () => {
     expect(r.detail.cash_under_cushion).toMatchObject({ status: "ran" });
   });
 
-  it("⭐ the Watch judges ONLY its sixteen kinds (ten, and the six learned ones of W3): the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
+  it("⭐ the Watch judges ONLY its seventeen kinds (ten, the six learned ones of W3, and the card plan): the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
     const r = runWatchChecks(facts({}));
     expect(Object.keys(r.detail).sort()).toEqual(
-      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest"].sort(),
+      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan"].sort(),
     );
     expect(r.ranKinds).not.toContain("bank_stale");
     expect(r.detail.weekly_line).toEqual({ status: "skipped", reason: "no weekly split is set" });

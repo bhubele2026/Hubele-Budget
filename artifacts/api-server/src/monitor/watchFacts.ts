@@ -17,6 +17,7 @@ import { buildBudgetMonthView } from "../routes/budget";
 import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { buildSpendingFacts, TRACKING_START } from "../lib/spendingFacts";
 import { merchantSignature } from "../lib/merchantNameExtract";
+import { plannedFromItems } from "./plannedItems";
 import { cadenceOf, loadWeeklyAvalanchePlan, SETTLING_ANSWERS } from "../lib/avalancheWeeklyPlan";
 import { withPendingPayments } from "../lib/debtPending";
 import { loadLinkedCards } from "../lib/linkedCardBalance";
@@ -157,10 +158,7 @@ export async function loadWatchFacts(args: {
   for (const r of resolutions) if (r.txnId) plannedTxnIds.add(r.txnId);
 
   const active = items.filter((i) => i.active === "true");
-  const plannedSignatures = [...new Set(active.map((i) => merchantSignature(i.name)).filter((s) => s !== ""))];
-  const plannedItems = active
-    .filter((i) => i.categoryId && Math.abs(num(i.amount)) > 0)
-    .map((i) => ({ categoryId: i.categoryId as string, amount: r2(Math.abs(num(i.amount))) }));
+  const { signatures: plannedSignatures, items: plannedItems } = plannedFromItems(items);
   const subscriptionCategoryIds = [...new Set(active.filter((i) => i.kind === "subscription" && i.categoryId).map((i) => i.categoryId as string))];
 
   // The earliest posted charge ever from each merchant, inside the subscription categories.

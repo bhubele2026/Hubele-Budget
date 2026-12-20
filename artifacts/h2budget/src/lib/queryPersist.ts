@@ -85,6 +85,7 @@ const ALLOWED_URLS: ReadonlySet<string> = new Set([
   "/api/watch/review",
   "/api/watch/learned",
   "/api/watch/fixes",
+  "/api/watch/card-plan",
 ]);
 const ALLOWED_PATTERNS: readonly RegExp[] = [/^\/api\/budget\/months\/\d{4}-\d{2}-\d{2}$/];
 

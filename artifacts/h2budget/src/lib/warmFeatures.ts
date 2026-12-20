@@ -5,6 +5,7 @@ import {
   getGetAvalancheWeeklyPictureQueryKey,
   getGetAvalancheWeeklyQueryKey,
   getGetWatchBrainQueryKey,
+  getGetWatchCardPlanQueryKey,
   getGetWatchFixesQueryKey,
   getGetWatchLearnedQueryKey,
   getGetWatchMorningQueryKey,
@@ -13,6 +14,7 @@ import {
   getGetWatchReviewQueryKey,
   getWatch,
   getWatchBrain,
+  getWatchCardPlan,
   getWatchFixes,
   getWatchLearned,
   getWatchMorning,
@@ -60,4 +62,6 @@ export function warmWatch(qc: QueryClient, params: { from: string; to: string })
   void qc.prefetchQuery({ queryKey: getGetWatchBrainQueryKey(), queryFn: ({ signal }) => getWatchBrain({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
   void qc.prefetchQuery({ queryKey: getGetWatchLearnedQueryKey(), queryFn: ({ signal }) => getWatchLearned({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
   void qc.prefetchQuery({ queryKey: getGetWatchFixesQueryKey(), queryFn: ({ signal }) => getWatchFixes({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
+  // The Card plan card (same options as its own hook), so it is there with the page and does not push "This week" down.
+  void qc.prefetchQuery({ queryKey: getGetWatchCardPlanQueryKey(), queryFn: ({ signal }) => getWatchCardPlan({ signal }), staleTime: 2 * 60_000, gcTime: 30 * 60_000 });
 }

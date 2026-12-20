@@ -73,6 +73,9 @@ import type {
   BulkSetForecastFlagResult,
   BulkUpdateTransactionsInput,
   BulkUpdateTransactionsResult,
+  CardPlanReportResponse,
+  CardPlanRules,
+  CardPlanRulesWritten,
   CardsNeedsYouRows,
   CashSignal,
   CategorizationRunResult,
@@ -139,6 +142,7 @@ import type {
   GetForecastParams,
   GetMetricsParams,
   GetReportsSpendingFactsParams,
+  GetWatchCardPlanRowsParams,
   GetWatchRecordParams,
   GetWatchWeekRowsParams,
   Goal,
@@ -13257,6 +13261,429 @@ export function useGetWatchWeekRows<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
+ * @summary The day's card-plan report (followed, broken, coming up, cannot see)
+ */
+export const getGetWatchCardPlanUrl = () => {
+  return `/api/watch/card-plan`;
+};
+
+export const getWatchCardPlan = async (
+  options?: RequestInit,
+): Promise<CardPlanReportResponse> => {
+  return customFetch<CardPlanReportResponse>(getGetWatchCardPlanUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchCardPlanQueryKey = () => {
+  return [`/api/watch/card-plan`] as const;
+};
+
+export const getGetWatchCardPlanQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchCardPlan>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlan>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchCardPlanQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWatchCardPlan>>
+  > = ({ signal }) => getWatchCardPlan({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlan>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchCardPlanQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchCardPlan>>
+>;
+export type GetWatchCardPlanQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The day's card-plan report (followed, broken, coming up, cannot see)
+ */
+
+export function useGetWatchCardPlan<
+  TData = Awaited<ReturnType<typeof getWatchCardPlan>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlan>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchCardPlanQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary The rows behind a card-plan line
+ */
+export const getGetWatchCardPlanRowsUrl = (
+  params: GetWatchCardPlanRowsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/watch/card-plan/rows?${stringifiedParams}`
+    : `/api/watch/card-plan/rows`;
+};
+
+export const getWatchCardPlanRows = async (
+  params: GetWatchCardPlanRowsParams,
+  options?: RequestInit,
+): Promise<WatchWeekRows> => {
+  return customFetch<WatchWeekRows>(getGetWatchCardPlanRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchCardPlanRowsQueryKey = (
+  params?: GetWatchCardPlanRowsParams,
+) => {
+  return [`/api/watch/card-plan/rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetWatchCardPlanRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchCardPlanRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetWatchCardPlanRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchCardPlanRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetWatchCardPlanRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWatchCardPlanRows>>
+  > = ({ signal }) =>
+    getWatchCardPlanRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlanRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchCardPlanRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchCardPlanRows>>
+>;
+export type GetWatchCardPlanRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind a card-plan line
+ */
+
+export function useGetWatchCardPlanRows<
+  TData = Awaited<ReturnType<typeof getWatchCardPlanRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetWatchCardPlanRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWatchCardPlanRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchCardPlanRowsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary The household's card-plan rules
+ */
+export const getGetWatchCardPlanRulesUrl = () => {
+  return `/api/watch/card-plan/rules`;
+};
+
+export const getWatchCardPlanRules = async (
+  options?: RequestInit,
+): Promise<CardPlanRules> => {
+  return customFetch<CardPlanRules>(getGetWatchCardPlanRulesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetWatchCardPlanRulesQueryKey = () => {
+  return [`/api/watch/card-plan/rules`] as const;
+};
+
+export const getGetWatchCardPlanRulesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchCardPlanRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlanRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetWatchCardPlanRulesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getWatchCardPlanRules>>
+  > = ({ signal }) => getWatchCardPlanRules({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlanRules>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetWatchCardPlanRulesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchCardPlanRules>>
+>;
+export type GetWatchCardPlanRulesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The household's card-plan rules
+ */
+
+export function useGetWatchCardPlanRules<
+  TData = Awaited<ReturnType<typeof getWatchCardPlanRules>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchCardPlanRules>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWatchCardPlanRulesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Replace the household's whole card-plan rule set
+ */
+export const getReplaceWatchCardPlanRulesUrl = () => {
+  return `/api/watch/card-plan/rules`;
+};
+
+export const replaceWatchCardPlanRules = async (
+  cardPlanRules: CardPlanRules,
+  options?: RequestInit,
+): Promise<CardPlanRulesWritten> => {
+  return customFetch<CardPlanRulesWritten>(getReplaceWatchCardPlanRulesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(cardPlanRules),
+  });
+};
+
+export const getReplaceWatchCardPlanRulesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceWatchCardPlanRules>>,
+    TError,
+    { data: BodyType<CardPlanRules> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof replaceWatchCardPlanRules>>,
+  TError,
+  { data: BodyType<CardPlanRules> },
+  TContext
+> => {
+  const mutationKey = ["replaceWatchCardPlanRules"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof replaceWatchCardPlanRules>>,
+    { data: BodyType<CardPlanRules> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return replaceWatchCardPlanRules(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReplaceWatchCardPlanRulesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof replaceWatchCardPlanRules>>
+>;
+export type ReplaceWatchCardPlanRulesMutationBody = BodyType<CardPlanRules>;
+export type ReplaceWatchCardPlanRulesMutationError = ErrorType<void>;
+
+/**
+ * @summary Replace the household's whole card-plan rule set
+ */
+export const useReplaceWatchCardPlanRules = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceWatchCardPlanRules>>,
+    TError,
+    { data: BodyType<CardPlanRules> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof replaceWatchCardPlanRules>>,
+  TError,
+  { data: BodyType<CardPlanRules> },
+  TContext
+> => {
+  return useMutation(getReplaceWatchCardPlanRulesMutationOptions(options));
+};
+
+/**
+ * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+ */
+export const getUpsertWatchCardPlanRulesUrl = () => {
+  return `/api/watch/card-plan/rules`;
+};
+
+export const upsertWatchCardPlanRules = async (
+  cardPlanRules: CardPlanRules,
+  options?: RequestInit,
+): Promise<CardPlanRulesWritten> => {
+  return customFetch<CardPlanRulesWritten>(getUpsertWatchCardPlanRulesUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(cardPlanRules),
+  });
+};
+
+export const getUpsertWatchCardPlanRulesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertWatchCardPlanRules>>,
+    TError,
+    { data: BodyType<CardPlanRules> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof upsertWatchCardPlanRules>>,
+  TError,
+  { data: BodyType<CardPlanRules> },
+  TContext
+> => {
+  const mutationKey = ["upsertWatchCardPlanRules"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof upsertWatchCardPlanRules>>,
+    { data: BodyType<CardPlanRules> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return upsertWatchCardPlanRules(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpsertWatchCardPlanRulesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof upsertWatchCardPlanRules>>
+>;
+export type UpsertWatchCardPlanRulesMutationBody = BodyType<CardPlanRules>;
+export type UpsertWatchCardPlanRulesMutationError = ErrorType<void>;
+
+/**
+ * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+ */
+export const useUpsertWatchCardPlanRules = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof upsertWatchCardPlanRules>>,
+    TError,
+    { data: BodyType<CardPlanRules> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof upsertWatchCardPlanRules>>,
+  TError,
+  { data: BodyType<CardPlanRules> },
+  TContext
+> => {
+  return useMutation(getUpsertWatchCardPlanRulesMutationOptions(options));
+};
 
 /**
  * @summary Look at the budget now (owner only)

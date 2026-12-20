@@ -97,7 +97,7 @@ async function look(
   started: number,
   handedFacts: MonitorFacts | undefined,
 ): Promise<WatchRunResult> {
-  const facts = handedFacts ?? (await loadMonitorFacts(householdId, ownerUserId, todayISO, now, { watch: true }));
+  const facts = handedFacts ?? (await loadMonitorFacts(householdId, ownerUserId, todayISO, now, { watch: true, force: trigger === "manual" }));
   const checked = runWatchChecks(facts);
   const { ranKinds, detail } = checked;
   // (Watch W3) What a member already answered: an "expected" rule drops the same thing next time, and a kind they keep
@@ -149,6 +149,7 @@ async function look(
     // Each bank-fed card's balance and the bank's own stamp on it: next week's look compares only real readings (card_creep).
     out.cardReadings = (facts.watch.snapshots.readings ?? []) as unknown as Record<string, unknown>;
   }
+  if (detail.card_plan?.status === "ran") out.cardPlan = { day: todayISO, found: detail.card_plan.found };
   try {
     out.record = await ensureTodayRecord(householdId, ownerUserId, todayISO, facts);
   } catch (err) {

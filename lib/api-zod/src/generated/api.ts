@@ -13073,6 +13073,7 @@ export const GetWatchResponse = zod.object({
         "line_habit",
         "category_trend",
         "fees_interest",
+        "card_plan",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -13124,6 +13125,7 @@ export const GetWatchResponse = zod.object({
         "line_habit",
         "category_trend",
         "fees_interest",
+        "card_plan",
       ]),
       severity: zod.enum(["info", "watch", "high"]),
       summary: zod.string().describe("One plain line with the figures."),
@@ -13289,6 +13291,576 @@ export const GetWatchWeekRowsResponse = zod.object({
 });
 
 /**
+ * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
+ * @summary The day's card-plan report (followed, broken, coming up, cannot see)
+ */
+export const GetWatchCardPlanResponse = zod.object({
+  hasRules: zod.boolean(),
+  report: zod.object({
+    date: zod.string(),
+    followed: zod.array(
+      zod.object({
+        check: zod.enum([
+          "wrong_account",
+          "retiring",
+          "left_account",
+          "credit",
+          "cap",
+          "recurring",
+          "interest",
+          "posting",
+          "not_linked",
+        ]),
+        key: zod.string(),
+        text: zod.string(),
+        ruleRef: zod.string().nullable(),
+        txnIds: zod.array(zod.string()),
+        flag: zod.boolean(),
+        severity: zod.enum(["info", "watch", "high"]),
+      }),
+    ),
+    broken: zod.array(
+      zod.object({
+        check: zod.enum([
+          "wrong_account",
+          "retiring",
+          "left_account",
+          "credit",
+          "cap",
+          "recurring",
+          "interest",
+          "posting",
+          "not_linked",
+        ]),
+        key: zod.string(),
+        text: zod.string(),
+        ruleRef: zod.string().nullable(),
+        txnIds: zod.array(zod.string()),
+        flag: zod.boolean(),
+        severity: zod.enum(["info", "watch", "high"]),
+      }),
+    ),
+    comingUp: zod.array(
+      zod.object({
+        check: zod.enum([
+          "wrong_account",
+          "retiring",
+          "left_account",
+          "credit",
+          "cap",
+          "recurring",
+          "interest",
+          "posting",
+          "not_linked",
+        ]),
+        key: zod.string(),
+        text: zod.string(),
+        ruleRef: zod.string().nullable(),
+        txnIds: zod.array(zod.string()),
+        flag: zod.boolean(),
+        severity: zod.enum(["info", "watch", "high"]),
+      }),
+    ),
+    cannotSee: zod.array(
+      zod.object({
+        check: zod.enum([
+          "wrong_account",
+          "retiring",
+          "left_account",
+          "credit",
+          "cap",
+          "recurring",
+          "interest",
+          "posting",
+          "not_linked",
+        ]),
+        key: zod.string(),
+        text: zod.string(),
+        ruleRef: zod.string().nullable(),
+        txnIds: zod.array(zod.string()),
+        flag: zod.boolean(),
+        severity: zod.enum(["info", "watch", "high"]),
+      }),
+    ),
+  }),
+  text: zod.string(),
+});
+
+/**
+ * @summary The rows behind a card-plan line
+ */
+export const getWatchCardPlanRowsQueryIdsMax = 3700;
+
+export const GetWatchCardPlanRowsQueryParams = zod.object({
+  ids: zod.coerce
+    .string()
+    .max(getWatchCardPlanRowsQueryIdsMax)
+    .describe("Comma-separated transaction ids (at most 100)."),
+});
+
+export const GetWatchCardPlanRowsResponse = zod.object({
+  period: zod.object({
+    from: zod.string(),
+    to: zod.string(),
+  }),
+  total: zod
+    .string()
+    .describe("Dollars, two decimals: the stored figure that was clicked."),
+  liveTotal: zod
+    .string()
+    .describe(
+      "Dollars, two decimals: what the rows add up to now (all of them, not only the returned ones).",
+    ),
+  count: zod.number(),
+  capped: zod
+    .boolean()
+    .describe(
+      "True when more rows match than `limit`; `rows` then holds the largest.",
+    ),
+  limit: zod.number(),
+  note: zod
+    .string()
+    .nullable()
+    .describe("One short line when the rows changed since the look."),
+  rows: zod.array(
+    zod.object({
+      id: zod
+        .string()
+        .describe(
+          "The transaction's id (opens it in the editor); `adj:` ids are not transactions.",
+        ),
+      date: zod.string().describe("YYYY-MM-DD"),
+      name: zod.string(),
+      accountName: zod.string(),
+      mask: zod.string().nullable(),
+      categoryName: zod.string().nullable(),
+      pending: zod.boolean(),
+      amount: zod
+        .string()
+        .describe("Dollars, two decimals; a refund is negative."),
+    }),
+  ),
+});
+
+/**
+ * @summary The household's card-plan rules
+ */
+export const getWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
+
+export const getWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
+
+export const getWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
+
+export const getWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+
+export const getWatchCardPlanRulesResponseAccountsMax = 100;
+
+export const getWatchCardPlanRulesResponseRulesItemRefMax = 60;
+
+export const getWatchCardPlanRulesResponseRulesItemLabelMax = 160;
+
+export const getWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
+
+export const getWatchCardPlanRulesResponseRulesItemTermsMax = 20;
+
+export const getWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const getWatchCardPlanRulesResponseRulesMax = 500;
+
+export const GetWatchCardPlanRulesResponse = zod.object({
+  accounts: zod
+    .array(
+      zod.object({
+        key: zod.string().max(getWatchCardPlanRulesResponseAccountsItemKeyMax),
+        label: zod
+          .string()
+          .max(getWatchCardPlanRulesResponseAccountsItemLabelMax),
+        mask: zod
+          .string()
+          .max(getWatchCardPlanRulesResponseAccountsItemMaskMax)
+          .nullish(),
+        nameContains: zod
+          .string()
+          .max(getWatchCardPlanRulesResponseAccountsItemNameContainsMax)
+          .nullish(),
+        retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+      }),
+    )
+    .max(getWatchCardPlanRulesResponseAccountsMax)
+    .optional(),
+  rules: zod
+    .array(
+      zod.object({
+        ref: zod.string().max(getWatchCardPlanRulesResponseRulesItemRefMax),
+        kind: zod.enum([
+          "merchant_account",
+          "credit",
+          "cap",
+          "plan_recurring",
+          "expected_posting",
+        ]),
+        label: zod.string().max(getWatchCardPlanRulesResponseRulesItemLabelMax),
+        accountKey: zod.string().nullish(),
+        terms: zod
+          .array(
+            zod
+              .string()
+              .max(getWatchCardPlanRulesResponseRulesItemTermsItemMax),
+          )
+          .max(getWatchCardPlanRulesResponseRulesItemTermsMax)
+          .optional(),
+        categoryName: zod
+          .string()
+          .max(getWatchCardPlanRulesResponseRulesItemCategoryNameMax)
+          .nullish(),
+        amount: zod.number().nullish(),
+        period: zod
+          .union([
+            zod.literal("monthly"),
+            zod.literal("yearly"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        dueDate: zod.string().nullish(),
+        fromDate: zod.string().nullish(),
+        active: zod.boolean().optional(),
+      }),
+    )
+    .max(getWatchCardPlanRulesResponseRulesMax)
+    .optional(),
+});
+
+/**
+ * @summary Replace the household's whole card-plan rule set
+ */
+export const replaceWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
+
+export const replaceWatchCardPlanRulesBodyAccountsItemLabelMax = 120;
+
+export const replaceWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
+
+export const replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
+
+export const replaceWatchCardPlanRulesBodyAccountsMax = 100;
+
+export const replaceWatchCardPlanRulesBodyRulesItemRefMax = 60;
+
+export const replaceWatchCardPlanRulesBodyRulesItemLabelMax = 160;
+
+export const replaceWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesBodyRulesItemTermsMax = 20;
+
+export const replaceWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+
+export const replaceWatchCardPlanRulesBodyRulesMax = 500;
+
+export const ReplaceWatchCardPlanRulesBody = zod.object({
+  accounts: zod
+    .array(
+      zod.object({
+        key: zod.string().max(replaceWatchCardPlanRulesBodyAccountsItemKeyMax),
+        label: zod
+          .string()
+          .max(replaceWatchCardPlanRulesBodyAccountsItemLabelMax),
+        mask: zod
+          .string()
+          .max(replaceWatchCardPlanRulesBodyAccountsItemMaskMax)
+          .nullish(),
+        nameContains: zod
+          .string()
+          .max(replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax)
+          .nullish(),
+        retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+      }),
+    )
+    .max(replaceWatchCardPlanRulesBodyAccountsMax)
+    .optional(),
+  rules: zod
+    .array(
+      zod.object({
+        ref: zod.string().max(replaceWatchCardPlanRulesBodyRulesItemRefMax),
+        kind: zod.enum([
+          "merchant_account",
+          "credit",
+          "cap",
+          "plan_recurring",
+          "expected_posting",
+        ]),
+        label: zod.string().max(replaceWatchCardPlanRulesBodyRulesItemLabelMax),
+        accountKey: zod.string().nullish(),
+        terms: zod
+          .array(
+            zod
+              .string()
+              .max(replaceWatchCardPlanRulesBodyRulesItemTermsItemMax),
+          )
+          .max(replaceWatchCardPlanRulesBodyRulesItemTermsMax)
+          .optional(),
+        categoryName: zod
+          .string()
+          .max(replaceWatchCardPlanRulesBodyRulesItemCategoryNameMax)
+          .nullish(),
+        amount: zod.number().nullish(),
+        period: zod
+          .union([
+            zod.literal("monthly"),
+            zod.literal("yearly"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        dueDate: zod.string().nullish(),
+        fromDate: zod.string().nullish(),
+        active: zod.boolean().optional(),
+      }),
+    )
+    .max(replaceWatchCardPlanRulesBodyRulesMax)
+    .optional(),
+});
+
+export const replaceWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
+
+export const replaceWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
+
+export const replaceWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
+
+export const replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+
+export const replaceWatchCardPlanRulesResponseRulesItemRefMax = 60;
+
+export const replaceWatchCardPlanRulesResponseRulesItemLabelMax = 160;
+
+export const replaceWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesResponseRulesItemTermsMax = 20;
+
+export const replaceWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const ReplaceWatchCardPlanRulesResponse = zod.object({
+  accounts: zod.array(
+    zod.object({
+      key: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseAccountsItemKeyMax),
+      label: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseAccountsItemLabelMax),
+      mask: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseAccountsItemMaskMax)
+        .nullish(),
+      nameContains: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax)
+        .nullish(),
+      retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+    }),
+  ),
+  rules: zod.array(
+    zod.object({
+      ref: zod.string().max(replaceWatchCardPlanRulesResponseRulesItemRefMax),
+      kind: zod.enum([
+        "merchant_account",
+        "credit",
+        "cap",
+        "plan_recurring",
+        "expected_posting",
+      ]),
+      label: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseRulesItemLabelMax),
+      accountKey: zod.string().nullish(),
+      terms: zod
+        .array(
+          zod
+            .string()
+            .max(replaceWatchCardPlanRulesResponseRulesItemTermsItemMax),
+        )
+        .max(replaceWatchCardPlanRulesResponseRulesItemTermsMax)
+        .optional(),
+      categoryName: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseRulesItemCategoryNameMax)
+        .nullish(),
+      amount: zod.number().nullish(),
+      period: zod
+        .union([
+          zod.literal("monthly"),
+          zod.literal("yearly"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      dueDate: zod.string().nullish(),
+      fromDate: zod.string().nullish(),
+      active: zod.boolean().optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+ */
+export const upsertWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
+
+export const upsertWatchCardPlanRulesBodyAccountsItemLabelMax = 120;
+
+export const upsertWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
+
+export const upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
+
+export const upsertWatchCardPlanRulesBodyAccountsMax = 100;
+
+export const upsertWatchCardPlanRulesBodyRulesItemRefMax = 60;
+
+export const upsertWatchCardPlanRulesBodyRulesItemLabelMax = 160;
+
+export const upsertWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesBodyRulesItemTermsMax = 20;
+
+export const upsertWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+
+export const upsertWatchCardPlanRulesBodyRulesMax = 500;
+
+export const UpsertWatchCardPlanRulesBody = zod.object({
+  accounts: zod
+    .array(
+      zod.object({
+        key: zod.string().max(upsertWatchCardPlanRulesBodyAccountsItemKeyMax),
+        label: zod
+          .string()
+          .max(upsertWatchCardPlanRulesBodyAccountsItemLabelMax),
+        mask: zod
+          .string()
+          .max(upsertWatchCardPlanRulesBodyAccountsItemMaskMax)
+          .nullish(),
+        nameContains: zod
+          .string()
+          .max(upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax)
+          .nullish(),
+        retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+      }),
+    )
+    .max(upsertWatchCardPlanRulesBodyAccountsMax)
+    .optional(),
+  rules: zod
+    .array(
+      zod.object({
+        ref: zod.string().max(upsertWatchCardPlanRulesBodyRulesItemRefMax),
+        kind: zod.enum([
+          "merchant_account",
+          "credit",
+          "cap",
+          "plan_recurring",
+          "expected_posting",
+        ]),
+        label: zod.string().max(upsertWatchCardPlanRulesBodyRulesItemLabelMax),
+        accountKey: zod.string().nullish(),
+        terms: zod
+          .array(
+            zod.string().max(upsertWatchCardPlanRulesBodyRulesItemTermsItemMax),
+          )
+          .max(upsertWatchCardPlanRulesBodyRulesItemTermsMax)
+          .optional(),
+        categoryName: zod
+          .string()
+          .max(upsertWatchCardPlanRulesBodyRulesItemCategoryNameMax)
+          .nullish(),
+        amount: zod.number().nullish(),
+        period: zod
+          .union([
+            zod.literal("monthly"),
+            zod.literal("yearly"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        dueDate: zod.string().nullish(),
+        fromDate: zod.string().nullish(),
+        active: zod.boolean().optional(),
+      }),
+    )
+    .max(upsertWatchCardPlanRulesBodyRulesMax)
+    .optional(),
+});
+
+export const upsertWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
+
+export const upsertWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
+
+export const upsertWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
+
+export const upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+
+export const upsertWatchCardPlanRulesResponseRulesItemRefMax = 60;
+
+export const upsertWatchCardPlanRulesResponseRulesItemLabelMax = 160;
+
+export const upsertWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesResponseRulesItemTermsMax = 20;
+
+export const upsertWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const UpsertWatchCardPlanRulesResponse = zod.object({
+  accounts: zod.array(
+    zod.object({
+      key: zod.string().max(upsertWatchCardPlanRulesResponseAccountsItemKeyMax),
+      label: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseAccountsItemLabelMax),
+      mask: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseAccountsItemMaskMax)
+        .nullish(),
+      nameContains: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax)
+        .nullish(),
+      retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+    }),
+  ),
+  rules: zod.array(
+    zod.object({
+      ref: zod.string().max(upsertWatchCardPlanRulesResponseRulesItemRefMax),
+      kind: zod.enum([
+        "merchant_account",
+        "credit",
+        "cap",
+        "plan_recurring",
+        "expected_posting",
+      ]),
+      label: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseRulesItemLabelMax),
+      accountKey: zod.string().nullish(),
+      terms: zod
+        .array(
+          zod
+            .string()
+            .max(upsertWatchCardPlanRulesResponseRulesItemTermsItemMax),
+        )
+        .max(upsertWatchCardPlanRulesResponseRulesItemTermsMax)
+        .optional(),
+      categoryName: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseRulesItemCategoryNameMax)
+        .nullish(),
+      amount: zod.number().nullish(),
+      period: zod
+        .union([
+          zod.literal("monthly"),
+          zod.literal("yearly"),
+          zod.literal(null),
+        ])
+        .nullish(),
+      dueDate: zod.string().nullish(),
+      fromDate: zod.string().nullish(),
+      active: zod.boolean().optional(),
+    }),
+  ),
+});
+
+/**
  * @summary Look at the budget now (owner only)
  */
 export const RunWatchResponse = zod.object({
@@ -13336,6 +13908,7 @@ export const AnswerWatchFindingResponse = zod.object({
     "line_habit",
     "category_trend",
     "fees_interest",
+    "card_plan",
   ]),
   severity: zod.enum(["info", "watch", "high"]),
   summary: zod.string().describe("One plain line with the figures."),
