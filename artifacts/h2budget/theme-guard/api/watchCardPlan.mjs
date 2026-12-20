@@ -130,15 +130,21 @@ export const watchCardPlan = {
       }
     ],
     "cannotSee": [
-      {
-        "check": "not_linked",
-        "key": "not_linked:ghost-credit",
-        "text": "Ghost credit: Ghost Card \u00b7\u00b70000 is not linked: cannot see.",
-        "ruleRef": "ghost-credit",
-        "txnIds": [],
-        "flag": false,
-        "severity": "info"
-      }
+      // (Polish Q2) Eleven lines on three unlinked cards, as the report carries them: the card's key and label and the rule's label on each.
+      ...[["ghost", "Ghost Card \u00b7\u00b70000", 4], ["maple", "Maple Card \u00b7\u00b78800", 2], ["birch", "Birch Card \u00b7\u00b76600", 6]].flatMap(([key, label, n]) =>
+        Array.from({ length: n }, (_, i) => ({
+          check: "not_linked",
+          key: `not_linked:${key}-${i + 1}`,
+          text: `${label.split(" \u00b7")[0]} rule ${i + 1}: ${label} is not linked: cannot see.`,
+          ruleRef: `${key}-${i + 1}`,
+          txnIds: [],
+          flag: false,
+          severity: "info",
+          accountKey: key,
+          accountLabel: label,
+          ruleLabel: `${label.split(" \u00b7")[0]} rule ${i + 1}`,
+        })),
+      ),
     ]
   },
   "text": ""

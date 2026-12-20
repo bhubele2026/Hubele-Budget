@@ -300,12 +300,99 @@ async function chipRowCases(browser: import("@playwright/test").Browser): Promis
     }
   }
 }
+/** Forecast: the chart's labels clear of the balance line and the markers; the day list with no inner scroll. */
+const LABELS_VS_LINE = String.raw`(function () {
+  const out = [];
+  const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; };
+  const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+  const plates = [["Low", "chart-low-plate"], ["Cushion", "chart-cushion-plate"]].map(([name, id]) => [name, document.querySelector('[data-testid="' + id + '"]')]).filter(([, el]) => el);
+  if (!plates.find(([n]) => n === "Low")) out.push("no Low label on the chart");
+  if (!plates.find(([n]) => n === "Cushion")) out.push("no Cushion label on the chart");
+  // The balance line: every drawn curve, sampled every pixel along its length, in screen coordinates.
+  const pts = [];
+  for (const path of document.querySelectorAll('[data-testid="chart-surface"] .recharts-area-curve')) {
+    const m = path.getScreenCTM(); const len = path.getTotalLength();
+    if (!m || !(len > 0)) continue;
+    for (let l = 0; l <= len; l += 1) { const p = path.getPointAtLength(l); pts.push({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f }); }
+  }
+  if (pts.length === 0) out.push("no balance line found");
+  const markers = Array.from(document.querySelectorAll('[data-testid^="marker-"], [data-testid^="big-bill-marker-"], [data-testid^="payday-tick-"]')).map((el) => ({ id: el.getAttribute("data-testid"), r: rect(el) })).filter((m) => m.r.r - m.r.l > 0);
+  for (const [name, el] of plates) {
+    const r = rect(el.querySelector("rect") || el);
+    if (pts.some((p) => p.x >= r.l && p.x <= r.r && p.y >= r.t && p.y <= r.b)) out.push(name + " label covers the balance line");
+    for (const m of markers) if (hit(r, m.r)) out.push(name + " label covers " + m.id);
+  }
+  if (plates.length === 2 && hit(rect(plates[0][1].querySelector("rect") || plates[0][1]), rect(plates[1][1].querySelector("rect") || plates[1][1]))) out.push("the Low and Cushion labels overlap");
+  const chart = document.querySelector('[data-testid="chart-surface"]');
+  if (chart) { const c = rect(chart); for (const [name, el] of plates) { const r = rect(el); if (r.l < c.l - 1 || r.r > c.r + 1 || r.t < c.t - 1 || r.b > c.b + 1) out.push(name + " label leaves the chart"); } }
+  return out;
+})()`;
+const NEXT_DAYS_NO_SCROLL = String.raw`(function () {
+  const out = [];
+  const panel = document.querySelector('[data-testid="next-days-panel"]');
+  if (!panel) return ["no day list on the page"];
+  const list = panel.querySelector('[data-testid="next-days-list"]');
+  if (!list) return ["no day list rows"];
+  for (const el of [panel, ...panel.querySelectorAll("*")]) {
+    const s = getComputedStyle(el);
+    if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 1) out.push("a scroller inside the card: " + (el.getAttribute("data-testid") || el.tagName.toLowerCase()));
+    if (s.maxHeight !== "none") out.push("a max height inside the card: " + (el.getAttribute("data-testid") || el.tagName.toLowerCase()) + " " + s.maxHeight);
+  }
+  const pr = panel.getBoundingClientRect(), lr = list.getBoundingClientRect();
+  if (lr.bottom > pr.bottom + 1) out.push("the list runs past its card (" + Math.round(lr.bottom) + " > " + Math.round(pr.bottom) + ")");
+  return out;
+})()`;
+async function forecastCases(browser: import("@playwright/test").Browser): Promise<void> {
+  const target = guard.PAGES.find((p) => p.id === "forecast");
+  if (!target) return;
+  for (const scheme of ["light", "dark"] as const) {
+    for (const w of [1280, 1366, 1440]) {
+      for (const bills of [false, true]) {
+        const label = `forecast chart labels @${w} ${scheme} ${bills ? "bills on" : "plain"}`;
+        const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
+        await ctx.addInitScript("window.__name = (f) => f;");
+        // "Show bills" is remembered in this browser: set the key it reads before the page opens (the page's own switch, no new hook in the app).
+        await ctx.addInitScript(`try { localStorage.setItem("h2.forecast.showBills", ${bills ? '"1"' : '"0"'}); } catch (e) {}`);
+        const page = await ctx.newPage();
+        await page.clock.setFixedTime(new Date(NOW));
+        const miss = await visit(page, BASE, target);
+        if (miss) { results.push({ ok: false, name: `${label}: loaded`, detail: miss }); await ctx.close(); continue; }
+        await page.waitForTimeout(800);
+        const found = (await page.evaluate(LABELS_VS_LINE)) as string[];
+        const kind = (await page.evaluate(`document.querySelectorAll('[data-testid^="marker-"]').length`)) as number;
+        if (bills && kind === 0) found.push("Show bills is on but no marker is drawn");
+        await page.screenshot({ path: join(OUT, `forecast-labels-${w}-${scheme}-${bills ? "bills" : "plain"}.png`) });
+        results.push(found.length === 0 ? { ok: true, name: label } : { ok: false, name: label, detail: found.slice(0, 4).join("; ") });
+        await ctx.close();
+      }
+      const listLabel = `forecast day list @${w} ${scheme}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
+      await ctx.addInitScript("window.__name = (f) => f;");
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(NOW));
+      const miss = await visit(page, BASE, target);
+      if (miss) { results.push({ ok: false, name: `${listLabel}: loaded`, detail: miss }); await ctx.close(); continue; }
+      const bad: string[] = [];
+      for (const days of ["14 days", "30 days"]) {
+        await page.locator('[data-testid="next-days-panel"]').getByRole("button", { name: days, exact: true }).click();
+        await page.waitForTimeout(700);
+        const rows = (await page.evaluate(`document.querySelectorAll('[data-testid="next-days-list"] tbody tr').length`)) as number;
+        if (rows < 2) bad.push(`${days}: only ${rows} rows`);
+        for (const m of (await page.evaluate(NEXT_DAYS_NO_SCROLL)) as string[]) bad.push(`${days}: ${m}`);
+        await page.screenshot({ path: join(OUT, `forecast-days-${days.slice(0, 2)}-${w}-${scheme}.png`), fullPage: true });
+      }
+      results.push(bad.length === 0 ? { ok: true, name: listLabel } : { ok: false, name: listLabel, detail: bad.slice(0, 4).join("; ") });
+      await ctx.close();
+    }
+  }
+}
 await up();
 const browser = await chromium.launch();
 try {
   await payModeDialogCases(browser);
   if (!ONLY || ONLY.includes("home")) await chipRowCases(browser);
   if (!ONLY || ONLY.includes("amex")) await cardsCases(browser);
+  if (!ONLY || ONLY.includes("forecast")) await forecastCases(browser);
   for (const scheme of ["light", "dark"] as const) {
     for (const w of [1280, 1440]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });

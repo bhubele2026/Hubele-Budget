@@ -12,7 +12,8 @@ const day = (d, i) => ({
   avalanchePlanMonthly: 600,
   needsYou: i % 3,
   debtFreeMonth: "2029-03",
-  debtSet: "b1",
+  // The debt set changes part way, as a loan added or paid off does: the Debt line is still drawn from every day.
+  debtSet: i < 3 ? "b0" : "b1",
 });
 export const watch = {
   week: {
