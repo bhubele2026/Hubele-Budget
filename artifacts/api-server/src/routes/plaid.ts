@@ -69,7 +69,7 @@ import {
   dedupePlaidAccountsForUser,
 } from "../lib/dedupePlaidAccounts";
 import {
-  upsertPlaidAccountFromApi,
+  upsertPlaidAccountsFromApi,
   refreshPlaidAccountsForItem,
 } from "../lib/upsertPlaidAccount";
 import { cleanupMalformedTokenSiblings } from "../lib/plaidMalformedSiblingCleanup";
@@ -413,7 +413,7 @@ router.post(
   "/plaid/link-token/update",
   requireAuth,
   async (req, res): Promise<void> => {
-    const { itemId } = req.body ?? {};
+    const { itemId, addAccounts } = req.body ?? {};
     if (!itemId || typeof itemId !== "string") {
       res.status(400).json({ error: "itemId is required" });
       return;
@@ -480,6 +480,9 @@ router.post(
         client_name: "H2 Family Budget",
         // Update mode: pass the existing access_token, omit `products`.
         access_token: item.accessToken,
+        // "Add another account from this bank": update mode WITH account
+        // selection, so the person can tick new accounts into this same item.
+        ...(addAccounts === true ? { update: { account_selection_enabled: true } } : {}),
         country_codes: PLAID_COUNTRY_CODES,
         language: "en",
         ...(redirectUri ? { redirect_uri: redirectUri } : {}),
@@ -522,6 +525,82 @@ router.post(
     }
   },
 );
+
+// After Link in update mode WITH account selection closes: ask the bank for the
+// item's accounts, upsert them (new ones appear; existing ones keep their rows,
+// ids and history), pull their transactions and liabilities. No new item is made.
+router.post("/plaid/accounts-added", requireAuth, async (req, res): Promise<void> => {
+  const { itemId } = req.body ?? {};
+  if (!itemId || typeof itemId !== "string") {
+    res.status(400).json({ error: "itemId is required" });
+    return;
+  }
+  const [item] = await db
+    .select()
+    .from(plaidItemsTable)
+    .where(and(eq(plaidItemsTable.id, itemId), eq(plaidItemsTable.householdId, req.householdId!)));
+  if (!item) {
+    res.status(404).json({ error: "Plaid item not found" });
+    return;
+  }
+  if (!isValidPlaidAccessToken(item.accessToken) || !isAccessTokenForCurrentEnv(item.accessToken)) {
+    res.status(409).json({ error: MALFORMED_PLAID_TOKEN_MESSAGE, code: "ITEM_LOGIN_REQUIRED", action: "relink" });
+    return;
+  }
+  try {
+    const acctResp = await plaid().accountsGet({ access_token: item.accessToken });
+    await upsertPlaidAccountsFromApi({
+      householdId: req.householdId!,
+      userId: req.userId!,
+      itemRowId: item.id,
+      institutionName: item.institutionName ?? null,
+      accounts: acctResp.data.accounts,
+    });
+    try {
+      await autoDetectCutoffsForItem(req.userId!, item.id, item.institutionSlug);
+    } catch (e) {
+      req.log.warn({ err: e, plaidItemRowId: item.id }, "autoDetectCutoffsForItem failed after adding accounts");
+    }
+    await syncPlaidItemSerialized(req.userId!, item.id, { forceRefresh: true, syncOrigin: "manual" });
+    try {
+      await fetchLiabilitiesForItem(req.userId!, item.id);
+    } catch (e) {
+      req.log.warn({ err: e, plaidItemRowId: item.id }, "fetchLiabilitiesForItem failed after adding accounts");
+    }
+    const accounts = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.itemId, item.id));
+    const [fresh] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.id, item.id));
+    res.json({
+      id: item.id,
+      itemId: item.itemId,
+      institutionId: item.institutionId,
+      institutionName: item.institutionName,
+      institutionSlug: item.institutionSlug,
+      relinked: true,
+      lastSyncedAt: (fresh?.lastSyncedAt ?? new Date()).toISOString(),
+      lastSyncError: null,
+      lastSyncErrorCode: null,
+      consentExpirationAt: item.consentExpirationAt ? item.consentExpirationAt.toISOString() : null,
+      consentExpirationLastRefreshedAt: item.consentExpirationLastRefreshedAt
+        ? item.consentExpirationLastRefreshedAt.toISOString()
+        : null,
+      accounts: accounts.map((a) => ({
+        id: a.id,
+        accountId: a.accountId,
+        name: a.name,
+        officialName: a.officialName,
+        mask: a.mask,
+        type: a.type,
+        subtype: a.subtype,
+        importCutoffDate: a.importCutoffDate,
+        firstSyncCompletedAt: a.firstSyncCompletedAt ? a.firstSyncCompletedAt.toISOString() : null,
+      })),
+    });
+  } catch (e) {
+    const { message: msg } = extractPlaidError(e);
+    req.log.error({ err: e, ...plaidLogContext(e, "/accounts/get (accounts-added)") }, "Plaid accounts-added failed");
+    res.status(500).json({ error: msg });
+  }
+});
 
 router.post("/plaid/exchange", requireAuth, async (req, res): Promise<void> => {
   const { publicToken, institutionId, institutionName } = req.body ?? {};
@@ -747,15 +826,13 @@ router.post("/plaid/exchange", requireAuth, async (req, res): Promise<void> => {
     // a manual re-link.
     try {
       const acctResp = await plaid().accountsGet({ access_token: accessToken });
-      for (const a of acctResp.data.accounts) {
-        await upsertPlaidAccountFromApi({
-          householdId: req.householdId!,
-          userId: req.userId!,
-          itemRowId: item!.id,
-          institutionName: item!.institutionName ?? null,
-          account: a,
-        });
-      }
+      await upsertPlaidAccountsFromApi({
+        householdId: req.householdId!,
+        userId: req.userId!,
+        itemRowId: item!.id,
+        institutionName: item!.institutionName ?? null,
+        accounts: acctResp.data.accounts,
+      });
     } catch (e) {
       // (#367) Unify Plaid log context: every line touching a Plaid
       // item must carry userId + plaidItemRowId + plaidItemIdExternal

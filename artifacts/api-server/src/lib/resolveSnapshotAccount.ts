@@ -33,6 +33,8 @@ export interface SnapshotAccountResolution {
   rowId: string | null;
   /** How we got there. `pointer` means the stored pointer was fine. */
   via: "pointer" | "snapshot mask" | "sole checking" | "sole depository" | "unresolved";
+  // `unresolved` with two or more bank accounts linked is the "Pick your main
+  // bank" state (lib/mainBank.ts): the app never guesses between two.
   /**
    * (Decision 16, PR-K round 2) The resolved account's own `name`, `mask` and
    * `subtype`, read from the same row. A screen that names "the bank account"
@@ -50,6 +52,11 @@ function identityOf(row: {
   subtype: string | null;
 }): Pick<SnapshotAccountResolution, "name" | "mask" | "subtype"> {
   return { name: row.name ?? null, mask: row.mask ?? null, subtype: row.subtype ?? null };
+}
+
+/** A bank account (cash): checking, savings or any depository account. Never a card or a loan. */
+export function isBankAccount(a: { type: string | null; subtype: string | null }): boolean {
+  return a.type === "depository" || a.subtype === "checking" || a.subtype === "savings";
 }
 
 function uniqueRow<T extends { accountId: string | null; id: string }>(
@@ -75,10 +82,12 @@ export async function resolveSnapshotAccount(args: {
         name: plaidAccountsTable.name,
         mask: plaidAccountsTable.mask,
         subtype: plaidAccountsTable.subtype,
+        type: plaidAccountsTable.type,
       })
       .from(plaidAccountsTable)
       .where(eq(plaidAccountsTable.id, bankSnapshotAccountId));
-    if (acct?.accountId) {
+    // A pointer at a card or a loan is no bank (an older row with no type stays valid): it falls through to the recovery below.
+    if (acct?.accountId && acct.type !== "credit" && acct.type !== "loan") {
       return { externalId: acct.accountId, rowId: acct.id, via: "pointer", ...identityOf(acct) };
     }
   }
@@ -99,7 +108,7 @@ export async function resolveSnapshotAccount(args: {
   //    identity is not — "··5526" still names one physical account.
   if (bankSnapshotMask) {
     const byMask = uniqueRow(
-      householdAccounts.filter((a) => a.mask === bankSnapshotMask),
+      householdAccounts.filter((a) => a.mask === bankSnapshotMask && isBankAccount(a)),
     );
     if (byMask) {
       logResolution(householdId, bankSnapshotAccountId, byMask.accountId, "snapshot mask");
@@ -115,7 +124,7 @@ export async function resolveSnapshotAccount(args: {
   // 2. The household's single checking account — unambiguous by definition
   //    when there is only one of them.
   const byChecking = uniqueRow(
-    householdAccounts.filter((a) => a.subtype === "checking"),
+    householdAccounts.filter((a) => a.subtype === "checking" && isBankAccount(a)),
   );
   if (byChecking) {
     logResolution(householdId, bankSnapshotAccountId, byChecking.accountId, "sole checking");

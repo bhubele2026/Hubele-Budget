@@ -148,7 +148,7 @@ export async function dedupePlaidAccountsForUser(
       const acctName = (b.acct.name ?? b.acct.officialName ?? "")
         .toLowerCase()
         .trim();
-      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}`;
+      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}|${(b.acct.type ?? "").toLowerCase()}`;
       const arr = groups.get(key);
       if (arr) arr.push(b);
       else groups.set(key, [b]);
@@ -380,9 +380,39 @@ export async function dedupePlaidAccountsForUser(
         const bt = b.acct.createdAt?.getTime() ?? 0;
         return bt - at;
       });
-      const survivor = arr[0];
-      for (let i = 1; i < arr.length; i++) {
-        await mergeLoserIntoSurvivor(survivor, arr[i]);
+      // Two accounts of ONE Plaid item are two accounts (an item's accounts
+      // come in one response): they are never each other's duplicate, even
+      // with the same last four and the same name. Only a row on ANOTHER item
+      // can be a re-link twin, and each survivor takes at most one twin per item.
+      const lanes = new Map<string, Bundle[]>();
+      for (const b of arr) {
+        const lane = lanes.get(b.acct.itemId);
+        if (lane) lane.push(b);
+        else lanes.set(b.acct.itemId, [b]);
+      }
+      const laneList = [...lanes.values()];
+      if (laneList.every((l) => l.length === 1)) {
+        const survivor = arr[0];
+        for (let i = 1; i < arr.length; i++) {
+          await mergeLoserIntoSurvivor(survivor, arr[i]);
+        }
+        continue;
+      }
+      // Stable order inside a lane; the lane holding the snapshot or the most rows leads.
+      for (const l of laneList) {
+        l.sort((a, b) => (a.acct.createdAt?.getTime() ?? 0) - (b.acct.createdAt?.getTime() ?? 0) || (a.acct.id < b.acct.id ? -1 : 1));
+      }
+      laneList.sort((a, b) => {
+        const aSnap = a.some((x) => x.acct.id === snapshotAccountId) ? 0 : 1;
+        const bSnap = b.some((x) => x.acct.id === snapshotAccountId) ? 0 : 1;
+        if (aSnap !== bSnap) return aSnap - bSnap;
+        return b.length - a.length;
+      });
+      const lead = laneList[0]!;
+      for (const other of laneList.slice(1)) {
+        for (let k = 0; k < Math.min(lead.length, other.length); k++) {
+          await mergeLoserIntoSurvivor(lead[k]!, other[k]!);
+        }
       }
     }
 
