@@ -529,6 +529,11 @@ export function cashSignal({ horizonDays = 90, fromDate } = {}) {
     daily,
     events,
     dayItems,
+    // The next paycheck (the Overview's "Payday" chip): the first income on the plan from today on.
+    payday: (() => {
+      const p = dayItems.find((d) => d.kind === "income" && d.date >= TODAY);
+      return p ? { date: p.date, itemId: p.itemId, label: p.label, amount: p.amount } : null;
+    })(),
     overdueOutsideForecast: listed(SPECIAL.older),
     incomeNotArrived: listed(SPECIAL.incomeNotArrived),
     overdueAssumedPaid: assumedPaid,
@@ -621,7 +626,8 @@ export function spine() {
       bankBalance: money(READING),
       bankAsOf: SNAPSHOT_AT,
       h2Balance: cs.bankToday,
-      check: { status: "matches", reason: null, stale: false, staleReason: null, checkedAt: SNAPSHOT_AT, difference: "0.00", direction: null },
+      // The balances tie today, and an earlier check of the same pair was off: Overview's "Earlier check …" line (the Checking chips at their fullest).
+      check: { status: "off_by", reason: null, stale: false, staleReason: null, checkedAt: SNAPSHOT_AT, difference: "35.00", direction: "bank_lower" },
       pendingCount: BANK_ROWS.filter((t) => t.pending && t.occurredOn <= TODAY).length,
     },
   };

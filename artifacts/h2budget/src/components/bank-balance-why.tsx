@@ -5,6 +5,7 @@ import {
   getGetForecastBankBalanceExplainQueryKey,
 } from "@workspace/api-client-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { OutsideHero } from "@/ui";
 
 // (WP3, bundle) The explanation itself is a lazy chunk: it draws only once the
 // popover is open, and the summary row on the landing carries this trigger.
@@ -34,7 +35,9 @@ const Body = lazy(() => import("./bank-balance-why-body"));
 // Banking review's "Investigate"); the popover and its body are the same.
 // (T2) `onReviewDifference`: the check is off — the body offers "Review difference", which closes this
 // popover and opens the investigation (the caller's dialog). Absent: no link.
-export function BankBalanceWhy({ trigger, onReviewDifference, defaultOpen = false }: { trigger?: ReactNode; onReviewDifference?: () => void; defaultOpen?: boolean } = {}) {
+// (Overview chips) `extra`: lines a hero tile had no room for (the earlier check, the payday), held above the explanation. It sits in a pop-up, so it
+// never takes the hero's ink, and a click in it never reaches a card that navigates.
+export function BankBalanceWhy({ trigger, onReviewDifference, defaultOpen = false, extra }: { trigger?: ReactNode; onReviewDifference?: () => void; defaultOpen?: boolean; extra?: ReactNode } = {}) {
   const [open, setOpen] = useState(defaultOpen);
   const query = useGetForecastBankBalanceExplain({
     query: {
@@ -65,7 +68,9 @@ export function BankBalanceWhy({ trigger, onReviewDifference, defaultOpen = fals
         collisionPadding={8}
         align="end"
         data-testid="bank-why"
+        onClick={(e) => e.stopPropagation()}
       >
+        {extra ? <OutsideHero><div className="mb-2 flex flex-col gap-1 text-micro text-secondary-ink" data-testid="bank-why-extra">{extra}</div></OutsideHero> : null}
         <Suspense fallback={<p className="text-micro text-neutral-500" data-testid="bank-why-chunk">Loading…</p>}>
           <Body
             query={query}

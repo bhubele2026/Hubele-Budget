@@ -13,6 +13,8 @@
  *      box, a native select whose chosen text is wider than its box, or whose line-clamp hides lines. A cut that is meant (a hover title carries the whole text) is listed in ALLOW with the reason.
  *   2. a button, link or chip whose own text wraps onto a second line (the row's actions wrapping).
  *   3. sideways scroll on the page.
+ *   4. a chip row (any element carrying `data-chip-row`, the Overview's Checking chips among them) with a chip on a second line, or
+ *      wider than its row, at 1280, 1366 and 1440. The invented household has an earlier check and a held card payment, so that row is at its fullest.
  * Prints PASS / FAIL lines and "N/M passed"; exits 1 on any FAIL. Stills go to OUT (default /private/tmp/claude-501/fit-shots).
  */
 import { createRequire } from "node:module";
@@ -250,10 +252,59 @@ async function payModeDialogCases(browser: import("@playwright/test").Browser): 
     }
   }
 }
+
+/** Every `[data-chip-row]` (the Overview's Checking chips): all its visible children on ONE line (none starts below the first line's lowest edge) and inside the row. */
+const CHIP_ROWS = String.raw`(function () {
+  const out = [];
+  const rows = Array.from(document.querySelectorAll("[data-chip-row]"));
+  if (rows.length === 0) return ["no chip row on the page"];
+  for (const row of rows) {
+    const id = row.getAttribute("data-testid") || "chip-row";
+    const kids = Array.from(row.querySelectorAll(":scope > *")).map((el) => ({ el, r: el.getBoundingClientRect(), s: getComputedStyle(el) })).filter((k) => k.r.width > 0 && k.r.height > 0 && k.s.visibility !== "hidden");
+    if (kids.length === 0) { out.push(id + ": no chips"); continue; }
+    const lowest = Math.min(...kids.map((k) => k.r.bottom));
+    const rr = row.getBoundingClientRect();
+    for (const k of kids) {
+      const name = (k.el.getAttribute("data-testid") || (k.el.textContent || "").trim().slice(0, 24));
+      if (k.r.top >= lowest - 1) out.push(id + ": " + name + " is on a second line");
+      if (k.r.right > rr.right + 1) out.push(id + ": " + name + " leaves the row (" + Math.round(k.r.right) + " > " + Math.round(rr.right) + ")");
+      // inside the card too
+      const card = row.closest(".hero-tile, [class*=card]") ; if (card && k.r.right > card.getBoundingClientRect().right + 1) out.push(id + ": " + name + " leaves its card");
+    }
+    // the full set is present on the fullest household: the matches chip, and (when not moved into the pop-up) the rest
+    if (!row.querySelector('[data-testid="overview-matches"]') && id === "overview-checking-chips") out.push(id + ": no matches chip");
+  }
+  return out;
+})()`;
+
+async function chipRowCases(browser: import("@playwright/test").Browser): Promise<void> {
+  const home = guard.PAGES.find((p) => p.id === "home");
+  if (!home) return;
+  for (const scheme of ["light", "dark"] as const) {
+    for (const w of [1280, 1366, 1440]) {
+      const label = `chip rows @${w} ${scheme}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
+      await ctx.addInitScript("window.__name = (f) => f;");
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(NOW));
+      const miss = await visit(page, BASE, home);
+      if (miss) { results.push({ ok: false, name: `${label}: loaded`, detail: miss }); await ctx.close(); continue; }
+      await page.waitForSelector('[data-testid="overview-on-its-way"]', { timeout: 10_000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      const found = (await page.evaluate(CHIP_ROWS)) as string[];
+      // what is on the row and what moved into the pop-up, so a pass cannot hide an empty row
+      const inRow = (await page.evaluate(`Array.from(document.querySelectorAll('[data-testid="overview-checking-chips"] > *')).map((e) => e.getAttribute("data-testid") || e.getAttribute("data-leaver") || "").filter(Boolean).join(",")`)) as string;
+      await page.screenshot({ path: join(OUT, `chip-rows-${w}-${scheme}.png`) });
+      results.push(found.length === 0 ? { ok: true, name: `${label} [${inRow}]` } : { ok: false, name: label, detail: found.join("; ") });
+      await ctx.close();
+    }
+  }
+}
 await up();
 const browser = await chromium.launch();
 try {
   await payModeDialogCases(browser);
+  if (!ONLY || ONLY.includes("home")) await chipRowCases(browser);
   if (!ONLY || ONLY.includes("amex")) await cardsCases(browser);
   for (const scheme of ["light", "dark"] as const) {
     for (const w of [1280, 1440]) {

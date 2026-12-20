@@ -1,16 +1,16 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { useSpine } from "@/hooks/useSpine";
-import { bankMatches, offAmount } from "@/lib/bankMatches";
-import { shortDateOfInstant } from "@/lib/dates";
+import { bankMatches } from "@/lib/bankMatches";
 import { bankBalanceView } from "@/lib/bankBalance";
 import { lastKnown } from "@/lib/lastKnown";
 import { lowPointView } from "@/lib/lowPoint";
-import { BigNumber, Card, Chip, Label, whole } from "@/ui";
+import { BigNumber, Card, Label, whole } from "@/ui";
 import { GhostDiv } from "@/components/ui/skeleton";
 import { useCashSignalQ } from "./queries";
 import { dayLabel } from "./shared";
 import { GoCard } from "./overviewParts";
+import { CheckingChips } from "./CheckingChips";
 
 // The chart is its own lazy chunk (one small SVG, no chart library) behind a same-size placeholder.
 export const importForecastLine = () => import("./ForecastLine");
@@ -95,29 +95,18 @@ export default function OverviewChecking() {
           />
           <span className="sr-only">, show what makes up the checking balance</span>
         </button>
-        <div className="mt-3 flex min-h-7 flex-wrap gap-2" data-testid="overview-checking-chips">
-          {match?.state === "matches" ? (
-            <Chip tone="good" data-testid="overview-matches">Matches bank</Chip>
-          ) : match?.state === "off" ? (
-            <Chip tone="bad" data-testid="overview-matches">Off {offAmount(match.difference)}</Chip>
-          ) : match ? (
-            <Chip data-testid="overview-matches">Not checked</Chip>
-          ) : null}
-          <Suspense fallback={null}>
-            <WhenLoaded importer={importOnItsWayChip} fallback={null}>
-              <OnItsWayChip data-testid="overview-on-its-way" />
-            </WhenLoaded>
-          </Suspense>
-          {match?.history ? (
-            <span className="self-center text-micro text-hero-ink" data-testid="overview-check-history">
-              Earlier check{match.history.checkedAt ? ` ${shortDateOfInstant(match.history.checkedAt)}` : ""}: off {offAmount(match.history.difference)}
-            </span>
-          ) : null}
-          {low && low.kind !== "none" && low.value != null && lowDay ? (
-            <Chip tone={low.value < 0 ? "bad" : "plain"} data-testid="overview-low">Low {whole(low.value)} · {lowDay}</Chip>
-          ) : null}
-          {payday ? <Chip data-testid="overview-payday">Payday {dayLabel(payday)}</Chip> : null}
-        </div>
+        <CheckingChips
+          match={match}
+          low={low && low.kind !== "none" && low.value != null && lowDay ? { value: low.value, day: lowDay } : null}
+          payday={payday ? dayLabel(payday) : null}
+          onItsWay={
+            <Suspense fallback={null}>
+              <WhenLoaded importer={importOnItsWayChip} fallback={null}>
+                <OnItsWayChip data-testid="overview-on-its-way" />
+              </WhenLoaded>
+            </Suspense>
+          }
+        />
         <div className={`mt-4 ${LINE_H}`}>
           {hasLine ? (
             <Suspense fallback={<GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />}>
