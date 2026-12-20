@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
   db,
@@ -385,4 +385,21 @@ describe("deploying changes nothing", () => {
     }
   });
 
+});
+
+describe("a lapsed pair clears only the flag the pairing set", () => {
+  it("a row filed in the Transfer category stays a transfer; a plain row goes back to counting", async () => {
+    await seed();
+    const [tc] = await db.insert(budgetCategoriesTable).values({ userId: USER, householdId: H, name: "Transfer", kind: "expense" }).returning();
+    const filedOut = await tx(A, "-300.00", "2026-12-01", "Online transfer", { categoryId: tc!.id, isTransfer: true });
+    const filedIn = await tx(B, "300.00", "2026-12-01", "Online transfer");
+    const plainOut = await tx(A, "-410.00", "2026-12-02", "Online transfer");
+    const plainIn = await tx(B, "410.00", "2026-12-02", "Online transfer");
+    expect((await syncOwnAccountTransfers(H, { today: "2026-12-10" })).paired).toBe(4);
+    await db.delete(transactionsTable).where(inArray(transactionsTable.id, [filedIn.id, plainIn.id]));
+    expect((await syncOwnAccountTransfers(H, { today: "2026-12-10" })).cleared).toBe(2);
+    expect((await get(filedOut.id)).isTransfer).toBe(true);
+    expect((await get(plainOut.id)).isTransfer).toBe(false);
+    expect((await get(plainOut.id)).ownTransferPairId).toBeNull();
+  });
 });

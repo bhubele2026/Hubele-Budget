@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, ne, inArray, sql, type SQL } from "drizzle-orm";
 import {
   db,
   debtsTable,
@@ -1450,6 +1450,30 @@ export async function syncPlaidItem(
         await moveIssuerBankRowsOffCardLedger(householdId, slug, fresh);
       } catch (err) {
         logger.warn({ err, itemRowId }, "Plaid sync: could not list the item's accounts before its rows");
+      }
+    }
+    // A second connection to an issuer that is already linked (a fresh Link) took the cards over under new
+    // account ids; this older connection still reports the same purchases under the OLD ids, which no account
+    // row carries any more. Those rows are the same purchases the new connection already stores: keep none.
+    // Only when a sibling connection at the same institution exists; elsewhere the old behaviour stands.
+    if (batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
+      const siblings = await db
+        .select({ id: plaidItemsTable.id })
+        .from(plaidItemsTable)
+        .where(
+          and(
+            eq(plaidItemsTable.householdId, householdId),
+            ne(plaidItemsTable.id, itemRowId),
+            item.institutionId
+              ? eq(plaidItemsTable.institutionId, item.institutionId)
+              : eq(plaidItemsTable.institutionSlug, slug),
+          ),
+        )
+        .limit(1);
+      if (siblings.length > 0) {
+        const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id));
+        batchRows.length = 0;
+        batchRows.push(...kept);
       }
     }
     const batchEntries = remintBatchEntries(

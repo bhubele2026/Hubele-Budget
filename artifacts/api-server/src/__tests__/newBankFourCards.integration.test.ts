@@ -59,8 +59,12 @@ describe("four cards at one issuer", () => {
     expect(new Set(cards.map((c) => c.accountId)).size).toBe(4);
     const payoff = await computeWeeklyPayoff(H, undefined, USER);
     expect(payoff.cards.length).toBe(4);
-    const charged = payoff.cards.reduce((s: number, c: any) => s + Number(c.weekCharges ?? c.charged ?? 0), 0);
-    expect(charged).toBeGreaterThanOrEqual(0);
+    expect(payoff.cards.map((c: any) => [c.accountId, c.cadence, Number(c.statementBalance)]).sort((a: any[], b: any[]) => (a[0] < b[0] ? -1 : 1))).toEqual([
+      ["f-blue", "monthly", 80.25],
+      ["f-delta", "weekly", 6840],
+      ["f-gold", "weekly", 300.5],
+      ["f-plat", "weekly", 1200],
+    ]);
     const before = JSON.stringify({ a: anchor, s: summary, p: payoff });
 
     // A checking account at the issuer, with revolving-looking fields and rows on the bank source.
@@ -160,5 +164,24 @@ describe("a new card is never made a debt on its own", () => {
     await db.insert(settingsTable).values({ userId: USER, householdId: H, preferences: { amexCardPayoffMode: { "g-blue": "in_full" } } });
     expect((await linkRevolvingAmexDebts({ householdId: H })).linked).toBe(0);
     expect(await db.select().from(debtsTable).where(eq(debtsTable.userId, USER))).toHaveLength(1);
+  });
+});
+
+describe("a card linked after this feature stays out of the weekly payoff", () => {
+  it("defaults to the statement cadence until the owner sets one; cards that existed before are unchanged", async () => {
+    await clean();
+    await db.delete(settingsTable).where(eq(settingsTable.userId, USER));
+    const [item] = await db.insert(plaidItemsTable).values({ userId: USER, householdId: H, itemId: `i-${randomUUID().slice(0, 6)}`, accessToken: `access-sandbox-${randomUUID()}`, institutionName: "American Express", institutionSlug: "amex" }).returning();
+    const F = new Date();
+    const mk = (accountId: string, name: string, mask: string, bal: string, own: boolean) => ({
+      userId: USER, householdId: H, itemId: item!.id, accountId, name, mask, type: "credit", subtype: "credit card",
+      liabilityBalance: bal, liabilityLastFetchedAt: F, liabilityKind: "credit", beforeOwnTransfers: own,
+    });
+    await db.insert(plaidAccountsTable).values([mk("h-plat", "Platinum Card", "1111", "1000.00", true), mk("h-new", "Everyday Sample Card", "2222", "500.00", false)]);
+    const rows = (p: any) => p.cards.map((c: any) => [c.accountId, c.cadence, Number(c.statementBalance)]).sort((a: any[], b: any[]) => (a[0] < b[0] ? -1 : 1));
+    expect(rows(await computeWeeklyPayoff(H, undefined, USER))).toEqual([["h-new", "monthly", 500], ["h-plat", "weekly", 1000]]);
+    // The owner's own choice wins.
+    await db.insert(settingsTable).values({ userId: USER, householdId: H, preferences: { amexCardCadence: { "h-new": "weekly" } } });
+    expect(rows(await computeWeeklyPayoff(H, undefined, USER))).toEqual([["h-new", "weekly", 500], ["h-plat", "weekly", 1000]]);
   });
 });

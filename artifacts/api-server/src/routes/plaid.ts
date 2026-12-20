@@ -564,7 +564,8 @@ router.post("/plaid/accounts-added", requireAuth, async (req, res): Promise<void
       req.log.warn({ err: e, plaidItemRowId: item.id }, "autoDetectCutoffsForItem failed after adding accounts");
     }
     // The free sync only: adding accounts never calls the paid /transactions/refresh.
-    await syncPlaidItemSerialized(req.userId!, item.id, { syncOrigin: "manual" });
+    // Not a "manual" sync: that origin also spends the billed per-account balance call on the main bank.
+    await syncPlaidItemSerialized(req.userId!, item.id, { syncOrigin: "webhook" });
     try {
       await fetchLiabilitiesForItem(req.userId!, item.id);
     } catch (e) {
@@ -2517,6 +2518,10 @@ router.post("/plaid/sync", requireAuth, async (req, res): Promise<void> => {
           userId: req.userId!,
           itemRowId: it.id,
           logger: req.log,
+          // Same guard as the background refresh: with twin connections a Sync only adds what is
+          // missing; it never moves an account (and its history) from one connection to another.
+          // Only a Link moves accounts.
+          insertOnly: true,
         });
         if (r.inserted > 0 || r.error) {
           req.log.info(

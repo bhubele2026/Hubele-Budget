@@ -394,3 +394,31 @@ describe("(#754) /plaid/sync self-heals a previously-deleted plaid_accounts row 
     expect(ids).toEqual([ACCT_A, ACCT_B].sort());
   });
 });
+
+describe("owner Sync with twin connections never moves an account", () => {
+  it("a card on connection A stays on A and keeps its id and history when B also lists it", async () => {
+    const mkItem = async (tag: string) =>
+      (await db.insert(plaidItemsTable).values({
+        userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, itemId: `twin-${tag}-${randomUUID().slice(0, 8)}`,
+        accessToken: `access-sandbox-${randomUUID()}`, institutionId: "ins_twin", institutionName: "Harbor Cards", institutionSlug: "harborcards",
+      }).returning())[0]!;
+    const A = await mkItem("a");
+    const B = await mkItem("b");
+    const [card] = await db.insert(plaidAccountsTable).values({
+      userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, itemId: A.id, accountId: "twin-card-a", name: "Sample Card", mask: "4321", type: "credit", subtype: "credit card",
+    }).returning();
+    await db.insert(transactionsTable).values({
+      userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, occurredOn: "2026-12-01", description: "Corner Market", amount: "-20.00",
+      plaidAccountId: "twin-card-a", plaidTransactionId: `tx-${randomUUID().slice(0, 8)}`, source: "plaid",
+    });
+    // Connection B reports the same card under a different id.
+    nextAccounts = [{ account_id: "twin-card-b", name: "Sample Card", type: "credit", subtype: "credit card", mask: "4321" }];
+    const r = await fetch(`${baseUrl}/plaid/sync`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ force: false }) });
+    expect(r.status).toBe(200);
+    const after = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.id, card!.id));
+    expect(after[0]!.itemId).toBe(A.id);
+    expect(after[0]!.accountId).toBe("twin-card-a");
+    const rows = await db.select({ a: transactionsTable.amount, p: transactionsTable.plaidAccountId }).from(transactionsTable).where(eq(transactionsTable.userId, TEST_USER));
+    expect(rows).toEqual([{ a: "-20.00", p: "twin-card-a" }]);
+  });
+});

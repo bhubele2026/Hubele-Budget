@@ -43,6 +43,8 @@ export interface AmexCardRow {
   name: string | null;
   mask: string | null;
   liabilityBalance: string | null;
+  /** true for a card the owner linked after the new-bank feature (plaid_accounts.before_own_transfers = false). */
+  newlyLinked?: boolean;
 }
 
 export interface AmexCardCadence {
@@ -114,6 +116,7 @@ export async function discoverAmexCards(
       name: plaidAccountsTable.name,
       mask: plaidAccountsTable.mask,
       liabilityBalance: plaidAccountsTable.liabilityBalance,
+      newlyLinked: sql<boolean>`${plaidAccountsTable.beforeOwnTransfers} = false`,
     })
     .from(plaidAccountsTable)
     .innerJoin(plaidItemsTable, eq(plaidAccountsTable.itemId, plaidItemsTable.id))
@@ -133,10 +136,14 @@ export async function discoverAmexCards(
   for (const c of cardRows) {
     if (c.accountId) brandByAccountId.set(c.accountId, classifyAmexBrand(c.name, c.mask));
   }
+  const newlyLinkedIds = new Set(cardRows.filter((c) => c.newlyLinked).map((c) => c.accountId));
   const cadenceFor = (accountId: string): "weekly" | "monthly" => {
     const explicit = cadenceMap[accountId];
     if (explicit === "monthly") return "monthly";
     if (explicit === "weekly") return "weekly";
+    // A card the owner linked after the new-bank feature stays out of the weekly payoff (its statement
+    // cadence) until the owner sets one; cards that existed before keep their brand default.
+    if (newlyLinkedIds.has(accountId)) return "monthly";
     return brandByAccountId.get(accountId) === "blue" ? "monthly" : "weekly";
   };
 

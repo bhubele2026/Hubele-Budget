@@ -28,6 +28,7 @@ let nextExchangeItemId = "item-x";
 let nextAccounts: Acct[] = [];
 let lastLinkTokenRequest: Record<string, unknown> | null = null;
 let refreshCalls = 0;
+let balanceCalls = 0;
 
 vi.mock("../lib/plaid", async () => {
   const actual = await vi.importActual<typeof import("../lib/plaid")>("../lib/plaid");
@@ -45,13 +46,13 @@ vi.mock("../lib/plaid", async () => {
       transactionsRefresh: async () => { refreshCalls += 1; return { data: {} }; },
       transactionsSync: async () => ({ data: { added: [], modified: [], removed: [], next_cursor: "c1", has_more: false } }),
       transactionsGet: async () => ({ data: { transactions: [], total_transactions: 0 } }),
-      accountsBalanceGet: async () => ({ data: { accounts: [] } }),
+      accountsBalanceGet: async () => { balanceCalls += 1; return { data: { accounts: [] } }; },
       liabilitiesGet: async () => ({ data: { liabilities: {}, accounts: [] } }),
     }),
   };
 });
 
-import { db, plaidAccountsTable, plaidItemsTable, transactionsTable, settingsTable, debtsTable } from "@workspace/db";
+import { db, forecastSettingsTable, plaidAccountsTable, plaidItemsTable, transactionsTable, settingsTable, debtsTable } from "@workspace/db";
 import plaidRouter from "../routes/plaid";
 import { dedupePlaidAccountsForUser, splitByKind } from "../lib/dedupePlaidAccounts";
 import { readMainBank } from "../lib/mainBank";
@@ -94,6 +95,7 @@ beforeEach(async () => {
   await cleanup();
   lastLinkTokenRequest = null;
   refreshCalls = 0;
+  balanceCalls = 0;
 });
 
 const card = (id: string, name: string, mask: string, extra: Partial<Acct> = {}): Acct => ({
@@ -389,6 +391,22 @@ describe("Add another account from this bank", () => {
     // The free sync only: never the paid /transactions/refresh.
     expect(refreshCalls).toBe(0);
     expect(await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.userId, TEST_USER))).toHaveLength(1);
+  });
+});
+
+describe("adding accounts never spends the billed balance call", () => {
+  it("even when the item holds the main bank (the snapshot account), no accountsBalanceGet and no refresh", async () => {
+    const it = await seedItem("harbor", "Harbor Bank");
+    const chk = await seedAccount(it.id, { account_id: "hb-chk", name: "Harbor Checking", mask: "1212", type: "depository", subtype: "checking" } as never);
+    await db.insert(forecastSettingsTable).values({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, bankSnapshotAccountId: (chk as { id: string }).id, bankSnapshotBalance: "1000.00" } as never).onConflictDoNothing();
+    nextAccounts = [
+      { account_id: "hb-chk", name: "Harbor Checking", mask: "1212", type: "depository", subtype: "checking" },
+      { account_id: "hb-sav", name: "Harbor Savings", mask: "3434", type: "depository", subtype: "savings" },
+    ] as never;
+    const r = await fetch(`${baseUrl}/plaid/accounts-added`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: it.id }) });
+    expect(r.status).toBe(200);
+    expect(balanceCalls).toBe(0);
+    expect(refreshCalls).toBe(0);
   });
 });
 

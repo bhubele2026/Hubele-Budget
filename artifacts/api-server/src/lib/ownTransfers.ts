@@ -227,7 +227,12 @@ export async function syncOwnAccountTransfers(
       // The sync's own heuristic marks nothing as a transfer (#666), so a pair that lapses is a plain row again.
       await tx
         .update(t)
-        .set({ isTransfer: false, ownTransferPairId: null })
+        // Only the flag the pairing itself set is cleared: a row filed in the Transfer category (a
+        // Transfer rule set it before the pairing) stays a transfer.
+        .set({
+          isTransfer: sql`COALESCE((SELECT lower(btrim(bc.name)) = 'transfer' FROM budget_categories bc WHERE bc.id = ${t.categoryId}), false)`,
+          ownTransferPairId: null,
+        })
         .where(and(eq(t.id, c.id), eq(t.isTransferUserOverridden, false)));
       cleared += 1;
     }
