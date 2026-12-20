@@ -54,7 +54,7 @@ export type BillStatus = { kind: StatusKind; /** "Paid" with no amount when it m
  * - paused: the item is off.
  * - nothing matched yet: Due, or Late when its next date has passed.
  * - matched within a cent per hundred of the plan: Paid.
- * - matched, but not the plan's amount (part, or more): "Paid $X", in the orange tone.
+ * - matched, but not the plan's amount (part, or more): "Paid $X", in the same good tone as Paid (orange is only for what needs attention).
  */
 export function billStatus(p: { active: boolean; planned: number; actual: number; nextOccurrence: string | null; today: string }): BillStatus {
   if (!p.active) return { kind: "paused", withAmount: false };

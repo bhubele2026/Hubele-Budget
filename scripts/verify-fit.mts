@@ -88,6 +88,10 @@ const MEASURE = String.raw`(function (allow) {
     const s = getComputedStyle(el);
     const txt = (el.textContent || "").trim().replace(/\s+/g, " ");
     if (!txt) continue;
+    // A name cut with "…" that carries its whole text in its title is a meant cut.
+    const tt = (el.getAttribute("title") || "").trim();
+    const titled = tt !== "" && tt === txt;
+    if (s.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1 && titled) continue;
     if (s.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push({ kind: "cut", text: txt.slice(0, 90), where: where(el), detail: el.scrollWidth + " > " + el.clientWidth + " px" });
     else if (s.webkitLineClamp && s.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 2) out.push({ kind: "cut", text: txt.slice(0, 90), where: where(el), detail: "line-clamp hides lines" });
   }
@@ -118,6 +122,12 @@ const MEASURE = String.raw`(function (allow) {
       const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top / 4)));
       if (tops.size > 1) { out.push({ kind: "wrap", text: txt, where: where(el), detail: tops.size + " lines" }); break; }
     }
+  }
+  // Names that must stand on ONE line (cut with an ellipsis, not wrapped): Budget's lists and Banking's Late table.
+  for (const el of document.querySelectorAll('[data-testid^="row-"] > span:first-child > span:first-child, [data-testid="br-late-row"] > td:first-child')) {
+    if (!shown(el)) continue;
+    const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
+    if (el.getBoundingClientRect().height > lh * 1.6 + 2 && (el.closest('[data-testid="br-late-row"]') || el.closest("button"))) out.push({ kind: "wrap", text: (el.textContent || "").trim().slice(0, 60), where: where(el), detail: "a name on two lines" });
   }
   const de = document.documentElement;
   const sc = document.querySelector("[data-shell-scroller]");

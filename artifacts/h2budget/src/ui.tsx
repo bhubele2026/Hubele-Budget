@@ -81,6 +81,10 @@ export const toggle = (on: boolean) =>
     on ? "bg-brand-wash/[0.07] text-brand-navy ring-brand-navy" : "bg-white text-neutral-700 ring-input hover:bg-neutral-50"
   }`;
 
+/** The one "View as table" summary line (Budget's and Debt's pictures): the browser's own arrow, flush with the card's text. */
+export const disclosureSummary =
+  "press cursor-pointer rounded-control text-micro font-medium text-secondary-ink hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40";
+
 /** ⭐ ONE TABLE STYLE (2026-11-12): a restrained 12 px medium grey head with
  *  one hairline under it, 13 px rows on subtle separators, money
  *  right-aligned in tabular lining figures. */

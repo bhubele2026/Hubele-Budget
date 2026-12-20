@@ -79,6 +79,8 @@ export function DebtPaidOffCard({
     interest = p.sim.ranOutOfTime ? null : p.sim.totalInterestPaid;
     line = p.lineData;
   }
+  // (no payoff date) a point whose balance is not a number is never drawn; fewer than two points draws nothing
+  line = line.filter((pt) => Number.isFinite(pt.balance));
   const pct = p.payoffPct;
 
   // ⭐ Click-in 2b: "left" and the debt count open each debt's balance; the debt-free chip opens the plan's payoff order,

@@ -94,8 +94,26 @@ export function spoutLiquid(s: Shape, level: number): string {
 }
 
 const DOLLARS_EM = 0.62;
-/** Where a band's dollars stand (its middle) and how big: 22 px, smaller where the glass is narrow. */
-export function dollarsAt(s: Shape, i: number, chars: number): { y: number; size: number } {
-  const y = (bandTop(s, i) + bandBottom(s, i)) / 2 + 3;
-  return { y, size: Math.min(22, Math.max(11, (halfAt(s, y) * 2 - 14) / (Math.max(2, chars) * DOLLARS_EM))) };
+const sizeAt = (s: Shape, y: number, chars: number): number => Math.min(22, Math.max(11, (halfAt(s, y) * 2 - 14) / (Math.max(2, chars) * DOLLARS_EM)));
+/**
+ * Where a band's dollars stand and how big: 22 px, smaller where the glass is narrow. They stand in the band's middle, unless the
+ * liquid's final surface (`level`, 0 to 1) would cut through them: then they stand just below the surface (in the liquid) or just
+ * above it (in the empty glass), whichever clears it and fits the band, so a figure is never half in and half out of the liquid.
+ */
+export function dollarsAt(s: Shape, i: number, chars: number, level = 0): { y: number; size: number } {
+  const top = bandTop(s, i);
+  const bottom = bandBottom(s, i);
+  const mid = (top + bottom) / 2 + 3;
+  const size = sizeAt(s, mid, chars);
+  if (!(level >= 0.002)) return { y: mid, size };
+  const half = size * 0.55;
+  const surf = surfaceY(s, i, level);
+  const ry = (s.ry * halfAt(s, surf)) / halfAt(s, top);
+  if (Math.abs(mid - surf) > ry + half + 2) return { y: mid, size };
+  const below = surf + ry + half + 3;
+  const above = surf - ry - half - 3;
+  const fitsBelow = below + half <= bottom - 2;
+  const fitsAbove = above - half >= top + s.ry + 1;
+  const y = fitsBelow && (!fitsAbove || Math.abs(below - mid) <= Math.abs(above - mid)) ? below : fitsAbove ? above : mid;
+  return { y, size: sizeAt(s, y, chars) };
 }

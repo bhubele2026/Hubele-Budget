@@ -119,9 +119,9 @@ export function AllRow(props: {
       data-testid={`row-${row.id}`}
       className="press grid w-full grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 rounded-control py-2 text-left text-body hover:bg-chrome-hover sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4"
     >
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-foreground">
-        <span className="truncate">{cardNames.savedName(row.name)}</span>
-        {props.note}
+      <span className="flex min-w-0 items-center gap-x-2 text-foreground">
+        <span className="min-w-0 truncate" title={cardNames.savedName(row.name)}>{cardNames.savedName(row.name)}</span>
+        {props.note ? <span className="shrink-0">{props.note}</span> : null}
       </span>
       <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} index={props.index} />
       <span className={`fig text-right font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(row.spent)}</span>
