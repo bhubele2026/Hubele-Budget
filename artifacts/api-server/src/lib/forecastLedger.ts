@@ -953,11 +953,6 @@ async function buildForecastLedgerUntimed(
   // (Q1) A dry run's rows carry the columns the fix writes (no amount or date moves).
   const actualRowsAll = patchRows(actualRowsAsStored, overlay);
   const configuredCheckingExternalId = snapshotAccount.externalId;
-  // ⭐ (ON ITS WAY) What the cards show paid that the bank has not matched. A dry run (a proposed fix) reads none: the fix
-  // changes rows, not what is in transit.
-  const onItsWay = overlay
-    ? NOTHING_ON_ITS_WAY
-    : await readOnItsWay(householdId, { bankAccountExternalId: configuredCheckingExternalId, hasSnapshot: snapshotBalance != null, today: todayISO });
   let bankToday = startBalanceAtAnchor;
   const actuals: LedgerActual[] = [];
   // ⭐ WHAT EACH ROW ADDS — `classifyCashRows` (PR4e), the one rule shared with
@@ -2252,6 +2247,15 @@ async function buildForecastLedgerUntimed(
     resolutions: resolutionsStored,
     snapshotExternalId: snapshotAccount.externalId,
   });
+
+  // ⭐ (ON ITS WAY) What the cards show paid that the bank has not matched. Read last, so a bank row the plan matching gave a
+  // job (a plan or recurring item it matched or suggested, a stored answer's row) is never taken as a card payment's debit by
+  // the loosest pass. A proposed-fix dry run reads the same holds: before and after differ by the fix alone.
+  const claimedDebitIds = new Set<string>();
+  for (const o of planOccurrences) if (o.txnId) claimedDebitIds.add(o.txnId);
+  for (const m of [...matches, ...listingMatches, ...skippedSuggestions]) claimedDebitIds.add(m.txnId);
+  for (const r of resolutionsLive) if (r.matchedTxnId) claimedDebitIds.add(r.matchedTxnId);
+  const onItsWay = await readOnItsWay(householdId, { bankAccountExternalId: configuredCheckingExternalId, hasSnapshot: snapshotBalance != null, today: todayISO, claimedDebitIds });
 
   return {
     daysAhead,

@@ -101,8 +101,6 @@ type Row = {
   createdAt?: Date;
   /** (F5 round 3) The debt (by fixture name) the household tagged the row to. */
   tag?: "platinum" | "blue";
-  /** (On its way) The card payment was made from an account other than checking ("Not from checking"). */
-  notFromChecking?: boolean;
 };
 
 export const MISSED_ROWS: Row[] = [
@@ -276,8 +274,6 @@ export async function seedMissedHousehold(
         forecastFlag: r.acct === "checking",
         categoryId: categoryOf(r),
         pfcDetailed: r.pfc ?? null,
-        // (On its way) The 10/02 mobile payment was made from another account: there is no checking row for it, and it is marked so.
-        notFromChecking: r.key === "kP3" || r.notFromChecking === true,
         debtId: r.tag === "platinum" ? platDebt!.id : r.tag === "blue" ? blueDebt!.id : null,
         createdAt: r.createdAt ?? createdAtStartOfHouseholdDay(r.on),
       })),

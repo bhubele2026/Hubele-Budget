@@ -4,10 +4,11 @@ import { db, plaidAccountsTable, transactionsTable } from "@workspace/db";
 import { GetOnItsWayQueryParams, SetNotFromCheckingBody, SetNotFromCheckingParams } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
 import { answerOf } from "../lib/clickInRows";
-import { onItsWayFor } from "../lib/onItsWay";
+import { computeCashSignalDetailed } from "../lib/cashSignal";
+import { POSITION_HORIZON_DAYS } from "../lib/moneyPosition";
 
 /**
- * ⭐ MONEY ON ITS WAY (`lib/onItsWay.ts`, the one function that decides it).
+ * ⭐ MONEY ON ITS WAY (`lib/onItsWay.ts`, the one function that decides it; read here through the forecast ledger).
  *
  *   GET /forecast/on-its-way                         the held payments, as the rows behind a figure
  *   PUT /forecast/on-its-way/:id/not-from-checking   the owner's "Not from checking" (and its undo)
@@ -23,7 +24,8 @@ router.get("/forecast/on-its-way", requireAuth, async (req, res): Promise<void> 
     res.status(400).json({ error: "invalid_query" });
     return;
   }
-  const held = await onItsWayFor(req.householdId!, req.householdOwnerId!);
+  // The very holds the forecast carries (one ledger, shared and kept like every other page's).
+  const held = (await computeCashSignalDetailed(req.householdId!, req.householdOwnerId!, { horizonDays: POSITION_HORIZON_DAYS })).ledger.onItsWay;
   res.json(
     await answerOf(
       req.householdId!,

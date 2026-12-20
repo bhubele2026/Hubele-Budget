@@ -23,6 +23,7 @@ import {
   db,
   avalancheSettingsTable,
   debtsTable,
+  forecastResolutionsTable,
   forecastSettingsTable,
   plaidAccountsTable,
   plaidItemsTable,
@@ -30,11 +31,11 @@ import {
   transactionsTable,
 } from "@workspace/db";
 import onItsWayRouter from "../routes/onItsWay";
-import { computeCashSignal, computeCashSignalDetailed } from "../lib/cashSignal";
+import { computeCashSignal, computeCashSignalDetailed, computeCashSignalWithOverlay } from "../lib/cashSignal";
 import { loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
 import { buildAffordBaseline } from "../lib/afford";
 import { curveHeldDollars } from "../lib/forecastLedger";
-import { NOTHING_ON_ITS_WAY, ON_ITS_WAY_DEBIT_AFTER_DAYS, ON_ITS_WAY_DEBIT_BEFORE_DAYS, onItsWayFor, releaseHolds, type PayCredit, type PayDebit } from "../lib/onItsWay";
+import { NOTHING_ON_ITS_WAY, ON_ITS_WAY_DEBIT_AFTER_DAYS, ON_ITS_WAY_DEBIT_BEFORE_DAYS, ON_ITS_WAY_START, onItsWayFor, readOnItsWay, releaseHolds, type PayCredit, type PayDebit } from "../lib/onItsWay";
 import { syncOwnAccountTransfers } from "../lib/ownTransfers";
 import { householdRevision } from "../lib/ledgerCache";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -59,6 +60,7 @@ async function call(method: string, p: string, body?: unknown): Promise<{ status
 
 async function clean() {
   await db.delete(transactionsTable).where(eq(transactionsTable.householdId, HH));
+  await db.delete(forecastResolutionsTable).where(eq(forecastResolutionsTable.householdId, HH));
   await db.delete(debtsTable).where(eq(debtsTable.householdId, HH));
   await db.delete(recurringItemsTable).where(eq(recurringItemsTable.householdId, HH));
   await db.delete(plaidAccountsTable).where(eq(plaidAccountsTable.householdId, HH));
@@ -82,11 +84,12 @@ async function seed(opts: { weekly?: boolean } = {}) {
   await clean();
   await db.insert(forecastSettingsTable).values({ userId: OWNER, householdId: HH, daysAhead: 90, cashBuffer: "500", bankSnapshotBalance: String(SNAPSHOT), bankSnapshotAt: new Date("2026-12-19T15:00:00Z"), bankSnapshotSource: "manual" });
   const [item] = await db.insert(plaidItemsTable).values({ userId: OWNER, householdId: HH, itemId: `item-${randomUUID()}`, accessToken: "test-token", institutionName: "Cedar Hollow Bank", institutionSlug: "cedar-hollow-bank" }).returning();
-  const acct = (accountId: string, name: string, mask: string, type: string, subtype: string) =>
-    db.insert(plaidAccountsTable).values({ userId: OWNER, householdId: HH, itemId: item!.id, accountId, name, mask, type, subtype });
+  const [cardItem] = await db.insert(plaidItemsTable).values({ userId: OWNER, householdId: HH, itemId: `item-${randomUUID()}`, accessToken: "test-token", institutionName: "Harbor Cards", institutionSlug: "harbor-cards" }).returning();
+  const acct = (accountId: string, name: string, mask: string, type: string, subtype: string, itemId = item!.id) =>
+    db.insert(plaidAccountsTable).values({ userId: OWNER, householdId: HH, itemId, accountId, name, mask, type, subtype });
   await acct(BANK, "Cedar Checking", "9001", "depository", "checking");
-  await acct(C1, "Harbor Sample", "1111", "credit", "credit card");
-  await acct(C2, "Harbor Second", "2222", "credit", "credit card");
+  await acct(C1, "Harbor Sample", "1111", "credit", "credit card", cardItem!.id);
+  await acct(C2, "Harbor Second", "2222", "credit", "credit card", cardItem!.id);
   const rec = (over: Partial<typeof recurringItemsTable.$inferInsert>) => ({ userId: OWNER, householdId: HH, kind: "expense", frequency: "monthly", active: "true", createdAt: new Date("2026-01-01T18:00:00Z"), ...over });
   await db.insert(recurringItemsTable).values([
     rec({ name: "Paycheck", kind: "income", amount: "2000", frequency: "biweekly", anchorDate: "2026-12-25" }),
@@ -126,8 +129,9 @@ describe("the pairing window (pure)", () => {
   const db_ = (id: string, date: string, cents: number, named: PayDebit["named"] = { kind: "none" }): PayDebit => ({ id, date, cents, named });
   it(`a debit from ${ON_ITS_WAY_DEBIT_BEFORE_DAYS} days before to ${ON_ITS_WAY_DEBIT_AFTER_DAYS} days after the card's date releases; one day further does not`, () => {
     const c = [cr("c", "A", "2026-12-10", 5000)];
-    expect(releaseHolds(c, [db_("d", "2026-12-06", 5000)]).get("c")).toBe("d");
-    expect(releaseHolds(c, [db_("d", "2026-12-05", 5000)]).size).toBe(0);
+    expect(ON_ITS_WAY_DEBIT_BEFORE_DAYS).toBe(5); // the forecast's own card-credit pairing's CARD_CREDIT_PAIR_BEFORE
+    expect(releaseHolds(c, [db_("d", "2026-12-05", 5000)]).get("c")).toBe("d");
+    expect(releaseHolds(c, [db_("d", "2026-12-04", 5000)]).size).toBe(0);
     expect(releaseHolds(c, [db_("d", "2026-12-17", 5000)]).get("c")).toBe("d");
     expect(releaseHolds(c, [db_("d", "2026-12-18", 5000)]).size).toBe(0);
     expect(releaseHolds(c, [db_("d", "2026-12-10", 5001)]).size).toBe(0);
@@ -331,5 +335,113 @@ describe("the safety bound", () => {
     await credit(C1, "400.00");
     await db.delete(transactionsTable).where(and(eq(transactionsTable.householdId, HH), eq(transactionsTable.plaidAccountId, BANK)));
     expect((await held()).rows).toEqual([]);
+  });
+});
+
+describe("review fixes", () => {
+  it("B1: a card payment a person filed BY HAND as a Transfer is held; one marked 'not a transfer' is not", async () => {
+    await seed();
+    const filed = await credit(C1, "400.00", "2026-12-19", "Online Payment - Thank You", { isTransfer: true, isTransferUserOverridden: true });
+    expect(ids(await held())).toEqual([filed.id]);
+    await credit(C2, "250.00", "2026-12-19", "Online Payment - Thank You", { isTransfer: false, isTransferUserOverridden: true });
+    expect(ids(await held())).toEqual([filed.id]);
+  });
+
+  it("B2: a pending bank debit dated 3 days ahead ends the hold, and the curve subtracts the money once, on that date", async () => {
+    await seed();
+    const base = (await computeCashSignal(HH, OWNER, { horizonDays: 30 })).daily!;
+    await credit(C1, "400.00", "2026-12-19");
+    expect((await held()).cents).toBe(40000);
+    await debit("400.00", "2026-12-23", "Transfer to card", { pending: true });
+    expect((await held()).cents).toBe(0);
+    const sig = await computeCashSignal(HH, OWNER, { horizonDays: 30 });
+    expect(Number(sig.daily![0]!.balance)).toBe(3000);
+    sig.daily!.forEach((d, i) => expect(Number(d.balance)).toBeCloseTo(Number(base[i]!.balance) - (d.date >= "2026-12-23" ? 400 : 0), 2));
+  });
+
+  it("B2: a future-dated debit the forecast does not read (not flagged) does not release the hold", async () => {
+    await seed();
+    await credit(C1, "400.00", "2026-12-19");
+    await debit("400.00", "2026-12-23", "Transfer to card", { forecastFlag: false });
+    expect((await held()).cents).toBe(40000);
+  });
+
+  it("B3: the start is fixed: a payment before the start day is never held, and a hold is still held on day 60 and day 400", async () => {
+    expect(ON_ITS_WAY_START).toBe("2026-12-01");
+    await seed();
+    await debit("5.00", "2026-11-01", "Older bank row");
+    await credit(C1, "60.00", "2026-11-30");
+    const keep = await credit(C1, "400.00", "2026-12-19");
+    expect(ids(await held())).toEqual([keep.id]);
+    for (const dayN of [60, 400]) {
+      vi.setSystemTime(new Date(NOW.getTime() + dayN * 86_400_000));
+      expect(ids(await held()), `day ${dayN}`).toEqual([keep.id]);
+    }
+    vi.setSystemTime(NOW);
+  });
+
+  it("S1: a plain transfer of the same cents matched to a plan item does not release; an issuer-named debit does; an unmatched plain debit still does", async () => {
+    await seed();
+    const card = await credit(C1, "400.00", "2026-12-19");
+    const rent = await debit("400.00", "2026-12-19", "Transfer to landlord");
+    const [item] = await db.select().from(recurringItemsTable).where(eq(recurringItemsTable.householdId, HH));
+    await db.insert(forecastResolutionsTable).values({ userId: OWNER, householdId: HH, recurringItemId: item!.id, occurrenceDate: "2026-12-19", status: "matched", matchedTxnId: rent.id });
+    const ledger = (await computeCashSignalDetailed(HH, OWNER, { horizonDays: 30 })).ledger;
+    expect(ids(ledger.onItsWay)).toEqual([card.id]); // the landlord's transfer has a job: the card payment is still on its way
+    await debit("400.00", "2026-12-21", "HARBOR CARDS PMT");
+    expect((await computeCashSignalDetailed(HH, OWNER, { horizonDays: 30 })).ledger.onItsWay.cents).toBe(0); // the issuer-named one releases
+    await db.delete(forecastResolutionsTable).where(eq(forecastResolutionsTable.householdId, HH));
+    await db.delete(transactionsTable).where(and(eq(transactionsTable.householdId, HH), eq(transactionsTable.description, "HARBOR CARDS PMT")));
+    expect((await computeCashSignalDetailed(HH, OWNER, { horizonDays: 30 })).ledger.onItsWay.cents).toBe(0); // unmatched plain debit: pass 3
+  });
+
+  it("S1 (pure): the issuer-named debit goes first even when a plain one is earlier; a debit tagged to another debt or claimed is never pass 3; deterministic", () => {
+    const c = [{ id: "c", accountId: "A", date: "2026-12-10", cents: 5000 }];
+    const plain: PayDebit = { id: "plain", date: "2026-12-10", cents: 5000, named: { kind: "none" } };
+    const issuer: PayDebit = { id: "issuer", date: "2026-12-12", cents: 5000, named: { kind: "none" }, issuerOf: ["A"] };
+    const bank: PayDebit = { id: "bank", date: "2026-12-12", cents: 5000, named: { kind: "none" }, paymentLike: true };
+    expect(releaseHolds(c, [plain, issuer]).get("c")).toBe("issuer");
+    expect(releaseHolds(c, [plain, bank, issuer]).get("c")).toBe("bank");
+    expect(releaseHolds(c, [{ ...plain, blocked: true }]).size).toBe(0);
+    expect(releaseHolds(c, [{ ...plain, taggedCards: ["A"], blocked: true }]).get("c")).toBe("plain");
+    expect(releaseHolds(c, [plain])).toEqual(releaseHolds(c, [plain]));
+    expect([...releaseHolds(c, [issuer, plain]).entries()]).toEqual([...releaseHolds(c, [plain, issuer]).entries()]);
+  });
+
+  it("S3: a refund the bank itself tagged as a card payment is never held", async () => {
+    await seed();
+    await credit(C1, "40.00", "2026-12-18", "Merchant refund payment", { pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" });
+    await credit(C1, "70.00", "2026-12-18", "Balance transfer", { pfcDetailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" });
+    expect((await held()).rows).toEqual([]);
+  });
+
+  it("S4: pending rows on the card side (a posted twin replaced the pending one) are read; with none, no superseded read is needed and the answer is the same", async () => {
+    await seed();
+    const pend = await credit(C1, "400.00", "2026-12-19", "Online Payment - Thank You", { pending: true });
+    expect(ids(await held())).toEqual([pend.id]);
+    const posted = await credit(C1, "400.00", "2026-12-20", "Online Payment - Thank You");
+    const h = await held();
+    expect(h.cents).toBe(40000);
+    expect(ids(h)).toEqual([posted.id]); // the pending copy a posted row replaced counts nowhere
+  });
+
+  it("S5: a proposed-fix dry run reads the same holds, so before and after differ by the fix alone", async () => {
+    await seed();
+    await credit(C1, "400.00");
+    const overlay = { rows: new Map(), addMatched: [], removedResolutionIds: new Set<string>(), resolvedPlanKeys: new Set<string>() };
+    const dry = await computeCashSignalWithOverlay(HH, OWNER, { horizonDays: 30 }, overlay as never);
+    const real = await computeCashSignalDetailed(HH, OWNER, { horizonDays: 30 });
+    expect(dry.ledger.onItsWay.cents).toBe(40000);
+    expect(dry.signal.daily).toEqual(real.signal.daily);
+  });
+
+  it("M1: a payment the card returned (a later negative row of the same cents with return wording) is not held; one return ends one hold", async () => {
+    await seed();
+    const a = await credit(C1, "400.00", "2026-12-15");
+    await credit(C1, "-400.00", "2026-12-17", "PAYMENT RETURNED");
+    expect((await held()).rows).toEqual([]);
+    const b = await credit(C1, "400.00", "2026-12-18");
+    expect(ids(await held())).toEqual([b.id]);
+    expect(a.id).not.toBe(b.id);
   });
 });
