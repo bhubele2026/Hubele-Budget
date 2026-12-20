@@ -39,6 +39,18 @@ export const GET_EXACT = {
   "/api/plaid/environment": () => ai.plaidEnvironment,
   "/api/forecast/main-bank": () => mainBank(),
   "/api/forecast/on-its-way": (q) => onItsWay(q),
+  // "Why this number?" (the matches chip's pop-up): the snapshot, what rolled since, no rows.
+  "/api/forecast/bank-balance-explain": () => ({
+    asOf: fx.SNAPSHOT_AT,
+    displayed: { bankToday: fx.BANK_TODAY.toFixed(2) },
+    freshness: { source: "plaid", lastContactAt: fx.SNAPSHOT_AT, lastFailureAt: null, fetchedAt: fx.SNAPSHOT_AT, stale: false, staleReason: null },
+    snapshot: { balance: fx.READING.toFixed(2), at: fx.SNAPSHOT_AT, source: "plaid", storedAccountId: null, name: fx.CHECKING.name ?? "Checking", mask: null },
+    account: { resolvedExternalId: null, resolvedRowId: null, via: "sole checking", name: fx.CHECKING.name ?? "Checking", mask: null, belongsToItem: null },
+    nextSync: { willRefreshBalance: true, whyNot: null },
+    items: [],
+    accounts: [],
+    ledger: { anchorDay: null, sinceAnchor: { rowCount: 0, net: "0.00" }, rows: [], recentRows: [] },
+  }),
   "/api/review/proposals": () => ai.reviewProposals,
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
