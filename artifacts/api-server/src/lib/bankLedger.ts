@@ -1126,7 +1126,7 @@ export async function loadAnnotatedRows(
   ]);
   const aliasBySignature = new Map(aliasRows.map((a) => [a.signature, a.alias]));
   const splitCountById = new Map(splitRows.map((s) => [s.transactionId, Number(s.n)]));
-  const paymentName = await loadPaymentRowNamer(householdId);
+  const paymentName = await loadPaymentRowNamer(householdId, null, rows);
   for (const r of rows) {
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;

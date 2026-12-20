@@ -19,8 +19,15 @@ export function paymentLabelFor(description: string | null | undefined, debtShow
 
 export type PaymentRowNamer = (row: { description: string; debtId?: string | null }) => string | null;
 
-/** One read of the household's debts and card names; the returned function is pure. */
-export async function loadPaymentRowNamer(householdId: string, ownerUserId?: string | null): Promise<PaymentRowNamer> {
+/** Could this row be a payment to a linked card? (A debt id and the payment words.) */
+export const isLinkedPaymentRow = (r: { description?: string | null; debtId?: string | null }): boolean => !!r.debtId && !!r.description && r.description.startsWith(PAYMENT_PREFIX);
+
+/**
+ * One read of the household's debts and card names; the returned function is pure. When `rows` is given and none of them is a
+ * linked payment, nothing is read at all (the common list).
+ */
+export async function loadPaymentRowNamer(householdId: string, ownerUserId?: string | null, rows?: ReadonlyArray<{ description?: string | null; debtId?: string | null }>): Promise<PaymentRowNamer> {
+  if (rows && !rows.some(isLinkedPaymentRow)) return () => null;
   const debts = await db
     .select({ id: debtsTable.id, name: debtsTable.name, type: debtsTable.type, plaidAccountId: debtsTable.plaidAccountId })
     .from(debtsTable)

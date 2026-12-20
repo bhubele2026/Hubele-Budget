@@ -22,7 +22,8 @@ vi.mock("../middlewares/requireAuth", () => ({
 import { db, debtsTable, plaidAccountsTable, plaidItemsTable, settingsTable, transactionsTable } from "@workspace/db";
 import transactionsRouter from "../routes/transactions";
 import { loadAnnotatedRows } from "../lib/bankLedger";
-import { paymentLabelFor } from "../lib/paymentRowName";
+import { answerOf } from "../lib/clickInRows";
+import { loadPaymentRowNamer, paymentLabelFor } from "../lib/paymentRowName";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
 const app = express();
@@ -101,5 +102,24 @@ describe("one name per card", () => {
     expect(String(annotated.get(ids.loose)!.displayName)).toBe("Payment — Old Card");
     expect(after[ids.linked]!.displayName).toBe("Payment — Maple Rewards ••1234");
     expect(after[ids.paidOff]!.displayName).toBe("Payment — Maple Rewards ••1234 (PAID OFF)");
+  });
+
+  it("⭐ the click-in rows path names a linked payment by the card's current name; a loose payment keeps its text", async () => {
+    const item = (txId: string, description: string) => ({ txId, date: "2026-06-10", description, plaidAccountId: null, categoryId: null, pending: false, cents: 10000 });
+    const r = await answerOf(HH, [item(ids.linked, "Payment — Maple Rewards Saved 1234"), item(ids.paidOff, "Payment — Maple Rewards Saved 1234 (PAID OFF)"), item(ids.loose, "Payment — Old Card")]);
+    const name = Object.fromEntries(r.rows.map((x) => [x.id, x.name]));
+    expect(name[ids.linked]).toBe("Payment — Maple Rewards ••1234");
+    expect(name[ids.paidOff]).toBe("Payment — Maple Rewards ••1234 (PAID OFF)");
+    expect(name[ids.loose]).toBe("Payment — Old Card");
+  });
+
+  it("⭐ a list with no linked payment row reads nothing extra (the namer returns before any query)", async () => {
+    const spy = vi.spyOn(db, "select");
+    const plain = await loadPaymentRowNamer(HH, OWNER, [{ description: "CORNER GROCER", debtId: null }, { description: "Payment — Old Card", debtId: null }, { description: "Gym", debtId: ids.linked }]);
+    expect(spy).not.toHaveBeenCalled();
+    expect(plain({ description: "Payment — Old Card", debtId: ids.linked })).toBeNull();
+    await loadPaymentRowNamer(HH, OWNER, [{ description: "Payment — Old Card", debtId: ids.linked }]);
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

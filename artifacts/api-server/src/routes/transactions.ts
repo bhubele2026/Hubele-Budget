@@ -179,7 +179,7 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
     : { expiredHold: new Set<string>(), expiredPair: new Set<string>() };
   // ⭐ A hand-entered payment row names its card through its debt link (`loadPaymentRowNamer`): the card's name now, never the
   // saved copy. Display only.
-  const paymentName = await loadPaymentRowNamer(req.householdId!, req.householdOwnerId);
+  const paymentName = await loadPaymentRowNamer(req.householdId!, req.householdOwnerId, rows);
   const annotated = rows.map((r) => {
     // (#888) displayName precedence: a user/AI alias keyed on the row's
     // stable signature wins; otherwise fall back to cleanMerchant. Never

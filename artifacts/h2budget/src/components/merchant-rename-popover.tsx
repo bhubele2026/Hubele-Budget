@@ -1,4 +1,3 @@
-import { useCardNames } from "@/hooks/use-card-names";
 import { useState, type ReactNode } from "react";
 import { Pencil, Loader2 } from "lucide-react";
 import {
@@ -47,7 +46,6 @@ export function MerchantRenamePopover({
   triggerNode?: ReactNode;
 }) {
   const queryClient = useQueryClient();
-  const cardNames = useCardNames();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const currentName = (tx.displayName || tx.description || "").trim();
@@ -161,9 +159,9 @@ export function MerchantRenamePopover({
             <h4 className="font-medium text-sm">Rename merchant</h4>
             <p
               className="text-[11px] text-muted-foreground truncate mt-0.5"
-              title={cardNames.inLabel(tx.description)}
+              title={tx.description}
             >
-              {cardNames.inLabel(tx.description)}
+              {tx.description}
             </p>
           </div>
 
