@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { wholePercentChange } from "@workspace/avalanche-core";
 import {
   useGetReportsSpendingFacts,
   getGetReportsSpendingFactsQueryKey,
@@ -141,8 +142,8 @@ export function ChaseInsightStrip({
   // Keep zero and unclassified weeks visible; silence is not a spending total.
 
   // ⚠️ Rounded to whole percent for the chip, so the WORD and the number agree:
-  // a +0.4% move reads "0%", and calling that "up" would be a lie.
-  const pctRounded = pct == null ? null : Math.round(pct);
+  // a +0.4% move reads "0%", and calling that "up" would be a lie. (A change, not a share: `wholePercentChange`, no clamps.)
+  const pctRounded = pct == null ? null : wholePercentChange(pct);
 
   return (
     <section className={card} data-testid="chase-insight-strip">

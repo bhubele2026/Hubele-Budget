@@ -209,6 +209,7 @@ export {
   type DebtFreeRange,
 } from "./debtPlan";
 export { finishOrder, isoDayNumber } from "./finishOrder";
+export { wholePercent, wholePercentChange } from "./wholePercent";
 export {
   classifyLiabilityRow,
   decomposeDelta,

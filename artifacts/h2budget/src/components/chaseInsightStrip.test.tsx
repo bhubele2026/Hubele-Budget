@@ -76,4 +76,15 @@ describe("ChaseInsightStrip — the comparison says what it knows", () => {
     render(<ChaseInsightStrip range={RANGE} />);
     expect(screen.getByTestId("strip-comparison").textContent).toContain("vs $200.00 last");
   });
+
+  it("the change chip reads flat for +0.3% (it rounds to 0) and up 1% for +0.6%", () => {
+    facts.prev = { householdSpend: { total: 800 }, byCategory: [] };
+    facts.cur = { householdSpend: { total: 802 }, byCategory: [] };
+    const { unmount } = render(<ChaseInsightStrip range={RANGE} />);
+    expect(screen.getByTestId("chase-insight-strip").querySelector(".chip")!.textContent).toBe("flat 0%");
+    unmount();
+    facts.cur = { householdSpend: { total: 805 }, byCategory: [] };
+    render(<ChaseInsightStrip range={RANGE} />);
+    expect(screen.getByTestId("chase-insight-strip").querySelector(".chip")!.textContent).toBe("up 1%");
+  });
 });

@@ -1,4 +1,5 @@
 import type { Picture } from "./words";
+import { wholePercent } from "@workspace/avalanche-core";
 import { DOW_LONG, countWord, monthName, toCents, usd } from "./words";
 
 export interface CalDay {
@@ -78,7 +79,7 @@ export function calendarModel(p: Picture): CalendarModel {
   const month = monthName(p.monthStart);
   const enough = days.length >= 7 && total > 0 && byDow[top]!.n >= 2;
   const headline = enough
-    ? `${DOW_LONG[top]} carry ${Math.round((100 * byDow[top]!.c) / total)}% of ${month}’s weekly spending so far`
+    ? `${DOW_LONG[top]} carry ${wholePercent((100 * byDow[top]!.c) / total)}% of ${month}’s weekly spending so far`
     : total > 0
       ? `${usd(total / 100)} spent on weekly lines so far in ${month}`
       : `Nothing spent on weekly lines so far in ${month}`;

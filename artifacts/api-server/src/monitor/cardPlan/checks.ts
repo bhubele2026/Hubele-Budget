@@ -1,4 +1,4 @@
-import { monthBounds, plainDay } from "@workspace/avalanche-core";
+import { monthBounds, plainDay, wholePercent } from "@workspace/avalanche-core";
 import { addDaysISO } from "../../lib/householdClock";
 import { isItsCategorysPlan, similarAmount, steadySpacing, REPEAT_MIN_DOLLARS } from "../detectors/repeatUnplanned";
 import { shortHash } from "../hash";
@@ -199,8 +199,10 @@ function caps(facts: CardPlanFacts, out: Out): void {
     // The tally is what was charged, net of refunds on the same rows.
     const tally = -rows.reduce((t, r) => t + cents(r.amount), 0) / 100;
     const pct = (tally / rule.amount) * 100;
-    const text = `${rule.label}: ${say(tally)} of the ${say(rule.amount)} cap so far this year (${Math.floor(pct)}%).`;
-    const figures = { tally, cap: rule.amount, percent: Math.floor(pct) };
+    // The line reads the rounded whole percent (the one rule); the thresholds below compare the unrounded value.
+    const shown = wholePercent(pct);
+    const text = `${rule.label}: ${say(tally)} of the ${say(rule.amount)} cap so far this year (${shown}%).`;
+    const figures = { tally, cap: rule.amount, percent: shown };
     const base = { check: "cap" as const, ruleRef: rule.ref, txnIds: ids(rows.filter((r) => r.amount < 0)), figures };
     if (pct >= 100) out.broken.push({ ...base, key: `cap:${rule.ref}:${year}:100`, text: `${text} At the cap.`, flag: true, severity: "watch" });
     else if (pct >= CAP_WARN_PERCENT) out.comingUp.push({ ...base, key: `cap:${rule.ref}:${year}:80`, text: `${text} Nearing the cap.`, flag: true, severity: "info" });

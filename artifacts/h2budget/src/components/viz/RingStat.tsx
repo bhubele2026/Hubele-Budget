@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { wholePercent } from "@workspace/avalanche-core";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ export function RingStat({
 
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const label = centerText ?? `${Math.round(pct * 100)}%`;
+  const label = centerText ?? `${wholePercent(pct * 100)}%`;
 
   return (
     <div

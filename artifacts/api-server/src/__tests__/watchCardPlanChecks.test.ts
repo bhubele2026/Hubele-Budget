@@ -191,6 +191,25 @@ describe("4. category cap on a card per year", () => {
     const r = buildCardPlanReport(facts({ rules: [cap], rows: [lastYear, spend(900), refund] }));
     expect(of(r.followed, "cap")[0]!.text).toContain("$750 of the");
   });
+  it("the percent rounds, it does not drop: just over half a point reads the next whole number, in the text and in figures", () => {
+    const r = buildCardPlanReport(facts({ rules: [cap], rows: [spend(509.3)] })); // 50.93%
+    const line = of(r.followed, "cap")[0]!;
+    expect(line.text).toContain("(51%)");
+    expect(line.figures).toMatchObject({ percent: 51 });
+    const low = buildCardPlanReport(facts({ rules: [cap], rows: [spend(504.9)] })); // 50.49%
+    expect(of(low.followed, "cap")[0]!.figures).toMatchObject({ percent: 50 });
+  });
+  it("99.6% reads 99 and is not yet at the cap; the thresholds compare the unrounded value", () => {
+    const near = buildCardPlanReport(facts({ rules: [cap], rows: [spend(996)] }));
+    expect(near.broken).toHaveLength(0);
+    expect(near.comingUp[0]!.text).toContain("(99%)");
+    const at = buildCardPlanReport(facts({ rules: [cap], rows: [spend(1000)] }));
+    expect(at.broken[0]!.text).toContain("(100%)");
+    // 79.6% rounds to 80 but is below the warning line: still followed.
+    const under = buildCardPlanReport(facts({ rules: [cap], rows: [spend(796)] }));
+    expect(under.comingUp).toHaveLength(0);
+    expect(of(under.followed, "cap")[0]!.text).toContain("(80%)");
+  });
 });
 
 describe("5. a recurring charge not on the plan list", () => {

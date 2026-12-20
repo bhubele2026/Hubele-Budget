@@ -1,4 +1,5 @@
 import { monthBounds } from "@/lib/householdDay";
+import { wholePercent } from "@workspace/avalanche-core";
 import { monthShare } from "@/ui";
 import { shortDate } from "@/lib/dates";
 
@@ -32,5 +33,5 @@ export function dayWord(iso: string): string {
 
 /** Percent of the plan spent, whole number; null when there is no plan. */
 export function percentSpent(spent: number, plan: number): number | null {
-  return plan > 0 ? Math.round((spent / plan) * 100) : null;
+  return plan > 0 ? wholePercent((spent / plan) * 100) : null;
 }

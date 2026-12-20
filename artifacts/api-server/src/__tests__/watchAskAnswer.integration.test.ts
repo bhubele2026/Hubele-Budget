@@ -202,7 +202,7 @@ describe("AI off: the fixed questions", () => {
     ["What's our next bill?", /Next bill: .+ \$\d[\d,]* on [A-Z][a-z]{2} \d{1,2}\./],
     ["are any bills late?", /(Late: Cedar Rent \$1,200 \(due [A-Z][a-z]{2} 2\)|Nothing is late\.)/],
     ["what subscriptions do we pay", /Repeat charges: Streamly \$15/],
-    ["how much debt do we have", /^\$11,600 owed across 2 debts, \d+(\.\d)?% paid off\./],
+    ["how much debt do we have", /^\$11,600 owed across 2 debts, \d+% paid off\./],
     ["when are we debt free?", /^Debt-free (in|between) [A-Z][a-z]{2} \d{4}/],
     ["what is our cash low point", /Lowest point \$[\d,-]+ on [A-Z][a-z]{2} \d{1,2}/],
     ["What did we spend at Harbor Market this month?", /^\$48 at Harbor Market this month, 1 charge\./],

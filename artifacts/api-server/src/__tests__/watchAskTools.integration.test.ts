@@ -19,7 +19,7 @@ vi.mock("../middlewares/requireAuth", () => ({
 
 import { db, debtsTable, householdMetricsDailyTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
-import { effectiveDebtBalance } from "@workspace/avalanche-core";
+import { effectiveDebtBalance, wholePercent } from "@workspace/avalanche-core";
 import spineRouter from "../routes/spine";
 import budgetRouter, { prepareBudgetCategories, prepareBudgetMonth } from "../routes/budget";
 import reportsRouter from "../routes/reports";
@@ -203,7 +203,7 @@ describe("debts", () => {
     expect(d.total.cents).toBe(active.reduce((t, x) => t + Math.round(effectiveDebtBalance(x) * 100), 0));
     expect(d.total.cents).toBe(320000 + 840000);
     const spine = await get<{ debt: { payoffPct: number | null } }>("/spine");
-    expect(d.payoffPct).toBe(spine.debt.payoffPct === null ? null : Math.round(spine.debt.payoffPct * 10) / 10);
+    expect(d.payoffPct).toBe(spine.debt.payoffPct === null ? null : wholePercent(spine.debt.payoffPct));
     const plan = await get<{ range: { earliestMonth: string | null; latestMonth: string | null }; confirmedMtd: number; paidDownGenuineMtd: number; extraMonthly: number }>("/debt-plan");
     expect(d.debtFree).toEqual({ earliestMonth: plan.range.earliestMonth, latestMonth: plan.range.latestMonth });
     expect([d.paidThisMonth.cents, d.paidDownThisMonth.cents, d.extraMonthlyPlan.cents]).toEqual([c(plan.confirmedMtd), c(plan.paidDownGenuineMtd), c(plan.extraMonthly)]);

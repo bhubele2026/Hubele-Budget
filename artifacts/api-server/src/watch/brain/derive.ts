@@ -1,4 +1,4 @@
-import { envelopeRow } from "@workspace/avalanche-core";
+import { envelopeRow, wholePercent } from "@workspace/avalanche-core";
 import { fit, median, monthWords, ordinal, plural, say, tidyName, WEEKDAYS } from "./format";
 import type { BrainData, Fact, WeekSpend } from "./types";
 
@@ -195,7 +195,7 @@ export const habitFacts: Deriver = (d) => {
   out.push({
     key: "habits.weekend",
     topic: "habits",
-    statement: `About ${Math.round(weekendBp / 100)}% of weekly spending lands on the weekend.`,
+    statement: `About ${wholePercent(weekendBp / 100)}% of weekly spending lands on the weekend.`,
     keyFigure: weekendBp,
     shape: "weekend",
     data: { weekendBp, weeks: weeks.length },
@@ -272,7 +272,7 @@ export const debtFacts: Deriver = (d) => {
   const live = debts.rows.filter((r) => r.active && r.balanceCents > 0);
   if (live.length === 0) return null;
   const out: Fact[] = [];
-  const pct = debts.payoffPct === null ? null : Math.round(debts.payoffPct);
+  const pct = debts.payoffPct === null ? null : wholePercent(debts.payoffPct);
   out.push({
     key: "debts.summary",
     topic: "debts",

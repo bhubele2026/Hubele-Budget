@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { wholePercent } from "@workspace/avalanche-core";
 import { formatCurrency } from "@/lib/utils";
 
 export type StackSegment = {
@@ -43,7 +44,7 @@ export function StackBar({
   // A caller with a declared denominator (the Spending tile) hands each segment its `share`; a pure
   // mix (no `share`) is a share of the segments' own sum.
   const shareText = (s: StackSegment) =>
-    s.share ?? `${Math.round(((Number(s.value) || 0) / total) * 100)}%`;
+    s.share ?? `${wholePercent(((Number(s.value) || 0) / total) * 100)}%`;
 
   return (
     <div className={cn("w-full", className)}>

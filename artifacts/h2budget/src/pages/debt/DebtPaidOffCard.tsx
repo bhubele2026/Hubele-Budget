@@ -13,6 +13,7 @@
 // which must never ride on the landing chunk: the Overview loads this file with
 // `React.lazy`, as it does `PayThisFridayRow`. The chart is a further lazy chunk.
 
+import { wholePercent } from "@workspace/avalanche-core";
 import { Suspense } from "react";
 import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -105,7 +106,7 @@ export function DebtPaidOffCard({
       <Label>Debt paid off</Label>
       <div className="mt-2 flex items-baseline gap-2.5">
         <span data-testid="avalanche-payoff-pct">
-          <BigNumber value={pct != null ? `${Math.round(pct)}%` : "—"} />
+          <BigNumber value={pct != null ? `${wholePercent(pct)}%` : "—"} />
         </span>
         {p.debts ? (
           <Clickable

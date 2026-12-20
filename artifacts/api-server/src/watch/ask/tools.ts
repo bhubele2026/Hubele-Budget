@@ -10,7 +10,7 @@ import {
   recurringItemsTable,
   transactionsTable,
 } from "@workspace/db";
-import { debtBasisLabels, envelopeRow, groupOfLine, effectiveDebtBalance, inPayoffPopulation, payoffPct } from "@workspace/avalanche-core";
+import { debtBasisLabels, envelopeRow, groupOfLine, effectiveDebtBalance, inPayoffPopulation, payoffPct, wholePercent } from "@workspace/avalanche-core";
 import { basisDayOf, isFullRecordDay } from "../../lib/watch/recordDays";
 import type { AgentTool } from "../../ai/provider";
 import { buildBudgetMonthView } from "../../routes/budget";
@@ -567,7 +567,7 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
   const rest = plan.planned60d.filter((p) => p.date.slice(0, 7) === monthKey);
   const raw: Debts = {
     total: b.m(balances.reduce((t, d) => t + d.cents, 0)),
-    payoffPct: pct === null ? null : b.p(Math.round(pct * 10) / 10),
+    payoffPct: pct === null ? null : b.p(wholePercent(pct)),
     debts: balances
       .sort((a, c) => c.cents - a.cents || a.name.localeCompare(c.name))
       .slice(0, MAX_ROWS)

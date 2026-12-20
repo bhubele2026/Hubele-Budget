@@ -1,4 +1,5 @@
 import type { Picture } from "./words";
+import { wholePercent } from "@workspace/avalanche-core";
 import { overSentence, overSummary } from "./boxesModel";
 import { countWord, toCents, usd } from "./words";
 
@@ -56,7 +57,7 @@ export function funnelModel(p: Picture): FunnelModel {
     const afterC = toCents(l.leftAfter);
     const key = l.key as FunnelKey;
     const noPlan = planC <= 0;
-    const pct = takeC > 0 ? Math.round((planC / takeC) * 100) : 0;
+    const pct = takeC > 0 ? wholePercent((planC / takeC) * 100) : 0;
     return {
       key,
       name: NAME[key],
