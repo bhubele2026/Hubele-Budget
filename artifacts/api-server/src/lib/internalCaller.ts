@@ -19,8 +19,8 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 /** The member this request acts as when it is the server's own warm; null for every other request. */
 export function internalCaller(req: Request): string | null {
-  const given = req.headers[INTERNAL_HEADER];
-  const user = req.headers[INTERNAL_USER_HEADER];
+  const given = req.headers?.[INTERNAL_HEADER];
+  const user = req.headers?.[INTERNAL_USER_HEADER];
   if (typeof given !== "string" || typeof user !== "string" || !user) return null;
   if (!LOOPBACK.has(req.socket?.remoteAddress ?? "")) return null;
   const a = Buffer.from(given);

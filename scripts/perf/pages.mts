@@ -38,10 +38,10 @@ const INIT = `
       else if (s.skStart >= 0) { s.skTotal += now - s.skStart; s.skStart = -1; }
       const main = document.querySelector("main") || document.body;
       const txt = (main.innerText || "").replace(/\\s+/g, " ").length;
-      if (s.real < 0 && !sk && txt > 150 && s.t0 >= 0 && now - s.lastSk > 150 && document.querySelector('nav,header')) s.real = now - s.t0;
+      if (s.real < 0 && !sk && txt > 150 && s.t0 >= 0 && (!s.want || location.pathname === s.want) && now - s.lastSk > 150 && document.querySelector('nav,header')) s.real = now - s.t0;
       requestAnimationFrame(tick);
     };
-    w.__realReset = () => { w.__real = { t0: performance.now(), lastSk: -1, skTotal: 0, skStart: -1, real: -1 }; };
+    w.__realReset = (want) => { w.__real = { t0: performance.now(), lastSk: -1, skTotal: 0, skStart: -1, real: -1, want }; };
     w.__real.t0 = 0; requestAnimationFrame(tick);
   })();
 `;
@@ -80,7 +80,7 @@ const browser = await chromium.launch({ headless: true });
 const ctxOpts = { viewport: { width: 1440, height: 900 }, colorScheme: "dark" as const, timezoneId: "America/Chicago", extraHTTPHeaders: { "x-perf-user": rig.user } };
 try {
   // Warm the server once (JIT, pool) with a throwaway load, as a running service would be.
-  for (const path of PAGES) {
+  for (const path of process.env.ONLY_NAV ? [] : PAGES) {
     const cold = mk(path, "cold open (fresh profile)");
     const back = mk(path, "return visit (same profile)");
     for (let i = 0; i < ITER; i++) {
@@ -113,8 +113,7 @@ try {
       await page.goto(`${BASE}/home`, { waitUntil: "commit" });
       await waitReal(page);
       await page.waitForTimeout(4000);
-      const t0 = await page.evaluate(() => { (window as unknown as { __realReset: () => void }).__realReset(); return performance.now(); });
-      void t0;
+      await page.evaluate((want) => (window as unknown as { __realReset: (w: string) => void }).__realReset(want), path);
       const link = page.locator(`a[href="${path}"]`).first();
       if (!(await link.count())) { await ctx.close(); continue; }
       await link.click();

@@ -106,6 +106,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  delete process.env.RESPONSE_CACHE;
   delete process.env.LEDGER_CACHE;
   await new Promise<void>((res) => server.close(() => res()));
   vi.useRealTimers();
@@ -114,6 +115,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   ACTOR = A;
+  // This file tests the ledger cache under the page answers' cache (responseCache.integration.test.ts tests that one).
+  process.env.RESPONSE_CACHE = "off";
   delete process.env.LEDGER_CACHE;
   vi.setSystemTime(RICH_NOW);
   _resetLedgerCacheForTests();
