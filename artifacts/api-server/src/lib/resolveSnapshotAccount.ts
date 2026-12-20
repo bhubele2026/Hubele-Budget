@@ -54,6 +54,7 @@ function identityOf(row: {
   return { name: row.name ?? null, mask: row.mask ?? null, subtype: row.subtype ?? null };
 }
 
+/** (Older links stored no type at all; the mask fallback still accepts those, never a known card or loan.) */
 /** A bank account (cash): checking, savings or any depository account. Never a card or a loan. */
 export function isBankAccount(a: { type: string | null; subtype: string | null }): boolean {
   return a.type === "depository" || a.subtype === "checking" || a.subtype === "savings";
@@ -108,7 +109,9 @@ export async function resolveSnapshotAccount(args: {
   //    identity is not — "··5526" still names one physical account.
   if (bankSnapshotMask) {
     const byMask = uniqueRow(
-      householdAccounts.filter((a) => a.mask === bankSnapshotMask && isBankAccount(a)),
+      householdAccounts.filter(
+        (a) => a.mask === bankSnapshotMask && (isBankAccount(a) || (!a.type && !a.subtype)),
+      ),
     );
     if (byMask) {
       logResolution(householdId, bankSnapshotAccountId, byMask.accountId, "snapshot mask");
