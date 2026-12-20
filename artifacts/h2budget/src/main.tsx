@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import { bootTheme } from "./lib/theme";
+import { installClosingReleasesClicks } from "./lib/overlayClose";
 import { markReady, observeWebVitals } from "./lib/perfMarks";
 
 // (PERF-0) LCP, CLS and INP kept in window.__h2perf; nothing is sent.
@@ -63,4 +64,5 @@ const container = document.getElementById("root")!;
 // bands stacked for a frame.
 container.replaceChildren();
 
+installClosingReleasesClicks();
 createRoot(container).render(<App />);

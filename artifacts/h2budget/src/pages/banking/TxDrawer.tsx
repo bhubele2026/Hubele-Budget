@@ -1,3 +1,4 @@
+import { Collapse } from "@/components/collapse";
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -109,9 +110,9 @@ export function TxDrawer({
                 {formatDisplayAmount(Number(row.amount))}
               </span>
             </div>
-            {tx && tx.description && tx.description !== (tx.displayName || row.name) ? (
-              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx.description}</p>
-            ) : null}
+            <Collapse open={Boolean(tx && tx.description && tx.description !== (tx.displayName || row.name))}>
+              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx?.description}</p>
+            </Collapse>
 
             {children ? <div className="border-t border-brand-line pt-3">{children}</div> : null}
 

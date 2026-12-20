@@ -1,3 +1,4 @@
+import { swapUntilReady } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { segment } from "@/components/next/Toolbar";
 import { useSlidingPill } from "@/lib/motion";
@@ -265,7 +266,7 @@ export default function ForecastPage({
     },
     { url: !renderNext },
   );
-  const setHorizonDays = (n: number) => setHorizonUrl(n);
+  const setHorizonDays = (n: number) => swapUntilReady(() => setHorizonUrl(n));
   const horizonFromDayLink = useRef(horizonDays !== (storedHorizon() ?? DEFAULT_HORIZON) && !hasHorizonParam());
   // The address always names the horizon on screen (written back, no history entry).
   useEffect(() => {
@@ -1441,7 +1442,7 @@ export default function ForecastPage({
         </div>
       )}
 {(otherScope || otherFrom) && (
-        <p className="text-micro text-neutral-600" role="status" data-testid="forecast-other-scope">
+        <p className="sr-only" role="status" data-testid="forecast-other-scope">
           {otherScope ? `Showing ${otherScope.shown} days while ${otherScope.asked} days loads.` : null}
           {otherScope && otherFrom ? " " : null}
           {otherFrom ? `Showing from ${formatDate(otherFrom.shown)} while ${formatDate(otherFrom.asked)} loads.` : null}
