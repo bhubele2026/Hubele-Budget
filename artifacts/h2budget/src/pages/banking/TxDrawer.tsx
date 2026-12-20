@@ -112,8 +112,9 @@ export function TxDrawer({
                 {formatDisplayAmount(Number(row.amount))}
               </span>
             </div>
-            <Collapse open={Boolean(tx && tx.description && tx.description !== (tx.displayName || row.name))}>
-              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx?.description ? cardNames.inLabel(tx.description) : null}</p>
+            {/* The bank's own words, exactly as it sent them: never rewritten, and never on a hand-entered row (its words are ours). */}
+            <Collapse open={Boolean(tx && tx.description && tx.source !== "manual" && cardNames.inLabel(tx.description) !== (tx.displayName || row.name) && tx.description !== (tx.displayName || row.name))}>
+              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx?.description}</p>
             </Collapse>
 
             {children ? <div className="border-t border-brand-line pt-3">{children}</div> : null}

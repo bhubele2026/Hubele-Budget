@@ -94,8 +94,8 @@ const budgetGroupOf = (g: "bills" | "everyday" | "debt" | "income" | undefined):
 const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "extra"];
 
 /**
- * The month's lines as the picture reads them (and its paychecks): the Budget month view's lines, each placed by the picker's
- * group rule. Shared by the picture and by `GET /budget/picture/layer-lines`, so a layer's pieces are the lines it adds up.
+ * The month's lines as the picture reads them (and its paychecks): the Budget month view's lines, each placed by Budget's own
+ * group (`budgetGroupsOf`). Shared by the picture and by `GET /budget/picture/layer-lines`, so a layer's pieces are the lines it adds up.
  */
 export async function readPictureLines(
   ctx: { householdId: string; householdOwnerId: string; userId: string },

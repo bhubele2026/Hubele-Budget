@@ -92,11 +92,13 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
           .where(eq(merchantAliasesTable.householdId, householdId))
       : Promise.resolve([] as Array<{ signature: string; alias: string }>),
   ]);
-  // A hand-entered payment names its card through its debt link, not the words saved on the row.
-  const paymentName = await loadPaymentRowNamer(householdId);
-  const debtOfTx = shown.some((i) => /^[0-9a-f-]{36}$/i.test(i.txId))
-    ? new Map((await db.select({ id: transactionsTable.id, debtId: transactionsTable.debtId }).from(transactionsTable).where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, shown.map((i) => i.txId).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))))).map((r) => [r.id, r.debtId] as const))
+  // A hand-entered payment names its card through its debt link, not the words saved on the row. Nothing is read unless a
+  // listed row is worded like one.
+  const maybePay = shown.filter((i) => i.description.startsWith("Payment — ") && /^[0-9a-f-]{36}$/i.test(i.txId));
+  const debtOfTx = maybePay.length > 0
+    ? new Map((await db.select({ id: transactionsTable.id, debtId: transactionsTable.debtId }).from(transactionsTable).where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, maybePay.map((i) => i.txId))))).map((r) => [r.id, r.debtId] as const))
     : new Map<string, string | null>();
+  const paymentName = await loadPaymentRowNamer(householdId, null, shown.map((i) => ({ description: i.description, debtId: debtOfTx.get(i.txId) })));
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
   const categoryName = new Map(categories.map((c) => [c.id, c.name] as const));
   const aliasBySignature = new Map(aliases.map((a) => [a.signature, a.alias] as const));

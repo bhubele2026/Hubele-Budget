@@ -455,7 +455,7 @@ export function barColorForSign(value: number): string {
  * turn the orange brown on a dark card, dark uses a neutral link and the node keeps the solid orange.
  *   quiet / soft  a box on or under plan, a day with nothing spent
  *   cal / calInk  the calendar's four shades (under $50 … $150 and up) and the ink on each
- *   group         the river's six tones: bills, weekly spending, cards and loans, extra payment, neutral (left over, paychecks, savings), everyday
+ *   group         the river's six tones: bills, everyday (tone 1: the weekly lines are in it), cards and loans, extra payment, neutral (left over, paychecks, savings), tone 5 (unused by the picture)
  *   link          the translucent link of each group, pre-mixed to a solid so no half-alpha orange ever sits on black
  *   under         the "Under by" marker
  */

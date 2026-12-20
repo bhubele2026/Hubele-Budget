@@ -289,7 +289,7 @@ describe("AccountTransactionRow", () => {
   it("(G2 item 9) a recorded payment's name shows the card's one name; the title says it too (no saved copy of the old name is shown)", () => {
     render(
       <AccountTransactionRow
-        tx={{ ...tx, description: "Payment — Old Saved Card" } as Transaction}
+        tx={{ ...tx, description: "Payment — Old Saved Card", debtId: "d1", displayName: "Payment — Short Card ••4410" } as Transaction}
         selected={false}
         onToggleSelect={() => {}}
         categories={[]}
