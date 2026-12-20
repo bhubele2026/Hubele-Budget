@@ -405,9 +405,10 @@ async function makeCtx(page: Page, measuring: boolean): Promise<Ctx> {
     async go(route) {
       if (pathOf(page) === route) return;
       // reach a page the way a person does: through the links
+      const real = async (l: import("@playwright/test").Locator) => { await l.waitFor({ state: "visible", timeout: 8000 }); const b = await l.boundingBox(); if (!b) throw new Error("no box"); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
       const hop = async (sel: string) => {
         const l = page.locator(sel).first();
-        if (await l.count()) { await l.click(); await c.settle(); return true; }
+        if (await l.count()) { await real(l); await c.settle(); return true; }
         return false;
       };
       const top: Record<string, string> = { "/home": "topnav-overview", "/banking": "topnav-banking", "/amex": "topnav-cards", "/budget": "topnav-budget", "/debt": "topnav-debt", "/forecast": "topnav-forecast" };
@@ -419,8 +420,8 @@ async function makeCtx(page: Page, measuring: boolean): Promise<Ctx> {
         return;
       }
       if (route === "/settings") {
-        await page.locator('[data-testid="topnav-more"]').click();
-        await page.locator('[role="menuitem"]', { hasText: "Settings" }).first().click();
+        await real(page.locator('[data-testid="topnav-more"]'));
+        await real(page.locator('[role="menuitem"]', { hasText: "Settings" }).first());
         await c.settle();
         return;
       }
@@ -564,6 +565,104 @@ async function coldRows(browser: Browser, rows: Row[]) {
     row.pass = row.fails.length === 0;
     console.log(`${row.pass ? "ok  " : "FAIL"} ${row.name}`); for (const n of row.notes) console.log("      " + n);
     rows.push(row);
+  }
+}
+
+/**
+ * REAL-POINTER ESCAPE-THEN-CLICK. Every case here is a fresh page and real mouse input at coordinates (page.mouse.click, never
+ * a locator click, never `force`, never a script click), because a scripted click ignores `pointer-events` and the fading scrim:
+ * the first version of the harness "passed" a pop-up whose next click did nothing. A case does not pass when the page merely
+ * looks calm. The click must LAND: its effect (the next pop-up, the picker, the menu, the new page) has to appear.
+ *   open A, close it (Escape, the Close button or the scrim), click B `delay` ms later (0, 100, 250 and 600), B must open.
+ */
+const SHOW = `[...document.querySelectorAll("button")].filter((b) => b.querySelector(".sr-only")?.textContent?.includes(", Show")).map((b) => { const r = b.getBoundingClientRect(); return { t: (b.textContent || "").slice(0, 30), x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2), ok: r.width > 0 && r.y > 60 && r.y < 860 }; }).filter((f) => f.ok)`;
+async function escapeRows(browser: Browser, rows: Row[]) {
+  type Case = { id: string; name: string; run: (pg: Page, d: number) => Promise<string[]> };
+  const centre = async (pg: Page, sel: string, nth = 0) => { const b = await pg.locator(sel).nth(nth).boundingBox(); if (!b) throw new Error("no box " + sel); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const leaveHow = async (pg: Page, how: string) => {
+    if (how === "escape") return void (await pg.keyboard.press("Escape"));
+    if (how === "close") { const b = await pg.locator('[data-testid="details-popup"] button:has-text("Close")').first().boundingBox(); if (!b) throw new Error("no close button"); return void (await pg.mouse.click(b.x + b.width / 2, b.y + b.height / 2)); }
+    return void (await pg.mouse.click(6, 6)); // the scrim
+  };
+  const popupCase = (page: string, route: string, how: string): Case => ({
+    id: `esc-${page}-${how}`, name: `Real pointer, ${how === "escape" ? "Escape" : how === "close" ? "Close button" : "scrim"} then click another figure: ${page}`,
+    run: async (pg, d) => {
+      await pg.goto(BASE + route); await pg.waitForSelector('[data-testid="app-header"]'); await sleep(3500);
+      const figs = (await pg.evaluate(SHOW)) as Array<{ t: string; x: number; y: number }>;
+      if (figs.length < 2) return ["needs two figures, found " + figs.length];
+      await pg.mouse.click(figs[0]!.x, figs[0]!.y);
+      await pg.waitForSelector('[data-testid="details-popup"][data-state="open"]', { timeout: 8000 });
+      await sleep(900);
+      const titleA = await pg.locator('[data-testid="details-title"]').first().textContent();
+      await leaveHow(pg, how);
+      const t0 = Date.now();
+      const rest = d - (Date.now() - t0); if (rest > 0) await sleep(rest);
+      const fresh = ((await pg.evaluate(SHOW)) as Array<{ x: number; y: number }>)[1];
+      if (!fresh) return ["the second figure was not on screen"];
+      await pg.mouse.click(fresh.x, fresh.y);
+      await sleep(1500);
+      const st = await pg.evaluate(() => ({ open: [...document.querySelectorAll('[data-testid="details-popup"]')].map((e) => e.getAttribute("data-state") + "|" + (e.querySelector('[data-testid="details-title"]')?.textContent || "")), scrims: document.querySelectorAll(".anim-overlay").length, dialogs: document.querySelectorAll('[role="dialog"]').length }));
+      const fails: string[] = [];
+      const o = st.open.filter((x: string) => x.startsWith("open"));
+      if (o.length !== 1) fails.push(`click ${d} ms after the close did not open the next pop-up (${JSON.stringify(st.open)})`);
+      else if (o[0]!.split("|")[1] === titleA) fails.push(`the old pop-up (${titleA}) is what is open`);
+      if (st.scrims > 1) fails.push(`${st.scrims} scrims stacked`);
+      if (st.dialogs > 1) fails.push(`${st.dialogs} dialogs stacked`);
+      return fails;
+    },
+  });
+  const cases: Case[] = [];
+  const pages: Array<[string, string]> = [["budget", "/budget"], ["overview", "/home"], ["banking", "/banking"], ["cards", "/amex"], ["debt", "/debt"], ["forecast", "/forecast"]];
+  for (const [n, r] of pages) cases.push(popupCase(n, r, "escape"));
+  for (const [n, r] of [["budget", "/budget"], ["cards", "/amex"]] as Array<[string, string]>) { cases.push(popupCase(n, r, "close")); cases.push(popupCase(n, r, "scrim")); }
+  const nav = (page: string, route: string, link: string, to: string): Case => ({
+    id: `esc-${page}-nav`, name: `Real pointer, Escape then click a top-bar link: ${page}`,
+    run: async (pg, d) => {
+      await pg.goto(BASE + route); await pg.waitForSelector('[data-testid="app-header"]'); await sleep(3500);
+      const f = ((await pg.evaluate(SHOW)) as Array<{ x: number; y: number }>)[0]; if (!f) return ["no figure"];
+      await pg.mouse.click(f.x, f.y); await pg.waitForSelector('[data-testid="details-popup"][data-state="open"]', { timeout: 8000 }); await sleep(900);
+      await pg.keyboard.press("Escape"); if (d) await sleep(d);
+      const c = await centre(pg, `[data-testid="${link}"]`); await pg.mouse.click(c.x, c.y);
+      await sleep(1500);
+      return new URL(pg.url()).pathname === to ? [] : [`the link click ${d} ms after Escape did nothing (still on ${new URL(pg.url()).pathname})`];
+    },
+  });
+  cases.push(nav("budget", "/budget", "topnav-forecast", "/forecast"), nav("cards", "/amex", "topnav-debt", "/debt"));
+  const layer = (id: string, name: string, route: string, prep: (pg: Page) => Promise<void>, trig: string, panel: string): Case => ({
+    id, name,
+    run: async (pg, d) => {
+      await pg.goto(BASE + route); await pg.waitForSelector('[data-testid="app-header"]'); await sleep(3500); await prep(pg);
+      await pg.locator(trig).first().evaluate((e) => e.scrollIntoView({ block: "center" })); await sleep(300);
+      const a = await centre(pg, trig, 0); await pg.mouse.click(a.x, a.y);
+      await pg.waitForSelector(panel, { timeout: 8000 }); await sleep(900);
+      await pg.keyboard.press("Escape"); if (d) await sleep(d);
+      const b = await centre(pg, trig, 1); await pg.mouse.click(b.x, b.y);
+      await sleep(1500);
+      const n = await pg.locator(panel).count();
+      return n === 1 ? [] : [`the second click ${d} ms after Escape ${n === 0 ? "opened nothing" : "left " + n + " open"}`];
+    },
+  });
+  cases.push(layer("esc-picker", "Real pointer, Escape then click the next category picker", "/banking", async () => {}, '[data-testid^="ny-pick-category"]', '[data-testid="category-chooser-list"]'));
+  cases.push(layer("esc-menu", "Real pointer, Escape then click the next ··· menu", "/banking", async (pg) => { const c = await centre(pg, "summary:has-text('Planned items')"); await pg.mouse.click(c.x, c.y); await sleep(1200); }, '[data-testid^="plan-menu-"]', '[role="menu"]'));
+  const wanted = (id: string) => !ONLY || ONLY.includes(id) || ONLY.some((x) => id.startsWith(x) && x.endsWith("-"));
+  for (const k of cases) {
+    if (!wanted(k.id)) continue;
+    const delays = k.id.endsWith("-close") || k.id.endsWith("-scrim") || k.id.endsWith("-nav") ? [0, 100] : k.id === "esc-picker" || k.id === "esc-menu" ? [0, 100, 250] : [0, 100, 250, 600];
+    for (const d of delays) {
+      const row: Row = { id: `${k.id}-${d}`, name: `${k.name} (${d} ms)`, kind: "esc", pass: true, fails: [], metrics: {}, notes: [] };
+      const cx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: THEME, reducedMotion: "no-preference", timezoneId: "America/Chicago" });
+      try {
+        await cx.addInitScript(([key, v]) => { try { localStorage.setItem(key as string, v as string); } catch { /* */ } }, ["h2:appearance", THEME]);
+        const pg = await cx.newPage();
+        const f = await k.run(pg, d);
+        row.fails.push(...f.map(() => "esc")); row.notes.push(...f);
+      } catch (e) { row.fails.push("error"); row.notes.push(String(e).slice(0, 160)); }
+      await cx.close();
+      row.pass = row.fails.length === 0;
+      row.metrics["delayMs"] = d;
+      console.log(`${row.pass ? "PASS" : "FAIL"} ${row.id.padEnd(28)} ${row.fails.join("") || "-"}`); for (const n of row.notes) console.log("      " + n);
+      rows.push(row);
+    }
   }
 }
 
@@ -772,6 +871,7 @@ async function main() {
     return;
   }
   if (!ONLY || ONLY.some((x) => x.startsWith("cold-"))) await coldRows(browser, rows);
+  if (!ONLY || ONLY.some((x) => x.startsWith("esc-"))) await escapeRows(browser, rows);
   await browser.close();
   const fails = rows.filter((r) => !r.pass);
   const md = [
