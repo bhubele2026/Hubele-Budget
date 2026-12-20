@@ -440,8 +440,8 @@
   --dur-tile: 400ms;    /* a card in a grid */
   --dur-page: 400ms;    /* a page arriving */
   --dur-fade: 400ms;    /* a page cross-fading into the next, light ⇄ dark */
-  --dur-pop: 320ms;     /* a menu, a select, a popover */
-  --dur-overlay: 400ms; /* a dialog, a sheet, a toast — usable at once */
+  --dur-pop: 400ms;     /* a menu, a select, a popover (2026-12-19: slower, deliberate) */
+  --dur-overlay: 450ms; /* a dialog, a sheet, a toast, the details pop-up — usable at once */
   --dur-out: 400ms;     /* anything leaving */
   --dur-travel: 450ms;  /* a selection pill, a tab underline, a bar to its share */
   --dur-roll: 400ms;    /* a figure cross-fading to its new value, in place */
