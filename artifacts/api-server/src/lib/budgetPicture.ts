@@ -2,6 +2,7 @@ import {
   addDaysISO,
   budgetGroupsOf,
   envelopeRow,
+  groupOfLine,
   monthBounds,
   weekBounds,
   weeklyCategoryIdsOf,
@@ -123,7 +124,8 @@ export async function readPictureLines(
     const row = envelopeRow({
       id: l.categoryId,
       name: l.categoryName,
-      group: "bills",
+      // Only the envelope rule reads this group: a debt line (planSource "debts") is never over (envelopeOver.ts).
+      group: groupOfLine(l, weekly) ?? "bills",
       plan: l.plannedAmount,
       spent: l.actualAmount,
       extraToDebt,
@@ -174,8 +176,9 @@ export async function buildBudgetPicture(
   const layers = ORDER.map((key) => {
     const a = acc[key];
     running -= a.planC;
-    // The extra-to-debt line is a payment the household chooses, never "over".
-    const overC = key === "extra" ? 0 : Math.max(0, a.paidC - a.planC);
+    // A debt payment is never "over": the extra-to-debt line is a payment the household chooses, a minimum is a payment owed
+    // (the one over rule, `envelopeRow`: no debt-group line is over, so neither is the minimums layer).
+    const overC = key === "extra" || key === "minimums" ? 0 : Math.max(0, a.paidC - a.planC);
     return {
       key,
       lineCount: a.n,

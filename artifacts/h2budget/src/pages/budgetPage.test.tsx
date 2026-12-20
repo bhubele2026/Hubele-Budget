@@ -186,15 +186,15 @@ describe("headline", () => {
 });
 
 describe("Over list", () => {
-  it("ranks the overs biggest first, marks No budget, never lists the extra-to-debt line", () => {
+  it("ranks the overs biggest first, marks No budget, never lists the extra-to-debt line or a debt minimum (Card A: 130 on a 100 plan is not over)", () => {
     renderPage();
     const rows = within(screen.getByTestId("over-list")).getAllByRole("button").filter((r) => r.getAttribute("data-testid"));
-    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["row-c-shop", "row-c-dine", "row-c-card"]);
+    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual(["row-c-shop", "row-c-dine"]);
     expect(within(rows[0]!).getByText("No budget")).toBeTruthy();
     expect(within(rows[0]!).getByText("$300")).toBeTruthy();
     expect(within(rows[1]!).queryByText("No budget")).toBeNull();
     expect(screen.queryByTestId("row-c-extra")).toBeNull();
-    expect(screen.getByTestId("over-chip").textContent).toBe("$390 over · 3 envelopes");
+    expect(screen.getByTestId("over-chip").textContent).toBe("$360 over · 2 envelopes");
   });
 
   it("carries no suggestion, no week view, no allowance; the month has a Pin chip", () => {
@@ -393,7 +393,7 @@ describe("the weekly spending amount", () => {
 
   it("changes no figure: Over list and headline are the same with or without the grouping", () => {
     renderPage();
-    expect(screen.getByTestId("over-chip").textContent).toBe("$390 over · 3 envelopes");
+    expect(screen.getByTestId("over-chip").textContent).toBe("$360 over · 2 envelopes");
   });
 });
 
@@ -404,7 +404,7 @@ describe("income and debt rows", () => {
     expect(screen.getByTestId("paydays-pay").textContent).toBe("2 paydays");
   });
 
-  it("debt rows beyond the biggest six fold into one row that opens in place; an over row is never folded", () => {
+  it("debt rows beyond the biggest six fold into one row that opens in place; a debt row is never over, so none stays out of the fold for being over", () => {
     const small = Array.from({ length: 7 }, (_, i) =>
       line({ categoryId: `s${i}`, categoryName: `Small ${i}`, planSource: "debts", sourceKind: "auto_debts", plannedAmount: String(10 + i), actualAmount: i === 0 ? "99" : "0" }),
     );
@@ -413,9 +413,10 @@ describe("income and debt rows", () => {
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     // 9 debt rows: the six biggest show, the rest fold.
     expect(screen.getByTestId("fold-debt").textContent).toContain("smaller minimums");
-    expect(screen.getByTestId("row-s0")).toBeTruthy(); // over: stays visible though it is the smallest
+    expect(screen.queryByTestId("row-s0")).toBeNull(); // 99 spent on a 10 plan is not over (a debt minimum): it folds with the smallest
     expect(screen.queryByTestId("row-s1")).toBeNull();
     fireEvent.click(screen.getByTestId("fold-debt"));
+    expect(screen.getByTestId("row-s0")).toBeTruthy();
     expect(screen.getByTestId("row-s1")).toBeTruthy();
   });
 });
@@ -486,10 +487,10 @@ describe("Budget: click into every figure (click-in 2)", () => {
     renderPage();
     fireEvent.click(screen.getByTestId("over-chip-button"));
     await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
-    // over: Shopping 300 (no budget) + Dining 60 + Card A 30 = 390
-    expect(screen.getByTestId("details-figure").textContent).toBe("$390");
-    expect(screen.getByTestId("details-total").textContent).toBe("3 rows · $390.00");
-    expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(39_000);
+    // over: Shopping 300 (no budget) + Dining 60 = 360 (Card A, a debt minimum, is never over)
+    expect(screen.getByTestId("details-figure").textContent).toBe("$360");
+    expect(screen.getByTestId("details-total").textContent).toBe("2 rows · $360.00");
+    expect(sum(amounts(dialog(), "details-piece-amount-"))).toBe(36_000);
     fireEvent.click(within(dialog()).getByRole("button", { name: "Show the rows behind Shopping" }));
     // Shopping: over by $300 = spent 300 (no plan)
     await waitFor(() => expect(screen.getByTestId("details-title").textContent).toBe("Shopping, over by"));
