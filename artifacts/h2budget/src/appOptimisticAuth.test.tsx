@@ -73,6 +73,9 @@ vi.mock("@/components/ui/toaster", () => ({ Toaster: () => null }));
 vi.mock("@/components/plaid-reconnect-listener", () => ({ PlaidReconnectListener: () => null }));
 vi.mock("@/components/version-update-prompt", () => ({ VersionUpdatePrompt: () => null }));
 vi.mock("@/lib/mutationInvalidation", () => ({ onWriteSuccess: () => {} }));
+// The saver halves load lazily on a signed-in listener call; nothing here reads what they write.
+vi.mock("@/lib/lastKnownSave", () => ({ persistLastKnown: () => () => {} }));
+vi.mock("@/lib/queryPersistSave", () => ({ persistQueries: () => () => {} }));
 
 async function boot(path: string, hint: boolean, cookie = false, store?: unknown) {
   vi.resetModules();

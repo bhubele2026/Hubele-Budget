@@ -40,7 +40,7 @@ describe("the idle warm-up list stays in lockstep with the routes", () => {
     for (const h of CHART_ROUTES) expect(routeImporters[h]).toBeTypeOf("function");
   });
 
-  it("every warmed page asks for at least one read of its own, and every read it asks for may sit on disk or is a list that never does", () => {
+  it("every warmed page asks for at least one read of its own, and every read it asks for may sit on disk or is a list that never does", async () => {
     const qc = new QueryClient();
     const seen: string[][] = [];
     vi.spyOn(qc, "prefetchQuery").mockImplementation(((o: { queryKey: readonly unknown[] }) => {
@@ -50,8 +50,8 @@ describe("the idle warm-up list stays in lockstep with the routes", () => {
     for (const h of WARM_PLAN) {
       seen.length = 0;
       warmRouteData(qc, h);
-      // lazy warms (banking, amex) resolve a chunk first: the sync ones are enough to say "this page warms something"
-      if (h !== "/banking" && h !== "/amex") expect(seen.length, `${h} warms nothing`).toBeGreaterThan(0);
+      // lazy warms (banking, amex, watch) resolve a chunk first: wait for the first read
+      await vi.waitFor(() => expect(seen.length, `${h} warms nothing`).toBeGreaterThan(0), { timeout: 5000 });
     }
   });
 });
@@ -84,18 +84,19 @@ describe("what the warm-up asks for is what the pages ask for", () => {
     for (const k of keys) expect(persistable(k), JSON.stringify(k)).toBe(true);
   });
 
-  it("Debt: the weekly plan and its picture are asked BESIDE the settings, unless the settings are known and say monthly", () => {
+  it("Debt: the weekly plan and its picture are asked BESIDE the settings, unless the settings are known and say monthly", async () => {
     warmRouteData(qc, "/debt");
-    expect(has(getGetAvalancheWeeklyQueryKey())).toBe(true);
+    await vi.waitFor(() => expect(has(getGetAvalancheWeeklyQueryKey())).toBe(true), { timeout: 5000 });
     expect(keys.map((k) => k[0])).toContain("/api/avalanche/weekly/picture");
     keys.length = 0;
     qc.setQueryData(getGetAvalancheSettingsQueryKey(), { extraCadence: "monthly" });
     warmRouteData(qc, "/debt");
+    await new Promise((r) => setTimeout(r, 50));
     expect(has(getGetAvalancheWeeklyQueryKey())).toBe(false);
     keys.length = 0;
     qc.setQueryData(getGetAvalancheSettingsQueryKey(), { extraCadence: "weekly" });
     warmRouteData(qc, "/debt");
-    expect(has(getGetAvalancheWeeklyQueryKey())).toBe(true);
+    await vi.waitFor(() => expect(has(getGetAvalancheWeeklyQueryKey())).toBe(true), { timeout: 5000 });
   });
 
   it("Banking: the category list Needs you reads is warmed with the review (Needs you mounts only after the review)", () => {
@@ -103,8 +104,9 @@ describe("what the warm-up asks for is what the pages ask for", () => {
     expect(keys.map((k) => k[0])).toContain("/api/budget/categories");
   });
 
-  it("Watch: the page, its 30-day record, this morning's read and the week review", () => {
+  it("Watch: the page, its 30-day record, this morning's read and the week review", async () => {
     warmRouteData(qc, "/watch");
+    await vi.waitFor(() => expect(keys.length).toBe(7), { timeout: 5000 });
     const p = watchRecordParams(new Date("2026-12-15T18:00:00Z"));
     expect(p).toEqual({ from: "2026-11-16", to: "2026-12-15" });
     expect(keys.map((k) => k[0]).sort()).toEqual([

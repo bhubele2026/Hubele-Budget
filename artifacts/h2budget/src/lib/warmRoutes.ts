@@ -2,36 +2,18 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   getAvalancheExtra,
   getAvalancheSettings,
-  getAvalancheWeekly,
-  getAvalancheWeeklyPicture,
   getBillsSummary,
   getForecast,
   getForecastCashSignal,
   getGetAvalancheExtraQueryKey,
   getGetAvalancheSettingsQueryKey,
-  getGetAvalancheWeeklyPictureQueryKey,
-  getGetAvalancheWeeklyQueryKey,
   getGetBillsSummaryQueryKey,
   getGetForecastCashSignalQueryKey,
   getGetForecastQueryKey,
-  getGetWatchBrainQueryKey,
-  getGetWatchFixesQueryKey,
-  getGetWatchLearnedQueryKey,
-  getGetWatchMorningQueryKey,
-  getGetWatchQueryKey,
-  getGetWatchRecordQueryKey,
-  getGetWatchReviewQueryKey,
   getListCategoriesQueryKey,
   getListDebtBalanceHistoryQueryKey,
   getListDebtsQueryKey,
   getListRecurringItemsQueryKey,
-  getWatch,
-  getWatchBrain,
-  getWatchFixes,
-  getWatchLearned,
-  getWatchMorning,
-  getWatchRecord,
-  getWatchReview,
   listCategories,
   listDebtBalanceHistory,
   listDebts,
@@ -106,13 +88,7 @@ export function warmDebt(qc: QueryClient): void {
   void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
   const known = qc.getQueryData<{ extraCadence?: string }>(getGetAvalancheSettingsQueryKey());
   if (known && known.extraCadence !== "weekly") return;
-  const weekly = { staleTime: 5 * 60_000, gcTime: 30 * 60_000 } as const;
-  void qc.prefetchQuery({ queryKey: getGetAvalancheWeeklyQueryKey(), queryFn: ({ signal }) => getAvalancheWeekly({ signal }), ...weekly });
-  void qc.prefetchQuery({
-    queryKey: getGetAvalancheWeeklyPictureQueryKey(),
-    queryFn: ({ signal }) => getAvalancheWeeklyPicture({ signal }),
-    ...weekly,
-  });
+  lazyWarm(async () => (await import("./warmFeatures")).warmDebtWeekly(qc));
 }
 
 /** (PERF) The Forecast page's first reads: the 90-day bundle and its cash signal, and the three lists it reads beside them. */
@@ -126,35 +102,6 @@ export function warmForecast(qc: QueryClient): void {
   void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
   void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
   void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
-}
-
-/** (PERF) The Watch page's first reads, under the page's own keys and cache (`pages/watch/index.tsx`, its week review and morning read). */
-export function warmWatch(qc: QueryClient, now: Date = new Date()): void {
-  const params = watchRecordParams(now);
-  void qc.prefetchQuery({ queryKey: getGetWatchQueryKey(), queryFn: ({ signal }) => getWatch({ signal }), staleTime: 2 * 60_000, gcTime: 30 * 60_000 });
-  void qc.prefetchQuery({
-    queryKey: getGetWatchRecordQueryKey(params),
-    queryFn: ({ signal }) => getWatchRecord(params, { signal }),
-    staleTime: 10 * 60_000,
-    gcTime: 60 * 60_000,
-  });
-  void qc.prefetchQuery({
-    queryKey: getGetWatchMorningQueryKey(),
-    queryFn: ({ signal }) => getWatchMorning({ signal }),
-    staleTime: 60_000,
-    gcTime: 30 * 60_000,
-  });
-  void qc.prefetchQuery({
-    queryKey: getGetWatchReviewQueryKey(),
-    queryFn: ({ signal }) => getWatchReview({ signal }),
-    staleTime: 10 * 60_000,
-    gcTime: 60 * 60_000,
-  });
-  // The Brain and what the Watch has learned sit on the same page. "Best cut" used to ask only after the learned list had
-  // come back (it mounts inside it): a full round trip late. All three start together.
-  void qc.prefetchQuery({ queryKey: getGetWatchBrainQueryKey(), queryFn: ({ signal }) => getWatchBrain({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
-  void qc.prefetchQuery({ queryKey: getGetWatchLearnedQueryKey(), queryFn: ({ signal }) => getWatchLearned({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
-  void qc.prefetchQuery({ queryKey: getGetWatchFixesQueryKey(), queryFn: ({ signal }) => getWatchFixes({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
 }
 
 export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
@@ -189,7 +136,7 @@ export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
   } else if (href === "/debt" || href === "/avalanche" || href === "/debts") {
     warmDebt(qc);
   } else if (href === "/watch") {
-    warmWatch(qc);
+    lazyWarm(async () => (await import("./warmFeatures")).warmWatch(qc, watchRecordParams()));
   } else if (href === "/home") {
     warmHome(qc);
   } else if (href === "/bills") {
