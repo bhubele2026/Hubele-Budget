@@ -19,6 +19,7 @@ import {
   listDebts,
   listRecurringItems,
 } from "@workspace/api-client-react";
+import { WARM_DEFAULT, WARM_FORECAST, WARM_SLOW } from "./warmCache";
 import { warmBudget, warmBudgetMonth } from "@/pages/budget/warm";
 import { householdToday } from "@/lib/householdDay";
 import { prefetchRoute } from "./routePrefetch";
@@ -29,7 +30,7 @@ const lazyWarm = (load: () => Promise<void>) => void load().catch(() => {});
 
 /** (Q4) Every ledger row's category word reads this list: warmed so it is not "Unknown" on the first paint. */
 function warmCategories(qc: QueryClient): void {
-  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories(), ...WARM_SLOW });
 }
 
 /**
@@ -39,9 +40,9 @@ function warmCategories(qc: QueryClient): void {
 export function warmHome(qc: QueryClient): void {
   warmBudgetMonth(qc);
   lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
-  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra(), ...WARM_SLOW });
 }
 
 /** The Watch page's record window (30 days to today, the page's own default: `pages/watch/index.tsx`). */
@@ -59,11 +60,11 @@ export function watchRecordParams(now: Date = new Date()) {
  * monthly (Home's "Pay this week" makes the same bet, `warmPayThisWeek`).
  */
 export function warmDebt(qc: QueryClient): void {
-  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
-  void qc.prefetchQuery({ queryKey: getListDebtBalanceHistoryQueryKey(), queryFn: () => listDebtBalanceHistory() });
-  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getListDebtBalanceHistoryQueryKey(), queryFn: () => listDebtBalanceHistory(), ...WARM_DEFAULT });
+  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories(), ...WARM_SLOW });
   const known = qc.getQueryData<{ extraCadence?: string }>(getGetAvalancheSettingsQueryKey());
   if (known && known.extraCadence !== "weekly") return;
   lazyWarm(async () => (await import("./warmFeatures")).warmDebtWeekly(qc));
@@ -71,15 +72,16 @@ export function warmDebt(qc: QueryClient): void {
 
 /** (PERF) The Forecast page's first reads: the 90-day bundle and its cash signal, and the three lists it reads beside them. */
 export function warmForecast(qc: QueryClient): void {
-  void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }) });
+  void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }), ...WARM_FORECAST });
   void qc.prefetchQuery({
     queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
     queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
+    ...WARM_FORECAST,
   });
-  void qc.prefetchQuery({ queryKey: getListRecurringItemsQueryKey(), queryFn: () => listRecurringItems() });
-  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
-  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
+  void qc.prefetchQuery({ queryKey: getListRecurringItemsQueryKey(), queryFn: () => listRecurringItems(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings(), ...WARM_SLOW });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra(), ...WARM_SLOW });
 }
 
 export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
@@ -121,7 +123,7 @@ export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
     // The Bills page asks for its month by name (this month's first day), so that is the key warmed.
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }) });
+    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }), ...WARM_DEFAULT });
   } else if (href === "/budget") {
     warmBudget(qc);
   }

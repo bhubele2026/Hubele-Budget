@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { householdToday } from "@/lib/householdDay";
 import { APP_VERSION } from "./version";
 
 /**
@@ -47,6 +48,8 @@ export interface PersistedStore {
   u: string;
   /** When it was last written. */
   w: number;
+  /** The household day (America/Chicago) it was written on: a new day wipes it, nothing restored is from yesterday. */
+  d: string;
   e: PersistedEntry[];
 }
 
@@ -58,7 +61,6 @@ export interface PersistedStore {
  */
 const ALLOWED_URLS: ReadonlySet<string> = new Set([
   "/api/spine",
-  "/api/me",
   "/api/settings",
   "/api/budget/categories",
   "/api/budget/weekly-split",
@@ -74,39 +76,54 @@ const ALLOWED_URLS: ReadonlySet<string> = new Set([
   "/api/forecast",
   "/api/forecast/cash-signal",
   "/api/recurring-items",
-  "/api/banking/review",
   "/api/banking/needs-you",
   "/api/amex/summary",
   "/api/amex/weekly-payoff",
   "/api/bills/summary",
   "/api/watch",
   "/api/watch/record",
-  "/api/watch/morning",
   "/api/watch/review",
-  "/api/watch/brain",
   "/api/watch/learned",
   "/api/watch/fixes",
 ]);
 const ALLOWED_PATTERNS: readonly RegExp[] = [/^\/api\/budget\/months\/\d{4}-\d{2}-\d{2}$/];
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const onlyKeys = (o: Record<string, unknown>, keys: readonly string[]) => Object.keys(o).every((k) => keys.includes(k));
+const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** Rows per bucket on the Banking page's summary call (`pages/banking/reviewParams.ts` BANKING_PAGE; pinned by a test). */
+const BANKING_SUMMARY_ROWS = 25;
+
 /**
  * True when an answer under `key` may sit on disk. The key's first element is the endpoint URL (generated hooks).
- * Two endpoints need their params read: the review COUNT (`["/api/categorization/review", "count"]`: the number only,
- * never the review rows) and a transactions window, which is only a page's first screen: a bounded window
- * (both dates), a page of at most 100 rows, no search. A search, an open-ended list or an export never is.
+ * Three endpoints are PARAM-AWARE, because the same URL also serves rows a pop-up or a pager opens:
+ *   - the review COUNT (`["/api/categorization/review", "count"]`): the number only, never the review rows;
+ *   - the Banking review: only the page's own SUMMARY call (a bounded window, `rowsPerBucket` 25, no bucket, kind,
+ *     page or cursor: those are a pager's or a filter's rows);
+ *   - transactions: only a main page's own first-screen window, by exact shape: Budget's biggest charges of the month
+ *     (floor, limit 100) or Cards' week of charges (limit 100, its source scope). A pop-up's day rows, a drawer, a
+ *     search, an open-ended list or an export never are.
+ * (`/api/me` is NOT kept: it carries the person's name and email; the person is the Clerk id in the envelope.)
  */
 export function persistable(key: readonly unknown[]): boolean {
   const url = key[0];
   if (typeof url !== "string") return false;
   if (url === "/api/categorization/review") return key.length === 2 && key[1] === "count";
-  if (url === "/api/transactions") {
-    const p = key[1] as { from?: unknown; to?: unknown; limit?: unknown; search?: unknown } | undefined;
+  if (url === "/api/banking/review") {
+    const p = key[1];
     return (
-      key.length === 2 && !!p && typeof p.from === "string" && !!p.from && typeof p.to === "string" && !!p.to &&
-      typeof p.limit === "number" && p.limit <= 100 && !p.search
+      key.length === 2 && isRecord(p) && onlyKeys(p, ["account", "from", "to", "rowsPerBucket"]) && isDay(p.from) && isDay(p.to) &&
+      p.rowsPerBucket === BANKING_SUMMARY_ROWS && (p.account === undefined || typeof p.account === "string")
     );
   }
-  return ALLOWED_URLS.has(url) || ALLOWED_PATTERNS.some((p) => p.test(url));
+  if (url === "/api/transactions") {
+    const p = key[1];
+    if (key.length !== 2 || !isRecord(p) || !isDay(p.from) || !isDay(p.to) || p.limit !== 100) return false;
+    if (onlyKeys(p, ["from", "to", "excludeTransfers", "minAmount", "limit"])) return p.excludeTransfers === true && p.minAmount === "50" && Object.keys(p).length === 5;
+    return onlyKeys(p, ["from", "to", "limit", "source"]) && typeof p.source === "string" && Object.keys(p).length === 4;
+  }
+  return ALLOWED_URLS.has(url) || ALLOWED_PATTERNS.some((pt) => pt.test(url));
 }
 
 /** The person this open painted from (null when nothing was restored). */
@@ -117,6 +134,14 @@ const restored = new Map<string, number>();
 export const restoredUserId = (): string | null => restoredUser;
 /** Was `hash` put back from disk and not yet replaced by a server answer this visit? */
 export const isRestoredUnconfirmed = (hash: string, dataUpdatedAt: number): boolean => restored.get(hash) === dataUpdatedAt;
+/**
+ * Is the answer under `key` (stamped `dataUpdatedAt`, from the hook's result) still the device's copy, not yet confirmed by
+ * the server? One-shot effects (a "cleared" flag, a pay animation) must not run on such a copy.
+ */
+export function isRestoredAnswer(qc: QueryClient, key: QueryKey, dataUpdatedAt: number): boolean {
+  const q = qc.getQueryCache().find({ queryKey: key, exact: true });
+  return !!q && isRestoredUnconfirmed(q.queryHash, dataUpdatedAt);
+}
 /** Hash → the `dataUpdatedAt` of an answer a FETCH gave this visit (never `setQueryData`: a painted copy, an optimistic edit). */
 const fetched = new Map<string, number>();
 /** Was the answer now held under `hash` (stamped `dataUpdatedAt`) given by the server in this page view? */
@@ -125,8 +150,17 @@ export const isFetchedAnswer = (hash: string, dataUpdatedAt: number): boolean =>
 /** Start noting which answers a fetch gave (from the moment the client exists, so the lazy saver can tell them apart). */
 export function trackFetched(qc: QueryClient): () => void {
   return qc.getQueryCache().subscribe((e) => {
-    if (e.type !== "updated" || e.action.type !== "success" || (e.action as { manual?: boolean }).manual) return;
+    if (e.type !== "updated") return;
+    // ⚠️ A restored answer whose refetch FAILED (500, 401, network) must not sit on the page as if it were current:
+    // TanStack keeps the old data beside the error. Reset it, so the page shows its own loading / failed state.
+    if (e.action.type === "error" && restored.get(e.query.queryHash) === e.query.state.dataUpdatedAt) {
+      restored.delete(e.query.queryHash);
+      queueMicrotask(() => void qc.resetQueries({ queryKey: e.query.queryKey, exact: true }));
+      return;
+    }
+    if (e.action.type !== "success" || (e.action as { manual?: boolean }).manual) return;
     fetched.set(e.query.queryHash, e.query.state.dataUpdatedAt);
+    restored.delete(e.query.queryHash);
   });
 }
 
@@ -142,7 +176,7 @@ export function readStore(raw: string | null, now: number, build: string = APP_V
   try {
     const s = JSON.parse(raw) as Partial<PersistedStore> | null;
     if (!s || s.v !== 1 || s.b !== build || typeof s.u !== "string" || !s.u || !Array.isArray(s.e)) return null;
-    return { v: 1, b: s.b, u: s.u, w: Number(s.w) || 0, e: s.e as PersistedEntry[] };
+    return { v: 1, b: s.b, u: s.u, w: Number(s.w) || 0, d: typeof s.d === "string" ? s.d : "", e: s.e as PersistedEntry[] };
   } catch {
     return null;
   }
@@ -152,7 +186,9 @@ export function readStore(raw: string | null, now: number, build: string = APP_V
 export function goodEntry(e: PersistedEntry, now: number): boolean {
   return (
     !!e && Array.isArray(e.k) && persistable(e.k) && e.d !== undefined && e.d !== null &&
-    typeof e.t === "number" && e.t > 0 && e.t <= now + 60_000 && now - e.t < MAX_AGE_MS
+    typeof e.t === "number" && e.t > 0 && e.t <= now + 60_000 && now - e.t < MAX_AGE_MS &&
+    // A figure from another household day is not "last time's screen": "today", "this week" and the rolling windows moved.
+    householdToday(new Date(e.t)) === householdToday(new Date(now))
   );
 }
 
@@ -160,13 +196,29 @@ export function goodEntry(e: PersistedEntry, now: number): boolean {
  * Put the last visit's answers back into `qc` BEFORE the first render, marked stale (so each mounting page asks the
  * server again once, in the background). Returns how many were restored. Never throws.
  */
-export function restoreQueries(qc: QueryClient, now: number = Date.now(), build: string = APP_VERSION): number {
+export function restoreQueries(
+  qc: QueryClient,
+  who: { userId: string | null; online?: boolean },
+  now: number = Date.now(),
+  build: string = APP_VERSION,
+): number {
   let n = 0;
   try {
+    // Offline: the refetch would only pause, and nothing would say these figures are old. Open as a normal load.
+    if (who.online === false || (who.online === undefined && typeof navigator !== "undefined" && navigator.onLine === false)) return 0;
     const store = readStore(localStorage.getItem(PERSIST_KEY), now, build);
     if (!store) {
       // Not ours to read (another build, corrupt, over-sized): leave nothing behind that could be read later.
       if (localStorage.getItem(PERSIST_KEY) !== null) dropPersisted();
+      return 0;
+    }
+    // Nothing paints before we know whose it is: only the person this browser last resolved as signed in may read it.
+    if (!who.userId || store.u !== who.userId) {
+      dropPersisted();
+      return 0;
+    }
+    if (store.d !== householdToday(new Date(now))) {
+      dropPersisted();
       return 0;
     }
     for (const e of store.e) {
@@ -196,6 +248,24 @@ export function retirePersistence(): void {
   dropPersisted();
 }
 export const persistenceRetired = (): boolean => retired;
+
+const AUTH_USER_KEY = "h2:auth-user";
+/** The Clerk user id this browser last resolved as signed in (beside the `h2:auth-hint`): who the device's copy may paint for. */
+export function readHintedUser(): string | null {
+  try {
+    return window.localStorage.getItem(AUTH_USER_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+export function writeHintedUser(userId: string | null | undefined): void {
+  try {
+    if (userId) window.localStorage.setItem(AUTH_USER_KEY, userId);
+    else window.localStorage.removeItem(AUTH_USER_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** Wipe the device's copy (sign-out, another person, a build change, a corrupt store). */
 export function dropPersisted(): void {

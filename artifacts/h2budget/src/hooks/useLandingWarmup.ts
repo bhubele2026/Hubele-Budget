@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { CHART_ROUTES, prefetchRoute, prefetchRouteSpeculatively } from "@/lib/routePrefetch";
+import { CHART_ROUTES, prefetchRouteSpeculatively } from "@/lib/routePrefetch";
 import { warmRouteData } from "@/lib/warmRoutes";
 import { markReady } from "@/lib/perfMarks";
 import { whenForegroundIdle } from "@/lib/speculative";
@@ -79,6 +79,9 @@ export function useLandingWarmup(): void {
         stages.forEach((href, i) => {
           timers.push(
             window.setTimeout(() => {
+              // Not while a write is in flight (its answer could be read before the write lands): the write's own
+              // invalidation and the next page that reads it ask again.
+              if (qc.isMutating() > 0) return;
               prefetchRouteSpeculatively(href);
               warmRouteData(qc, href);
             }, i * STAGE_GAP_MS),
@@ -87,7 +90,8 @@ export function useLandingWarmup(): void {
         // The chart library's chunks, last: they are the heaviest and the least likely to matter before the data is in.
         timers.push(
           window.setTimeout(() => {
-            for (const href of CHART_ROUTES) prefetchRoute(href);
+            // The speculative rule still holds: a chart page's chunk comes only once a chart is on screen.
+            for (const href of CHART_ROUTES) prefetchRouteSpeculatively(href);
           }, stages.length * STAGE_GAP_MS),
         );
       },

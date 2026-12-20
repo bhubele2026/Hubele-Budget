@@ -125,7 +125,10 @@ export function whenForegroundIdle(qc: QueryClient, o: ForegroundIdleOptions, ru
   const marksIn = () => !o.marks || o.marks.every(hasMark) || (o.giveUpMs !== undefined && now() - started >= o.giveUpMs);
   const quiet = () => qc.isFetching() === 0 && chunks === 0 && now() - lastResponseAt >= o.quietMs;
   const late = () => o.speculative === false && o.deadlineMs !== undefined && now() - started >= o.deadlineMs;
-  const ready = () => late() || ((o.speculative === false || warmAllowed()) && marksIn() && quiet());
+  // Never in a hidden tab: nobody is looking, the fetches would only spend the data plan and the server. The check
+  // repeats every `checkMs`, so the warm-up starts when the tab is shown.
+  const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
+  const ready = () => visible() && (late() || ((o.speculative === false || warmAllowed()) && marksIn() && quiet()));
 
   const fire = () => {
     idle = undefined;

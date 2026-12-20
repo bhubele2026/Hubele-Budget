@@ -281,8 +281,11 @@ const DAY = 86_400_000;
 export function shouldCelebrateClear(opts: {
   inboxCount: number;
   isReconciledToBank: boolean;
+  /** The figures are the device's copy of the last visit, not yet confirmed by the server: never a one-shot on those
+   *  (it would fire on the old answer, and again, or wrongly, on the refetch). */
+  restoredUnconfirmed?: boolean;
 }): boolean {
-  return opts.inboxCount === 0 && opts.isReconciledToBank;
+  return !opts.restoredUnconfirmed && opts.inboxCount === 0 && opts.isReconciledToBank;
 }
 
 function parseISO(s: string) {

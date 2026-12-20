@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { WARM_DEFAULT, WARM_SLOW, WARM_TXN } from "@/lib/warmCache";
 import {
   getBudgetMonth,
   getBudgetPicture,
@@ -43,16 +44,16 @@ export const budgetPictureKey = (monthStart: string) => ["/api/budget/picture", 
 /** The month's own read and the weekly split: what the Overview's over-budget card and the Budget page both open on. */
 export function warmBudgetMonth(qc: QueryClient, now: Date = new Date()): void {
   const month = budgetOpeningMonth(now);
-  void qc.prefetchQuery({ queryKey: getGetBudgetMonthQueryKey(month), queryFn: ({ signal }) => getBudgetMonth(month, { signal }) });
-  void qc.prefetchQuery({ queryKey: getGetWeeklySplitQueryKey(), queryFn: ({ signal }) => getWeeklySplit({ signal }) });
+  void qc.prefetchQuery({ queryKey: getGetBudgetMonthQueryKey(month), queryFn: ({ signal }) => getBudgetMonth(month, { signal }), ...WARM_DEFAULT });
+  void qc.prefetchQuery({ queryKey: getGetWeeklySplitQueryKey(), queryFn: ({ signal }) => getWeeklySplit({ signal }), ...WARM_DEFAULT });
 }
 
 export function warmBudget(qc: QueryClient, now: Date = new Date()): void {
   const month = budgetOpeningMonth(now);
   warmBudgetMonth(qc, now);
-  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories(), ...WARM_SLOW });
   const biggest = biggestParams(month);
-  void qc.prefetchQuery({ queryKey: getListTransactionsQueryKey(biggest), queryFn: ({ signal }) => listTransactions(biggest, { signal }) });
+  void qc.prefetchQuery({ queryKey: getListTransactionsQueryKey(biggest), queryFn: ({ signal }) => listTransactions(biggest, { signal }), ...WARM_TXN });
   // The Picture card, beside the month (not after it). Its own cache options: 30 s fresh.
   void qc.prefetchQuery({
     queryKey: budgetPictureKey(month),

@@ -13,6 +13,8 @@ import {
   type PersistedEntry,
   type PersistedStore,
 } from "./queryPersist";
+import { householdToday } from "@/lib/householdDay";
+import { readHintedUser } from "./queryPersist";
 import { APP_VERSION } from "./version";
 
 /**
@@ -31,7 +33,13 @@ import { APP_VERSION } from "./version";
  */
 const SAVE_DELAY_MS = 2_500;
 
-export function persistQueries(qc: QueryClient, userId: string, now: () => number = Date.now): () => void {
+export function persistQueries(
+  qc: QueryClient,
+  userId: string,
+  now: () => number = Date.now,
+  /** Who is signed in on this device RIGHT NOW (another tab may have signed out or switched): the copy is written only for them. */
+  currentUser: () => string | null = readHintedUser,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** A write has succeeded since this page opened: unconfirmed restored answers are no longer trusted on disk. */
   let wrote = false;
@@ -39,6 +47,11 @@ export function persistQueries(qc: QueryClient, userId: string, now: () => numbe
   const flush = () => {
     timer = undefined;
     if (stopped || persistenceRetired()) return;
+    // Two tabs: tab 2 signed out (or became someone else); this tab's hide/close flush must not write person A back.
+    if (currentUser() !== userId) {
+      stopped = true;
+      return;
+    }
     try {
       const t = now();
       const prior = readStore(localStorage.getItem(PERSIST_KEY), t, APP_VERSION);
@@ -72,7 +85,11 @@ export function persistQueries(qc: QueryClient, userId: string, now: () => numbe
         if (t - s.dataUpdatedAt >= MAX_AGE_MS) continue;
         if (stored && stored.t >= s.dataUpdatedAt) continue;
         // Only an answer the server gave: a copy painted by hand (setQueryData) or an optimistic edit has no fetch behind it.
-        if (!isFetchedAnswer(q.queryHash, s.dataUpdatedAt)) continue;
+        if (!isFetchedAnswer(q.queryHash, s.dataUpdatedAt)) {
+          // …and a key hand-set AFTER the stored copy (a "We paid it" write) makes the stored copy a lie: it goes.
+          if (stored && s.dataUpdatedAt > stored.t) byHash.delete(q.queryHash);
+          continue;
+        }
         let size = 0;
         try {
           size = JSON.stringify(s.data).length;
@@ -95,7 +112,7 @@ export function persistQueries(qc: QueryClient, userId: string, now: () => numbe
         total += len;
         kept.push(e);
       }
-      const store: PersistedStore = { v: 1, b: APP_VERSION, u: userId, w: t, e: kept };
+      const store: PersistedStore = { v: 1, b: APP_VERSION, u: userId, w: t, d: householdToday(new Date(t)), e: kept };
       if (kept.length === 0) localStorage.removeItem(PERSIST_KEY);
       else localStorage.setItem(PERSIST_KEY, JSON.stringify(store));
     } catch {

@@ -29,7 +29,7 @@ import { PageErrorBoundary } from "@/components/page-error-boundary";
 import { askForSpineAgainIfFailed, askForUnauthorizedAgain, clerkHasSettled, isUnauthorized, noteClerkSettled } from "@/lib/spineRecovery";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { oldRouteTarget } from "@/lib/legacyRoutes";
-import { onWriteSuccess } from "@/lib/mutationInvalidation";
+import { cancelUnobservedFetches, onWriteSuccess } from "@/lib/mutationInvalidation";
 import { recordDataAsOf, resetDataAsOf } from "@/lib/dataAsOf";
 import { useRefetchMoneyOnReturn } from "@/hooks/useRefetchMoneyOnReturn";
 import { confirmAppearance } from "@/lib/theme";
@@ -38,7 +38,7 @@ import { startPerfNavigation } from "@/lib/perfMarks";
 import { makeGlideNav } from "@/lib/motion";
 import { mustClearForClerkUser } from "@/lib/clerkUserSwitch";
 import { dropLastKnown, lastKnown, seedLastKnown } from "@/lib/lastKnown";
-import { dropPersisted, noteRestored, restoreQueries, restoredUserId, trackFetched } from "@/lib/queryPersist";
+import { dropPersisted, noteRestored, readHintedUser, restoreQueries, restoredUserId, trackFetched, writeHintedUser } from "@/lib/queryPersist";
 // Auth pages stay eagerly imported — they're on the unauthenticated
 // critical path (and are small), so code-splitting them would only add
 // a render-blocking chunk fetch before the user can even sign in.
@@ -120,6 +120,11 @@ const mutationCache = new MutationCache({
   // from this very cache, and the types go circular (TS7022).
   // (PR14 review M3) A write whose `meta` opts out (OWN_INVALIDATION) invalidates
   // exactly what it moves itself, once.
+  // ⚠️ (PERF) A warm-up read still in flight when a write starts (nobody is looking at it) would land the PRE-write answer
+  // as fresh data. Cancel those; the write's invalidation then marks them stale, and the next reader asks again.
+  onMutate: () => {
+    cancelUnobservedFetches(queryClient);
+  },
   onSuccess: (_data, _variables, _context, mutation) => {
     onWriteSuccess(queryClient, mutation);
   },
@@ -261,11 +266,14 @@ if (typeof window !== "undefined") {
 //
 // `h2:auth-hint` records that this browser has resolved to a signed-in session
 // before. When it is set we paint the shell immediately and let Clerk catch up.
-// It is a HINT, never an authorisation: it gates pixels, not data. The shell it
-// unlocks contains zero numbers, and every byte of real data still requires the
-// server to accept the session cookie — so the worst case for a stale hint is
-// that a signed-out visitor sees an empty navy frame for a moment before being
-// redirected to /sign-in.
+// It is a HINT, never an authorisation: it gates pixels, not data. Every byte of
+// fresh data still requires the server to accept the session cookie. ⚠️ The shell
+// is no longer number-free on a return open: the device's copy of the last visit
+// (lib/queryPersist.ts) paints at once, but ONLY for the person this browser last
+// resolved as signed in (`h2:auth-user`, written beside this hint at a signed-in
+// resolve): a copy kept for anyone else is wiped unread, and Clerk answering
+// signed-out or as someone else empties the cache and the copy
+// (ProtectedShell / ClerkQueryClientCacheInvalidator below).
 const AUTH_HINT_KEY = "h2:auth-hint";
 
 function readAuthHint(): boolean {
@@ -281,7 +289,10 @@ function readAuthHint(): boolean {
 function writeAuthHint(on: boolean): void {
   try {
     if (on) window.localStorage.setItem(AUTH_HINT_KEY, "1");
-    else window.localStorage.removeItem(AUTH_HINT_KEY);
+    else {
+      window.localStorage.removeItem(AUTH_HINT_KEY);
+      writeHintedUser(null);
+    }
   } catch {
     /* storage unavailable — the hint is an optimisation, never a requirement */
   }
@@ -341,7 +352,7 @@ const EARLY_LANDING =
 // first render, marked stale, so every main page paints real content at once and asks again in the background
 // (lib/queryPersist.ts: allow-list, one person, a day, this build; wiped on sign-out). A hint gates pixels only.
 if (typeof window !== "undefined") trackFetched(queryClient);
-if (typeof window !== "undefined" && readAuthHint()) restoreQueries(queryClient);
+if (typeof window !== "undefined" && readAuthHint()) restoreQueries(queryClient, { userId: readHintedUser() });
 if (EARLY_LANDING) {
   // (PERF) Signed in on this device before: paint Home's last numbers at once (lib/lastKnown.ts); asked again below.
   if (readAuthHint()) {
@@ -492,7 +503,7 @@ const HAD_AUTH_HINT = typeof window !== "undefined" && readAuthHint();
 function ProtectedShell() {
   const [location] = useLocation();
   const search = useSearch();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId: clerkUserId } = useAuth();
   // (PERF-0) Each route change is a new page view for the ready marks (lib/perfMarks.ts). A layout effect, so it
   // runs before the new page's own effects leave their marks.
   const perfPath = useRef(location);
@@ -520,6 +531,7 @@ function ProtectedShell() {
   useEffect(() => {
     if (!isLoaded) return;
     writeAuthHint(Boolean(isSignedIn));
+    if (isSignedIn && clerkUserId) writeHintedUser(clerkUserId);
     noteClerkSettled();
     // Clerk says signed OUT after the optimistic routes mounted: nothing the
     // cookie fetched for them may stay in memory.
@@ -527,7 +539,7 @@ function ProtectedShell() {
       queryClient.clear();
       dropPersisted();
     }
-  }, [isLoaded, isSignedIn]);
+  }, [isLoaded, isSignedIn, clerkUserId]);
 
   // (#perf) A query that went out before Clerk refreshed the ~60 s session
   // cookie and got a 401 is asked again, once, when Clerk reports signed in.
@@ -657,6 +669,7 @@ function ClerkQueryClientCacheInvalidator() {
       qc.clear();
       dropLastKnown();
       dropPersisted();
+      writeHintedUser(null); // nobody is signed in: another tab's late flush has no one to write for
     }
   }, [isLoaded, isSignedIn, qc]);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
@@ -667,6 +680,9 @@ function ClerkQueryClientCacheInvalidator() {
     let stopPersisting: (() => void) | null = null;
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
+      // Who this device's copy may paint for (read at the next open, before anything renders); signed out clears it (below), so a
+      // late flush from another tab cannot write the previous person's copy back (queryPersistSave).
+      if (userId) writeHintedUser(userId);
       // (perf phase 2) Clerk's first word too: what the cookie fetched early must be this user's (/me says whose).
       if (mustClearForClerkUser(prevUserIdRef.current, userId, fetchedFor())) {
         qc.clear();

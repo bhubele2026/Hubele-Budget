@@ -100,8 +100,9 @@ describe("a return visit to the Forecast", () => {
     trackFetched(qc1);
     const view = at(qc1, "/forecast?horizon=90", <ForecastPage screen />);
     await waitFor(() => expect(screen.getByTestId("forecast-lowest").textContent).toContain("−$40"), { timeout: 4000 });
+    localStorage.setItem("h2:auth-user", "user_a");
     const stop = persistQueries(qc1, "user_a");
-    document.dispatchEvent(new Event("visibilitychange")); // the tab hides: written now
+    localStorage.setItem("h2:auth-user", "user_a");
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
@@ -115,7 +116,7 @@ describe("a return visit to the Forecast", () => {
     vi.stubGlobal("fetch", hang);
     const qc2 = newClient();
     trackFetched(qc2);
-    expect(restoreQueries(qc2)).toBeGreaterThan(2);
+    expect(restoreQueries(qc2, { userId: "user_a" })).toBeGreaterThan(2);
     const { container } = at(qc2, "/forecast?horizon=90", <ForecastPage screen />);
     // The very first commit.
     expect(screen.getByTestId("forecast-lowest").textContent).toContain("−$40");
@@ -130,7 +131,7 @@ describe("a return visit to the Forecast", () => {
   it("a first-ever visit (nothing kept) is the normal load: its skeleton, then the figure", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     const qc = newClient();
-    expect(restoreQueries(qc)).toBe(0);
+    expect(restoreQueries(qc, { userId: "user_a" })).toBe(0);
     const { container } = at(qc, "/forecast?horizon=90", <ForecastPage screen />);
     await act(async () => {});
     expect(screen.queryByTestId("forecast-lowest")?.textContent ?? "").not.toContain("−$40");

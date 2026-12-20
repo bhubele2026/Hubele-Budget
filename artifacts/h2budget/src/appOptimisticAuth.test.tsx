@@ -77,10 +77,11 @@ vi.mock("@/lib/mutationInvalidation", () => ({ onWriteSuccess: () => {} }));
 vi.mock("@/lib/lastKnownSave", () => ({ persistLastKnown: () => () => {} }));
 vi.mock("@/lib/queryPersistSave", () => ({ persistQueries: () => () => {} }));
 
-async function boot(path: string, hint: boolean, cookie = false, store?: unknown) {
+async function boot(path: string, hint: boolean, cookie = false, store?: unknown, hintUser: string | null = "user_a") {
   vi.resetModules();
   window.localStorage.clear();
   if (hint) window.localStorage.setItem("h2:auth-hint", "1");
+  if (hint && hintUser) window.localStorage.setItem("h2:auth-user", hintUser);
   if (store) window.localStorage.setItem("h2:qc:v1", JSON.stringify(store));
   document.cookie = cookie ? "__session=jwt; path=/" : "__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
   window.history.pushState({}, "", path);
@@ -231,9 +232,12 @@ const kept = (over: Record<string, unknown> = {}) => ({
   b: "dev",
   u: "user_a",
   w: Date.now(),
+  d: householdToday(new Date()),
   e: [{ k: ["/api/budget/categories"], d: "kept", t: Date.now() - 60_000 }],
   ...over,
 });
+
+import { householdToday } from "@/lib/householdDay";
 
 describe("a return open", () => {
   it("paints the kept answer on the FIRST frame, asks again in the background, and the fresh one replaces it", async () => {
@@ -261,6 +265,26 @@ describe("a return open", () => {
     await boot("/amex", false, true, kept());
     await act(async () => {});
     expect(screen.queryByText("data:kept")).toBeNull();
+  });
+
+  it("a copy kept for someone other than the person this browser last resolved is NEVER painted (not even the first frame), and is wiped", async () => {
+    pageFetch.mockImplementation(() => new Promise(() => {}));
+    const view = await boot("/amex", true, false, kept(), "user_b"); // kept for user_a, the hint says user_b
+    expect(screen.queryByText("data:kept")).toBeNull();
+    expect(await screen.findByText("loading")).toBeTruthy();
+    expect(window.localStorage.getItem("h2:qc:v1")).toBeNull();
+    view.unmount();
+    // A hint from before the person was recorded reads nothing either.
+    await boot("/amex", true, false, kept(), null);
+    expect(screen.queryByText("data:kept")).toBeNull();
+    expect(window.localStorage.getItem("h2:qc:v1")).toBeNull();
+  });
+
+  it("a copy from an earlier household day is never painted", async () => {
+    pageFetch.mockImplementation(() => new Promise(() => {}));
+    await boot("/amex", true, false, kept({ d: "2020-01-01" }));
+    expect(screen.queryByText("data:kept")).toBeNull();
+    expect(window.localStorage.getItem("h2:qc:v1")).toBeNull();
   });
 
   it("Clerk signed OUT: the device's copy goes with the cache", async () => {

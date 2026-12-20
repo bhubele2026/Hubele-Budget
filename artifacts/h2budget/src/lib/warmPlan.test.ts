@@ -130,14 +130,35 @@ describe("each page's first screen can be kept (so a return visit has it)", () =
   // The reads whose absence leaves a page on its skeleton, by page: every one is on the allow-list.
   const GATES: Record<string, Array<readonly unknown[]>> = {
     "/home": [["/api/spine"], ["/api/forecast/cash-signal", { horizonDays: 90 }], ["/api/avalanche/settings"], ["/api/budget/months/2026-12-01"], ["/api/amex/summary", {}]],
-    "/banking": [["/api/banking/review", {}], ["/api/banking/needs-you"], ["/api/plaid/items"], ["/api/budget/categories"]],
-    "/amex": [["/api/amex/summary", {}], ["/api/transactions", { from: "2026-12-13", to: "2026-12-19", limit: 100 }], ["/api/amex/weekly-payoff"]],
+    "/banking": [["/api/banking/review", { from: "2026-12-01", to: "2026-12-19", rowsPerBucket: 25 }], ["/api/banking/needs-you"], ["/api/plaid/items"], ["/api/budget/categories"]],
+    "/amex": [["/api/amex/summary", {}], ["/api/transactions", { limit: 100, from: "2026-12-13", to: "2026-12-19", source: "amex" }], ["/api/amex/weekly-payoff"]],
     "/budget": [["/api/budget/months/2026-12-01"], ["/api/budget/categories"], ["/api/budget/weekly-split"], ["/api/budget/picture", { month: "2026-12" }]],
     "/debt": [["/api/debts"], ["/api/avalanche/settings"], ["/api/avalanche/extra"], ["/api/avalanche/weekly"], ["/api/avalanche/weekly/picture"], ["/api/debts/balance-history"]],
     "/forecast": [["/api/forecast", { days: 90 }], ["/api/forecast/cash-signal", { horizonDays: 90 }], ["/api/recurring-items"]],
-    "/watch": [["/api/watch"], ["/api/watch/record", {}], ["/api/watch/morning"], ["/api/watch/review"]],
+    "/watch": [["/api/watch"], ["/api/watch/record", {}], ["/api/watch/review"]],
   };
   it.each(Object.entries(GATES))("%s", (_page, ks) => {
     for (const k of ks) expect(persistable(k), JSON.stringify(k)).toBe(true);
+  });
+});
+
+describe("every warm read carries explicit cache options (review item 7)", () => {
+  it("staleTime and gcTime are spelled out on every prefetch of every warmed page, and gc never shorter than stale", async () => {
+    const qc = new QueryClient();
+    const opts: Array<{ queryKey: readonly unknown[]; staleTime?: unknown; gcTime?: unknown }> = [];
+    vi.spyOn(qc, "prefetchQuery").mockImplementation(((o: (typeof opts)[number]) => {
+      opts.push(o);
+      return Promise.resolve();
+    }) as never);
+    for (const h of [...WARM_PLAN, "/home", "/bills"]) warmRouteData(qc, h);
+    await vi.waitFor(() => expect(opts.some((o) => o.queryKey[0] === "/api/watch/fixes")).toBe(true), { timeout: 5000 });
+    await vi.waitFor(() => expect(opts.some((o) => o.queryKey[0] === "/api/banking/needs-you")).toBe(true), { timeout: 5000 });
+    await vi.waitFor(() => expect(opts.some((o) => o.queryKey[0] === "/api/amex/summary")).toBe(true), { timeout: 5000 });
+    expect(opts.length).toBeGreaterThan(20);
+    for (const o of opts) {
+      expect(typeof o.staleTime, JSON.stringify(o.queryKey) + " staleTime").toBe("number");
+      expect(typeof o.gcTime, JSON.stringify(o.queryKey) + " gcTime").toBe("number");
+      expect(o.gcTime as number).toBeGreaterThanOrEqual(o.staleTime as number);
+    }
   });
 });

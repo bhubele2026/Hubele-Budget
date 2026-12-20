@@ -63,9 +63,10 @@ beforeEach(() => {
   _resetRoutePrefetchForTests();
   setNavigator({});
   qc = new QueryClient();
-  keys = [];
+  // Each test's own list: a warm still loading from an earlier test (the data half is a dynamic import) must not land in it.
+  const mine: string[] = (keys = []);
   vi.spyOn(qc, "prefetchQuery").mockImplementation(((o: { queryKey: unknown }) => {
-    keys.push(JSON.stringify(o.queryKey));
+    mine.push(JSON.stringify(o.queryKey));
     return Promise.resolve();
   }) as never);
 });
@@ -173,7 +174,7 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     expect(pre.importers.length).toBe(soFar);
   });
 
-  it("every main page is warmed in order, a chart page's chunk only in the LAST stage (its data is warmed in its turn)", async () => {
+  it("every main page is warmed in order; a chart page's chunk never on a guess (the last stage obeys the speculative rule too)", async () => {
     mount();
     await numbersIn();
     // The stages run in the plan's order, 300 ms apart; the chart pages' chunks come last.
@@ -181,12 +182,34 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     expect(hrefsWarmed()).toEqual(["/banking", "/budget"]);
     await tick(STAGE_GAP_MS * 4);
     expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/debt", "/watch"]);
-    await tick(STAGE_GAP_MS * 2);
-    expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/debt", "/watch", "/forecast", "/amex"]);
+    await tick(STAGE_GAP_MS * 4);
+    expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/debt", "/watch"]); // no chart on screen: no chart chunk
     // Their DATA is warmed under the pages' own keys: /forecast's default horizon, the debts, Banking's Needs you.
-    expect(keys).toContain(JSON.stringify(getGetForecastQueryKey({ days: 90 })));
-    expect(keys).toContain(JSON.stringify(getListDebtsQueryKey()));
+    await vi.waitFor(() => expect(keys).toContain(JSON.stringify(getGetForecastQueryKey({ days: 90 }))));
+    await vi.waitFor(() => expect(keys).toContain(JSON.stringify(getListDebtsQueryKey())));
     await vi.waitFor(() => expect(keys).toContain(JSON.stringify(getGetBankingNeedsYouQueryKey())));
+  });
+
+  it("a hidden tab warms nothing until it is shown", async () => {
+    const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    mount();
+    await numbersIn();
+    await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
+    expect(pre.importers).toEqual([]);
+    expect(keys).toEqual([]);
+    vis.mockReturnValue("visible");
+    await tick(WARMUP_QUIET_MS + 600);
+    expect(pre.importers.length).toBeGreaterThan(0);
+    vis.mockRestore();
+  });
+
+  it("a stage does not start while a write is in flight", async () => {
+    vi.spyOn(qc, "isMutating").mockReturnValue(1);
+    mount();
+    await numbersIn();
+    await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
+    expect(pre.importers).toEqual([]);
+    expect(keys).toEqual([]);
   });
 
   it("once a chart on screen has loaded the library, the chart pages are warmed in their own turn", async () => {
