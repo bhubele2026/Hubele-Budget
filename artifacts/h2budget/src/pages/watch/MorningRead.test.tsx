@@ -27,6 +27,15 @@ describe("MorningRead", () => {
     expect(screen.getByTestId("morning-read-meta").textContent).toBe("Previewed, not texted · written 7:00 AM");
   });
 
+  it("(F2 item 5) before today's is written it shows yesterday's under yesterday's date, with the time it was written (not the time of the open)", () => {
+    m.data = {
+      morning: { forDate: "2026-12-17", text: "Clean day yesterday.\nH2", status: "drafted", generatedAt: "2026-12-17T13:15:00Z" },
+    };
+    render(<MorningRead />);
+    expect(screen.getByTestId("morning-read").textContent).toContain("Thursday, Dec 17");
+    expect(screen.getByTestId("morning-read-meta").textContent).toBe("Written, not texted · written 7:15 AM");
+  });
+
   it("renders nothing, not an empty card, when there is none yet or it is still loading", () => {
     m.data = { morning: null };
     const { container } = render(<MorningRead />);
