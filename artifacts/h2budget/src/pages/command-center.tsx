@@ -39,6 +39,7 @@ import { needsPick } from "@/lib/mainBankView";
 import { CheckExplain } from "./banking/CheckExplain";
 import { dayWords } from "./banking/words";
 import { mask as maskOf, nameWithMask } from "@/lib/accountIdentity";
+import OnItsWayChip from "@/components/on-its-way/OnItsWayChip";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { flowRowsSource, plannedSource } from "@/components/details/clickInSources";
@@ -182,6 +183,8 @@ function BankAndH2({
             ) : (
               <Why testId="br-why-chip" onReviewDifference={reviewDiff}><Chip data-testid="br-tie">{known ? "Differs" : "Not checked"}</Chip></Why>
             )}
+            {/* The hold is against the main checking account only. */}
+            {d.account.isForecastAccount ? <OnItsWayChip data-testid="br-on-its-way" /> : null}
             {banks.length > 1 ? (
               <select
                 aria-label="Account"

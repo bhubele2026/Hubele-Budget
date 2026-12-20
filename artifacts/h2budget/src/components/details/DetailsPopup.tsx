@@ -5,6 +5,7 @@ import { GhostDiv } from "@/components/ui/skeleton";
 import { TxDrawer, type DrawerRow } from "@/pages/banking/TxDrawer";
 import { PiecesTable } from "./PiecesTable";
 import { ChoiceChips, Chip, cents, td, tdNum, th, whole } from "@/ui";
+import { cn } from "@/lib/utils";
 import { shortDate } from "@/lib/dates";
 import { nameWithMask } from "@/lib/accountIdentity";
 import type { DetailsRow, RowsSource } from "./types";
@@ -49,10 +50,18 @@ export default function DetailsPopup({
   const data = q.data;
   const [sort, setSort] = useState<Sort>("amount");
   const [opened, setOpened] = useState<DrawerRow | null>(null);
+  // (On its way) Rows whose action has landed leave the list at once; the refetch then agrees. `busy`: an action in flight.
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
+  const action = source.rowAction;
   const pieces = source.pieces === true;
   const moneyFigure = source.figure !== "count";
   // The frame stays when a piece opens its rows (or Back): only the list changes, so the order starts fresh.
-  useEffect(() => setSort("amount"), [source.id]);
+  useEffect(() => {
+    setSort("amount");
+    setGone(new Set());
+    setBusy(new Set());
+  }, [source.id]);
   // Moving into a piece (or Back) swaps the list under the focused button: keyboard focus goes to the pop-up's heading, never to the page.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const firstSource = useRef(source.id);
@@ -61,15 +70,49 @@ export default function DetailsPopup({
     firstSource.current = source.id;
     titleRef.current?.focus();
   }, [source.id]);
+  // A hidden row the server no longer returns is forgotten (so a payment held again later shows again).
+  useEffect(() => {
+    setGone((g) => {
+      if (g.size === 0) return g;
+      const live = new Set((data?.rows ?? []).map((r) => r.key ?? r.id));
+      const next = new Set([...g].filter((k) => live.has(k)));
+      return next.size === g.size ? g : next;
+    });
+  }, [data]);
   const reserved = Math.min(Math.max(source.expectedCount ?? DEFAULT_ROWS, 1), MAX_ROWS);
   const rows = useMemo(() => {
-    const list = [...(data?.rows ?? [])];  // an answer with no rows is the empty state, never a crash
+    const list = (data?.rows ?? []).filter((r) => !gone.has(r.key ?? r.id)); // an answer with no rows is the empty state, never a crash
     // `rows` arrive largest first (ties newest first): "by date" is newest first, the larger first within a day.
     if (sort === "date") list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : Number(b.amount) - Number(a.amount)));
     return list;
-  }, [data, sort]);
+  }, [data, sort, gone]);
+  const act = (row: DetailsRow) => {
+    if (!action) return;
+    const k = row.key ?? row.id;
+    setBusy((b) => new Set(b).add(k));
+    void action.run(row).then(
+      () => {
+        setGone((g) => new Set(g).add(k));
+        setBusy((b) => {
+          const n = new Set(b);
+          n.delete(k);
+          return n;
+        });
+        // The last row leaving closes the pop-up by its own glide.
+        if ((data?.rows ?? []).every((r) => r === row || gone.has(r.key ?? r.id))) onOpenChange(false);
+      },
+      () => {
+        // A failed write leaves the row where it is; the button is pressable again.
+        setBusy((b) => {
+          const n = new Set(b);
+          n.delete(k);
+          return n;
+        });
+      },
+    );
+  };
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
-  const listLength = data ? (data.pieces ? data.pieces.length : (data.rows ?? []).length) : 0;
+  const listLength = data ? (data.pieces ? data.pieces.length : rows.length) : 0;
   const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
   const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
   const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
@@ -136,12 +179,13 @@ export default function DetailsPopup({
                       <th className={th}>Name</th>
                       <th className={`${th} hidden sm:table-cell`} data-testid="details-account-head">{rows.some((r) => r.kind !== "adjustment" && isBankAccount(r.accountName)) ? "Account" : "Card"}</th>
                       <th className={`${th} hidden md:table-cell`}>Category</th>
-                      <th className={`${th} pr-6 text-right`}>Amount</th>
+                      <th className={cn(th, "text-right", action ? "" : "pr-6")}>Amount</th>
+                      {action ? <th className={`${th} pr-6`}><span className="sr-only">{action.label}</span></th> : null}
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <RowLine key={r.key ?? r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} />
+                      <RowLine key={r.key ?? r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} action={action && r.kind !== "adjustment" ? { label: action.label, busy: busy.has(r.key ?? r.id), onPress: () => act(r) } : undefined} withActionCol={!!action} />
                     ))}
                   </tbody>
                 </table>
@@ -197,7 +241,18 @@ function drawerRowOf(r: DetailsRow, source: RowsSource): DrawerRow {
   };
 }
 
-function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
+function RowLine({
+  row,
+  onOpen,
+  action,
+  withActionCol = false,
+}: {
+  row: DetailsRow;
+  onOpen: () => void;
+  /** (On its way) The row's one action. */
+  action?: { label: string; busy: boolean; onPress: () => void };
+  withActionCol?: boolean;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   if (row.kind === "adjustment") {
     // A labelled line that makes the rows add up: not a transaction, so no editor.
@@ -209,9 +264,10 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
         </td>
         <td className={`${td} hidden sm:table-cell`} />
         <td className={`${td} hidden md:table-cell`} />
-        <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.key ?? row.id}`}>
+        <td className={`${tdNum} whitespace-nowrap !py-1 ${withActionCol ? "" : "pr-6"}`} data-testid={`details-amount-${row.key ?? row.id}`}>
           {cents(row.amount)}
         </td>
+        {withActionCol ? <td className={`${td} !py-1 pr-6`} /> : null}
       </tr>
     );
   }
@@ -243,9 +299,24 @@ function RowLine({ row, onOpen }: { row: DetailsRow; onOpen: () => void }) {
         <Chip>{nameWithMask(row.accountName, row.mask)}</Chip>
       </td>
       <td className={`${td} hidden whitespace-nowrap !py-1 text-secondary-ink md:table-cell`}>{row.categoryName ?? "Not filed"}</td>
-      <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-amount-${row.key ?? row.id}`}>
+      <td className={`${tdNum} whitespace-nowrap !py-1 ${withActionCol ? "" : "pr-6"}`} data-testid={`details-amount-${row.key ?? row.id}`}>
         {cents(row.amount)}
       </td>
+      {withActionCol ? (
+        <td className={`${td} whitespace-nowrap !py-1 pr-6 text-right`}>
+          {action ? (
+            <button
+              type="button"
+              className="press rounded-full px-3 py-1 text-label font-medium text-foreground hover:bg-chip-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40 disabled:pointer-events-none disabled:opacity-55"
+              onClick={action.onPress}
+              disabled={action.busy}
+              data-testid={`details-action-${row.key ?? row.id}`}
+            >
+              {action.label}
+            </button>
+          ) : null}
+        </td>
+      ) : null}
     </tr>
   );
 }

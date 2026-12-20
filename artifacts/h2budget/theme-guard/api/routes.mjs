@@ -11,6 +11,7 @@ import { autoDone, needsYou } from "./needsYou.mjs";
 import * as ci from "./clickIn.mjs";
 import { watchCardPlan, watchCardPlanRows } from "./watchCardPlan.mjs";
 import { mainBank } from "./newBank.mjs";
+import { onItsWay } from "./onItsWay.mjs";
 import { watch, watchMorning, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
 /** GET: pathname → (query) => body */
@@ -37,6 +38,7 @@ export const GET_EXACT = {
   "/api/plaid/liability-accounts": () => L.liabilityAccounts,
   "/api/plaid/environment": () => ai.plaidEnvironment,
   "/api/forecast/main-bank": () => mainBank(),
+  "/api/forecast/on-its-way": (q) => onItsWay(q),
   "/api/review/proposals": () => ai.reviewProposals,
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
@@ -82,5 +84,8 @@ export const WRITES = {
   exact: {
     "POST /api/whats-new/read": (body) => ({ ids: Array.isArray(body.ids) ? body.ids : [] }),
   },
-  patterns: [],
+  patterns: [
+    // (On its way) "Not from checking": the answer the real route gives (nothing is stored here).
+    ["PUT", /^\/api\/forecast\/on-its-way\/([^/]+)\/not-from-checking$/, (m, body) => ({ id: decodeURIComponent(m[1]), notFromChecking: !!body?.notFromChecking })],
+  ],
 };

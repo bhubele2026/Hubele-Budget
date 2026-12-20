@@ -18,10 +18,11 @@ vi.mock("@/hooks/useSpine", () => ({
   useSpine: () => ({ data: { savings: { goalId: "g1", name: "Trip fund", held: 120 } } }),
 }));
 vi.mock("../next/dashboard/SavingsPanel", () => ({ default: () => <div data-testid="savings-panel-stub" /> }));
-const late = vi.hoisted(() => ({ review: undefined as unknown }));
+const late = vi.hoisted(() => ({ review: undefined as unknown, onWay: undefined as unknown }));
 vi.mock("@workspace/api-client-react/features", async (orig) => ({
   ...(await orig<typeof import("@workspace/api-client-react/features")>()),
   useGetBankingReview: () => ({ data: late.review }),
+  useGetOnItsWay: () => ({ data: late.onWay }),
 }));
 vi.mock("wouter", () => ({
   Link: ({ children, href, ...rest }: { children?: React.ReactNode; href?: string; [k: string]: unknown }) => (
@@ -129,6 +130,7 @@ const text = (id: string) => screen.getByTestId(id).textContent ?? "";
 beforeEach(() => {
   try { localStorage.clear(); } catch { /* jsdom has it */ }
   late.review = { plannedMonth: { late: 4 } };
+  late.onWay = undefined;
 });
 afterEach(() => cleanup());
 
@@ -199,6 +201,40 @@ describe("ForecastScreen", () => {
     expect(text("next-day-balance-2026-11-11")).toContain("$2,341.90");
     expect(text("next-day-balance-2026-11-13")).toContain("$4,120.90");
     expect(text("next-days-list")).toContain("Internet");
+  });
+
+  // (ON ITS WAY) Card payments the bank has not matched, listed on their dates and marked; the curve is not touched by them.
+  const held = (id: string, date: string, amount: string, name = "Online Payment - Thank You") => ({
+    id, key: id, date, name, description: name, accountName: "Harbor Card", mask: "1111", categoryId: null, categoryName: null, pending: false, amount,
+  });
+  it("(on its way) the held payments show on their dates, marked 'On its way', with no balance of their own", () => {
+    late.onWay = { total: "-770.50", count: 2, capped: false, limit: 100, rows: [held("h1", "2026-11-09", "-650.00"), held("h2", "2026-11-10", "-120.50", "Card Payment")] };
+    show();
+    const list = screen.getByTestId("next-days-list");
+    const yesterday = screen.getAllByTestId("next-day-2026-11-09");
+    expect(yesterday).toHaveLength(1);
+    expect(yesterday[0]!.textContent).toContain("Online Payment - Thank You");
+    expect(yesterday[0]!.textContent).toContain("On its way");
+    expect(yesterday[0]!.textContent).toContain("−$650.00");
+    expect(yesterday[0]!.getAttribute("data-held")).toBe("true");
+    expect(screen.queryByTestId("next-day-balance-2026-11-09")).toBeNull();
+    // Dated today it joins today's rows, before them, and today's close is still the curve's own.
+    const today = screen.getAllByTestId("next-day-2026-11-10");
+    expect(today).toHaveLength(2);
+    expect(today[0]!.textContent).toContain("Card Payment");
+    expect(today[0]!.textContent).toContain("On its way");
+    expect(today[1]!.textContent).toContain("COFFEE CORNER");
+    expect(text("next-day-balance-2026-11-10")).toContain("$2,475.90");
+    // The days after are untouched.
+    expect(text("next-day-balance-2026-11-13")).toContain("$4,120.90");
+    expect(list.querySelectorAll("[data-held='true']")).toHaveLength(2);
+  });
+
+  it("(on its way) nothing on its way: no mark, the same rows", () => {
+    late.onWay = { total: "0.00", count: 0, capped: false, limit: 100, rows: [] };
+    show();
+    expect(screen.getByTestId("next-days-list").textContent).not.toContain("On its way");
+    expect(screen.getAllByTestId("next-day-2026-11-10")).toHaveLength(1);
   });
 
   it("biggest ahead ranks outflows by size and clicking a row selects its day", () => {

@@ -61,6 +61,14 @@ describe("invalidateAfterWrite", () => {
     expect(invalidated(qc, SIGNAL_90)).toBe(true);
   });
 
+  it("(on its way) marks the held card payments stale: a bank row that arrives can release one", () => {
+    const qc = seeded();
+    const held = ["/api/forecast/on-its-way", { limit: 100 }];
+    qc.setQueryData(held, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, held)).toBe(true);
+  });
+
   it("marks the spine stale", () => {
     const qc = seeded();
     invalidateAfterWrite(qc);

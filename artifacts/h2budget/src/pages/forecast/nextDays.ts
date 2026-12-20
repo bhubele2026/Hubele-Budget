@@ -7,7 +7,9 @@ import { addDaysIso, dueNote, fullEventLabel, shortEventLabel, type BankDayRow, 
  */
 
 /** A debt payment's kind: its minimum, or the weekly avalanche extra. Every other row has none. */
-export type RowKind = "Min" | "Extra";
+export type RowKind = "Min" | "Extra" | typeof ON_ITS_WAY;
+/** (On its way) The mark on a card payment the bank has not matched yet. */
+export const ON_ITS_WAY = "On its way";
 
 const MIN_SUFFIX = / minimum$/;
 const EXTRA_PREFIX = /^Avalanche → /;
@@ -55,6 +57,8 @@ export type DayRow = {
   amount: number;
   close: number;
   note?: string;
+  /** (On its way) A card payment held against checking: marked, and not a day the curve closes (no balance on it). */
+  held?: boolean;
 };
 
 type Item = { name: string; kind: RowKind | null; title: string; amount: number; note?: string };
@@ -88,6 +92,48 @@ export function buildDayRows(
     if (!list?.length) continue;
     list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
     list.forEach((it, i) => out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, close: d.balance, ...it }));
+  }
+  return out;
+}
+
+/** (On its way) One held card payment, as the click-in answer gives it: dollars, negative (money leaving checking). */
+export type HeldPayment = { id: string; date: string; name: string; amount: number };
+
+/**
+ * (On its way) Lists the held card payments ON THEIR DATES among the day rows, each marked "On its way". Nothing here is
+ * counted: the curve's start already holds them (`lib/onItsWay.ts` on the server), so a held row carries no balance and the
+ * day's close is still the curve's own. A held payment dated before today has a day of its own above the first planned day
+ * (the list never invents a section); one dated today joins today's rows, before them. No held payments: the very same rows.
+ */
+export function withOnItsWay(rows: readonly DayRow[], held: readonly HeldPayment[]): DayRow[] {
+  if (held.length === 0) return rows as DayRow[];
+  const days = new Map<string, { held: DayRow[]; planned: DayRow[] }>();
+  const at = (d: string) => {
+    let g = days.get(d);
+    if (!g) days.set(d, (g = { held: [], planned: [] }));
+    return g;
+  };
+  const heldSorted = [...held].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.amount - b.amount || (a.id < b.id ? -1 : 1)));
+  for (const h of heldSorted) {
+    at(h.date).held.push({
+      key: `held-${h.id}`,
+      date: h.date,
+      first: false,
+      last: false,
+      name: h.name,
+      kind: ON_ITS_WAY,
+      title: h.name,
+      amount: h.amount,
+      close: Number.NaN,
+      held: true,
+    });
+  }
+  for (const r of rows) at(r.date).planned.push(r);
+  const out: DayRow[] = [];
+  for (const d of [...days.keys()].sort()) {
+    const g = days.get(d)!;
+    const list = [...g.held, ...g.planned];
+    list.forEach((r, i) => out.push({ ...r, first: i === 0, last: i === list.length - 1 }));
   }
   return out;
 }

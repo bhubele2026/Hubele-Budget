@@ -111,6 +111,12 @@ export function persistable(key: readonly unknown[]): boolean {
   const url = key[0];
   if (typeof url !== "string") return false;
   if (url === "/api/categorization/review") return key.length === 2 && key[1] === "count";
+  // (On its way) The chip's own answer (its total and held rows, the page's figure: it paints at once on a return visit). Only
+  // the one call the chip, its pop-up and the Forecast's marked rows share (limit 100): nothing a person typed.
+  if (url === "/api/forecast/on-its-way") {
+    const p = key[1];
+    return key.length === 2 && isRecord(p) && onlyKeys(p, ["limit"]) && p.limit === 100;
+  }
   if (url === "/api/banking/review") {
     const p = key[1];
     return (

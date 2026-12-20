@@ -86,4 +86,9 @@ export interface RowsSource {
   subHead?: string;
   /** (click-in 2) The word for the side-figure column; none when pieces carry no `side`. */
   sideHead?: string;
+  /**
+   * (On its way) ONE action on each row ("Not from checking"). `run` resolves when the write has landed; the row then leaves
+   * the list in place (the pop-up closes itself when the last row leaves). Absent: rows have no action.
+   */
+  rowAction?: { label: string; run: (row: DetailsRow) => Promise<unknown> };
 }
