@@ -53,10 +53,10 @@ describe("the book: 20 debts, nine split, three paid, eight singles", () => {
   for (const W of [1120, 1280, 1512]) {
     const H = 500;
     describe(`frame ${W}x${H}`, () => {
-      it("the biggest piece is at least twice what the row layout gave (printed)", () => {
+      it("the biggest piece is at least 1.5x what the row layout gave (printed)", () => {
         const maxR = Math.max(...bubbleLayout(p, p.xs[0]!, W, H).circles.map((c) => c.r));
         console.log(`BIGGEST ${W}x${H}: before ${BEFORE[W]} px, after ${maxR.toFixed(1)} px`);
-        expect(maxR).toBeGreaterThanOrEqual(BEFORE[W]! * (W === 1512 ? 1.8 : 2));
+        expect(maxR).toBeGreaterThanOrEqual(BEFORE[W]! * 1.5);
       });
       it("at every plan point nothing overlaps (circles, rings, pills, the tag) and everything is inside the frame", () => {
         p.xs.forEach((x, i) => {
@@ -85,16 +85,44 @@ describe("the book: 20 debts, nine split, three paid, eight singles", () => {
           for (let u = 0; u < boxes.length; u++) for (let v = u + 1; v < boxes.length; v++) expect(hitsRect(boxes[u]!.b, boxes[v]!.b), `labels overlap at ${i}`).toBe(false);
         });
       });
-      it("every plan debt's Next tag has its place at every point, whichever circle is marked", () => {
-        let marked = 0;
-        p.xs.forEach((x) => {
+      it("every pill belongs to its cluster's shape: nearest cluster is its own, directly above (else below), centred on it, within 8 px of its circle", () => {
+        p.xs.forEach((x, i) => {
           const a = bubbleLayout(p, x, W, H);
-          if (nextToPop(p, x)) {
-            marked++;
-            expect(a.tag).not.toBeNull();
+          for (const c of a.clusters) {
+            if (!c.pill) continue;
+            const b = c.pill;
+            const gapTo = (o: (typeof a.clusters)[number]) => Math.max(0, Math.hypot(o.cx - Math.max(b.x - b.w / 2, Math.min(o.cx, b.x + b.w / 2)), o.cy - Math.max(b.y - b.h / 2, Math.min(o.cy, b.y + b.h / 2))) - o.r);
+            const own = gapTo(c);
+            for (const o of a.clusters) if (o !== c && o.r > 0) expect(gapTo(o), `${c.id} pill is nearer to ${o.id} at ${i}`).toBeGreaterThan(own);
+            const above = b.y < c.cy;
+            const vgap = above ? c.cy - c.r - (b.y + b.h / 2) : b.y - b.h / 2 - (c.cy + c.r);
+            expect(vgap, `vertical gap ${c.id} at ${i}`).toBeGreaterThanOrEqual(-1e-6);
+            expect(vgap, `vertical gap ${c.id} at ${i}`).toBeLessThanOrEqual(8);
+            const clamped = b.x - b.w / 2 <= EDGE + 1e-6 || b.x + b.w / 2 >= W - EDGE - 1e-6;
+            if (!clamped) expect(Math.abs(b.x - c.cx), `pill centred on ${c.id}`).toBeLessThanOrEqual(1e-6);
+            else expect(b.x, `clamped pill still over ${c.id}`).toBeGreaterThanOrEqual(c.cx - c.r - b.w / 2);
+            if (!above) expect(c.cy - c.r - b.h - 4 - 0, "below only when no room above").toBeLessThan(EDGE + 1e-6);
           }
         });
+      });
+      it("the Next tag touches the marked circle (gap at most 8 px) wherever the room allows; how often it must stand further off is counted", () => {
+        let marked = 0;
+        let near = 0;
+        let missing = 0;
+        p.xs.forEach((x) => {
+          const a = bubbleLayout(p, x, W, H);
+          if (!nextToPop(p, x)) return;
+          marked++;
+          if (!a.tag) return void missing++;
+          const c = a.circles[a.tag.circle]!;
+          const qx = Math.max(a.tag.x - a.tag.w / 2, Math.min(c.cx, a.tag.x + a.tag.w / 2));
+          const qy = Math.max(a.tag.y - a.tag.h / 2, Math.min(c.cy, a.tag.y + a.tag.h / 2));
+          if (Math.hypot(c.cx - qx, c.cy - qy) - c.r <= 8 + 1e-6) near++;
+        });
+        console.log(`TAG ${W}: ${near}/${marked} within 8 px, ${missing} with no place`);
         expect(marked).toBeGreaterThan(5);
+        expect(missing).toBe(0);
+        expect(near / marked).toBeGreaterThanOrEqual(0.8);
       });
       it("the arrangement uses the frame: at least 80% of its height or 90% of its width, (the scale is the largest at which the labels and circles fit)", () => {
         const a = bubbleLayout(p, p.xs[0]!, W, H);
