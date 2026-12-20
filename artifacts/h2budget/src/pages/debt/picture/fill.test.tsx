@@ -172,7 +172,6 @@ describe("names cut per pill, never losing what tells debts apart", () => {
       expect(labels).toHaveLength(3);
       expect(new Set(labels).size).toBe(3);
       cs.forEach((c) => expect(c.label.endsWith(SIM[Number(c.id.slice(4))]!.slice(-6))).toBe(true));
-      console.log(`LABELS ${W}: ${labels.join(" | ")}`);
     });
   }
   it("the cut: the mask stays, a word boundary is used, never ends on a space, comma or opening bracket, floor 18 means 18 letters at most before the ellipsis", () => {
