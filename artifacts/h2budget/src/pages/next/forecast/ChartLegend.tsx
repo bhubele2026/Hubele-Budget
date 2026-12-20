@@ -84,7 +84,7 @@ export function ChartLegend({
         <>
           <li className={item}><Line color={CHART.navy} />Actual</li>
           <li className={item}><Line color={CHART.mid} dashed />Projected</li>
-          <li className={item}><Line color={CHART.orangeDeep} dashed />Cash buffer</li>
+          <li className={item}><Line color={CHART.orangeDeep} dashed />Cushion</li>
           {kinds.map((k) => (
             <li key={k} className={item} data-testid={`legend-${k}`}>
               <Swatch kind={k} />

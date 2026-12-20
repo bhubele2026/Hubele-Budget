@@ -228,7 +228,7 @@ function SummaryStrip({ ctx, onSeeDay }: { ctx: ForecastNextCtx; onSeeDay: (date
         </div>
         <StatBlock
           data-testid="kpi-cash-buffer"
-          label="Cash buffer"
+          label="Cushion"
           value={buffer == null ? "—" : formatCurrency(buffer)}
         />
         <StatBlock
@@ -384,7 +384,7 @@ function ForecastDetails({ children }: { children: ReactNode }) {
       >
         <ChevronDown className="h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180" aria-hidden="true" />
         Details
-        <span className="font-normal text-neutral-600">· opening, money in and out, cash buffer</span>
+        <span className="font-normal text-neutral-600">· opening, money in and out, cushion</span>
       </summary>
       <div className="grid-12 mt-3">{children}</div>
     </details>

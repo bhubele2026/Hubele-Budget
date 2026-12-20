@@ -290,7 +290,7 @@ describe("Readable forecast — the calm chart's 'Show bills'", () => {
     show(true, signal({ lowestProjected: "-20.00", status: "not_yet", daily: DAYS.map((date, i) => ({ date, balance: (date === "2026-12-01" ? -20 : date === "2026-11-17" ? 300 : BAL[i]).toFixed(2) })) }));
     expect(words()).toEqual(["Balance", "Cushion", "Payday", "Under cushion", "Below zero", "Show bills"]);
     fireEvent.click(screen.getByTestId("chart-show-bills"));
-    expect(words()).toEqual(["Actual", "Projected", "Cash buffer", "Payday", "Bill", "Card payment", "Debt payment", "Under buffer", "Below zero", "Show bills"]);
+    expect(words()).toEqual(["Actual", "Projected", "Cushion", "Payday", "Bill", "Card payment", "Debt payment", "Under buffer", "Below zero", "Show bills"]);
   });
 
   it("(Clean forecast line) a horizon switch holds the last curve, dimmed, under 'Loading N days…' — the chart is not swapped out", () => {

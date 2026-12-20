@@ -2227,7 +2227,7 @@ export default function ForecastPage({
               />
             </div>
             <div>
-              <Label htmlFor="buf">Cash buffer</Label>
+              <Label htmlFor="buf">Cushion</Label>
               <Input
                 id="buf"
                 type="number"
