@@ -31,5 +31,6 @@ export declare const WatchFindingKind: {
     readonly category_trend: "category_trend";
     readonly fees_interest: "fees_interest";
     readonly card_plan: "card_plan";
+    readonly on_its_way: "on_its_way";
 };
 //# sourceMappingURL=watchFindingKind.d.ts.map

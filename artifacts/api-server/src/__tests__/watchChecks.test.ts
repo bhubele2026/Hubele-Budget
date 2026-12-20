@@ -66,7 +66,9 @@ describe("a check without the watch facts", () => {
   it("every new check skips with a reason", () => {
     const f = facts(null);
     // (card plan) reads its own rules, not the watch facts: it skips for lack of rules.
-    for (const c of WATCH_CHECKS.filter((x) => x.kind !== "card_plan")) expect(c.run(f), c.kind).toEqual({ skipped: "the watch facts were not loaded" });
+    for (const c of WATCH_CHECKS.filter((x) => x.kind !== "card_plan" && x.kind !== "on_its_way")) expect(c.run(f), c.kind).toEqual({ skipped: "the watch facts were not loaded" });
+    // (on its way) reads what is held against checking, not the watch facts.
+    expect(WATCH_CHECKS.find((x) => x.kind === "on_its_way")!.run(f)).toEqual({ skipped: "the payments on their way were not read" });
     expect(WATCH_CHECKS.find((x) => x.kind === "card_plan")!.run(f)).toEqual({ skipped: "the household has no card-plan rules" });
   });
 });
@@ -471,10 +473,10 @@ describe("runWatchChecks", () => {
     expect(r.detail.cash_under_cushion).toMatchObject({ status: "ran" });
   });
 
-  it("⭐ the Watch judges ONLY its seventeen kinds (ten, the six learned ones of W3, and the card plan): the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
+  it("⭐ the Watch judges ONLY its eighteen kinds (ten, the six learned ones of W3, the card plan and on its way): the monitor's six stay with monitor/run.ts (and its Activity rows)", () => {
     const r = runWatchChecks(facts({}));
     expect(Object.keys(r.detail).sort()).toEqual(
-      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan"].sort(),
+      ["big_charge", "bill_late", "card_creep", "cash_under_cushion", "debt_pace", "monthly_line", "new_subscription", "repeat_unplanned", "weekly_line", "weekly_total", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan", "on_its_way"].sort(),
     );
     expect(r.ranKinds).not.toContain("bank_stale");
     expect(r.detail.weekly_line).toEqual({ status: "skipped", reason: "no weekly split is set" });

@@ -33,7 +33,9 @@ export type FindingKind =
   | "category_trend"
   | "fees_interest"
   // (Watch: card plan) The household's own card-plan rules, checked daily
-  | "card_plan";
+  | "card_plan"
+  // (Watch: on its way) A card payment held against checking for more than 7 days with no bank debit
+  | "on_its_way";
 
 export type FindingSeverity = "info" | "watch" | "high";
 export type FindingConfidence = "estimate" | "confirmed";
@@ -279,6 +281,12 @@ export interface LearnedFacts {
 
 import type { CardPlanFacts } from "./cardPlan/types";
 
+/** (Watch: on its way) The card payments held against checking now (`lib/onItsWay.ts`); `today` is the household's day. */
+export interface OnItsWayFacts {
+  today: string;
+  rows: Array<{ id: string; date: string; cents: number; card: string; mask: string | null }>;
+}
+
 export interface MonitorFacts {
   householdId: string;
   todayISO: string;
@@ -312,6 +320,8 @@ export interface MonitorFacts {
   learned?: LearnedFacts;
   /** (Watch: card plan) The household's card-plan rules and the rows they read. Present only on a Watch run. */
   cardPlan?: CardPlanFacts | null;
+  /** (Watch: on its way) The payments the cards show that checking has not matched. Present only on a Watch run; null when it could not be read. */
+  onItsWay?: OnItsWayFacts | null;
 }
 
 /** A Watch check that could not run: why, in plain words. */

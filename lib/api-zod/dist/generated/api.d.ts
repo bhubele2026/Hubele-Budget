@@ -30927,7 +30927,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     }>, "many">;
     open: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
-        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan"]>;
+        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan", "on_its_way"]>;
         severity: zod.ZodEnum<["info", "watch", "high"]>;
         summary: zod.ZodString;
         facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -30938,7 +30938,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
         answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
     }, "strip", zod.ZodTypeAny, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -30949,7 +30949,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
         lastSeen: Date;
     }, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -30961,7 +30961,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     }>, "many">;
     closed: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
-        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan"]>;
+        kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan", "on_its_way"]>;
         severity: zod.ZodEnum<["info", "watch", "high"]>;
         summary: zod.ZodString;
         facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -30972,7 +30972,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
         answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
     }, "strip", zod.ZodTypeAny, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -30983,7 +30983,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
         lastSeen: Date;
     }, {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -31030,7 +31030,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     } | null;
     open: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -31042,7 +31042,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     }[];
     closed: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -31085,7 +31085,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     } | null;
     open: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -31097,7 +31097,7 @@ export declare const GetWatchResponse: zod.ZodObject<{
     }[];
     closed: {
         id: string;
-        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+        kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
         summary: string;
         closedAt: Date | null;
         answer: "expected" | "dismiss" | null;
@@ -32327,7 +32327,7 @@ export declare const AnswerWatchFindingBody: zod.ZodObject<{
 }>;
 export declare const AnswerWatchFindingResponse: zod.ZodObject<{
     id: zod.ZodString;
-    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan"]>;
+    kind: zod.ZodEnum<["bill_increase", "category_acceleration", "shortfall_before_income", "duplicate_charge", "goal_behind", "limit_near", "bank_stale", "weekly_line", "weekly_total", "monthly_line", "repeat_unplanned", "new_subscription", "big_charge", "bill_late", "cash_under_cushion", "debt_pace", "card_creep", "pace_ahead", "price_creep", "renewal_ahead", "line_habit", "category_trend", "fees_interest", "card_plan", "on_its_way"]>;
     severity: zod.ZodEnum<["info", "watch", "high"]>;
     summary: zod.ZodString;
     facts: zod.ZodRecord<zod.ZodString, zod.ZodUnknown>;
@@ -32338,7 +32338,7 @@ export declare const AnswerWatchFindingResponse: zod.ZodObject<{
     answer: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"expected">, zod.ZodLiteral<"dismiss">, zod.ZodLiteral<null>]>>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
     summary: string;
     closedAt: Date | null;
     answer: "expected" | "dismiss" | null;
@@ -32349,7 +32349,7 @@ export declare const AnswerWatchFindingResponse: zod.ZodObject<{
     lastSeen: Date;
 }, {
     id: string;
-    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan";
+    kind: "bill_increase" | "category_acceleration" | "shortfall_before_income" | "duplicate_charge" | "goal_behind" | "limit_near" | "bank_stale" | "weekly_line" | "weekly_total" | "monthly_line" | "repeat_unplanned" | "new_subscription" | "big_charge" | "bill_late" | "cash_under_cushion" | "debt_pace" | "card_creep" | "pace_ahead" | "price_creep" | "renewal_ahead" | "line_habit" | "category_trend" | "fees_interest" | "card_plan" | "on_its_way";
     summary: string;
     closedAt: Date | null;
     answer: "expected" | "dismiss" | null;

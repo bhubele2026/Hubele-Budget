@@ -19,6 +19,7 @@ import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { readAnsweredRows } from "../lib/supersededPending";
 import { loadWatchFacts } from "./watchFacts";
 import { loadCardPlanFacts, withLedgerPlanned } from "./cardPlan/load";
+import { loadOnItsWayFacts } from "./onItsWayFacts";
 import { loadLearnedFacts } from "./learn/loadLearned";
 import type { BillFacts, BillPayment, CategoryFacts, MonitorFacts, RecentRow } from "./types";
 
@@ -242,5 +243,7 @@ export async function loadMonitorFacts(
     ...(opts.watch ? { learned: await loadLearnedFacts(householdId, todayISO) } : {}),
     // (Watch: card plan) The household's own rules and the rows they judge. A read that fails is no card plan, never a failed look.
     ...(opts.watch ? { cardPlan: withLedgerPlanned(await loadCardPlanFacts(householdId, todayISO, { force: opts.force }).catch(() => null), watchFacts) } : {}),
+    // (Watch: on its way) The payments held against checking. A read that fails is no read, never a failed look.
+    ...(opts.watch ? { onItsWay: await loadOnItsWayFacts(householdId, ownerUserId, todayISO).catch(() => null) } : {}),
   };
 }

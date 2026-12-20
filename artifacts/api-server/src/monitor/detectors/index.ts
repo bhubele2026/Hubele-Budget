@@ -17,6 +17,7 @@ import { detectPaceAhead, paceKey } from "./paceAhead";
 import { detectPriceCreep } from "./priceCreep";
 import { detectRenewalAhead } from "./renewalAhead";
 import { detectCardPlan } from "../cardPlan/detector";
+import { detectOnItsWay } from "./onItsWay";
 import { detectBankStale } from "./bankStale";
 import { detectBillIncrease } from "./billIncrease";
 import { detectCategoryAcceleration } from "./categoryAcceleration";
@@ -59,6 +60,8 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
   { kind: "fees_interest", run: detectFeesInterest },
   // (Watch: card plan) Once per household day: the household's own card-plan rules against its stored rows.
   { kind: "card_plan", run: detectCardPlan },
+  // (Watch: on its way) A card payment held against checking for more than 7 days with no bank debit.
+  { kind: "on_its_way", run: detectOnItsWay },
 ];
 
 /**
