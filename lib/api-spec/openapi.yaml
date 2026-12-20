@@ -1093,6 +1093,13 @@ paths:
           description: Comma-separated category ids (one line, or a group's lines).
           schema: { type: string, maxLength: 4000 }
         - in: query
+          name: cardPaid
+          required: false
+          description: >-
+            "1" = list the card payments the Budget left out of the lines named (the rows behind a line's `cardPaidAmount`)
+            instead of the rows it counted. Omit it for the counted rows.
+          schema: { type: string, enum: ["1"] }
+        - in: query
           name: limit
           required: false
           schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
@@ -5844,7 +5851,7 @@ components:
           type: array
           items:
             type: object
-            required: [categoryId, name, kind, groupName, sourceKind, planSource, group, plan, actual, over, noBudget, weekly, extraToDebt, inPlan]
+            required: [categoryId, name, kind, groupName, sourceKind, planSource, group, plan, actual, over, noBudget, weekly, extraToDebt, inPlan, cardPaid]
             properties:
               categoryId: { type: string }
               name: { type: string }
@@ -5855,6 +5862,7 @@ components:
               group: { type: string, enum: [everyday, bills, cards, income], description: "The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday" }
               plan: { type: string }
               actual: { type: string }
+              cardPaid: { type: string, description: "The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total." }
               over: { type: string }
               noBudget: { type: boolean }
               weekly: { type: boolean }
@@ -7639,7 +7647,7 @@ components:
         refundsNetted: { type: string, description: "What refunds took off household spending (the Budget never nets them)" }
     BudgetLineWithActual:
       type: object
-      required: [categoryId, categoryName, plannedAmount, actualAmount, postedAmount, pendingAmount, combinedAmount, groupName, sourceKind, sortOrder, kind, pinned, planSource]
+      required: [categoryId, categoryName, plannedAmount, actualAmount, postedAmount, pendingAmount, combinedAmount, cardPaidAmount, groupName, sourceKind, sortOrder, kind, pinned, planSource]
       properties:
         id: { type: ["string", "null"] }
         categoryId: { type: string }
@@ -7661,6 +7669,12 @@ components:
         combinedAmount:
           type: string
           description: "(PR-D) postedAmount + pendingAmount. Always equal to actualAmount."
+        cardPaidAmount:
+          type: string
+          description: >-
+            (Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its
+            purchases are already counted ("0.00" when none). Shown so the line reads paid; in NO total (not actualAmount,
+            not a group, the summary, planBySource or the reconciliation).
         note: { type: ["string", "null"] }
         groupName: { type: string }
         sourceKind: { type: string, enum: [manual, auto_bills, auto_debts] }
@@ -9686,12 +9700,13 @@ components:
           type: array
           items:
             type: object
-            required: [categoryId, name, plan, paid, over, noBudget]
+            required: [categoryId, name, plan, paid, cardPaid, over, noBudget]
             properties:
               categoryId: { type: string }
               name: { type: string }
               plan: { type: string }
               paid: { type: string }
+              cardPaid: { type: string, description: "The card payments the Budget left out of this line; in no total (not `paid`)." }
               over: { type: string }
               noBudget: { type: boolean }
 

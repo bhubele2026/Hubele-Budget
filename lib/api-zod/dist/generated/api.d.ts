@@ -5293,6 +5293,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         group: zod.ZodEnum<["everyday", "bills", "cards", "income"]>;
         plan: zod.ZodString;
         actual: zod.ZodString;
+        cardPaid: zod.ZodString;
         over: zod.ZodString;
         noBudget: zod.ZodBoolean;
         weekly: zod.ZodBoolean;
@@ -5310,6 +5311,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5325,6 +5327,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5450,6 +5453,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5509,6 +5513,7 @@ export declare const GetBudgetPictureResponse: zod.ZodObject<{
         sourceKind: string;
         planSource: string;
         group: "income" | "bills" | "everyday" | "cards";
+        cardPaid: string;
         noBudget: boolean;
         extraToDebt: boolean;
         inPlan: boolean;
@@ -5549,13 +5554,16 @@ export declare const getBudgetMonthRowsQueryLimitMax = 100;
 export declare const GetBudgetMonthRowsQueryParams: zod.ZodObject<{
     scope: zod.ZodOptional<zod.ZodEnum<["expenses", "income"]>>;
     categoryIds: zod.ZodOptional<zod.ZodString>;
+    cardPaid: zod.ZodOptional<zod.ZodEnum<["1"]>>;
     limit: zod.ZodDefault<zod.ZodNumber>;
 }, "strip", zod.ZodTypeAny, {
     limit: number;
+    cardPaid?: "1" | undefined;
     scope?: "income" | "expenses" | undefined;
     categoryIds?: string | undefined;
 }, {
     limit?: number | undefined;
+    cardPaid?: "1" | undefined;
     scope?: "income" | "expenses" | undefined;
     categoryIds?: string | undefined;
 }>;
@@ -5672,6 +5680,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         name: zod.ZodString;
         plan: zod.ZodString;
         paid: zod.ZodString;
+        cardPaid: zod.ZodString;
         over: zod.ZodString;
         noBudget: zod.ZodBoolean;
     }, "strip", zod.ZodTypeAny, {
@@ -5680,6 +5689,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }, {
         categoryId: string;
@@ -5687,6 +5697,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
@@ -5701,6 +5712,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }[];
 }, {
@@ -5715,6 +5727,7 @@ export declare const GetBudgetLayerLinesResponse: zod.ZodObject<{
         paid: string;
         plan: string;
         over: string;
+        cardPaid: string;
         noBudget: boolean;
     }[];
 }>;
@@ -6076,6 +6089,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: zod.ZodString;
         pendingAmount: zod.ZodString;
         combinedAmount: zod.ZodString;
+        cardPaidAmount: zod.ZodString;
         note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         groupName: zod.ZodString;
         sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
@@ -6169,6 +6183,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6204,6 +6219,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6240,6 +6256,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: zod.ZodString;
             pendingAmount: zod.ZodString;
             combinedAmount: zod.ZodString;
+            cardPaidAmount: zod.ZodString;
             note: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
             groupName: zod.ZodString;
             sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
@@ -6333,6 +6350,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6368,6 +6386,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6405,6 +6424,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6445,6 +6465,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6751,6 +6772,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6789,6 +6811,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;
@@ -6898,6 +6921,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
         postedAmount: string;
         pendingAmount: string;
         combinedAmount: string;
+        cardPaidAmount: string;
         pinned: boolean;
         id?: string | null | undefined;
         note?: string | null | undefined;
@@ -6936,6 +6960,7 @@ export declare const GetBudgetMonthResponse: zod.ZodObject<{
             postedAmount: string;
             pendingAmount: string;
             combinedAmount: string;
+            cardPaidAmount: string;
             pinned: boolean;
             id?: string | null | undefined;
             note?: string | null | undefined;

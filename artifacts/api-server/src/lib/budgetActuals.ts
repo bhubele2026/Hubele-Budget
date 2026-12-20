@@ -60,6 +60,13 @@ export interface BudgetMonthSpend {
   replacedPendingIds: string[];
   /** Posted rows counted under a category they do not store. Sorted by id. */
   inheritedCategories: { transactionId: string; categoryId: string }[];
+  /**
+   * ⭐ (card paid) What Rule B left OUT of a line, per category: the card payments `isExcludedShare` named, as spend cents
+   * (the sign the line would have used), posted and pending. Shown beside the line as "paid"; in NO total.
+   */
+  cardPaid: Map<string, PostingSplit>;
+  /** The excluded shares themselves, in the order the rows were read: the rows behind a "paid" figure. */
+  cardPaidShares: BudgetShare[];
 }
 
 const centsOf = (amount: string): number => Math.round((parseFloat(amount) || 0) * 100);
@@ -138,6 +145,8 @@ export function aggregateBudgetMonth(
   const shareList: BudgetShare[] = [];
   const replacedPendingIds: string[] = [];
   const inheritedCategories: { transactionId: string; categoryId: string }[] = [];
+  const cardPaid = new Map<string, PostingSplit>();
+  const cardPaidShares: BudgetShare[] = [];
 
   for (const row of rows) {
     // A pending row its posted row replaced counts nowhere: the posted row
@@ -164,7 +173,17 @@ export function aggregateBudgetMonth(
       return { categoryId: p.categoryId, spend: spendCents(row.source, c), inflow: inflowCents(row.source, c) };
     }) ?? (t.categoryId ? [{ categoryId: t.categoryId, spend, inflow }] : []);
     if (!t.isTransfer) for (const { categoryId, spend, inflow } of shares) {
-      if (isExcludedShare(exclusions, categoryId, row.plaidAccountId)) continue;
+      if (isExcludedShare(exclusions, categoryId, row.plaidAccountId)) {
+        // Left out of every figure; remembered only so the line can say it was paid (spend side: a payment is money out).
+        if (spend > 0) {
+          const p = cardPaid.get(categoryId) ?? { posted: 0, pending: 0 };
+          if (row.pending) p.pending += spend;
+          else p.posted += spend;
+          cardPaid.set(categoryId, p);
+          cardPaidShares.push({ rowId: row.id, categoryId, spend, inflow, pending: row.pending });
+        }
+        continue;
+      }
       const a = byCategory.get(categoryId) ?? {
         spend: { posted: 0, pending: 0 },
         inflow: { posted: 0, pending: 0 },
@@ -189,5 +208,5 @@ export function aggregateBudgetMonth(
 
   replacedPendingIds.sort();
   inheritedCategories.sort((a, b) => a.transactionId.localeCompare(b.transactionId));
-  return { byCategory, shares: shareList, replacedPendingIds, inheritedCategories };
+  return { byCategory, shares: shareList, replacedPendingIds, inheritedCategories, cardPaid, cardPaidShares };
 }
