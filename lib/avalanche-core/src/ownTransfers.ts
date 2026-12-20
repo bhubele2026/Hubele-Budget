@@ -14,6 +14,11 @@
 //   - candidates are taken closest-in-date first, then by the outflow's date,
 //     the outflow's id, the inflow's date, the inflow's id;
 //   - a row pairs at most once, so two same-amount transfers pair one to one.
+// A PAIR NEEDS EVIDENCE on at least one side (`evidence` below): equal cents within
+// three days alone is not enough, a paycheck and a rent payment can match to the
+// cent. The caller decides which rows may pair at all (never a row a person or a
+// rule filed on an income or expense category, a card payment, a debt row).
+//
 // A one-sided case (the other account is not linked, or its row has not
 // arrived) has no pair and stays exactly as it was.
 
@@ -27,7 +32,16 @@ export interface OwnTransferRow {
   cents: number;
   /** The row's household calendar day, YYYY-MM-DD. */
   date: string;
+  /**
+   * What says this row is a move between the household's own accounts: "*" when
+   * the bank itself calls it a transfer (its category or the words on the row),
+   * or the `accountKey` of the other account the row's description names.
+   */
+  evidence: readonly string[];
 }
+
+const saysTransferTo = (r: OwnTransferRow, other: OwnTransferRow): boolean =>
+  r.evidence.includes("*") || r.evidence.includes(other.accountKey);
 
 function dayNumber(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number);
@@ -58,6 +72,7 @@ export function pairOwnAccountTransfers(
     const dn = dayNumber(o.date);
     for (const i of insByCents.get(-o.cents) ?? []) {
       if (i.accountKey === o.accountKey) continue;
+      if (!saysTransferTo(o, i) && !saysTransferTo(i, o)) continue;
       const gap = Math.abs(dayNumber(i.date) - dn);
       if (gap <= days) edges.push({ o, i, gap });
     }
@@ -77,4 +92,41 @@ export function pairOwnAccountTransfers(
     pairs.set(e.i.id, e.o.id);
   }
   return pairs;
+}
+
+/** One of the household's depository accounts, as a description may name it. */
+export interface OwnTransferAccountName {
+  key: string;
+  name: string | null;
+  mask: string | null;
+}
+
+/**
+ * What a row says about being a move between the household's own accounts:
+ *   - Plaid's personal-finance category is TRANSFER_IN or TRANSFER_OUT ("*");
+ *   - the description says "transfer" ("*");
+ *   - the description names another of the household's accounts, by its last
+ *     four or its full name (that account's key).
+ * Nothing broader: no guessing from an amount, a merchant or a round number.
+ */
+export function ownTransferEvidence(
+  row: { accountKey: string; description: string; pfcPrimary: string | null },
+  accounts: readonly OwnTransferAccountName[],
+): string[] {
+  const out: string[] = [];
+  const pfc = (row.pfcPrimary ?? "").toUpperCase();
+  const text = row.description.toLowerCase();
+  if (pfc === "TRANSFER_IN" || pfc === "TRANSFER_OUT" || /\btransfers?\b/.test(text)) out.push("*");
+  for (const a of accounts) {
+    if (a.key === row.accountKey) continue;
+    const mask = (a.mask ?? "").trim();
+    const name = (a.name ?? "").trim().toLowerCase();
+    if (
+      (mask.length >= 4 && new RegExp(`(^|\\D)${mask.replace(/\W/g, "")}(\\D|$)`).test(text)) ||
+      (name.length >= 6 && text.includes(name))
+    ) {
+      out.push(a.key);
+    }
+  }
+  return out;
 }

@@ -1049,4 +1049,4 @@ export {
   type CardRef,
   type DebtNameInput,
 } from "./cardName";
-export { OWN_TRANSFER_DAYS, pairOwnAccountTransfers, type OwnTransferRow } from "./ownTransfers";
+export { OWN_TRANSFER_DAYS, ownTransferEvidence, pairOwnAccountTransfers, type OwnTransferAccountName, type OwnTransferRow } from "./ownTransfers";
