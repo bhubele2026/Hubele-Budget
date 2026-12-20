@@ -191,11 +191,10 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
       ds.map((d, j) => {
         const left = perDebt[j]!.filter((v) => v > 0.005).length;
         const tail = d.paid ? "\u00b7  Paid" : plan.count[j]! > 1 ? (left === 0 ? "Paid" : `${whole(figureAt(d, p, idx))}  \u00b7  ${left} of ${plan.count[j]} left`) : whole(figureAt(d, p, idx));
-        const nm = lay.clusters[j]?.label ?? d.name;
-        return { name: nm, tail, w: Math.ceil(textWidth(nm, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24 };
+        return { name: d.name, tail, w: Math.ceil(textWidth(d.name, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24 };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p, idx, fonts, perDebt, plan, lay],
+    [p, idx, fonts, perDebt, plan],
   );
   const pillW = useMemo(() => pillText.map((t) => t.w), [pillText]);
   const nextEls = useRef<{ gap: SVGGElement | null; ring: SVGGElement | null; pill: SVGGElement | null }>({ gap: null, ring: null, pill: null });
@@ -650,7 +649,7 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
               <g key={d.id} data-pill={j} opacity={0} data-testid="picture-cluster-pill">
                 <rect x={-pillW[j]! / 2} y={-PILL_H / 2} width={pillW[j]} height={PILL_H} rx={PILL_H / 2} style={{ fill: "var(--color-foreground)" }} />
                 <text y={4} textAnchor="middle" fontSize={12} style={{ fontFamily: "var(--font-figure, inherit)", fill: "var(--color-card)" }}>
-                  <tspan fontWeight={500}>{pillText[j]!.name}</tspan>
+                  <tspan fontWeight={500}>{d.name}</tspan>
                   <tspan dx={8} opacity={0.8} style={{ whiteSpace: "pre" }}>
                     {pillText[j]!.tail}
                   </tspan>
