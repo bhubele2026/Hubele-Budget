@@ -34,7 +34,8 @@ export function invalidateForecastFamily(qc: QueryClient): void {
   void qc.invalidateQueries({
     predicate: (q) => {
       const first = q.queryKey[0];
-      return typeof first === "string" && first.startsWith("/api/forecast");
+      // (Watch Best cut) Its month is the plan's, and the weekly plan is priced on this curve.
+      return typeof first === "string" && (first.startsWith("/api/forecast") || first === "/api/watch/fixes");
     },
   });
 }

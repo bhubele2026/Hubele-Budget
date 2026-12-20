@@ -19,6 +19,7 @@ import { buildSpendingFacts, TRACKING_START } from "../../lib/spendingFacts";
 import { buildBillsSummary, occurrenceAmountOn, pickNextBill, todayDate } from "../../lib/billsSummary";
 import { computeCashSignalDetailed, fmtISO, weekEndFor, weekStartFor } from "../../lib/cashSignal";
 import { computeDebtPlan } from "../../lib/debtPlan";
+import { planDebtFreeMonth } from "../../lib/planDebtFree";
 import { computePlannedMonth } from "../../lib/plannedMonth";
 import { loadWeeklySplit, usableWeeklySplit } from "../../lib/weeklySplitStore";
 import { addDaysISO, householdDayOf, householdTodayISO } from "../../lib/householdClock";
@@ -558,7 +559,7 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
     shapeDebts(ctx.householdId, rows),
     computeCashSignalDetailed(ctx.householdId, ctx.ownerUserId, { horizonDays: 90 }),
   ]);
-  const plan = await computeDebtPlan(ctx.householdId, ctx.ownerUserId, cashD.signal);
+  const [plan, planMonth] = await Promise.all([computeDebtPlan(ctx.householdId, ctx.ownerUserId, cashD.signal), planDebtFreeMonth(ctx.householdId, ctx.ownerUserId)]);
   const active = shaped.filter((d) => inPayoffPopulation(d));
   const debtName = await loadDebtNamer(ctx.householdId, ctx.ownerUserId);
   const balances = active.map((d) => ({ name: debtName(d), cents: Math.round(effectiveDebtBalance(d) * 100) }));
@@ -572,7 +573,8 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
       .sort((a, c) => c.cents - a.cents || a.name.localeCompare(c.name))
       .slice(0, MAX_ROWS)
       .map((d) => ({ name: b.name(d.name), balance: b.m(d.cents) })),
-    debtFree: { earliestMonth: b.mo(plan.range.earliestMonth), latestMonth: b.mo(plan.range.latestMonth) },
+    // The plan's own month (the Debt page's): one month, so earliest and latest are the same.
+    debtFree: { earliestMonth: b.mo(planMonth), latestMonth: b.mo(planMonth) },
     paidThisMonth: b.m(Math.round(plan.confirmedMtd * 100)),
     paidDownThisMonth: b.m(Math.round(plan.paidDownGenuineMtd * 100)),
     extraMonthlyPlan: b.m(Math.round(plan.extraMonthly * 100)),
@@ -592,7 +594,7 @@ export async function debts(ctx: AskContext): Promise<ToolResult<Debts>> {
     out: b.finish({
       today,
       meaning:
-        "total = what is owed on the active debts, net of payments already made (each debt's balance is what is owed on it). payoffPct = share paid off. debtFree = the range of months the plan finishes in (null latestMonth = open-ended). paidThisMonth = payments the bank confirmed this month; plannedRestOfMonth = payments the plan still has between today and month end.",
+        "total = what is owed on the active debts, net of payments already made (each debt's balance is what is owed on it). payoffPct = share paid off. debtFree = the month the plan finishes in (earliestMonth and latestMonth are the same month; null = the plan does not finish). paidThisMonth = payments the bank confirmed this month; plannedRestOfMonth = payments the plan still has between today and month end.",
       ...raw,
     }),
     raw,

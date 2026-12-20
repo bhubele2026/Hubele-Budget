@@ -248,3 +248,26 @@ describe("invalidateAfterWrite — the Brain (W6)", () => {
     expect([...WATCH_BRAIN_KEY]).toEqual((await import("@workspace/api-client-react/features")).getGetWatchBrainQueryKey());
   });
 });
+
+describe("Best cut follows the plan (Polish Q1)", () => {
+  const fixes = ["/api/watch/fixes"];
+  it("any write marks the Best cut stale, and an unrelated key stays", () => {
+    const qc = new QueryClient();
+    for (const k of [fixes, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, fixes)).toBe(true);
+    expect(invalidated(qc, UNRELATED)).toBe(false);
+  });
+  it("a write that moves the forecast (the weekly plan's curve: a payment, an extra, a debt) marks it stale too", async () => {
+    const { invalidateForecastFamily } = await import("./invalidateForecast");
+    const qc = new QueryClient();
+    for (const k of [fixes, UNRELATED]) qc.setQueryData(k, { seeded: true });
+    invalidateForecastFamily(qc);
+    expect(invalidated(qc, fixes)).toBe(true);
+    expect(invalidated(qc, UNRELATED)).toBe(false);
+  });
+  it("the key is the generated client's", async () => {
+    const { WATCH_FIXES_KEY } = await import("./mutationInvalidation");
+    expect([...WATCH_FIXES_KEY]).toEqual((await import("@workspace/api-client-react/features")).getGetWatchFixesQueryKey());
+  });
+});

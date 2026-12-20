@@ -7,6 +7,7 @@
 //    never-flag suppression (and the kinds it can never silence), no Plaid, no fact text in a log.
 //  - ⭐ the spine, /forecast, the budget month, the debts list and GET /watch are identical with the Brain on.
 
+import { loadWeeklyAvalanchePlan } from "../lib/avalancheWeeklyPlan";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -388,8 +389,13 @@ describe("the learner, on sixteen weeks of invented history", () => {
     const plan = (await get("/debt-plan")).body;
     const base = plan.range.runs.find((x: any) => x.key === "base");
     const h = dataOf(await factOf("debts.horizon"));
-    expect(h.debtFreeMonth).toBe(base.debtFreeMonth);
-    expect(h.interestLeftCents).toBe(Math.round(base.totalInterest * 100));
+    // (Polish Q1) The month is the plan's own, the Debt page's: this household pays weekly, so it is the weekly plan's finish month
+    // (it used to be the monthly run's `base.debtFreeMonth`, which ignores the weekly plan). The interest left stays the base run's.
+    const weeklyPlan = await loadWeeklyAvalanchePlan(HH, OWNER);
+    expect(weeklyPlan).not.toBeNull();
+    expect(h.debtFreeMonth).toBe(!weeklyPlan!.ranOutOfTime && weeklyPlan!.debtFreeDate ? weeklyPlan!.debtFreeDate.slice(0, 7) : null);
+    // The interest left is the SAME plan's own total (the weekly plan's), paired with its month.
+    expect(h.interestLeftCents).toBe(weeklyPlan!.ranOutOfTime || !weeklyPlan!.debtFreeDate ? null : Math.round(weeklyPlan!.totalInterest * 100));
     expect(h.extraMonthlyCents).toBe(Math.round(plan.extraMonthly * 100));
     // The plan line the Budget month shows for the Avalanche payment.
     const line = (await get("/budget/months/2026-12-01")).body.lines.find((l: any) => l.categoryName === "Avalanche payment");

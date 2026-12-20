@@ -100,6 +100,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: MAIN_BANK_KEY });
   // (Watch W6) The Brain's facts.
   void queryClient.invalidateQueries({ queryKey: WATCH_BRAIN_KEY });
+  // (Watch Best cut) It is worked out on the plan's own debt-free month, so whatever moves the plan moves it.
+  void queryClient.invalidateQueries({ queryKey: WATCH_FIXES_KEY });
   // Every /api/reports/ aggregate, and (SAVINGS) the goals: the key's first element is the URL
   // (`/api/goals/<id>/moves`), so a predicate, not a prefix.
   void queryClient.invalidateQueries({

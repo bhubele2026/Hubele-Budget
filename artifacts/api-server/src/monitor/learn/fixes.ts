@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { rankedFixes, trendOf, type FixCandidate, type RankedFix } from "@workspace/avalanche-core";
+import { rankFixesWith, trendOf, type FixCandidate, type RankedFix } from "@workspace/avalanche-core";
 import { budgetCategoriesTable, db, forecastResolutionsTable, recurringItemsTable, transactionsTable, watchBaselinesTable } from "@workspace/db";
-import { loadPlanDebts, loadPlanSettings } from "../../lib/debtPlan";
+import { loadPlanDebts } from "../../lib/debtPlan";
+import { loadDebtFreePlan } from "../../lib/planDebtFree";
 import { merchantSignature } from "../../lib/merchantNameExtract";
 import { displayNameOf, loadMerchantAliases } from "../../lib/merchantDisplay";
 import { shortHash } from "../hash";
@@ -10,8 +11,10 @@ import { BASELINE_KIND } from "./baselines";
 import { TREND_MIN_DOLLARS, TREND_PERCENT } from "../detectors/categoryTrend";
 
 // (Watch W3) THE RANKED FIX. Candidates come from the stored baselines; each is scored by `rankedFixes`
-// (avalanche-core), which reads the app's own payoff simulation (`debtFreeRange`). Loads the plan the way the Debt
-// page does (`loadPlanDebts`, `loadPlanSettings`), starts the simulation at this month, and returns the top 5.
+// (avalanche-core) on the household's REAL plan (`lib/planDebtFree.ts`): the weekly plan when the extra is weekly,
+// the monthly plan otherwise, the same plan the Debt page shows. The header month is the plan's month, and a cut's
+// "sooner" is the plan's month minus the same plan re-run with the cut's dollars added to its extra. Computed on read,
+// so it follows the plan the next time it is read. Returns the top 5.
 //
 // Candidates:
 //   repeat_charge   a merchant charged in 3 or more months that no plan covers (not named like an active recurring item,
@@ -44,10 +47,9 @@ export interface FixesResult {
   fixes: FixView[];
 }
 
-export async function loadRankedFixes(householdId: string, ownerUserId: string, todayISO: string): Promise<FixesResult> {
-  const [debts, plan, baselines, items, matched, cats] = await Promise.all([
+export async function loadRankedFixes(householdId: string, ownerUserId: string, _todayISO: string): Promise<FixesResult> {
+  const [debts, baselines, items, matched, cats] = await Promise.all([
     loadPlanDebts(householdId),
-    loadPlanSettings(ownerUserId),
     db.select().from(watchBaselinesTable).where(eq(watchBaselinesTable.householdId, householdId)),
     db
       .select({ name: recurringItemsTable.name, kind: recurringItemsTable.kind, active: recurringItemsTable.active, categoryId: recurringItemsTable.categoryId })
@@ -108,8 +110,10 @@ export async function loadRankedFixes(householdId: string, ownerUserId: string, 
   }
   candidates.sort((a, b) => b.monthly - a.monthly || a.id.localeCompare(b.id));
   const scored = candidates.slice(0, CANDIDATES_SCORED);
-  const startISO = todayISO.slice(0, 7);
-  const ranked = rankedFixes(debts.sim, plan.extraMonthly, scored, { startISO });
+  // One plan load; each distinct candidate amount is one re-run of that plan (at most CANDIDATES_SCORED, plus the base).
+  const plan = await loadDebtFreePlan(householdId, ownerUserId, { withRuns: true });
+  if (!plan.available) return { debtFreeMonth: null, skipped: "no plan to run", fixes: [] };
+  const ranked = rankFixesWith(plan.runWith, scored);
   const top = ranked.fixes.slice(0, FIXES_SHOWN);
 
   // A store's name is read now from its own row; it is never stored on a baseline.

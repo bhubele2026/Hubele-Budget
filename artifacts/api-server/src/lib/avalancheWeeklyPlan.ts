@@ -19,7 +19,7 @@ import { avalancheSettingsTable, db, debtsTable, forecastResolutionsTable, recur
 import { CENTS, effectiveDebtBalance, curveStartBalance, round2, walkLedger } from "@workspace/avalanche-core";
 import { buildForecastLedger, curveHeldDollars } from "./forecastLedger";
 import type { CorrectionOverlay } from "./correctionOverlay";
-import { planWeeklyAvalanche, type WeeklyPlan, type WeeklyPlanDebt } from "./avalancheWeekly";
+import { planWeeklyAvalanche, type WeeklyPlan, type WeeklyPlanDebt, type WeeklyPlanInput } from "./avalancheWeekly";
 import { AVALANCHE_EXTRA_EVENT_ITEM_ID } from "./debtMinSchedule";
 import { withPendingPayments } from "./debtPending";
 import { loadInFullDebtIds } from "./cardPayoffMode";
@@ -93,11 +93,42 @@ export async function loadWeeklyAvalanchePlan(
   );
 }
 
+/** What the planner is fed (`planWeeklyAvalanche`'s input) and the plan's own header figures; null for a monthly household. */
+export type WeeklyPlanBuild = { input: WeeklyPlanInput; todayISO: string; monthlyTarget: number; cashBuffer: number };
+
+/**
+ * The weekly plan's INPUT, kept like the plan itself (`loadWeeklyAvalanchePlan`): the same curve, debts, answers and
+ * rules, so a caller can run the planner again on the household's real inputs with the monthly target changed
+ * (Watch's Best cut: what a cut does to the plan's own debt-free month). The forecast ledger under it is the one the plan's
+ * own build reads (kept by the ledger cache), so the curve is not built twice for one data revision.
+ */
+export async function loadWeeklyPlanInput(householdId: string, ownerUserId: string): Promise<WeeklyPlanBuild | null> {
+  const build = async (): Promise<WeeklyPlanBuild | null> => {
+    const built = await buildWeeklyPlanInput(householdId, ownerUserId, {});
+    return ledgerFreezeEnabled() && built ? deepFreeze(built) : built;
+  };
+  const key = JSON.stringify(["avalancheWeeklyInput", householdId, ownerUserId, householdTodayISO(), expiredHoldsRuleOn()]);
+  return cachedLedgerRead("avalancheWeeklyInput", householdId, key, (rev) =>
+    ledgerSharingEnabled() ? shareInFlight(rev == null ? key : `${key}\u0001${rev}`, build) : build(),
+  );
+}
+
 async function buildWeeklyAvalanchePlan(
   householdId: string,
   ownerUserId: string,
   opts: { correctionOverlay?: CorrectionOverlay | null },
 ): Promise<WeeklyAvalanchePlan | null> {
+  const built = await buildWeeklyPlanInput(householdId, ownerUserId, opts);
+  if (!built) return null;
+  const plan = planWeeklyAvalanche(built.input);
+  return { ...plan, todayISO: built.todayISO, monthlyTarget: built.monthlyTarget, cashBuffer: built.cashBuffer };
+}
+
+async function buildWeeklyPlanInput(
+  householdId: string,
+  ownerUserId: string,
+  opts: { correctionOverlay?: CorrectionOverlay | null },
+): Promise<WeeklyPlanBuild | null> {
   const [[settings], debtRows, recurring, inFullDebtIds, readOutrun] = await Promise.all([
     db.select().from(avalancheSettingsTable).where(eq(avalancheSettingsTable.userId, ownerUserId)),
     db.select().from(debtsTable).where(eq(debtsTable.householdId, householdId)),
@@ -161,7 +192,7 @@ async function buildWeeklyAvalanchePlan(
   const answeredDates = new Set(answers.map((a) => a.occurrenceDate).filter((d): d is string => !!d));
 
   const monthlyTarget = round2(Math.max(0, Number(settings?.manualExtra ?? 0) || 0));
-  const plan = planWeeklyAvalanche({
+  const input: WeeklyPlanInput = {
     debts,
     monthlyTarget,
     weekday,
@@ -172,6 +203,6 @@ async function buildWeeklyAvalanchePlan(
     // ⭐ (11/18) A bank reading the day outran (`bankReadOutrun.ts`) never sets a payment above the target pace:
     // 11/13/2026 one priced a $2,543.66 Friday on $1,832.22 that was not there. Re-read → the most that is safe.
     capAtTarget: readOutrun,
-  });
-  return { ...plan, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer) };
+  };
+  return { input, todayISO, monthlyTarget, cashBuffer: round2(ledger.cashBuffer) };
 }

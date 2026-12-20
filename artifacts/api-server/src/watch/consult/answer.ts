@@ -2,13 +2,14 @@ import {
   AFFORD_TIGHT_PERCENT,
   AffordInputError,
   evaluateAfford,
-  rankedFixes,
+  rankFixesWith,
   simulate,
   sortDebts,
   type AffordResult,
 } from "@workspace/avalanche-core";
 import { buildAffordBaseline } from "../../lib/afford";
 import { loadPlanDebts, loadPlanSettings } from "../../lib/debtPlan";
+import { loadDebtFreePlan } from "../../lib/planDebtFree";
 import { addDaysISO, householdTodayISO } from "../../lib/householdClock";
 import { lastFullWeek, loadWeekReviewFacts, storedWeekReview, type Win } from "../../lib/watch/weekReview";
 import { WEEKS_PER_MONTH } from "../../monitor/learn/fixes";
@@ -23,7 +24,7 @@ import { classify, NEED_AMOUNT_LINE, ONE_PAYMENT_LINE, REFUSAL_LINE, WHAT_IF_SCO
 //
 //   afford       `evaluateAfford` (avalanche-core affordScenario.ts) on the baseline `buildAffordBaseline` reads (the
 //                SAME money position the app shows); a weekly line's "left this week" is the `week_standing` read.
-//   what-if      `rankedFixes` (avalanche-core): the call behind the "Best cut" list, which runs `debtFreeRange`.
+//   what-if      `rankFixesWith` (avalanche-core) on the household's real plan (`lib/planDebtFree.ts`): the call behind the "Best cut" list.
 //   pay first    `simulate` / `sortDebts` (avalanche-core): the order the debt plan pays in, at the plan's own rates.
 //   week review  `loadWeekReviewFacts` (lib/watch/weekReview.ts): the figures the Sunday text and the page use.
 //
@@ -188,8 +189,10 @@ async function affordAnswer(ctx: AskContext, c: Extract<Consult, { kind: "afford
 async function whatIfAnswer(ctx: AskContext, c: Extract<Consult, { kind: "what_if" }>, question: string): Promise<FixedAnswer> {
   if (c.cents === null) return done([], [NEED_AMOUNT_LINE]);
   const today = householdTodayISO();
-  const [debts, plan] = await Promise.all([loadPlanDebts(ctx.householdId), loadPlanSettings(ctx.ownerUserId)]);
+  const debts = await loadPlanDebts(ctx.householdId);
   if (debts.sim.length === 0) return done([], ["No debt is in the plan, so there is nothing to speed up."]);
+  const plan = await loadDebtFreePlan(ctx.householdId, ctx.ownerUserId, { withRuns: true });
+  if (!plan.available) return done([], ["No debt is in the plan, so there is nothing to speed up."]);
 
   const outs: ToolOut[] = [];
   const b = new Builder("what_if", today);
@@ -213,7 +216,7 @@ async function whatIfAnswer(ctx: AskContext, c: Extract<Consult, { kind: "what_i
   }
   // A weekly amount is counted as a month the way the Best cut list counts a weekly overshoot (4.33 weeks a month).
   const monthlyDollars = c.perWeek ? Math.round(((cutCents / 100) * WEEKS_PER_MONTH) * 100) / 100 : cutCents / 100;
-  const ranked = rankedFixes(debts.sim, plan.extraMonthly, [{ id: "what_if", kind: "repeat_charge", monthly: monthlyDollars }], { startISO: today.slice(0, 7) });
+  const ranked = rankFixesWith(plan.runWith, [{ id: "what_if", kind: "repeat_charge", monthly: monthlyDollars }]);
   const fix = ranked.fixes[0]!;
   const said = b.m(cutCents);
   const monthly = b.m(Math.round(monthlyDollars * 100));

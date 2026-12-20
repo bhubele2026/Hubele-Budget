@@ -44,14 +44,32 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 const monthIndex = (m: string): number => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
 const monthStartNum = (m: string): number => Math.round(Date.parse(`${m}-01T00:00:00Z`) / 86_400_000);
 
-export function rankedFixes(debts: PlanDebt[], extraMonthly: number, candidates: readonly FixCandidate[], opts: { startISO: string }): RankedFixes {
-  const run = (extra: number) => debtFreeRange(debts, extra, 0, opts).runs[0]!;
-  const baseRun = run(extraMonthly);
+/** One run of a plan: its debt-free month (`YYYY-MM`) and the interest it pays, null when it never finishes. */
+export interface PlanRunResult {
+  debtFreeMonth: string | null;
+  totalInterest: number | null;
+}
+
+/**
+ * The ranking over ANY plan: `run(extra)` is that plan re-run with `extra` more dollars a month (0 = the plan as set).
+ * `rankedFixes` below feeds it the monthly run; Watch feeds it the household's real plan (the weekly one when the extra
+ * is weekly). The ordering and the figures are the same either way.
+ */
+export function rankFixesWith(run: (addMonthly: number) => PlanRunResult, candidates: readonly FixCandidate[]): RankedFixes {
+  const baseRun = run(0);
   const base = { debtFreeMonth: baseRun.debtFreeMonth, totalInterest: baseRun.totalInterest };
+  const memo = new Map<number, PlanRunResult>();
+  const runOnce = (add: number): PlanRunResult => {
+    const hit = memo.get(add);
+    if (hit) return hit;
+    const r = run(add);
+    memo.set(add, r);
+    return r;
+  };
   const fixes: RankedFix[] = candidates
     .filter((c) => c.monthly > 0)
     .map((c) => {
-      const r = run(extraMonthly + c.monthly);
+      const r = runOnce(c.monthly);
       const days =
         base.debtFreeMonth && r.debtFreeMonth ? monthStartNum(base.debtFreeMonth) - monthStartNum(r.debtFreeMonth) : null;
       return {
@@ -72,4 +90,8 @@ export function rankedFixes(debts: PlanDebt[], extraMonthly: number, candidates:
       a.id.localeCompare(b.id),
   );
   return { base, fixes };
+}
+
+export function rankedFixes(debts: PlanDebt[], extraMonthly: number, candidates: readonly FixCandidate[], opts: { startISO: string }): RankedFixes {
+  return rankFixesWith((add) => debtFreeRange(debts, extraMonthly + add, 0, opts).runs[0]!, candidates);
 }

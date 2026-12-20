@@ -17,6 +17,7 @@ import { buildBillsSummary } from "../../lib/billsSummary";
 import { buildSpendingFacts, TRACKING_START } from "../../lib/spendingFacts";
 import { computeCashSignalDetailed } from "../../lib/cashSignal";
 import { computeDebtPlan } from "../../lib/debtPlan";
+import { loadDebtFreePlan } from "../../lib/planDebtFree";
 import { withPendingPayments } from "../../lib/debtPending";
 import { resolveAvalancheTargetDebt } from "../../lib/avalancheSim";
 import { loadWeeklySplit } from "../../lib/weeklySplitStore";
@@ -37,7 +38,8 @@ import type { BrainData, WeekSpend } from "./types";
 //   weekly / daily / store / month buildSpendingFacts         (the spine's weeks, Reports spending: one spend rule)
 //   debt balances, % paid          withPendingPayments + effectiveDebtBalance + payoffPct (GET /debts, the spine)
 //   the debt the plan pays now     resolveAvalancheTargetDebt (the Avalanche page)
-//   debt-free month, interest      computeDebtPlan            (GET /debt-plan)
+//   debt-free month, interest      loadDebtFreePlan           (the Debt page's own plan: weekly when the extra is weekly)
+//   the extra a month              computeDebtPlan            (GET /debt-plan)
 //   this month's plan payment      buildBudgetMonthView       (GET /budget/months/:m, the Avalanche payment line)
 //   cushion, cash                  computeCashSignalDetailed  (the spine's 90-day signal)
 //   savings                        spineSavingsOf             (the spine's `savings`)
@@ -265,11 +267,13 @@ export async function loadBrainData(householdId: string, ownerUserId: string, to
       const view = await guarded(failed, "avalancheLine", householdId, () => buildBudgetMonthView({ householdId, householdOwnerId: ownerUserId, userId: ownerUserId }, month.start));
       const line = ((view?.lines ?? []) as unknown as Array<{ categoryName?: string; plannedAmount?: string | number; actualAmount?: string | number }>).find((l) => l.categoryName === AVALANCHE_PAYMENT_NAME);
       if (p) {
-        const base = p.range.runs.find((r) => r.key === "base");
+        // The month and the interest left are ONE run of the plan the Debt page shows (`loadDebtFreePlan`): the weekly plan's own
+        // finish and total interest when the extra is weekly, else the monthly plan's.
+        const dfp = await guarded(failed, "debtFreeMonth", householdId, () => loadDebtFreePlan(householdId, ownerUserId));
         plan = {
           monthlyExtraCents: toCents(p.extraMonthly),
-          debtFreeMonth: base?.debtFreeMonth ?? null,
-          interestLeftCents: base?.totalInterest == null ? null : toCents(base.totalInterest),
+          debtFreeMonth: dfp?.base.debtFreeMonth ?? null,
+          interestLeftCents: dfp?.base.totalInterest == null ? null : toCents(dfp.base.totalInterest),
           planMonthlyCents: line ? toCents(line.plannedAmount) : null,
           paidMtdCents: line ? toCents(line.actualAmount) : null,
         };

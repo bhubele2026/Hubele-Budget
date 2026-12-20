@@ -34,7 +34,7 @@ import {
 import { TRACKING_START, buildSpendingFacts } from "./spendingFacts";
 import { loadGoalsWithCurrent } from "./goals";
 import { computeReviewCounts } from "./reviewCount";
-import { computeDebtPlan } from "./debtPlan";
+import { planDebtFreeMonth } from "./planDebtFree";
 import { loadWatchFacts } from "../monitor/watchFacts";
 import { logger } from "./logger";
 import type { WatchFacts } from "../monitor/types";
@@ -220,7 +220,7 @@ export async function computeMetricsForDay(
  * ⭐ (Watch W1) The day's Watch record: figures other functions already computed, copied. The weekly lines and the
  * avalanche pair are the Watch facts' (the weekly split with the spine's week spend; the Budget month's "Avalanche
  * payment" line); the balance is the cash signal's; Needs you is `computeReviewCounts` (the spine's); the debt-free
- * month is `computeDebtPlan`'s `debtFreeRange` (the plan as set). A piece that cannot be read is null, never guessed.
+ * month is the plan's (`planDebtFreeMonth`: the weekly plan when the extra is weekly, else the monthly one: the Debt page's month). A piece that cannot be read is null, never guessed.
  */
 async function watchDayRecord(
   householdId: string,
@@ -233,8 +233,7 @@ async function watchDayRecord(
   const needs = await computeReviewCounts(householdId, ownerUserId, { ledger: cash.ledger }).catch(() => null);
   let debtFreeMonth: string | null = null;
   try {
-    const plan = await computeDebtPlan(householdId, ownerUserId, cash.signal);
-    debtFreeMonth = plan.range.runs.find((r) => r.key === "base")?.debtFreeMonth ?? null;
+    debtFreeMonth = await planDebtFreeMonth(householdId, ownerUserId);
   } catch {
     debtFreeMonth = null;
   }

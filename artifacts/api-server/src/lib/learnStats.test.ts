@@ -9,6 +9,7 @@ import {
   median,
   percentile,
   rankedFixes,
+  rankFixesWith,
   trendOf,
   usualGapDays,
   usualShares,
@@ -134,5 +135,45 @@ describe("rankedFixes", () => {
     ];
     const r = rankedFixes(DEBTS, 100, cands, { startISO: "2026-12" });
     expect(r.fixes.map((f) => f.id)).toEqual(["a", "b"]);
+  });
+});
+
+// (Polish Q1) The ranking over ANY plan: `rankFixesWith(run, candidates)`. A stand-in plan whose month falls one month
+// per $100 a month added, so every figure is a plain difference of two runs of the SAME plan.
+describe("rankFixesWith (Best cut on the household's real plan)", () => {
+  const calls: number[] = [];
+  const run = (add: number) => {
+    calls.push(add);
+    const months = 40 - Math.floor(add / 100);
+    const y = 2027 + Math.floor((months - 1) / 12);
+    const m = ((months - 1) % 12) + 1;
+    return { debtFreeMonth: `${y}-${String(m).padStart(2, "0")}`, totalInterest: 5000 - add };
+  };
+  it("the base is the plan as set (add 0); a cut's months sooner and interest are the difference of two runs; the order is by sooner", () => {
+    calls.length = 0;
+    const r = rankFixesWith(run, [
+      { id: "small", kind: "repeat_charge", monthly: 150 },
+      { id: "big", kind: "line_overshoot", monthly: 520 },
+      { id: "twin", kind: "category_trend", monthly: 520 },
+      { id: "none", kind: "repeat_charge", monthly: 0 },
+    ]);
+    expect(r.base).toEqual({ debtFreeMonth: run(0).debtFreeMonth, totalInterest: 5000 });
+    expect(r.fixes.map((f) => f.id)).toEqual(["big", "twin", "small"]); // the zero is dropped; the tie goes to the id
+    expect(r.fixes[0]).toMatchObject({ monthsSooner: 5, interestSaved: 520, getsOutOfDebt: false });
+    expect(r.fixes[2]).toMatchObject({ monthsSooner: 1, interestSaved: 150 });
+  });
+  it("runs the plan once for the base and once per distinct amount", () => {
+    calls.length = 0;
+    rankFixesWith(run, [
+      { id: "a", kind: "repeat_charge", monthly: 520 },
+      { id: "b", kind: "repeat_charge", monthly: 520 },
+      { id: "c", kind: "repeat_charge", monthly: 300 },
+    ]);
+    expect(calls).toEqual([0, 520, 300]);
+  });
+  it("rankedFixes is the same function over the monthly range's base run", () => {
+    const viaRange = rankedFixes(DEBTS, 150, [{ id: "x", kind: "repeat_charge", monthly: 200 }], { startISO: "2026-12" });
+    const direct = rankFixesWith((add) => debtFreeRange(DEBTS, 150 + add, 0, { startISO: "2026-12" }).runs[0]!, [{ id: "x", kind: "repeat_charge", monthly: 200 }]);
+    expect(viaRange).toEqual(direct);
   });
 });
