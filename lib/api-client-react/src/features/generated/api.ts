@@ -79,6 +79,7 @@ import type {
   GetBudgetLayerLinesParams,
   GetBudgetMonthRowsParams,
   GetBudgetPictureDayRowsParams,
+  GetOnItsWayParams,
   GetWatchCardPlanRowsParams,
   GetWatchRecordParams,
   GetWatchWeekRowsParams,
@@ -97,6 +98,7 @@ import type {
   ListCategoryDecisionsParams,
   ListImportHistoryParams,
   MappingRuleHistory,
+  OnItsWayRows,
   OpsJobRetryResult,
   OpsJobsReport,
   PreviewWorkbookImportBody,
@@ -107,6 +109,8 @@ import type {
   RunBankingAutoSortParams,
   RunCategorizationInput,
   SetAmexCardPayoffModeBody,
+  SetNotFromChecking200,
+  SetNotFromCheckingBody,
   StartWatchTextVerificationBody,
   StartWatchTextVerificationResult,
   TransactionSplits,
@@ -1251,6 +1255,189 @@ export const useUndoForecastResolution = <
   TContext
 > => {
   return useMutation(getUndoForecastResolutionMutationOptions(options));
+};
+
+/**
+ * (On its way) The payments a linked card shows that the main checking account's debit has not matched yet (`lib/onItsWay.ts`, the one function that decides it): each is held against checking from the card's date until its debit arrives. Rows are the card's own payment credits, largest first, each signed as the figure counts it: money leaving checking is negative, so `total` is the chip's "On its way −$X". `total` and `count` are for ALL the held rows; `rows` holds at most `limit`. Empty (`total` 0.00, no rows) for a household with nothing on its way. Read-only; no Plaid call.
+ * @summary The card payments on their way to checking, listed
+ */
+export const getGetOnItsWayUrl = (params?: GetOnItsWayParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/forecast/on-its-way?${stringifiedParams}`
+    : `/api/forecast/on-its-way`;
+};
+
+export const getOnItsWay = async (
+  params?: GetOnItsWayParams,
+  options?: RequestInit,
+): Promise<OnItsWayRows> => {
+  return customFetch<OnItsWayRows>(getGetOnItsWayUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOnItsWayQueryKey = (params?: GetOnItsWayParams) => {
+  return [`/api/forecast/on-its-way`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetOnItsWayQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOnItsWay>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOnItsWayParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOnItsWay>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOnItsWayQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOnItsWay>>> = ({
+    signal,
+  }) => getOnItsWay(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOnItsWay>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOnItsWayQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOnItsWay>>
+>;
+export type GetOnItsWayQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The card payments on their way to checking, listed
+ */
+
+export function useGetOnItsWay<
+  TData = Awaited<ReturnType<typeof getOnItsWay>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetOnItsWayParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOnItsWay>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOnItsWayQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Sets or clears the flag on one card payment row. With `notFromChecking: true` the payment is never held as on its way; with `false` it is held again until its debit pairs. Writes the one flag and nothing else. 404 when the row is not a payment credit on one of this household's linked cards.
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export const getSetNotFromCheckingUrl = (id: string) => {
+  return `/api/forecast/on-its-way/${id}/not-from-checking`;
+};
+
+export const setNotFromChecking = async (
+  id: string,
+  setNotFromCheckingBody: SetNotFromCheckingBody,
+  options?: RequestInit,
+): Promise<SetNotFromChecking200> => {
+  return customFetch<SetNotFromChecking200>(getSetNotFromCheckingUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(setNotFromCheckingBody),
+  });
+};
+
+export const getSetNotFromCheckingMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setNotFromChecking>>,
+    TError,
+    { id: string; data: BodyType<SetNotFromCheckingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setNotFromChecking>>,
+  TError,
+  { id: string; data: BodyType<SetNotFromCheckingBody> },
+  TContext
+> => {
+  const mutationKey = ["setNotFromChecking"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setNotFromChecking>>,
+    { id: string; data: BodyType<SetNotFromCheckingBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return setNotFromChecking(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetNotFromCheckingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setNotFromChecking>>
+>;
+export type SetNotFromCheckingMutationBody = BodyType<SetNotFromCheckingBody>;
+export type SetNotFromCheckingMutationError = ErrorType<void>;
+
+/**
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export const useSetNotFromChecking = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setNotFromChecking>>,
+    TError,
+    { id: string; data: BodyType<SetNotFromCheckingBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setNotFromChecking>>,
+  TError,
+  { id: string; data: BodyType<SetNotFromCheckingBody> },
+  TContext
+> => {
+  return useMutation(getSetNotFromCheckingMutationOptions(options));
 };
 
 /**

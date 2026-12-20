@@ -5405,6 +5405,83 @@ export const GetMainBankResponse = zod.object({
   ),
 });
 
+/**
+ * (On its way) The payments a linked card shows that the main checking account's debit has not matched yet (`lib/onItsWay.ts`, the one function that decides it): each is held against checking from the card's date until its debit arrives. Rows are the card's own payment credits, largest first, each signed as the figure counts it: money leaving checking is negative, so `total` is the chip's "On its way −$X". `total` and `count` are for ALL the held rows; `rows` holds at most `limit`. Empty (`total` 0.00, no rows) for a household with nothing on its way. Read-only; no Plaid call.
+ * @summary The card payments on their way to checking, listed
+ */
+export const getOnItsWayQueryLimitDefault = 100;
+export const getOnItsWayQueryLimitMax = 100;
+
+export const GetOnItsWayQueryParams = zod.object({
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getOnItsWayQueryLimitMax)
+    .default(getOnItsWayQueryLimitDefault),
+});
+
+export const GetOnItsWayResponse = zod
+  .object({
+    total: zod
+      .string()
+      .describe(
+        "Dollars, two decimals, negative: the sum of ALL the held rows.",
+      ),
+    count: zod.number(),
+    capped: zod.boolean(),
+    limit: zod.number(),
+    rows: zod.array(
+      zod
+        .object({
+          kind: zod.enum(["adjustment"]).optional(),
+          id: zod
+            .string()
+            .describe("The transaction's id (opens it in the editor)."),
+          key: zod
+            .string()
+            .describe(
+              "Unique in the answer (a split row appears once per part).",
+            ),
+          date: zod.string().describe("YYYY-MM-DD"),
+          name: zod
+            .string()
+            .describe("The merchant as H2 shows it (a person's rename wins)."),
+          description: zod.string().describe("What the bank sent."),
+          accountName: zod.string(),
+          mask: zod.string().nullable(),
+          categoryId: zod.string().nullable(),
+          categoryName: zod.string().nullable(),
+          pending: zod.boolean(),
+          amount: zod
+            .string()
+            .describe("Dollars, two decimals, as the figure counts it."),
+        })
+        .describe(
+          "One row behind a figure (click-in 2). An `adjustment` is a labelled line that makes the rows add up; it is not a transaction.",
+        ),
+    ),
+  })
+  .describe(
+    "The card payments on their way to checking (click-in shape). Each row's `amount` is negative; `id` is the card's payment row.",
+  );
+
+/**
+ * Sets or clears the flag on one card payment row. With `notFromChecking: true` the payment is never held as on its way; with `false` it is held again until its debit pairs. Writes the one flag and nothing else. 404 when the row is not a payment credit on one of this household's linked cards.
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export const SetNotFromCheckingParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const SetNotFromCheckingBody = zod.object({
+  notFromChecking: zod.boolean(),
+});
+
+export const SetNotFromCheckingResponse = zod.object({
+  id: zod.string(),
+  notFromChecking: zod.boolean(),
+});
+
 export const DedupeTransactionsResponse = zod.object({
   groupsScanned: zod.number(),
   duplicatesRemoved: zod.number(),

@@ -277,6 +277,9 @@ const namesIssuer = (text: string | undefined, issuer: string[] | undefined): bo
   return issuer.some((w) => new RegExp(`(^|[^a-z0-9])${w}`).test(low));
 };
 
+/** Does the text name the issuer (one of its name words)? The pairing's own test, shared with the hold. */
+export const namesIssuerText = (text: string | undefined, issuer: string[] | undefined): boolean => namesIssuer(text, issuer);
+
 export function namedCards(
   description: string,
   cards: ReadonlyArray<{ accountId: string | null; mask: string | null; name: string | null }>,

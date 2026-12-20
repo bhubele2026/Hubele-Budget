@@ -61,6 +61,7 @@ import { patchRows, type CorrectionOverlay } from "./correctionOverlay";
 import type { AvalancheOnCurve } from "./debtMinSchedule";
 import type { WeeklyAvalanchePlan } from "./avalancheWeeklyPlan";
 import { startLedgerBuild } from "./requestTiming";
+import { NOTHING_ON_ITS_WAY, readOnItsWay, type OnItsWay } from "./onItsWay";
 import {
   addDays,
   expandItem,
@@ -297,6 +298,13 @@ export type ForecastLedger = {
    * `bankToday` and `startBalanceAtAnchor` stay the bank's own figures.
    */
   savings: LedgerSavings;
+  /**
+   * ⭐ (ON ITS WAY) Card payments the linked cards show that the main checking account's debit has not matched yet
+   * (`lib/onItsWay.ts`, the one function that decides it). Their total leaves the curve once, at its start, with the
+   * held savings (`curveHeldDollars`); `bankToday` and `startBalanceAtAnchor` stay the bank's own figures. Empty for a
+   * household with nothing on its way.
+   */
+  onItsWay: OnItsWay;
   /** The snapshot balance, or the starting balance when there is no snapshot. */
   startBalanceAtAnchor: number;
   /**
@@ -421,6 +429,15 @@ async function avalancheOnCurveFor(
 
 /** (PR6) How far back an overdue expense still drags onto the curve (#803's floor). */
 export const DRAG_LOOKBACK_DAYS = 14;
+
+/**
+ * ⭐ (SAVINGS, ON ITS WAY) EVERYTHING THAT LEAVES THE CURVE ONCE, AT ITS START, in dollars: the money active goals hold in
+ * checking and the card payments on their way. The one number every walk of the ledger (the cash signal, the weekly
+ * avalanche, "can we afford this") passes to `curveStartBalance`. With neither it is 0, and the curve is unchanged.
+ */
+export function curveHeldDollars(ledger: Pick<ForecastLedger, "savings" | "onItsWay">): number {
+  return (ledger.savings.heldCents + ledger.onItsWay.cents) / 100;
+}
 
 let ledgerBuilds = 0;
 /**
@@ -2231,6 +2248,15 @@ async function buildForecastLedgerUntimed(
     snapshotExternalId: snapshotAccount.externalId,
   });
 
+  // ⭐ (ON ITS WAY) What the cards show paid that the bank has not matched. Read last, so a bank row the plan matching gave a
+  // job (a plan or recurring item it matched or suggested, a stored answer's row) is never taken as a card payment's debit by
+  // the loosest pass. A proposed-fix dry run reads the same holds: before and after differ by the fix alone.
+  const claimedDebitIds = new Set<string>();
+  for (const o of planOccurrences) if (o.txnId) claimedDebitIds.add(o.txnId);
+  for (const m of [...matches, ...listingMatches, ...skippedSuggestions]) claimedDebitIds.add(m.txnId);
+  for (const r of resolutionsLive) if (r.matchedTxnId) claimedDebitIds.add(r.matchedTxnId);
+  const onItsWay = await readOnItsWay(householdId, { bankAccountExternalId: configuredCheckingExternalId, hasSnapshot: snapshotBalance != null, today: todayISO, claimedDebitIds });
+
   return {
     daysAhead,
     cashBuffer,
@@ -2247,6 +2273,7 @@ async function buildForecastLedgerUntimed(
     snapshotAccount,
     savings,
     startBalanceAtAnchor,
+    onItsWay,
     bankToday,
     // The rows summed into `bankToday` above are exactly these: the ones that
     // count, dated on or before today — and only with a snapshot.

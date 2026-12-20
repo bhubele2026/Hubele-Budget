@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardPlanReportResponse, CardPlanRules, CardPlanRulesWritten, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetWatchCardPlanRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardPlanReportResponse, CardPlanRules, CardPlanRulesWritten, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetOnItsWayParams, GetWatchCardPlanRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OnItsWayRows, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, SetNotFromChecking200, SetNotFromCheckingBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -344,6 +344,62 @@ export declare const useUndoForecastResolution: <TError = ErrorType<void>, TCont
 }) => UseMutationResult<Awaited<ReturnType<typeof undoForecastResolution>>, TError, {
     id: string;
     data: BodyType<ForecastResolutionUndoInput>;
+}, TContext>;
+/**
+ * (On its way) The payments a linked card shows that the main checking account's debit has not matched yet (`lib/onItsWay.ts`, the one function that decides it): each is held against checking from the card's date until its debit arrives. Rows are the card's own payment credits, largest first, each signed as the figure counts it: money leaving checking is negative, so `total` is the chip's "On its way −$X". `total` and `count` are for ALL the held rows; `rows` holds at most `limit`. Empty (`total` 0.00, no rows) for a household with nothing on its way. Read-only; no Plaid call.
+ * @summary The card payments on their way to checking, listed
+ */
+export declare const getGetOnItsWayUrl: (params?: GetOnItsWayParams) => string;
+export declare const getOnItsWay: (params?: GetOnItsWayParams, options?: RequestInit) => Promise<OnItsWayRows>;
+export declare const getGetOnItsWayQueryKey: (params?: GetOnItsWayParams) => readonly ["/api/forecast/on-its-way", ...GetOnItsWayParams[]];
+export declare const getGetOnItsWayQueryOptions: <TData = Awaited<ReturnType<typeof getOnItsWay>>, TError = ErrorType<unknown>>(params?: GetOnItsWayParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOnItsWay>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getOnItsWay>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetOnItsWayQueryResult = NonNullable<Awaited<ReturnType<typeof getOnItsWay>>>;
+export type GetOnItsWayQueryError = ErrorType<unknown>;
+/**
+ * @summary The card payments on their way to checking, listed
+ */
+export declare function useGetOnItsWay<TData = Awaited<ReturnType<typeof getOnItsWay>>, TError = ErrorType<unknown>>(params?: GetOnItsWayParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getOnItsWay>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Sets or clears the flag on one card payment row. With `notFromChecking: true` the payment is never held as on its way; with `false` it is held again until its debit pairs. Writes the one flag and nothing else. 404 when the row is not a payment credit on one of this household's linked cards.
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export declare const getSetNotFromCheckingUrl: (id: string) => string;
+export declare const setNotFromChecking: (id: string, setNotFromCheckingBody: SetNotFromCheckingBody, options?: RequestInit) => Promise<SetNotFromChecking200>;
+export declare const getSetNotFromCheckingMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof setNotFromChecking>>, TError, {
+        id: string;
+        data: BodyType<SetNotFromCheckingBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof setNotFromChecking>>, TError, {
+    id: string;
+    data: BodyType<SetNotFromCheckingBody>;
+}, TContext>;
+export type SetNotFromCheckingMutationResult = NonNullable<Awaited<ReturnType<typeof setNotFromChecking>>>;
+export type SetNotFromCheckingMutationBody = BodyType<SetNotFromCheckingBody>;
+export type SetNotFromCheckingMutationError = ErrorType<void>;
+/**
+ * @summary Mark a card payment as paid from somewhere other than checking (or undo that)
+ */
+export declare const useSetNotFromChecking: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof setNotFromChecking>>, TError, {
+        id: string;
+        data: BodyType<SetNotFromCheckingBody>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof setNotFromChecking>>, TError, {
+    id: string;
+    data: BodyType<SetNotFromCheckingBody>;
 }, TContext>;
 /**
  * Stored in settings.preferences.amexCardPayoffMode (server-owned: a settings save never writes or clears it). `null` clears the choice and the default from the card's debt row applies (no active debt → in_full; an active debt with an APR or a minimum → debt_plan). Answers the card's resolved mode.

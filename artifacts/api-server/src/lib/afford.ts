@@ -43,6 +43,7 @@ import {
 import { loadPositionInputs } from "./moneyPosition";
 import { loadPlanDebts, loadPlanSettings, measuredNewChargesPerMonth } from "./debtPlan";
 import { isPastOneTime } from "./cashSignal";
+import { curveHeldDollars } from "./forecastLedger";
 import { findSupersededPendingForRange } from "./supersededPending";
 import { uncategorizedCategoryIds } from "./pendingFiling";
 import { aggregateBudgetMonth } from "./budgetActuals";
@@ -178,7 +179,7 @@ export async function buildAffordBaseline(householdId: string, ownerUserId: stri
     positionInputs: inputs,
     events: ledger.items,
     // The walk's own starting balance: `computeCashSignalDetailed` rolls the same items the same way.
-    startingBalance: curveStartBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO, ledger.savings.heldCents / 100),
+    startingBalance: curveStartBalance(ledger.items, ledger.startBalanceAtAnchor, ledger.fromISO, curveHeldDollars(ledger)),
     fromISO: ledger.fromISO,
     toISO: ledger.toISO,
     categoryPlans,
