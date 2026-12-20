@@ -20,7 +20,7 @@ import { useGetAvalancheWeekly } from "@workspace/api-client-react/features";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WeekPayButton, WeekPayError, WeekUndoButton } from "@/components/avalanche-week-pay";
 import { useAvalancheWeekPay } from "@/hooks/useAvalancheWeekPay";
-import { dayName, paidCardLabel, weekCardLabel, weekPayView } from "@/lib/avalancheWeekPay";
+import { countedDebtWords, dayName, paidCardLabel, weekCardLabel, weekPayView } from "@/lib/avalancheWeekPay";
 import { fmtPct } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, GrowFill, Label, btn, btnSecondary, cents, whole } from "@/ui";
 import { shortDate } from "@/lib/dates";
@@ -58,7 +58,10 @@ export function usePayThisFriday() {
   const weekday = plan?.weekday ?? settings?.extraWeekday ?? 5;
 
   const amount = paidHere ? paidHere.total : (week?.paid ?? 0);
-  const debtWords = paidHere ? paidCardLabel(paidHere, cardNames.savedName) : week ? weekCardLabel(week, cardNames.savedName) : "—";
+  const fullWords = paidHere ? paidCardLabel(paidHere, cardNames.savedName) : week ? weekCardLabel(week, cardNames.savedName) : "—";
+  // The Forecast's wording: more than two debts read "11 debts" (the names open on a click).
+  const counted = countedDebtWords(paidHere ? paidHere.targets : (week?.targets ?? []), fullWords);
+  const debtWords = counted.text;
   const firstId = paidHere ? paidHere.targets[0]?.debtId : (week?.targets[0]?.debtId ?? week?.nextTarget?.debtId);
   const apr = useMemo(() => {
     const d = (debts ?? []).find((x) => x.id === firstId);
@@ -81,6 +84,8 @@ export function usePayThisFriday() {
     paidHere,
     amount,
     debtWords,
+    /** True when `debtWords` is a count ("11 debts") and not the names. */
+    debtsCounted: counted.counted,
     apr,
     next,
     weekday,
@@ -165,9 +170,20 @@ export function PayThisFridayRow({ className }: { className?: string }) {
               >
                 <BigNumber as="span" size="medium" value={cents(s.amount)} data-testid="pay-friday-amount" />
               </Clickable>
-              <span className="text-body text-secondary-ink" data-testid="pay-friday-debt">
-                {s.debtWords}
-              </span>
+              {s.debtsCounted && pieces.length > 0 ? (
+                <Clickable
+                  label={`Show the ${s.debtWords} to pay`}
+                  onOpen={(el) => click.open(el, "row-debts", `Pay this ${day}`, click.thisWeek())}
+                  className="px-2 text-body text-secondary-ink"
+                  data-testid="pay-friday-debts-open"
+                >
+                  <span data-testid="pay-friday-debt">{s.debtWords}</span>
+                </Clickable>
+              ) : (
+                <span className="text-body text-secondary-ink" data-testid="pay-friday-debt">
+                  {s.debtWords}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -247,8 +263,19 @@ export function PayThisFridayCard({
               {s.week ? <span className="text-label text-secondary-ink">{shortDay(s.week.date)}</span> : null}
             </div>
             </Clickable>
-            <div className="mt-1 text-body font-medium text-foreground" data-testid="pay-friday-debt">
-              {debtWords}
+            <div className="mt-1 text-body font-medium text-foreground">
+              {weekly && s.debtsCounted && bigPieces.length > 0 ? (
+                <Clickable
+                  label={`Show the ${debtWords} to pay`}
+                  onOpen={(el) => click.open(el, "card-debts", `Pay this ${s.dayWord}`, bigPieces, "Pays")}
+                  className="-ml-2 px-2"
+                  data-testid="pay-friday-debts-open"
+                >
+                  <span data-testid="pay-friday-debt">{debtWords}</span>
+                </Clickable>
+              ) : (
+                <span data-testid="pay-friday-debt">{debtWords}</span>
+              )}
               {apr ? <span className="font-normal text-secondary-ink"> · {apr}</span> : null}
             </div>
           </div>

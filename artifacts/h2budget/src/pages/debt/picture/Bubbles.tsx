@@ -10,7 +10,7 @@ import { aprWords, figureAt, longMonth, shortDate, type PictureData, type Pictur
 import { TipBox, heatColor, textWidth, useFontsReady, useTip, useWidth, victimTitle, wrapLines } from "./chartKit";
 import { pieceName } from "./pieceNames";
 import { fitSingle } from "./fitText";
-import { CLUSTER_GAP, EDGE, bubbleDebts, bubbleFrameHeight, bubbleK, bubbleLayout, dollarsAt, PILL_H, TAG_H, tagWidth, nextToPop, piecePlan, radiusOf, slotCaps, type BubbleLayout } from "./bubbleLayout";
+import { CLUSTER_GAP, EDGE, bubbleDebts, bubbleFrameHeight, bubbleK, bubbleLayout, dollarsAt, PILL_H, TAG_H, tagWidth, nextToPop, piecePlan, radiusOf, ringCaps, type BubbleLayout } from "./bubbleLayout";
 import { stepsOnly, type Clock } from "./useClock";
 import { SETTLE_MS, TAU_GONE_MS, TAU_MOVE_MS, TAU_SHAPE_MS } from "./motion";
 
@@ -150,7 +150,8 @@ function BubblesBody({ p, clock, label, width, frame }: { p: PictureData; clock:
       // a circle never holds more than it does today, so today's reading is the size it is drawn at
       const biggest = slots.map(() => 0);
       for (let i = 0; i < p.xs.length; i++) dollarsAt(p, i).flat().forEach((v, c) => (biggest[c] = Math.max(biggest[c]!, v)));
-      const caps = ds.map((d, g) => slotCaps(d.basis, plan.piece[g]!, plan.count[g]!));
+      // the faint ring a paid-down circle leaves: cut from what the debt held before any growth, so a growing debt has none (a ring means paid)
+      const caps = ds.map((d, g) => ringCaps(d, plan.piece[g]!, plan.count[g]!));
       return slots.map((s, c) => {
         const d = ds[s.g]!;
         const R0 = Math.max(radiusOf(k, biggest[c]!), 1);

@@ -144,7 +144,8 @@ export function archivedBalance(input: { debt?: { balance?: string | null } | nu
 export function archivedCardWords(input: { debt?: { balance?: string | null } | null; liability?: { balance?: string | null } | null }): string {
   const bal = archivedBalance(input);
   if (bal == null) return CARD_WORDS.archivedUnknown;
-  return Math.abs(bal) < 0.005 ? CARD_WORDS.archived : CARD_WORDS.archivedOwing;
+  // A credit balance (paid past the balance) is paid off, as the server's auto-archive reads it (`<= 0.005`).
+  return bal < 0.005 ? CARD_WORDS.archived : CARD_WORDS.archivedOwing;
 }
 
 /** The one view of a card or loan. Pure. */

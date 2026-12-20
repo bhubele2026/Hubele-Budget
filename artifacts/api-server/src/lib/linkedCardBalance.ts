@@ -85,6 +85,8 @@ export interface LinkedCard {
   fetchedAt: Date | null;
   /** Recorded payments the card has not posted yet. */
   unposted: { total: number; count: number; latestOn?: string };
+  /** The recorded payments behind `unposted`, with their days. */
+  unpostedPayments: RecordedPayment[];
   /** `bank − unposted`, never below 0: the one balance. */
   balance: number;
 }
@@ -184,6 +186,7 @@ export async function loadLinkedCards(
       bank,
       fetchedAt: a.fetchedAt ?? null,
       unposted: { total, count: unposted.length, ...(unposted.length > 0 ? { latestOn: unposted.reduce((m, c) => (c.occurredOn > m ? c.occurredOn : m), "") } : {}) },
+      unpostedPayments: unposted,
       balance: Math.max(0, Math.round((bank - total) * 100) / 100),
     });
   }
