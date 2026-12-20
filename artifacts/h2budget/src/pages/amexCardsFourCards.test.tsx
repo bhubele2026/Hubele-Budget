@@ -40,6 +40,7 @@ vi.mock("@/hooks/use-bulk-recategorize-prompt", () => ({
 vi.mock("@/lib/useRuleActionUndo", () => ({ useRuleActionUndo: () => () => null }));
 vi.mock("@/hooks/useOwner", () => ({ useOwner: () => true }));
 vi.mock("@/hooks/use-card-names", () => ({ useCardNames: () => ({ inLabel: (l: string) => l }) }));
+vi.mock("@/hooks/useNeedsYouMark", () => ({ useNeedsYouMark: () => () => false }));
 
 const opened = vi.hoisted(() => ({ sources: [] as Array<{ title: string; pieces?: boolean; query: { initialData?: { pieces?: Array<{ label: string; key: string }> } } }> }));
 vi.mock("@/components/details/useDetails", () => ({
@@ -159,6 +160,30 @@ describe("Cards page with four cards (new bank, item E)", () => {
     renderPage();
     expect(within(screen.getByTestId("row-amex-t2")).getByText("Gold")).toBeTruthy();
     expect(within(screen.getByTestId("row-amex-t1")).getByText("Platinum")).toBeTruthy();
+  });
+
+  it("in the table a card name is ONE line cut with an ellipsis (full name in title); a short-named household keeps the small column", () => {
+    renderPage();
+    const cell = screen.getByTestId("card-cell-t2");
+    expect(cell.className).toContain("whitespace-nowrap");
+    expect(cell.className).toContain("text-ellipsis");
+    expect(cell.className).toContain("overflow-hidden");
+    expect(cell.getAttribute("title")).toBe("Gold");
+    const th = screen.getByText("Card", { selector: "th" });
+    expect(th.className).toContain("md:w-36");
+  });
+
+  it("in the owed card a long name takes two lines at most, with the full name on hover", () => {
+    renderPage();
+    const h3 = document.querySelector('[data-testid^="cards-owed-c-"] h3') as HTMLElement;
+    expect(h3.className).toContain("line-clamp-2");
+    expect(h3.getAttribute("title")).toBeTruthy();
+  });
+
+  it("the filter chips cut a long name to one line", () => {
+    renderPage();
+    const chip = screen.getByRole("button", { name: "Gold" });
+    expect(chip.querySelector("span.truncate")).toBeTruthy();
   });
 
   it("Connect a card stays for a new bank, and the linked bank gets Add another account for its own item", () => {

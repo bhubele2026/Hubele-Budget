@@ -139,6 +139,8 @@ export default function CardsPage() {
   // Two cards can share a last four: every place that names a card uses its NAME (told apart if two read alike).
   const cardName = useMemo(() => distinctCardNames(cards), [cards]);
   const nameOf = (c: (typeof cards)[number]) => cardName.get(c.accountId) ?? c.name;
+  // The Card column keeps its small width for short names; a long name gets a wider (still capped) column, the merchant gives way.
+  const wideCardCol = [...cardName.values()].some((n) => n.length > 6);
 
   // ── The charges: one bounded read of the period (newest first), by card when one is picked.
   const listParams = useMemo(
@@ -554,8 +556,8 @@ export default function CardsPage() {
                   </th>
                   <th scope="col" className={`${head} hidden sm:table-cell sm:w-24 md:w-20`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell md:w-36`}>Card</th>
-                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-72`}>Category</th>
+                  <th scope="col" className={`${head} hidden md:table-cell ${wideCardCol ? "md:w-36" : "md:w-20"}`}>Card</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 ${wideCardCol ? "md:w-56" : "md:w-72"}`}>Category</th>
                   <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
                 </tr>
               </thead>

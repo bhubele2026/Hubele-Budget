@@ -71,11 +71,16 @@ describe("Main bank choice", () => {
     expect(screen.queryByTestId("main-bank-pick")).toBeNull();
   });
 
-  it("keeps its frame while the answer loads, with no rows", () => {
+  it("while the answer loads: nothing yet", () => {
     h.data = undefined;
-    render(<MainBankChoice />);
-    expect(screen.getByTestId("main-bank").className).toContain("min-h-");
-    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    const { container } = render(<MainBankChoice />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("one bank account (today's household): nothing to choose, nothing shown", () => {
+    h.data = { state: "ok", mainBankId: "a", accounts: [acct("a", "One", "1111", true)] };
+    const { container } = render(<MainBankChoice />);
+    expect(container.firstChild).toBeNull();
   });
 
   it("no bank account: nothing at all", () => {
