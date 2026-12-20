@@ -44,11 +44,13 @@ export function warmBanking(qc: QueryClient, account = ""): void {
     queryKey: getGetBankingReviewQueryKey(params),
     queryFn: () => getBankingReview(params),
     staleTime: BANKING_MIN,
+    gcTime: 30 * 60_000,
   });
   void qc.prefetchQuery({
     queryKey: getListPlaidItemsQueryKey(),
     queryFn: () => listPlaidItems(),
     staleTime: BANKING_MIN,
+    gcTime: 30 * 60_000,
   });
   // (perf phase 2) The page asks for Needs you at once, beside the review.
   warmNeedsYou(qc);

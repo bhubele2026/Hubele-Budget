@@ -143,7 +143,7 @@ afterEach(() => {
 });
 
 describe("Overview: the five cards, in the mockup's order", () => {
-  it("draws Checking, Debt paid off, the Friday row, Over budget, Cards; warms the other pages on idle", async () => {
+  it("draws Checking, Debt paid off, the Friday row, Over budget, Cards", async () => {
     wrap(<DashboardPage />);
     await waitFor(() => expect(screen.getByTestId("overview-cards-owed")).toBeTruthy());
     await waitFor(() => expect(screen.getByTestId("pay-friday-row")).toBeTruthy());
@@ -151,7 +151,8 @@ describe("Overview: the five cards, in the mockup's order", () => {
     const order = ["overview-checking", "overview-debt", "overview-friday", "overview-over", "overview-cards"].map((i) => ids.indexOf(i));
     expect(order.every((n) => n >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(h.warm).toHaveBeenCalled();
+    // (PERF) the idle warm-up of the other pages is the shell's now (components/layout.tsx), not the Overview's.
+    expect(h.warm).not.toHaveBeenCalled();
     // labels only: no page title, no version line, no sentences.
     expect(screen.queryByTestId("dash-today")).toBeNull();
     expect(screen.queryByTestId("dash-version")).toBeNull();

@@ -72,11 +72,23 @@ export function TipBox({ tip: raw, width, resolve }: { tip: Tip | null; width: n
 }
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
-/** Width in px of `text` set in the app's face. Measured on a canvas; a guess only where there is no canvas (tests). */
+const widthMemo = new Map<string, number>();
+/** Width in px of `text` set in the app's face. Measured on a canvas (and remembered, the layout asks for the same few words many times); a guess only where there is no canvas (tests). */
 export function textWidth(text: string, size = 12, weight = 400): number {
+  const mk = `${weight}|${size}|${text}`;
+  const memo = widthMemo.get(mk);
+  if (memo !== undefined) return memo;
+  const w = measureWidth(text, size, weight);
+  if (widthMemo.size > 4000) widthMemo.clear();
+  widthMemo.set(mk, w);
+  return w;
+}
+function measureWidth(text: string, size: number, weight: number): number {
   if (measureCtx === undefined) {
     try {
       measureCtx = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+      // widths measured before the face arrived are stale: forget them once it has
+      if (typeof document !== "undefined" && document.fonts?.ready) void document.fonts.ready.then(() => widthMemo.clear());
     } catch {
       measureCtx = null;
     }

@@ -152,6 +152,16 @@ export function shouldInvalidateAfterWrite(meta: Record<string, unknown> | undef
   return meta?.invalidateAfterWrite !== false;
 }
 
+/**
+ * ⚠️ (PERF) A write starts: every read still IN FLIGHT that nobody is looking at (the idle warm-up of the other pages,
+ * a hover prefetch) is cancelled, so its answer, read before the write, can never land as fresh data (or reach the
+ * device's copy). The cancelled query goes back to what it held; the write's own invalidation marks it stale and
+ * the next page that reads it asks again. A read a page is showing is left alone: the invalidation refetches that one.
+ */
+export function cancelUnobservedFetches(queryClient: QueryClient): void {
+  void queryClient.cancelQueries({ predicate: (q) => q.getObserversCount() === 0 && q.state.fetchStatus === "fetching" }).catch(() => {});
+}
+
 /** What `App.tsx`'s `mutationCache` runs after every successful write. */
 export function onWriteSuccess(
   queryClient: QueryClient,

@@ -5,7 +5,9 @@
 import { rowExitRef } from "@/lib/motion-page";
 import { GlideHeight } from "@/components/collapse";
 import { GhostDiv } from "@/components/ui/skeleton";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { importWatchAsk, importWatchMorning } from "@/lib/routePrefetch";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -25,8 +27,9 @@ import { watchWeekRowsSource } from "@/components/details/watchRowsSource";
 import { recordSpentPieces } from "@/lib/clickIn/watch";
 
 // This morning and Ask H2 ride the page's own chunk graph, never the landing path; each is its own small lazy piece.
-const MorningRead = lazy(() => import("./MorningRead").then((m) => ({ default: m.MorningRead })));
-const AskBox = lazy(() => import("./AskBox"));
+// (PERF) `lazyWithPreload` over the shared importers: they are loaded WITH the page (routePrefetch.importWatch), so neither pops in.
+const MorningRead = lazyWithPreload(importWatchMorning);
+const AskBox = lazyWithPreload(importWatchAsk);
 import { useOwner } from "@/hooks/useOwner";
 import { OWN_INVALIDATION } from "@/lib/mutationInvalidation";
 import { householdToday } from "@/lib/householdDay";

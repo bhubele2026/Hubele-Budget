@@ -102,10 +102,25 @@ const Piece = memo(function Piece({ c, R0, capR, fs, lines, color, amt, ring, pu
   );
 });
 
+/** The frame: measured first, and nothing is laid out until it has a width (a guessed width would cost a whole search for a size that never shows). */
 export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; label: string }) {
   const frame = useRef<HTMLDivElement>(null);
+  const measured = useWidth(frame, 0);
+  // where nothing is ever measured (a test's jsdom), the phone-safe guess the other views start from
+  const [blind, setBlind] = useState(false);
+  useLayoutEffect(() => {
+    if (!frame.current || frame.current.clientWidth <= 0) setBlind(true);
+  }, []);
+  const width = measured > 0 ? measured : blind ? 640 : 0;
+  return (
+    <div ref={frame} className="relative w-full" data-testid="picture-bubbles">
+      {width > 0 ? <BubblesBody p={p} clock={clock} label={label} width={width} frame={frame} /> : null}
+    </div>
+  );
+}
+
+function BubblesBody({ p, clock, label, width, frame }: { p: PictureData; clock: Clock; label: string; width: number; frame: React.RefObject<HTMLDivElement | null> }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const width = useWidth(frame);
   const fonts = useFontsReady();
   const { tip, bind, clear } = useTip(frame);
   const uid = useId().replace(/:/g, "");
@@ -191,10 +206,11 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
       ds.map((d, j) => {
         const left = perDebt[j]!.filter((v) => v > 0.005).length;
         const tail = d.paid ? "\u00b7  Paid" : plan.count[j]! > 1 ? (left === 0 ? "Paid" : `${whole(figureAt(d, p, idx))}  \u00b7  ${left} of ${plan.count[j]} left`) : whole(figureAt(d, p, idx));
-        return { name: d.name, tail, w: Math.ceil(textWidth(d.name, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24 };
+        const nm = lay.clusters[j]?.label ?? d.name;
+        return { name: nm, tail, w: Math.ceil(textWidth(nm, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24 };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p, idx, fonts, perDebt, plan],
+    [p, idx, fonts, perDebt, plan, lay],
   );
   const pillW = useMemo(() => pillText.map((t) => t.w), [pillText]);
   const nextEls = useRef<{ gap: SVGGElement | null; ring: SVGGElement | null; pill: SVGGElement | null }>({ gap: null, ring: null, pill: null });
@@ -562,7 +578,7 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
   const gid = `dp-hi-${uid}`;
   const free = idx === last;
   return (
-    <div ref={frame} className="relative w-full" data-testid="picture-bubbles">
+    <>
       <svg
         ref={svgRef}
         width={width}
@@ -649,7 +665,7 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
               <g key={d.id} data-pill={j} opacity={0} data-testid="picture-cluster-pill">
                 <rect x={-pillW[j]! / 2} y={-PILL_H / 2} width={pillW[j]} height={PILL_H} rx={PILL_H / 2} style={{ fill: "var(--color-foreground)" }} />
                 <text y={4} textAnchor="middle" fontSize={12} style={{ fontFamily: "var(--font-figure, inherit)", fill: "var(--color-card)" }}>
-                  <tspan fontWeight={500}>{d.name}</tspan>
+                  <tspan fontWeight={500}>{pillText[j]!.name}</tspan>
                   <tspan dx={8} opacity={0.8} style={{ whiteSpace: "pre" }}>
                     {pillText[j]!.tail}
                   </tspan>
@@ -660,6 +676,6 @@ export function Bubbles({ p, clock, label }: { p: PictureData; clock: Clock; lab
         </g>
       </svg>
       <TipBox tip={tip} width={width} resolve={resolveTip} />
-    </div>
+    </>
   );
 }

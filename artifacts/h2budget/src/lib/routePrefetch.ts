@@ -24,18 +24,48 @@ import { chartsLoaded } from "./speculative";
 // is already the entry.
 export const importCommandCenter = () => import("../pages/command-center");
 export const importForecast = () => import("../pages/forecast");
-export const importAvalanche = () => import("../pages/avalanche");
+// (PERF) A page's lazy CARD (the Debt Picture, the Budget Picture) rides with its page: the route is "loaded" only once
+// both chunks are in, so the card's frame is never an empty box waiting for a second download after the page painted.
+// The page imports the card through the same importer (`lazyWithPreload(importDebtPicture)`), so it is one load.
+export const importDebtPicture = () => import("../pages/debt/picture/PicturePanel");
+export const importBudgetPicture = () => import("../pages/budget/picture/PictureCard");
+/**
+ * The route's own chunk, with its card chunks asked for beside it. ⚠️ A CARD chunk that fails to load must not fail the
+ * ROUTE (the page and the card each have their own lazy boundary, which retries on its own): only the route's chunk
+ * rejects the importer.
+ */
+const withCards = <T>(route: Promise<T>, ...cards: Array<Promise<unknown>>): Promise<T> =>
+  Promise.all([route, Promise.allSettled(cards)]).then(([m]) => m);
+export const importAvalanche = () => {
+  const route = import("../pages/avalanche");
+  return withCards(route, preloadImporter(importDebtPicture));
+};
 export const importReviewCategories = () => import("../pages/review-categories");
 export const importAmex = () => import("../pages/amexCards");
 export const importTransactions = () => import("../pages/transactions");
 // (Stage 3) Banking › Register: the account tiles over the account's rows.
-export const importRegister = () => import("../pages/banking/Register");
+// The register's first screen IS the ledger, a lazy chunk of its own behind the page: asked for with the page.
+export const importRegisterLedger = () => import("../pages/transactions");
+export const importRegister = () => {
+  const route = import("../pages/banking/Register");
+  return withCards(route, preloadImporter(importRegisterLedger));
+};
 export const importBills = () => import("../pages/bills");
-export const importBudget = () => import("../pages/budget");
+export const importBudget = () => {
+  const route = import("../pages/budget");
+  return withCards(route, preloadImporter(importBudgetPicture));
+};
 export const importMappingRules = () => import("../pages/mapping-rules");
 export const importSettings = () => import("../pages/settings");
 // (Watch W1) Overview › Watch: the hourly look, its findings and the day-by-day record.
-export const importWatch = () => import("../pages/watch");
+// (PERF) The Watch's two lazy pieces (this morning's read, Ask H2) used to arrive a round trip after the page and pop in
+// (their Suspense fallback is nothing); they ride with the page's chunk now, through the same importers the page uses.
+export const importWatchMorning = () => import("../pages/watch/MorningRead").then((m) => ({ default: m.MorningRead }));
+export const importWatchAsk = () => import("../pages/watch/AskBox");
+export const importWatch = () => {
+  const route = import("../pages/watch");
+  return withCards(route, preloadImporter(importWatchMorning), preloadImporter(importWatchAsk));
+};
 
 // ── href → importer map (keyed exactly as the nav links / routes) ────────────
 // A route may map to a shared page component (e.g. /forecast + /review both
