@@ -295,7 +295,7 @@ export function BanksCard() {
                 return (
                   <Fragment key={item.id}>
                     <tr data-testid={`plaid-item-${item.id}`} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:border-b max-sm:border-brand-line max-sm:py-2 max-sm:[&>td]:!border-0">
-                      <td className={`${td} font-medium text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:!pb-0`}>
+                      <td className={`${td} whitespace-nowrap font-medium text-foreground max-sm:col-start-1 max-sm:row-start-1 max-sm:!pb-0`}>
                         <button
                           type="button"
                           className="press text-left font-medium"

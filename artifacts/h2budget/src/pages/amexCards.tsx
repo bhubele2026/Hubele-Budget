@@ -71,11 +71,11 @@ import { cardChipOptions, distinctCardNames } from "@/lib/cardsLayout";
 
 const LIST_LIMIT = CARDS_LIST_LIMIT;
 /** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
-const cell = `${td} !px-1.5 sm:!px-4`;
+const cell = `${td} !px-1.5 sm:!px-3`;
 /** Phone: the category cell keeps room for a whole category name (the select fills it), so it never clips. */
 const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0`;
-const cellNum = `${tdNum} !px-1.5 sm:!px-4`;
-const head = `${th} !px-1.5 sm:!px-4`;
+const cellNum = `${tdNum} !px-1.5 sm:!px-3`;
+const head = `${th} !px-1.5 sm:!px-3`;
 const SHOWN_FIRST = 13;
 const MODES: ReadonlyArray<{ value: RangeMode; label: string }> = [
   { value: "wk", label: "Week" },
@@ -397,7 +397,7 @@ export default function CardsPage() {
                     itemId={it.id}
                     institutionName={it.institutionName}
                     label={scopedItems.length > 1 && it.institutionName ? `Add another account from ${it.institutionName}` : "Add another account from this bank"}
-                    className="press text-label font-medium text-hero-ink underline-offset-2 hover:underline disabled:opacity-55"
+                    className="press text-label font-medium text-hero-ink underline underline-offset-4 disabled:opacity-55"
                     data-testid={`cards-add-account-${it.id}`}
                   />
                 ))}
@@ -584,7 +584,7 @@ export default function CardsPage() {
                               {t.pending ? " · Pending" : ""}
                             </span>
                           </td>
-                          <td className={`${cell} hidden text-secondary-ink md:table-cell`}>
+                          <td className={`${cell} hidden w-24 min-w-[6rem] max-w-[7rem] text-secondary-ink [overflow-wrap:anywhere] md:table-cell`}>
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
                           <td className={catCell}>
@@ -596,7 +596,7 @@ export default function CardsPage() {
                               direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
                               amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-full sm:w-36 md:w-72 ${noCategory ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-[17.5rem] ${noCategory ? "!ring-bad" : ""}`}
                             />
                           </td>
                           <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>

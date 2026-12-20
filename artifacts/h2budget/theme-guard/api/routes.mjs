@@ -9,6 +9,7 @@ import * as st from "./settingsData.mjs";
 import { whatsNewMe } from "./whatsNew.mjs";
 import { autoDone, needsYou } from "./needsYou.mjs";
 import * as ci from "./clickIn.mjs";
+import { mainBank } from "./newBank.mjs";
 import { watch, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
 /** GET: pathname → (query) => body */
@@ -33,6 +34,7 @@ export const GET_EXACT = {
   "/api/plaid/items": () => L.plaidItems,
   "/api/plaid/liability-accounts": () => L.liabilityAccounts,
   "/api/plaid/environment": () => ai.plaidEnvironment,
+  "/api/forecast/main-bank": () => mainBank(),
   "/api/review/proposals": () => ai.reviewProposals,
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
