@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db, debtsTable, householdsTable, plaidAccountsTable, plaidItemsTable, settingsTable } from "@workspace/db";
+import { buildCardRespeller, type CardRespeller } from "./watch/cardWords";
 import { cardShortName, debtDisplayName, isCardAccount, type CardNamePrefs, type CardRef } from "@workspace/avalanche-core";
 
 // (Fix pass 3, item 6) THE DEBT'S ONE NAME, on the server. The pages name a bank-linked card "Platinum ••4410" by
@@ -150,4 +151,18 @@ export async function withTargetDisplayNames<T extends { targets: Array<{ debtId
   const namer = await loadDebtNamer(householdId, ownerUserId);
   const shown = new Map(rows.map((r) => [r.id, namer(r)] as const));
   return { ...record, targets: record.targets.map((t) => ({ ...t, name: shown.get(t.debtId) ?? t.name })) };
+}
+
+/**
+ * The respeller for a household's stored Watch sentences: loads the linked accounts (the one read the namers use) and the
+ * saved names of their linked debts once, so a page of findings costs no query per finding. Display only.
+ */
+export async function loadCardRespeller(householdId: string, ownerUserId?: string | null): Promise<CardRespeller> {
+  const [{ prefs, accounts }, debts] = await Promise.all([
+    readNameContext(householdId, ownerUserId),
+    db.select({ name: debtsTable.name, plaidAccountId: debtsTable.plaidAccountId }).from(debtsTable).where(eq(debtsTable.householdId, householdId)),
+  ]);
+  const debtName = new Map<string, string>();
+  for (const d of debts) if (d.plaidAccountId && !debtName.has(d.plaidAccountId)) debtName.set(d.plaidAccountId, d.name);
+  return buildCardRespeller(accounts.map((a) => ({ ...a, debtName: debtName.get(a.id) ?? null })), prefs);
 }

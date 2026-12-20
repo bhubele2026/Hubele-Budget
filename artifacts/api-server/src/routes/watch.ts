@@ -4,6 +4,8 @@ import { agentFindingsTable, budgetCategoriesTable, db, householdMetricsDailyTab
 import { debtBasisLabels, type DailyMetrics } from "@workspace/avalanche-core";
 import { basisDayOf, isFullRecordDay } from "../lib/watch/recordDays";
 import { buildWeekRows } from "../lib/watch/weekRows";
+import { loadCardRespeller } from "../lib/debtNames";
+import type { CardRespeller } from "../lib/watch/cardWords";
 import { latestWeekReview } from "../lib/watch/weekReview";
 
 export { isFullRecordDay, basisDayOf };
@@ -69,7 +71,8 @@ function findingParts(f: AgentFinding, categoryNames: Map<string, string> = new 
 
 const closedAtOf = (f: AgentFinding): Date | null => f.dismissedAt ?? f.resolvedAt;
 
-async function viewAll(householdId: string, rows: AgentFinding[]) {
+// Card names in a stored sentence are respelled now (`respell`, loaded once per request), to the one current title: display only, the row is untouched.
+async function viewAll(householdId: string, respell: CardRespeller, rows: AgentFinding[]) {
   // The name of the charge a finding points at is read now, from the household's own row: never stored on the finding.
   // An older finding names its category by id only: read the name now, from this household's own categories.
   const catIds = [...new Set(rows.map((f) => (f.payload as Record<string, unknown> | null)?.categoryId).filter((x): x is string => typeof x === "string" && UUID_RE.test(x)))];
@@ -97,7 +100,7 @@ async function viewAll(householdId: string, rows: AgentFinding[]) {
       id: f.id,
       kind: f.kind,
       severity: f.severity,
-      summary,
+      summary: respell(summary),
       facts,
       merchant: txnIds.length > 0 ? (names.get(txnIds[0]!) ?? null) : null,
       firstSeen: f.firstSeen.toISOString(),
@@ -110,7 +113,8 @@ async function viewAll(householdId: string, rows: AgentFinding[]) {
 
 router.get("/watch", requireAuth, async (req, res): Promise<void> => {
   const householdId = req.householdId!;
-  const [runs, openRows, closedRows] = await Promise.all([
+  const [respell, runs, openRows, closedRows] = await Promise.all([
+    loadCardRespeller(householdId, req.householdOwnerId),
     db
       .select()
       .from(watchRunsTable)
@@ -151,8 +155,8 @@ router.get("/watch", requireAuth, async (req, res): Promise<void> => {
       findingsOpen: r.findingsOpen,
       error: typeof (r.detail as { error?: unknown } | null)?.error === "string" ? ((r.detail as { error: string }).error) : null,
     })),
-    open: await viewAll(householdId, open),
-    closed: await viewAll(householdId, closedRows),
+    open: await viewAll(householdId, respell, open),
+    closed: await viewAll(householdId, respell, closedRows),
     // Texting is stage W2; until then the Watch only shows.
     texts: { mode: "off" },
   });
@@ -280,7 +284,7 @@ router.post("/watch/findings/:id/answer", requireAuth, async (req, res): Promise
   }
   // (Watch W3) "Expected" is also taught: a rule so the same thing is not raised again.
   if (body.data.answer === "expected") await createExpectedRule(req.householdId!, row, req.actualUserId ?? req.userId ?? "unknown");
-  res.json((await viewAll(req.householdId!, [row]))[0]);
+  res.json((await viewAll(req.householdId!, await loadCardRespeller(req.householdId!, req.householdOwnerId), [row]))[0]);
 });
 
 export default router;
