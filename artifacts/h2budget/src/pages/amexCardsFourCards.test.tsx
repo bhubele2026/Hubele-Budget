@@ -170,7 +170,7 @@ describe("Cards page with four cards (new bank, item E)", () => {
     expect(cell.className).toContain("overflow-hidden");
     expect(cell.getAttribute("title")).toBe("Gold");
     const th = screen.getByText("Card", { selector: "th" });
-    expect(th.className).toContain("md:w-36");
+    expect(th.className).toContain("md:w-28");
   });
 
   it("in the owed card a long name takes two lines at most, with the full name on hover", () => {

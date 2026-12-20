@@ -556,9 +556,9 @@ export default function CardsPage() {
                   </th>
                   <th scope="col" className={`${head} hidden sm:table-cell sm:w-24 md:w-20`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell ${wideCardCol ? "md:w-36" : "md:w-20"}`}>Card</th>
-                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 ${wideCardCol ? "md:w-56" : "md:w-72"}`}>Category</th>
-                  <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
+                  <th scope="col" className={`${head} hidden md:table-cell ${wideCardCol ? "md:w-28" : "md:w-20"}`}>Card</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-72`}>Category</th>
+                  <th scope="col" className={`${head} w-24 text-right sm:w-28 ${wideCardCol ? "md:w-24" : ""}`}>Amount</th>
                 </tr>
               </thead>
               <tbody>
