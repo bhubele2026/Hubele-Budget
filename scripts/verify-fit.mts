@@ -126,8 +126,10 @@ const MEASURE = String.raw`(function (allow) {
   // Names that must stand on ONE line (cut with an ellipsis, not wrapped): Budget's lists and Banking's Late table.
   for (const el of document.querySelectorAll('[data-testid^="row-"] > span:first-child > span:first-child, [data-testid="br-late-row"] > td:first-child')) {
     if (!shown(el)) continue;
-    const lh = parseFloat(getComputedStyle(el).lineHeight) || 20;
-    if (el.getBoundingClientRect().height > lh * 1.6 + 2 && (el.closest('[data-testid="br-late-row"]') || el.closest("button"))) out.push({ kind: "wrap", text: (el.textContent || "").trim().slice(0, 60), where: where(el), detail: "a name on two lines" });
+    // The text's own line boxes (a cell's padding is not a line).
+    const range = document.createRange(); range.selectNodeContents(el);
+    const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top / 4)));
+    if (tops.size > 1) out.push({ kind: "wrap", text: (el.textContent || "").trim().slice(0, 60), where: where(el), detail: "a name on two lines" });
   }
   const de = document.documentElement;
   const sc = document.querySelector("[data-shell-scroller]");

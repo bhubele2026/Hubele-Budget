@@ -74,6 +74,15 @@ describe("DebtPaidOffCard", () => {
     expect(line.current[line.current.length - 1]).toEqual({ month: "2999-01-15", balance: 500 });
   });
 
+  it("weekly, no payoff date and weeks with no balance figure: no point with a missing balance ever reaches the line (no NaN)", async () => {
+    wk.current = plan({ debtFreeDate: null, ranOutOfTime: true, weeks: [{ date: "2999-01-08" }, { date: "2999-01-15" }] as never });
+    wrap();
+    expect(screen.getByTestId("avalanche-debt-free-hint").textContent).toBe("No payoff date");
+    // the one real point (today's total) is fewer than two: the line's box is empty, nothing is handed to the chart
+    expect(screen.queryByTestId("line")).toBeNull();
+    expect(line.current.every((p) => Number.isFinite(p.balance))).toBe(true);
+  });
+
   it("weekly: shows no chip while the plan loads", () => {
     wk.current = undefined;
     wrap();
