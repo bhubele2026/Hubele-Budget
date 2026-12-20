@@ -4594,6 +4594,8 @@ export interface BankingNeedsYou {
     throughDate: string;
     /** Every charge on the list — the number every badge shows */
     count: number;
+    /** Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange "Pick a category" is drawn from */
+    ids: string[];
     /** True when `limit` cut the list (count > items.length) */
     truncated: boolean;
     items: BankingNeedsYouItem[];

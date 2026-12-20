@@ -34,6 +34,7 @@ import { ledgerLoaded, useTxDeepLink } from "@/hooks/useTxDeepLink";
 import { currentRowDeepLink } from "@/lib/rowDeepLink";
 import { TRACKING_START } from "@/pages/spending/periodDates";
 import { useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
+import { useNeedsYouMark } from "@/hooks/useNeedsYouMark";
 import { needsYouWords } from "@/lib/needsYouWords";
 import { useToast } from "@/hooks/use-toast";
 import { useUrlState } from "@/hooks/useUrlState";
@@ -194,6 +195,8 @@ export default function CardsPage() {
 
   // ── Needs you: this page's own share of the inbox (the card rows); the top bar keeps the whole count.
   const needsYou = useReviewInboxSplit()?.card ?? null;
+  // The orange "Pick a category" is the count's own set, never a row's own fields (`useNeedsYouMark`).
+  const counted = useNeedsYouMark();
 
   // ── Writes (the existing mutations).
   const updateTx = useUpdateTransaction();
@@ -572,13 +575,13 @@ export default function CardsPage() {
                           <td className={catCell}>
                             <CategoryChooser
                               value={noCategory ? "" : (t.categoryId ?? "")}
-                              unsure={noCategory}
+                              unsure={counted(t.id)}
                               ariaLabel={`Category for ${merchant}`}
                               categories={categories}
                               direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
                               amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-full sm:w-36 md:w-72 ${noCategory ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-72 ${counted(t.id) ? "!ring-bad" : ""}`}
                             />
                           </td>
                           <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>

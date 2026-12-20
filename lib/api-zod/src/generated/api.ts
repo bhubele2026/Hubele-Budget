@@ -11764,6 +11764,11 @@ export const GetBankingNeedsYouResponse = zod.object({
   count: zod
     .number()
     .describe("Every charge on the list — the number every badge shows"),
+  ids: zod
+    .array(zod.string())
+    .describe(
+      'Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange \"Pick a category\" is drawn from',
+    ),
   truncated: zod
     .boolean()
     .describe("True when `limit` cut the list (count > items.length)"),

@@ -45,6 +45,7 @@ vi.mock("@/lib/accountBalances", () => ({
 }));
 vi.mock("@/hooks/useSpine", () => ({ useSpine: () => ({ data: { savings: h.spineSavings, reviewCount: h.needsYou } }) }));
 vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => h.needsYou, useReviewInboxSplit: () => { const v = (h.needsYou) as number | null; return v == null ? null : { card: v, other: v }; }}));
+vi.mock("@/hooks/useNeedsYouMark", () => ({ useNeedsYouMark: () => (id: string) => h.counted.has(id) }));
 vi.mock("@/pages/transactions", () => ({
   default: (p: { accountKey: string }) => <div data-testid="bank-ledger">{p.accountKey}</div>,
 }));
@@ -66,7 +67,7 @@ function mount(path = "/banking/register") {
 }
 
 beforeEach(() => {
-  h.spineSavings = null; h.needsYou = 7; h.txCalls = []; h.txRows = [row({})];
+  h.spineSavings = null; h.needsYou = 7; h.txCalls = []; h.txRows = [row({})]; h.counted = new Set();
 });
 afterEach(cleanup);
 
@@ -139,6 +140,18 @@ describe("CardRegister", () => {
     await waitFor(() => expect(screen.getByTestId("register-range-label").textContent).not.toBe(label0));
     const monthCall = h.txCalls[h.txCalls.length - 1]!;
     expect(String(monthCall["from"]).endsWith("-01")).toBe(true);
+  });
+
+  it("(F2 item 3) orange is the count's own set: only a counted row is unsure, whatever its own category says", () => {
+    h.txRows = [
+      row({ id: "a" }), // no category, not counted: not orange
+      row({ id: "b", categoryId: "c1" }), // filed, counted: orange
+      row({ id: "c", categoryId: "c1" }), // filed, not counted: not orange
+    ];
+    h.counted = new Set(["b"]);
+    render(<QueryClientProvider client={new QueryClient()}><CardRegister entry={card} /></QueryClientProvider>);
+    const orange = (id: string) => within(screen.getByTestId(`row-card-${id}`)).queryAllByRole("combobox").some((e) => e.hasAttribute("data-unsure")) || screen.getByTestId(`row-card-${id}`).querySelector("[data-unsure]") !== null;
+    expect(["a", "b", "c"].map(orange)).toEqual([false, true, false]);
   });
 
   it("the need-you chip is the one inbox count", () => {

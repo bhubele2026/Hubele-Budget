@@ -26993,6 +26993,7 @@ export declare const GetBankingNeedsYouQueryParams: zod.ZodObject<{
 export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     throughDate: zod.ZodString;
     count: zod.ZodNumber;
+    ids: zod.ZodArray<zod.ZodString, "many">;
     truncated: zod.ZodBoolean;
     items: zod.ZodArray<zod.ZodObject<{
         id: zod.ZodString;
@@ -27079,6 +27080,7 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     }>;
 }, "strip", zod.ZodTypeAny, {
     count: number;
+    ids: string[];
     truncated: boolean;
     items: {
         date: string;
@@ -27108,6 +27110,7 @@ export declare const GetBankingNeedsYouResponse: zod.ZodObject<{
     };
 }, {
     count: number;
+    ids: string[];
     truncated: boolean;
     items: {
         date: string;
