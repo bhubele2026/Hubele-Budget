@@ -52,7 +52,7 @@ export default function OverBudgetCard() {
   const aside = asideText;
   return (
     <>
-    <GoCard href="/budget" label="Over budget" className="span-6" data-testid="overview-over">
+    <GoCard href="/budget" label="Over budget" className="span-6 min-h-[298px]" data-testid="overview-over">
       <Card title="Over budget" aside={aside} className="h-full">
         {summary == null ? (
           q.isError ? <div className="py-3 text-body text-secondary-ink">—</div> : <GhostDiv className="skeleton h-40 w-full rounded-control" aria-busy="true" />

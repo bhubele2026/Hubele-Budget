@@ -1,3 +1,4 @@
+import { Collapse } from "@/components/collapse";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "wouter";
 import { Maximize2 } from "lucide-react";
@@ -171,8 +172,9 @@ export function ForecastScreen({
             </div>
           ) : null}
         </div>
-        {api?.lookbackOpen ? (
-          <div className="mt-2 flex items-center justify-end gap-2 max-sm:order-4" data-testid="forecast-lookback-panel">
+        {api ? (
+        <Collapse open={api.lookbackOpen} className="max-sm:order-4">
+          <div className="mt-2 flex items-center justify-end gap-2" data-testid="forecast-lookback-panel">
             <label htmlFor="forecast-from" className="text-micro font-medium text-hero-ink-2">
               From
             </label>
@@ -189,6 +191,7 @@ export function ForecastScreen({
               className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
             />
           </div>
+        </Collapse>
         ) : null}
 
         <Clickable

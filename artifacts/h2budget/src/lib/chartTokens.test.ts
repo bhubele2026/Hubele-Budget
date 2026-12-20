@@ -177,8 +177,8 @@ describe("palette — no aliases, no collisions", () => {
 describe("motion presets", () => {
   it("derives every duration from the one SPEED dial", () => {
     expect(SPEED).toBe(1.3);
-    expect(REVEAL_MS).toBe(Math.round(700 * SPEED));
-    expect(MORPH_MS).toBe(Math.round(600 * SPEED));
+    expect(REVEAL_MS).toBe(Math.round(400 * SPEED));
+    expect(MORPH_MS).toBe(Math.round(400 * SPEED));
   });
 
   it("staggers mapped series so they cascade rather than start together", () => {

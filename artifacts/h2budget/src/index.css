@@ -436,18 +436,18 @@
   --ease-travel: cubic-bezier(0.45, 0, 0.55, 1);   /* symmetric — anything you watch move */
   --dur-press: 120ms;   /* the click is acknowledged before anything moves */
   --dur-in: 320ms;      /* small UI moves: a collapse, a hover glow, the skeleton's hand-over */
-  --dur-rise: 1200ms;    /* a section rising with its page */
-  --dur-tile: 1300ms;   /* a card in a grid */
-  --dur-page: 1300ms;   /* a page arriving: its rise */
-  --dur-fade: 1100ms;   /* a page's fade, light ⇄ dark */
-  --dur-pop: 480ms;     /* a menu, a select, a popover */
-  --dur-overlay: 800ms; /* a dialog, a sheet, a toast — usable at once */
-  --dur-out: 600ms;     /* the page you leave, anything leaving, on the travel curve */
-  --dur-travel: 800ms;  /* a selection pill, a tab underline, a bar to its share */
-  --dur-roll: 800ms;    /* a figure rolling to its new value (the dashboard's FigureRoll) */
-  --stagger: 120ms;     /* siblings step this far apart, capped at 8 (lib/motion.ts STAGGER_CAP) */
-  --enter-dist: 16px;   /* a section or dialog rises this far */
-  --page-dist: 24px;    /* a whole page rises this far */
+  --dur-rise: 400ms;    /* a section fading in with the first open of a visit */
+  --dur-tile: 400ms;    /* a card in a grid */
+  --dur-page: 400ms;    /* a page arriving */
+  --dur-fade: 400ms;    /* a page cross-fading into the next, light ⇄ dark */
+  --dur-pop: 400ms;     /* a menu, a select, a popover (2026-12-19: slower, deliberate) */
+  --dur-overlay: 450ms; /* a dialog, a sheet, a toast, the details pop-up — usable at once */
+  --dur-out: 400ms;     /* anything leaving */
+  --dur-travel: 450ms;  /* a selection pill, a tab underline, a bar to its share */
+  --dur-roll: 400ms;    /* a figure cross-fading to its new value, in place */
+  --stagger: 0ms;       /* nothing arrives one after another (owner, 2026-12-19: one soft cross-fade, in place) */
+  --enter-dist: 4px;    /* a dialog or toast settles this far, never more than a few pixels */
+  --page-dist: 0px;     /* a page never travels: it cross-fades in place */
   /* Every bare `transition-*` utility rides the press dial and the arrival curve, not Tailwind's own 150ms. */
   --default-transition-duration: var(--dur-press);
   --default-transition-timing-function: var(--ease-out);
@@ -459,9 +459,9 @@
   --dur-quick: var(--dur-press);
   --dur-soft: var(--dur-in);
   --dur-slow: calc(280ms * var(--anim-speed));
-  --dur-grand: calc(700ms * var(--anim-speed));
+  --dur-grand: calc(300ms * var(--anim-speed));
   /* The Forecast chart's one slow first sweep (DRAW_MS in the chart kit). */
-  --dur-draw: calc(1100ms * var(--anim-speed));
+  --dur-draw: calc(600ms * var(--anim-speed));
 
   /* ── The bridged palette ─────────────────────────────────────────────────
      HSL triplets, every one round-tripping exactly to its hex so the built
@@ -651,7 +651,7 @@
    OVERLAPPED, so there is never an empty frame. The white top bar and the section tab row are their own groups: they
    dissolve IN PLACE, never slide. The lit tab's underline is its own group too, so the browser carries it from the tab
    you left to the one you picked. Unlayered: these are the browser's pseudo-elements, and nothing else styles them. */
-@keyframes vtPageOut { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes vtPageOut { to { opacity: 0; } }
 @keyframes vtPageFade { from { opacity: 0; } }
 [data-vt-bar] { view-transition-name: h2-bar; }
 [data-vt-tabs] { view-transition-name: h2-tabs; }
@@ -664,7 +664,7 @@
   animation-timing-function: var(--ease-out);
 }
 html[data-vt="page"]::view-transition-old(root) {
-  animation: vtPageOut var(--dur-out) var(--ease-travel) both;
+  animation: vtPageOut var(--dur-fade) var(--ease-travel) both;
 }
 /* ⭐ Stage 2: the page you leave fades on --dur-out and the next one fades in, overlapped. The MOVE belongs to the
    page's own tiles (they rise once, in a soft stagger), so the page itself no longer also lifts: one arrival, never two.
@@ -677,15 +677,14 @@ html[data-vt="page"]::view-transition-group(root) {
 html[data-vt="page"]::view-transition-old(h2-bar) { display: none; }
 html[data-vt="page"]::view-transition-new(h2-bar) { animation: none; }
 html[data-vt="page"]::view-transition-new(root) {
-  animation: vtPageFade var(--dur-fade) var(--ease-out) both;
-  animation-delay: calc(var(--dur-out) * 0.3);
+  animation: vtPageFade var(--dur-fade) var(--ease-travel) both;
 }
 /* A tab row only one of the two pages has comes and goes WITH its page, never ahead of it over the other page's title. */
 html[data-vt="page"]::view-transition-new(h2-tabs):only-child {
-  animation-delay: calc(var(--dur-out) * 0.3);
+  animation-timing-function: var(--ease-travel);
 }
 html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
-  animation-duration: var(--dur-out);
+  animation-duration: var(--dur-fade);
   animation-timing-function: var(--ease-travel);
 }
 ::view-transition-group(h2-line-top),
@@ -915,7 +914,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     transition-timing-function: var(--ease-out);
   }
   .go-card:hover { transform: translateY(-2px); }
-  .go-card:active { transform: translateY(-1px) scale(0.992); transition-duration: var(--dur-press); }
+  .go-card:active { transform: translateY(-2px); filter: brightness(0.97); transition-duration: var(--dur-press); }
 
   /* (2026-11-12) The hover "bleed" pools that stained a card head navy are
      gone: a card head is plain at rest and under the pointer. `card-bleed`
@@ -1074,7 +1073,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     to { opacity: 1; }
   }
   @keyframes pageFade { from { opacity: 0; } }
-  @keyframes pageOut { to { opacity: 0; transform: translateY(calc(var(--enter-dist) * -1)); } }
+  @keyframes pageOut { to { opacity: 0; } }
   .page-in { animation: pageIn var(--dur-page) var(--ease-out) backwards; }
   .page-in.page-whole {
     animation: pageFade var(--dur-fade) var(--ease-out) backwards;
@@ -1087,17 +1086,16 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      its rise — readable almost at once, still visibly arriving. A section
      inside a rising one stays still, so nothing fades twice. */
   @keyframes riseIn {
-    from { opacity: 0; transform: translateY(var(--enter-dist)); }
-    50% { opacity: 1; }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   .rise-in { animation: riseIn var(--dur-rise) var(--ease-out) backwards; }
   .rise-in .rise-in { animation: none; }
   /* ⭐ Stage 2: THE FIRST OPEN OF A VISIT. The frame is already painted; the tiles take a soft rise from a visible
      start (never from nothing: a tile that starts invisible would hold the first and largest paint back). */
   @keyframes riseSoft {
-    from { opacity: 0.55; transform: translateY(calc(var(--enter-dist) * 0.75)); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0.55; }
+    to { opacity: 1; }
   }
   .rise-in.rise-soft { animation-name: riseSoft; }
 
@@ -1171,11 +1169,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   /* A FIGURE that changes on a click ROLLS (components/figure-roll.tsx): the old
      text slides up and out while the new rises into the same cell. Only the old
      or the new number is ever on screen; a figure never counts. */
-  @keyframes rollOut { to { opacity: 0; transform: translateY(-100%); } }
+  @keyframes rollOut { to { opacity: 0; } }
   @keyframes rollIn {
-    from { opacity: 0; transform: translateY(100%); }
-    35% { opacity: 1; }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   .roll-out { animation: rollOut calc(var(--dur-roll) * 0.77) var(--ease-travel) both; }
   .roll-in { animation: rollIn var(--dur-roll) var(--ease-out) both; }
@@ -1185,8 +1182,8 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      count the figure as painted until the roll ends and the plain text replaces it,
      which held the largest paint back by about 0.8 s on Overview and Budget. */
   @keyframes settleIn {
-    from { opacity: 0.55; transform: translateY(28%); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0.55; }
+    to { opacity: 1; }
   }
   .settle-in { animation: settleIn var(--dur-roll) var(--ease-out) both; }
 
@@ -1260,12 +1257,16 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   }
   @keyframes markIn { from { opacity: 0; } to { opacity: 1; } }
   .line-draw { animation: lineDraw var(--dur-draw) var(--ease-travel) backwards; }
-  .fill-fade { animation: markIn calc(var(--dur-draw) * 0.7) var(--ease-out) calc(var(--dur-draw) * 0.55) backwards; }
-  .mark-in { animation: markIn calc(var(--dur-draw) * 0.5) var(--ease-out) calc(var(--dur-draw) * 0.9) backwards; }
+  .fill-fade { animation: markIn calc(var(--dur-draw) * 0.7) var(--ease-out) backwards; }
+  .mark-in { animation: markIn calc(var(--dur-draw) * 0.5) var(--ease-out) backwards; }
 
   /* A skeleton hands over to its content: the content fades up under it (frame first, never a pop-in). */
   @keyframes bodyIn { from { opacity: 0; } to { opacity: 1; } }
   .body-in { animation: bodyIn var(--dur-fade) var(--ease-out) backwards; }
+
+  /* A value that changes (a count, a badge, a chosen category) cross-fades in place: never a swap, never a number counting. */
+  @keyframes swapIn { from { opacity: 0.25; } to { opacity: 1; } }
+  .fade-swap { animation: swapIn var(--dur-in) var(--ease-out); }
 
   /* An opened Budget row: the soft frame it sits in glides in and out with the height (Collapse). */
   .row-open {
@@ -1282,7 +1283,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
      visible until the close has played). A browser without the pseudo-element
      gets the short fade on the children as it opens. */
   @keyframes discloseIn {
-    from { opacity: 0; transform: translateY(-6px); }
+    from { opacity: 0; }
     to { opacity: 1; transform: none; }
   }
   .disclose[open] > :not(summary) { animation: discloseIn var(--dur-soft) var(--ease-enter) backwards; }
@@ -1338,7 +1339,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
     transition-duration: var(--dur-press);
     transition-timing-function: var(--ease-out);
   }
-  .press:active { transform: scale(0.985); }
+  .press:active { filter: brightness(0.95); }
   .press:disabled:active { transform: none; }
 
   /* ── Radix overlay states (every click glides, 2026-11-12) ───────────────
@@ -1351,7 +1352,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @keyframes overlayIn { from { opacity: 0; } }
   @keyframes overlayOut { to { opacity: 0; } }
   @keyframes popIn {
-    from { opacity: 0; transform: translateY(-4px); }
+    from { opacity: 0; transform: translateY(-2px); }
     25% { opacity: 1; }
     to { opacity: 1; transform: none; }
   }
@@ -1371,10 +1372,10 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   .anim-modal[data-state="open"] { animation: modalIn var(--dur-overlay) var(--ease-out); }
   .anim-modal[data-state="closed"] { animation: modalOut var(--dur-out) var(--ease-travel) forwards; pointer-events: none; }
 
-  @keyframes sheetInRight { from { opacity: 0; transform: translateX(24px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
-  @keyframes sheetInLeft { from { opacity: 0; transform: translateX(-24px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
-  @keyframes sheetInTop { from { opacity: 0; transform: translateY(-24px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
-  @keyframes sheetInBottom { from { opacity: 0; transform: translateY(24px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes sheetInRight { from { opacity: 0; transform: translateX(8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes sheetInLeft { from { opacity: 0; transform: translateX(-8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes sheetInTop { from { opacity: 0; transform: translateY(-8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
+  @keyframes sheetInBottom { from { opacity: 0; transform: translateY(8px); } 18% { opacity: 1; } to { opacity: 1; transform: none; } }
   @keyframes sheetOut { to { opacity: 0; } }
   .anim-sheet-right[data-state="open"] { animation: sheetInRight var(--dur-overlay) var(--ease-out); }
   .anim-sheet-left[data-state="open"] { animation: sheetInLeft var(--dur-overlay) var(--ease-out); }
@@ -1418,7 +1419,7 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
     .page-in, .page-out, .rise-in, .roll-in, .settle-in, .tile-glow,
-    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole {
+    .line-draw, .fill-fade, .mark-in, .body-in, .fade-swap, .day-rise, .rise-soft, .page-whole {
       animation: none !important;
     }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */

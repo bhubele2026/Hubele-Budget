@@ -1,3 +1,4 @@
+import { Collapse } from "@/components/collapse";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -346,16 +347,18 @@ export function CardPayModeChip({ card, addNode }: { card: AmexSummaryCard; addN
         {payWordShort(card)}
         <span aria-hidden>▾</span>
       </button>
-      <div id={bodyId} hidden={!open} className="basis-full pt-2">
-        {open ? (
-          hero ? (
-            <div className="surface rounded-card p-3 ring-1 ring-brand-line" data-testid="amex-paymode-surface">
+      <div id={bodyId} className="basis-full">
+        <Collapse open={open}>
+          <div className="pt-2">
+            {hero ? (
+              <div className="surface rounded-card p-3 ring-1 ring-brand-line" data-testid="amex-paymode-surface">
+                <CardPayMode card={card} showName={false} addNode={addNode} />
+              </div>
+            ) : (
               <CardPayMode card={card} showName={false} addNode={addNode} />
-            </div>
-          ) : (
-            <CardPayMode card={card} showName={false} addNode={addNode} />
-          )
-        ) : null}
+            )}
+          </div>
+        </Collapse>
       </div>
     </>
   );
