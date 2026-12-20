@@ -441,7 +441,7 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     expect(SRC).toMatch(/\.anim-modal\[data-state="open"\] \{ animation: modalIn var\(--dur-overlay\)/);
     expect(SRC).toMatch(/\.anim-pop\[data-state="open"\] \{ animation: popIn var\(--dur-pop\)/);
     // Leaving is a fade on --dur-out, and a leaving overlay takes no pointer.
-    expect(SRC).toMatch(/\.anim-modal\[data-state="closed"\] \{ animation: modalOut var\(--dur-out\) var\(--ease-travel\) forwards; pointer-events: none; \}/);
+    expect(SRC).toMatch(/\.anim-modal\[data-state="closed"\] \{ animation: modalOut var\(--dur-out\) var\(--ease-travel\) forwards; pointer-events: none !important; \}/);
     // No scale anywhere in an overlay's arrival.
     expect(SRC).not.toMatch(/@keyframes (popIn|modalIn|sheetIn\w*) \{[^}]*scale/);
   });

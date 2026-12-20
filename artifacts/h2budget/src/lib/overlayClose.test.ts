@@ -27,4 +27,31 @@ describe("a closing modal never eats a click", () => {
     expect(document.body.style.pointerEvents).toBe("none");
     document.body.style.pointerEvents = "";
   });
+
+  it("gives the outside content back to assistive tech while leaving, and takes it again if the layer is reopened", async () => {
+    installClosingReleasesClicks();
+    document.body.innerHTML = ""; // the earlier case leaves two open layers behind
+    const page = document.createElement("div");
+    page.setAttribute("aria-hidden", "true");
+    page.setAttribute("data-aria-hidden", "true");
+    document.body.appendChild(page);
+    const d = document.createElement("div");
+    d.setAttribute("role", "dialog");
+    d.setAttribute("data-state", "open");
+    document.body.appendChild(d);
+    document.body.style.pointerEvents = "none";
+    d.setAttribute("data-state", "closed");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.body.style.pointerEvents).toBe("");
+    expect(page.hasAttribute("aria-hidden")).toBe(false);
+    d.setAttribute("data-state", "open"); // a second figure opened it again during the exit
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.body.style.pointerEvents).toBe("none");
+    expect(page.getAttribute("aria-hidden")).toBe("true");
+    d.setAttribute("data-state", "closed");
+    await new Promise((r) => setTimeout(r, 0));
+    document.body.style.pointerEvents = "";
+    d.remove();
+    page.remove();
+  });
 });
