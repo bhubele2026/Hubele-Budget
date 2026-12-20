@@ -8,6 +8,7 @@
 // `amexAnchorRoute`, `amexAnchorPerCard`, `amexAnchorPlaidBalance` and the B4
 // scenario (`amexCheckingScenario`) integration tests.
 
+import { requestMemo } from "./requestTiming";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   db,
@@ -82,16 +83,19 @@ export async function resolveAmexAnchor(
   // dedupePlaidAccountsForUser), never on a page read: this GET is read-only
   // for account rows, so a figure never depends on which page opened first.
   // (It used to collapse twins on the first Amex page hit, #416.)
-  const acctRows = await db
-    .selectDistinct({ plaidAccountId: transactionsTable.plaidAccountId })
-    .from(transactionsTable)
-    .where(
-      and(
-        eq(transactionsTable.householdId, householdId),
-        inArray(transactionsTable.source, [...AMEX_TXN_SOURCES]),
-        sql`${transactionsTable.plaidAccountId} is not null`,
+  // (PERF) Asked once per card by the summary, the same answer each time: shared within a GET request.
+  const acctRows = await requestMemo(`amexAnchor:acct:${householdId}`, () =>
+    db
+      .selectDistinct({ plaidAccountId: transactionsTable.plaidAccountId })
+      .from(transactionsTable)
+      .where(
+        and(
+          eq(transactionsTable.householdId, householdId),
+          inArray(transactionsTable.source, [...AMEX_TXN_SOURCES]),
+          sql`${transactionsTable.plaidAccountId} is not null`,
+        ),
       ),
-    );
+  );
   const amexPlaidAccountIdSet = new Set<string>(
     acctRows
       .map((r) => r.plaidAccountId)

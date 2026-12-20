@@ -349,8 +349,8 @@ function PlannedCard({ d, account, to, details }: { d: BankingReview; account: s
           <div className="mt-3" data-testid="br-planned-done">
             <Clickable
               label={"Show the planned items that are done"}
-              onOpen={(t) => details.open(bucketSource("done", `Done in ${monthName}`), t)}
-              onWarm={() => details.warm(bucketSource("done", `Done in ${monthName}`))}
+              onOpen={(t) => details.open(bucketSource("done", `Done · ${monthName}`), t)}
+              onWarm={() => details.warm(bucketSource("done", `Done · ${monthName}`))}
               className="-mx-2 min-h-0 min-w-0 px-2"
               data-testid="br-done-button"
             >
@@ -369,8 +369,8 @@ function PlannedCard({ d, account, to, details }: { d: BankingReview; account: s
               <Clickable
                 key={c.key}
                 label={`Show the planned ${c.n === 1 ? "item" : "items"}`}
-                onOpen={(t) => details.open(bucketSource(c.key, `${c.word} in ${monthName}`), t)}
-                onWarm={() => details.warm(bucketSource(c.key, `${c.word} in ${monthName}`))}
+                onOpen={(t) => details.open(bucketSource(c.key, `${c.word} · ${monthName}`), t)}
+                onWarm={() => details.warm(bucketSource(c.key, `${c.word} · ${monthName}`))}
                 className="min-h-0 min-w-0 rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25"
               >
                 <Chip tone={c.bad ? "bad" : "plain"} data-testid={c.testId}>{c.word} {c.n}</Chip>
@@ -378,19 +378,19 @@ function PlannedCard({ d, account, to, details }: { d: BankingReview; account: s
             ))}
           </div>
           {shown.length > 0 ? (
-            <table className={cn(table, "mt-5")} data-testid="br-late-table">
+            <table className={cn(table, "mt-5 table-fixed")} data-testid="br-late-table">
               <thead>
                 <tr>
                   <th className={cn(th, "px-0 text-left")}>Late</th>
-                  <th className={cn(th, "text-left")}>Due</th>
-                  <th className={cn(th, "text-right")}>Amount</th>
-                  <th className={th}><span className="sr-only">Skip</span></th>
+                  <th className={cn(th, "w-20 text-left")}>Due</th>
+                  <th className={cn(th, "w-28 text-right")}>Amount</th>
+                  <th className={cn(th, "w-20")}><span className="sr-only">Skip</span></th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((l) => (
                   <tr key={l.key} data-testid="br-late-row">
-                    <td className={cn(td, "px-0 text-body font-medium text-foreground")}>{l.label}</td>
+                    <td className={cn(td, "max-w-0 truncate px-0 text-body font-medium text-foreground")} title={l.label}>{l.label}</td>
                     <td className={cn(td, "whitespace-nowrap text-secondary-ink")}>{dayWords(l.dueDate)}</td>
                     <td className={cn(td, "fig text-right font-medium", l.planned != null && Number(l.planned) > 0 ? "text-chip-good-ink" : "text-foreground")}>
                       {l.planned == null ? "—" : cents(l.planned, { signed: true })}

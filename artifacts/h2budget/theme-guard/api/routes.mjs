@@ -30,6 +30,7 @@ export const GET_EXACT = {
   "/api/banking/auto-done": () => autoDone(),
   "/api/amex/weekly-payoff": (q) => sp.amexWeeklyPayoff(q),
   "/api/amex/summary": (q) => sp.amexSummary(q),
+  "/api/amex/summary/rows": (q) => sp.amexSummaryRows(q),
   "/api/plaid/items": () => L.plaidItems,
   "/api/plaid/liability-accounts": () => L.liabilityAccounts,
   "/api/plaid/environment": () => ai.plaidEnvironment,

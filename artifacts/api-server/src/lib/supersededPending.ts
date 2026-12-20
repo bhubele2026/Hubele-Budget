@@ -45,7 +45,7 @@ import {
 } from "@workspace/avalanche-core";
 import { addDaysISO, householdDayOf, householdTodayISO } from "./householdClock";
 import { ledgerSharingEnabled, shareInFlight } from "./ledgerShare";
-import { cachedLedgerRead } from "./ledgerCache";
+import { cachedLedgerRead, householdRevision } from "./ledgerCache";
 import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
 import type { Filing } from "./pendingFiling";
 
@@ -475,7 +475,9 @@ export async function loadAnswerTwins(householdId: string, reader: DbReader = db
   const today = opts.today ?? householdTodayISO();
   const build = () => buildAnswerTwins(householdId, reader, today);
   if (reader !== db || !ledgerSharingEnabled()) return build();
-  return shareInFlight(`answerTwins\u0001${householdId}\u0001${today}`, build);
+  // The household's data revision is part of the key: a build that started before a (background) commit is never joined after it.
+  const rev = await householdRevision(householdId).catch(() => -1);
+  return shareInFlight(`answerTwins\u0001${householdId}\u0001${today}\u0001${rev}`, build);
 }
 
 async function buildAnswerTwins(householdId: string, reader: DbReader, today: string): Promise<AnswerTwins> {

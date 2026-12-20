@@ -18,6 +18,7 @@ import { pool } from "@workspace/db";
 import { householdTodayISO } from "./householdClock";
 import { logger } from "./logger";
 import { ledgerCacheEnabled, readHouseholdRevision, revisionTriggersReady } from "./ledgerCache";
+import { warmPages } from "./pageWarm";
 import { liveRequestsInFlight, newRequestTiming, runWithTiming } from "./requestTiming";
 
 /** Off with `LEDGER_REWARM=off` (or when the cache itself is off). */
@@ -89,6 +90,11 @@ export async function warmHousehold(householdId: string, ownerUserId: string): P
       return "aborted";
     }
     throw err;
+  }
+  // The page answers themselves (lib/pageWarm.ts), through the real routes; gives up when a request arrives.
+  if (!(await warmPages(householdId).catch(() => true))) {
+    rewarmStats.aborted += 1;
+    return "aborted";
   }
   rewarmStats.warmed += 1;
   logger.debug({ rewarm: { householdId, ms: Math.round(performance.now() - t0), queries: store.queries } }, "ledger re-warmed");

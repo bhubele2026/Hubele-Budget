@@ -299,7 +299,7 @@ describe("the thin row: tabs left, Sync right, and Sync nowhere else", () => {
 });
 
 describe("Needs you N reads the spine's reviewCount alone", () => {
-  it("shows the count on every page, with the queue named inside it and never added", () => {
+  it("shows the count on every page; the words say that count and name no second set", () => {
     reviewCount = 7;
     queueTotal = 3;
     for (const path of ["/home", "/banking", "/forecast", "/budget", "/settings"]) {
@@ -308,13 +308,14 @@ describe("Needs you N reads the spine's reviewCount alone", () => {
       expect(pill.textContent).toContain("Needs you");
       expect(pill.textContent).toContain("7");
       expect(pill.textContent).not.toContain("10");
-      expect(pill.getAttribute("aria-label")).toBe("7 need you, including 3 categories to confirm");
+      expect(pill.getAttribute("aria-label")).toBe("7 need you");
+      expect(pill.getAttribute("aria-label")).not.toMatch(/including/);
       expect(pill.getAttribute("href")).toBe("/banking#needs-you");
       cleanup();
     }
   });
 
-  it("one waiting reads in the singular, and an unanswered queue is left out, not a zero", () => {
+  it("one waiting reads in the singular", () => {
     reviewCount = 1;
     mount("/home");
     expect(screen.getByTestId("topnav-review-badge").getAttribute("aria-label")).toBe("1 needs you");

@@ -21,7 +21,6 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useReviewInboxCount } from "@/hooks/useReviewInboxCount";
-import { useCategorizationQueueTotal } from "@/hooks/useCategorizationQueue";
 import { HomeMark } from "@/components/home-mark";
 import { TabRibbon, type RibbonTab } from "@/components/tab-ribbon";
 import { VERSION_LABEL, copyVersion, whatsNewMenuLabel } from "@/components/account-menu";
@@ -56,13 +55,11 @@ const ShellSync = lazy(() => import("@/components/shell-sync"));
 const NEXT_LIKELY_TABS = 3;
 
 /**
- * The Needs-you pill's words for a screen reader. The number is the spine's `reviewCount`, which (2026-11-12) already
- * counts the categories to confirm with the charges to match; the queue's own total is named inside it, never added
- * to it: "36 need you, including 34 categories to confirm". An unknown queue is left out, never a zero.
+ * The Needs-you pill's words for a screen reader. The number is the spine's `reviewCount`, the one set of things that need
+ * you; the words say that count and nothing else (a part can never exceed the whole, and no second set is named beside it).
  */
-function reviewPillWords(total: number, queue: number | null | undefined): string {
-  const q = queue ?? 0;
-  return `${total} ${total === 1 ? "needs" : "need"} you${q > 0 ? `, including ${q} categor${q === 1 ? "y" : "ies"} to confirm` : ""}`;
+export function reviewPillWords(total: number): string {
+  return `${total} ${total === 1 ? "needs" : "need"} you`;
 }
 
 /**
@@ -274,7 +271,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const moreItem = section?.id === "more" ? moreItemOf(location) : null;
   // `Needs you N`: the spine's `reviewCount`, read once (never re-derived here). A null count is unknown: no pill, never 0.
   const reviewCount = useReviewInboxCount();
-  const queueTotal = useCategorizationQueueTotal();
   const hasReviewCount = reviewCount != null && reviewCount > 0;
   const reviewPillHref = "/banking#needs-you";
 
@@ -370,8 +366,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <Link
                 href={reviewPillHref}
                 {...warmHandlers(prefetch, reviewPillHref)}
-                aria-label={reviewPillWords(reviewCount, queueTotal)}
-                title={reviewPillWords(reviewCount, queueTotal)}
+                aria-label={reviewPillWords(reviewCount)}
+                title={reviewPillWords(reviewCount)}
                 data-testid="topnav-review-badge"
                 className="press flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 sm:px-3 text-label font-medium text-chrome-ink-2 ring-1 ring-brand-line hover:bg-chrome-hover"
               >
