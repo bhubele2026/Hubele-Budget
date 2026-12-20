@@ -148,10 +148,18 @@ export async function dedupePlaidAccountsForUser(
       const acctName = (b.acct.name ?? b.acct.officialName ?? "")
         .toLowerCase()
         .trim();
-      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}|${(b.acct.type ?? "").toLowerCase()}`;
+      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}`;
       const arr = groups.get(key);
       if (arr) arr.push(b);
       else groups.set(key, [b]);
+    }
+    // Two kinds of account (a card and a checking account) never merge. A row from an older link
+    // that stored no type is read as the typed row it twins, not as a third kind.
+    for (const [key, arr] of [...groups.entries()]) {
+      const parts = splitByKind(arr, (b) => b.acct.type);
+      if (parts.length <= 1) continue;
+      groups.delete(key);
+      parts.forEach((part, i) => groups.set(`${key}|${i}`, part));
     }
 
     const repointSnapshotTo = async (newId: string): Promise<void> => {
@@ -511,3 +519,27 @@ export async function dedupePlaidAccountsForUser(
 // only when a bank sync runs (lib/plaidSync.ts syncPlaidItem), never on a page
 // read. `forecast_settings.auto_dedupe_ran_at` stays in the schema, unread
 // (additive-only migrations: a later release may drop it).
+
+
+/**
+ * Split rows that share an institution, mask and name by their kind (account type, or subtype).
+ * A row with no kind at all (an older link) belongs with the typed rows: with one kind present it
+ * joins that group; with two or more it is ambiguous and stays on its own, never merged.
+ */
+export function splitByKind<T>(rows: readonly T[], kindOf: (r: T) => string | null | undefined): T[][] {
+  const kinds = new Map<string, T[]>();
+  const blank: T[] = [];
+  for (const r of rows) {
+    const k = (kindOf(r) ?? "").trim().toLowerCase();
+    if (!k) blank.push(r);
+    else {
+      const arr = kinds.get(k);
+      if (arr) arr.push(r);
+      else kinds.set(k, [r]);
+    }
+  }
+  const groups = [...kinds.values()];
+  if (groups.length === 0) return blank.length ? [blank] : [];
+  if (groups.length === 1) return [[...groups[0]!, ...blank]];
+  return blank.length ? [...groups, ...blank.map((b) => [b])] : groups;
+}

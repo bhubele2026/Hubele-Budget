@@ -51,7 +51,9 @@ vi.mock("../lib/plaid", async () => {
 
 import { db, plaidAccountsTable, plaidItemsTable, transactionsTable, settingsTable, debtsTable } from "@workspace/db";
 import plaidRouter from "../routes/plaid";
-import { dedupePlaidAccountsForUser } from "../lib/dedupePlaidAccounts";
+import { dedupePlaidAccountsForUser, splitByKind } from "../lib/dedupePlaidAccounts";
+import { readMainBank } from "../lib/mainBank";
+import { listCheckingAccounts } from "../routes/forecast";
 import { upsertPlaidAccountsFromApi } from "../lib/upsertPlaidAccount";
 import { createTestHousehold } from "./_helpers/testHousehold";
 
@@ -125,18 +127,18 @@ const count = async (ext: string) =>
 describe("fresh link of a second item at the same institution", () => {
   it("two existing cards + a new item returning those two plus two new cards: four accounts, history attached, counts unchanged", async () => {
     const old = await seedItem();
-    const a = await seedAccount(old.id, card("old-a", "Platinum Card", "1009"));
-    const b = await seedAccount(old.id, card("old-b", "Platinum Card", "1009")); // same name AND last four
+    const a = await seedAccount(old.id, card("old-a", "Platinum Card", "7741"));
+    const b = await seedAccount(old.id, card("old-b", "Gold Card", "7741")); // shares the last four
     await seedTxn("old-a", 3);
     await seedTxn("old-b", 5);
     await db.insert(settingsTable).values({ userId: TEST_USER, preferences: { amexCardNames: { "old-a": "Everyday" } } });
 
     nextExchangeItemId = `fresh-${randomUUID().slice(0, 8)}`;
     nextAccounts = [
-      card("new-a", "Platinum Card", "1009"),
-      card("new-b", "Platinum Card", "1009"),
-      card("new-c", "Gold Card", "4455"),
-      card("new-d", "Delta Card", "1009"),
+      card("new-a", "Platinum Card", "7741"),
+      card("new-b", "Gold Card", "7741"),
+      card("new-c", "Blue Cash Everyday", "4455"),
+      card("new-d", "Delta Sample Card", "7741"),
     ];
     const r = await fetch(`${baseUrl}/plaid/exchange`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ publicToken: "public-sandbox-x" }),
@@ -159,6 +161,54 @@ describe("fresh link of a second item at the same institution", () => {
     const names = (s!.preferences as { amexCardNames: Record<string, string> }).amexCardNames;
     expect(Object.values(names)).toEqual(["Everyday"]);
     expect(Object.keys(names)[0]).toBe(rowA.accountId);
+  });
+});
+
+describe("two alike cards whose ids both change at once", () => {
+  it("is not guessed: each is added as its own account and the older rows keep their history", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("old-1", "Platinum Card", "9911"));
+    await seedAccount(it.id, card("old-2", "Platinum Card", "9911"));
+    await seedTxn("old-1", 3);
+    await seedTxn("old-2", 5);
+    await db.insert(settingsTable).values({
+      userId: TEST_USER,
+      preferences: { amexCardNames: { "old-1": "Everyday" }, amexCardPayoffMode: { "old-2": "in_full" } },
+    });
+    const res = await upsertPlaidAccountsFromApi({
+      householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "American Express",
+      accounts: [card("new-2", "Platinum Card", "9911"), card("new-1", "Platinum Card", "9911")],
+    });
+    expect(res.map((r) => r.outcome)).toEqual(["inserted", "inserted"]);
+    // History stays on the rows it was on; nothing swapped.
+    expect(await count("old-1")).toBe(3);
+    expect(await count("old-2")).toBe(5);
+    expect(await count("new-1")).toBe(0);
+    expect(await count("new-2")).toBe(0);
+    const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, TEST_USER));
+    const prefs = s!.preferences as { amexCardNames: Record<string, string>; amexCardPayoffMode: Record<string, string> };
+    expect(Object.keys(prefs.amexCardNames)).toEqual(["old-1"]);
+    expect(Object.keys(prefs.amexCardPayoffMode)).toEqual(["old-2"]);
+  });
+
+  it("a single card whose id changes keeps its history, name and payoff choice", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("solo-old", "Gold Card", "9922"));
+    await seedTxn("solo-old", 4);
+    await db.insert(settingsTable).values({
+      userId: TEST_USER,
+      preferences: { amexCardNames: { "solo-old": "Travel" }, amexCardPayoffMode: { "solo-old": "debt_plan" } },
+    });
+    const res = await upsertPlaidAccountsFromApi({
+      householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "American Express",
+      accounts: [card("solo-new", "Gold Card", "9922")],
+    });
+    expect(res[0]!.outcome).toBe("updated-same-item");
+    expect(await count("solo-new")).toBe(4);
+    const [s] = await db.select().from(settingsTable).where(eq(settingsTable.userId, TEST_USER));
+    const prefs = s!.preferences as { amexCardNames: Record<string, string>; amexCardPayoffMode: Record<string, string> };
+    expect(prefs.amexCardNames).toEqual({ "solo-new": "Travel" });
+    expect(prefs.amexCardPayoffMode).toEqual({ "solo-new": "debt_plan" });
   });
 });
 
@@ -220,6 +270,40 @@ describe("two accounts in one Plaid response are two accounts", () => {
     await seedAccount(it.id, { account_id: "s2", name: "Rewards", type: "depository", subtype: "checking", mask: "5050" });
     const report = await dedupePlaidAccountsForUser(TEST_USER);
     expect(report.duplicatesRemoved).toBe(0);
+  });
+});
+
+describe("an older link that stored no type is the typed account it twins", () => {
+  const bank = (id: string, extra: Partial<Acct> = {}) =>
+    ({ account_id: id, name: "Cedar Checking", mask: "6161", type: "depository", subtype: "checking", ...extra }) as Acct;
+
+  it("splitByKind: no kind joins the one kind present, and stays alone when there are two", () => {
+    const k = (v: string | null) => ({ v });
+    const key = (r: { v: string | null }) => r.v;
+    expect(splitByKind([k("depository"), k(null)], key)).toHaveLength(1);
+    expect(splitByKind([k(null), k(null)], key)).toHaveLength(1);
+    expect(splitByKind([k("depository"), k("credit"), k(null)], key)).toHaveLength(3);
+  });
+
+  it("the duplicate merge folds a no-type twin of another item into its typed row", async () => {
+    const i1 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const i2 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    await seedAccount(i1.id, bank("w1"));
+    await seedAccount(i2.id, bank("w2", { type: null as unknown as string, subtype: null as unknown as string }));
+    const report = await dedupePlaidAccountsForUser(TEST_USER);
+    expect(report.duplicatesRemoved).toBe(1);
+    expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(1);
+  });
+
+  it("the main bank list names one bank, not two, for a typed row and its no-subtype twin", async () => {
+    const i1 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    const i2 = await seedItem("cedar-hollow-bank", "Cedar Hollow Bank");
+    await seedAccount(i1.id, bank("w1"));
+    await seedAccount(i2.id, bank("w2", { subtype: null as unknown as string }));
+    const list = await readMainBank(TEST_HOUSEHOLD_ID, TEST_USER);
+    expect(list.accounts).toHaveLength(1);
+    // The bank picker collapses the same twins.
+    expect(await listCheckingAccounts(TEST_USER, TEST_HOUSEHOLD_ID, TEST_USER)).toHaveLength(1);
   });
 });
 

@@ -157,6 +157,9 @@ export async function resolveAmexAnchor(
     }
     amexPlaidAccountIds = [scopedAccountId];
   } else {
+    // Every card the Cards page lists, a debt-linked one included (the page shows it as
+    // `debtLinked`; only the weekly payoff band leaves it to Avalanche). A card becomes a debt
+    // only by the owner's choice (linkRevolvingAmexDebts), never on its own.
     amexPlaidAccountIds = Array.from(amexPlaidAccountIdSet);
   }
 

@@ -69,6 +69,7 @@ import { recordPlaidSyncAttempt } from "../lib/plaidSyncAttempts";
 import { archiveExpiredOneTime } from "./bills";
 import {
   dedupePlaidAccountsForUser,
+  splitByKind,
 } from "../lib/dedupePlaidAccounts";
 import {
   countDuplicateTransactionsForUser,
@@ -172,13 +173,16 @@ export async function listCheckingAccounts(
       passthrough.push(r);
       continue;
     }
-    const key = `${(r.institutionName ?? "").toLowerCase()}|${r.mask.toLowerCase()}|${(r.subtype ?? "").toLowerCase()}`;
+    const key = `${(r.institutionName ?? "").toLowerCase()}|${r.mask.toLowerCase()}`;
     const arr = groups.get(key);
     if (arr) arr.push(r);
     else groups.set(key, [r]);
   }
   const survivors: Row[] = [...passthrough];
-  for (const arr of groups.values()) {
+  // A subtype is a kind: checking and savings never collapse. A row with none (an older link) is the typed row it twins.
+  const grouped: Row[][] = [];
+  for (const arr of groups.values()) grouped.push(...splitByKind(arr, (r) => r.subtype));
+  for (const arr of grouped) {
     if (arr.length === 1) {
       survivors.push(arr[0]);
       continue;

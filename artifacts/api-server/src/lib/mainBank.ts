@@ -4,6 +4,7 @@
 // (`resolveSnapshotAccount`). This lists the household's bank accounts with
 // which one is the main bank, and says when the app cannot tell and must ask.
 
+import { splitByKind } from "./dedupePlaidAccounts";
 import { and, eq, sql } from "drizzle-orm";
 import { db, forecastSettingsTable, plaidAccountsTable, plaidItemsTable } from "@workspace/db";
 import { isBankAccount, resolveSnapshotAccount } from "./resolveSnapshotAccount";
@@ -51,15 +52,38 @@ export async function readMainBank(householdId: string, ownerUserId: string): Pr
     .from(plaidAccountsTable)
     .leftJoin(plaidItemsTable, eq(plaidAccountsTable.itemId, plaidItemsTable.id))
     .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
-  const banks = rows
-    .filter(isBankAccount)
-    .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1));
-  if (banks.length === 0) return { state: "none", mainBankId: null, accounts: [] };
   const res = await resolveSnapshotAccount({
     householdId,
     bankSnapshotAccountId: settings?.pointer ?? null,
     bankSnapshotMask: settings?.mask ?? null,
   });
+  const ordered = rows
+    .filter((a) => isBankAccount(a) || a.id === res.rowId)
+    .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1));
+  // One physical account is one bank: a twin row (same bank, last four and name; an older link with
+  // no type or subtype) is listed once, the main bank's row first, else the oldest.
+  const twins = new Map<string, typeof ordered>();
+  const solo: typeof ordered = [];
+  for (const b of ordered) {
+    if (!b.mask) {
+      solo.push(b);
+      continue;
+    }
+    const key = `${(b.institutionName ?? "").toLowerCase()}|${b.mask}|${(b.name ?? "").toLowerCase().trim()}`;
+    const arr = twins.get(key);
+    if (arr) arr.push(b);
+    else twins.set(key, [b]);
+  }
+  const kept = [...solo];
+  for (const arr of twins.values()) {
+    for (const part of splitByKind(arr, (b) => b.type ?? b.subtype)) {
+      kept.push(part.find((b) => b.id === res.rowId) ?? part[0]!);
+    }
+  }
+  const banks = kept.sort(
+    (a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1),
+  );
+  if (banks.length === 0) return { state: "none", mainBankId: null, accounts: [] };
   const mainBankId = res.rowId && banks.some((b) => b.id === res.rowId) ? res.rowId : null;
   return {
     state: mainBankId ? "ok" : banks.length >= 2 ? "pick" : "none",
