@@ -70,6 +70,9 @@ export function liveRequestsInFlight(): number {
   return liveRequests;
 }
 
+/** (PERF) Queries the server's own page warm may have in flight at once (the ledger re-warm's limit). */
+export const INTERNAL_QUERY_LIMIT = 2;
+
 type Gate = { active: number; waiting: Array<() => void> };
 const gates = new Map<RequestTiming, Gate>();
 /** Wait for a query slot under the store's limit; none is waited for while a live request is in flight. */
@@ -425,6 +428,8 @@ export function requestTiming(opts: { log?: DebugLogger } = {}): RequestHandler 
     // (PERF) A live request: background work steps aside (lib/ledgerRewarm.ts) and its throttled queries go now.
     // The server's own page warm is not a person waiting: it never counts (lib/pageWarm.ts).
     const own = internalCaller(req) !== null;
+    // ...and it queries at most INTERNAL_QUERY_LIMIT at a time while nobody else is waiting, so it can never hold the pool.
+    if (own) store.queryLimit = INTERNAL_QUERY_LIMIT;
     if (!own) {
       liveRequests += 1;
       wakeThrottled();

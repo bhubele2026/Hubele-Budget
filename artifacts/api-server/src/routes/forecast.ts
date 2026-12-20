@@ -254,6 +254,7 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
         settings = await ensureSettings(ownerUserId, householdId);
       }
     } catch (err) {
+      res.locals.noResponseCache = true; // this body was built after a failed repair: never keep it (lib/responseCache.ts)
       console.error(
         "[forecast] bankSnapshot identity heal failed",
         { userId, err: err instanceof Error ? err.message : String(err) },

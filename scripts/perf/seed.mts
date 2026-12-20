@@ -80,6 +80,16 @@ for (const scale of SCALES) {
       [owner, hh, `Perf debt ${n}`, 400 + n * 310, 900 + n * 350, (5 + (n % 9) * 2.5).toFixed(4), 25 + n * 3, n % 3 === 0 ? "loan" : "credit_card", 20 + n, 1 + ((n * 2) % 28)],
     );
   }
+  // Lazy branches: a payment row linked to a debt, and an archived paid-off debt.
+  await pool.query(
+    `insert into transactions (user_id, household_id, occurred_on, amount, description, source, debt_id, pending)
+     select $1, $2, current_date - 2, -75, 'Payment — Perf Card', 'manual', id, false from debts where household_id = $2 and status = 'active' order by name limit 1`,
+    [owner, hh],
+  );
+  await pool.query(
+    `insert into debts (user_id, household_id, name, balance, original_balance, apr, min_payment, payment, status, sort_order) values ($1, $2, 'Perf closed loan', 0, 1200, 0.05, 0, 0, 'archived', 99)`,
+    [owner, hh],
+  );
   households.push({ scale, ownerUserId: owner, householdId: hh, rows: rich.rowCount, accounts: rich.accounts });
   console.log(`scale ${scale}: ${rich.rowCount} transactions, owner ${owner}, dates +${shiftDays} days`);
 }

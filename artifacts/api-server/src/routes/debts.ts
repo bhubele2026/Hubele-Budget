@@ -17,6 +17,7 @@ import {
   CreateDebtPaymentBody,
   CreateDebtPaymentParams,
 } from "@workspace/api-zod";
+import { internalCaller } from "../lib/internalCaller";
 import { fetchLiabilitiesForItem } from "../lib/plaidLiabilities";
 import {
   AprValidationError,
@@ -262,11 +263,14 @@ router.get("/debts", requireAuth, async (req, res): Promise<void> => {
 
   // Ensure every active debt has at least one balance snapshot so the
   // reports thermometer and per-debt rings have a starting reference.
-  await recordBalanceSnapshots(
-    userId,
-    householdId,
-    rows.filter((d) => d.status === "active"),
-  );
+  // (PERF) The server's own background warm never writes stored data: only a person's read records the day's snapshot.
+  if (!internalCaller(req)) {
+    await recordBalanceSnapshots(
+      userId,
+      householdId,
+      rows.filter((d) => d.status === "active"),
+    );
+  }
 
   // Backfill `originalBalance` for any debts that pre-date the column.
   // The original is the highest balance we've ever seen for the debt —

@@ -10,10 +10,11 @@ import { createServer, connect, type Server } from "node:net";
 import { openSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = resolve(HERE, "../..");
-export const PERF = process.env.PERF_DIR ?? "/private/tmp/claude-501/perf";
+export const PERF = process.env.PERF_DIR ?? join(tmpdir(), "h2-perf");
 export const seeded = JSON.parse(readFileSync(join(PERF, "households.json"), "utf8")) as {
   databaseUrl: string;
   households: Array<{ scale: number; ownerUserId: string; householdId: string }>;

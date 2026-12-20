@@ -46,6 +46,7 @@ import {
   RESPONSE_CACHE_PATHS,
   RESPONSE_READ_TABLES,
   _resetResponseCacheForTests,
+  responseCacheBytes,
   responseCacheSize,
   responseCacheStats,
   responseTriggersReady,
@@ -105,14 +106,32 @@ async function readAll(): Promise<Array<{ p: string; on: string; off: string }>>
   }
   return out;
 }
+// GET /transactions orders by date only, so rows of one day come back in whatever order the database holds them (two fresh
+// builds can differ in it): that list is compared as the same rows, whatever their order within a day.
+const norm = (p: string, t: string) => (p.startsWith("/transactions") ? JSON.stringify((JSON.parse(t) as Array<{ id: string }>).map((r) => JSON.stringify(r)).sort()) : t);
 const fresh = (rows: Array<{ p: string; on: string; off: string }>) => {
-  for (const r of rows) expect(r.on, `${r.p} served a body that differs from a fresh build`).toBe(r.off);
+  for (const r of rows) expect(norm(r.p, r.on), `${r.p} served a body that differs from a fresh build`).toBe(norm(r.p, r.off));
 };
 
 beforeAll(async () => {
   vi.setSystemTime(RICH_NOW);
   HH[A] = (await seedRichHousehold(A, { scale: 1, weekly: true })).householdId;
   HH[B] = (await seedRichHousehold(B, { scale: 1, weekly: true, manualExtra: "900" })).householdId;
+  // Lazy branches the handlers read only when such rows exist: a payment row linked to a debt (the payment namer, the
+  // debt namer) and an archived, paid-off debt (its closing balance, the payoff share).
+  for (const hh of [A, B]) {
+    const d = await pool.query("SELECT id FROM debts WHERE household_id = $1 AND status = 'active' ORDER BY name LIMIT 1", [HH[hh]]);
+    await pool.query(
+      `INSERT INTO transactions (user_id, household_id, occurred_on, amount, description, source, debt_id, pending)
+       VALUES ($1, $2, $3, -75, 'Payment — Test Card', 'manual', $4, false)`,
+      [hh, HH[hh], RICH_TODAY, d.rows[0].id],
+    );
+    await pool.query(
+      `INSERT INTO debts (user_id, household_id, name, balance, original_balance, apr, min_payment, payment, status, sort_order)
+       VALUES ($1, $2, 'Closed Test Loan', 0, 1200, 0.05, 0, 0, 'archived', 99)`,
+      [hh, HH[hh]],
+    );
+  }
   instrumentPool(pool);
   const app = express();
   app.use(express.json());
@@ -281,6 +300,72 @@ describe("(PERF) after a write, every kept answer is a fresh one", () => {
     expect(await readHouseholdRevision(HH[A]!)).toBe(r0 + 1);
     await pool.query("DELETE FROM debt_milestones WHERE household_id = $1 AND key = 'cache-probe'", [HH[A]]);
     expect(await readHouseholdRevision(HH[A]!)).toBe(r0 + 2);
+  });
+});
+
+describe("(PERF) the cache's own rules", () => {
+  async function tiny(handler: (res: express.Response) => void) {
+    const { responseCache } = await import("../lib/responseCache");
+    const app = express();
+    app.use("/api", responseCache);
+    app.get("/api/spine", (_req, res) => handler(res));
+    const srv = createServer(app);
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+    const port = (srv.address() as { port: number }).port;
+    return { url: `http://127.0.0.1:${port}/api/spine`, close: () => new Promise<void>((r) => srv.close(() => r())) };
+  }
+
+  it("a body a handler marks not to keep (a failed repair) is never kept", async () => {
+    const t = await tiny((res) => { res.locals.noResponseCache = true; res.json({ ok: 1 }); });
+    try {
+      await fetch(t.url);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(responseCacheSize()).toBe(0);
+    } finally { await t.close(); }
+  });
+
+  it("the byte cap counts bytes, not characters", async () => {
+    const t = await tiny((res) => res.json({ s: "é".repeat(1000) }));
+    try {
+      await fetch(t.url);
+      await new Promise((r) => setTimeout(r, 60));
+      expect(responseCacheSize()).toBe(1);
+      const body = JSON.stringify({ s: "é".repeat(1000) });
+      expect(Buffer.byteLength(body)).toBeGreaterThan(body.length);
+      expect(responseCacheBytes()).toBe(Buffer.byteLength(body));
+    } finally { await t.close(); }
+  });
+
+  it("the shared answer-twins build is keyed by the revision: a build begun before a commit is not joined after it", async () => {
+    const { loadAnswerTwins } = await import("../lib/supersededPending");
+    const queriesFor = async (fn: () => Promise<unknown>) => {
+      let n = 0;
+      const orig = pool.query.bind(pool) as (...a: unknown[]) => unknown;
+      const spy = vi.spyOn(pool, "query").mockImplementation(((...a: unknown[]) => {
+        const sql = typeof a[0] === "string" ? a[0] : (a[0] as { text?: string })?.text ?? "";
+        if (/from "transactions"/i.test(sql)) {
+          n += 1;
+          return new Promise((res) => setTimeout(res, 120)).then(() => orig(...a));
+        }
+        return orig(...a);
+      }) as never);
+      try { await fn(); } finally { spy.mockRestore(); }
+      return n;
+    };
+    const solo = await queriesFor(() => loadAnswerTwins(HH[A]!));
+    expect(solo).toBeGreaterThan(0);
+    const both = await queriesFor(async () => {
+      const first = loadAnswerTwins(HH[A]!);
+      await new Promise((r) => setTimeout(r, 40)); // its build is in flight
+      await pool.query("UPDATE recurring_items SET name = name || '.' WHERE household_id = $1", [HH[A]]); // a background commit
+      const second = loadAnswerTwins(HH[A]!);
+      await Promise.all([first, second]);
+    });
+    expect(both).toBe(solo * 2); // two builds: the second did not join the first
+    const joined = await queriesFor(async () => {
+      await Promise.all([loadAnswerTwins(HH[A]!), loadAnswerTwins(HH[A]!)]);
+    });
+    expect(joined).toBe(solo); // with no commit between them they still share one
   });
 });
 

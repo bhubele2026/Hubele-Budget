@@ -95,7 +95,7 @@ export const RESPONSE_CACHE_MAX_ENTRIES = 300;
 export const RESPONSE_CACHE_MAX_BYTES = 48 * 1024 * 1024;
 export const RESPONSE_CACHE_MAX_AGE_MS = 5 * 60_000;
 
-type Entry = { body: string; at: number; householdId: string; rev: number };
+type Entry = { body: string; bytes: number; at: number; householdId: string; rev: number };
 const entries = new Map<string, Entry>();
 let bytes = 0;
 
@@ -113,11 +113,13 @@ export function _resetResponseCacheForTests(): void {
   Object.assign(responseCacheStats, { hits: 0, misses: 0, stored: 0, discarded: 0 });
 }
 export const responseCacheSize = (): number => entries.size;
+/** Bytes held (tests). */
+export const responseCacheBytes = (): number => bytes;
 
 const drop = (k: string): void => {
   const e = entries.get(k);
   if (e) {
-    bytes -= e.body.length;
+    bytes -= e.bytes;
     entries.delete(k);
   }
 };
@@ -188,7 +190,8 @@ async function serve(req: Request, res: Response, next: NextFunction): Promise<v
   const send = res.send.bind(res) as (body?: unknown) => Response;
   res.send = ((body?: unknown) => {
     const type = String(res.getHeader("Content-Type") ?? "");
-    if (res.statusCode === 200 && typeof body === "string" && /json/i.test(type)) {
+    // A handler that had to repair something while answering marks its body not to be kept (res.locals.noResponseCache).
+    if (res.statusCode === 200 && typeof body === "string" && /json/i.test(type) && !res.locals?.noResponseCache) {
       const store = async () => {
         // Kept only if nothing was written while it was built (a fresh read, never the request's memo).
         const after = await readHouseholdRevision(householdId).catch(() => NaN);
@@ -199,8 +202,9 @@ async function serve(req: Request, res: Response, next: NextFunction): Promise<v
         // Revisions only rise: an older revision's bodies for this household can never be served again.
         for (const [k, e] of entries) if (e.householdId === householdId && e.rev < rev) drop(k);
         drop(key);
-        entries.set(key, { body, at: Date.now(), householdId, rev });
-        bytes += body.length;
+        const size = Buffer.byteLength(body); // bytes, not characters: the cap is memory
+        entries.set(key, { body, bytes: size, at: Date.now(), householdId, rev });
+        bytes += size;
         responseCacheStats.stored += 1;
         while (entries.size > RESPONSE_CACHE_MAX_ENTRIES || bytes > RESPONSE_CACHE_MAX_BYTES) drop(entries.keys().next().value!);
       };

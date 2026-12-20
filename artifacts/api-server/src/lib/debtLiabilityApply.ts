@@ -68,7 +68,8 @@ export async function recordBalanceSnapshots(
   await exec
     .insert(debtBalanceHistoryTable)
     .values(
-      debts.map((d) => ({
+      // Row order = debt id: two writers of several snapshot rows lock them in the same order (no deadlock between them).
+      [...debts].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((d) => ({
         userId,
         householdId,
         debtId: d.id,

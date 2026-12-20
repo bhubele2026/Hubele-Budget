@@ -24,7 +24,6 @@ export function pageWarmPaths(today: string): string[] {
   const src = "source=amex%2Cplaid%3Aamex%2Cplaid%3Aapple-card%2Capple-card";
   return [
     "/spine",
-    "/debts",
     "/plaid/items",
     "/settings",
     "/budget/weekly-split",
@@ -55,7 +54,7 @@ export async function warmPages(householdId: string): Promise<boolean> {
     for (const p of paths) {
       if (liveRequestsInFlight() > 0) return false;
       try {
-        const r = await fetch(`http://127.0.0.1:${process.env.PORT}/api${p}`, { headers: internalHeaders(m.user_id), signal: AbortSignal.timeout(30_000) });
+        const r = await fetch(`http://127.0.0.1:${process.env.PORT}/api${p}`, { headers: internalHeaders(m.user_id), signal: AbortSignal.timeout(30_000), redirect: "error" });
         await r.arrayBuffer();
       } catch {
         return true; // the server is not reachable on its own port (tests, shutdown): nothing to warm
