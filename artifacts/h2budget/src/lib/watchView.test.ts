@@ -1,27 +1,20 @@
-// (Fix pass 3, item 3) The Debt sparkline never draws a change of basis as a change in debt.
+// (Polish Q2, item 6) The Debt sparkline is drawn from every day with a debt total, exactly as Checking is.
 import { describe, it, expect } from "vitest";
-import { debtSeriesOf } from "./watchView";
+import { seriesOf } from "./watchView";
 
 const d = (date: string, debtTotal: number | null, debtSet: string | null) => ({ date, debtTotal, debtSet }) as never;
 
-describe("debtSeriesOf", () => {
-  it("BEFORE: 41,200 then 58,750 drew a step of 17,550 as new debt. AFTER: the line is the newest run of days that sum the same debts", () => {
-    const days = [d("2026-12-16", 41200, "set-a"), d("2026-12-17", 41200, "set-a"), d("2026-12-18", 58750, "set-b"), d("2026-12-19", 58600, "set-b")];
-    expect(debtSeriesOf(days, (x) => x.debtTotal)).toEqual([58750, 58600]);
+describe("seriesOf, as the Debt line reads it", () => {
+  it("days on different debt sets still give one point per day, oldest first", () => {
+    const days = [d("2026-12-19", 58600, "set-b"), d("2026-12-16", 41200, "set-a"), d("2026-12-18", 58750, "set-b"), d("2026-12-17", 41200, null)];
+    expect(seriesOf(days, (x) => x.debtTotal)).toEqual([41200, 41200, 58750, 58600]);
   });
 
-  it("one basis throughout keeps every day, whatever order the days arrive in", () => {
-    const days = [d("2026-12-19", 3, "s"), d("2026-12-17", 1, "s"), d("2026-12-18", 2, "s")];
-    expect(debtSeriesOf(days, (x) => x.debtTotal)).toEqual([1, 2, 3]);
-  });
-
-  it("days with no recorded debt set are one basis together, and a different one from a day that has a set", () => {
-    expect(debtSeriesOf([d("2026-12-17", 1, null), d("2026-12-18", 2, "s"), d("2026-12-19", 3, "s")], (x) => x.debtTotal)).toEqual([2, 3]);
-    expect(debtSeriesOf([d("2026-12-18", 2, "s"), d("2026-12-19", 3, null)], (x) => x.debtTotal)).toEqual([3]);
-    expect(debtSeriesOf([d("2026-12-18", 2, null), d("2026-12-19", 3, null)], (x) => x.debtTotal)).toEqual([2, 3]);
+  it("a day with no debt total is left out, the rest are kept", () => {
+    expect(seriesOf([d("2026-12-17", 1, "s"), d("2026-12-18", null, "s"), d("2026-12-19", 3, "t")], (x) => x.debtTotal)).toEqual([1, 3]);
   });
 
   it("nothing in, nothing out", () => {
-    expect(debtSeriesOf([], (x) => x.debtTotal)).toEqual([]);
+    expect(seriesOf([], (x) => x.debtTotal)).toEqual([]);
   });
 });

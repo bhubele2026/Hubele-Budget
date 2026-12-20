@@ -245,6 +245,21 @@ describe("the Watch page", () => {
     expect(screen.getByTestId("watch-spark-debt").querySelector("svg")).toBeTruthy();
   });
 
+  it("Record: a debt set that changes every day still draws the Debt line, one point per day, the way Checking is drawn", () => {
+    h.record = {
+      from: "2026-11-20",
+      to: "2026-12-19",
+      days: [
+        day("2026-12-17", { debtTotal: 900, debtSet: "set-a" }),
+        day("2026-12-18", { debtTotal: 880, debtSet: "set-b" }),
+        day("2026-12-19", { debtTotal: 860, debtSet: "set-c" }),
+      ],
+    };
+    render(<WatchPage />);
+    expect(screen.getByTestId("watch-spark-bank").querySelector("svg path")).toBeTruthy();
+    expect(screen.getByTestId("watch-spark-debt").querySelector("svg path")).toBeTruthy();
+  });
+
   it("⭐ no figure has two values: the headline Checking and Debt, and today's row, are the latest look's; an older day keeps the record's, dated", () => {
     (h.watch as { bank: unknown }).bank = { balance: 2111, asOf: "2026-12-19T19:00:00.000Z", debtTotal: 17999 };
     render(<WatchPage />);

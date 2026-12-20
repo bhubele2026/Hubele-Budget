@@ -42,7 +42,6 @@ import {
   recordRowsNewestFirst,
   seenWords,
   seriesOf,
-  debtSeriesOf,
   severityMark,
   SEVERITY_WORD,
 } from "@/lib/watchView";
@@ -140,7 +139,7 @@ export default function WatchPage() {
   const bankFallback = lookChecking == null ? latestWith((d) => d.bankBalance) : null;
   const debtFallback = lookDebt == null ? latestWith((d) => d.debtTotal) : null;
   const bankSeries = seriesOf(days, (d) => (d.date === today && lookChecking != null ? lookChecking : d.bankBalance));
-  const debtSeries = debtSeriesOf(days, (d) => (d.date === today && lookDebt != null ? lookDebt : d.debtTotal));
+  const debtSeries = seriesOf(days, (d) => (d.date === today && lookDebt != null ? lookDebt : d.debtTotal));
 
   const onAnswer = (id: string, a: "expected" | "dismiss") => answer.mutate({ id, data: { answer: a } });
 

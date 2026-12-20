@@ -54,23 +54,4 @@ export function seriesOf(days: readonly WatchRecordDay[], pick: (d: WatchRecordD
     .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
 }
 
-/**
- * The Debt sparkline: the newest run of days that sum the SAME debts. A loan added (or paid off) changes what the total
- * sums, not what the household owes, so the line never draws that step as a change in debt. A day with no recorded
- * debt set (stored before the set was kept) counts as one basis with the other such days, and as a different one
- * from any day that has a set: the line starts after the switch.
- */
-export function debtSeriesOf(days: readonly WatchRecordDay[], pick: (d: WatchRecordDay) => number | null | undefined): number[] {
-  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
-  const last = sorted[sorted.length - 1];
-  if (!last) return [];
-  const same: WatchRecordDay[] = [last];
-  for (let i = sorted.length - 2; i >= 0; i--) {
-    const d = sorted[i]!;
-    if ((d.debtSet ?? "") !== (last.debtSet ?? "")) break;
-    same.unshift(d);
-  }
-  return seriesOf(same, pick);
-}
-
 export type { WatchFinding };
