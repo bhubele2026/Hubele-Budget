@@ -124,7 +124,7 @@ export async function followRotatedAccountId(
   newId: string,
   opts: { ex?: Executor; skipTransactions?: boolean } = {},
 ): Promise<void> {
-  if (!oldId || oldId === newId) return;
+  if (!householdId || !oldId || oldId === newId) return;
   const ex = opts.ex ?? db;
   if (!opts.skipTransactions) {
     await ex
