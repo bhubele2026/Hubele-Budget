@@ -1,4 +1,5 @@
 import type { Settings } from "@workspace/api-client-react";
+import { amexCardLabel, amexKnownWord } from "@workspace/avalanche-core";
 
 // Amex per-card tier. Brand is normally regex-guessed server-side from the
 // card name; the user can override it (Settings preferences.amexCardBrands)
@@ -42,60 +43,25 @@ export function effectiveBrand(
 }
 
 // ── ⭐ A card's name and accent when there are more than two cards (new-bank change) ────────────────────────────────
-// The tier above only knows blue vs not-blue, so a Gold card read "Platinum". The label now comes from the account's OWN
-// name: a known word reads as itself; an unknown card shows its own name; "Platinum" is never the default.
-// The server's `amexCardLabel` (avalanche-core `amexCard.ts`) must apply the same rule: `cardLabel.test.ts` is its table.
-
-/** The words a card name may carry, most specific first ("Delta SkyMiles Gold" is a Delta card). `key` is the accent token. */
-export const CARD_WORDS: ReadonlyArray<{ re: RegExp; word: string; key: CardAccentKey }> = [
-  { re: /\bdelta\b/i, word: "Delta", key: "delta" },
-  { re: /\bhilton\b/i, word: "Hilton", key: "extra" },
-  { re: /\b(bonvoy|marriott)\b/i, word: "Bonvoy", key: "extra" },
-  { re: /\bblue\b/i, word: "Blue Cash", key: "blue" },
-  { re: /\bplatinum\b/i, word: "Platinum", key: "silver" },
-  { re: /\bgold\b/i, word: "Gold", key: "gold" },
-  { re: /\bgreen\b/i, word: "Green", key: "green" },
-];
+// The name comes from the account's OWN name by ONE rule, avalanche-core `amexCardLabel` (the server names cards with it
+// too): household name, else the tier set by hand, else the known word in the account's name (Platinum, Gold, Blue Cash,
+// Delta, Green …), else the account's own name; never "Platinum" by default. This file adds the accent and the
+// told-apart rule on top; the rule table is `cardLabel.test.ts`.
 
 /** The accent tokens a card can take (`--card-<key>` in index.css, light and dark). blue and silver are the original two. */
 export type CardAccentKey = "blue" | "silver" | "gold" | "delta" | "green" | "extra";
 
-const MARKS = /[®™©℠]/g;
+const WORD_KEY: Record<string, CardAccentKey> = { "Blue Cash": "blue", Platinum: "silver", Gold: "gold", Delta: "delta", Green: "green", Hilton: "extra", Bonvoy: "extra" };
 
-/** The name a card carries on its own: marks gone, spaces collapsed, ALL CAPS in normal case. Never empty. */
-export function ownCardName(plaidName: string | null | undefined): string {
-  const raw = (plaidName ?? "").replace(MARKS, "").replace(/\s+/g, " ").trim();
-  if (!raw) return "Card";
-  return /[a-z]/.test(raw) ? raw : raw.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
-}
-
-/** The known word in a card's own name, or null. */
-export function cardWordOf(plaidName: string | null | undefined): { word: string; key: CardAccentKey } | null {
-  const hit = CARD_WORDS.find((w) => w.re.test(plaidName ?? ""));
-  return hit ? { word: hit.word, key: hit.key } : null;
-}
-
-const OVERRIDE_WORD: Record<string, { word: string; key: CardAccentKey }> = {
-  blue: { word: "Blue Cash", key: "blue" },
-  silver: { word: "Platinum", key: "silver" },
-  gold: { word: "Gold", key: "gold" },
-};
-
-/**
- * ⭐ THE CARD'S NAME: the household's own name for it, else the tier it chose by hand (Settings), else the known word in
- * the account's own name, else the account's own name. Never "Platinum" unless the card says it (or was set to it).
- */
+/** The card's name (the core rule), for a card carrying its own account name. */
 export function cardLabel(input: {
   accountId: string;
   plaidName: string | null | undefined;
+  serverBrand?: string | null;
   names?: Readonly<Record<string, string>> | null;
   brands?: Readonly<Record<string, string>> | null;
 }): string {
-  const own = input.names?.[input.accountId];
-  if (typeof own === "string" && own.trim()) return own.trim();
-  const chosen = OVERRIDE_WORD[input.brands?.[input.accountId] ?? ""];
-  if (chosen) return chosen.word;
-  return cardWordOf(input.plaidName)?.word ?? ownCardName(input.plaidName);
+  return amexCardLabel({ accountId: input.accountId, serverBrand: input.serverBrand, plaidName: input.plaidName, names: input.names, brands: input.brands });
 }
 
 /**
@@ -109,10 +75,11 @@ export function cardAccentKey(input: {
   serverBrand?: string | null;
   brands?: Readonly<Record<string, string>> | null;
 }): CardAccentKey {
-  const chosen = OVERRIDE_WORD[input.brands?.[input.accountId] ?? ""];
-  if (chosen) return chosen.key;
-  const w = cardWordOf(input.plaidName);
-  if (w) return w.key;
+  const o = input.brands?.[input.accountId];
+  if (o === "blue") return "blue";
+  if (o === "silver" || o === "gold") return "silver";
+  const w = amexKnownWord(input.plaidName);
+  if (w) return WORD_KEY[w] ?? "extra";
   return input.serverBrand === "blue" ? "blue" : "silver";
 }
 
@@ -130,4 +97,18 @@ export function tellApart<T extends { accountId: string; name: string; mask?: st
     out.set(c.accountId, n === 1 ? c.name : `${c.name} ${n}`);
   }
   return out;
+}
+
+
+/**
+ * A card's name, from its own account name: the household's name, else the tier the owner set, else the word its
+ * own name carries (Platinum, Gold, Blue Cash, Delta, Green, …), else the account's own name. Never "Platinum" by
+ * default. The same function the server names it with (avalanche-core `amexCardLabel`).
+ */
+export function cardLabelOf(
+  c: { accountId: string; brand?: string | null; name?: string | null },
+  names: Readonly<Record<string, string>> | null | undefined,
+  overrides: Readonly<Record<string, string>> | null | undefined,
+): string {
+  return amexCardLabel({ accountId: c.accountId, serverBrand: c.brand, plaidName: c.name, names, brands: overrides });
 }

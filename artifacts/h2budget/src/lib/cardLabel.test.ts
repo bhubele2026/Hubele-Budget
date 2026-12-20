@@ -1,7 +1,7 @@
 // (New bank, item D) THE RULE TABLE for a card's name and accent, and for telling cards apart. The server's
 // `amexCardLabel` (avalanche-core) must give the same answer for every row here.
 import { describe, expect, it } from "vitest";
-import { cardAccentKey, cardLabel, cardWordOf, ownCardName, tellApart } from "./amexBrand";
+import { cardAccentKey, cardLabel, tellApart } from "./amexBrand";
 import { amexCardTabs } from "./amexCardTabs";
 
 const label = (plaidName: string | null, extra: { names?: Record<string, string>; brands?: Record<string, string> } = {}) =>
@@ -26,25 +26,17 @@ describe("a card's label comes from its own name", () => {
 
   it("an unknown card shows its own account name, never Platinum", () => {
     expect(label("Everyday Rewards Visa")).toBe("Everyday Rewards Visa");
-    expect(label("CASH MAGNET")).toBe("Cash Magnet");
     expect(label("  Card   B ")).toBe("Card B");
     expect(label("Card A")).not.toBe("Platinum");
-    expect(label(null)).toBe("Card");
-    expect(label("")).toBe("Card");
+    expect(label("Card B®")).toBe("Card B");
+    expect(label(null)).toBe("American Express");
   });
 
   it("the household's own name wins, then a tier chosen by hand, then the card's name", () => {
     expect(label("Gold Card", { names: { a1: "Travel" } })).toBe("Travel");
     expect(label("Gold Card", { brands: { a1: "silver" } })).toBe("Platinum");
     expect(label("Platinum Card", { brands: { a1: "blue" } })).toBe("Blue Cash");
-    expect(label("Card A", { brands: { a1: "gold" } })).toBe("Gold");
-    expect(label("Gold Card", { names: { a1: "  " } })).toBe("Gold");
-  });
-
-  it("a word must be a whole word", () => {
-    expect(cardWordOf("Bluebird")).toBeNull();
-    expect(cardWordOf("Goldman Rewards")).toBeNull();
-    expect(ownCardName("Goldman Rewards")).toBe("Goldman Rewards");
+    expect(label("Card A", { brands: { a1: "gold" } })).toBe("Platinum"); // the retired Gold tier setting still reads Platinum
   });
 });
 

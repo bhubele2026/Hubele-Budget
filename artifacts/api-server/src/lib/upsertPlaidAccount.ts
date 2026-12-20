@@ -30,8 +30,11 @@
 import { and, eq } from "drizzle-orm";
 import {
   db,
+  householdsTable,
   plaidAccountsTable,
   plaidItemsTable,
+  settingsTable,
+  transactionsTable,
 } from "@workspace/db";
 import { plaid } from "./plaid";
 
@@ -65,19 +68,82 @@ interface UpsertOpts {
   // institution's prior row.
   institutionName: string | null;
   account: PlaidApiAccount;
+  /**
+   * `plaid_accounts.id`s already taken by an earlier account of the SAME Plaid
+   * response. Two accounts in one response are always two accounts, even with
+   * the same mask and the same name, so a row one of them took is never
+   * offered to another. `upsertPlaidAccountsFromApi` keeps this for a response.
+   */
+  claimedRowIds?: Set<string>;
 }
 
 function normalizeName(name: string | null | undefined): string {
   return (name ?? "").toLowerCase().trim();
 }
 
+/** A card moved to a new Plaid account_id (a re-link): what is keyed on the old text follows it. */
+async function followRotatedAccountId(householdId: string, oldId: string, newId: string): Promise<void> {
+  if (!oldId || oldId === newId) return;
+  await db
+    .update(transactionsTable)
+    .set({ plaidAccountId: newId })
+    .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.plaidAccountId, oldId)));
+  // The owner's per-card names, tiers and billing cadence are keyed by the external id.
+  const [h] = await db.select({ owner: householdsTable.ownerUserId }).from(householdsTable).where(eq(householdsTable.id, householdId));
+  if (!h) return;
+  const [row] = await db.select({ preferences: settingsTable.preferences }).from(settingsTable).where(eq(settingsTable.userId, h.owner));
+  const prefs = row?.preferences as Record<string, unknown> | null | undefined;
+  if (!prefs) return;
+  let dirty = false;
+  const next: Record<string, unknown> = { ...prefs };
+  for (const key of ["amexCardNames", "amexCardBrands", "amexCardCadence"]) {
+    const m = prefs[key];
+    if (m && typeof m === "object" && oldId in (m as Record<string, unknown>) && !(newId in (m as Record<string, unknown>))) {
+      const { [oldId]: v, ...rest } = m as Record<string, unknown>;
+      next[key] = { ...rest, [newId]: v };
+      dirty = true;
+    }
+  }
+  if (dirty) {
+    await db.update(settingsTable).set({ preferences: next, updatedAt: new Date() }).where(eq(settingsTable.userId, h.owner));
+  }
+}
+
 export async function upsertPlaidAccountFromApi(
   opts: UpsertOpts,
 ): Promise<PlaidAccountUpsertResult> {
   const { householdId, userId, itemRowId, institutionName, account: a } = opts;
+  const claimed = opts.claimedRowIds ?? new Set<string>();
+
+  // Step 0: the same Plaid account_id is the same account, whatever else
+  // changed. It is the strongest evidence there is, so it is read first and
+  // never routed onto a lookalike.
+  const [exact] = await db
+    .select({ id: plaidAccountsTable.id, itemId: plaidAccountsTable.itemId })
+    .from(plaidAccountsTable)
+    .where(eq(plaidAccountsTable.accountId, a.account_id));
+  if (exact && !claimed.has(exact.id)) {
+    await db
+      .update(plaidAccountsTable)
+      .set({
+        itemId: itemRowId,
+        name: a.name ?? null,
+        officialName: a.official_name ?? null,
+        mask: a.mask ?? null,
+        type: a.type ?? null,
+        subtype: a.subtype ?? null,
+        listedAt: new Date(),
+      })
+      .where(eq(plaidAccountsTable.id, exact.id));
+    claimed.add(exact.id);
+    return {
+      outcome: exact.itemId === itemRowId ? "updated-same-item" : "updated-cross-item",
+      rowId: exact.id,
+      accountId: a.account_id,
+    };
+  }
 
   // Step 1: look for candidates by mask.
-  let chosen: { id: string; itemId: string } | null = null;
   if (a.mask) {
     const candidates = await db
       .select({
@@ -86,6 +152,8 @@ export async function upsertPlaidAccountFromApi(
         itemId: plaidAccountsTable.itemId,
         name: plaidAccountsTable.name,
         officialName: plaidAccountsTable.officialName,
+        type: plaidAccountsTable.type,
+        createdAt: plaidAccountsTable.createdAt,
         institutionName: plaidItemsTable.institutionName,
       })
       .from(plaidAccountsTable)
@@ -100,21 +168,35 @@ export async function upsertPlaidAccountFromApi(
         ),
       );
 
+    // Not the same account: one an earlier account of this response took, one
+    // of another kind (a card is never a checking account), or one whose
+    // official name says it is another product. Stable order, so the same
+    // inputs always choose the same row.
+    const incomingOfficial = normalizeName(a.official_name);
+    const eligible = candidates
+      .filter((c) => !claimed.has(c.id))
+      .filter((c) => !a.type || !c.type || a.type === c.type)
+      .filter((c) => {
+        const co = normalizeName(c.officialName);
+        return !incomingOfficial || !co || incomingOfficial === co || normalizeName(c.name) === normalizeName(a.name ?? a.official_name);
+      })
+      .sort((x, y) => (x.createdAt?.getTime() ?? 0) - (y.createdAt?.getTime() ?? 0) || (x.id < y.id ? -1 : 1));
+
     const incomingName = normalizeName(a.name ?? a.official_name);
     let candidatesByName: typeof candidates;
     if (incomingName === "") {
       // Tier 3: nameless incoming — allow every mask match.
-      candidatesByName = candidates;
+      candidatesByName = eligible;
     } else {
-      const exact = candidates.filter(
+      const exactName = eligible.filter(
         (c) => normalizeName(c.name ?? c.officialName) === incomingName,
       );
-      if (exact.length > 0) {
+      if (exactName.length > 0) {
         // Tier 1: prefer exact-name matches.
-        candidatesByName = exact;
+        candidatesByName = exactName;
       } else {
         // Tier 2: fall back to empty-name legacy rows only.
-        candidatesByName = candidates.filter(
+        candidatesByName = eligible.filter(
           (c) => normalizeName(c.name ?? c.officialName) === "",
         );
       }
@@ -139,9 +221,12 @@ export async function upsertPlaidAccountFromApi(
           officialName: a.official_name ?? null,
           type: a.type ?? null,
           subtype: a.subtype ?? null,
+          listedAt: new Date(),
         })
         .where(eq(plaidAccountsTable.id, existing.id));
-      chosen = { id: existing.id, itemId: existing.itemId };
+      claimed.add(existing.id);
+      // The account keeps its row, its history and its names: what was keyed on its old id follows it.
+      await followRotatedAccountId(householdId, existing.accountId, a.account_id);
       return {
         outcome:
           existing.itemId === itemRowId
@@ -153,11 +238,7 @@ export async function upsertPlaidAccountFromApi(
     }
   }
 
-  // Step 2: nothing matched on (mask, name) — try plain accountId upsert
-  // so a re-arrival with the same Plaid account_id (e.g. mask never
-  // captured) still collapses onto its row instead of inserting a
-  // sibling. The `plaid_accounts_account_uq` unique index makes this
-  // safe.
+  // Step 2: nothing matched — a new account.
   const inserted = await db
     .insert(plaidAccountsTable)
     .values({
@@ -170,6 +251,7 @@ export async function upsertPlaidAccountFromApi(
       mask: a.mask ?? null,
       type: a.type ?? null,
       subtype: a.subtype ?? null,
+      listedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: plaidAccountsTable.accountId,
@@ -180,15 +262,66 @@ export async function upsertPlaidAccountFromApi(
         mask: a.mask ?? null,
         type: a.type ?? null,
         subtype: a.subtype ?? null,
+        listedAt: new Date(),
       },
     })
     .returning({ id: plaidAccountsTable.id });
   const rowId = inserted[0]?.id ?? "";
+  if (rowId) claimed.add(rowId);
   return {
-    outcome: chosen ? "updated-same-item" : "inserted",
+    outcome: "inserted",
     rowId,
     accountId: a.account_id,
   };
+}
+
+/**
+ * ⭐ One Plaid response, upserted as a whole. Accounts that Plaid names by an
+ * account_id already on file are settled FIRST, so a lookalike (same mask, same
+ * name) arriving earlier in the response can never take their row; then the
+ * rest, each row taken at most once. Two accounts in one response are two
+ * accounts. Existing accounts keep their rows, ids and history; new ones are added.
+ */
+export async function upsertPlaidAccountsFromApi(opts: {
+  householdId: string;
+  userId: string;
+  itemRowId: string;
+  institutionName: string | null;
+  accounts: readonly PlaidApiAccount[];
+  onError?: (a: PlaidApiAccount, e: unknown) => void;
+}): Promise<PlaidAccountUpsertResult[]> {
+  const claimed = new Set<string>();
+  const out: PlaidAccountUpsertResult[] = [];
+  const known = new Set(
+    (
+      await db
+        .select({ accountId: plaidAccountsTable.accountId })
+        .from(plaidAccountsTable)
+        .where(eq(plaidAccountsTable.householdId, opts.householdId))
+    ).map((r) => r.accountId),
+  );
+  const ordered = [
+    ...opts.accounts.filter((a) => known.has(a.account_id)),
+    ...opts.accounts.filter((a) => !known.has(a.account_id)),
+  ];
+  for (const a of ordered) {
+    try {
+      out.push(
+        await upsertPlaidAccountFromApi({
+          householdId: opts.householdId,
+          userId: opts.userId,
+          itemRowId: opts.itemRowId,
+          institutionName: opts.institutionName,
+          account: a,
+          claimedRowIds: claimed,
+        }),
+      );
+    } catch (e) {
+      if (opts.onError) opts.onError(a, e);
+      else throw e;
+    }
+  }
+  return out;
 }
 
 export interface RefreshAccountsResult {
@@ -273,19 +406,13 @@ export async function refreshPlaidAccountsForItem(opts: {
     return result;
   }
 
-  for (const a of acctResp.data.accounts) {
-    try {
-      const r = await upsertPlaidAccountFromApi({
-        householdId: item.householdId,
-        userId,
-        itemRowId: item.id,
-        institutionName: item.institutionName ?? null,
-        account: a,
-      });
-      result.upserted += 1;
-      if (r.outcome === "inserted") result.inserted += 1;
-      else result.updated += 1;
-    } catch (e) {
+  const results = await upsertPlaidAccountsFromApi({
+    householdId: item.householdId,
+    userId,
+    itemRowId: item.id,
+    institutionName: item.institutionName ?? null,
+    accounts: acctResp.data.accounts,
+    onError: (a, e) =>
       logger?.warn?.(
         {
           err: e,
@@ -295,8 +422,12 @@ export async function refreshPlaidAccountsForItem(opts: {
           mask: a.mask,
         },
         "[upsertPlaidAccount] upsert failed for one account — skipping",
-      );
-    }
+      ),
+  });
+  for (const r of results) {
+    result.upserted += 1;
+    if (r.outcome === "inserted") result.inserted += 1;
+    else result.updated += 1;
   }
   return result;
 }

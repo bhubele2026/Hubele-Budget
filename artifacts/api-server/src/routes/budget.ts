@@ -2164,7 +2164,7 @@ export async function buildBudgetMonthView(
       type Label = "Bank" | "Amex" | "Other";
       const labelFor = (s: string): Label => {
         if (s === "amex") return "Amex";
-        if (s.startsWith("plaid:amex")) return "Amex";
+        if (s === "plaid:amex") return "Amex";
         if (s.startsWith("plaid:")) return "Bank";
         return "Other";
       };

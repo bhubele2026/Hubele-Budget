@@ -13,6 +13,7 @@ import {
 import {
   plaid,
   institutionSlug,
+  plaidSourceFor,
   isValidPlaidAccessToken,
   isAccessTokenForCurrentEnv,
   isSyntheticPlaidItem,
@@ -20,6 +21,7 @@ import {
   ENV_MISMATCH_PLAID_TOKEN_MESSAGE,
   type PlaidTxn,
 } from "./plaid";
+import { syncOwnAccountTransfers } from "./ownTransfers";
 import { categorize, directionGuard, loadRuleContext } from "./autoCategorize";
 import { expandItem, parseISO, addDays, fmtISO } from "./cashSignal";
 import {
@@ -870,7 +872,6 @@ export async function syncPlaidItem(
   }
 
   const slug = item.institutionSlug || institutionSlug(item.institutionName);
-  const source = `plaid:${slug}`;
   // (WP5d) The rules plus the categories the insert-time direction guard reads.
   const ruleCtx = await loadRuleContext(householdId);
   const rules = ruleCtx.rules;
@@ -1407,6 +1408,8 @@ export async function syncPlaidItem(
     const syncedTxnIds: string[] = [];
     const insertedTxnIds = new Set<string>();
     for (const [batchIndex, t] of batchRows.entries()) {
+      // The ledger this row lands on follows its ACCOUNT's type (plaid.ts `plaidSourceFor`).
+      const source = plaidSourceFor(slug, acctByExternalId.get(t.account_id)?.type);
       const description = t.merchant_name || t.name || "(no description)";
       // `personal_finance_category` is the modern Plaid taxonomy used to
       // detect transfers (TRANSFER_IN/OUT) and as a fallback signal when no
@@ -1869,7 +1872,7 @@ export async function syncPlaidItem(
             // `is_transfer_user_overridden` is true on the existing row,
             // preserve its current value instead of letting the auto-
             // categorize transfer heuristic re-flip it on every sync.
-            isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
+            isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} OR ${transactionsTable.ownTransferPairId} IS NOT NULL THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
             // (#636) Refresh persisted PFC on every sync so the
             // startup audit always sees the latest taxonomy. These
             // come straight from Plaid and are not user-editable.
@@ -3168,7 +3171,19 @@ export async function syncPlaidItemSerialized(
     .then(() => syncPlaidItem(userId, itemRowId, opts));
   itemSyncChain.set(itemRowId, next);
   try {
-    return await next;
+    const result = await next;
+    // Money moved between the household's own bank accounts is never spending
+    // (ownTransfers.ts). Best-effort: a failure never fails the sync.
+    try {
+      const [it] = await db
+        .select({ householdId: plaidItemsTable.householdId })
+        .from(plaidItemsTable)
+        .where(eq(plaidItemsTable.id, itemRowId));
+      if (it?.householdId) await syncOwnAccountTransfers(it.householdId);
+    } catch (e) {
+      logger.warn({ err: e, itemRowId }, "[plaid-sync] own-account transfer pairing failed (non-fatal)");
+    }
+    return result;
   } finally {
     if (itemSyncChain.get(itemRowId) === next) {
       itemSyncChain.delete(itemRowId);
@@ -3552,7 +3567,6 @@ export async function runGapBackfillForItem(
     .where(eq(householdsTable.id, householdId));
   const ownerUserId = householdRow?.ownerUserId ?? userId;
   const slug = item.institutionSlug || institutionSlug(item.institutionName);
-  const source = `plaid:${slug}`;
   // (WP5d) The rules plus the categories the insert-time direction guard reads.
   const ruleCtx = await loadRuleContext(householdId);
   const rules = ruleCtx.rules;
@@ -3623,6 +3637,7 @@ export async function runGapBackfillForItem(
 
   for (const acct of accounts) {
     const externalAcctId = acct.accountId;
+    const source = plaidSourceFor(slug, acct.type);
     // Newest Plaid-sourced row for this account on file. Source is
     // matched via the plaid_account_id column rather than `source`
     // since rows merged in from manual entries also carry that fk.
@@ -4029,7 +4044,7 @@ export async function runGapBackfillForItem(
               // (#479) See twin onConflictDoUpdate above — the gap-backfill
               // path must honor the user's manual `isTransfer` override the
               // same way as the cursor sync path.
-              isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
+              isTransfer: sql`CASE WHEN ${transactionsTable.isTransferUserOverridden} OR ${transactionsTable.ownTransferPairId} IS NOT NULL THEN ${transactionsTable.isTransfer} ELSE ${values.isTransfer} END`,
               // (#636) Refresh persisted PFC on the gap-backfill
               // upsert too — twin of the cursor-sync block above.
               pfcPrimary: values.pfcPrimary,

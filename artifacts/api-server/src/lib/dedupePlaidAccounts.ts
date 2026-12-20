@@ -148,7 +148,7 @@ export async function dedupePlaidAccountsForUser(
       const acctName = (b.acct.name ?? b.acct.officialName ?? "")
         .toLowerCase()
         .trim();
-      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}`;
+      const key = `${(b.institutionName ?? "").toLowerCase()}|${b.acct.mask.toLowerCase()}|${acctName}|${(b.acct.type ?? "").toLowerCase()}`;
       const arr = groups.get(key);
       if (arr) arr.push(b);
       else groups.set(key, [b]);
@@ -380,9 +380,53 @@ export async function dedupePlaidAccountsForUser(
         const bt = b.acct.createdAt?.getTime() ?? 0;
         return bt - at;
       });
-      const survivor = arr[0];
-      for (let i = 1; i < arr.length; i++) {
-        await mergeLoserIntoSurvivor(survivor, arr[i]);
+      // Two accounts that the SAME item's latest account list from the bank
+      // both named are two accounts, however alike (same last four, same
+      // name): never each other's duplicate. Only a row on ANOTHER item, or
+      // one the latest list no longer names, can be a re-link twin; each
+      // survivor takes at most one twin per other item. A row never listed
+      // (listed_at null) keeps the earlier behaviour.
+      const itemNewest = new Map<string, number>();
+      for (const b of all) {
+        const t = b.acct.listedAt?.getTime();
+        if (t != null && t > (itemNewest.get(b.acct.itemId) ?? 0)) itemNewest.set(b.acct.itemId, t);
+      }
+      const listedNow = (b: Bundle): boolean => {
+        const t = b.acct.listedAt?.getTime();
+        return t != null && t >= (itemNewest.get(b.acct.itemId) ?? 0) - 10 * 60_000;
+      };
+      const listed = arr.filter(listedNow);
+      const stale = arr.filter((b) => !listedNow(b));
+      if (listed.length === 0) {
+        const survivor = arr[0];
+        for (let i = 1; i < arr.length; i++) await mergeLoserIntoSurvivor(survivor, arr[i]);
+        continue;
+      }
+      const lanes = new Map<string, Bundle[]>();
+      for (const b of listed) {
+        const lane = lanes.get(b.acct.itemId);
+        if (lane) lane.push(b);
+        else lanes.set(b.acct.itemId, [b]);
+      }
+      const laneList = [...lanes.values()];
+      for (const l of laneList) {
+        l.sort((x, y) => (x.acct.createdAt?.getTime() ?? 0) - (y.acct.createdAt?.getTime() ?? 0) || (x.acct.id < y.acct.id ? -1 : 1));
+      }
+      laneList.sort((x, y) => {
+        const xs = x.some((b) => b.acct.id === snapshotAccountId) ? 0 : 1;
+        const ys = y.some((b) => b.acct.id === snapshotAccountId) ? 0 : 1;
+        if (xs !== ys) return xs - ys;
+        return y.length - x.length;
+      });
+      const lead = laneList[0]!;
+      for (const other of laneList.slice(1)) {
+        for (let k = 0; k < Math.min(lead.length, other.length); k++) {
+          await mergeLoserIntoSurvivor(lead[k]!, other[k]!);
+        }
+      }
+      // Rows the latest list no longer names fold into a live account, one each.
+      for (let k = 0; k < Math.min(stale.length, lead.length); k++) {
+        await mergeLoserIntoSurvivor(lead[k]!, stale[k]!);
       }
     }
 

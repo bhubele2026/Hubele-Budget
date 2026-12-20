@@ -1,5 +1,5 @@
 import type { AmexWeeklyPayoffCard } from "@workspace/api-client-react";
-import { cardBrandOverrides, cardLabel, tellApart } from "@/lib/amexBrand";
+import { cardBrandOverrides, cardLabelOf, tellApart } from "@/lib/amexBrand";
 import { amexCardHref, type SectionTab } from "@/lib/navModel";
 import { nameWithMask } from "@/lib/accountIdentity";
 
@@ -31,7 +31,7 @@ export function amexCardTabs(
   }
   // The label comes from the card's own name (a Gold card reads Gold, an unknown one its own name); two cards that still
   // read alike are told apart by name, never by last four alone.
-  const labelled = cards.map((c) => ({ accountId: c.accountId, name: cardLabel({ accountId: c.accountId, plaidName: c.name, names, brands: overrides }), mask: masks.get(c.accountId) }));
+  const labelled = cards.map((c) => ({ accountId: c.accountId, name: cardLabelOf(c, names, overrides), mask: masks.get(c.accountId) }));
   const distinct = tellApart(labelled);
   return cards.map((c) => {
     const mask = masks.get(c.accountId);

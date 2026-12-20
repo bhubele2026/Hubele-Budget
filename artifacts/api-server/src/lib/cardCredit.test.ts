@@ -154,17 +154,23 @@ describe("classifyCardCredit — one bucket per card row", () => {
 });
 
 describe("amexCardLabel — the household's name, else the tier word, else Plaid's", () => {
-  it("names the card the way the card band and the card tabs do", () => {
+  it("names the card from its own account name: known words read as themselves, an unknown card shows its own name", () => {
     expect(AMEX_TIER_LABEL).toEqual({ blue: "Blue Cash", silver: "Platinum" });
-    const base = { accountId: "a1", plaidName: "Gold Card" };
-    expect(amexCardLabel({ ...base, serverBrand: "silver", names: { a1: "Travel card" } })).toBe("Travel card");
-    expect(amexCardLabel({ ...base, serverBrand: "silver" })).toBe("Platinum");
-    expect(amexCardLabel({ ...base, serverBrand: "blue" })).toBe("Blue Cash");
+    const base = { accountId: "a1", serverBrand: "silver" };
+    expect(amexCardLabel({ ...base, plaidName: "Gold Card", names: { a1: "Travel card" } })).toBe("Travel card");
+    expect(amexCardLabel({ ...base, plaidName: "Gold Card" })).toBe("Gold");
+    expect(amexCardLabel({ ...base, plaidName: "Platinum Card\u00ae" })).toBe("Platinum");
+    expect(amexCardLabel({ ...base, serverBrand: "blue", plaidName: "Blue Cash Everyday" })).toBe("Blue Cash");
+    expect(amexCardLabel({ ...base, plaidName: "Delta SkyMiles Gold Card" })).toBe("Delta");
+    expect(amexCardLabel({ ...base, plaidName: "Green Card" })).toBe("Green");
+    // An unknown card shows its own name, never "Platinum" by default.
+    expect(amexCardLabel({ ...base, plaidName: "Cedar Rewards Card\u00ae" })).toBe("Cedar Rewards Card");
+    expect(amexCardLabel({ ...base, plaidName: null })).toBe("American Express");
     // The owner's tier override wins; a legacy "gold" reads Platinum.
-    expect(amexCardLabel({ ...base, serverBrand: "silver", brands: { a1: "blue" } })).toBe("Blue Cash");
-    expect(amexCardLabel({ ...base, serverBrand: "blue", brands: { a1: "gold" } })).toBe("Platinum");
+    expect(amexCardLabel({ ...base, plaidName: "Gold Card", brands: { a1: "blue" } })).toBe("Blue Cash");
+    expect(amexCardLabel({ ...base, serverBrand: "blue", plaidName: "Gold Card", brands: { a1: "gold" } })).toBe("Platinum");
     // An empty saved name is no name.
-    expect(amexCardLabel({ ...base, serverBrand: "blue", names: { a1: "" } })).toBe("Blue Cash");
+    expect(amexCardLabel({ ...base, plaidName: "Gold Card", names: { a1: "" } })).toBe("Gold");
     expect(amexEffectiveTier("a1", "gold", null)).toBe("silver");
   });
 });

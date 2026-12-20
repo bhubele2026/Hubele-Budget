@@ -1,4 +1,4 @@
-import { AMEX_TIER_LABEL, amexEffectiveTier, type AmexTier } from "./amexCard";
+import { amexTierWord } from "./amexCard";
 
 // ⭐ (Fix pass 3, item 6) THE ONE FUNCTION THAT NAMES A CARD, for every list, picker and sentence on the web AND for the
 // Watch's findings and texts on the server. Pure, display only: the saved debt name and the saved category name are
@@ -79,8 +79,10 @@ export function cardShortName(c: CardRef, prefs: CardNamePrefs = NO_CARD_PREFS):
   const own = c.accountId ? prefs.names[c.accountId]?.trim() : "";
   if (own) return own;
   if (isAmex(c)) {
-    const guess = /blue/i.test(`${c.name ?? ""} ${c.mask ?? ""}`) ? "blue" : "silver";
-    return AMEX_TIER_LABEL[amexEffectiveTier(c.accountId ?? "", guess, prefs.brands) as AmexTier];
+    // The tier word the owner set, else the known word the card's own name carries; a card with neither is named
+    // by its own product name, never "Platinum" by default.
+    const word = amexTierWord(c.accountId ?? "", `${c.name ?? ""} ${c.officialName ?? ""}`, prefs.brands);
+    if (word) return word;
   }
   return productName(c);
 }
