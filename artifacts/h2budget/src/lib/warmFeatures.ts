@@ -20,7 +20,7 @@ import {
   getWatchReview,
 } from "@workspace/api-client-react/features";
 
-// (PERF) The warm-ups whose operations live in the `features` sub-module. `warmRoutes.ts` is on the entry path and may not
+// (PERF) The warm-ups whose operations live in the `features` sub-module. `warmRoutes.ts` (and, through it, warmRoutesData.ts) is not to import it statically and may not
 // import that module (featuresImportGraph.test.ts), so it loads THIS file with a dynamic import, the way it loads warmAmex.
 
 /** The Debt page's weekly plan and the picture's weekly curve, asked beside the settings (see `warmDebt`). */

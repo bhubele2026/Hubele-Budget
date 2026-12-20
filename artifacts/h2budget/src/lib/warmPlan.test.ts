@@ -6,7 +6,7 @@ import { BAR_SECTIONS } from "./navModel";
 import { CHART_ROUTES, routeImporters } from "./routePrefetch";
 import { WARM_PLAN } from "@/hooks/useLandingWarmup";
 import { persistable } from "./queryPersist";
-import { warmRouteData, watchRecordParams } from "./warmRoutes";
+import { warmRouteData, watchRecordParams } from "./warmRoutesData";
 import { budgetOpeningMonth, budgetPictureKey } from "@/pages/budget/warm";
 import { getGetAvalancheSettingsQueryKey, getGetAvalancheWeeklyQueryKey } from "@workspace/api-client-react";
 

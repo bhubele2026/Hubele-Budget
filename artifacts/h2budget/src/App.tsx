@@ -21,7 +21,6 @@ import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 
 import { Toaster } from "@/components/ui/toaster";
-import { PlaidReconnectListener } from "@/components/plaid-reconnect-listener";
 import { VersionUpdatePrompt } from "@/components/version-update-prompt";
 import { WhatsNewMount } from "@/components/whats-new/WhatsNewMount";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -76,6 +75,10 @@ import { warmRoute } from "./lib/warmRoutes";
 // recharts) up front. Navigating to a route fetches just that route's
 // chunk, which is cached for subsequent visits. Behavior is unchanged —
 // a brief <Suspense> fallback shows while a route's chunk streams in.
+// (PERF) The Plaid reconnect launcher only answers a `plaid:reconnect` event raised after a failed sync, long after the first
+// paint: its chunk (with the Plaid Link wrapper and the sync hook, ~14 KB) stays off the landing JS. It mounts at once,
+// without a fallback, so the listener is attached a moment after the shell is up.
+const PlaidReconnectListener = lazyWithPreload(() => import("@/components/plaid-reconnect-listener").then((m) => ({ default: m.PlaidReconnectListener })));
 const CommandCenterPage = lazyWithPreload(importCommandCenter);
 const ForecastPage = lazyWithPreload(importForecast);
 const AvalanchePage = lazyWithPreload(importAvalanche);
@@ -741,7 +744,9 @@ function ClerkProviderWithRoutes() {
               update mode whenever any surface (sync-error toast,
               Settings → Recent activity row) dispatches the
               "plaid:reconnect" event for a specific itemId. */}
-          <PlaidReconnectListener />
+          <Suspense fallback={null}>
+            <PlaidReconnectListener />
+          </Suspense>
           {/* (#823) Non-intrusive "a new version is available" banner.
               Polls /api/version and prompts a one-click reload when a
               new bundle has been deployed. No-op in dev. */}

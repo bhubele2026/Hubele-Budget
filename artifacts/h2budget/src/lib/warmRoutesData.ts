@@ -1,0 +1,128 @@
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  getAvalancheExtra,
+  getAvalancheSettings,
+  getBillsSummary,
+  getForecast,
+  getForecastCashSignal,
+  getGetAvalancheExtraQueryKey,
+  getGetAvalancheSettingsQueryKey,
+  getGetBillsSummaryQueryKey,
+  getGetForecastCashSignalQueryKey,
+  getGetForecastQueryKey,
+  getListCategoriesQueryKey,
+  getListDebtBalanceHistoryQueryKey,
+  getListDebtsQueryKey,
+  getListRecurringItemsQueryKey,
+  listCategories,
+  listDebtBalanceHistory,
+  listDebts,
+  listRecurringItems,
+} from "@workspace/api-client-react";
+import { warmBudget, warmBudgetMonth } from "@/pages/budget/warm";
+import { householdToday } from "@/lib/householdDay";
+import { prefetchRoute } from "./routePrefetch";
+
+/** The path alone: no query, no `#fragment` (`/banking#needs-you` warms Banking). */
+const pathOf = (href: string) => href.split(/[?#]/)[0]!;
+const lazyWarm = (load: () => Promise<void>) => void load().catch(() => {});
+
+/** (Q4) Every ledger row's category word reads this list: warmed so it is not "Unknown" on the first paint. */
+function warmCategories(qc: QueryClient): void {
+  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+}
+
+/**
+ * (PERF) The Overview's own reads that sit behind its lazy cards (the over-budget card's month, the cards card's week, the
+ * debt card's inputs): asked at the open, beside the spine, not when each card's chunk has mounted a round trip later.
+ */
+export function warmHome(qc: QueryClient): void {
+  warmBudgetMonth(qc);
+  lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
+}
+
+/** The Watch page's record window (30 days to today, the page's own default: `pages/watch/index.tsx`). */
+export function watchRecordParams(now: Date = new Date()) {
+  const today = householdToday(now);
+  const from = new Date(`${today}T00:00:00Z`);
+  from.setUTCDate(from.getUTCDate() - 29);
+  return { from: from.toISOString().slice(0, 10), to: today };
+}
+
+/**
+ * (PERF) The Debt page's first reads. The weekly plan (and the picture's weekly curve) are only wanted by a household on
+ * the weekly cadence, which the settings say; asking AFTER the settings made the page's slowest call start a full round
+ * trip late (1.5 s on a slow link). So they are asked beside the settings, unless the settings are already known and say
+ * monthly (Home's "Pay this week" makes the same bet, `warmPayThisWeek`).
+ */
+export function warmDebt(qc: QueryClient): void {
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
+  void qc.prefetchQuery({ queryKey: getListDebtBalanceHistoryQueryKey(), queryFn: () => listDebtBalanceHistory() });
+  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+  const known = qc.getQueryData<{ extraCadence?: string }>(getGetAvalancheSettingsQueryKey());
+  if (known && known.extraCadence !== "weekly") return;
+  lazyWarm(async () => (await import("./warmFeatures")).warmDebtWeekly(qc));
+}
+
+/** (PERF) The Forecast page's first reads: the 90-day bundle and its cash signal, and the three lists it reads beside them. */
+export function warmForecast(qc: QueryClient): void {
+  void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }) });
+  void qc.prefetchQuery({
+    queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
+    queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
+  });
+  void qc.prefetchQuery({ queryKey: getListRecurringItemsQueryKey(), queryFn: () => listRecurringItems() });
+  void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
+  void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
+}
+
+export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
+  // The route's JS chunk first: the data is no use before the page can render it.
+  prefetchRoute(pathOf(hrefWithHash.split("#")[0]!));
+  warmRouteData(qc, hrefWithHash);
+}
+
+/** (PERF) A route's first READS only, no chunk: the idle warm-up fetches data for a chart page before its chunk. */
+export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
+  const rawHref = hrefWithHash.split("#")[0]!;
+  const href = pathOf(rawHref);
+  const query = new URLSearchParams(rawHref.includes("?") ? rawHref.slice(rawHref.indexOf("?") + 1) : "");
+  if (href === "/banking") {
+    // A tile names its account (`?account=`); that is the account the page asks for.
+    const account = query.get("account") ?? "";
+    lazyWarm(async () => (await import("@/pages/banking/reviewParams")).warmBanking(qc, account));
+    // (PERF) Needs you reads the category list; it mounts only after the review, so it asked a round trip late.
+    warmCategories(qc);
+  } else if ([...query.keys()].some((k) => !(href.startsWith("/forecast") && (k === "horizon" || k === "day")))) {
+    // A link that names a month, card or period asks for a view the empty address does not: no guess.
+    return;
+  } else if (href === "/transactions") {
+    lazyWarm(async () => (await import("@/pages/transactions/warm")).warmChase(qc));
+    warmCategories(qc);
+  } else if (href === "/amex") {
+    lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
+    warmCategories(qc);
+  } else if (href === "/forecast/overview" || href === "/forecast" || href === "/review") {
+    // Review renders the same ForecastPage in a different mode, reading the identical bundle.
+    warmForecast(qc);
+  } else if (href === "/debt" || href === "/avalanche" || href === "/debts") {
+    warmDebt(qc);
+  } else if (href === "/watch") {
+    lazyWarm(async () => (await import("./warmFeatures")).warmWatch(qc, watchRecordParams()));
+  } else if (href === "/home") {
+    warmHome(qc);
+  } else if (href === "/bills") {
+    // The Bills page asks for its month by name (this month's first day), so that is the key warmed.
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }) });
+  } else if (href === "/budget") {
+    warmBudget(qc);
+  }
+}

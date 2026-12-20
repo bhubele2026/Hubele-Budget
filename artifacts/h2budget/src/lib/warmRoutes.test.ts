@@ -23,7 +23,8 @@ import {
   getListPlaidItemsQueryKey,
   getListTransactionsQueryKey,
 } from "@workspace/api-client-react";
-import { warmHandlers, warmRoute } from "./warmRoutes";
+import { warmHandlers } from "./warmRoutes";
+import { warmRoute } from "./warmRoutesData";
 import { bankingDefaultSummaryParams } from "@/pages/banking/reviewParams";
 import { amexFirstParams } from "@/pages/amexQueries";
 import { chaseFirstFilter } from "@/pages/transactions/warm";
