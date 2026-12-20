@@ -70,7 +70,7 @@ export default function OverviewChecking() {
   return (
     <>
     <GoCard href="/forecast" label="Checking" className="span-6" data-testid="overview-checking">
-      <Card hero className="h-full">
+      <Card hero className="h-full min-h-[399px]">
         <Label>Checking</Label>
         {/* One structure whether or not the parts are ready (so the number never re-mounts and rolls twice): until they are, the button is off. */}
         <button

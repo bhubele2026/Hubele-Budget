@@ -73,7 +73,6 @@ export function weekSource(picture: Picture, wk: CalWeek): RowsSource {
 
 const GROUP_OF: Record<string, (l: PictureLine) => boolean> = {
   "g-bills": (l) => !l.extraToDebt && l.group === "bills",
-  "g-weekly": (l) => !l.extraToDebt && l.group === "weekly",
   "g-everyday": (l) => !l.extraToDebt && l.group === "everyday",
   "g-min": (l) => !l.extraToDebt && l.group === "cards",
   "g-extra": (l) => l.extraToDebt,

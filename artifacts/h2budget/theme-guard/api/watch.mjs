@@ -54,3 +54,16 @@ export function watchWeekRows(q) {
   const rows = figure > 0 ? [row("t-wr1", "2026-11-09", "Corner Market", first), row("t-wr2", "2026-11-08", "Fresh Basket", rest)] : [];
   return { period, total: figure.toFixed(2), liveTotal: figure.toFixed(2), count: rows.length, capped: false, limit: 100, note: null, rows };
 }
+
+/**
+ * GET /api/watch/morning — the morning read, written once at the household's 07:00 and kept (invented words). Two looks later
+ * in the day it is the same words and the same written time.
+ */
+export const watchMorning = () => ({
+  morning: {
+    forDate: "2026-11-10",
+    text: "Clean day yesterday. $212 of $350 left this week.\nH2",
+    status: "previewed",
+    generatedAt: "2026-11-10T13:00:00.000Z",
+  },
+});

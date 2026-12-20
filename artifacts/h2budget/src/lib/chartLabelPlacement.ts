@@ -90,6 +90,48 @@ export type CalmLabels = {
   low: { box: Box; below: boolean; anchor: LowAnchor; dy: number } | null;
 };
 
+/** ⭐ The balance line must clear the cushion label by this many px, or the label is not drawn there. */
+export const CUSHION_CLEAR = 6;
+
+/**
+ * ⭐ Where the "Cushion $750" label goes: only where the balance line clears it by `CUSHION_CLEAR` px (above or below the
+ * label's box, across the label's whole width). The right end of the rule first, else the left end, else NOT AT ALL (null):
+ * a label is never drawn on the line. At each end the side the rule's label prefers (under it, above it near the plot's
+ * bottom) comes first. `blockers` are the other labels; `inside` keeps the box in the plot (clear of the payday ticks).
+ * Pure pixel geometry.
+ */
+export function placeCushionLabel(g: {
+  plot: Box;
+  /** The cushion rule's y. */
+  y: number;
+  /** The label's width, plate included. */
+  width: number;
+  /** The curve's top and bottom (px) between two x positions; null when it is not known (nothing to cross). */
+  curveSpan?: (x0: number, x1: number) => { y0: number; y1: number } | null;
+  blockers?: ReadonlyArray<Box | null>;
+  inside?: (b: Box) => boolean;
+}): { box: Box; above: boolean; end: "left" | "right" } | null {
+  const { plot, y, width, curveSpan, blockers = [], inside } = g;
+  const first = bufferLabelAbove(y, plot.y1);
+  const right = (above: boolean) => bufferBox(plot.x1, y, width, above);
+  const left = (above: boolean): Box => {
+    const r = right(above);
+    return { x0: plot.x0 + 5, x1: plot.x0 + 5 + width, y0: r.y0, y1: r.y1 };
+  };
+  const all = [
+    { end: "right" as const, above: first, box: right(first) },
+    { end: "right" as const, above: !first, box: right(!first) },
+    { end: "left" as const, above: first, box: left(first) },
+    { end: "left" as const, above: !first, box: left(!first) },
+  ];
+  const clearsLine = (b: Box) => {
+    const span = curveSpan?.(b.x0 - 2, b.x1 + 2);
+    return !span || span.y1 < b.y0 - CUSHION_CLEAR || span.y0 > b.y1 + CUSHION_CLEAR;
+  };
+  const inPlot = inside ?? ((b: Box) => b.x0 >= plot.x0 && b.x1 <= plot.x1 && b.y0 >= plot.y0 && b.y1 <= plot.y1);
+  return all.find((c) => inPlot(c.box) && blockers.every((o) => o == null || !overlaps(c.box, o)) && clearsLine(c.box)) ?? null;
+}
+
 export function placeCalmLabels(g: {
   /** The plot rectangle (inside the axes). */
   plot: Box;
@@ -134,22 +176,15 @@ export function placeCalmLabels(g: {
     lowOut = ok.find((c) => offRule(c.box) && offCurve(c.box)) ?? ok.find((c) => offCurve(c.box)) ?? ok[0] ?? all[0]!;
   }
 
-  let cush: CalmLabels["cushion"] = null;
-  if (cushion) {
-    const first = bufferLabelAbove(cushion.y, plot.y1);
-    const right = (above: boolean) => bufferBox(plot.x1, cushion.y, cushion.width, above);
-    const left = (above: boolean): Box => {
-      const r = right(above);
-      return { x0: plot.x0 + 5, x1: plot.x0 + 5 + cushion.width, y0: r.y0, y1: r.y1 };
-    };
-    const all = [
-      { end: "right" as const, above: first, box: right(first) },
-      { end: "right" as const, above: !first, box: right(!first) },
-      { end: "left" as const, above: first, box: left(first) },
-      { end: "left" as const, above: !first, box: left(!first) },
-    ];
-    const ok = all.filter((c) => inPlot(c.box) && clearOf(c.box, today) && clearOf(c.box, lowOut?.box ?? null));
-    cush = ok.find((c) => offCurve(c.box)) ?? ok[0] ?? null;
-  }
+  const cush: CalmLabels["cushion"] = cushion
+    ? placeCushionLabel({
+        plot,
+        y: cushion.y,
+        width: cushion.width,
+        curveSpan,
+        blockers: [today, lowOut?.box ?? null],
+        inside: inPlot,
+      })
+    : null;
   return { today, cushion: cush, low: lowOut };
 }

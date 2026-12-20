@@ -52,7 +52,7 @@ export function RegisterToolbar({
         <button type="button" className={arrow} onClick={onPrev} aria-label="Earlier" data-testid="register-prev">
           <ChevronLeft aria-hidden className="size-4" />
         </button>
-        <span className="fig px-1 text-label font-medium text-foreground" data-testid="register-range-label">{label}</span>
+        <span className="fig inline-block min-w-[8.5rem] px-1 text-center text-label font-medium text-foreground" data-testid="register-range-label">{label}</span>
         <button type="button" className={arrow} onClick={onNext} disabled={nextDisabled} aria-label="Later" data-testid="register-next">
           <ChevronRight aria-hidden className="size-4" />
         </button>
@@ -72,7 +72,7 @@ export function RegisterToolbar({
             <Chip tone="bad">{needsYouWords(needsYou)}</Chip>
           </Link>
         ) : null}
-        <span className="fig text-micro text-secondary-ink" data-testid="register-rows">{rows}</span>
+        <span className="fig inline-block min-w-[7rem] text-right text-micro text-secondary-ink" data-testid="register-rows">{rows}</span>
         {children}
       </div>
     </div>

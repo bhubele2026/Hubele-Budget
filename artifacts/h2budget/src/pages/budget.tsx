@@ -1,3 +1,5 @@
+import { FadeSwap } from "@/components/fade-swap";
+import { swapTransition, swapUntilReady } from "@/lib/motion";
 import { useCardNames } from "@/hooks/use-card-names";
 import { cleanChargeName } from "@/lib/cleanChargeName";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -166,11 +168,13 @@ export default function BudgetPage() {
     const raw = `${targetY}-${String(targetM + 1).padStart(2, "0")}-01`;
     const next = raw < MIN_MONTH ? MIN_MONTH : raw;
     if (next === currentMonth) return;
-    setCurrentMonth(next);
-    setOpenId(null);
-    const params = new URLSearchParams(search);
-    params.set("month", next);
-    navigateRoot(`/budget?${params.toString()}`, { replace: true });
+    swapUntilReady(() => {
+      setCurrentMonth(next);
+      setOpenId(null);
+      const params = new URLSearchParams(search);
+      params.set("month", next);
+      navigateRoot(`/budget?${params.toString()}`, { replace: true });
+    });
   };
   const atFloor = currentMonth <= MIN_MONTH;
 
@@ -380,7 +384,7 @@ export default function BudgetPage() {
         onChange={() => {
           if (!pinMonth.isPending) pinMonth.mutate({ monthStart: currentMonth, data: { pinned: !monthPinned } }, { onSuccess: () => invalidate() });
         }}
-        options={[{ value: "pinned", label: monthPinned ? "Pinned" : "Pin" }]}
+        options={[{ value: "pinned", label: <span className="inline-block min-w-[3.25rem] text-center">{monthPinned ? "Pinned" : "Pin"}</span> }]}
       />
     </span>
   );
@@ -397,7 +401,7 @@ export default function BudgetPage() {
       >
         <ChevronLeft className="h-3.5 w-3.5" />
       </button>
-      <span className="min-w-8 text-center" data-testid="month-label">{monthShort}</span>
+      <span className="min-w-[4.75rem] text-center" data-testid="month-label">{monthShort}</span>
       <button type="button" className="press grid h-7 w-7 place-items-center rounded-full" onClick={() => changeMonth(1)} aria-label="Next month" data-testid="button-next-month">
         <ChevronRight className="h-3.5 w-3.5" />
       </button>
@@ -415,11 +419,14 @@ export default function BudgetPage() {
       ariaLabel="Envelopes"
       value={view}
       onChange={(v) => {
-        setView(v);
-        setOpenId(null);
+        // Over and All are two layouts of different height: one soft cross-fade in place, so the Picture card below does not jump.
+        swapTransition(() => {
+          setView(v);
+          setOpenId(null);
+        });
       }}
       options={[
-        { value: "over", label: `Over ${summary.overCount}` },
+        { value: "over", label: <>Over <FadeSwap value={summary.overCount} /></> },
         { value: "all", label: "All" },
       ]}
     />
@@ -633,8 +640,8 @@ export default function BudgetPage() {
     );
 
   const picture = budgetData ? (
-    <Suspense fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
-      <WhenLoaded importer={importBudgetPicture} fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
+    <Suspense fallback={<GhostDiv className="skeleton span-12 h-[711px] w-full rounded-card" aria-busy="true" />}>
+      <WhenLoaded importer={importBudgetPicture} fallback={<GhostDiv className="skeleton span-12 h-[711px] w-full rounded-card" aria-busy="true" />}>
         <PictureCard monthStart={shownMonth} />
       </WhenLoaded>
     </Suspense>

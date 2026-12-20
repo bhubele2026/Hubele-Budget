@@ -2,7 +2,7 @@ import type { Picture } from "./words";
 import { overSentence, overSummary } from "./boxesModel";
 import { countWord, toCents, usd } from "./words";
 
-export type FunnelKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
+export type FunnelKey = "bills" | "minimums" | "everyday" | "extra";
 
 export interface FunnelStage {
   key: FunnelKey;
@@ -40,8 +40,7 @@ export interface FunnelModel {
 const NAME: Record<FunnelKey, string> = {
   bills: "Bills",
   minimums: "Card and loan minimums",
-  everyday: "Everyday spending",
-  weekly: "Weekly spending",
+  everyday: "Everyday",
   extra: "Extra debt payment",
 };
 const dollars = (c: number): number => c / 100;

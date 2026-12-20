@@ -1,3 +1,4 @@
+import { FadeSwap } from "@/components/fade-swap";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
@@ -379,7 +380,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               >
                 <span className="hidden sm:inline">Needs you</span>
                 <span className="fig rounded-full bg-bad px-1.5 py-0.5 text-micro font-medium leading-none text-on-bad">
-                  {reviewCount}
+                  <FadeSwap value={reviewCount} />
                 </span>
               </Link>
             )}

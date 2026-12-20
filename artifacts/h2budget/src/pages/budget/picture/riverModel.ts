@@ -51,9 +51,9 @@ export interface RiverModel {
   foots: boolean;
 }
 
-const TONE: Record<string, RiverTone> = { bills: 0, weekly: 1, cards: 2, everyday: 5 };
-const GROUP_NAME: Record<string, string> = { bills: "Bills", weekly: "Weekly spending", everyday: "Everyday spending" };
-const ORDER = ["bills", "weekly", "everyday"] as const;
+const TONE: Record<string, RiverTone> = { bills: 0, cards: 2, everyday: 1 };
+const GROUP_NAME: Record<string, string> = { bills: "Bills", everyday: "Everyday" };
+const ORDER = ["bills", "everyday"] as const;
 
 /**
  * The month's PLAN as a flow: paychecks → one take-home pool → groups → the lines. Groups are the picker's own (the server's `group` on each line, the rule `classifyCategory` states);

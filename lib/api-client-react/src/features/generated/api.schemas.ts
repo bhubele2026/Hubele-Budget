@@ -2104,7 +2104,6 @@ export const BudgetPictureFunnelLayersItemKey = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
 } as const;
 
@@ -2132,18 +2131,16 @@ export type BudgetPictureFunnel = {
 };
 
 /**
- * The category picker's group (the River's group, the Funnel's layer)
+ * The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday
  */
 export type BudgetPictureLinesItemGroup =
   (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
 
 export const BudgetPictureLinesItemGroup = {
-  weekly: "weekly",
   everyday: "everyday",
   bills: "bills",
   cards: "cards",
   income: "income",
-  system: "system",
 } as const;
 
 export type BudgetPictureLinesItem = {
@@ -2153,7 +2150,7 @@ export type BudgetPictureLinesItem = {
   groupName: string;
   sourceKind: string;
   planSource: string;
-  /** The category picker's group (the River's group, the Funnel's layer) */
+  /** The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday */
   group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
@@ -4035,6 +4032,10 @@ export interface BillsSummaryRow {
 export interface BillsSummaryMonthly {
   income: string;
   bills: string;
+  /** Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates */
+  weekly: string;
+  /** `bills` less `weekly`: the Bills page's Bills chip */
+  billsExWeekly: string;
   debtMin: string;
   totalOutflow: string;
   net: string;
@@ -5187,6 +5188,8 @@ export interface BankingNeedsYou {
   throughDate: string;
   /** Every charge on the list — the number every badge shows */
   count: number;
+  /** Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange "Pick a category" is drawn from */
+  ids: string[];
   /** True when `limit` cut the list (count > items.length) */
   truncated: boolean;
   items: BankingNeedsYouItem[];
@@ -6682,7 +6685,6 @@ export const BudgetLayerLinesLayer = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
   cards: "cards",
 } as const;
@@ -9877,7 +9879,6 @@ export const GetBudgetLayerLinesLayer = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
   cards: "cards",
 } as const;

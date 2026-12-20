@@ -75,13 +75,37 @@ export function squarify(items: BoxItem[], W: number, H: number): Array<BoxItem 
 const CH = 7.4; // an average character of 13 px Inter, tabular
 const CH_SMALL = 6.4; // at 12 px
 
-/** What a box may print, by the rules of the approved design: shorten the name to its first word, then drop to 12 px, then say nothing. */
+/**
+ * ⭐ A name that fits its room: WHOLE, or cut at a word boundary and ended with "…" (never mid-word, and never ending on a
+ * comma or other mark: "Gas, Electric" cuts to "Gas…", not "Gas,"). When not even the first word and "…" fit it is null: a box
+ * too small for its name prints nothing (hover has it). `ch` is the px of one character. Pure.
+ */
+export function fitName(name: string, room: number, ch: number): string | null {
+  const whole = name.trim();
+  if (whole === "") return null;
+  if (whole.length * ch <= room) return whole;
+  const words = whole.split(/\s+/);
+  for (let k = words.length - 1; k >= 1; k -= 1) {
+    const head = words.slice(0, k).join(" ").replace(/[\s,;:.\-–—&/+(\[]+$/u, "");
+    if (head === "") continue;
+    const cut = `${head}…`;
+    if (cut.length * ch <= room) return cut;
+  }
+  return null;
+}
+
+/**
+ * What a box may print: the whole name at 13 px, else whole at 12 px, else cut at a word (13 px, then 12 px), else nothing. The
+ * figures follow the name: a box that prints no name prints no figure either (no lone "+$100"); hover and the label carry both.
+ */
 export function boxText(it: BoxItem, w: number, h: number): BoxText {
   const big = w > 300 && h > 200;
-  const fits = w - 24 >= it.name.length * CH;
-  let name: string | null = fits ? it.name : (it.name.split(" ")[0] ?? it.name);
-  const small = !big && w - 24 < name.length * CH;
-  if (small && w - 22 < name.length * CH_SMALL) name = null;
+  const whole = fitName(it.name, w - 24, CH);
+  const whole12 = whole === null && fitName(it.name, w - 22, CH_SMALL) === it.name.trim() ? it.name.trim() : null;
+  const cut13 = whole === null && whole12 === null ? fitName(it.name, w - 24, CH) : null;
+  const cut12 = whole === null && whole12 === null && cut13 === null ? fitName(it.name, w - 22, CH_SMALL) : null;
+  let name: string | null = whole ?? whole12 ?? cut13 ?? cut12;
+  const small = name !== null && name === (whole12 ?? cut12);
   if (name !== null && h < 26) name = null;
   const size = big ? 16 : small ? 12 : 13;
   const x = small ? 11 : 13;
@@ -91,14 +115,8 @@ export function boxText(it: BoxItem, w: number, h: number): BoxText {
   const amount = name === null || h < 50 ? null : w >= 118 ? full : usd(it.spentC / 100);
   const plus = `+${usd(it.overC / 100)}`;
   let overText: string | null = null;
-  let overY = 60;
   if (over && name !== null && h >= 68) overText = w >= 104 ? `Over by ${usd(it.overC / 100)}` : plus;
-  // An over box whose name cannot fit still says it is over in words (never colour alone): the figure if it fits, else "Over".
-  else if (over && name === null && h >= 22 && w >= 34) {
-    overText = w - 16 >= plus.length * CH_SMALL ? plus : "Over";
-    overY = 22;
-  }
-  return { name, size, amount, over: overText, x, nameY: big ? 30 : 24, amountY: big ? 52 : 42, overY };
+  return { name, size, amount, over: overText, x, nameY: big ? 30 : 24, amountY: big ? 52 : 42, overY: 60 };
 }
 
 export function boxLayout(p: Picture, W: number, H: number): BoxRect[] {

@@ -1,8 +1,8 @@
-// ⭐ THE ONE GROUPING OF A CATEGORY (fix pass 3, item 7). The Budget page, the category picker and the Budget Picture
-// card (River, Funnel, Boxes) all read a category's group from here, so a category sits in the same group everywhere.
+// ⭐ THE ONE GROUPING OF A CATEGORY (fix pass 3, item 7). The Budget page and the category picker read
+// a category's group from here (the Budget Picture reads `budgetGroupsOf` below), so a category sits in the same group.
 //   · excludeFromBudget → "system" (Not spending)
-//   · the weekly split's categories → "weekly" (Budget shows them under Everyday; the picker and the Picture put them
-//     in their own group on top)
+//   · the weekly split's categories → "weekly" (Budget shows them under Everyday; the category picker puts them in a
+//     group of its own on top. The Budget Picture does NOT: it reads `budgetGroupsOf`, so weekly lines are Everyday there)
 //   · income → "income"
 //   · Budget's group for the category's month line (`envelopesFromLines`): bills, everyday, debt (shown "cards")
 //   · no month line yet: what the category is (a debt's category is cards, a bill's is bills, else everyday)

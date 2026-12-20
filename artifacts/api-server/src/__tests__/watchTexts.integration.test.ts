@@ -398,11 +398,9 @@ describe("the owner writes how the bot greets each member", () => {
 });
 
 describe("the morning read", () => {
-  it("is computed on demand when none is stored for today", async () => {
-    // Nothing stored: today's read is computed when asked for. It is shown, not sent and not stored.
+  it("is only read: none stored means none shown, and opening the page stores nothing (it is written once a day by the morning pass)", async () => {
     const out = (await call(asOwner(H1), "GET", "/watch/morning")).json;
-    expect(out.morning).toMatchObject({ status: "drafted" });
-    expect(out.morning.text.split("\n").at(-1)).toBe("H2");
+    expect(out).toEqual({ morning: null });
     expect(await db.select().from(recapsTable).where(eq(recapsTable.householdId, H1.householdId))).toEqual([]);
   });
 });

@@ -157,6 +157,7 @@ export async function refreshAmexAnchor(
       balance: debtsTable.balance,
       plaidAccountId: debtsTable.plaidAccountId,
       balanceSource: debtsTable.balanceSource,
+      status: debtsTable.status,
     })
     .from(debtsTable)
     .where(eq(debtsTable.userId, userId));
@@ -187,7 +188,8 @@ export async function refreshAmexAnchor(
         ? true
         : Math.abs(debtNum - priorAuto) < 0.005;
     const wantsUpdate = Math.abs(debtNum - balance) >= 0.005;
-    if (wantsUpdate && (adopt || matchesAuto)) {
+    // an archived (finished) debt keeps the balance it closed at (see debtLiabilityApply)
+    if (wantsUpdate && (adopt || matchesAuto) && (debt as { status?: string | null }).status !== "archived") {
       await exec
         .update(debtsTable)
         .set({

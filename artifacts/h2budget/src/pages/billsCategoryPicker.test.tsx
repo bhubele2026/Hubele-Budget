@@ -66,6 +66,8 @@ type BillsSummary = {
   monthly: {
     income: string;
     bills: string;
+    weekly: string;
+    billsExWeekly: string;
     debtMin: string;
     totalOutflow: string;
     net: string;
@@ -113,6 +115,8 @@ function summary(): BillsSummary {
     monthly: {
       income: "0",
       bills: "0",
+      weekly: "0",
+      billsExWeekly: "0",
       debtMin: "0",
       totalOutflow: "0",
       net: "0",

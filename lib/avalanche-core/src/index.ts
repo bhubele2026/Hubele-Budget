@@ -834,10 +834,11 @@ export function sortDebts<T extends SimDebt>(debts: T[]): T[] {
 // `./pendingDebt` (a sub-path export, like `./householdTime`), so the web app's
 // landing can net a debt balance without pulling this whole module — the
 // payoff simulator with it — into its entry chunk. Re-exported here, unchanged.
-import { effectiveDebtBalance, inPayoffPopulation, payoffBasisOf, type PendingAwareDebt } from "./pendingDebt";
+import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, type PendingAwareDebt } from "./pendingDebt";
 export {
   effectiveDebtBalance,
   inPayoffPopulation,
+  isPaidOffDebt,
   payoffBasisOf,
   pendingPaymentTotalOf,
   type PendingAwareDebt,
@@ -877,6 +878,8 @@ export {
  * Returns percent in [0, 100] (NOT a 0–1 fraction), or `null` when no active
  * debt has a basis (none owes anything or carries an anchor) — `null` means
  * "nothing to show", never "0% paid".
+ *
+ * (2026-12-19) A FINISHED debt (`isPaidOffDebt`: archived, $0, anchored) also counts: its whole anchor is added to the basis and none of it is owed.
  */
 export function payoffPct(
   debts: Array<
@@ -887,12 +890,17 @@ export function payoffPct(
   >,
 ): number | null {
   // ⭐ (WP4b) Every ACTIVE debt (`inPayoffPopulation`) — the population "$X
-  // left" sums — each measured against the larger of its anchor and what it
+  // left" sums — plus every FINISHED debt (`isPaidOffDebt`, whole anchor paid), each active one measured against the larger of its anchor and what it
   // owes now (`payoffBasisOf`). A debt anchored at $0.00 counts as 0% paid of
   // what it owes; it is never dropped.
   let sumBasis = 0;
   let sumOwed = 0;
   for (const d of debts) {
+    if (isPaidOffDebt(d)) {
+      // A finished debt keeps counting (owner, 2026-12-19): its anchor is all paid, so it adds to the basis and to what has been paid.
+      sumBasis += Number(d.originalBalance);
+      continue;
+    }
     if (!inPayoffPopulation(d)) continue;
     const basis = payoffBasisOf(d);
     if (basis <= 0) continue;

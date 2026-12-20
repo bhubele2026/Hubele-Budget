@@ -92,13 +92,13 @@ export default function DashboardPage() {
             </WhenLoaded>
           </Suspense>
         </div>
-        <Suspense fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
-          <WhenLoaded importer={importOverBudget} fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
+        <Suspense fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
+          <WhenLoaded importer={importOverBudget} fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
             <OverBudgetCard />
           </WhenLoaded>
         </Suspense>
-        <Suspense fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
-          <WhenLoaded importer={importCards} fallback={<CardSkeleton className="span-6 min-h-[22rem]" />}>
+        <Suspense fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
+          <WhenLoaded importer={importCards} fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
             <CardsCard />
           </WhenLoaded>
         </Suspense>

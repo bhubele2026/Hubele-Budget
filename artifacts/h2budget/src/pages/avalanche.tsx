@@ -10,6 +10,7 @@
 // choice on screen, in the settings or in the API (the smallest-balance option
 // was removed at Stage 11).
 
+import { Collapse } from "@/components/collapse";
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -317,7 +318,7 @@ export default function AvalanchePage() {
             </>
           }
           below={
-            showSettings ? (
+            <Collapse open={showSettings}>
               <PlanSettings
                 settings={settings}
                 resolvedExtra={resolvedExtra}
@@ -328,14 +329,14 @@ export default function AvalanchePage() {
                 onUpdate={(data) => updateSettings.mutate({ data })}
                 saving={updateSettings.isPending}
               />
-            ) : null
+            </Collapse>
           }
         />
       </div>
 
       {settings && openDebts.length > 0 ? (
-        <Suspense fallback={<Skeleton className="h-[520px] w-full rounded-card" />}>
-          <WhenLoaded importer={importDebtPicture} fallback={<Skeleton className="h-[520px] w-full rounded-card" />}>
+        <Suspense fallback={<Skeleton className="h-[568px] w-full rounded-card" />}>
+          <WhenLoaded importer={importDebtPicture} fallback={<Skeleton className="h-[568px] w-full rounded-card" />}>
             <PicturePanel draftManualExtra={manualExtraDraft} />
           </WhenLoaded>
         </Suspense>

@@ -65,7 +65,7 @@ export default function CardsCard() {
 
   return (
     <>
-    <GoCard href="/amex" label="Cards" className="span-6" data-testid="overview-cards">
+    <GoCard href="/amex" label="Cards" className="span-6 min-h-[298px]" data-testid="overview-cards">
       <Card title="Cards" aside={
           owedTotal != null ? (
             <Clickable

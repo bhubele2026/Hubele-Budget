@@ -1122,7 +1122,7 @@ paths:
         - in: query
           name: layer
           required: true
-          schema: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+          schema: { type: string, enum: [bills, minimums, everyday, extra, cards] }
       responses:
         "200":
           description: OK
@@ -5834,7 +5834,7 @@ components:
                 type: object
                 required: [key, lineCount, plan, paid, over, leftAfter]
                 properties:
-                  key: { type: string, enum: [bills, minimums, everyday, weekly, extra] }
+                  key: { type: string, enum: [bills, minimums, everyday, extra] }
                   lineCount: { type: integer }
                   plan: { type: string }
                   paid: { type: string, description: "Paid or spent so far this month" }
@@ -5852,7 +5852,7 @@ components:
               groupName: { type: string }
               sourceKind: { type: string }
               planSource: { type: string }
-              group: { type: string, enum: [weekly, everyday, bills, cards, income, system], description: "The category picker's group (the River's group, the Funnel's layer)" }
+              group: { type: string, enum: [everyday, bills, cards, income], description: "The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday" }
               plan: { type: string }
               actual: { type: string }
               over: { type: string }
@@ -7435,10 +7435,12 @@ components:
         actualAmount: { type: string }
     BillsSummaryMonthly:
       type: object
-      required: [income, bills, debtMin, totalOutflow, net, active, monthStart, monthEnd]
+      required: [income, bills, weekly, billsExWeekly, debtMin, totalOutflow, net, active, monthStart, monthEnd]
       properties:
         income: { type: string }
         bills: { type: string }
+        weekly: { type: string, description: "Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates" }
+        billsExWeekly: { type: string, description: "`bills` less `weekly`: the Bills page's Bills chip" }
         debtMin: { type: string }
         totalOutflow: { type: string }
         net: { type: string }
@@ -8496,10 +8498,14 @@ components:
         since: { type: string }
     BankingNeedsYou:
       type: object
-      required: [throughDate, count, truncated, items, autoDone]
+      required: [throughDate, count, ids, truncated, items, autoDone]
       properties:
         throughDate: { type: string, description: The household's today (YYYY-MM-DD) }
         count: { type: integer, description: Every charge on the list — the number every badge shows }
+        ids:
+          type: array
+          description: Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange "Pick a category" is drawn from
+          items: { type: string }
         truncated: { type: boolean, description: True when `limit` cut the list (count > items.length) }
         items:
           type: array
@@ -9672,7 +9678,7 @@ components:
       required: [monthStart, layer, count, plan, paid, pieces]
       properties:
         monthStart: { type: string }
-        layer: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+        layer: { type: string, enum: [bills, minimums, everyday, extra, cards] }
         count: { type: integer }
         plan: { type: string, description: Dollars; the sum of the pieces' plans. }
         paid: { type: string, description: Dollars; the sum of the pieces' paid. }

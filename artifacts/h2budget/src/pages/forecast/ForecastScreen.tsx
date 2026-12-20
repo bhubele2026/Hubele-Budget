@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { Collapse } from "@/components/collapse";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "wouter";
 import { Maximize2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,13 +9,15 @@ import { BANKING_MIN, bankingDefaultSummaryParams } from "../banking/reviewParam
 import { useSpine } from "@/hooks/useSpine";
 import { householdToday } from "@/lib/householdDay";
 import { shortDate, weekdayDate } from "@/lib/dates";
-import { addDaysIso, dueNote, fullEventLabel, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
-import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, cents, table, td, tdNum, th, whole } from "@/ui";
+import { fullEventLabel, shortEventLabel, stepDate } from "@/lib/forecastEventKinds";
+import { BigNumber, Card, Chip, ChoiceChips, GrowFill, Label, btnLink, cents, input, table, td, tdNum, th, whole } from "@/ui";
 import { usePageReadyMark } from "@/lib/perfMarks";
 import { ProjectedBalanceChart } from "./ProjectedBalanceChart";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import { piecesSource } from "@/components/details/piecesSource";
+import { KindName } from "./KindName";
+import { buildDayRows, splitKind, type DayRow } from "./nextDays";
 import { balancePieces, forecastItems, inOutPieces } from "./forecastPieces";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
 import type { ForecastNextCtx } from "../next/forecast/types";
@@ -124,6 +127,18 @@ export function ForecastScreen({
       labelHead: "Item",
       subHead: "Day",
     });
+  // From 1024 px the day list is capped to the height of the column beside it (see NextDays); under that the page is one column.
+  const sideRef = useRef<HTMLDivElement>(null);
+  const [sideH, setSideH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = sideRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const read = () => setSideH(window.matchMedia("(min-width: 1024px)").matches ? Math.round(el.getBoundingClientRect().height) : null);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const chipBtn = "!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 focus-visible:ring-hero-ink/60";
 
   return (
@@ -157,8 +172,9 @@ export function ForecastScreen({
             </div>
           ) : null}
         </div>
-        {api?.lookbackOpen ? (
-          <div className="mt-2 flex items-center justify-end gap-2 max-sm:order-4" data-testid="forecast-lookback-panel">
+        {api ? (
+        <Collapse open={api.lookbackOpen} className="max-sm:order-4">
+          <div className="mt-2 flex items-center justify-end gap-2" data-testid="forecast-lookback-panel">
             <label htmlFor="forecast-from" className="text-micro font-medium text-hero-ink-2">
               From
             </label>
@@ -175,6 +191,7 @@ export function ForecastScreen({
               className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
             />
           </div>
+        </Collapse>
         ) : null}
 
         <Clickable
@@ -249,18 +266,18 @@ export function ForecastScreen({
         />
       </Card>
 
-      {/* Two columns: the day list, and beside it one column wide enough for the longest name on one line. The single figures
-          sit under the two short cards, so the column runs about as long as a two-week list and leaves no hole. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,2fr)]" data-testid="forecast-lower">
-        <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
-        <div className="space-y-4">
+      {/* Two columns, tops level: the day list, and beside it the cards. The three short figure cards sit two up, so the column ends
+          about where the list does; the list scrolls inside its card rather than run past the column. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,2fr)] lg:items-start" data-testid="forecast-lower">
+        <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} matchH={sideH} />
+        <div ref={sideRef} className="space-y-4" data-testid="forecast-side">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
           <InOut ctx={ctx} label={horizonLabel} onOpen={walkOk ? (side, el) => details.open(sideSource(side), el) : undefined} onWarm={walkOk ? (side) => details.warm(sideSource(side)) : undefined} />
-          <div className="space-y-4" data-testid="forecast-figures">
+          <div className="grid grid-cols-2 gap-4" data-testid="forecast-figures">
             <OnDay ctx={ctx} today={today} selectedDate={selectedDate} />
-            <SavingsCard />
             <LateCard />
           </div>
+          <SavingsCard />
         </div>
       </div>
     </div>
@@ -394,7 +411,10 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-type DayRow = { key: string; date: string; first: boolean; last: boolean; name: string; amount: number; close: number; note?: string; full?: string };
+/** The least height (px) the day list is capped to, so a short column beside it never squeezes it to a few rows. */
+const LIST_FLOOR = 440;
+/** The list may run this far (px, one row) past the column beside it, so the last row is not hidden for the sake of a tidy edge. */
+const LIST_SLACK = 36;
 
 function NextDays({
   ctx,
@@ -404,6 +424,7 @@ function NextDays({
   selectedDate,
   onSelect,
   noCurve,
+  matchH,
 }: {
   ctx: ForecastNextCtx;
   kinded: ReturnType<typeof useChartModel>["kinded"];
@@ -412,33 +433,25 @@ function NextDays({
   selectedDate: string | null;
   onSelect: (d: string) => void;
   noCurve: boolean;
+  /** From 1024 px: the height of the column beside this card. The list scrolls inside rather than run past it. */
+  matchH: number | null;
 }) {
   const [days, setDays] = useState<14 | 30>(14);
-  const rows = useMemo<DayRow[]>(() => {
-    if (noCurve) return [];
-    const end = addDaysIso(today, days);
-    const items = new Map<string, Array<{ name: string; amount: number; note?: string; full?: string }>>();
-    const put = (date: string, name: string, amount: number, note?: string, full?: string) => {
-      const list = items.get(date) ?? [];
-      list.push({ name, amount, note, full });
-      items.set(date, list);
-    };
-    // One row per payment, on the day the curve takes the money; the avalanche payment adds a quiet "due <date>".
-    for (const e of kinded) put(e.date, shortEventLabel(e), e.amount, dueNote(e) ?? undefined, fullEventLabel(e) ?? undefined);
-    for (const b of bank) put(b.date, b.label, b.amount);
-    const out: DayRow[] = [];
-    for (const d of ctx.dailySeries) {
-      if (d.rawDate < today || d.rawDate >= end || !Number.isFinite(d.balance)) continue;
-      const list = items.get(d.rawDate);
-      if (!list?.length) continue;
-      // Money in first, then the larger outflows first; the day's last row carries the curve's close.
-      list.sort((a, b) => (a.amount > 0 === b.amount > 0 ? Math.abs(b.amount) - Math.abs(a.amount) : a.amount > 0 ? -1 : 1));
-      list.forEach((it, i) =>
-        out.push({ key: `${d.rawDate}-${i}`, date: d.rawDate, first: i === 0, last: i === list.length - 1, name: it.name, amount: it.amount, close: d.balance, note: it.note, full: it.full }),
-      );
-    }
-    return out;
-  }, [noCurve, kinded, bank, ctx.dailySeries, today, days]);
+  const rows = useMemo<DayRow[]>(() => (noCurve ? [] : buildDayRows(ctx.dailySeries, kinded, bank, today, days)), [noCurve, kinded, bank, ctx.dailySeries, today, days]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [cap, setCap] = useState<number | null>(null);
+  // The list may be as tall as the column beside the card, less what sits above it in the card and the card's own bottom padding.
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el || matchH == null || matchH <= 0) return setCap(null);
+    const card = el.closest("section");
+    const above = card ? el.getBoundingClientRect().top - card.getBoundingClientRect().top - el.scrollTop : 0;
+    const raw = Math.max(LIST_FLOOR, Math.round(matchH + LIST_SLACK - above - 24));
+    // Whole rows only: a row cut in half at the bottom edge reads as a mistake.
+    const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    const row = el.querySelector("tbody tr")?.getBoundingClientRect().height ?? 0;
+    setCap(row > 0 ? Math.round(head + Math.max(1, Math.round((raw - head) / row)) * row) : raw);
+  }, [matchH, rows.length, days]);
 
   return (
     <Card
@@ -461,16 +474,21 @@ function NextDays({
           {ctx.cashProjectionLoading && ctx.dailySeries.length === 0 ? "…" : "—"}
         </p>
       ) : (
-        <div className={days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}>
-          <table className={`${table} [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
+        <div
+          ref={listRef}
+          data-testid="next-days-scroll"
+          className={cap != null ? "overflow-y-auto" : days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}
+          style={cap != null ? { maxHeight: cap } : undefined}
+        >
+          <table className={`${table} table-fixed [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
             <thead>
               <tr>
-                <th className={`${th} w-px whitespace-nowrap`}>Day</th>
+                <th className={`${th} w-[7.5rem]`}>Day</th>
                 <th className={`${th} hidden sm:table-cell`}>
                   <span className="sr-only">Item</span>
                 </th>
-                <th className={`${th} text-right`}>Amount</th>
-                <th className={`${th} text-right`}>Balance</th>
+                <th className={`${th} w-[6.5rem] text-right`}>Amount</th>
+                <th className={`${th} w-[6.5rem] text-right`}>Balance</th>
               </tr>
             </thead>
             <tbody>
@@ -480,23 +498,21 @@ function NextDays({
                   data-testid={`next-day-${r.date}`}
                   data-selected={r.date === selectedDate ? "true" : undefined}
                   onClick={() => onSelect(r.date)}
-                  className={`cursor-pointer hover:bg-chrome-hover ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
+                  className={`cursor-pointer hover:bg-chrome-hover ${r.last ? "[&>td]:border-b-input" : ""} ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
                 >
-                  <td className={`${td} whitespace-nowrap ${r.first ? "" : "text-secondary-ink"}`}>
-                    {weekdayDate(r.date)}
+                  <td className={`${td} whitespace-nowrap`}>
+                    {/* The day is printed once, on its first row; the others keep it for a screen reader. */}
+                    {r.first ? weekdayDate(r.date) : <span className="sr-only">{weekdayDate(r.date)}</span>}
                     {/* A phone has no room for a column of names: the name sits under the day. */}
                     <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
                   </td>
-                  <td className={`${td} hidden w-full max-w-0 sm:table-cell`}>
-                    <div className="flex items-baseline gap-x-2 whitespace-nowrap">
-                      <span className="min-w-0 truncate" title={r.full ?? r.name}>{r.name}</span>
-                      {r.note ? <span className="shrink-0 text-micro text-secondary-ink" data-testid="next-day-due-note">· {r.note}</span> : null}
-                    </div>
+                  <td className={`${td} hidden sm:table-cell`}>
+                    <KindName name={r.name} kind={r.kind} title={r.title} note={r.note} />
                   </td>
                   <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
                     {cents(r.amount, { signed: true })}
                   </td>
-                  <td className={`${tdNum} whitespace-nowrap font-medium ${r.last && r.close < 0 ? "text-bad-ink" : ""}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
+                  <td className={`${tdNum} whitespace-nowrap ${r.last && r.close < 0 ? "font-medium text-bad-ink" : "text-secondary-ink"}`} data-testid={r.last ? `next-day-balance-${r.date}` : undefined}>
                     {r.last ? cents(r.close) : ""}
                   </td>
                 </tr>
@@ -515,15 +531,19 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
     () =>
       kinded
         .filter((e) => e.amount < 0 && e.date >= today)
-        .map((e, i) => ({
-          key: `${e.date}-${e.itemId ?? e.label}-${i}`,
-          name: shortEventLabel(e),
-          full: fullEventLabel(e) ?? undefined,
-          note: shortDate(e.date),
-          value: Math.abs(e.amount),
-          amount: whole(Math.abs(e.amount)),
-          onClick: () => onSelect(e.date),
-        }))
+        .map((e, i) => {
+          const { name, kind } = splitKind(shortEventLabel(e));
+          return {
+            key: `${e.date}-${e.itemId ?? e.label}-${i}`,
+            name,
+            kind,
+            title: fullEventLabel(e) ?? shortEventLabel(e),
+            note: shortDate(e.date),
+            value: Math.abs(e.amount),
+            amount: whole(Math.abs(e.amount)),
+            onClick: () => onSelect(e.date),
+          };
+        })
         .sort((a, b) => b.value - a.value)
         .slice(0, 4),
     [kinded, today, onSelect],
@@ -531,7 +551,7 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
   if (rows.length === 0) return null;
   return (
     <Card title="Biggest ahead" data-testid="biggest-ahead">
-      {/* No bars here: a bar shrinks the name's room. One line a row: the name takes the room, the date is quiet, the amount sits right. */}
+      {/* Three fixed columns: the name takes the room, the date and the amount each keep one width, so every row lines up. */}
       <div data-testid="biggest-ahead-list">
         {rows.map((r) => (
           <button
@@ -539,11 +559,11 @@ function BiggestAhead({ kinded, today, onSelect }: { kinded: ReturnType<typeof u
             type="button"
             onClick={r.onClick}
             data-testid="biggest-ahead-row"
-            className="press grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-control py-1.5 text-left text-body hover:bg-chrome-hover"
+            className="press grid w-full grid-cols-[minmax(0,1fr)_3.25rem_4.5rem] items-center gap-x-3 rounded-control py-1.5 text-left text-body hover:bg-chrome-hover"
           >
-            <span className="truncate text-foreground" title={r.full ?? r.name}>{r.name}</span>
+            <KindName name={r.name} kind={r.kind} title={r.title} />
             <span className="whitespace-nowrap text-label text-secondary-ink">{r.note}</span>
-            <span className="fig min-w-[3.5rem] whitespace-nowrap text-right font-medium text-foreground">{r.amount}</span>
+            <span className="fig whitespace-nowrap text-right font-medium text-foreground">{r.amount}</span>
           </button>
         ))}
       </div>
@@ -618,23 +638,24 @@ function OnDay({ ctx, today, selectedDate }: { ctx: ForecastNextCtx; today: stri
   const point = daily.find((d) => d.date === date);
   const amount = point ? Number(point.balance) : NaN;
   return (
-    <Card data-testid="forecast-date-balance">
-      <div className="flex items-center justify-between gap-3">
-        <Label>
-          <label htmlFor="forecast-balance-date">On</label>
-        </Label>
+    <Card
+      title="Balance"
+      aside={
         <input
-          id="forecast-balance-date"
           type="date"
+          aria-label="Balance on"
           value={date}
           min={first}
           max={last}
           disabled={!daily.length}
           onChange={(e) => setPicked(e.target.value)}
-          className="fig h-8 rounded-control bg-white px-2 text-label text-foreground ring-1 ring-input focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+          data-testid="forecast-balance-date"
+          className={`${input} fig !h-8 !w-auto !px-2 !py-0 !text-label`}
         />
-      </div>
-      <BigNumber className="mt-3" size="medium" data-testid="forecast-date-balance-figure" value={Number.isFinite(amount) ? whole(amount) : "—"} tone={Number.isFinite(amount) && amount < 0 ? "bad" : "ink"} />
+      }
+      data-testid="forecast-date-balance"
+    >
+      <BigNumber size="medium" data-testid="forecast-date-balance-figure" value={Number.isFinite(amount) ? whole(amount) : "—"} tone={Number.isFinite(amount) && amount < 0 ? "bad" : "ink"} />
     </Card>
   );
 }
@@ -647,9 +668,9 @@ function SavingsCard() {
   if (!sv) return null;
   const add = Number(sv.perPaycheck);
   return (
-    <Card data-testid="forecast-savings">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <Label>Savings</Label>
+    <Card
+      title="Savings"
+      aside={
         <button
           type="button"
           data-testid="savings-use"
@@ -657,13 +678,14 @@ function SavingsCard() {
             setEver(true);
             setOpen(true);
           }}
-          className="press rounded-control text-label font-medium text-brand-navy hover:underline"
+          className={btnLink}
         >
           Use it
         </button>
-      </div>
+      }
+      data-testid="forecast-savings"
+    >
       <BigNumber
-        className="mt-3"
         size="medium"
         data-testid="forecast-savings-held"
         value={whole(sv.held)}
@@ -690,15 +712,16 @@ export function useReconcileLate(): number | null {
 function LateCard() {
   const n = useReconcileLate();
   return (
-    <Card data-testid="forecast-late">
-      {/* The three figure cards sit in one row: each label row is the height of On's date field, so labels and figures line up. */}
-      <div className="flex min-h-8 items-center">
-        <Label>Late</Label>
-      </div>
-      <BigNumber className="mt-3" size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} unit={n == null ? undefined : "off the line"} />
-      <Link href="/banking" className="press mt-2 inline-block text-label font-medium text-brand-navy hover:underline" data-testid="link-reconcile">
-        Reconcile →
-      </Link>
+    <Card
+      title="Late"
+      aside={
+        <Link href="/banking" className={btnLink} data-testid="link-reconcile">
+          Reconcile
+        </Link>
+      }
+      data-testid="forecast-late"
+    >
+      <BigNumber size="medium" data-testid="forecast-late-count" value={n == null ? "—" : String(n)} tone={n != null && n > 0 ? "bad" : "ink"} />
     </Card>
   );
 }
