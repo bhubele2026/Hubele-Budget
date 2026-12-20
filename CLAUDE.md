@@ -233,6 +233,19 @@ only: no figure, query or control changed with it.
 - **Lines:** monotone, 1.75 px, a gradient fill; the line draws left to right,
   then the fill fades in (`.line-draw`, `.fill-fade`). The Debt payoff line is
   hand-drawn SVG (`pages/debt/PayoffLine.tsx`), not recharts.
+- **The Debt Picture card** (`pages/debt/picture/`, lazy, hand-drawn SVG): three views over one
+  clock (`useClock`, Play / timeline / readout): Bubbles (default; a circle per debt under $2,000, a cluster of pieces for a bigger one, area = each
+  circle's own dollars, one scale for the card), Race (a dot per debt, distance = share paid) and Mountain (the stack with a playhead).
+  Colour is the rate: one ramp, `heatColor`, 0% to 30% APR (`--dp-heat-0..3`), the same in all three.
+  Every size and position is a reading of `PictureData` (`readAt`/`pointAt`); nothing is simulated
+  in a component: sizes and figures are readings of the plan (a figure is the plan's own at the last real
+  point at or before the clock, never a number worked out between two); where the circles sit is a packing,
+  not data. Debts are numbered in the order the plan finishes them ("Victim #1" first; a tie goes to the
+  higher rate). Words on the card stay few, no new sentences: the victim numbers and the piece names kept in
+  `pieceNames.ts` are allowed, and so are "paid so far" and "Next" (the circle that goes next: its ring, a tag that says only "Next", the line under the headline, tooltip and table mark) in the Bubbles headline and "n of m left" / "Paid" on a split debt's
+  pill and tooltip (owner, 2026-12-19). Pieces are cut from a debt's starting balance (`payoffBasisOf`), so they hold still as
+  payments land; a paid piece stays as a faint ring in its slot (the cluster keeps its shape). Every split debt always shows its pill (name, balance, "n of m left"); the layout reserves each pill's box (and the Next tag's) in the packing, so nothing sits on a circle, a ring, another pill or the frame's edge, and when the room is short the one k shrinks rather than a pill being hidden. A single circle's name is refitted at the radius drawn at that point (15 px down to 9 px, two lines, cut with an ellipsis, else the balance alone). The saved view lives under `h2.debt.picture.view.v2` (the old key is not read), so the Debt page opens on Bubbles once for everyone. A finished debt (archived, owes $0, with a starting balance: `isPaidOffDebt`) keeps counting as paid: in "% paid" (`payoffPct`, so the spine and every figure that reads it) and in the card as an outline-only "Paid" cluster (newest six; no number, no disc, never in the table, Race or Mountain); the plan, the weekly figure, minimums and the debt-free date still read active debts only. At rest nothing moves (the JS loop runs only while Play runs, a circle is held, or
+  the pack settles). No pictures of things: circles, lines and the stack.
 - **The top bar's lit button** is a pill that glides to the button you press
   (`.bar-pill`, `useBarPill`); the label turns white as the pill arrives. On a
   phone the strip scrolls; a user's own scroll is never undone.
@@ -253,6 +266,11 @@ only: no figure, query or control changed with it.
 another.** This replaces the rise/stagger half of the 11-12 and 12-18 notes. Opacity and (for a dialog, sheet, menu or
 toast only) a few pixels of settle; nothing else travels.
 
+**The one exception (owner, 2026-12-19): inside the Debt Picture card only, while
+Play runs, the timeline is dragged, or a bubble is held, the circles shrink and close in together.** Transform and
+opacity only, no overshoot, no bounce; at rest nothing moves, and reduced motion or lite steps
+from plan point to plan point with no easing, pulse or ring. Nowhere else in the app.
+
 - **Dials** (`index.css :root`, read in script by `cssMs`, never copied): press 120 · in 320 · rise/tile/page/fade/out 400
   · pop 320 · overlay 400 · travel 450 · roll 400 · **stagger 0** · enter-dist 4px · page-dist 0. `--dur-grand` 300 and
   `--dur-draw` 600 ride `--anim-speed` (1.3, MUST equal `SPEED` in `chartTokens.ts`). Nothing runs past ~700 ms.
@@ -268,7 +286,7 @@ toast only) a few pixels of settle; nothing else travels.
   region whose height changes when a result lands (charges into an opened row, a list that grows) and can hold its height
   while an answer is on its way. A status line that would push the page is spoken (`sr-only`), not drawn.
 - **Never replays**: a refetch or mutation result never re-mounts a list or re-plays an arrival (`SettleRoll` plays only in
-  the first-open window; a figure that changes cross-fades in place, `figure-roll.tsx`).
+  the first-open window; a figure that changes cross-fades in place, `figure-roll.tsx`). (The one exception: the Debt Picture's Play walks the plan's own future points, on the person's press, labelled by date; a figure there never counts up, it changes when the clock crosses a plan point.)
 - **Press** = colour only (`.press:active` brightens; no scale). A label that changes with a click has a reserved width.
 - **Proof**: `scripts/verify-smooth.mts` (headless, 58 clicks; frames, `getAnimations`, layout shifts, screenshots every
   ~50 ms) must pass; pins: `index.css.test.ts`, `lib/smoothClicks.test.ts`, `lib/motion.test.tsx`.

@@ -1,5 +1,6 @@
-// Small shared pieces for the two pictures: a width-aware frame, a tooltip that follows the pointer or the focused mark,
-// and the "View as table" disclosure. No animation here: a click is a soft cross-fade elsewhere, nothing arrives or re-plays.
+// Small shared pieces for the three pictures: a width-aware frame, a tooltip that follows the pointer or the focused mark,
+// the heat ramp and its legend, and the "View as table" disclosure. No animation here: whatever moves in the card is drawn by
+// the views, and only after a press (Play, a drag of the timeline, hover, a dragged bubble).
 import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
 
 /** The frame's measured width (px). Starts at a phone-safe guess and follows the box. */
@@ -21,22 +22,22 @@ export function useWidth(ref: React.RefObject<HTMLElement | null>, start = 640):
   return w;
 }
 
-export type Tip = { x: number; y: number; title: string; lines: string[] };
+export type Tip = { x: number; y: number; title: string; lines: string[]; key?: string };
 
 /** Tooltip state for a frame: `bind(title, lines)` returns the handlers a mark spreads on itself (hover and keyboard focus). */
 export function useTip(frame: React.RefObject<HTMLElement | null>) {
   const [tip, setTip] = useState<Tip | null>(null);
   const bind = useCallback(
-    (title: string, lines: string[]) => ({
+    (title: string, lines: string[], key?: string) => ({
       onMouseMove: (e: React.MouseEvent) => {
         const r = frame.current?.getBoundingClientRect();
-        if (r) setTip({ x: e.clientX - r.left, y: e.clientY - r.top, title, lines });
+        if (r) setTip({ x: e.clientX - r.left, y: e.clientY - r.top, title, lines, key });
       },
       onMouseLeave: () => setTip(null),
       onFocus: (e: React.FocusEvent<Element>) => {
         const r = frame.current?.getBoundingClientRect();
         const t = e.currentTarget.getBoundingClientRect();
-        if (r) setTip({ x: t.left - r.left + Math.min(t.width, 240) / 2, y: t.top - r.top, title, lines });
+        if (r) setTip({ x: t.left - r.left + Math.min(t.width, 240) / 2, y: t.top - r.top, title, lines, key });
       },
       onBlur: () => setTip(null),
     }),
@@ -45,8 +46,11 @@ export function useTip(frame: React.RefObject<HTMLElement | null>) {
   return { tip, bind, clear: () => setTip(null) };
 }
 
-export function TipBox({ tip, width }: { tip: Tip | null; width: number }) {
-  if (!tip) return null;
+/** `resolve(key)` rebuilds a tip's words from the clock's current point, so a tip kept open while Play runs never shows a stale figure. */
+export function TipBox({ tip: raw, width, resolve }: { tip: Tip | null; width: number; resolve?: (key: string) => { title: string; lines: string[] } | null }) {
+  if (!raw) return null;
+  const live = raw.key && resolve ? resolve(raw.key) : null;
+  const tip = live ? { ...raw, ...live } : raw;
   const boxW = 220;
   const left = Math.max(4, Math.min(width - boxW - 4, tip.x + 14));
   return (
@@ -139,3 +143,51 @@ export function TableDisclosure({ label, children }: { label: string; children: 
     </details>
   );
 }
+
+// ── Colour is the rate: one ramp from 0% to 30% APR, the same in all three views ─────────────────────────────────────
+
+/** The ramp's stops, in APR percent. */
+export const HEAT_STOPS = [0, 18, 24, 30] as const;
+
+/** A debt's colour from its APR (a fraction: 0.2499). Exactly at a stop it is that stop's token; between two it is a CSS mix of
+ * the two tokens, so no colour is held here. Above 30% it stays on the last stop. */
+export function heatColor(apr: number): string {
+  const pct = Math.max(0, Number.isFinite(apr) ? apr * 100 : 0);
+  if (pct >= HEAT_STOPS[3]) return "var(--dp-heat-3)";
+  for (let i = 0; i < 3; i++) {
+    const a = HEAT_STOPS[i]!;
+    const b = HEAT_STOPS[i + 1]!;
+    if (pct < b) {
+      const u = (pct - a) / (b - a);
+      if (u < 1e-9) return `var(--dp-heat-${i})`;
+      return `color-mix(in srgb, var(--dp-heat-${i}) ${Math.round((1 - u) * 100)}%, var(--dp-heat-${i + 1}))`;
+    }
+  }
+  return "var(--dp-heat-3)";
+}
+
+const RAMP_CSS = `linear-gradient(to right, var(--dp-heat-0) 0%, var(--dp-heat-1) ${(HEAT_STOPS[1] / 30) * 100}%, var(--dp-heat-2) ${(HEAT_STOPS[2] / 30) * 100}%, var(--dp-heat-3) 100%)`;
+
+/** The one legend: "0%", the ramp as a 6 px bar, "30% APR", and (Bubbles, Race) a ringed dot and "Extra payment". */
+export function HeatLegend({ extra = false }: { extra?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-micro text-secondary-ink" data-testid="picture-legend">
+      <span className="inline-flex items-center gap-2">
+        <span>0%</span>
+        <span aria-hidden="true" className="block h-[6px] w-[84px] rounded-full" style={{ background: RAMP_CSS }} />
+        <span>30% APR</span>
+      </span>
+      {extra ? (
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="relative inline-block h-[17px] w-[17px] rounded-full border-[1.5px] border-secondary-ink">
+            <span className="absolute inset-[3px] rounded-full bg-secondary-ink" />
+          </span>
+          <span>Extra payment</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A debt's tooltip title: its place in the plan's order, then its name. */
+export const victimTitle = (index: number, name: string): string => `Victim #${index + 1} · ${name}`;

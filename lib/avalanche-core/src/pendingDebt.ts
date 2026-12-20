@@ -50,6 +50,16 @@ export function inPayoffPopulation(d: { status?: string | null }): boolean {
 }
 
 /**
+ * ⭐ A FINISHED DEBT (owner's decision, 2026-12-19): archived, owing nothing (≤ $0.005, netted) and carrying an anchor (`originalBalance` above 0).
+ * It is PAID, and keeps counting toward "% paid" (its anchor is in both the basis and the paid amount) and shows on the Debt picture as a paid
+ * cluster. An archived debt that still owes something, or has no anchor, was taken off the plan, not paid: it stays out of every figure.
+ * ONE function owns the rule; nothing else decides it. It never puts a debt back on the plan: `inPayoffPopulation` is unchanged.
+ */
+export function isPaidOffDebt(d: PendingAwareDebt & { originalBalance?: number | string | null; status?: string | null }): boolean {
+  return (d.status ?? "active") === "archived" && effectiveDebtBalance(d) <= 0.005 && (Number(d.originalBalance ?? 0) || 0) > 0;
+}
+
+/**
  * ⭐ (WP4b) WHAT A DEBT'S "% PAID" IS MEASURED AGAINST: the larger of its anchor
  * (`originalBalance`) and what it owes now, netted ({@link effectiveDebtBalance}).
  * A debt that owes more than its anchor — put on the plan at $0.00, or charged

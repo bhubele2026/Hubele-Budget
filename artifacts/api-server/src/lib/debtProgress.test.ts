@@ -167,9 +167,9 @@ describe("payoffPct — the population and the basis (WP4b)", () => {
   const table: Array<{ name: string; rows: Row[]; preWp4: number | null; wp4: number | null; after: number | null }> = [
     { name: "one active debt, half paid", rows: [active("500.00", "1000.00")], preWp4: 50, wp4: 50, after: 50 },
     {
-      name: "+ an ARCHIVED debt paid to $0 — out of both sides",
+      name: "+ an ARCHIVED debt paid to $0 — in as paid (finished debts count, 2026-12-19)",
       rows: [active("500.00", "1000.00"), { status: "archived", balance: "0.00", originalBalance: "1000.00" }],
-      preWp4: 75, wp4: 50, after: 50,
+      preWp4: 75, wp4: 50, after: 75,
     },
     {
       name: "+ an archived debt with a balance left (taken off the plan) — out",
@@ -203,9 +203,9 @@ describe("payoffPct — the population and the basis (WP4b)", () => {
       preWp4: 25, wp4: 25, after: 22.727272727272727,
     },
     {
-      name: "only archived debts: nothing to show (null), never 0% or 100%",
+      name: "only finished archived debts: all of it is paid (100)",
       rows: [{ status: "archived", balance: "0.00", originalBalance: "1000.00" }],
-      preWp4: 100, wp4: null, after: null,
+      preWp4: 100, wp4: null, after: 100,
     },
   ];
   const close = (got: number | null, want: number | null) =>

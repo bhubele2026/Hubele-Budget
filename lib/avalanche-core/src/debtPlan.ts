@@ -18,7 +18,7 @@ import {
   type SimDebt,
   type SimResult,
 } from "./index";
-import { inPayoffPopulation, payoffBasisOf } from "./pendingDebt";
+import { inPayoffPopulation, isPaidOffDebt, payoffBasisOf } from "./pendingDebt";
 
 /**
  * A debt as the plan reads it: the simulator's fields plus where each figure
@@ -249,7 +249,8 @@ export function milestonesFor(simulation: SimResult, debts: PlanDebt[]): Milesto
     // (`payoffBasisOf`; `balance` here is already netted).
     const population = debts.filter(inPayoffPopulation);
     const basisById = new Map(population.map((d) => [d.id, payoffBasisOf(d)] as const));
-    const sumBasis = population.reduce((s, d) => s + basisById.get(d.id)!, 0);
+    // A finished debt (archived, owing nothing, anchored) keeps counting, exactly as `payoffPct` counts it: its anchor is in the basis and all paid.
+    const sumBasis = population.reduce((s, d) => s + basisById.get(d.id)!, 0) + debts.filter(isPaidOffDebt).reduce((s, d) => s + Number(d.originalBalance), 0);
     let pctAt: (i: number) => number;
     let startPct: number;
     if (sumBasis > 0) {
