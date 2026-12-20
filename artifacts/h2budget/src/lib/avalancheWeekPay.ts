@@ -10,6 +10,7 @@
 // payment. Type-only imports: nothing here reaches the landing chunk.
 
 import { weekdayDate } from "@/lib/dates";
+import { MAX_NAMED_DEBTS } from "@/lib/forecastEventKinds";
 import type { AvalancheWeeklyLastPaid, AvalancheWeeklyPlan, AvalancheWeeklyWeek } from "@workspace/api-client-react";
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
@@ -22,6 +23,14 @@ export function dayName(weekday: number): string {
 export function weekCardLabel(w: Pick<AvalancheWeeklyWeek, "targets" | "nextTarget">, nameOf: (saved: string) => string = (s) => s): string {
   if (w.targets.length > 0) return w.targets.map((t) => nameOf(t.name)).join(" + ");
   return w.nextTarget ? nameOf(w.nextTarget.name) : "—";
+}
+
+/**
+ * The debts a payment pays, as the Forecast words them (`shortEventLabel`): more than `MAX_NAMED_DEBTS` read "11 debts" (the
+ * names open on a click), else the names as they were. `count` is how many debts the payment pays.
+ */
+export function countedDebtWords(targets: ReadonlyArray<unknown>, namesWords: string): { text: string; counted: boolean } {
+  return targets.length > MAX_NAMED_DEBTS ? { text: `${targets.length} debts`, counted: true } : { text: namesWords, counted: false };
 }
 
 /** "Today", else "Fri Nov 13" (the weekday is the point of a payment day) — a household day, with no timezone in the way. */

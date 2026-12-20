@@ -56,7 +56,26 @@ import { loadLinkedCards, type LinkedCard } from "./linkedCardBalance";
 
 export type DebtRow = typeof debtsTable.$inferSelect;
 
-export type PendingEntry = { total: number; count: number };
+/** `latestOn`: the newest day among the rows that net the balance (the day the figure last moved), when there is one. */
+export type PendingEntry = { total: number; count: number; latestOn?: string };
+/** One payment that nets a debt, by its day. */
+export type PaymentDay = { on: string; cents: number };
+
+/**
+ * ⭐ THE DAY A DEBT'S NETTED FIGURE REACHED $0: the day of the payment, oldest first, on which what is paid and not yet posted first
+ * covers the balance the creditor reports. Null when the balance is already $0 (that is the archive path, read from history) or
+ * the payments do not cover it. Read from the stored payment rows, never typed.
+ */
+export function nettedToZeroOn(reportedBalance: number, payments: readonly PaymentDay[]): string | null {
+  const need = Math.round(reportedBalance * 100);
+  if (!(need > 0)) return null;
+  let sum = 0;
+  for (const p of [...payments].sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0))) {
+    sum += p.cents;
+    if (sum >= need) return p.on;
+  }
+  return null;
+}
 
 function later(a: Date | null | undefined, b: Date | null | undefined): Date | null {
   if (!a) return b ?? null;
@@ -123,6 +142,8 @@ function isManualRow(r: Pick<PendingRowInput, "source" | "plaidTransactionId" | 
 export function pendingFromRows(
   rows: readonly PendingRowInput[],
   asOfDayByDebt: ReadonlyMap<string, string | null>,
+  /** Filled, when given, with each counted payment's day and cents (read only; the totals do not depend on it). */
+  dated?: Map<string, PaymentDay[]>,
 ): Map<string, PendingEntry> {
   const out = new Map<string, PendingEntry>();
   for (const r of rows) {
@@ -135,10 +156,13 @@ export function pendingFromRows(
     if (!isManualRow(r) && classifyLiabilityRow(r)?.kind !== "payment") continue;
     const asOfDay = asOfDayByDebt.get(r.debtId) ?? null;
     if (asOfDay && r.occurredOn.slice(0, 10) <= asOfDay) continue;
-    const cur = out.get(r.debtId) ?? { total: 0, count: 0 };
+    const cur: PendingEntry = out.get(r.debtId) ?? { total: 0, count: 0 };
     cur.total += amt;
     cur.count += 1;
+    const day = r.occurredOn.slice(0, 10);
+    if (!cur.latestOn || day > cur.latestOn) cur.latestOn = day;
     out.set(r.debtId, cur);
+    if (dated) dated.set(r.debtId, [...(dated.get(r.debtId) ?? []), { on: r.occurredOn.slice(0, 10), cents: Math.round(amt * 100) }]);
   }
   return out;
 }
@@ -198,8 +222,8 @@ export async function loadPendingPayments(
 export async function loadPendingPaymentsDetailed(
   householdId: string,
   debts: DebtRow[],
-): Promise<{ pending: Map<string, PendingEntry>; linked: Map<string, LinkedCard> }> {
-  if (debts.length === 0) return { pending: new Map(), linked: new Map() };
+): Promise<{ pending: Map<string, PendingEntry>; linked: Map<string, LinkedCard>; payments: Map<string, PaymentDay[]> }> {
+  if (debts.length === 0) return { pending: new Map(), linked: new Map(), payments: new Map() };
   const ids = debts.map((d) => d.id);
   const t = transactionsTable;
   // The claim a row confirmed, if any: one claim per confirming row (a unique
@@ -252,19 +276,23 @@ export async function loadPendingPaymentsDetailed(
     return !!r.debtId && day !== undefined && (day === null || r.occurredOn.slice(0, 10) > day);
   });
   const expired = await findExpiredHoldsAmong(householdId, afterAsOf);
+  const payments = new Map<string, PaymentDay[]>();
   const pending = pendingFromRows(
     rows
       .filter((r): r is typeof r & { debtId: string } => !!r.debtId)
       .map((r) => ({ ...r, confirmsClaim: r.confirmsClaim === true, expiredHold: expired.has(r.id) })),
     asOfDay,
+    payments,
   );
   // A recorded payment the card has not posted is paid, not posted: it nets the bank's figure.
   for (const [id, l] of linked) {
     if (l.unposted.count === 0) continue;
-    const cur = pending.get(id) ?? { total: 0, count: 0 };
-    pending.set(id, { total: cur.total + l.unposted.total, count: cur.count + l.unposted.count });
+    const cur: PendingEntry = pending.get(id) ?? { total: 0, count: 0 };
+    const latestOn = [cur.latestOn, l.unposted.latestOn].filter((d): d is string => !!d).sort().pop();
+    pending.set(id, { total: cur.total + l.unposted.total, count: cur.count + l.unposted.count, ...(latestOn ? { latestOn } : {}) });
+    payments.set(id, [...(payments.get(id) ?? []), ...l.unpostedPayments.map((c) => ({ on: c.occurredOn.slice(0, 10), cents: c.cents }))]);
   }
-  return { pending, linked };
+  return { pending, linked, payments };
 }
 
 /**
@@ -279,7 +307,7 @@ export async function loadPendingPaymentsDetailed(
 export async function withPendingPayments(
   householdId: string,
   debts: DebtRow[],
-): Promise<Array<DebtRow & { pendingPaymentTotal: string | null }>> {
+): Promise<Array<DebtRow & { pendingPaymentTotal: string | null; pendingLatestOn: string | null }>> {
   const { pending: pendingByDebt, linked } = await loadPendingPaymentsDetailed(householdId, debts);
   return debts.map((d) => {
     const pending = pendingByDebt.get(d.id) ?? null;
@@ -290,6 +318,8 @@ export async function withPendingPayments(
       ...(card ? { balance: card.bank.toFixed(2) } : {}),
       pendingPaymentTotal:
         pending && pending.total > 0 ? pending.total.toFixed(2) : null,
+      // The day the netted figure last moved (the newest payment it nets), for the date beside the Cards page's Owed.
+      pendingLatestOn: pending && pending.total > 0 ? (pending.latestOn ?? null) : null,
     };
   });
 }

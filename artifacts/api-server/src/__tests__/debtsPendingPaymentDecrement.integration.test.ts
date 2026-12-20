@@ -206,7 +206,7 @@ describe("(#421) pending tagged-payment decrement on debts API", () => {
     // Before the refresh (read directly: GET /debts would refresh this 2-day-old
     // debt first): the tagged $200 is pending.
     const pre = await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!]);
-    expect(pre.get(debt!.id)).toEqual({ total: 200, count: 1 });
+    expect(pre.get(debt!.id)).toMatchObject({ total: 200, count: 1 });
 
     // Refresh: applyLiabilityToDebt bumps plaidLastSyncedAt to "now" and the
     // creditor balance to 800. Yesterday's payment is now on or before the
@@ -565,17 +565,17 @@ describe("(#421) pending tagged-payment decrement on debts API", () => {
       .values([payment(addDaysISO(today, -12), "200.00"), payment(addDaysISO(today, -3), "50.00")])
       .returning({ id: transactionsTable.id });
     // 12 days old and still pending: expired — only the 3-day-old 50 nets.
-    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toEqual({ total: 50, count: 1 });
+    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toMatchObject({ total: 50, count: 1 });
     // Kill switch: the base nets both.
     vi.stubEnv("EXPIRED_HOLDS_RULE", "off");
     try {
-      expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toEqual({ total: 250, count: 2 });
+      expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toMatchObject({ total: 250, count: 2 });
     } finally {
       vi.unstubAllEnvs();
     }
     // It posts (in place): the posted payment nets.
     await db.update(transactionsTable).set({ pending: false }).where(eq(transactionsTable.id, old!.id));
-    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toEqual({ total: 250, count: 2 });
+    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toMatchObject({ total: 250, count: 2 });
   });
 
   // ⭐ (F6 round 5, review finding 2) A young pending card payment of the same
@@ -621,12 +621,12 @@ describe("(#421) pending tagged-payment decrement on debts API", () => {
       // An older payment, 12 days old: expired on its own.
       row(addDaysISO(today, -12), "PAYMENT - THANK YOU", "200.00", true),
     ]);
-    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toEqual({ total: 150, count: 1 });
+    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toMatchObject({ total: 150, count: 1 });
     const body = await getDebt(debt!.id);
     expect([body.pendingPaymentTotal, body.pendingPaymentCount]).toEqual(["150.00", 1]);
     vi.stubEnv("EXPIRED_HOLDS_RULE", "off");
     try {
-      expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toEqual({ total: 350, count: 2 });
+      expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt!])).get(debt!.id)).toMatchObject({ total: 350, count: 2 });
     } finally {
       vi.unstubAllEnvs();
     }

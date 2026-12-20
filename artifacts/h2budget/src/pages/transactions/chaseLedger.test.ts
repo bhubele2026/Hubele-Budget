@@ -9,6 +9,8 @@ import {
   flattenLedgerPages,
   ledgerRowLabels,
   moneyOrNull,
+  pendingInRange,
+  registerRowCount,
   sampleDays,
   splitAtToday,
   toBulkFilter,
@@ -189,5 +191,20 @@ describe("(PR14 review M1) counted amounts", () => {
     const row = (a: string) => ({ amount: a, countsInBalance: true, balanceAmount: a });
     expect(sumCounted([row("0.10"), row("0.20")])).toBe(0.3);
     expect(sumCounted([row("-82.92"), { amount: "-63.21", countsInBalance: false, balanceAmount: "0.00" }])).toBe(-82.92);
+  });
+});
+
+describe("(small truths T4-7) the Register's pending rows and count", () => {
+  const at = (occurredOn: string) => ({ occurredOn });
+  const week = { from: "2026-12-20", to: "2026-12-26" };
+  it("pendingInRange keeps the window's days only, both ends in", () => {
+    const rows = ["2026-12-19", "2026-12-20", "2026-12-26", "2026-12-27"].map(at);
+    expect(pendingInRange(rows, week).map((r) => r.occurredOn)).toEqual(["2026-12-20", "2026-12-26"]);
+    expect(pendingInRange([at("2026-12-22T12:00:00Z")], week)).toHaveLength(1);
+  });
+  it("registerRowCount adds the pending rows shown after today to the server's count, and waits for it", () => {
+    expect(registerRowCount(null, [at("2026-12-23")], "2026-12-21")).toBeNull();
+    expect(registerRowCount(0, [], "2026-12-21")).toBe(0);
+    expect(registerRowCount(3, [at("2026-12-21"), at("2026-12-23"), at("2026-12-24")], "2026-12-21")).toBe(5);
   });
 });

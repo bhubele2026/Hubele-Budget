@@ -17,6 +17,11 @@ vi.mock("@workspace/api-client-react/features", () => ({
 vi.mock("@/hooks/use-card-names", () => ({
   useCardNames: () => ({ prefs: { names: {}, brands: {} }, debtName: (d: { name: string }) => d.name, savedName: (n: string) => n }),
 }));
+// The pop-up itself is pinned elsewhere; here its source (the names it opens) is what counts.
+const opened: { sources: Array<{ title: string; query: { initialData: { pieces: Array<{ label: string }> } } }> } = { sources: [] };
+vi.mock("@/components/details/useDetails", () => ({
+  useDetails: () => ({ open: (src: never) => { opened.sources.push(src); }, node: null }),
+}));
 const settings: { cadence: "weekly" | "monthly" } = { cadence: "weekly" };
 vi.mock("@workspace/api-client-react", () => ({
   useGetAvalancheSettings: () => ({ data: { extraCadence: settings.cadence, extraWeekday: 5 } }),
@@ -106,6 +111,37 @@ describe("PayThisFridayCard", () => {
     expect(screen.queryByText(/^All /)).toBeNull();
     expect(screen.getByTestId("pay-friday-amount").textContent).toContain("$1,881");
     expect(screen.getByTestId("pay-friday-amount").textContent).toContain(".47");
+  });
+});
+
+// Small truths T4.6: Overview and Debt word the debts of a payment as the Forecast does ("11 debts") and open the names.
+describe("a payment to many debts reads as a count, the names one click away", () => {
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ debtId: `d${i}`, name: `Card ${i + 1}`, amount: 10, paidOff: false }));
+  const many = () => weekly({ weeks: [week({ targets: eleven, paid: 110 })] });
+
+  it("the Overview row reads '11 debts' and a click lists every name", () => {
+    plan.current = many();
+    opened.sources = [];
+    wrap(<PayThisFridayRow />);
+    expect(screen.getByTestId("pay-friday-debt").textContent).toBe("11 debts");
+    fireEvent.click(screen.getByTestId("pay-friday-debts-open"));
+    expect(opened.sources).toHaveLength(1);
+    expect(opened.sources[0]!.title).toBe("Pay this Friday");
+    expect(opened.sources[0]!.query.initialData.pieces.map((p) => p.label)).toEqual(eleven.map((t) => t.name));
+  });
+
+  it("the Debt card reads '11 debts' too", () => {
+    plan.current = many();
+    wrap(<PayThisFridayCard chips={<span>chip</span>} monthly={null} />);
+    expect(screen.getByTestId("pay-friday-debt").textContent).toBe("11 debts");
+    expect(screen.getByTestId("pay-friday-debts-open")).toBeTruthy();
+  });
+
+  it("two debts or fewer keep their names, as the Forecast does", () => {
+    plan.current = weekly({ weeks: [week({ targets: eleven.slice(0, 2), paid: 20 })] });
+    wrap(<PayThisFridayRow />);
+    expect(screen.getByTestId("pay-friday-debt").textContent).toBe("Card 1 + Card 2");
+    expect(screen.queryByTestId("pay-friday-debts-open")).toBeNull();
   });
 });
 

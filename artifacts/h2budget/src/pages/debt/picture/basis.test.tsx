@@ -4,7 +4,7 @@ import { payoffPct } from "@workspace/avalanche-core";
 import { paidSoFar, withPaidDebts, buildWeeklyPicture, type PictureData, type WeeklyPictureInput } from "./pictureData";
 import { Bubbles } from "./Bubbles";
 import { headline } from "./PicturePanel";
-import { piecePlan, dollarsAt } from "./bubbleLayout";
+import { piecePlan, dollarsAt, ringCaps, slotCaps } from "./bubbleLayout";
 import { useClock, type Clock } from "./useClock";
 
 afterEach(() => {
@@ -86,6 +86,49 @@ describe("pieces cut from the starting balance", () => {
     const rings = [...document.querySelectorAll('[data-r="slot"]')].filter((r) => r.getAttribute("opacity") !== "0");
     expect(rings).toHaveLength(piecePlan(p).count.reduce((s, v) => s + v, 0));
     cleanup();
+  });
+});
+
+// Small truths T4.4: an empty ring means paid, nothing else. A debt with no minimum GROWS; it is drawn bigger, never as a ring.
+describe("a ring means paid, nothing else", () => {
+  // Made up: one card grows (1,000 → 1,200 → 1,500) before the extra lands and clears it; one is paid down as usual.
+  const GROW: WeeklyPictureInput = {
+    today: "2026-11-10",
+    weeks: ["2026-11-13", "2026-11-20", "2026-11-27", "2026-12-04"],
+    debts: [
+      { debtId: "g1", name: "Elm card", apr: 0.25, balance: 1000, owed: [1200, 1500, 1500, 0], firstExtraWeek: 3, payoffDate: "2026-12-04" },
+      { debtId: "g2", name: "Oak card", apr: 0.1, balance: 1000, owed: [800, 600, 300, 0], firstExtraWeek: 0, payoffDate: "2026-12-04" },
+    ],
+    debtFreeDate: "2026-12-04",
+    ranOutOfTime: false,
+  };
+  const grown = (): PictureData => buildWeeklyPicture(GROW, new Map([["g1", { name: "Elm card", apr: 0.25 }], ["g2", { name: "Oak card", apr: 0.1 }]]))!;
+  const ringsOf = (id: string, p: PictureData) =>
+    [...document.querySelectorAll(`.dp-bub[data-b="${p.debts.findIndex((d) => d.id === id)}"] [data-r="slot"]`)].filter((r) => r.getAttribute("opacity") !== "0");
+
+  it("a debt that grows is bigger and has no ring, today or while it grows; a debt that is paid down leaves its ring", () => {
+    motion(true);
+    const p = grown();
+    expect(p.debts.find((d) => d.id === "g1")!.basis).toBe(1500);
+    expect(p.debts.find((d) => d.id === "g1")!.ringBasis).toBe(1000);
+    render(<H p={p} />);
+    const peak = p.xs.findIndex((_, i) => p.debts.find((d) => d.id === "g1")!.series[i] === 1500);
+    for (const i of [0, peak]) {
+      act(() => clock.seek(p.xs[i]!));
+      expect(ringsOf("g1", p)).toHaveLength(0);
+    }
+    // the other card has paid down by the last real point before it is gone: its ring stands
+    act(() => clock.seek(p.xs[peak]!));
+    expect(ringsOf("g2", p).length).toBeGreaterThan(0);
+    // and the grown card, once paid off, leaves its ring: paid
+    act(() => clock.seek(p.xMax));
+    expect(ringsOf("g1", p).length).toBeGreaterThan(0);
+    cleanup();
+  });
+
+  it("a debt that does not grow keeps the rings it always had (ring caps equal the slot caps)", () => {
+    const p = withBasis(25000, 8200);
+    for (const d of p.debts) expect(ringCaps(d, piecePlan(p).piece[p.debts.indexOf(d)]!, piecePlan(p).count[p.debts.indexOf(d)]!)).toEqual(slotCaps(d.basis, piecePlan(p).piece[p.debts.indexOf(d)]!, piecePlan(p).count[p.debts.indexOf(d)]!));
   });
 });
 

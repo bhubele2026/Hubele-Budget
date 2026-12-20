@@ -158,7 +158,7 @@ describe("(WP2) the sync tags a debt-linked card's PAYMENTS only", () => {
 
     // And the pending reader nets the two payments only.
     const pending = await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt]);
-    expect(pending.get(debt.id)).toEqual({ total: 2715.71, count: 2 });
+    expect(pending.get(debt.id)).toMatchObject({ total: 2715.71, count: 2 });
   });
 
   it("⭐ (WP2 review) a payment the household typed, merged with the feed's own row, is still pending — once", async () => {
@@ -174,7 +174,7 @@ describe("(WP2) the sync tags a debt-linked card's PAYMENTS only", () => {
       userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, occurredOn: next, description: "Blue card",
       amount: "500.00", source: "manual", debtId: debt.id,
     });
-    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt])).get(debt.id)).toEqual({ total: 500, count: 1 });
+    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt])).get(debt.id)).toMatchObject({ total: 500, count: 1 });
 
     nextSyncResponse.added = [
       {
@@ -198,7 +198,7 @@ describe("(WP2) the sync tags a debt-linked card's PAYMENTS only", () => {
     });
     // Before the fix its Plaid id made it a "feed" row; "Blue card" read as a
     // credit and the payment silently left pending.
-    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt])).get(debt.id)).toEqual({ total: 500, count: 1 });
+    expect((await loadPendingPayments(TEST_HOUSEHOLD_ID, [debt])).get(debt.id)).toMatchObject({ total: 500, count: 1 });
   });
 
   it("a refund the OLD sync tagged keeps its stored tag (no rewrite) and is still not counted as a payment", async () => {

@@ -111,6 +111,14 @@ payments.
    */
   pendingPaymentCount?: number | null;
   /**
+   * The day an ACTIVE debt's netted figure reached $0: the day of the payment (paid, not yet posted by the creditor) on
+which what is paid first covers the balance the creditor reports. Read from the stored payment rows. Null when the
+debt is not netted to $0 (an archived debt's month comes from its balance history).
+
+   * @nullable
+   */
+  paidOffOn?: string | null;
+  /**
    * (WP2) When the balance on this row was read (ISO instant): for a
 Plaid-sourced linked debt, the later of its account's liability
 fetch and `plaidLastSyncedAt`; otherwise `lastBalanceUpdate`.

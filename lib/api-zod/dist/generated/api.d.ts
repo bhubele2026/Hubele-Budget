@@ -2387,6 +2387,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -2471,6 +2472,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2519,6 +2521,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2568,6 +2571,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -2652,6 +2656,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2700,6 +2705,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2803,6 +2809,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -2887,6 +2894,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2935,6 +2943,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -2991,6 +3000,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -3075,6 +3085,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -3123,6 +3134,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -3179,6 +3191,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -3263,6 +3276,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -3311,6 +3325,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -4802,6 +4817,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     minPaymentSource: zod.ZodEnum<["plaid", "manual"]>;
     pendingPaymentTotal: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     pendingPaymentCount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    paidOffOn: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     liabilityAsOf: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     statement: zod.ZodOptional<zod.ZodUnion<[zod.ZodObject<{
         date: zod.ZodString;
@@ -4886,6 +4902,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;
@@ -4934,6 +4951,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     plaidConsentExpirationLastRefreshError?: string | null | undefined;
     pendingPaymentTotal?: string | null | undefined;
     pendingPaymentCount?: number | null | undefined;
+    paidOffOn?: string | null | undefined;
     liabilityAsOf?: string | null | undefined;
     statement?: {
         date: string;

@@ -37,13 +37,13 @@ describe("pendingFromRows — the day rule", () => {
     expect(pendingOf([row({ occurredOn: AS_OF_DAY })])).toBeNull();
   });
   it("a payment dated the day AFTER the as-of day is pending", () => {
-    expect(pendingOf([row({ occurredOn: day(10) })])).toEqual({ total: 2615.71, count: 1 });
+    expect(pendingOf([row({ occurredOn: day(10) })])).toMatchObject({ total: 2615.71, count: 1 });
   });
   it("a payment dated before the as-of day is in the balance", () => {
     expect(pendingOf([row({ occurredOn: day(8) })])).toBeNull();
   });
   it("no as-of (the balance was never read): every payment counts", () => {
-    expect(pendingOf([row({ occurredOn: day(1) })], new Map([[DEBT, null]]))).toEqual({ total: 2615.71, count: 1 });
+    expect(pendingOf([row({ occurredOn: day(1) })], new Map([[DEBT, null]]))).toMatchObject({ total: 2615.71, count: 1 });
   });
 });
 
@@ -102,8 +102,8 @@ describe("pendingFromRows — the claim rule and the totals", () => {
       ],
       m,
     );
-    expect(out.get(DEBT)).toEqual({ total: 250, count: 2 });
-    expect(out.get("debt-blue")).toEqual({ total: 40, count: 1 });
+    expect(out.get(DEBT)).toMatchObject({ total: 250, count: 2 });
+    expect(out.get("debt-blue")).toMatchObject({ total: 40, count: 1 });
     expect(out.has("debt-other")).toBe(false);
   });
 });

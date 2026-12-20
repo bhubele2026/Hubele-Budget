@@ -30,6 +30,8 @@ import {
   balanceAsOfForDebt,
   loadPendingPaymentsDetailed,
   type PendingEntry,
+  type PaymentDay,
+  nettedToZeroOn,
 } from "../lib/debtPending";
 import type { LinkedCard } from "../lib/linkedCardBalance";
 import { loadLatestStatements, type DebtStatementFact } from "../lib/debtLedger";
@@ -104,6 +106,7 @@ function shapeDebt(
   pendingByDebt: Map<string, PendingEntry> = new Map(),
   statementByDebt: Map<string, DebtStatementFact> = new Map(),
   linkedByDebt: Map<string, LinkedCard> = new Map(),
+  paymentsByDebt: Map<string, PaymentDay[]> = new Map(),
 ) {
   const acct = d.plaidAccountId ? accountById.get(d.plaidAccountId) : null;
   // ⭐ (F1 item 4) A bank-linked card: the one balance (`lib/linkedCardBalance.ts`), read-time only.
@@ -118,6 +121,8 @@ function shapeDebt(
     ...(card ? { balance: card.bank.toFixed(2) } : {}),
     pendingPaymentTotal: pending && pending.total > 0 ? pending.total.toFixed(2) : null,
     pendingPaymentCount: pending && pending.count > 0 ? pending.count : null,
+    // ⭐ The day an ACTIVE debt's netted figure reached $0 (paid, not posted, covering what the creditor reports); null otherwise.
+    paidOffOn: d.status === "active" ? nettedToZeroOn(Number(card ? card.bank : d.balance), paymentsByDebt.get(d.id) ?? []) : null,
     liabilityAsOf: asOf ? asOf.toISOString() : null,
     // (WP2) The creditor's real last statement (`debt_statements`), or null.
     statement: statementByDebt.get(d.id) ?? null,
@@ -187,12 +192,12 @@ function shapeDebt(
  */
 export async function shapeDebts(householdId: string, rows: DebtRow[]) {
   const accountIds = rows.map((r) => r.plaidAccountId).filter((v): v is string => !!v);
-  const [{ accountById, itemById }, { pending: pendingByDebt, linked }, statementByDebt] = await Promise.all([
+  const [{ accountById, itemById }, { pending: pendingByDebt, linked, payments }, statementByDebt] = await Promise.all([
     loadAccountContext(householdId, accountIds),
     loadPendingPaymentsDetailed(householdId, rows),
     loadLatestStatements(householdId, rows.map((r) => r.id)),
   ]);
-  return rows.map((r) => shapeDebt(r, accountById, itemById, pendingByDebt, statementByDebt, linked));
+  return rows.map((r) => shapeDebt(r, accountById, itemById, pendingByDebt, statementByDebt, linked, payments));
 }
 
 async function refreshLinkedDebt(

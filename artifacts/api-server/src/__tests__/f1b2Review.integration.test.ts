@@ -60,6 +60,7 @@ import { classifyLedgerRowsThroughToday } from "../lib/ledgerCashRows";
 import { markPairedClaims } from "../lib/pairedClaimCash";
 import { buildForecastLedger } from "../lib/forecastLedger";
 import { loadLinkedCards, unpostedPayments } from "../lib/linkedCardBalance";
+import { owedFigureAsOf } from "../lib/amexSummary";
 import { findAvalanchePaymentCategoryId } from "../lib/avalanchePaymentCategory";
 
 const CARD_CLAIMS = 185000;
@@ -376,6 +377,19 @@ describe("fixes 2, 3 and 5: one card figure on every page", () => {
     const s = await get(`/amex/summary?accountId=${cardExt.a}&from=2026-12-01&to=2026-12-18`);
     expect(s.owed.current).toBe("8700.00");
     expect(s.scope.cards[0].owed).toBe("8700.00");
+  });
+
+  it("⭐ (small truths T4-2) the date beside Owed is the date of the figure: the day it last moved when a payment after the bank's reading is netted, else the reading's own", async () => {
+    const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    const asOfDay = async (k: string) => day((await get(`/amex/summary?accountId=${cardExt[k]}&from=2026-12-01&to=2026-12-18`)).owed.asOf);
+    expect(await asOfDay("a")).toBe("2026-12-17"); // read Dec 16; the card's own payment row of Dec 17 is netted: 8,700 is Dec 17's figure
+    expect(await asOfDay("e")).toBe("2026-12-17"); // read Dec 16; a payment recorded for Dec 17 is netted
+    expect(await asOfDay("b")).toBe("2026-12-16"); // nothing netted after the reading: the figure IS the reading
+    expect(await asOfDay("c")).toBe("2026-12-16");
+    const everything = await get(`/amex/summary?accountId=all&from=2026-12-01&to=2026-12-18`);
+    expect(day(everything.owed.asOf)).toBe("2026-12-17"); // the newest of the cards' figures
+    expect(owedFigureAsOf("2026-12-16T14:00:00.000Z", [null, undefined])).toBe("2026-12-16T14:00:00.000Z");
+    expect(owedFigureAsOf("2026-12-16T14:00:00.000Z", ["2026-12-15", "2026-12-19"])).toBe("2026-12-19T18:00:00.000Z");
   });
 
   it("fix 5: a figure read more than the grace after the claim already holds it; the lone claim after the read still subtracts", async () => {

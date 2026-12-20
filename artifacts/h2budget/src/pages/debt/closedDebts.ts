@@ -20,8 +20,10 @@ import { fmtMonth } from "@/lib/avalanche";
 // from rate or rounding never keeps a card stuck in the "active" layout.
 const PAID_OFF_EPSILON = 0.005;
 
+// A card paid past its balance reads a CREDIT (a negative figure, which the bank keeps and the server archives at: `<= 0.005`).
+// That is paid off the same as exactly $0.00: the sign never keeps a finished card out of "Paid off" or out of its month.
 export function isPaidOff(balance: number): boolean {
-  return Number.isFinite(balance) && Math.abs(balance) < PAID_OFF_EPSILON;
+  return Number.isFinite(balance) && balance < PAID_OFF_EPSILON;
 }
 
 // Parse a YYYY-MM-DD snapshot date in the local calendar so the rendered
@@ -72,6 +74,12 @@ export function killMonthForHistory(
   return parseRecordedOn(sorted[firstZeroIdx].recordedOn);
 }
 
+
+/** The month label of a day the server names (`Debt.paidOffOn`, "2026-12-19" → "Dec 2026"); null when there is none. */
+export function paidOffMonthLabel(on: string | null | undefined): string | null {
+  const d = on ? parseRecordedOn(on.slice(0, 10)) : null;
+  return d ? fmtMonth(d) : null;
+}
 
 export interface ClosedDebts {
   /** Paid in full: active at $0, or archived at a best-known $0.00. */
@@ -130,7 +138,9 @@ export function useClosedDebts(debts: Debt[] | undefined): ClosedDebts {
       pending: liabsPending,
       killLabel: (id: string) => {
         const k = killMonthByDebtId.get(id) ?? null;
-        return k ? fmtMonth(k) : null;
+        if (k) return fmtMonth(k);
+        // An ACTIVE debt netted to $0 (paid, not yet posted): the day of the payment that covered it, read from the stored rows (the server's `paidOffOn`).
+        return paidOffMonthLabel((debts ?? []).find((d) => d.id === id)?.paidOffOn);
       },
       words,
     };

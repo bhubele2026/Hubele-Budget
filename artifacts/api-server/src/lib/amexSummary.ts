@@ -328,6 +328,21 @@ export async function readClassifiedCardRows(
 /**
  * ⭐ `GET /amex/summary`. See the file header and the AmexSummary schema.
  */
+/**
+ * (Small truths T4-2) The date beside the Owed figure is the figure's own. A debt-linked card's figure is the bank's
+ * reading less the payments netted after it, so it moved on the day of the newest payment netted: the later of the
+ * reading's instant and that day (as noon in the household's day, which reads as the same calendar day).
+ */
+export function owedFigureAsOf(readingAsOf: string, nettedDays: ReadonlyArray<string | null | undefined>): string {
+  let best = readingAsOf;
+  for (const d of nettedDays) {
+    if (!d) continue;
+    const at = `${d}T18:00:00.000Z`;
+    if (at > best) best = at;
+  }
+  return best;
+}
+
 export async function buildAmexSummary(householdId: string, ownerUserId: string, q: AmexSummaryQuery) {
   const scope = await resolveCardScope(householdId, ownerUserId, q);
   const { from, to, period, prefs, roster, scopeRows, scopeIds } = scope;
@@ -394,6 +409,11 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
     const n = nettedDebts.get(d.id);
     return n ? Math.round(effectiveDebtBalance(n) * 100) / 100 : null;
   };
+  /** The newest day of the payments the card's netted figure holds beyond the bank's reading (null: it is the reading itself). */
+  const figureMovedOn = (internalId: string): string | null => {
+    const d = debtByInternal.get(internalId);
+    return d && linkedCards.has(d.id) ? (nettedDebts.get(d.id)?.pendingLatestOn ?? null) : null;
+  };
   const netOfUnposted = (a: AmexAnchorAnswer, internalIds: readonly string[]): number | null => {
     if (a.amexEndingBalance == null) return null;
     if (a.source !== "plaid") return a.amexEndingBalance;
@@ -459,7 +479,13 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
   const owed = {
     current: owedNow == null ? null : money(toCents(owedNow)),
     statement: one?.debtId ? (statements?.get(one.debtId)?.balance ?? null) : null,
-    asOf: anchor.source === "missing" ? null : anchor.asOf,
+    asOf:
+      anchor.source === "missing"
+        ? null
+        : // A bank-linked card's figure is the netted one (`debtOwedOf`): its date is when that figure last moved.
+          anchor.source === "plaid" && (allSum != null || (scopeIdsOwed.length === 1 && debtOwedOf(scopeIdsOwed[0]!) != null))
+          ? owedFigureAsOf(anchor.asOf, scopeIdsOwed.map(figureMovedOn))
+          : anchor.asOf,
     source: anchor.source,
     tracked,
   };
