@@ -73,11 +73,11 @@ import { nameWithMask } from "@/lib/accountIdentity";
 
 const LIST_LIMIT = CARDS_LIST_LIMIT;
 /** Phone: tighter cells (the table stays whole at 390 px); from `sm` up the shared table padding. */
-const cell = `${td} !px-1.5 sm:!px-4`;
+const cell = `${td} !px-1.5 sm:!px-4 md:!px-3`;
 /** Phone: the category cell keeps room for a whole category name (the select fills it), so it never clips. */
-const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0`;
-const cellNum = `${tdNum} !px-1.5 sm:!px-4`;
-const head = `${th} !px-1.5 sm:!px-4`;
+const catCell = `${cell} min-w-[7.5rem] min-[380px]:min-w-[8.5rem] sm:min-w-0 md:!px-2`;
+const cellNum = `${tdNum} !px-1.5 sm:!px-4 md:!px-3`;
+const head = `${th} !px-1.5 sm:!px-4 md:!px-3`;
 const SHOWN_FIRST = 13;
 const MODES: ReadonlyArray<{ value: RangeMode; label: string }> = [
   { value: "wk", label: "Week" },
@@ -527,10 +527,10 @@ export default function CardsPage() {
                       onCheckedChange={(v) => setSelected(v === true ? new Set(shown.map((t) => t.id)) : new Set())}
                     />
                   </th>
-                  <th scope="col" className={`${head} hidden sm:table-cell sm:w-24`}>Date</th>
+                  <th scope="col" className={`${head} hidden sm:table-cell sm:w-24 md:w-20`}>Date</th>
                   <th scope="col" className={head}>Merchant</th>
-                  <th scope="col" className={`${head} hidden md:table-cell md:w-32`}>Card</th>
-                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-80`}>Category</th>
+                  <th scope="col" className={`${head} hidden md:table-cell md:w-20`}>Card</th>
+                  <th scope="col" className={`${head} min-[380px]:w-40 sm:w-48 md:w-72`}>Category</th>
                   <th scope="col" className={`${head} w-24 text-right sm:w-28`}>Amount</th>
                 </tr>
               </thead>
@@ -570,17 +570,18 @@ export default function CardsPage() {
                               aria-expanded={open}
                               onClick={() => setOpenRow(open ? null : t.id)}
                               data-testid={`cards-row-toggle-${t.id}`}
-                              className="press max-w-[6rem] truncate text-left font-medium text-foreground sm:max-w-[14rem]"
+                              title={merchant}
+                              className="press block max-w-[6rem] truncate text-left font-medium text-foreground sm:max-w-full"
                             >
                               {merchant}
                             </button>
-                            {t.pending ? <span className="ml-2 hidden sm:inline-block"><Chip>Pending</Chip></span> : null}
+                            {t.pending ? <span className="mt-0.5 hidden sm:block"><Chip>Pending</Chip></span> : null}
                             <span className="block text-micro text-secondary-ink sm:hidden">
                               {day}
                               {t.pending ? " · Pending" : ""}
                             </span>
                           </td>
-                          <td className={`${cell} hidden text-secondary-ink md:table-cell`}>
+                          <td className={`${cell} hidden whitespace-nowrap text-secondary-ink md:table-cell`}>
                             {(t.plaidAccountId && cardName.get(t.plaidAccountId)) || ""}
                           </td>
                           <td className={catCell}>
@@ -592,7 +593,7 @@ export default function CardsPage() {
                               direction={directionOfAmount(displayAmount(t.amount, null, t.source))}
                               amount={displayAmount(t.amount, null, t.source)}
                               onChange={(v) => void setCategory(t, v || null)}
-                              className={`w-full sm:w-36 md:w-72 ${counted(t.id) ? "!ring-bad" : ""}`}
+                              className={`w-full sm:w-36 md:w-full ${counted(t.id) ? "!ring-bad" : ""}`}
                             />
                           </td>
                           <td className={`${cellNum} whitespace-nowrap font-medium`} data-testid={`amount-${t.id}`}>

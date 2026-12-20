@@ -45,7 +45,9 @@ const PAGES = guard.PAGES.filter((p) => !ONLY || ONLY.includes(p.id));
 mkdirSync(OUT, { recursive: true });
 
 /** Cuts that are meant. Each: a selector (matches the cut element) and why. Empty on purpose: add only with a reason. */
-const ALLOW: Array<{ sel: string; why: string }> = [];
+const ALLOW: Array<{ sel: string; why: string }> = [
+  { sel: '[data-testid^="cards-row-toggle-"][title]', why: "Cards: the merchant is the column that gives way; it is cut with an ellipsis and carries the whole name in its title (the table geometry check fails a cut with no title)" },
+];
 
 const servers: ChildProcess[] = [];
 let distDir: string | null = null;
@@ -123,10 +125,85 @@ const MEASURE = String.raw`(function (allow) {
   return out;
 })`;
 
+
+/** No two cells of one table row (or header) may have text boxes that intersect, a cell's text must stay inside its cell, and the table must stay inside its card. */
+const TABLE_GEOMETRY = String.raw`(function (sel) {
+  const out = [];
+  const textBox = (cell) => {
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    const add = (rc) => { if (rc.width < 1 || rc.height < 1) return; l = Math.min(l, rc.left); t = Math.min(t, rc.top); r = Math.max(r, rc.right); b = Math.max(b, rc.bottom); };
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!(n.textContent || "").trim()) continue;
+      const el = n.parentElement; if (!el) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === "hidden" || cs.display === "none") continue;
+      const range = document.createRange(); range.selectNodeContents(n);
+      // text cut by an ellipsis is drawn only inside its own box
+      const clip = el.closest("[class*=truncate]") || null;
+      for (const rc of range.getClientRects()) {
+        if (clip) { const cr = clip.getBoundingClientRect(); add({ left: Math.max(rc.left, cr.left), right: Math.min(rc.right, cr.right), top: rc.top, bottom: rc.bottom, width: Math.min(rc.right, cr.right) - Math.max(rc.left, cr.left), height: rc.height }); } else add(rc);
+      }
+    }
+    for (const c of cell.querySelectorAll("select, button, input")) { const rc = c.getBoundingClientRect(); if (rc.width > 0 && !c.closest("[class*=truncate]")) add(rc); }
+    return l === Infinity ? null : { l, t, r, b };
+  };
+  for (const table of document.querySelectorAll(sel)) {
+    const box = table.parentElement.getBoundingClientRect();
+    if (table.parentElement.scrollWidth > table.parentElement.clientWidth + 1) out.push("table scrolls sideways: " + table.parentElement.scrollWidth + " > " + table.parentElement.clientWidth);
+    for (const row of table.querySelectorAll("tr")) {
+      const cells = Array.from(row.cells).filter((c) => c.getBoundingClientRect().width > 0 && getComputedStyle(c).display !== "none" && c.colSpan === 1);
+      const boxes = cells.map((c) => ({ c, b: textBox(c) }));
+      for (const { c, b } of boxes) {
+        if (!b) continue;
+        const cr = c.getBoundingClientRect();
+        if (b.r > cr.right + 1 || b.r > box.right + 1) out.push("text leaves its cell: " + (c.textContent || "").trim().slice(0, 30) + " (" + Math.round(b.r) + " > " + Math.round(Math.min(cr.right, box.right)) + ")");
+      }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i].b, b = boxes[j].b;
+        if (!a || !b) continue;
+        if (a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5) out.push("cells overlap: " + (boxes[i].c.textContent || "").trim().slice(0, 24) + " / " + (boxes[j].c.textContent || "").trim().slice(0, 24));
+      }
+      // a long merchant cut with an ellipsis carries the whole name in its title
+      for (const el of row.querySelectorAll("[class*=truncate]")) if (el.scrollWidth > el.clientWidth + 1 && !el.title) out.push("cut with no title: " + (el.textContent || "").trim().slice(0, 30));
+    }
+  }
+  return out;
+})`;
+
 const results: Array<{ ok: boolean; name: string; detail?: string }> = [];
+
+// Cards table: every width from 1280 up, Week/Month/Year, Both and one card: no overlaps, no sideways scroll, the card name on one line.
+async function cardsCases(browser: import("@playwright/test").Browser): Promise<void> {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const w of [1280, 1366, 1440, 1536]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
+      await ctx.addInitScript("window.__name = (f) => f;");
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(NOW));
+      const amex = guard.PAGES.find((p) => p.id === "amex")!;
+      for (const scope of ["Both", "Card A"]) for (const mode of ["Week", "Month", "Year"]) {
+        const label = `cards-table @${w} ${scheme} ${scope}/${mode}`;
+        const miss = await visit(page, BASE, amex);
+        if (miss) { results.push({ ok: false, name: `${label}: loaded`, detail: miss }); continue; }
+        await page.getByRole("button", { name: scope, exact: true }).first().click().catch(() => {});
+        await page.getByRole("button", { name: mode, exact: true }).first().click().catch(() => {});
+        await page.waitForTimeout(900);
+        const found = (await page.evaluate(`${TABLE_GEOMETRY}("table.table-fixed")`)) as string[];
+        const wrap = (await page.evaluate(`Array.from(document.querySelectorAll('[data-testid^="row-amex-"] td')).filter((c) => { if (!/^Card [AB]$/.test((c.textContent||"").trim())) return false; const r = document.createRange(); r.selectNodeContents(c); return new Set(Array.from(r.getClientRects()).filter((x) => x.width > 0).map((x) => Math.round(x.top / 4))).size > 1; }).length`)) as number;
+        const side = (await page.evaluate(`document.documentElement.scrollWidth > window.innerWidth + 1`)) as boolean;
+        const rows = (await page.evaluate(`document.querySelectorAll('[data-testid^="row-amex-"]').length`)) as number;
+        const bad = [...found, ...(wrap ? [`${wrap} card names wrap`] : []), ...(side ? ["page scrolls sideways"] : []), ...(rows === 0 && mode === "Week" && scope === "Both" ? ["no rows"] : [])];
+        if (bad.length === 0) results.push({ ok: true, name: label });
+        else results.push({ ok: false, name: label, detail: bad.slice(0, 4).join("; ") });
+      }
+      await ctx.close();
+    }
+  }
+}
 await up();
 const browser = await chromium.launch();
 try {
+  if (!ONLY || ONLY.includes("amex")) await cardsCases(browser);
   for (const scheme of ["light", "dark"] as const) {
     for (const w of [1280, 1440]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, colorScheme: scheme, reducedMotion: "reduce", timezoneId: TZ, extraHTTPHeaders: { "x-guard-appearance": "none" } });
