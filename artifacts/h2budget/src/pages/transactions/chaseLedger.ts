@@ -94,6 +94,27 @@ export function splitAtToday(
 }
 
 /**
+ * (Small truths T4-7) The pinned Pending group lists the account's pending rows of the VIEWED window only: a week
+ * shows that week's rows, never last week's still-settling ones (they show when their own week is open).
+ */
+export function pendingInRange<T extends { occurredOn: string }>(rows: readonly T[], range: { from: string; to: string }): T[] {
+  return rows.filter((r) => {
+    const day = r.occurredOn.slice(0, 10);
+    return day >= range.from && day <= range.to;
+  });
+}
+
+/**
+ * (Small truths T4-7) The header's row count: the server's count of the window through today (pending rows in it
+ * are in that count) plus the pending rows shown dated after today, which that window never asks for. Null
+ * while the server's count is not in.
+ */
+export function registerRowCount(matching: number | null, shownPending: ReadonlyArray<{ occurredOn: string }>, today: string): number | null {
+  if (matching == null) return null;
+  return matching + shownPending.filter((r) => r.occurredOn.slice(0, 10) > today).length;
+}
+
+/**
  * The loaded pages as one list, in the server's order. A row the cursor hands
  * back twice (its sort key changed between pages) is listed once.
  */
