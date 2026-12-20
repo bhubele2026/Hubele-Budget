@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { useSpine } from "@/hooks/useSpine";
-import { bankMatches } from "@/lib/bankMatches";
+import { bankMatches, offAmount } from "@/lib/bankMatches";
 import { shortDateOfInstant } from "@/lib/dates";
 import { bankBalanceView } from "@/lib/bankBalance";
 import { lastKnown } from "@/lib/lastKnown";
@@ -95,13 +95,13 @@ export default function OverviewChecking() {
           {match?.state === "matches" ? (
             <Chip tone="good" data-testid="overview-matches">Matches bank</Chip>
           ) : match?.state === "off" ? (
-            <Chip tone="bad" data-testid="overview-matches">Off {whole(match.difference)}</Chip>
+            <Chip tone="bad" data-testid="overview-matches">Off {offAmount(match.difference)}</Chip>
           ) : match ? (
             <Chip data-testid="overview-matches">Not checked</Chip>
           ) : null}
           {match?.history ? (
             <span className="self-center text-micro text-hero-ink" data-testid="overview-check-history">
-              Earlier check{match.history.checkedAt ? ` ${shortDateOfInstant(match.history.checkedAt)}` : ""}: off {whole(match.history.difference)}
+              Earlier check{match.history.checkedAt ? ` ${shortDateOfInstant(match.history.checkedAt)}` : ""}: off {offAmount(match.history.difference)}
             </span>
           ) : null}
           {low && low.kind !== "none" && low.value != null && lowDay ? (

@@ -173,7 +173,7 @@ describe("Overview: the five cards, in the mockup's order", () => {
     off.bankConfidence.bankBalance = "2240.40";
     h.spine = { ...h.spine, data: off };
     wrap(<DashboardPage />);
-    expect(screen.getByTestId("overview-matches").textContent).toBe("Off $35");
+    expect(screen.getByTestId("overview-matches").textContent).toBe("Off $35.00");
     cleanup();
     const none = spine();
     none.bankConfidence.bankBalance = null as unknown as string;

@@ -64,6 +64,7 @@ export function OwnerBankHealthSweepSection() {
   return (
     <div className="space-y-3" data-testid="card-owner-bank-health-sweep">
       <div className="space-y-3">
+        <div className="flex justify-end sm:pr-4">
         <button
           type="button"
           className={btnSecondarySm}
@@ -74,6 +75,7 @@ export function OwnerBankHealthSweepSection() {
         >
           {runSweep.isPending ? "Running…" : "Health check"}
         </button>
+        </div>
 
         {result && (
           <div

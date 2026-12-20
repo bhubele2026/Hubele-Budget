@@ -27,7 +27,7 @@ import { BigNumber, Card, Chip, GrowFill, Label, MediumNumber, cents, table, td,
 import { Collapse } from "@/components/collapse";
 import { useRise } from "@/lib/motion";
 import { useSpine } from "@/hooks/useSpine";
-import { bankMatches } from "@/lib/bankMatches";
+import { bankMatches, offAmount } from "@/lib/bankMatches";
 import { shortDateOfInstant } from "@/lib/dates";
 import { useReadyMark } from "@/lib/perfMarks";
 import { isDay, presetOf, presetRange, PRESETS, sanitizeRange, type Preset } from "./banking/reviewDates";
@@ -146,7 +146,7 @@ function BankAndH2({
   const known = bank != null && h2 != null;
   const verdict = bankMatches({ status: check.status, difference: check.difference, checkedAt: check.checkedAt, bank, h2 });
   const same = verdict.state === "matches";
-  const ownDiff = verdict.state === "off" && verdict.difference != null ? cents(verdict.difference) : null;
+  const ownDiff = verdict.state === "off" && verdict.difference != null ? offAmount(verdict.difference) : null;
   const identity = [d.account.institution, maskOf(d.account.mask) || null].filter(Boolean).join(" ");
   const span = spanWords(range.from, range.to).toUpperCase();
   const reviewDiff = check.status === "off_by" && !check.stale ? () => setExplainOpen(true) : undefined;
@@ -195,7 +195,7 @@ function BankAndH2({
             {pending != null && pending > 0 ? <Chip data-testid="br-pending">{pending} pending</Chip> : null}
             {verdict.history ? (
               <span className="text-micro text-hero-ink" data-testid="br-check-history">
-                Earlier check{verdict.history.checkedAt ? ` ${shortDateOfInstant(verdict.history.checkedAt)}` : ""}: off {cents(verdict.history.difference)}
+                Earlier check{verdict.history.checkedAt ? ` ${shortDateOfInstant(verdict.history.checkedAt)}` : ""}: off {offAmount(verdict.history.difference)}
               </span>
             ) : null}
             {check.status === "off_by" && !check.stale ? <CheckExplain open={explainOpen} onOpenChange={setExplainOpen} triggerClassName="text-micro text-hero-ink" /> : null}

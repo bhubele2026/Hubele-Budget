@@ -5,6 +5,11 @@
  * difference. A stored check never decides the verdict: when it disagrees with the pair it comes back as `history`
  * (a small dated line: when it was checked, what it found), nothing more.
  */
+import { fmtMoney } from "./money";
+
+/** The ONE way a reconcile difference prints, on Banking and the Overview alike: cents, so under a dollar never reads as a clean dollar. */
+export const offAmount = (difference: number | null): string => fmtMoney(difference);
+
 export type MatchState = "matches" | "off" | "differs" | "unknown";
 
 export interface MatchInput {
