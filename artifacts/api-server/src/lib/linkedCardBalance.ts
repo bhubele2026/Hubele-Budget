@@ -84,7 +84,7 @@ export interface LinkedCard {
   /** When the bank's figure was read. */
   fetchedAt: Date | null;
   /** Recorded payments the card has not posted yet. */
-  unposted: { total: number; count: number };
+  unposted: { total: number; count: number; latestOn?: string };
   /** `bank − unposted`, never below 0: the one balance. */
   balance: number;
 }
@@ -183,7 +183,7 @@ export async function loadLinkedCards(
       debtId: d.id,
       bank,
       fetchedAt: a.fetchedAt ?? null,
-      unposted: { total, count: unposted.length },
+      unposted: { total, count: unposted.length, ...(unposted.length > 0 ? { latestOn: unposted.reduce((m, c) => (c.occurredOn > m ? c.occurredOn : m), "") } : {}) },
       balance: Math.max(0, Math.round((bank - total) * 100) / 100),
     });
   }
