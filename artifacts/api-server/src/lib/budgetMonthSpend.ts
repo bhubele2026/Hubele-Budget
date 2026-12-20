@@ -4,11 +4,11 @@
 // behind a figure from the very same read: one snapshot, one pairing of pending and posted rows, one filing, one split
 // expansion, one pass of `aggregateBudgetMonth`. So a figure and its rows cannot disagree. Moved here from the route,
 // unchanged (the route's answer is pinned byte for byte by clickIn2Unchanged.integration.test.ts). Reads only.
-import { and, eq, sql } from "drizzle-orm";
-import { db, transactionsTable } from "@workspace/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { db, debtsTable, plaidAccountsTable, transactionsTable } from "@workspace/db";
 import { findSupersededPendingForRange } from "./supersededPending";
 import { uncategorizedCategoryIds } from "./pendingFiling";
-import { aggregateBudgetMonth } from "./budgetActuals";
+import { aggregateBudgetMonth, budgetExclusions, type LinkedCardFacts } from "./budgetActuals";
 import { loadPaymentTwins, withSkipped } from "./paymentTwins";
 import { patchRows, patchSupersede, type CorrectionOverlay } from "./correctionOverlay";
 import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
@@ -18,7 +18,8 @@ import { monthEndExclusive } from "./monthBounds";
 export async function readBudgetMonthSpend(
   householdId: string,
   monthStart: string,
-  allCats: ReadonlyArray<{ id: string; name: string }>,
+  // debtId and sourceKind are REQUIRED: a caller that leaves them out fails to compile instead of skipping the card rule.
+  allCats: ReadonlyArray<{ id: string; name: string; debtId: string | null; sourceKind: string | null }>,
   opts: { overlay?: CorrectionOverlay | null } = {},
 ) {
   const monthEndStr = monthEndExclusive(monthStart);
@@ -82,9 +83,26 @@ export async function readBudgetMonthSpend(
       // under the envelope the hand-recorded payment was filed in.
       const twins = await loadPaymentTwins(householdId, monthStart, addDaysISO(monthEndStr, -1), tx);
       // (Q2) A dry run reads the rows and the pairs' filing as a proposed fix would leave them.
+      // ⭐ The cards H2 reads, in this same snapshot: each linked debt, its account's type, and when the card's own feed
+      // starts (its earliest row). `budgetExclusions` decides from these; a linked debt alone is not proof.
+      const linked = await tx
+        .select({ debtId: debtsTable.id, debtType: debtsTable.type, accountType: plaidAccountsTable.type, accountId: plaidAccountsTable.accountId })
+        .from(debtsTable)
+        .innerJoin(plaidAccountsTable, eq(debtsTable.plaidAccountId, plaidAccountsTable.id))
+        .where(eq(debtsTable.householdId, householdId));
+      const firsts = linked.length
+        ? await tx
+            .select({ accountId: transactionsTable.plaidAccountId, first: sql<string | null>`min(${transactionsTable.occurredOn})` })
+            .from(transactionsTable)
+            .where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.plaidAccountId, linked.map((l) => l.accountId))))
+            .groupBy(transactionsTable.plaidAccountId)
+        : [];
+      const firstOn = new Map(firsts.map((f) => [f.accountId, f.first] as const));
+      const cards: LinkedCardFacts[] = linked.map((l) => ({ ...l, firstRowOn: firstOn.get(l.accountId) ?? null }));
       return {
         supersede: withSkipped(patchSupersede(supersede, opts.overlay), twins.skipIds),
         monthRows: patchRows(monthRows, opts.overlay),
+        cards,
       };
     },
     { isolationLevel: "repeatable read", accessMode: "read only" },
@@ -95,6 +113,8 @@ export async function readBudgetMonthSpend(
   const uncategorizedIds = uncategorizedCategoryIds(allCats);
   // (PR-A) Category totals of split rows come from their splits.
   const splitParts = expandSplits(snapshot.monthRows, await loadSplitsByTxn(householdId, { from: monthStart, to: addDaysISO(monthEndStr, -1) }));
-  const monthSpend = aggregateBudgetMonth(snapshot.monthRows, snapshot.supersede, { uncategorizedIds }, splitParts);
-  return { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend };
+  // ⭐ A payment to a credit card H2 already reads counts on no line: `budgetExclusions` (lib/budgetActuals.ts).
+  const exclusions = budgetExclusions(allCats, snapshot.cards, monthStart);
+  const monthSpend = aggregateBudgetMonth(snapshot.monthRows, snapshot.supersede, { uncategorizedIds }, splitParts, exclusions);
+  return { monthEndStr, snapshot, uncategorizedIds, splitParts, monthSpend, exclusions };
 }
