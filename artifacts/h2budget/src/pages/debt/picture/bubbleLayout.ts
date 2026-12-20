@@ -295,9 +295,8 @@ export function pillBoxWidth(p: PictureData, j: number, label?: string): number 
 type Static = { locals: Local[]; capR: number[][]; centre: Array<[number, number]>; cpos: Array<Array<[number, number]>>; pill: Array<Box | null>; label: string[] };
 /** Operations counters, read by the speed test: packing attempts (one full pass placing every cluster), and plan points laid out (the scale search visits none). */
 export const perf = { packs: 0, points: 0 };
-/** The most pack attempts one scale search may spend, and the longest it may run (ms), whichever comes first; then the best fit so far is used. */
+/** The most pack attempts one scale search may spend; then the best fit so far is used. A count, never a clock: the same book lays out the same on a slow machine and a fast one. */
 export const PACK_CAP = 40;
-const SEARCH_MS = 120;
 let packBudget = Infinity;
 const staticCache = new WeakMap<object, Map<string, Static | null>>();
 const gridCache = new Map<string, Array<[number, number]>>();
@@ -575,11 +574,10 @@ export function bubbleK(p: PictureData, width: number, height: number): number {
   if (hit !== undefined) return hit;
   const max = Math.max(...capsOf(p).flat(), 1);
   const kMax = Math.min((0.3 * height) / Math.sqrt(max), (0.5 * Math.min(width, height) - EDGE) / Math.sqrt(max));
-  // One search, a fixed small number of pack attempts and a time cap; no plan point is visited. Whether a scale fits is decided by the static arrangement alone
+  // One search, a fixed small number of pack attempts; no plan point is visited. Whether a scale fits is decided by the static arrangement alone
   // (every cluster's circle, pill and reserved tag strip); the tag itself is placed lazily for the point shown.
   packBudget = PACK_CAP;
-  const t0 = performance.now();
-  const over = () => packBudget <= 0 || performance.now() - t0 > SEARCH_MS;
+  const over = () => packBudget <= 0;
   const fits = (kk: number) => staticArr(p, kk, width, height, true) !== null;
   // No scale can pack more circle area than the frame holds (circles never fill more than ~80% of it): start the search under that, not at the top.
   const areaCaps = capsOf(p).flat().reduce((t, v) => t + v, 0);
