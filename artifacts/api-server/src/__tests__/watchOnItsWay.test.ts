@@ -2,6 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { detectOnItsWay, ON_ITS_WAY_WATCH_DAYS } from "../monitor/detectors/onItsWay";
 import { isSkip } from "../monitor/detectors/watchHelpers";
+import { onItsWayFactsOf } from "../monitor/onItsWayFacts";
 import type { Finding, MonitorFacts } from "../monitor/types";
 
 const TODAY = "2026-12-20";
@@ -37,5 +38,10 @@ describe("on_its_way", () => {
   it("nothing held: nothing found (so an open finding closes); a read that failed is a skip, never a close", () => {
     expect(run([])).toEqual([]);
     expect(detectOnItsWay(facts(null))).toEqual({ skipped: "the payments on their way were not read" });
+  });
+
+  it("the facts carry the look's own day and the ledger's own holds", () => {
+    const f = onItsWayFactsOf({ rows: [{ id: "t1", date: "2026-12-12", cents: 40000, accountId: "A", accountName: "Harbor Sample", mask: "1111", description: "x", pending: false }], cents: 40000 }, "2027-01-20");
+    expect(f).toEqual({ today: "2027-01-20", rows: [{ id: "t1", date: "2026-12-12", cents: 40000, card: "Harbor Sample", mask: "1111" }] });
   });
 });

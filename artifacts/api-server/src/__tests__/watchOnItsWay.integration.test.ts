@@ -58,6 +58,27 @@ beforeEach(async () => {
 });
 
 describe("the Watch's on-its-way check", () => {
+  it("a finding raised at day 8 is still open at day 60, the hold intact, and closes only when paired (or returned, or marked)", async () => {
+    const pay = await row(CARD, "400.00", "2026-12-12", "Online Payment - Thank You");
+    await look();
+    const [raised] = await findings();
+    expect(raised).toMatchObject({ dedupeKey: `on_its_way:${pay.id}`, resolvedAt: null });
+    for (const dayN of [30, 60]) {
+      vi.setSystemTime(new Date(NOW.getTime() + dayN * 86_400_000));
+      await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + dayN * 86_400_000 + ++ticks * 60_000) });
+      const open = await findings();
+      expect(open, `day ${dayN}`).toHaveLength(1);
+      expect(open[0]!.id).toBe(raised!.id);
+      expect(open[0]!.resolvedAt, `day ${dayN}`).toBeNull();
+      expect((await onItsWayFor(HH, OWNER)).cents, `day ${dayN}`).toBe(40000);
+    }
+    // Returned by the card: the hold ends and the finding closes.
+    await row(CARD, "-400.00", "2027-02-10", "PAYMENT RETURNED");
+    await runWatch(HH, { trigger: "manual", ownerUserId: OWNER, now: new Date(NOW.getTime() + 61 * 86_400_000 + ++ticks * 60_000) });
+    expect((await findings())[0]!.resolvedAt).not.toBeNull();
+    vi.setSystemTime(NOW);
+  });
+
   it("a hold of 7 days is no finding; at 8 days it is one; two looks leave one finding, still open, and the hold stays", async () => {
     const seven = await row(CARD, "400.00", "2026-12-13", "Online Payment - Thank You");
     await look();
