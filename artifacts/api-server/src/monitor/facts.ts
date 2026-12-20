@@ -1,3 +1,4 @@
+import { withManagedLinePlan } from "../lib/avalancheLinePlan";
 import { and, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import {
   db,
@@ -130,8 +131,9 @@ export async function loadMonitorFacts(
     loadWeeklySplit(householdId, ownerUserId),
   ]);
 
-  // Categories: this month's spend against this month's line.
-  const plannedByCat = new Map(lines.map((l) => [l.categoryId, num(l.planned)]));
+  // Categories: this month's spend against this month's line (the managed Avalanche line reads the setting).
+  const linesPlanned = await withManagedLinePlan(householdId, month.start, lines, "planned", todayISO);
+  const plannedByCat = new Map(linesPlanned.map((l) => [l.categoryId, num(l.planned)]));
   const trailingByCat = new Map<string, number>();
   if (trailing) {
     const months = Math.max(1, trailing.range.daysCovered / (365 / 12));

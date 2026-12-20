@@ -21,6 +21,7 @@
 //
 // ⚠️ READ-ONLY. Stateless: nothing is written.
 
+import { withManagedLinePlan } from "./avalancheLinePlan";
 import { and, eq, sql } from "drizzle-orm";
 import {
   db,
@@ -140,7 +141,9 @@ export async function loadCategoryPlans(householdId: string, todayISO: string): 
     { uncategorizedIds: uncategorized },
     splitParts,
   );
-  const plannedBy = new Map(lines.map((l) => [l.categoryId, l.plannedAmount] as const));
+  const plannedBy = new Map(
+    (await withManagedLinePlan(householdId, monthStart, lines, "plannedAmount", todayISO)).map((l) => [l.categoryId, l.plannedAmount] as const),
+  );
   const out: AffordCategoryPlan[] = [];
   for (const c of manual) {
     const planned = plannedBy.get(c.id);
