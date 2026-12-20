@@ -518,10 +518,12 @@ export default function BudgetPage() {
   };
 
   const rowList = (rows: readonly EnvelopeRow[], groupKey: string, tone?: "ink" | "money", incoming = false, fold = false) => {
-    const live = rows.filter((r) => r.plan > 0 || r.spent > 0 || r.id === openId);
+    // A card that was paid this month is never an "empty" row and never folded away, even with no plan and nothing counted as spent.
+    const paidOf = (r: EnvelopeRow) => Number.parseFloat(lineById.get(r.id)?.cardPaidAmount ?? "0") || 0;
+    const live = rows.filter((r) => r.plan > 0 || r.spent > 0 || paidOf(r) > 0 || r.id === openId);
     const empty = rows.length - live.length;
     const shown = showEmpty[groupKey] ? rows : live;
-    const keep = (r: EnvelopeRow, i: number) => !fold || foldOpen || i < DEBT_ROWS_SHOWN || r.over > 0 || r.id === openId;
+    const keep = (r: EnvelopeRow, i: number) => !fold || foldOpen || i < DEBT_ROWS_SHOWN || r.over > 0 || paidOf(r) > 0 || r.id === openId;
     const visible = shown.filter(keep);
     const hidden = shown.filter((r, i) => !keep(r, i));
     const folded = fold && hidden.length >= 2;
