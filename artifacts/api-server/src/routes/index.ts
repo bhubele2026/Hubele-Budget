@@ -43,12 +43,15 @@ import whatsNewRouter from "./whatsNew";
 import watchAskRouter from "./watchAsk";
 import watchReviewRouter from "./watchReview";
 import { ledgerWriteFence } from "../middlewares/ledgerWriteFence";
+import { responseCache } from "../lib/responseCache";
 
 const router: IRouter = Router();
 
 // (P2) A write moves the forecast ledger's write generation, so no read that
 // starts after it joins a build from before it (lib/ledgerShare.ts).
 router.use(ledgerWriteFence);
+// (PERF) The page endpoints' finished answers, kept while the household's data revision has not moved.
+router.use(responseCache);
 router.use(healthRouter);
 router.use(dashboardRouter);
 router.use(transactionsRouter);

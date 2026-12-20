@@ -9,6 +9,7 @@ import {
 import { eq } from "drizzle-orm";
 import { getOwnerEmail } from "./requireOwner";
 import { addAuthMs } from "../lib/requestTiming";
+import { internalCaller } from "../lib/internalCaller";
 
 declare global {
   namespace Express {
@@ -326,6 +327,33 @@ export async function requireAuth(
   // guaranteed present + stable per Clerk account, so get-or-create is now
   // idempotent per person. Fall back to the custom claim only if auth.userId
   // is somehow absent.
+  // (PERF) The server's own page warm (lib/internalCaller.ts): loopback + a boot-time secret only. It may act ONLY as a
+  // person who is a member of a household right now: no membership row = 401. It never signs anybody up (no household,
+  // no default rows, no Clerk call), whatever happened to the member since the warm listed them.
+  const internal = internalCaller(req);
+  if (internal) {
+    try {
+      const [m] = await db
+        .select({ householdId: householdMembersTable.householdId, ownerUserId: householdsTable.ownerUserId })
+        .from(householdMembersTable)
+        .innerJoin(householdsTable, eq(householdsTable.id, householdMembersTable.householdId))
+        .where(eq(householdMembersTable.userId, internal));
+      if (m) {
+        req.actualUserId = internal;
+        req.userId = internal;
+        req.householdId = m.householdId;
+        req.householdOwnerId = m.ownerUserId;
+        authDone();
+        next();
+        return;
+      }
+    } catch {
+      /* fall through to the refusal */
+    }
+    authDone();
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
   const actualUserId =
     auth?.userId ??
     (auth?.sessionClaims as unknown as { userId?: string } | undefined)

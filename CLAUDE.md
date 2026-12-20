@@ -77,6 +77,18 @@ to get the household out of debt; correctness and trust beat everything.
   two `features` operations, which kept the whole generated sub-module in the
   entry chunk; they now come from the main module, the sub-module is its own
   lazy chunk, and the open path measured 616.6 KB (cap = measured + 5 KB).
+- **The server keeps each page answer while the household's data has not moved**
+  (`api-server/src/lib/responseCache.ts`, PERF-2). An allowlisted GET is served again,
+  byte for byte, only at the household data revision it was built at (database triggers,
+  migrations 0251 + 0270, move it on every committed write to every table a figure reads).
+  **A new GET endpoint is NOT cached until it is added to `RESPONSE_CACHE_PATHS`, and every
+  table it reads must have its revision trigger** (`responseCache.integration.test.ts`
+  records the tables the handlers read and fails on one without a trigger). A new table
+  that a cached handler reads gets its trigger in the same migration. After boot, a quiet
+  write, or the day's turn, the server asks its own API for the pages' first answers
+  (`lib/pageWarm.ts`) so the first open finds them kept. `RESPONSE_CACHE=off`,
+  `PAGE_WARM=off` turn them off. `Server-Timing` on every `/api` response says where the
+  time went (`rc.hit` = served from this cache). Measure with `scripts/perf/`.
 - **`routePrefetch.ts` and `App.tsx` move in lockstep on any route change.**
   Old links from the interim app (`/today`, `/activity`, `/plan/*`,
   `/household/*`, `/recap`, `/design`) are mapped in `lib/legacyRoutes.ts`,
