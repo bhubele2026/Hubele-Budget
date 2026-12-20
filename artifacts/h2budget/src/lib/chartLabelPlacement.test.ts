@@ -104,11 +104,15 @@ describe("(Clean forecast line) the calm chart's three plated labels", () => {
     const a = placeCalmLabels({ plot: desktop, todayX: 56, todayWidth: todayW, low: null, cushion: { y: 200, width: cushW }, curveSpan: through(210) });
     expect(a.cushion).toMatchObject({ end: "right", above: true });
     expect(a.cushion!.box.y1).toBeLessThanOrEqual(210 - AIR);
-    // A narrow plot, the rule near the bottom edge, the low label just above it: no place clears the low label,
-    // so the cushion label is dropped, never overlapped.
+    // A narrow plot, the rule near the bottom edge, the low label just above it: the low label's first spot leaves the cushion
+    // label no place, so (Polish Q2) the low label takes another spot that clears the line and the cushion label stands. They
+    // never overlap. (It used to drop the cushion label here.)
     const tight = placeCalmLabels({ plot: { x0: 56, x1: 180, y0: 14, y1: 314 }, todayX: 56, todayWidth: todayW, low: { dotX: 118, dotY: 270, width: 110, anchor: "middle" }, cushion: { y: 300, width: 110 } });
-    expect(tight.low).toMatchObject({ below: true, dy: 0 });
-    expect(tight.cushion).toBeNull();
+    expect(tight.cushion).not.toBeNull();
+    expect(hit(tight.low!.box, tight.cushion!.box)).toBe(false);
+    // And when no spot at all lets it stand (the plot is too small for both), it is dropped, never overlapped.
+    const cramped = placeCalmLabels({ plot: { x0: 56, x1: 150, y0: 14, y1: 80 }, todayX: 56, todayWidth: todayW, low: { dotX: 100, dotY: 50, width: 110, anchor: "middle" }, cushion: { y: 60, width: 110 } });
+    expect(cramped.cushion == null || !hit(cramped.low!.box, cramped.cushion.box)).toBe(true);
   });
 });
 

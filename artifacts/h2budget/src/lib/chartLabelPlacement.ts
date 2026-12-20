@@ -200,7 +200,7 @@ function farSpot(g: {
   offCurve: (b: Box) => boolean;
   offRule: (b: Box) => boolean;
   curveAt?: (x: number) => number | null;
-}): { box: Box } {
+}): Box[] {
   const { plot, dotX, dotY, width, inPlot, free, offCurve, offRule, curveAt } = g;
   const H = 15;
   const ups: number[] = [];
@@ -221,13 +221,13 @@ function farSpot(g: {
     }
   }
   cands.sort((a, b) => a.cost - b.cost);
-  const clear = cands.find((c) => offCurve(c.box));
-  if (clear) return { box: clear.box };
+  const clear = cands.filter((c) => offCurve(c.box));
+  if (clear.length > 0) return clear.slice(0, 40).map((c) => c.box);
   // No plate in the plot is clear of the line: the one with the least of it under, as far from the line as the plot allows.
   const least = [...cands].sort((a, b) => curveHits(a.box, curveAt) - curveHits(b.box, curveAt) || a.cost - b.cost)[0];
-  if (least) return { box: least.box };
+  if (least) return [least.box];
   const x0 = Math.max(plot.x0 + 2, Math.min(dotX - width / 2, plot.x1 - 2 - width));
-  return { box: { x0, x1: x0 + width, y0: dotY + 5, y1: dotY + 5 + H } };
+  return [{ x0, x1: x0 + width, y0: dotY + 5, y1: dotY + 5 + H }];
 }
 
 export function placeCalmLabels(g: {
@@ -262,6 +262,8 @@ export function placeCalmLabels(g: {
   const offRule = (b: Box) => !cushion || cushion.y < b.y0 - 2 || cushion.y > b.y1 + 2;
 
   let lowOut: CalmLabels["low"] = null;
+  let lowCands: NonNullable<CalmLabels["low"]>[] = [];
+  let farLow: (() => NonNullable<CalmLabels["low"]>[]) | null = null;
   if (low) {
     // The plate around the words; slid sideways when it would leave the plot (a low point near an edge).
     const pad = (b: Box, dy = 0): Box => {
@@ -277,25 +279,44 @@ export function placeCalmLabels(g: {
       anchors.map((anchor) => ({ below, anchor, dy, box: pad(lowBox(low.dotX, low.dotY, low.width, anchor, below), dy) })),
     );
     const ok = all.filter((c) => inPlot(c.box) && free(c.box));
-    const usual = ok.find((c) => offRule(c.box) && offCurve(c.box)) ?? ok.find((c) => offCurve(c.box));
-    if (usual) lowOut = { ...usual, leader: leaderFor(low.dotX, low.dotY, usual.box) };
-    else {
-      // ⭐ Nowhere near the dot is clear of the line: look further out (above and below, shifted left and right), keep the
-      // plate inside the plot, and let the leader make the link. Never a spot on the line.
-      const far = farSpot({ plot, dotX: low.dotX, dotY: low.dotY, width: low.width + 2 * PLATE_PAD, inPlot, free, offCurve, offRule, curveAt });
-      lowOut = { below: far.box.y0 > low.dotY, anchor: "middle", dy: 0, box: far.box, leader: leaderFor(low.dotX, low.dotY, far.box) };
-    }
+    const usual = [...ok.filter((c) => offRule(c.box) && offCurve(c.box)), ...ok.filter((c) => !(offRule(c.box) && offCurve(c.box)) && offCurve(c.box))];
+    lowCands = usual.map((c) => ({ ...c, leader: leaderFor(low.dotX, low.dotY, c.box) }));
+    // ⭐ Nowhere near the dot is clear of the line: look further out (above and below, shifted left and right), keep the
+    // plate inside the plot, and let the leader make the link. Never a spot on the line. The far spot also comes last
+    // when the near ones leave the cushion label no place.
+    farLow = () =>
+      farSpot({ plot, dotX: low.dotX, dotY: low.dotY, width: low.width + 2 * PLATE_PAD, inPlot, free, offCurve, offRule, curveAt }).map((box) => ({
+        below: box.y0 > low.dotY,
+        anchor: "middle" as const,
+        dy: 0,
+        box,
+        leader: leaderFor(low.dotX, low.dotY, box),
+      }));
+    if (lowCands.length === 0) lowCands = farLow();
   }
 
-  const cush: CalmLabels["cushion"] = cushion
-    ? placeCushionLabel({
-        plot,
-        y: cushion.y,
-        width: cushion.width,
-        curveSpan,
-        blockers: [today, lowOut?.box ?? null, ...blockers],
-        inside: inPlot,
-      })
-    : null;
+  const placeCushion = (lowBoxNow: Box | null) =>
+    cushion
+      ? placeCushionLabel({ plot, y: cushion.y, width: cushion.width, curveSpan, blockers: [today, lowBoxNow, ...blockers], inside: inPlot })
+      : null;
+  // The low label first; but when its first choice leaves the cushion label no place, the next spot that clears the line (and
+  // lets the cushion label stand) is taken instead. No spot lets it stand: the first choice, and the cushion label yields.
+  let cush: CalmLabels["cushion"] = null;
+  if (lowCands.length === 0) cush = placeCushion(null);
+  else {
+    lowOut = lowCands[0]!;
+    cush = placeCushion(lowOut.box);
+    if (cush == null && cushion) {
+      const more = farLow ? [...lowCands.slice(1), ...farLow()] : lowCands.slice(1);
+      for (const c of more) {
+        const alt = placeCushion(c.box);
+        if (alt) {
+          lowOut = c;
+          cush = alt;
+          break;
+        }
+      }
+    }
+  }
   return { today, cushion: cush, low: lowOut };
 }
