@@ -192,6 +192,24 @@ describe("index.css — the literal-duration kills stay, because dials cannot re
     for (const m of SRC.matchAll(/([^{}]*)::details-content[^{]*\{/g)) expect(m[1]).not.toContain(",");
   });
 
+  it("(Debt Picture) every class that animates or eases is killed under reduced motion and stopped in lite mode", () => {
+    const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    for (const c of [".dp-halo", ".dp-halo-dot", ".dp-ripple", ".dp-next-in"]) {
+      expect(kills, c).toMatch(new RegExp(`\\${c}\\b[^{]*\\{[^}]*animation:\\s*none\\s*!important`, "s"));
+      expect(SRC, c).toMatch(new RegExp(`html\\[data-motion="lite"\\][^{]*\\${c}\\b[^{]*\\{[^}]*animation:\\s*none`, "s"));
+    }
+    for (const c of [".dp-bub-in", ".dp-disc", ".dp-fade", ".dp-free", ".dp-dot", ".dp-trail"]) {
+      expect(kills, c).toMatch(new RegExp(`\\${c}\\b[^{]*\\{[^}]*transition:\\s*none\\s*!important`, "s"));
+      expect(SRC, c).toMatch(new RegExp(`html\\[data-motion="lite"\\][^{]*\\${c}\\b[^{]*\\{[^}]*transition:\\s*none`, "s"));
+    }
+    // Every keyframe the card declares belongs to one of the killed classes (no animation is written outside that list).
+    const names = [...SRC.matchAll(/@keyframes (dp-[a-z-]+)/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) {
+      for (const m of SRC.matchAll(new RegExp(`([^{}]+)\\{[^}]*animation:[^;}]*\\b${n}\\b`, "g"))) expect(m[1], n).toMatch(/\.dp-(halo|halo-dot|ripple|next-in)/);
+    }
+  });
+
   it("collapses Radix overlay lifecycles instead of removing them", () => {
     // An animation removed outright never fires `animationend`, so a Radix
     // overlay would stay mounted. Near-instant, not `none`.

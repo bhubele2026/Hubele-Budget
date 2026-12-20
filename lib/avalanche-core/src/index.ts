@@ -834,10 +834,11 @@ export function sortDebts<T extends SimDebt>(debts: T[]): T[] {
 // `./pendingDebt` (a sub-path export, like `./householdTime`), so the web app's
 // landing can net a debt balance without pulling this whole module — the
 // payoff simulator with it — into its entry chunk. Re-exported here, unchanged.
-import { effectiveDebtBalance, inPayoffPopulation, payoffBasisOf, type PendingAwareDebt } from "./pendingDebt";
+import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, type PendingAwareDebt } from "./pendingDebt";
 export {
   effectiveDebtBalance,
   inPayoffPopulation,
+  isPaidOffDebt,
   payoffBasisOf,
   pendingPaymentTotalOf,
   type PendingAwareDebt,
@@ -893,6 +894,11 @@ export function payoffPct(
   let sumBasis = 0;
   let sumOwed = 0;
   for (const d of debts) {
+    if (isPaidOffDebt(d)) {
+      // A finished debt keeps counting (owner, 2026-12-19): its anchor is all paid, so it adds to the basis and to what has been paid.
+      sumBasis += Number(d.originalBalance);
+      continue;
+    }
     if (!inPayoffPopulation(d)) continue;
     const basis = payoffBasisOf(d);
     if (basis <= 0) continue;

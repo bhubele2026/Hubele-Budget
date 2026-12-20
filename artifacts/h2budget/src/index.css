@@ -1418,9 +1418,12 @@ html[data-vt="page"]::view-transition-old(h2-tabs):only-child {
   @media (prefers-reduced-motion: reduce) {
     .skeleton, .skeleton-hero, .disclose[open] > :not(summary),
     .page-in, .page-out, .rise-in, .roll-in, .settle-in, .tile-glow,
-    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole {
+    .line-draw, .fill-fade, .mark-in, .body-in, .day-rise, .rise-soft, .page-whole,
+    .dp-halo, .dp-halo-dot, .dp-ripple, .dp-next-in {
       animation: none !important;
     }
+    .dp-ripple { display: none; }
+    .dp-bub-in, .dp-disc, .dp-fade, .dp-free, .dp-dot, .dp-trail { transition: none !important; }
     /* A figure simply shows its new value (figure-roll.tsx skips the roll in JS too). */
     .roll-out { display: none; }
     /* Tailwind's `animate-pulse` skeletons loop on a literal 2s: no dial reaches them. */
@@ -1890,28 +1893,111 @@ html[data-motion="lite"] .bar-rise { transition: none; }
   }
 }
 
-/* ── THE DEBT PICTURE (Debt page: Mountain and Race) ─────────────────────────
-   One block, appended. The blue steps are the owner-approved ramp (design/redesign/built/graphs); dark has its own
-   steps and its own pair for the race (--dp-ra the minimum-only step, --dp-rb the extra-payment step). The two
-   --dp-ink values are the text that sits on a dark step and on a light step. Charts read these, never a hex. */
+/* ── THE DEBT PICTURE (Debt page: Bubbles, Race and Mountain) ────────────────
+   One block, appended. Colour is the rate: the heat ramp (--dp-heat-*) is the same in all three views;
+   --dp-ghost-fill is the Mountain's stack behind the playhead. Charts read these, never a hex. */
 :root {
-  --dp-s1: #19315b;
-  --dp-s2: #2b4a80;
-  --dp-s3: #4468a6;
-  --dp-s4: #6a8cc4;
-  --dp-s5: #98b3de;
-  --dp-s6: #c6d5ef;
-  --dp-ra: #98b3de;
-  --dp-rb: #2b4a80;
   --dp-gap: hsl(var(--card));
+  --dp-ghost-fill: #e4e8ef; /* the Mountain behind the playhead: a plain grey, never a faded rate colour (that turns brown on dark) */
+  /* THE HEAT RAMP (Debt picture): colour is the rate. Four stops at 0%, 18%, 24% and 30% APR, the same in all three views.
+     White text holds 4.5:1 on every stop and on every mix between them (checked, light and dark). */
+  --dp-heat-0: #228278;
+  --dp-heat-1: #3f73c8;
+  --dp-heat-2: #7558c4;
+  --dp-heat-3: #c54f29;
+  --dp-on-heat: #ffffff;
+  /* The Next mark: orange that holds 3:1 against the card (brand orange #f68d2e is 2.4:1 on white), and dark text on it (>= 5:1). */
+  --dp-next: #e5700c;
+  --dp-on-next: #14110d;
+  --dp-shadow: drop-shadow(0 6px 10px rgb(17 24 39 / 0.16));
+  --dp-shadow-lift: drop-shadow(0 12px 18px rgb(17 24 39 / 0.24));
 }
 html[data-theme="dark"] {
-  --dp-s1: #34548c;
-  --dp-s2: #4b6fab;
-  --dp-s3: #6185c0;
-  --dp-s4: #819fd4;
-  --dp-s5: #a9bfe5;
-  --dp-s6: #d3def3;
-  --dp-ra: #3d609c;
-  --dp-rb: #a9bfe5;
+  --dp-ghost-fill: #2a2d33;
+  --dp-heat-0: #228278;
+  --dp-heat-1: #4174c9;
+  --dp-heat-2: #8065c9;
+  --dp-heat-3: #c8502a;
+  --dp-next: #f68d2e;
+  --dp-shadow: drop-shadow(0 6px 12px rgb(0 0 0 / 0.5));
+  --dp-shadow-lift: drop-shadow(0 12px 20px rgb(0 0 0 / 0.65));
 }
+/* The Picture's timeline: a real range input; its filled part follows --p, set from JS as the clock runs. */
+.dp-range {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 6px;
+  border-radius: 999px;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(to right, var(--color-choice-on-bg) var(--p, 0%), var(--color-track) var(--p, 0%));
+}
+.dp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-card);
+  border: 3px solid var(--color-choice-on-bg);
+  box-shadow: var(--shadow-hairline);
+}
+.dp-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-card);
+  border: 3px solid var(--color-choice-on-bg);
+}
+.dp-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--color-choice-on-bg); outline-offset: 2px; }
+.dp-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--color-choice-on-bg); outline-offset: 2px; }
+
+/* ⭐ THE DEBT PICTURE'S DURATIONS, all in one place (owner, 2026-12-19: "deliberate and smooth"). The ones read by script live in
+   `pages/debt/picture/motion.ts` (the run, the shape follow, the settle); these are the CSS-driven ones. Reduced motion and lite kill them all. */
+:root {
+  --dp-lift: 320ms;     /* a cluster lifts on hover or focus */
+  --dp-fade: 550ms;     /* a pill, a mark, a ring fading */
+  --dp-follow: 900ms;   /* a Race dot or trail following the clock to its next point */
+  --dp-ripple: 1400ms;  /* the one ring that spreads where a piece went */
+  --dp-breath: 2400ms;  /* the extra-payment / Next pulse while Play runs: one slow breath */
+  --dp-free: 1200ms;    /* "Debt-free" arriving */
+}
+/* ⭐ THE ONE PLACE CIRCLES MOVE TOGETHER: the Debt Picture card (Bubbles), after a press (Play, a drag of the timeline, a held circle).
+   Transform and opacity only; no overshoot, no bounce. The JS loop runs only while Play runs, a circle is held, or the pack settles. */
+.dp-bub { cursor: grab; outline: none; }
+.dp-bub.is-drag { cursor: grabbing; }
+.dp-bub-in { transform-origin: 0 0; transition: transform var(--dp-lift) var(--ease-out); }
+.dp-bub:is(:hover, :focus-visible) .dp-bub-in { transform: scale(1.035); }
+.dp-bub.is-drag .dp-bub-in { transform: scale(1.06); }
+.dp-disc { filter: var(--dp-shadow); transition: filter var(--dp-lift) var(--ease-out); }
+.dp-bub:is(:hover, :focus-visible, .is-drag) .dp-disc { filter: var(--dp-shadow-lift); }
+.dp-focus { opacity: 0; stroke: var(--color-choice-on-bg); }
+.dp-bub:focus-visible .dp-focus { opacity: 1; }
+.dp-focusbox { stroke: var(--color-choice-on-bg); stroke-opacity: 0; }
+.dp-lane:focus-visible .dp-focusbox { stroke-opacity: 1; }
+.dp-fade { transition: opacity var(--dp-fade) var(--ease-out); }
+.dp-free { transition: opacity var(--dp-free) var(--ease-out); }
+@keyframes dp-next-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+.dp-next-in { animation: dp-next-in var(--dp-fade) var(--ease-out) both; }
+@keyframes dp-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+@keyframes dp-pulse-dot {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes dp-ripple {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.dp-dot { transition: transform var(--dp-follow) var(--ease-out); }
+.dp-trail { transition: transform var(--dp-follow) var(--ease-out); }
+.dp-halo { transform-box: fill-box; transform-origin: center; animation: dp-pulse var(--dp-breath) ease-out infinite; }
+.dp-halo-dot { transform-box: fill-box; transform-origin: center; animation: dp-pulse-dot var(--dp-breath) ease-out infinite; }
+.dp-ripple { transform-box: fill-box; transform-origin: center; animation: dp-ripple var(--dp-ripple) ease-out forwards; }
+html[data-motion="lite"] :is(.dp-halo, .dp-halo-dot, .dp-ripple, .dp-next-in) { animation: none; }
+html[data-motion="lite"] .dp-ripple { display: none; }
+html[data-motion="lite"] :is(.dp-bub-in, .dp-disc, .dp-fade, .dp-free, .dp-dot, .dp-trail) { transition: none; }

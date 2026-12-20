@@ -74,7 +74,8 @@ describe("% paid before and after the WP4 population fix", () => {
     if (!file) {
       expect(before).toBeCloseTo(36.64, 2);
       expect(mid).toBeCloseTo(26, 2);
-      expect(after).toBeCloseTo(25.31, 2);
+      // the current rule (2026-12-19): a finished archived debt (the 4,200 card at $0) also counts, whole, as paid
+      expect(after).toBeCloseTo(35.8, 2);
     }
   });
 });

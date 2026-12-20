@@ -1026,12 +1026,12 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     expect(spine.debt.payoffPct).toBe(payoffPct(debts));
 
     // Not vacuous: bases 5,000 + 12,000 + 684.12 (the zero-anchored card
-    // weighs what it owes, WP4b); 10,934.52 posted less a 300.00 tagged-
-    // unposted payment => 10,634.52 owed => ~39.86% paid.
+    // weighs what it owes, WP4b) + 4,000 (the archived loan paid to $0 keeps counting as paid); 10,934.52 posted less a 300.00 tagged-
+    // unposted payment => 10,634.52 owed => ~50.96% paid.
     expect(spine.debt.payoffPct).not.toBeNull();
     expect(spine.debt.payoffPct!).toBeGreaterThan(0);
     expect(spine.debt.payoffPct!).toBeLessThan(100);
-    expect(spine.debt.payoffPct!).toBeCloseTo(39.864, 3);
+    expect(spine.debt.payoffPct!).toBeCloseTo(50.957, 3);
   });
 
   it("⭐ debt.payoffPct NETS tagged-unposted payments — the C10 basis", async () => {
@@ -1063,12 +1063,12 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     const rawBasis = payoffPct(
       debts.map((d) => ({ ...d, pendingPaymentTotal: null })),
     );
-    expect(rawBasis).toBeCloseTo(38.1676, 3);
+    expect(rawBasis).toBeCloseTo(49.5736, 3);
     expect(spine.debt.payoffPct!).toBeGreaterThan(rawBasis!);
-    expect(spine.debt.payoffPct!).toBeCloseTo(39.864, 3);
+    expect(spine.debt.payoffPct!).toBeCloseTo(50.957, 3);
   });
 
-  it("⭐ (WP4) debt.payoffPct measures ACTIVE debts only — an archived debt is out of both sides", async () => {
+  it("⭐ (WP4) debt.payoffPct counts a finished archived debt as paid, and an archived debt that still owes nothing counted is not in the plan", async () => {
     const spine = await get<Spine>("/spine");
     const debts = await get<
       Array<{ id: string; name: string; balance: string; originalBalance?: string | null; status?: string; pendingPaymentTotal?: string | null }>
@@ -1078,9 +1078,10 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     const archived = debts.find((d) => d.name === "Archived loan");
     expect(archived?.status).toBe("archived");
 
-    // THE DISCRIMINATING ASSERTION: the pre-WP4 population (`status !==
-    // "paid_off"`), re-derived here by hand, counts the archived debt and lands
-    // on 52.62%. The spine must not.
+    // THE DISCRIMINATING ASSERTION: the old active-only rule (the archived loan
+    // out of both sides) read 39.86%. A finished debt (archived, $0, with a
+    // starting balance) now counts whole as paid (`isPaidOffDebt`), so the spine
+    // reads 50.96%; the retired `paid_off` card is still out.
     let sumOrig = 0;
     let sumBal = 0;
     for (const d of debts) {
@@ -1092,8 +1093,9 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     }
     const oldPopulation = ((sumOrig - sumBal) / sumOrig) * 100;
     expect(oldPopulation).toBeCloseTo(52.6171, 3);
-    expect(spine.debt.payoffPct!).toBeCloseTo(39.864, 3);
+    expect(spine.debt.payoffPct!).toBeCloseTo(50.957, 3);
     expect(spine.debt.payoffPct!).not.toBeCloseTo(oldPopulation, 1);
+    expect(spine.debt.payoffPct!).not.toBeCloseTo(39.864, 1);
     // The same population as the active total: every active debt.
     expect(debts.filter((d) => d.status === "active").map((d) => d.name).sort()).toEqual(["Car loan", "Visa", "Zero-anchored card"]);
   });
@@ -1108,7 +1110,7 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     expect(zero).toMatchObject({ status: "active", balance: "684.12", originalBalance: "0.00" });
 
     // THE DISCRIMINATING ASSERTION: WP4's rule (active AND anchored) dropped it
-    // and read 41.47%; the spine counts it at its balance and reads 39.86%.
+    // and read 41.47%; the spine counts it at its balance and reads 50.96% (the finished archived loan also counts).
     let o = 0;
     let b = 0;
     for (const d of debts) {
@@ -1119,7 +1121,7 @@ describe("GET /spine — parity with the endpoints that own each number", () => 
     }
     const wp4Rule = ((o - b) / o) * 100;
     expect(wp4Rule).toBeCloseTo(41.4682, 3);
-    expect(spine.debt.payoffPct!).toBeCloseTo(39.864, 3);
+    expect(spine.debt.payoffPct!).toBeCloseTo(50.957, 3);
     expect(spine.debt.payoffPct!).toBe(payoffPct(debts));
   });
 
