@@ -1,5 +1,5 @@
 import { Collapse } from "@/components/collapse";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link } from "wouter";
 import { Maximize2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -129,18 +129,6 @@ export function ForecastScreen({
       labelHead: "Item",
       subHead: "Day",
     });
-  // From 1024 px the day list is capped to the height of the column beside it (see NextDays); under that the page is one column.
-  const sideRef = useRef<HTMLDivElement>(null);
-  const [sideH, setSideH] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    const el = sideRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const read = () => setSideH(window.matchMedia("(min-width: 1024px)").matches ? Math.round(el.getBoundingClientRect().height) : null);
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   const chipBtn = "!min-h-0 !min-w-0 rounded-full p-0 hover:bg-transparent hover:opacity-80 focus-visible:ring-hero-ink/60";
 
   return (
@@ -269,10 +257,10 @@ export function ForecastScreen({
       </Card>
 
       {/* Two columns, tops level: the day list, and beside it the cards. The three short figure cards sit two up, so the column ends
-          about where the list does; the list scrolls inside its card rather than run past the column. */}
+          about where the list does; the list never scrolls inside its card: the card grows with the list and the page scrolls. */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2.6fr)_minmax(0,2fr)] lg:items-start" data-testid="forecast-lower">
-        <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} matchH={sideH} />
-        <div ref={sideRef} className="space-y-4" data-testid="forecast-side">
+        <NextDays ctx={ctx} kinded={kinded} bank={bank} today={today} selectedDate={selectedDate} onSelect={setSelectedDate} noCurve={noCurve} />
+        <div className="space-y-4" data-testid="forecast-side">
           <BiggestAhead kinded={kinded} today={today} onSelect={setSelectedDate} />
           <InOut ctx={ctx} label={horizonLabel} onOpen={walkOk ? (side, el) => details.open(sideSource(side), el) : undefined} onWarm={walkOk ? (side) => details.warm(sideSource(side)) : undefined} />
           <div className="grid grid-cols-2 gap-4" data-testid="forecast-figures">
@@ -413,11 +401,6 @@ function ScreenChart({
 }
 
 // ── Next 14 days, with the curve's close ──────────────────────────────────────────────────────────────
-/** The least height (px) the day list is capped to, so a short column beside it never squeezes it to a few rows. */
-const LIST_FLOOR = 440;
-/** The list may run this far (px, one row) past the column beside it, so the last row is not hidden for the sake of a tidy edge. */
-const LIST_SLACK = 36;
-
 function NextDays({
   ctx,
   kinded,
@@ -426,7 +409,6 @@ function NextDays({
   selectedDate,
   onSelect,
   noCurve,
-  matchH,
 }: {
   ctx: ForecastNextCtx;
   kinded: ReturnType<typeof useChartModel>["kinded"];
@@ -435,8 +417,6 @@ function NextDays({
   selectedDate: string | null;
   onSelect: (d: string) => void;
   noCurve: boolean;
-  /** From 1024 px: the height of the column beside this card. The list scrolls inside rather than run past it. */
-  matchH: number | null;
 }) {
   const [days, setDays] = useState<14 | 30>(14);
   // (On its way) The card payments the bank has not matched yet, on their dates, marked. Already in the curve's start: listed, never counted.
@@ -449,21 +429,6 @@ function NextDays({
     () => (noCurve ? [] : withOnItsWay(buildDayRows(ctx.dailySeries, kinded, bank, today, days), held)),
     [noCurve, kinded, bank, ctx.dailySeries, today, days, held],
   );
-  const listRef = useRef<HTMLDivElement>(null);
-  const [cap, setCap] = useState<number | null>(null);
-  // The list may be as tall as the column beside the card, less what sits above it in the card and the card's own bottom padding.
-  useLayoutEffect(() => {
-    const el = listRef.current;
-    if (!el || matchH == null || matchH <= 0) return setCap(null);
-    const card = el.closest("section");
-    const above = card ? el.getBoundingClientRect().top - card.getBoundingClientRect().top - el.scrollTop : 0;
-    const raw = Math.max(LIST_FLOOR, Math.round(matchH + LIST_SLACK - above - 24));
-    // Whole rows only: a row cut in half at the bottom edge reads as a mistake.
-    const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    const row = el.querySelector("tbody tr")?.getBoundingClientRect().height ?? 0;
-    setCap(row > 0 ? Math.round(head + Math.max(1, Math.round((raw - head) / row)) * row) : raw);
-  }, [matchH, rows.length, days]);
-
   return (
     <Card
       title={`Next ${days} days`}
@@ -485,53 +450,46 @@ function NextDays({
           {ctx.cashProjectionLoading && ctx.dailySeries.length === 0 ? "…" : "—"}
         </p>
       ) : (
-        <div
-          ref={listRef}
-          data-testid="next-days-scroll"
-          className={cap != null ? "overflow-y-auto" : days === 30 ? "max-h-[640px] overflow-y-auto" : undefined}
-          style={cap != null ? { maxHeight: cap } : undefined}
-        >
-          <table className={`${table} table-fixed [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
-            <thead>
-              <tr>
-                <th className={`${th} w-[7.5rem]`}>Day</th>
-                <th className={`${th} hidden sm:table-cell`}>
-                  <span className="sr-only">Item</span>
-                </th>
-                <th className={`${th} w-[6.5rem] text-right`}>Amount</th>
-                <th className={`${th} w-[6.5rem] text-right`}>Balance</th>
+        <table className={`${table} table-fixed [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3`} data-testid="next-days-list">
+          <thead>
+            <tr>
+              <th className={`${th} w-[7.5rem]`}>Day</th>
+              <th className={`${th} hidden sm:table-cell`}>
+                <span className="sr-only">Item</span>
+              </th>
+              <th className={`${th} w-[6.5rem] text-right`}>Amount</th>
+              <th className={`${th} w-[6.5rem] text-right`}>Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.key}
+                data-testid={`next-day-${r.date}`}
+                data-selected={r.date === selectedDate ? "true" : undefined}
+                data-held={r.held ? "true" : undefined}
+                onClick={r.held && r.date < today ? undefined : () => onSelect(r.date)}
+                className={`${r.held && r.date < today ? "" : "cursor-pointer hover:bg-chrome-hover"} ${r.last ? "[&>td]:border-b-input" : ""} ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
+              >
+                <td className={`${td} whitespace-nowrap`}>
+                  {/* The day is printed once, on its first row; the others keep it for a screen reader. */}
+                  {r.first ? weekdayDate(r.date) : <span className="sr-only">{weekdayDate(r.date)}</span>}
+                  {/* A phone has no room for a column of names: the name sits under the day. */}
+                  <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
+                </td>
+                <td className={`${td} hidden sm:table-cell`}>
+                  <KindName name={r.name} kind={r.kind} title={r.title} note={r.note} />
+                </td>
+                <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
+                  {cents(r.amount, { signed: true })}
+                </td>
+                <td className={`${tdNum} whitespace-nowrap ${r.last && r.close < 0 ? "font-medium text-bad-ink" : "text-secondary-ink"}`} data-testid={r.last && Number.isFinite(r.close) ? `next-day-balance-${r.date}` : undefined}>
+                  {r.last && Number.isFinite(r.close) ? cents(r.close) : ""}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr
-                  key={r.key}
-                  data-testid={`next-day-${r.date}`}
-                  data-selected={r.date === selectedDate ? "true" : undefined}
-                  data-held={r.held ? "true" : undefined}
-                  onClick={r.held && r.date < today ? undefined : () => onSelect(r.date)}
-                  className={`${r.held && r.date < today ? "" : "cursor-pointer hover:bg-chrome-hover"} ${r.last ? "[&>td]:border-b-input" : ""} ${r.date === selectedDate ? "bg-brand-tint" : ""}`}
-                >
-                  <td className={`${td} whitespace-nowrap`}>
-                    {/* The day is printed once, on its first row; the others keep it for a screen reader. */}
-                    {r.first ? weekdayDate(r.date) : <span className="sr-only">{weekdayDate(r.date)}</span>}
-                    {/* A phone has no room for a column of names: the name sits under the day. */}
-                    <span className="block max-w-[8.5rem] truncate text-micro text-secondary-ink sm:hidden">{r.name}</span>
-                  </td>
-                  <td className={`${td} hidden sm:table-cell`}>
-                    <KindName name={r.name} kind={r.kind} title={r.title} note={r.note} />
-                  </td>
-                  <td className={`${tdNum} whitespace-nowrap ${r.amount > 0 ? "font-medium text-chip-good-ink" : ""}`}>
-                    {cents(r.amount, { signed: true })}
-                  </td>
-                  <td className={`${tdNum} whitespace-nowrap ${r.last && r.close < 0 ? "font-medium text-bad-ink" : "text-secondary-ink"}`} data-testid={r.last && Number.isFinite(r.close) ? `next-day-balance-${r.date}` : undefined}>
-                    {r.last && Number.isFinite(r.close) ? cents(r.close) : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       )}
     </Card>
   );

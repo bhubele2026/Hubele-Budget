@@ -389,23 +389,36 @@ describe("ForecastScreen words and formatting", () => {
     expect(row.querySelector('[data-testid="kind-tag"]')?.textContent).toBe("Min");
   });
 
-  it("4: the table keeps its own height; its list is capped only when a column beside it says how tall", () => {
+  it("4: (Polish Q2) the list has no inner scroll and no height cap, at 14 days and at 30; the card grows with it", () => {
     open();
-    expect(screen.getByTestId("forecast-lower").className).toContain("lg:items-start");
-    expect(screen.getByTestId("next-days-scroll").getAttribute("style")).toBeNull();
+    const noCap = () => {
+      const panel = screen.getByTestId("next-days-panel");
+      expect(screen.getByTestId("forecast-lower").className).toContain("lg:items-start");
+      expect(screen.queryByTestId("next-days-scroll")).toBeNull();
+      for (const el of [panel, ...Array.from(panel.querySelectorAll<HTMLElement>("*"))]) {
+        expect(el.className, el.tagName).not.toMatch(/overflow-y-|overflow-auto|max-h-/);
+        expect(el.style.maxHeight).toBe("");
+        expect(el.style.overflowY).toBe("");
+      }
+      expect(screen.getByTestId("next-days-list")).toBeTruthy();
+      // The header row is the table's own; with no scroller it never leaves the card.
+      expect(screen.getByTestId("next-days-list").querySelector("thead")).toBeTruthy();
+    };
+    noCap();
+    fireEvent.click(within(screen.getByTestId("next-days-panel")).getByRole("button", { name: "30 days" }));
+    expect(screen.getByTestId("next-days-panel").textContent).toContain("Next 30 days");
+    noCap();
     expect(screen.getByTestId("forecast-side")).toBeTruthy();
   });
 
-  it("4: with a column beside it, the list is capped to that column's height and scrolls inside", () => {
+  it("4: even with a tall column beside it the list is not capped to that column", () => {
     const box = (h: number) => ({ height: h, top: 0, bottom: h, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON: () => ({}) });
     const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return box(this.getAttribute("data-testid") === "forecast-side" ? 700 : 0);
     });
     try {
       open();
-      const list = screen.getByTestId("next-days-scroll");
-      expect(list.getAttribute("style")).toContain("max-height: 712px");
-      expect(list.className).toContain("overflow-y-auto");
+      expect(screen.getByTestId("next-days-panel").querySelector("[style*='max-height']")).toBeNull();
     } finally {
       spy.mockRestore();
     }
