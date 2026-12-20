@@ -22,7 +22,7 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, avalancheSettingsTable, budgetCategoriesTable, budgetLinesTable, budgetMonthsTable } from "@workspace/db";
+import { db, householdMembersTable, householdsTable, avalancheSettingsTable, budgetCategoriesTable, budgetLinesTable, budgetMonthsTable } from "@workspace/db";
 import budgetRouter from "../routes/budget";
 import avalancheRouter, { resolveExtraForUser, AVALANCHE_PAYMENT_NAME, AVALANCHE_PAYMENT_GROUP } from "../routes/avalanche";
 import { loadCategoryPlans } from "../lib/afford";
@@ -120,12 +120,13 @@ describe("the Avalanche payment line follows the setting", () => {
       expect(drop(d.summary.net.budget, before[m]!.summary.net.budget)).toBe(500);
       expect(drop(before[m]!.planBySource.debts.planned, d.planBySource.debts.planned)).toBe(500);
       const g = (x: Detail) => x.groups.find((gr) => gr.groupName === AVALANCHE_PAYMENT_GROUP)!;
-      const gv = (x: Detail) => Number((g(x) as Record<string, unknown>).plannedTotal ?? (g(x) as Record<string, unknown>).planned ?? (g(x) as Record<string, unknown>).budget ?? NaN);
-      if (!Number.isNaN(gv(d))) expect(gv(before[m]!) - gv(d)).toBe(500);
+      const gv = (x: Detail) => Number((g(x) as unknown as { plannedTotal: string }).plannedTotal);
+      expect(gv(before[m]!) - gv(d)).toBe(500);
     }
   });
 
   it("the current month reads the setting; a past month keeps what is stored", async () => {
+    await setSetting("400.00");
     const cur = await month(CUR);
     expect(cur.lines.find((l) => l.categoryName === AVALANCHE_PAYMENT_NAME)!.plannedAmount).toBe("400.00");
     const past = await month(PAST);
@@ -152,10 +153,10 @@ describe("the Avalanche payment line follows the setting", () => {
     expect(Number(extra.plannedAvalanchePayment)).toBe(get);
     expect(Number(extra.plannedExpenses)).toBe(get);
     // "Can we afford this" category plans.
-    const plans = await loadCategoryPlans(TEST_HOUSEHOLD_ID, "2026-12-15");
+    const plans = await loadCategoryPlans(TEST_HOUSEHOLD_ID, TEST_USER, "2026-12-15");
     expect(Number(plans.find((p) => p.categoryId === managedId)!.planned)).toBe(get);
     // The watch facts' month lines.
-    const rows = await withManagedLinePlan(TEST_HOUSEHOLD_ID, CUR, [{ categoryId: managedId, planned: "900.00" }], "planned", "2026-12-15");
+    const rows = await withManagedLinePlan(TEST_HOUSEHOLD_ID, TEST_USER, CUR, [{ categoryId: managedId, planned: "900.00" }], "planned", "2026-12-15");
     expect(Number(rows[0]!.planned)).toBe(get);
     // The budget picture / funnel / Watch / Ask readers all read the month view's lines.
     const pic = await readPictureLines({ householdId: TEST_HOUSEHOLD_ID, householdOwnerId: TEST_USER, userId: TEST_USER }, NEXT);
@@ -163,16 +164,57 @@ describe("the Avalanche payment line follows the setting", () => {
     expect(Number(extraLine.plan)).toBe(get);
   });
 
+  it("a second household's rows are untouched by the settings UPDATE", async () => {
+    const OTHER = `${TEST_USER}-other`;
+    const otherHh = (await createTestHousehold(OTHER)).householdId;
+    const [oc] = await db
+      .insert(budgetCategoriesTable)
+      .values({ userId: OTHER, householdId: otherHh, name: AVALANCHE_PAYMENT_NAME, kind: "expense", groupName: AVALANCHE_PAYMENT_GROUP, sourceKind: "manual", sortOrder: 800 })
+      .returning();
+    await db.insert(budgetMonthsTable).values({ userId: OTHER, householdId: otherHh, monthStart: NEXT }).onConflictDoNothing();
+    await db.insert(budgetLinesTable).values({ userId: OTHER, householdId: otherHh, monthStart: NEXT, categoryId: oc!.id, plannedAmount: "900.00" });
+    try {
+      const res = await fetch(`${baseUrl}/avalanche/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ manualExtra: "250.00" }) });
+      expect(res.status).toBe(200);
+      expect(await stored(NEXT)).toBe("250.00");
+      const [o] = await db.select().from(budgetLinesTable).where(eq(budgetLinesTable.categoryId, oc!.id));
+      expect(o!.plannedAmount).toBe("900.00");
+    } finally {
+      for (const t of [budgetLinesTable, budgetMonthsTable, budgetCategoriesTable]) await db.delete(t).where(eq(t.userId, OTHER));
+      await db.delete(householdMembersTable).where(eq(householdMembersTable.userId, OTHER));
+      await db.delete(householdsTable).where(eq(householdsTable.id, otherHh));
+    }
+  });
+
+  it("a current month with NO stored managed row reads the setting", async () => {
+    await setSetting("400.00");
+    await db.delete(budgetLinesTable).where(and(eq(budgetLinesTable.categoryId, managedId), eq(budgetLinesTable.monthStart, CUR)));
+    const d = await month(CUR);
+    expect(d.lines.find((l) => l.categoryName === AVALANCHE_PAYMENT_NAME)!.plannedAmount).toBe("400.00");
+    expect(d.summary.expenses.budget).toBe("400.00");
+    await db.insert(budgetLinesTable).values({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, monthStart: CUR, categoryId: managedId, plannedAmount: "400.00" });
+  });
+
+  it("current-month totals are unchanged when the stored row equals the setting", async () => {
+    await setSetting("400.00");
+    await db.update(budgetLinesTable).set({ plannedAmount: "400.00" }).where(and(eq(budgetLinesTable.categoryId, managedId), eq(budgetLinesTable.monthStart, CUR)));
+    const d = await month(CUR);
+    expect(d.lines.find((l) => l.categoryName === AVALANCHE_PAYMENT_NAME)!.plannedAmount).toBe("400.00");
+    expect(d.summary.expenses.budget).toBe("400.00");
+    expect(d.summary.net.budget).toBe("1600.00");
+    expect(d.planBySource.debts.planned).toBe("400.00");
+  });
+
   it("month boundary follows the household day, not the UTC day", async () => {
     // 2026-12-01 03:00 UTC is still 30 Nov in Chicago: December is a LATER month (follows the setting), November current.
     const lateNov = new Date("2026-12-01T03:00:00Z");
-    expect(await managedLinePlanFor(TEST_HOUSEHOLD_ID, CUR, "2026-11-30")).toBe("400.00");
+    expect(await managedLinePlanFor(TEST_USER, CUR, "2026-11-30")).toBe("400.00");
     vi.setSystemTime(lateNov);
-    expect(await managedLinePlanFor(TEST_HOUSEHOLD_ID, PAST)).toBe("400.00"); // November is the current month
+    expect(await managedLinePlanFor(TEST_USER, PAST)).toBe("400.00"); // November is the current month
     // One day later in Chicago (07:00 UTC = 01:00 on 1 Dec): November is past, December current.
     vi.setSystemTime(new Date("2026-12-01T07:00:00Z"));
-    expect(await managedLinePlanFor(TEST_HOUSEHOLD_ID, PAST)).toBeNull();
-    expect(await managedLinePlanFor(TEST_HOUSEHOLD_ID, CUR)).toBe("400.00");
+    expect(await managedLinePlanFor(TEST_USER, PAST)).toBeNull();
+    expect(await managedLinePlanFor(TEST_USER, CUR)).toBe("400.00");
     vi.setSystemTime(NOW);
   });
 });

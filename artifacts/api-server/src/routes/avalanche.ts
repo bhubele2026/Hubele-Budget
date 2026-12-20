@@ -290,7 +290,7 @@ export async function resolveExtraForUser(
 
   // Headroom is computed for every source so the UI can always show the
   // "Room left in budget / Over budget by" indicator next to the slider.
-  const headroom = await computeBudgetHeadroom(householdId, monthStart);
+  const headroom = await computeBudgetHeadroom(householdId, ownerUserId, monthStart);
 
   if (source === "manual") {
     return {
@@ -363,7 +363,7 @@ export async function resolveExtraForUser(
       );
 
     // The managed line itself, chosen as the extra's line, reads the setting (as the month view does).
-    const managedPlan = cat?.name === AVALANCHE_PAYMENT_NAME ? await managedLinePlanFor(householdId, monthStart) : null;
+    const managedPlan = cat?.name === AVALANCHE_PAYMENT_NAME ? await managedLinePlanFor(ownerUserId, monthStart) : null;
     const planned = managedPlan ?? line?.plannedAmount ?? "0";
     const actual = actualRow?.total ?? "0";
     const amount = mode === "actual" ? actual : planned;
@@ -408,7 +408,7 @@ export async function resolveExtraForUser(
     )
     .groupBy(budgetCategoriesTable.kind, budgetCategoriesTable.name);
   // The managed Avalanche payment line is the setting from the current month on, before the totals.
-  const managedPlan = await managedLinePlanFor(householdId, monthStart);
+  const managedPlan = await managedLinePlanFor(ownerUserId, monthStart);
   if (managedPlan !== null) {
     const managed = plannedRows.filter((r) => r.name === AVALANCHE_PAYMENT_NAME);
     if (managed.length > 0) for (const r of managed) r.total = managedPlan;
@@ -487,7 +487,7 @@ export async function resolveExtraForUser(
 // We exclude the avalanche payment itself from the expense side so the slider
 // represents "everything else is already accounted for, here's how much room
 // you have to throw at debt" rather than fighting itself.
-async function computeBudgetHeadroom(householdId: string, monthStart: string) {
+async function computeBudgetHeadroom(householdId: string, ownerUserId: string, monthStart: string) {
   const rows = await db
     .select({
       kind: budgetCategoriesTable.kind,
@@ -507,7 +507,7 @@ async function computeBudgetHeadroom(householdId: string, monthStart: string) {
     )
     .groupBy(budgetCategoriesTable.kind, budgetCategoriesTable.name);
   // The managed line is the setting from the current month on, before any total.
-  const managedPlan = await managedLinePlanFor(householdId, monthStart);
+  const managedPlan = await managedLinePlanFor(ownerUserId, monthStart);
   if (managedPlan !== null) {
     const managed = rows.filter((r) => r.name === AVALANCHE_PAYMENT_NAME);
     if (managed.length > 0) for (const r of managed) r.planned = managedPlan;

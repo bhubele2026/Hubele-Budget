@@ -132,7 +132,7 @@ export async function loadMonitorFacts(
   ]);
 
   // Categories: this month's spend against this month's line (the managed Avalanche line reads the setting).
-  const linesPlanned = await withManagedLinePlan(householdId, month.start, lines, "planned", todayISO);
+  const linesPlanned = await withManagedLinePlan(householdId, ownerUserId, month.start, lines, "planned", todayISO);
   const plannedByCat = new Map(linesPlanned.map((l) => [l.categoryId, num(l.planned)]));
   const trailingByCat = new Map<string, number>();
   if (trailing) {

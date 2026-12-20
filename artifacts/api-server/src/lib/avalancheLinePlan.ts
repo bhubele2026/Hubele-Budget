@@ -15,7 +15,7 @@ export const currentHouseholdMonthStart = (todayISO: string = householdTodayISO(
  * stored (a month before the household's current month, or no settings row yet).
  */
 export async function managedLinePlanFor(
-  householdId: string,
+  ownerUserId: string,
   monthStart: string,
   todayISO: string = householdTodayISO(),
 ): Promise<string | null> {
@@ -23,7 +23,7 @@ export async function managedLinePlanFor(
   const [row] = await db
     .select({ manualExtra: avalancheSettingsTable.manualExtra })
     .from(avalancheSettingsTable)
-    .where(eq(avalancheSettingsTable.householdId, householdId));
+    .where(eq(avalancheSettingsTable.userId, ownerUserId));
   return row ? (row.manualExtra ?? "0") : null;
 }
 
@@ -41,12 +41,13 @@ async function managedCategoryIds(householdId: string): Promise<string[]> {
  */
 export async function withManagedLinePlan<T extends { categoryId: string }>(
   householdId: string,
+  ownerUserId: string,
   monthStart: string,
   rows: T[],
   plannedKey: keyof T,
   todayISO: string = householdTodayISO(),
 ): Promise<T[]> {
-  const plan = await managedLinePlanFor(householdId, monthStart, todayISO);
+  const plan = await managedLinePlanFor(ownerUserId, monthStart, todayISO);
   if (plan === null) return rows;
   const ids = await managedCategoryIds(householdId);
   if (ids.length === 0) return rows;

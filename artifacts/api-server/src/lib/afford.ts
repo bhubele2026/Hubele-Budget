@@ -54,7 +54,7 @@ import { expandSplits, loadSplitsByTxn } from "./categorizer/splits";
  * (the Budget month's figure for a manual category); spent is its posted plus
  * pending spend, from `aggregateBudgetMonth` on one read-only snapshot.
  */
-export async function loadCategoryPlans(householdId: string, todayISO: string): Promise<AffordCategoryPlan[]> {
+export async function loadCategoryPlans(householdId: string, ownerUserId: string, todayISO: string): Promise<AffordCategoryPlan[]> {
   const { start: monthStart, endExclusive } = monthBounds(todayISO);
   const [allCats, lines, recurring] = await Promise.all([
     db
@@ -142,7 +142,7 @@ export async function loadCategoryPlans(householdId: string, todayISO: string): 
     splitParts,
   );
   const plannedBy = new Map(
-    (await withManagedLinePlan(householdId, monthStart, lines, "plannedAmount", todayISO)).map((l) => [l.categoryId, l.plannedAmount] as const),
+    (await withManagedLinePlan(householdId, ownerUserId, monthStart, lines, "plannedAmount", todayISO)).map((l) => [l.categoryId, l.plannedAmount] as const),
   );
   const out: AffordCategoryPlan[] = [];
   for (const c of manual) {
@@ -172,7 +172,7 @@ export async function buildAffordBaseline(householdId: string, ownerUserId: stri
       debts.sim.map((d) => d.id),
       ledger.todayISO,
     ),
-    loadCategoryPlans(householdId, ledger.todayISO),
+    loadCategoryPlans(householdId, ownerUserId, ledger.todayISO),
   ]);
   return {
     positionInputs: inputs,

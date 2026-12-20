@@ -2127,7 +2127,7 @@ export async function buildBudgetMonthView(
 
     const monthPinned = month?.pinned === true;
     // The managed Avalanche payment line IS the household's setting from the current month on (before any total below).
-    const managedPlan = await managedLinePlanFor(householdId, monthStart);
+    const managedPlan = await managedLinePlanFor(householdOwnerId, monthStart);
     const responseLines = cats.map((c) => {
       const line = linesByCat.get(c.id);
       // (PR-D) posted + still-pending, in cents. A replaced pending row is in
