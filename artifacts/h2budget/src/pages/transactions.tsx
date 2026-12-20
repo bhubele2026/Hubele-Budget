@@ -149,6 +149,8 @@ import {
   moneyOrNull,
   sampleDays,
   splitAtToday,
+  pendingInRange,
+  registerRowCount,
   registerFilterFor,
   sumCounted,
   toBulkFilter,
@@ -629,6 +631,9 @@ export default function TransactionsPage({
   const pendingLedger = useChaseLedger({ ...baseFilter, pending: true });
   // Days after today: listed and labelled, never totalled (see `splitAtToday`).
   const afterLedger = useChaseLedger(afterWindow ? { ...baseFilter, ...afterWindow } : null);
+  // (Small truths T4-7) In the Register the pinned group shows the viewed window's pending rows only (a week shows that
+  // week's). The classic page keeps #728: every pending row of the account, whatever the range.
+  const pendingShown = useMemo(() => (reg ? pendingInRange(pendingLedger.rows, range) : pendingLedger.rows), [reg, pendingLedger.rows, range]);
   const isLoading = register.isLoading;
 
   const registerPage = register.first;
@@ -664,25 +669,27 @@ export default function TransactionsPage({
   const filtered = useMemo<Transaction[]>(() => {
     const seen = new Set<string>();
     const out: LedgerRow[] = [];
-    for (const t of [...afterLedger.rows, ...registerRows, ...pendingLedger.rows]) {
+    for (const t of [...afterLedger.rows, ...registerRows, ...pendingShown]) {
       if (seen.has(t.id)) continue;
       seen.add(t.id);
       out.push(t);
     }
     return out;
-  }, [afterLedger.rows, registerRows, pendingLedger.rows]);
+  }, [afterLedger.rows, registerRows, pendingShown]);
 
   // The pinned Pending group: every pending row for the account, plus any the
   // register page carries that the pending list has not loaded yet.
   const pendingItems = useMemo(() => {
     const byId = new Map<string, LedgerRow>();
-    for (const t of pendingLedger.rows) byId.set(t.id, t);
+    for (const t of pendingShown) byId.set(t.id, t);
     for (const t of [...registerRows, ...afterLedger.rows]) {
       if (t.pending && !byId.has(t.id)) byId.set(t.id, t);
     }
     return Array.from(byId.values()).sort(compareNewestFirst);
-  }, [pendingLedger.rows, registerRows, afterLedger.rows]);
+  }, [pendingShown, registerRows, afterLedger.rows]);
   const visiblePending = pendingItems;
+  // The header counts the pending rows it shows; with no register window (a week wholly ahead) the server's side is 0.
+  const rowCount = reg ? registerRowCount(registerFilter ? matchingCount : 0, pendingItems, ledgerToday) : matchingCount;
   const visiblePosted = useMemo(
     () => [...afterLedger.rows, ...registerRows].filter((t) => !t.pending),
     [afterLedger.rows, registerRows],
@@ -2802,7 +2809,7 @@ export default function TransactionsPage({
       search={searchText}
       onSearch={setSearchText}
       needsYou={needsYouCount}
-      rows={matchingCount == null ? "" : `${matchingCount} ${matchingCount === 1 ? "row" : "rows"}`}
+      rows={rowCount == null ? "" : `${rowCount} ${rowCount === 1 ? "row" : "rows"}`}
     >
       <Button variant="ghost" size="sm" onClick={selectPage} disabled={pageIds.length === 0} data-testid="chase-select-page">
         Select
