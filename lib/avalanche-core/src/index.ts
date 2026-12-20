@@ -19,7 +19,7 @@
 // suggested weekly cap (`deriveWeeklyLimit`).
 
 export { inForecast } from "./forecastInclusion";
-export { AMEX_TIER_LABEL, amexCardLabel, amexEffectiveTier, type AmexTier } from "./amexCard";
+export { AMEX_TIER_LABEL, amexCardLabel, amexEffectiveTier, amexKnownWord, amexOwnName, amexTierWord, type AmexTier } from "./amexCard";
 export {
   isInSnapshot,
   pendingChargeWasInBalance,

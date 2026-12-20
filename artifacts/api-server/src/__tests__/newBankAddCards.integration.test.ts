@@ -104,10 +104,10 @@ async function seedItem(slug = "amex", name = "American Express") {
     .returning();
   return it!;
 }
-async function seedAccount(itemId: string, a: Acct) {
+async function seedAccount(itemId: string, a: Acct, listed = true) {
   const [r] = await db
     .insert(plaidAccountsTable)
-    .values({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, itemId, accountId: a.account_id, name: a.name, mask: a.mask, type: a.type, subtype: a.subtype })
+    .values({ userId: TEST_USER, householdId: TEST_HOUSEHOLD_ID, itemId, accountId: a.account_id, name: a.name, mask: a.mask, type: a.type, subtype: a.subtype, ...(listed ? { listedAt: new Date() } : {}) })
     .returning();
   return r!;
 }
@@ -199,6 +199,19 @@ describe("two accounts in one Plaid response are two accounts", () => {
     const report = await dedupePlaidAccountsForUser(TEST_USER);
     expect(report.duplicatesRemoved).toBe(2);
     expect(await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER))).toHaveLength(2);
+  });
+
+  it("a stale twin the latest list no longer names folds into the live card; the live sibling stays", async () => {
+    const it = await seedItem();
+    await seedAccount(it.id, card("t1", "Platinum Card", "6061"));
+    await seedAccount(it.id, card("t2", "Platinum Card", "6061"));
+    await seedAccount(it.id, card("t3-old", "Platinum Card", "6061"), false);
+    await seedTxn("t3-old", 2);
+    const report = await dedupePlaidAccountsForUser(TEST_USER);
+    expect(report.duplicatesRemoved).toBe(1);
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(rows.map((r) => r.accountId).sort()).toEqual(["t1", "t2"]);
+    expect((await count("t1")) + (await count("t2"))).toBe(2);
   });
 
   it("a card and a checking account that share a last four are never twins", async () => {

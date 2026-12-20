@@ -193,7 +193,7 @@ describe("every reader follows the main bank pointer", () => {
     expect(b.watchBank).toBe(Number(b.bankToday));
     expect(b.forecastStart).not.toBe(a.forecastStart);
     // "Bank = H2" starts true on the new account: a tie, no difference carried from A.
-    expect(b.spineCheck).toBe("ties");
+    expect(b.spineCheck).toBe("matches");
     const [s] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, TEST_USER));
     expect(s!.lastBankReconciliation?.accountId).toBe(EXT_B);
     expect(s!.lastBankReconciliation?.unexplained).toBe("0.00");

@@ -132,6 +132,7 @@ export async function upsertPlaidAccountFromApi(
         mask: a.mask ?? null,
         type: a.type ?? null,
         subtype: a.subtype ?? null,
+        listedAt: new Date(),
       })
       .where(eq(plaidAccountsTable.id, exact.id));
     claimed.add(exact.id);
@@ -220,6 +221,7 @@ export async function upsertPlaidAccountFromApi(
           officialName: a.official_name ?? null,
           type: a.type ?? null,
           subtype: a.subtype ?? null,
+          listedAt: new Date(),
         })
         .where(eq(plaidAccountsTable.id, existing.id));
       claimed.add(existing.id);
@@ -249,6 +251,7 @@ export async function upsertPlaidAccountFromApi(
       mask: a.mask ?? null,
       type: a.type ?? null,
       subtype: a.subtype ?? null,
+      listedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: plaidAccountsTable.accountId,
@@ -259,6 +262,7 @@ export async function upsertPlaidAccountFromApi(
         mask: a.mask ?? null,
         type: a.type ?? null,
         subtype: a.subtype ?? null,
+        listedAt: new Date(),
       },
     })
     .returning({ id: plaidAccountsTable.id });
