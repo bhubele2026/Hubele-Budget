@@ -2,6 +2,7 @@
 // the heat ramp and its legend, and the "View as table" disclosure. No animation here: whatever moves in the card is drawn by
 // the views, and only after a press (Play, a drag of the timeline, hover, a dragged bubble).
 import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
+import { disclosureSummary } from "@/ui";
 
 /** The frame's measured width (px). Starts at a phone-safe guess and follows the box. */
 export function useWidth(ref: React.RefObject<HTMLElement | null>, start = 640): number {
@@ -136,7 +137,7 @@ export function useFontsReady(): number {
 export function TableDisclosure({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className="disclose mt-3 border-t border-brand-line pt-3" data-testid="picture-table">
-      <summary className="press cursor-pointer text-micro font-medium text-secondary-ink hover:text-foreground">
+      <summary className={disclosureSummary}>
         View as table<span className="sr-only"> of {label}</span>
       </summary>
       <div className="mt-2 overflow-x-auto">{children}</div>

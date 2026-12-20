@@ -604,6 +604,11 @@ describe("Banking: click into In, Out and the planned chips (click-in 2)", () =>
       await screen.findByTestId("details-pieces");
       expect(h.flowAsked.at(-1)).toMatchObject({ bucket });
       expect(screen.getByTestId("details-figure").textContent).toBe(String(count));
+      // No doubled word in the title ("Not in in November"), and the count is not said twice in the header ("2 items" beside "2 items").
+      const title = screen.getByTestId("details-title").textContent ?? "";
+      expect(title).not.toMatch(/\b(\w+) \1\b/i);
+      expect(title).toMatch(/ · /);
+      expect(screen.getByTestId("details-count").textContent).not.toMatch(/\d/);
       expect(within(popup()).getAllByTestId(/^details-piece-amount-/)).toHaveLength(count);
       // A count is a count: the footer says "N items", no dollar sum the page never shows; an item with no amount shows a dash.
       expect(screen.getByTestId("details-total").textContent).toBe(`${count} ${count === 1 ? "item" : "items"}`);

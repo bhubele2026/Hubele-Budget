@@ -489,7 +489,7 @@ export function BanksCard() {
       )}
 
       {items.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-brand-line pt-3" data-testid="row-bank-upkeep">
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-brand-line pt-3" data-testid="row-bank-upkeep">
           <div className="flex flex-wrap items-center gap-2">
             {duplicateCount > 0 && (
               <span data-testid="badge-duplicate-transaction-count" title="Approximate number of rows the cleanup would merge into their twins.">

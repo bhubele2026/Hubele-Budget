@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CHART_INK, GRAPH } from "@/lib/chartTokens";
-import { table, td, tdNum, th } from "@/ui";
+import { disclosureSummary, table, td, tdNum, th } from "@/ui";
 
 /** The width of an element, kept current. 0 until it is measured. */
 export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
@@ -82,7 +82,7 @@ export function Heading({ headline, description }: { headline: string; descripti
 export function AsTable({ caption, head, rows, testId }: { caption: string; head: string[]; rows: ReactNode[][]; testId: string }) {
   return (
     <details className="disclose mt-4 border-t border-brand-line pt-3" data-testid={testId}>
-      <summary className="press inline-flex cursor-pointer select-none rounded-control px-1 text-micro font-medium text-secondary-ink hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40">
+      <summary className={disclosureSummary}>
         View as table
       </summary>
       <div className="mt-2 max-w-full overflow-x-auto">

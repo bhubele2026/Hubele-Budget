@@ -25,7 +25,7 @@ const longLabel = (m: string) =>
 const PAD = { top: 12, right: 22, bottom: 26, left: 22 };
 
 export default function PayoffLine({
-  data,
+  data: given,
   height = 220,
   hero = false,
 }: {
@@ -33,6 +33,8 @@ export default function PayoffLine({
   height?: number | string;
   hero?: boolean;
 }) {
+  // A point with no finite balance (a plan with no payoff date) is not a point: nothing with NaN is ever drawn.
+  const data = useMemo(() => given.filter((d) => Number.isFinite(d.balance)), [given]);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 640, h: typeof height === "number" ? height : 220 });
   useLayoutEffect(() => {
@@ -65,7 +67,7 @@ export default function PayoffLine({
     const ticks = [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1].filter((v, i, a) => a.indexOf(v) === i);
     return { x, y, line: monotonePath(px), area: monotoneArea(px, y(0)), ticks, ih };
   }, [data, top, W, H, n]);
-  const first = data[0]!;
+  const first = data[0] ?? { month: "", balance: 0 };
   const hover = sel == null ? -1 : data.findIndex((d) => d.month === sel);
   const pick = hover >= 0 ? data[hover]! : null;
   const axisInk = hero ? "fill-hero-ink-2" : "fill-secondary-ink";
@@ -95,6 +97,8 @@ export default function PayoffLine({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
+  // Fewer than two real points is the empty state: the same box, nothing drawn.
+  if (n < 2) return <div ref={box} style={{ width: "100%", height }} className="relative" data-testid="payoff-line-empty" />;
   return (
     <div ref={box} style={{ width: "100%", height }} className="relative" role="img" aria-label="Balance left on all debts, over time">
       <svg

@@ -3,7 +3,7 @@
 import * as fx from "./fixture.mjs";
 import * as home from "./home.mjs";
 import * as L from "./ledger.mjs";
-import { plannedMonthOf } from "./clickIn.mjs";
+import { plannedMonthOf, rowOf } from "./clickIn.mjs";
 
 const { TODAY, TZ, money, r2, sum, addDays, addMonths, monthStart, monthEnd, weekStartOf } = L;
 
@@ -67,6 +67,25 @@ export function amexWeeklyPayoff(q) {
       defaultMode,
     })),
   };
+}
+
+/** GET /api/amex/summary/rows?accountId=&from=&to=&bucket=&day= : the rows behind one figure of the summary (same pass, so they add up to it). */
+export function amexSummaryRows(q) {
+  const accountId = q.get("accountId") || "all";
+  const from = q.get("from") || weekStartOf(TODAY);
+  const to = q.get("to") || TODAY;
+  const bucket = q.get("bucket") || "purchases";
+  const day = q.get("day");
+  const one = L.CARDS.find((c) => c.externalId === accountId || c.rowId === accountId) ?? null;
+  const through = to > TODAY ? TODAY : to;
+  const pick = bucket === "payments" ? (t) => L.isPayment(t) : bucket === "refunds" ? isRefund : isPurchase;
+  const list = (one ? [one] : L.CARDS)
+    .flatMap((c) => cardRows(c, day || from, day || through))
+    .filter(pick)
+    .map((t) => ({ t, cents: Math.round(Math.abs(Number(t.amount)) * 100) }))
+    .sort((a, b) => b.cents - a.cents || (a.t.id < b.t.id ? -1 : 1));
+  const totalCents = list.reduce((s, i) => s + i.cents, 0);
+  return { total: money(totalCents / 100), count: list.length, capped: false, limit: 100, rows: list.map((i) => rowOf(i.t, i.cents)) };
 }
 
 /** GET /api/amex/summary?accountId=&from=&to= */
