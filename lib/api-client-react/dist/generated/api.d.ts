@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BillsSummary, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetLine, BudgetLineInput, BudgetMonthDetail, BudgetMonthRows, BudgetPicture, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CardsNeedsYouRows, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBillsSummaryParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetBudgetPictureParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, GetWatchWeekRowsParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, StartWatchTextVerificationBody, StartWatchTextVerificationResult, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, UpdateWatchTextMemberBody, UpdateWatchTextsBody, VersionInfo, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexAnchor, AmexAnchorInput, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AmexWeeklyPayoff, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheExtra, AvalancheSchedule, AvalancheSettings, AvalancheSettingsInput, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BadgeCount, BankBalanceExplain, BankSnapshot, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BillsSummary, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetLine, BudgetLineInput, BudgetMonthDetail, BudgetMonthRows, BudgetPicture, BulkCreateDebtsFromPlaidRequest, BulkCreateDebtsFromPlaidResponse, BulkSetForecastFlagInput, BulkSetForecastFlagResult, BulkUpdateTransactionsInput, BulkUpdateTransactionsResult, CardsNeedsYouRows, CashSignal, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, Category, CategoryDecision, CategoryInput, CategoryPatchInput, CheckInvitationInput, CheckInvitationResult, CleanupNonProdPlaidItems200, CloseForecastMonthBody, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, CreateDebtFromPlaidAccount409, CreateDebtFromPlaidResult, CreateInvitationInput, CreateMappingRuleResponse, CreateTransactionInput, CreateTransactionResponse, DashboardSummary, Debt, DebtBalanceHistoryEntry, DebtInput, DebtLinkInput, DebtPaymentInput, DebtPaymentResult, DebtPlan, DebtPlanReconcileResult, DebtPlanSnapshotResult, DedupeTransactionsReport, DeleteAmexAnchor200, DeleteMerchantAliasParams, DeleteMerchantAliasResult, DirectionRefusal, DuplicateTransactionCount, ForecastBundle, ForecastClosedMonth, ForecastResolution, ForecastResolutionInput, ForecastResolutionUndoInput, ForecastResolutionUndone, ForecastSettings, ForecastSettingsInput, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetAmexWeeklyPayoffParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBillsSummaryParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetBudgetPictureParams, GetForecastCashSignalParams, GetForecastParams, GetMetricsParams, GetReportsSpendingFactsParams, GetWatchRecordParams, GetWatchWeekRowsParams, Goal, GoalAdjustBody, GoalCreate, GoalDeleteResult, GoalList, GoalMoveList, GoalMoveResult, GoalSpendBody, GoalSpendCandidateList, GoalUpdate, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, Invitation, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategorizationReviewParams, ListCategoryDecisionsParams, ListGoalMovesParams, ListGoalsParams, ListImportHistoryParams, ListPlaidLiabilityAccountsParams, ListTransactionsParams, ListWeeklySettlementsParams, MainBank, MappingRule, MappingRuleHistory, MappingRuleInput, MappingRulePatternRecategorizePreview, MappingRulePatternRecategorizePreviewInput, MappingRuleRecategorizePreview, MappingRuleRecategorizePreviewInput, MeResponse, Member, MetricsRecomputeResult, MetricsResponse, OpsJobRetryResult, OpsJobsReport, PinBudgetLineInput, PinBudgetMonthInput, PinResult, PlaidAccountsAddedInput, PlaidConsentRefreshResult, PlaidEnvironmentInfo, PlaidExchangeInput, PlaidItemDetail, PlaidLiabilityAccount, PlaidLinkToken, PlaidMalformedTokenSweepResult, PlaidSyncAttemptsResult, PlaidSyncInput, PlaidSyncResult, PlaidUpdateLinkTokenInput, PreviewWorkbookImportBody, PutMerchantAliasInput, PutMerchantAliasResult, RecategorizeByPatternInput, RecategorizeByPatternResult, RecomputeMetricsParams, RecurringItem, RecurringItemInput, RefreshBankInput, ReopenWeekParams, ReorderMappingRulesInput, ReplaceTransactionSplitsInput, ReviewProposals, ReviewQueue, ReviewQueueCount, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SeedDefaultBudgetResult, SendTransactionsToReviewInput, SendTransactionsToReviewResult, SetAmexCardPayoffModeBody, SetBankSnapshotInput, Settings, SettingsInput, SnapshotDebtPlanParams, SpendingFacts, Spine, StartWatchTextVerificationBody, StartWatchTextVerificationResult, SyncMinimumsResult, TestMappingRulesInput, TestMappingRulesResult, Transaction, TransactionInput, TransactionSplits, UncategorizeByIdsInput, UncategorizeByIdsResult, UndoDecisionResult, UpdateLearnedRuleInput, UpdatePlaidImportCutoffDate200, UpdatePlaidImportCutoffDateBody, UpdateRecurringItemResponse, UpdateTransactionResponse, UpdateWatchTextMemberBody, UpdateWatchTextsBody, VersionInfo, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WeeklySettlement, WeeklySettlementInput, WeeklySplit, WeeklySplitBody, WeeklySplitRefusal, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../custom-fetch";
 import type { ErrorType, BodyType } from "../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -1911,6 +1911,43 @@ export declare const useSetForecastBankSnapshot: <TError = ErrorType<unknown>, T
 }) => UseMutationResult<Awaited<ReturnType<typeof setForecastBankSnapshot>>, TError, {
     data: BodyType<SetBankSnapshotInput>;
 }, TContext>;
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+export declare const getGetMainBankUrl: () => string;
+export declare const getMainBank: (options?: RequestInit) => Promise<MainBank>;
+export declare const getGetMainBankQueryKey: () => readonly ["/api/forecast/main-bank"];
+export declare const getGetMainBankQueryOptions: <TData = Awaited<ReturnType<typeof getMainBank>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getMainBank>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getMainBank>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetMainBankQueryResult = NonNullable<Awaited<ReturnType<typeof getMainBank>>>;
+export type GetMainBankQueryError = ErrorType<unknown>;
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+export declare function useGetMainBank<TData = Awaited<ReturnType<typeof getMainBank>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getMainBank>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
 export declare const getDedupeTransactionsUrl: () => string;
 export declare const dedupeTransactions: (options?: RequestInit) => Promise<DedupeTransactionsReport>;
 export declare const getDedupeTransactionsMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
@@ -2398,6 +2435,41 @@ export declare const useCreatePlaidUpdateLinkToken: <TError = ErrorType<unknown>
     request?: SecondParameter<typeof customFetch>;
 }) => UseMutationResult<Awaited<ReturnType<typeof createPlaidUpdateLinkToken>>, TError, {
     data: BodyType<PlaidUpdateLinkTokenInput>;
+}, TContext>;
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export declare const getPullPlaidAccountsAddedUrl: () => string;
+export declare const pullPlaidAccountsAdded: (plaidAccountsAddedInput: PlaidAccountsAddedInput, options?: RequestInit) => Promise<PlaidItemDetail>;
+export declare const getPullPlaidAccountsAddedMutationOptions: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof pullPlaidAccountsAdded>>, TError, {
+        data: BodyType<PlaidAccountsAddedInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof pullPlaidAccountsAdded>>, TError, {
+    data: BodyType<PlaidAccountsAddedInput>;
+}, TContext>;
+export type PullPlaidAccountsAddedMutationResult = NonNullable<Awaited<ReturnType<typeof pullPlaidAccountsAdded>>>;
+export type PullPlaidAccountsAddedMutationBody = BodyType<PlaidAccountsAddedInput>;
+export type PullPlaidAccountsAddedMutationError = ErrorType<unknown>;
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export declare const usePullPlaidAccountsAdded: <TError = ErrorType<unknown>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof pullPlaidAccountsAdded>>, TError, {
+        data: BodyType<PlaidAccountsAddedInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof pullPlaidAccountsAdded>>, TError, {
+    data: BodyType<PlaidAccountsAddedInput>;
 }, TContext>;
 export declare const getExchangePlaidPublicTokenUrl: () => string;
 export declare const exchangePlaidPublicToken: (plaidExchangeInput: PlaidExchangeInput, options?: RequestInit) => Promise<PlaidItemDetail>;

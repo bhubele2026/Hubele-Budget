@@ -12,4 +12,10 @@ re-authentication. Used to look up the stored access_token and
 create a Plaid Link token in update mode.
  */
   itemId: string;
+  /** True opens Link in update mode WITH account selection, so the person
+can add accounts (new cards, a new checking account) at this bank to
+the item that already exists. After Link succeeds, call
+POST /plaid/accounts-added. Omitted or false: plain re-authentication.
+ */
+  addAccounts?: boolean;
 }

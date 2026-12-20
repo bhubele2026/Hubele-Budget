@@ -7020,6 +7020,53 @@ re-authentication. Used to look up the stored access_token and
 create a Plaid Link token in update mode.
  */
   itemId: string;
+  /** True opens Link in update mode WITH account selection, so the person
+can add accounts (new cards, a new checking account) at this bank to
+the item that already exists. After Link succeeds, call
+POST /plaid/accounts-added. Omitted or false: plain re-authentication.
+ */
+  addAccounts?: boolean;
+}
+
+export interface PlaidAccountsAddedInput {
+  /** Internal Plaid item row id (UUID). */
+  itemId: string;
+}
+
+export interface MainBankAccount {
+  id: string;
+  accountId: string;
+  /** @nullable */
+  name?: string | null;
+  /** @nullable */
+  mask?: string | null;
+  /** @nullable */
+  subtype?: string | null;
+  /** @nullable */
+  institutionName?: string | null;
+  isMain: boolean;
+}
+
+/**
+ * ok = one account is the main bank; pick = two or more are linked and none is chosen; none = no bank account is linked.
+ */
+export type MainBankState = (typeof MainBankState)[keyof typeof MainBankState];
+
+export const MainBankState = {
+  ok: "ok",
+  pick: "pick",
+  none: "none",
+} as const;
+
+export interface MainBank {
+  /** ok = one account is the main bank; pick = two or more are linked and none is chosen; none = no bank account is linked. */
+  state: MainBankState;
+  /**
+   * The main bank's plaid_accounts.id
+   * @nullable
+   */
+  mainBankId: string | null;
+  accounts: MainBankAccount[];
 }
 
 export interface PlaidExchangeInput {

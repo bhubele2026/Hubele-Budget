@@ -172,6 +172,7 @@ import type {
   ListPlaidLiabilityAccountsParams,
   ListTransactionsParams,
   ListWeeklySettlementsParams,
+  MainBank,
   MappingRule,
   MappingRuleHistory,
   MappingRuleInput,
@@ -188,6 +189,7 @@ import type {
   PinBudgetLineInput,
   PinBudgetMonthInput,
   PinResult,
+  PlaidAccountsAddedInput,
   PlaidConsentRefreshResult,
   PlaidEnvironmentInfo,
   PlaidExchangeInput,
@@ -6686,6 +6688,93 @@ export const useSetForecastBankSnapshot = <
   return useMutation(getSetForecastBankSnapshotMutationOptions(options));
 };
 
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+export const getGetMainBankUrl = () => {
+  return `/api/forecast/main-bank`;
+};
+
+export const getMainBank = async (options?: RequestInit): Promise<MainBank> => {
+  return customFetch<MainBank>(getGetMainBankUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMainBankQueryKey = () => {
+  return [`/api/forecast/main-bank`] as const;
+};
+
+export const getGetMainBankQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMainBank>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMainBank>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMainBankQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMainBank>>> = ({
+    signal,
+  }) => getMainBank({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMainBank>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMainBankQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMainBank>>
+>;
+export type GetMainBankQueryError = ErrorType<unknown>;
+
+/**
+ * @summary The household's bank accounts (checking, savings, any depository
+account) and which one is the MAIN bank: the account Banking, the
+Forecast, the spine's bank fields, Pay this Friday and the Watch's cash
+all read. `state` is `pick` when two or more bank accounts are linked
+and none is chosen (the app never guesses between two): Settings → Banks
+and Banking say "Pick your main bank". Choose one with
+POST /forecast/bank-snapshot { plaidAccountId }.
+
+ */
+
+export function useGetMainBank<
+  TData = Awaited<ReturnType<typeof getMainBank>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMainBank>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMainBankQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
 export const getDedupeTransactionsUrl = () => {
   return `/api/forecast/dedupe-transactions`;
 };
@@ -8643,6 +8732,101 @@ export const useCreatePlaidUpdateLinkToken = <
   TContext
 > => {
   return useMutation(getCreatePlaidUpdateLinkTokenMutationOptions(options));
+};
+
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export const getPullPlaidAccountsAddedUrl = () => {
+  return `/api/plaid/accounts-added`;
+};
+
+export const pullPlaidAccountsAdded = async (
+  plaidAccountsAddedInput: PlaidAccountsAddedInput,
+  options?: RequestInit,
+): Promise<PlaidItemDetail> => {
+  return customFetch<PlaidItemDetail>(getPullPlaidAccountsAddedUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(plaidAccountsAddedInput),
+  });
+};
+
+export const getPullPlaidAccountsAddedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pullPlaidAccountsAdded>>,
+    TError,
+    { data: BodyType<PlaidAccountsAddedInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pullPlaidAccountsAdded>>,
+  TError,
+  { data: BodyType<PlaidAccountsAddedInput> },
+  TContext
+> => {
+  const mutationKey = ["pullPlaidAccountsAdded"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pullPlaidAccountsAdded>>,
+    { data: BodyType<PlaidAccountsAddedInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return pullPlaidAccountsAdded(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PullPlaidAccountsAddedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pullPlaidAccountsAdded>>
+>;
+export type PullPlaidAccountsAddedMutationBody =
+  BodyType<PlaidAccountsAddedInput>;
+export type PullPlaidAccountsAddedMutationError = ErrorType<unknown>;
+
+/**
+ * @summary After Link in update mode with account selection (POST
+/plaid/link-token/update with `addAccounts: true`) closes: ask the bank
+for the item's accounts and upsert them, then pull their transactions.
+New accounts appear; existing accounts keep their rows, ids and history.
+
+ */
+export const usePullPlaidAccountsAdded = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pullPlaidAccountsAdded>>,
+    TError,
+    { data: BodyType<PlaidAccountsAddedInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pullPlaidAccountsAdded>>,
+  TError,
+  { data: BodyType<PlaidAccountsAddedInput> },
+  TContext
+> => {
+  return useMutation(getPullPlaidAccountsAddedMutationOptions(options));
 };
 
 export const getExchangePlaidPublicTokenUrl = () => {
