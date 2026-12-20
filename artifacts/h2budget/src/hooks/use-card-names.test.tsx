@@ -63,4 +63,15 @@ describe("useCardNames", () => {
     expect(result.current.savedName("American Express Platinum Card® ••4410")).toBe("Travel ••4410");
     state.settings = { preferences: { amexCardNames: {}, amexCardBrands: {} } };
   });
+
+  it("⭐ a hand-entered payment to a linked card prints the card's name now, and follows a rename; a payment to an unlinked name is left alone", () => {
+    const { result } = renderHook(() => useCardNames());
+    expect(result.current.inLabel("Payment — American Express Platinum Card® ••4410")).toBe("Payment — Platinum ••4410");
+    expect(result.current.inLabel("Payment — American Express Platinum Card® ••4410 (PAID OFF)")).toBe("Payment — Platinum ••4410 (PAID OFF)");
+    expect(result.current.inLabel("Payment — Old Card")).toBe("Payment — Old Card");
+    state.settings = { preferences: { amexCardNames: { "ext-1": "Travel" } } };
+    const renamed = renderHook(() => useCardNames());
+    expect(renamed.result.current.inLabel("Payment — American Express Platinum Card® ••4410")).toBe("Payment — Travel ••4410");
+    state.settings = { preferences: { amexCardNames: {}, amexCardBrands: {} } };
+  });
 });

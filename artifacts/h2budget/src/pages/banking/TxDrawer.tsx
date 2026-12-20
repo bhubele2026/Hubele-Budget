@@ -15,6 +15,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { CategoryPicker } from "@/components/category-picker";
 import { toast } from "@/hooks/use-toast";
+import { useCardNames } from "@/hooks/use-card-names";
 import { formatDisplayAmount } from "@/lib/amountDisplay";
 import { ruleActionMessage } from "@/lib/ruleActionMessage";
 import { btnLink, fieldLabel } from "@/ui";
@@ -61,6 +62,7 @@ export function TxDrawer({
   /** The row's own answer (Needs you puts OK and Change here). */
   children?: ReactNode;
 }) {
+  const cardNames = useCardNames();
   const open = row != null;
   const qc = useQueryClient();
   const params: ListTransactionsParams = { from: row?.date ?? "", to: row?.date ?? "", limit: 100 };
@@ -111,7 +113,7 @@ export function TxDrawer({
               </span>
             </div>
             <Collapse open={Boolean(tx && tx.description && tx.description !== (tx.displayName || row.name))}>
-              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx?.description}</p>
+              <p className="text-micro text-neutral-500" data-testid="tx-drawer-bank-words">The bank says: {tx?.description ? cardNames.inLabel(tx.description) : null}</p>
             </Collapse>
 
             {children ? <div className="border-t border-brand-line pt-3">{children}</div> : null}

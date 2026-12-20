@@ -1,3 +1,4 @@
+import { loadPaymentRowNamer } from "../lib/paymentRowName";
 import { withoutRetiredTags, withoutStoredTags, workedWith } from "../lib/retiredTags";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, gte, lte, isNull, ilike, sql, inArray, notExists, or } from "drizzle-orm";
@@ -176,6 +177,9 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
   const labels = canBeExpired
     ? await findExpiredLabelsAmong(req.householdId!, rows, await loadBankSnapshotRef(req.householdId!, req.householdOwnerId!))
     : { expiredHold: new Set<string>(), expiredPair: new Set<string>() };
+  // ⭐ A hand-entered payment row names its card through its debt link (`loadPaymentRowNamer`): the card's name now, never the
+  // saved copy. Display only.
+  const paymentName = await loadPaymentRowNamer(req.householdId!, req.householdOwnerId);
   const annotated = rows.map((r) => {
     // (#888) displayName precedence: a user/AI alias keyed on the row's
     // stable signature wins; otherwise fall back to cleanMerchant. Never
@@ -188,7 +192,7 @@ router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
       // (#888) Stable signature exposed so the client can group rows and
       // tell the user how many transactions a rename will affect.
       merchantSignature: sig,
-      displayName: alias ?? cleanMerchant(r.description),
+      displayName: paymentName(r) ?? alias ?? cleanMerchant(r.description),
       ...(partsByTxn.has(r.id) ? { splits: partsByTxn.get(r.id) } : {}),
       expiredHold: labels.expiredHold.has(r.id),
       expiredPair: labels.expiredPair.has(r.id),

@@ -7,16 +7,14 @@
  */
 
 /**
- * The category picker's group (the River's group, the Funnel's layer)
+ * The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday
  */
 export type BudgetPictureLinesItemGroup =
   (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
 
 export const BudgetPictureLinesItemGroup = {
-  weekly: "weekly",
   everyday: "everyday",
   bills: "bills",
   cards: "cards",
   income: "income",
-  system: "system",
 } as const;

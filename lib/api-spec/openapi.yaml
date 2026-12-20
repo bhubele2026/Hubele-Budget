@@ -1122,7 +1122,7 @@ paths:
         - in: query
           name: layer
           required: true
-          schema: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+          schema: { type: string, enum: [bills, minimums, everyday, extra, cards] }
       responses:
         "200":
           description: OK
@@ -5834,7 +5834,7 @@ components:
                 type: object
                 required: [key, lineCount, plan, paid, over, leftAfter]
                 properties:
-                  key: { type: string, enum: [bills, minimums, everyday, weekly, extra] }
+                  key: { type: string, enum: [bills, minimums, everyday, extra] }
                   lineCount: { type: integer }
                   plan: { type: string }
                   paid: { type: string, description: "Paid or spent so far this month" }
@@ -5852,7 +5852,7 @@ components:
               groupName: { type: string }
               sourceKind: { type: string }
               planSource: { type: string }
-              group: { type: string, enum: [weekly, everyday, bills, cards, income, system], description: "The category picker's group (the River's group, the Funnel's layer)" }
+              group: { type: string, enum: [everyday, bills, cards, income], description: "The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday" }
               plan: { type: string }
               actual: { type: string }
               over: { type: string }
@@ -9672,7 +9672,7 @@ components:
       required: [monthStart, layer, count, plan, paid, pieces]
       properties:
         monthStart: { type: string }
-        layer: { type: string, enum: [bills, minimums, everyday, weekly, extra, cards] }
+        layer: { type: string, enum: [bills, minimums, everyday, extra, cards] }
         count: { type: integer }
         plan: { type: string, description: Dollars; the sum of the pieces' plans. }
         paid: { type: string, description: Dollars; the sum of the pieces' paid. }

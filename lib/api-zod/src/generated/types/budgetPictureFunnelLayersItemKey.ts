@@ -13,6 +13,5 @@ export const BudgetPictureFunnelLayersItemKey = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
 } as const;

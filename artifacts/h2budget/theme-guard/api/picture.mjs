@@ -12,13 +12,11 @@ const d2 = (n) => (n / 100).toFixed(2);
 const WEEKLY_CATS = new Set(["cat-groceries", "cat-fuel", "cat-dining"]);
 const WEEKLY_AMOUNT = fx.ITEMS.filter((it) => it.frequency === "weekly" && WEEKLY_CATS.has(it.categoryId)).reduce((t, it) => t + it.amount, 0);
 
-/** The picker's rule (the server's `pictureGroupOf`). */
+/** The Budget page's own group (the server's `budgetGroupsOf`): debt payments, bills backed by a bill, and everything else (the weekly lines too) is Everyday. */
+const WEEKLY_ITEM = "ri-groceries";
 const groupOf = (l, weekly) => {
-  if (weekly) return "weekly";
-  if (l.kind === "income") return "income";
-  if (l.sourceKind === "auto_debts" || l.groupName === "Avalanche — Extra to Highest APR") return "cards";
-  if (l.groupName === "Savings & Debt Payoff") return "savings";
-  if (l.sourceKind === "auto_bills" || l.groupName === "Housing & Utilities" || l.groupName === "Insurance & Health") return "bills";
+  if (l.planSource === "debts") return "cards";
+  if (l.planSource === "bills" && !weekly) return "bills";
   return "everyday";
 };
 
@@ -37,20 +35,20 @@ export function picture(q) {
     const noBudget = !extra && planC <= 0 && actC > 0;
     const over = extra ? 0 : noBudget ? actC : Math.max(0, actC - planC);
     return {
-      categoryId: l.categoryId, name: l.categoryName, kind: l.kind, groupName: l.groupName, sourceKind: l.sourceKind, planSource: l.planSource, group: groupOf(l, WEEKLY_CATS.has(l.categoryId)),
-      plan: d2(planC), actual: d2(actC), over: d2(over), noBudget, weekly: WEEKLY_CATS.has(l.categoryId), extraToDebt: extra,
-      inPlan: l.planSource === "bills" || l.planSource === "debts",
+      categoryId: l.categoryId, name: l.categoryName, kind: l.kind, groupName: l.groupName, sourceKind: l.sourceKind, planSource: l.planSource, group: groupOf(l, l.plannedSource.bills.some((b) => b.id === WEEKLY_ITEM)),
+      plan: d2(planC), actual: d2(actC), over: d2(over), noBudget, weekly: l.plannedSource.bills.some((b) => b.id === WEEKLY_ITEM), extraToDebt: extra,
+      inPlan: true,
     };
   });
-  const layerOf = (l) => (!l.inPlan ? null : l.extraToDebt ? "extra" : { cards: "minimums", bills: "bills", weekly: "weekly", savings: "savings", everyday: "everyday" }[l.group] ?? null);
-  const KEYS = ["bills", "minimums", "everyday", "weekly", "extra", "savings"];
+  const layerOf = (l) => (!l.inPlan ? null : l.group === "cards" ? (l.extraToDebt ? "extra" : "minimums") : { bills: "bills", everyday: "everyday" }[l.group] ?? null);
+  const KEYS = ["bills", "minimums", "everyday", "extra"];
   const acc = Object.fromEntries(KEYS.map((k) => [k, [0, 0, 0]]));
   for (const l of lines) {
     const k = layerOf(l);
     if (k) { acc[k][0] += c(l.plan); acc[k][1] += c(l.actual); acc[k][2] += 1; }
   }
   let running = takeC;
-  const layers = KEYS.filter((k) => k !== "savings" || acc.savings[2] > 0).map((key) => {
+  const layers = KEYS.map((key) => {
     const [planC, paidC, n] = acc[key];
     running -= planC;
     return { key, lineCount: n, plan: d2(planC), paid: d2(paidC), over: d2(key === "extra" ? 0 : Math.max(0, paidC - planC)), leftAfter: d2(running) };

@@ -286,7 +286,7 @@ describe("AccountTransactionRow", () => {
     expect(screen.getByTestId("text-card-t1").textContent).toBe("Platinum Card® ••1001");
   });
 
-  it("(G2 item 9) a recorded payment's name shows the card's one name; the title keeps the saved text", () => {
+  it("(G2 item 9) a recorded payment's name shows the card's one name; the title says it too (no saved copy of the old name is shown)", () => {
     render(
       <AccountTransactionRow
         tx={{ ...tx, description: "Payment — Old Saved Card" } as Transaction}
@@ -301,7 +301,7 @@ describe("AccountTransactionRow", () => {
     );
     const name = screen.getByTestId("merchant-t1");
     expect(name.textContent).toBe("Payment — Short Card ••4410");
-    expect(name.querySelector("[title]")?.getAttribute("title")).toBe("Payment — Old Saved Card");
+    expect(name.querySelector("[title]")?.getAttribute("title")).toBe("Payment — Short Card ••4410");
   });
 
   it("a row with no label shows a dash and no dot (the Amex default grid)", () => {
