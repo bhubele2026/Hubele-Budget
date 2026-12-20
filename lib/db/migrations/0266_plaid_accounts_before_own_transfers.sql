@@ -14,10 +14,10 @@
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-     WHERE table_schema = current_schema()
-       AND table_name = 'plaid_accounts'
-       AND column_name = 'before_own_transfers'
+    SELECT 1 FROM pg_attribute
+     WHERE attrelid = to_regclass('plaid_accounts')
+       AND attname = 'before_own_transfers'
+       AND NOT attisdropped
   ) THEN
     ALTER TABLE plaid_accounts ADD COLUMN before_own_transfers boolean NOT NULL DEFAULT false;
     UPDATE plaid_accounts SET before_own_transfers = true;
