@@ -1,0 +1,773 @@
+{
+ "monthStart": "2026-12-01",
+ "note": null,
+ "monthPinned": false,
+ "lines": [
+  {
+   "id": "<id0>",
+   "categoryId": "<id1>",
+   "categoryName": "Paycheck A",
+   "plannedAmount": "3500.00",
+   "actualAmount": "2500.00",
+   "postedAmount": "2500.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "2500.00",
+   "note": null,
+   "groupName": "Income",
+   "sourceKind": "manual",
+   "sortOrder": 1,
+   "kind": "income",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Bank",
+     "count": 1,
+     "amount": "2500.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "manual",
+    "bills": []
+   },
+   "planSource": "income"
+  },
+  {
+   "id": null,
+   "categoryId": "<id2>",
+   "categoryName": "Rent",
+   "plannedAmount": "1200.00",
+   "actualAmount": "1260.00",
+   "postedAmount": "1260.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "1260.00",
+   "note": null,
+   "groupName": "Housing & Utilities",
+   "sourceKind": "manual",
+   "sortOrder": 2,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Bank",
+     "count": 2,
+     "amount": "1260.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "bills",
+    "bills": [
+     {
+      "id": "<id3>",
+      "name": "Rent bill",
+      "amount": "1200.00",
+      "frequency": "monthly",
+      "eventCount": 1
+     }
+    ]
+   },
+   "planSource": "bills"
+  },
+  {
+   "id": null,
+   "categoryId": "<id4>",
+   "categoryName": "Groceries",
+   "plannedAmount": "265.72",
+   "actualAmount": "118.25",
+   "postedAmount": "118.25",
+   "pendingAmount": "0.00",
+   "combinedAmount": "118.25",
+   "note": null,
+   "groupName": "Everyday",
+   "sourceKind": "manual",
+   "sortOrder": 3,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Amex",
+     "count": 3,
+     "amount": "73.25"
+    },
+    {
+     "source": "Bank",
+     "count": 1,
+     "amount": "45.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "bills",
+    "bills": [
+     {
+      "id": "<id5>",
+      "name": "Weekly everyday",
+      "amount": "265.72",
+      "frequency": "weekly",
+      "eventCount": 4,
+      "basis": "days",
+      "daysInMonth": 31,
+      "weeklyAmount": "60.00",
+      "days": 31
+     }
+    ]
+   },
+   "planSource": "bills"
+  },
+  {
+   "id": null,
+   "categoryId": "<id6>",
+   "categoryName": "Dining",
+   "plannedAmount": "177.14",
+   "actualAmount": "91.40",
+   "postedAmount": "73.00",
+   "pendingAmount": "18.40",
+   "combinedAmount": "91.40",
+   "note": null,
+   "groupName": "Everyday",
+   "sourceKind": "manual",
+   "sortOrder": 4,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Bank",
+     "count": 3,
+     "amount": "91.40"
+    }
+   ],
+   "plannedSource": {
+    "kind": "bills",
+    "bills": [
+     {
+      "id": "<id5>",
+      "name": "Weekly everyday",
+      "amount": "177.14",
+      "frequency": "weekly",
+      "eventCount": 4,
+      "basis": "days",
+      "daysInMonth": 31,
+      "weeklyAmount": "40.00",
+      "days": 31
+     }
+    ]
+   },
+   "planSource": "bills"
+  },
+  {
+   "id": null,
+   "categoryId": "<id7>",
+   "categoryName": "Weekly pool",
+   "plannedAmount": "0.00",
+   "actualAmount": "0.00",
+   "postedAmount": "0.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "0.00",
+   "note": null,
+   "groupName": "Everyday",
+   "sourceKind": "manual",
+   "sortOrder": 5,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [],
+   "plannedSource": {
+    "kind": "bills",
+    "bills": [
+     {
+      "id": "<id5>",
+      "name": "Weekly everyday",
+      "amount": "0.00",
+      "frequency": "weekly",
+      "eventCount": 0,
+      "basis": "days",
+      "daysInMonth": 31,
+      "weeklyAmount": "100.00",
+      "days": 0
+     }
+    ]
+   },
+   "planSource": "bills"
+  },
+  {
+   "id": "<id8>",
+   "categoryId": "<id9>",
+   "categoryName": "Household",
+   "plannedAmount": "100.00",
+   "actualAmount": "75.00",
+   "postedAmount": "75.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "75.00",
+   "note": null,
+   "groupName": "Housing & Utilities",
+   "sourceKind": "manual",
+   "sortOrder": 6,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Bank",
+     "count": 1,
+     "amount": "75.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "manual",
+    "bills": []
+   },
+   "planSource": "unbacked"
+  },
+  {
+   "id": "<id10>",
+   "categoryId": "<id11>",
+   "categoryName": "Hobbies",
+   "plannedAmount": "40.00",
+   "actualAmount": "0.00",
+   "postedAmount": "0.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "0.00",
+   "note": null,
+   "groupName": "Everyday",
+   "sourceKind": "manual",
+   "sortOrder": 7,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [],
+   "plannedSource": {
+    "kind": "manual",
+    "bills": []
+   },
+   "planSource": "unbacked"
+  },
+  {
+   "id": "<id12>",
+   "categoryId": "<id13>",
+   "categoryName": "Linked Card",
+   "plannedAmount": "25.00",
+   "actualAmount": "48.00",
+   "postedAmount": "48.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "48.00",
+   "note": "Auto-pulled from Debt Tracker",
+   "groupName": "Debt — Minimum Payments",
+   "sourceKind": "auto_debts",
+   "sortOrder": 600,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Amex",
+     "count": 1,
+     "amount": "48.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "derived",
+    "bills": []
+   },
+   "planSource": "debts"
+  },
+  {
+   "id": "<id14>",
+   "categoryId": "<id15>",
+   "categoryName": "Unlinked Card",
+   "plannedAmount": "25.00",
+   "actualAmount": "200.00",
+   "postedAmount": "200.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "200.00",
+   "note": "Auto-pulled from Debt Tracker",
+   "groupName": "Debt — Minimum Payments",
+   "sourceKind": "auto_debts",
+   "sortOrder": 601,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [
+    {
+     "source": "Bank",
+     "count": 1,
+     "amount": "200.00"
+    }
+   ],
+   "plannedSource": {
+    "kind": "derived",
+    "bills": []
+   },
+   "planSource": "debts"
+  },
+  {
+   "id": "<id16>",
+   "categoryId": "<id17>",
+   "categoryName": "Avalanche payment",
+   "plannedAmount": "0.00",
+   "actualAmount": "0.00",
+   "postedAmount": "0.00",
+   "pendingAmount": "0.00",
+   "combinedAmount": "0.00",
+   "note": "Managed by Avalanche planner",
+   "groupName": "Avalanche — Extra to Highest APR",
+   "sourceKind": "manual",
+   "sortOrder": 800,
+   "kind": "expense",
+   "pinned": false,
+   "sourceBreakdown": [],
+   "plannedSource": {
+    "kind": "manual",
+    "bills": []
+   },
+   "planSource": "debts"
+  }
+ ],
+ "groups": [
+  {
+   "groupName": "Income",
+   "plannedTotal": "3500.00",
+   "actualTotal": "2500.00",
+   "lines": [
+    {
+     "id": "<id0>",
+     "categoryId": "<id1>",
+     "categoryName": "Paycheck A",
+     "plannedAmount": "3500.00",
+     "actualAmount": "2500.00",
+     "postedAmount": "2500.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "2500.00",
+     "note": null,
+     "groupName": "Income",
+     "sourceKind": "manual",
+     "sortOrder": 1,
+     "kind": "income",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Bank",
+       "count": 1,
+       "amount": "2500.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "manual",
+      "bills": []
+     },
+     "planSource": "income"
+    }
+   ]
+  },
+  {
+   "groupName": "Housing & Utilities",
+   "plannedTotal": "1300.00",
+   "actualTotal": "1335.00",
+   "lines": [
+    {
+     "id": null,
+     "categoryId": "<id2>",
+     "categoryName": "Rent",
+     "plannedAmount": "1200.00",
+     "actualAmount": "1260.00",
+     "postedAmount": "1260.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "1260.00",
+     "note": null,
+     "groupName": "Housing & Utilities",
+     "sourceKind": "manual",
+     "sortOrder": 2,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Bank",
+       "count": 2,
+       "amount": "1260.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "bills",
+      "bills": [
+       {
+        "id": "<id3>",
+        "name": "Rent bill",
+        "amount": "1200.00",
+        "frequency": "monthly",
+        "eventCount": 1
+       }
+      ]
+     },
+     "planSource": "bills"
+    },
+    {
+     "id": "<id8>",
+     "categoryId": "<id9>",
+     "categoryName": "Household",
+     "plannedAmount": "100.00",
+     "actualAmount": "75.00",
+     "postedAmount": "75.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "75.00",
+     "note": null,
+     "groupName": "Housing & Utilities",
+     "sourceKind": "manual",
+     "sortOrder": 6,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Bank",
+       "count": 1,
+       "amount": "75.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "manual",
+      "bills": []
+     },
+     "planSource": "unbacked"
+    }
+   ]
+  },
+  {
+   "groupName": "Insurance & Health",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Food",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Transportation",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Kids & Pets",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Debt — Minimum Payments",
+   "plannedTotal": "50.00",
+   "actualTotal": "248.00",
+   "lines": [
+    {
+     "id": "<id12>",
+     "categoryId": "<id13>",
+     "categoryName": "Linked Card",
+     "plannedAmount": "25.00",
+     "actualAmount": "48.00",
+     "postedAmount": "48.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "48.00",
+     "note": "Auto-pulled from Debt Tracker",
+     "groupName": "Debt — Minimum Payments",
+     "sourceKind": "auto_debts",
+     "sortOrder": 600,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Amex",
+       "count": 1,
+       "amount": "48.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "derived",
+      "bills": []
+     },
+     "planSource": "debts"
+    },
+    {
+     "id": "<id14>",
+     "categoryId": "<id15>",
+     "categoryName": "Unlinked Card",
+     "plannedAmount": "25.00",
+     "actualAmount": "200.00",
+     "postedAmount": "200.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "200.00",
+     "note": "Auto-pulled from Debt Tracker",
+     "groupName": "Debt — Minimum Payments",
+     "sourceKind": "auto_debts",
+     "sortOrder": 601,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Bank",
+       "count": 1,
+       "amount": "200.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "derived",
+      "bills": []
+     },
+     "planSource": "debts"
+    }
+   ]
+  },
+  {
+   "groupName": "Avalanche — Extra to Highest APR",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": [
+    {
+     "id": "<id16>",
+     "categoryId": "<id17>",
+     "categoryName": "Avalanche payment",
+     "plannedAmount": "0.00",
+     "actualAmount": "0.00",
+     "postedAmount": "0.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "0.00",
+     "note": "Managed by Avalanche planner",
+     "groupName": "Avalanche — Extra to Highest APR",
+     "sourceKind": "manual",
+     "sortOrder": 800,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [],
+     "plannedSource": {
+      "kind": "manual",
+      "bills": []
+     },
+     "planSource": "debts"
+    }
+   ]
+  },
+  {
+   "groupName": "Lifestyle & Shopping",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Savings & Debt Payoff",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  },
+  {
+   "groupName": "Everyday",
+   "plannedTotal": "482.86",
+   "actualTotal": "209.65",
+   "lines": [
+    {
+     "id": null,
+     "categoryId": "<id4>",
+     "categoryName": "Groceries",
+     "plannedAmount": "265.72",
+     "actualAmount": "118.25",
+     "postedAmount": "118.25",
+     "pendingAmount": "0.00",
+     "combinedAmount": "118.25",
+     "note": null,
+     "groupName": "Everyday",
+     "sourceKind": "manual",
+     "sortOrder": 3,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Amex",
+       "count": 3,
+       "amount": "73.25"
+      },
+      {
+       "source": "Bank",
+       "count": 1,
+       "amount": "45.00"
+      }
+     ],
+     "plannedSource": {
+      "kind": "bills",
+      "bills": [
+       {
+        "id": "<id5>",
+        "name": "Weekly everyday",
+        "amount": "265.72",
+        "frequency": "weekly",
+        "eventCount": 4,
+        "basis": "days",
+        "daysInMonth": 31,
+        "weeklyAmount": "60.00",
+        "days": 31
+       }
+      ]
+     },
+     "planSource": "bills"
+    },
+    {
+     "id": null,
+     "categoryId": "<id6>",
+     "categoryName": "Dining",
+     "plannedAmount": "177.14",
+     "actualAmount": "91.40",
+     "postedAmount": "73.00",
+     "pendingAmount": "18.40",
+     "combinedAmount": "91.40",
+     "note": null,
+     "groupName": "Everyday",
+     "sourceKind": "manual",
+     "sortOrder": 4,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [
+      {
+       "source": "Bank",
+       "count": 3,
+       "amount": "91.40"
+      }
+     ],
+     "plannedSource": {
+      "kind": "bills",
+      "bills": [
+       {
+        "id": "<id5>",
+        "name": "Weekly everyday",
+        "amount": "177.14",
+        "frequency": "weekly",
+        "eventCount": 4,
+        "basis": "days",
+        "daysInMonth": 31,
+        "weeklyAmount": "40.00",
+        "days": 31
+       }
+      ]
+     },
+     "planSource": "bills"
+    },
+    {
+     "id": null,
+     "categoryId": "<id7>",
+     "categoryName": "Weekly pool",
+     "plannedAmount": "0.00",
+     "actualAmount": "0.00",
+     "postedAmount": "0.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "0.00",
+     "note": null,
+     "groupName": "Everyday",
+     "sourceKind": "manual",
+     "sortOrder": 5,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [],
+     "plannedSource": {
+      "kind": "bills",
+      "bills": [
+       {
+        "id": "<id5>",
+        "name": "Weekly everyday",
+        "amount": "0.00",
+        "frequency": "weekly",
+        "eventCount": 0,
+        "basis": "days",
+        "daysInMonth": 31,
+        "weeklyAmount": "100.00",
+        "days": 0
+       }
+      ]
+     },
+     "planSource": "bills"
+    },
+    {
+     "id": "<id10>",
+     "categoryId": "<id11>",
+     "categoryName": "Hobbies",
+     "plannedAmount": "40.00",
+     "actualAmount": "0.00",
+     "postedAmount": "0.00",
+     "pendingAmount": "0.00",
+     "combinedAmount": "0.00",
+     "note": null,
+     "groupName": "Everyday",
+     "sourceKind": "manual",
+     "sortOrder": 7,
+     "kind": "expense",
+     "pinned": false,
+     "sourceBreakdown": [],
+     "plannedSource": {
+      "kind": "manual",
+      "bills": []
+     },
+     "planSource": "unbacked"
+    }
+   ]
+  },
+  {
+   "groupName": "My budget",
+   "plannedTotal": "0.00",
+   "actualTotal": "0.00",
+   "lines": []
+  }
+ ],
+ "summary": {
+  "income": {
+   "budget": "3500.00",
+   "actual": "2500.00"
+  },
+  "expenses": {
+   "budget": "1832.86",
+   "actual": "1792.65"
+  },
+  "net": {
+   "budget": "1667.14",
+   "actual": "707.35"
+  },
+  "percentSpent": {
+   "budget": "52.4",
+   "actual": "71.7"
+  }
+ },
+ "planBySource": {
+  "income": {
+   "planned": "3500.00",
+   "actual": "2500.00",
+   "lineCount": 1
+  },
+  "bills": {
+   "planned": "1642.86",
+   "actual": "1469.65",
+   "lineCount": 4
+  },
+  "debts": {
+   "planned": "50.00",
+   "actual": "248.00",
+   "lineCount": 3
+  },
+  "unbacked": {
+   "planned": "140.00",
+   "actual": "75.00",
+   "lineCount": 2
+  },
+  "plannedTotal": "1692.86",
+  "actualTotal": "1717.65",
+  "net": "1807.14"
+ },
+ "replacedPendingIds": [
+  "<id18>"
+ ],
+ "inheritedCategories": [],
+ "spendingReconciliation": {
+  "budgetActual": "1792.65",
+  "householdSpendToDate": "1532.15",
+  "through": "2026-12-16",
+  "difference": "260.50",
+  "terms": {
+   "futureDated": "0.00",
+   "cardPayments": "0.00",
+   "debtPayments": "248.00",
+   "excludedNames": "0.00",
+   "bankNoise": "0.00",
+   "splitsOutsideLines": "0.00",
+   "uncategorized": "0.00",
+   "parkedUncategorized": "0.00",
+   "refundsNetted": "12.50"
+  },
+  "unexplained": "0.00"
+ }
+}

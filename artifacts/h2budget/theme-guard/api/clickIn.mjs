@@ -29,6 +29,11 @@ export function budgetRows(ms, q) {
   const me = monthEnd(ms);
   const want = q.get("scope") === "income" ? (id) => catKind(id) === "income" : q.get("scope") === "expenses" ? (id) => catKind(id) !== "income" : null;
   const ids = new Set((q.get("categoryIds") || "").split(",").filter(Boolean));
+  // (card paid) The payments the Budget left out of a line: the invented debt line's two payments to a linked card.
+  if (q.get("cardPaid") === "1") {
+    const mk = (id, day, name, cents) => ({ t: { id, occurredOn: `${ms.slice(0, 7)}-${day}`, description: name, displayName: name, amount: String(-cents / 100), categoryId: "cat-debt", pending: false, plaidAccountId: L.CHECKING.externalId }, cents });
+    return answer(ids.has("cat-debt") ? [mk("txn-cardpaid-1", "03", "Payment to Maple Rewards Card", 8000), mk("txn-cardpaid-2", "07", "Payment to Northwind Card", 4000)] : []);
+  }
   const items = [];
   for (const t of L.ALL) {
     if (t.occurredOn < ms || t.occurredOn > me || t.occurredOn > TODAY || L.isPayment(t)) continue;
@@ -58,7 +63,7 @@ export function layerLines(q) {
   const sum = (f) => ls.reduce((t, l) => t + c(l[f]), 0);
   return {
     monthStart: p.monthStart, layer, count: ls.length, plan: money(sum("plan") / 100), paid: money(sum("actual") / 100),
-    pieces: ls.map((l) => ({ categoryId: l.categoryId, name: l.name, plan: l.plan, paid: l.actual, over: l.over, noBudget: l.noBudget })).sort((a, b) => c(b.plan) - c(a.plan) || (a.name < b.name ? -1 : 1)),
+    pieces: ls.map((l) => ({ categoryId: l.categoryId, name: l.name, plan: l.plan, paid: l.actual, cardPaid: l.cardPaid, over: l.over, noBudget: l.noBudget })).sort((a, b) => c(b.plan) - c(a.plan) || (a.name < b.name ? -1 : 1)),
   };
 }
 

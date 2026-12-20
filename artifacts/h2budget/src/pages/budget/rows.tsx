@@ -106,10 +106,16 @@ export function AllRow(props: {
   /** (click-in 2) The spent figure opens the charges; the plan figure opens what makes the plan. */
   spentFig?: Fig;
   planFig?: Fig;
+  /** (card paid) Payments to a linked card the Budget left out of this line: it reads "Paid $X", and the chip opens them. */
+  paid?: number;
+  paidFig?: Fig;
 }) {
   const { row } = props;
   const cardNames = useCardNames();
   const over = row.over > 0;
+  const hasPaid = props.paid != null && props.paid > 0;
+  const paidChip = (testId?: string) => (hasPaid ? <Chip tone="good" data-testid={testId}>Paid {whole(props.paid ?? 0)}</Chip> : null);
+  const GRID = "grid grid-cols-[minmax(0,1fr)_minmax(3rem,0.8fr)_4rem_3.75rem] items-center gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.25rem_4.25rem] sm:gap-4";
   return (
     <div className="relative">
     <button
@@ -122,6 +128,8 @@ export function AllRow(props: {
       <span className="flex min-w-0 items-center gap-x-2 text-foreground">
         <span className="min-w-0 truncate" title={cardNames.savedName(row.name)}>{cardNames.savedName(row.name)}</span>
         {props.note ? <span className="shrink-0">{props.note}</span> : null}
+        {/* Holds the chip's room; the chip itself is a figure laid over it (a button never sits inside the row's button). */}
+        {hasPaid ? <span className="invisible shrink-0" aria-hidden>{paidChip()}</span> : null}
       </span>
       <MiniBar spent={row.spent} plan={row.plan} todayShare={props.todayShare} tone={props.tone} over={row.extraToDebt ? false : over} index={props.index} />
       <span className={`fig text-right font-medium ${over ? "text-bad" : "text-foreground"}`}>{whole(row.spent)}</span>
@@ -135,6 +143,17 @@ export function AllRow(props: {
         )}
       </span>
     </button>
+    {hasPaid ? (
+      <div className={`pointer-events-none absolute inset-0 py-2 ${GRID}`}>
+        <span className="flex min-w-0 items-center gap-x-2 text-body">
+          <span className="invisible min-w-0 truncate" aria-hidden>{cardNames.savedName(row.name)}</span>
+          {props.note ? <span className="invisible shrink-0" aria-hidden>{props.note}</span> : null}
+          <span className="pointer-events-auto shrink-0">
+            <FigInline fig={props.paidFig} className="rounded-full hover:bg-transparent hover:ring-2 hover:ring-brand-navy/25">{paidChip(`paid-${row.id}`)}</FigInline>
+          </span>
+        </span>
+      </div>
+    ) : null}
     {props.spentFig ? <FigOver fig={props.spentFig} className="right-[4.5rem] w-16 sm:right-[5.25rem] sm:w-[4.25rem]" /> : null}
     {props.planFig && row.plan > 0 ? <FigOver fig={props.planFig} className="right-0 w-[3.75rem] sm:w-[4.25rem]" /> : null}
     </div>

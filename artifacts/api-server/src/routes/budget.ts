@@ -2226,6 +2226,8 @@ export async function buildBudgetMonthView(
         postedAmount: (actualSplit.posted / 100).toFixed(2),
         pendingAmount: (actualSplit.pending / 100).toFixed(2),
         combinedAmount: actualAmount,
+        // ⭐ (card paid) The payments Rule B left out of this line (posted + pending). In NO total: shown only so the line reads paid.
+        cardPaidAmount: (((monthSpend.cardPaid.get(c.id)?.posted ?? 0) + (monthSpend.cardPaid.get(c.id)?.pending ?? 0)) / 100).toFixed(2),
         note: line?.note ?? null,
         groupName: c.groupName,
         sourceKind: c.sourceKind,

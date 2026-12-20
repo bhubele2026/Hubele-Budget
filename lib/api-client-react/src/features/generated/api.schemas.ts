@@ -2154,6 +2154,8 @@ export type BudgetPictureLinesItem = {
   group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
+  /** The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total. */
+  cardPaid: string;
   over: string;
   noBudget: boolean;
   weekly: boolean;
@@ -4309,6 +4311,8 @@ row counts, at its final amount (owner decision 6).
   pendingAmount: string;
   /** (PR-D) postedAmount + pendingAmount. Always equal to actualAmount. */
   combinedAmount: string;
+  /** (Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted ("0.00" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation). */
+  cardPaidAmount: string;
   /** @nullable */
   note?: string | null;
   groupName: string;
@@ -6694,6 +6698,8 @@ export type BudgetLayerLinesPiecesItem = {
   name: string;
   plan: string;
   paid: string;
+  /** The card payments the Budget left out of this line; in no total (not `paid`). */
+  cardPaid: string;
   over: string;
   noBudget: boolean;
 };
@@ -9849,6 +9855,10 @@ export type GetBudgetMonthRowsParams = {
    */
   categoryIds?: string;
   /**
+   * "1" = list the card payments the Budget left out of the lines named (the rows behind a line's `cardPaidAmount`) instead of the rows it counted. Omit it for the counted rows.
+   */
+  cardPaid?: GetBudgetMonthRowsCardPaid;
+  /**
    * @minimum 1
    * @maximum 100
    */
@@ -9861,6 +9871,13 @@ export type GetBudgetMonthRowsScope =
 export const GetBudgetMonthRowsScope = {
   expenses: "expenses",
   income: "income",
+} as const;
+
+export type GetBudgetMonthRowsCardPaid =
+  (typeof GetBudgetMonthRowsCardPaid)[keyof typeof GetBudgetMonthRowsCardPaid];
+
+export const GetBudgetMonthRowsCardPaid = {
+  NUMBER_1: "1",
 } as const;
 
 export type GetBudgetLayerLinesParams = {

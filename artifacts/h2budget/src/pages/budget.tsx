@@ -49,7 +49,7 @@ import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import type { RowsSource } from "@/components/details/types";
 import { budgetRowsSource } from "@/components/details/clickInSources";
-import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource } from "./budget/clickIn";
+import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource, paidSource } from "./budget/clickIn";
 import { OpenRow } from "./budget/openRow";
 import { BIGGEST_LIMIT, BUDGET_MIN_MONTH, biggestParams as biggestParamsOf } from "./budget/warm";
 import { importBudgetPicture } from "@/lib/routePrefetch";
@@ -473,6 +473,7 @@ export default function BudgetPage() {
         spentFig={figOf(incoming ? `Show the deposits on ${line.categoryName}` : `Show the charges on ${line.categoryName}`, () =>
           lineSource(shownMonth, line.categoryId, line.categoryName, incoming),
         )}
+        paidFig={figOf(`Show the payments to ${line.categoryName}`, () => paidSource(shownMonth, line.categoryId, line.categoryName))}
         onRename={handByHand ? (name) => handleRename(line.categoryId, name) : undefined}
         onDelete={handByHand ? () => handleDelete(line) : undefined}
       />
@@ -540,6 +541,8 @@ export default function BudgetPage() {
               index={i}
               spentFig={figOf(incoming ? `Show the deposits on ${r.name}` : `Show the charges on ${r.name}`, () => lineSource(shownMonth, r.id, r.name, incoming))}
               planFig={line ? figOf(`Show what makes the ${r.name} plan`, () => linePlanSource(shownMonth, line)) : undefined}
+              paid={line ? Number.parseFloat(line.cardPaidAmount) || 0 : 0}
+              paidFig={figOf(`Show the payments to ${r.name}`, () => paidSource(shownMonth, r.id, r.name))}
             />
           );
           return (openId === r.id || closingId === r.id) && line ? <div key={r.id}>{openPanel(line, row, incoming, openId === r.id)}</div> : <div key={r.id}>{row}</div>;

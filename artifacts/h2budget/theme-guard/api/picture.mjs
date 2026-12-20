@@ -36,7 +36,7 @@ export function picture(q) {
     const over = extra ? 0 : noBudget ? actC : Math.max(0, actC - planC);
     return {
       categoryId: l.categoryId, name: l.categoryName, kind: l.kind, groupName: l.groupName, sourceKind: l.sourceKind, planSource: l.planSource, group: groupOf(l, l.plannedSource.bills.some((b) => b.id === WEEKLY_ITEM)),
-      plan: d2(planC), actual: d2(actC), over: d2(over), noBudget, weekly: l.plannedSource.bills.some((b) => b.id === WEEKLY_ITEM), extraToDebt: extra,
+      plan: d2(planC), actual: d2(actC), cardPaid: l.cardPaidAmount, over: d2(over), noBudget, weekly: l.plannedSource.bills.some((b) => b.id === WEEKLY_ITEM), extraToDebt: extra,
       inPlan: true,
     };
   });
