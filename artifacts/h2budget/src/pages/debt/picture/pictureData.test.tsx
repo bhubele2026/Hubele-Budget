@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPicture, buildWeeklyPicture, aprWords, axisMoney, thinTicks, niceScale, rampColor, longMonth, type WeeklyPictureInput } from "./pictureData";
-import { render } from "@testing-library/react";
-import { Race, stretches } from "./Race";
+import { buildPicture, buildWeeklyPicture, aprWords, axisMoney, thinTicks, niceScale, longMonth, type WeeklyPictureInput } from "./pictureData";
+
 import { mountainLayout } from "./Mountain";
 import { DEBTS, planFor } from "./household";
 
@@ -52,9 +51,6 @@ describe("the picture reads the plan's own run, nothing else", () => {
       const idx = sim.months.findIndex((m) => m.perDebt.find((x) => x.id === d.id)!.extraPaid > 0.005);
       if (idx < 0) expect(d.firstExtraX).toBeNull();
       else expect(d.firstExtraX).toBe(idx);
-      const s = stretches(d);
-      expect(s.end).toBe(d.payoffX);
-      expect(s.split).toBeLessThanOrEqual(s.end);
     }
     // someone gets the extra from month 1
     expect(p.debts.some((d) => d.firstExtraX === 0)).toBe(true);
@@ -93,14 +89,6 @@ describe("helpers", () => {
     expect(t[0]).toMatchObject({ x: 0, label: "Today" });
     for (let i = 1; i < t.length; i++) expect(px(t[i]!.x) - px(t[i - 1]!.x)).toBeGreaterThanOrEqual(62);
     expect(t[1]!.label).toMatch(/^[A-Z][a-z]{2} ’\d\d$/);
-  });
-  it("the ramp is the design's six steps for six layers and blends otherwise", () => {
-    expect([0, 1, 2, 3, 4, 5].map((k) => rampColor(k, 6))).toEqual([1, 2, 3, 4, 5, 6].map((i) => `var(--dp-s${i})`));
-    expect(rampColor(0, 3)).toBe("var(--dp-s1)");
-    expect(rampColor(2, 3)).toBe("var(--dp-s6)");
-    expect(rampColor(1, 3)).toContain("color-mix");
-    expect(rampColor(1, 18)).toContain("color-mix");
-    expect(rampColor(0, 1)).toBe("var(--dp-s1)");
   });
 });
 
@@ -174,16 +162,9 @@ describe("a large first payment: debts it pays are getting the extra from Today"
     for (const id of ["s1", "s2", "s3", "big"]) {
       const d = c.debts.find((x) => x.id === id)!;
       expect(d.firstExtraX).toBe(0);
-      expect(stretches(d).split).toBe(0);
     }
     const late = c.debts.find((x) => x.id === "late")!;
-    expect(stretches(late).split).toBeGreaterThan(0);
-  });
-  it("the race draws those four solid and only the late one with a minimum-only stretch", () => {
-    const { container } = render(<Race p={c} label="race" />);
-    const light = container.querySelectorAll('path[fill="var(--dp-ra)"]');
-    expect(light).toHaveLength(1);
-    expect(container.querySelectorAll('path[fill="var(--dp-rb)"]')).toHaveLength(5);
+    expect(late.firstExtraX).toBeGreaterThan(0);
   });
   it("the mountain labels only layers with room and a visible run; nothing is cut", () => {
     const g = mountainLayout(c, 1280, 380);

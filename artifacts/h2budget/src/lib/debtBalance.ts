@@ -95,8 +95,9 @@ const CLEARED_EPSILON = 0.005;
  * and the dashboard's debt tile all call this, so the three cannot disagree.
  *
  * (WP4b) "On the payoff plan" is `inPayoffPopulation` — every ACTIVE debt —
- * the SAME population the spine's "% paid" measures, so the landing's
- * percentage and its "$X left" always cover the same debts. A debt anchored at
+ * the same debts the spine's "% paid" measures as still owing (it also counts a
+ * FINISHED archived debt as paid, `isPaidOffDebt`, which owes nothing and so adds
+ * nothing here), so the landing's percentage and its "$X left" agree. A debt anchored at
  * $0.00 (put on the plan while it read $0; the anchor is written only while
  * null) is money owed and is counted here; "% paid" counts it as 0% paid of
  * what it owes. WP4 had dropped it while the Avalanche rows counted it.

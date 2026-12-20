@@ -1,11 +1,13 @@
-import { and, eq, getTableColumns, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import {
   db,
   debtsTable,
   plaidAccountsTable,
   plaidItemsTable,
+  settingsTable,
 } from "@workspace/db";
 import { logger } from "./logger";
+import { explicitPayoffMode } from "./cardPayoffMode";
 
 /**
  * Minimum carried balance (USD) for a revolving Amex card to auto-move into
@@ -16,8 +18,10 @@ import { logger } from "./logger";
 const AUTO_LINK_MIN_BALANCE = 1000;
 
 /**
- * Auto-link revolving Amex credit cards to Avalanche debts — no clicks, no
- * typed numbers. A card qualifies when Plaid reports BOTH an APR and a minimum
+ * Auto-link revolving Amex credit cards to Avalanche debts — no typed numbers —
+ * but ONLY a card the owner set to carry a balance (payoff choice `debt_plan`):
+ * the household pays its cards in full, so a new card never becomes a debt on
+ * its own. A card qualifies when Plaid reports BOTH an APR and a minimum
  * payment (the revolving-debt signal — charge cards like Platinum report
  * neither) AND a materially carried balance (>= AUTO_LINK_MIN_BALANCE, so a
  * paid-off card isn't grabbed). Every figure — balance, APR, minimum — comes
@@ -73,6 +77,22 @@ export async function linkRevolvingAmexDebts(opts?: {
     summary.scanned = rows.length;
     if (rows.length === 0) return summary;
 
+    // A card becomes a debt only when the OWNER set it to carry a balance
+    // (payoff choice `debt_plan`). A card with no choice, or paid in full,
+    // never turns into a debt on its own, whatever Plaid reports for APR and
+    // balance: the household pays its cards in full.
+    const households = [...new Set(rows.map((r) => r.account.householdId).filter((v): v is string => !!v))];
+    const prefRows = households.length
+      ? await db
+          .select({ householdId: settingsTable.householdId, preferences: settingsTable.preferences })
+          .from(settingsTable)
+          .where(inArray(settingsTable.householdId, households))
+      : [];
+    const carries = (householdId: string, accountId: string): boolean =>
+      prefRows.some(
+        (p) => p.householdId === householdId && explicitPayoffMode(p.preferences, accountId) === "debt_plan",
+      );
+
     // Lazy import breaks the module cycle: routes/plaid already imports
     // lib/plaidLiabilities (which calls this sweep on Sync). Resolving
     // createOrLinkDebtFromPlaidAccount at call time keeps the static graph
@@ -82,6 +102,10 @@ export async function linkRevolvingAmexDebts(opts?: {
 
     for (const r of rows) {
       if (!r.account.householdId) {
+        summary.skipped += 1;
+        continue;
+      }
+      if (!carries(r.account.householdId, r.account.accountId)) {
         summary.skipped += 1;
         continue;
       }

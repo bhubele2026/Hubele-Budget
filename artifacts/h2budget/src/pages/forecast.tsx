@@ -1,6 +1,8 @@
+import { swapUntilReady } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { segment } from "@/components/next/Toolbar";
 import { useSlidingPill } from "@/lib/motion";
+import { useCardNames } from "@/hooks/use-card-names";
 import { useSwapDim } from "@/lib/motion-page";
 import type { ForecastNextCtx, ForecastHorizonApi } from "./next/forecast/types";
 import {
@@ -266,7 +268,7 @@ export default function ForecastPage({
     },
     { url: !renderNext },
   );
-  const setHorizonDays = (n: number) => setHorizonUrl(n);
+  const setHorizonDays = (n: number) => swapUntilReady(() => setHorizonUrl(n));
   const horizonFromDayLink = useRef(horizonDays !== (storedHorizon() ?? DEFAULT_HORIZON) && !hasHorizonParam());
   // The address always names the horizon on screen (written back, no history entry).
   useEffect(() => {
@@ -759,7 +761,9 @@ export default function ForecastPage({
       ),
     [data?.transactions],
   );
-  const bankLabel = useCallback((id: string) => bundleTxnById.get(id)?.description ?? null, [bundleTxnById]);
+  // A hand-entered payment names its card as the card is named now (display only).
+  const cardNames = useCardNames();
+  const bankLabel = useCallback((id: string) => { const d = bundleTxnById.get(id)?.description; return d ? cardNames.inLabel(d) : null; }, [bundleTxnById, cardNames]);
 
   // (WP8) Each everyday-hook occurrence's card payoff (or the bank row that
   // paid it), for the register's words. (Task 4, D) The rows' amounts and the
@@ -1444,7 +1448,7 @@ export default function ForecastPage({
         </div>
       )}
 {(otherScope || otherFrom) && (
-        <p className="text-micro text-neutral-600" role="status" data-testid="forecast-other-scope">
+        <p className="sr-only" role="status" data-testid="forecast-other-scope">
           {otherScope ? `Showing ${otherScope.shown} days while ${otherScope.asked} days loads.` : null}
           {otherScope && otherFrom ? " " : null}
           {otherFrom ? `Showing from ${formatDate(otherFrom.shown)} while ${formatDate(otherFrom.asked)} loads.` : null}
@@ -1632,7 +1636,7 @@ export default function ForecastPage({
       busy={upsertResolution.isPending}
       bankOptions={bankInbox.map((c) => ({
         id: c.bank.txn.id,
-        label: `${c.bank.txn.description} · ${formatDate(c.bank.date)} · ${formatCurrency(c.bank.amount)}`,
+        label: `${cardNames.inLabel(c.bank.txn.description)} · ${formatDate(c.bank.date)} · ${formatCurrency(c.bank.amount)}`,
       }))}
       onJump={jumpToPlan}
       onMarkMissed={onMarkMissed}

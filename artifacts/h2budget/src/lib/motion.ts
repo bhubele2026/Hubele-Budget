@@ -75,11 +75,17 @@ const pathOnly = (to: string): string => to.replace(/[?#].*$/, "") || "/";
  * graphics chip. `html[data-vt="page"]` scopes the CSS for its lifetime (theme.ts uses `data-vt="theme"`). False when the
  * browser has none, the tab is hidden or reduced motion is asked for.
  */
+let navAt = typeof performance === "undefined" ? 0 : performance.now();
+if (typeof window !== "undefined") window.addEventListener("popstate", () => (navAt = performance.now()));
+/** Milliseconds since the page on screen was asked for (a click into it, Back/Forward, or the app opening). */
+export const sinceNav = (): number => (typeof performance === "undefined" ? 0 : performance.now() - navAt);
+
 export function pageTransition(update: () => void | Promise<void>, kind = "page"): boolean {
   if (typeof document === "undefined" || document.hidden || reducedMotion()) return false;
   const doc = document as Document & { startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<unknown> } };
   if (typeof doc.startViewTransition !== "function") return false;
   const html = document.documentElement;
+  navAt = performance.now();
   html.dataset["vt"] = kind;
   try {
     const vt = doc.startViewTransition(update);
@@ -90,6 +96,54 @@ export function pageTransition(update: () => void | Promise<void>, kind = "page"
   } catch {
     delete html.dataset["vt"];
     return false;
+  }
+}
+
+/**
+ * ⭐ A RE-ORDER OR RE-LAYOUT CROSS-FADES IN PLACE. A sort, or anything else that moves rows around without a new page,
+ * is one View Transition on the same page: the picture of what was there fades into the live new arrangement (the top
+ * bar and tabs stay put). Rows never slide or jump. No View Transitions, a hidden tab or reduced motion: it simply updates.
+ */
+export function swapTransition(update: () => void): void {
+  if (typeof document === "undefined" || crossing) return update();
+  const ok = pageTransition(() => {
+    flushSync(update);
+  }, "swap");
+  if (!ok) update();
+}
+
+/**
+ * ⭐ A SWITCH THAT NEEDS AN ANSWER (a month, a range, a horizon, a card) KEEPS THE OLD PAGE STILL, THEN CROSS-FADES.
+ * The click starts one View Transition on the same page: the old picture stays on screen while the next answer loads
+ * (the page reports it through `useSwapDim`), then it fades into the new one in place. Nothing blanks, dims, jumps or
+ * slides. Never holds longer than `maxMs`; an answer that is already there (cached) fades at once.
+ */
+let gate: { release: () => void; seen: boolean } | null = null;
+export const swapWaiting = (): boolean => gate !== null;
+/** The page says whether its next answer is still on the way (`useSwapDim`); the cross-fade starts when it lands. */
+export function swapBusy(busy: boolean): void {
+  if (!gate) return;
+  if (busy) gate.seen = true;
+  else if (gate.seen) gate.release();
+}
+export function swapUntilReady(update: () => void, maxMs = 1500): void {
+  if (typeof document === "undefined" || crossing || gate) return update();
+  let release = () => {};
+  const ready = new Promise<void>((r) => (release = r));
+  const g = { release, seen: false };
+  gate = g;
+  const ok = pageTransition(async () => {
+    flushSync(update);
+    const t1 = window.setTimeout(() => !g.seen && release(), 260);
+    const t2 = window.setTimeout(release, maxMs);
+    await ready;
+    window.clearTimeout(t1);
+    window.clearTimeout(t2);
+    gate = null;
+  }, "swap");
+  if (!ok) {
+    gate = null;
+    update();
   }
 }
 
@@ -193,6 +247,9 @@ export function notePageArrived(first = false): void {
 /** ⭐ The page now arriving is the first of the visit: its sections rise from a visible start (`.rise-soft`), never from nothing. */
 let firstOpen = false;
 
+/** True only while the first page of a visit is still arriving: the one moment a figure or a section may fade in. */
+export const firstOpenWindow = (): boolean => firstOpen && typeof performance !== "undefined" && performance.now() - pageAt <= RISE_WINDOW_MS;
+
 /**
  * ⭐ A SECTION RISES ONCE, WITH ITS PAGE (Panel, PageHeader, SummaryGroup). Decided at its first render and never
  * again: what mounts with the page (or within RISE_WINDOW_MS, as its data lands) rises on `--dur-rise`, `--stagger`
@@ -202,11 +259,10 @@ let firstOpen = false;
 export function useRise(): { className?: string; style?: CSSProperties } {
   const [r] = useState<{ className?: string; style?: CSSProperties }>(() => {
     if (typeof performance === "undefined" || reducedMotion()) return {};
-    const now = performance.now();
-    if (now - pageAt > RISE_WINDOW_MS) return {};
-    if (now - wave.at > 60) wave.i = 0;
-    wave.at = now;
-    return { className: firstOpen ? "rise-in rise-soft" : "rise-in", style: staggerAt(wave.i++) };
+    // Only the first open of a visit fades in (all sections together, no stagger, no travel). A page you clicked into
+    // already arrives as one cross-fade, and a section that mounts later (data landing, a switch) is simply there.
+    if (!firstOpen || performance.now() - pageAt > RISE_WINDOW_MS) return {};
+    return { className: "rise-in rise-soft" };
   });
   return r;
 }

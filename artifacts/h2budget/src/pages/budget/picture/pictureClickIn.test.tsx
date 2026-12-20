@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({ asked: [] as Array<{ what: string; params: unk
 
 const L = (categoryId: string, name: string, group: string, plan: string, actual: string, o: Record<string, unknown> = {}) => ({
   categoryId, name, kind: "expense", groupName: name, sourceKind: "manual", planSource: "bills", group, plan, actual,
-  over: Math.max(0, Number(actual) - Number(plan)).toFixed(2), noBudget: false, weekly: group === "weekly", extraToDebt: false, inPlan: true, ...o,
+  over: Math.max(0, Number(actual) - Number(plan)).toFixed(2), noBudget: false, weekly: name === "Groceries", extraToDebt: false, inPlan: true, ...o,
 });
 const days = (start: string, spends: Array<string | null>) =>
   spends.map((spend, i) => {
@@ -30,14 +30,13 @@ const PICTURE = {
     layers: [
       { key: "bills", lineCount: 1, plan: "1200.00", paid: "1260.00", over: "60.00", leftAfter: "3800.00" },
       { key: "minimums", lineCount: 1, plan: "100.00", paid: "100.00", over: "0.00", leftAfter: "3700.00" },
-      { key: "everyday", lineCount: 0, plan: "0.00", paid: "0.00", over: "0.00", leftAfter: "3700.00" },
-      { key: "weekly", lineCount: 1, plan: "400.00", paid: "300.00", over: "0.00", leftAfter: "3300.00" },
+      { key: "everyday", lineCount: 1, plan: "400.00", paid: "300.00", over: "0.00", leftAfter: "3300.00" },
       { key: "extra", lineCount: 1, plan: "300.00", paid: "300.00", over: "0.00", leftAfter: "3000.00" },
     ],
   },
   lines: [
     L("c-rent", "Rent", "bills", "1200.00", "1260.00"),
-    L("c-groc", "Groceries", "weekly", "400.00", "300.00"),
+    L("c-groc", "Groceries", "everyday", "400.00", "300.00"),
     L("c-card", "Store card", "cards", "100.00", "100.00", { planSource: "debts" }),
     L("c-extra", "Avalanche payment", "cards", "300.00", "300.00", { planSource: "debts", extraToDebt: true }),
   ],
@@ -126,8 +125,8 @@ describe("Budget Picture: click into every mark (click-in 2)", () => {
     await waitFor(() => expect(screen.getByTestId("details-title").textContent).toBe("Bills"));
     await closeIt();
     expect(document.activeElement).toBe(band);
-    // A layer with no plan and nothing paid has no glass, so nothing to click.
-    expect(container.querySelector('[data-stage="everyday"]')).toBeNull();
+    // Everyday is a layer of its own now (the weekly lines are in it).
+    expect(container.querySelector('[data-stage="everyday"]')).not.toBeNull();
   });
 
   it("river: the picture is a group of buttons, and only a mark with a source is a button", () => {

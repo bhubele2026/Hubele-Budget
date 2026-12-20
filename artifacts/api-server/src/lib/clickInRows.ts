@@ -6,7 +6,8 @@
 // rename, the account and its last digits, the category). `total` and `count` are for ALL the rows, `rows` the largest
 // `limit` of them. Nothing here decides what counts. Reads only; no Plaid call.
 import { and, eq, inArray } from "drizzle-orm";
-import { budgetCategoriesTable, db, merchantAliasesTable, plaidAccountsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, merchantAliasesTable, plaidAccountsTable, transactionsTable } from "@workspace/db";
+import { loadPaymentRowNamer } from "./paymentRowName";
 import { cleanMerchant, merchantSignature } from "./merchantNameExtract";
 
 /** The most rows one answer carries. */
@@ -91,6 +92,13 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
           .where(eq(merchantAliasesTable.householdId, householdId))
       : Promise.resolve([] as Array<{ signature: string; alias: string }>),
   ]);
+  // A hand-entered payment names its card through its debt link, not the words saved on the row. Nothing is read unless a
+  // listed row is worded like one.
+  const maybePay = shown.filter((i) => i.description.startsWith("Payment — ") && /^[0-9a-f-]{36}$/i.test(i.txId));
+  const debtOfTx = maybePay.length > 0
+    ? new Map((await db.select({ id: transactionsTable.id, debtId: transactionsTable.debtId }).from(transactionsTable).where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, maybePay.map((i) => i.txId))))).map((r) => [r.id, r.debtId] as const))
+    : new Map<string, string | null>();
+  const paymentName = await loadPaymentRowNamer(householdId, null, shown.map((i) => ({ description: i.description, debtId: debtOfTx.get(i.txId) })));
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
   const categoryName = new Map(categories.map((c) => [c.id, c.name] as const));
   const aliasBySignature = new Map(aliases.map((a) => [a.signature, a.alias] as const));
@@ -108,7 +116,7 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
         key: i.key ?? i.txId,
         date: i.date,
         // The same precedence as the transactions list: a person's rename, else the cleaned bank text.
-        name: (sig ? aliasBySignature.get(sig) : undefined) ?? cleanMerchant(i.description),
+        name: paymentName({ description: i.description, debtId: debtOfTx.get(i.txId) }) ?? (sig ? aliasBySignature.get(sig) : undefined) ?? cleanMerchant(i.description),
         description: i.description,
         accountName: a?.name ?? "Entered by hand",
         mask: a?.mask ?? null,

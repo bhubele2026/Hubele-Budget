@@ -13,7 +13,7 @@ export type BudgetPictureLinesItem = {
     groupName: string;
     sourceKind: string;
     planSource: string;
-    /** The category picker's group (the River's group, the Funnel's layer) */
+    /** The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday */
     group: BudgetPictureLinesItemGroup;
     plan: string;
     actual: string;

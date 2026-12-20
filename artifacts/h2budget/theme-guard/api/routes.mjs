@@ -10,7 +10,7 @@ import { whatsNewMe } from "./whatsNew.mjs";
 import { autoDone, needsYou } from "./needsYou.mjs";
 import * as ci from "./clickIn.mjs";
 import { mainBank } from "./newBank.mjs";
-import { watch, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
+import { watch, watchMorning, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
 /** GET: pathname → (query) => body */
 export const GET_EXACT = {
@@ -39,6 +39,8 @@ export const GET_EXACT = {
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
   "/api/budget/picture": (q) => budgetPicture(q),
+  // The weekly spending item: the Groceries bill feeds the weekly lines (Budget files them under Everyday).
+  "/api/budget/weekly-split": () => ({ effectiveFrom: null, weeklyItemId: "ri-groceries", weeklyAmount: "235.00", lines: [], valid: true }),
   "/api/debts": () => plan.debts,
   "/api/debts/balance-history": () => plan.debtBalanceHistory(),
   "/api/debt-plan": () => plan.debtPlan(),
@@ -52,6 +54,8 @@ export const GET_EXACT = {
   "/api/agent/actions": () => ai.actions,
   "/api/watch": () => watch,
   "/api/watch/record": (q) => watchRecord(q),
+  // "This morning": written once at the morning time (07:00), kept; the page shows that time.
+  "/api/watch/morning": () => watchMorning(),
   "/api/watch/week-rows": (q) => watchWeekRows(q),
   "/api/watch/learned": () => watchLearned,
   "/api/watch/fixes": () => watchFixes,

@@ -236,6 +236,8 @@ function buildNovemberCards() {
     B("txn-cb-1104", "2026-11-06", "THREADLINE CLOTHING", "Threadline Clothing", -64.0, { categoryId: "cat-dining" }),
     B("txn-cb-1105", "2026-11-08", "WILLOW CREEK DENTAL", "Willow Creek Dental", -95.0, { categoryId: "cat-health", reviewed: false }),
     B("txn-cb-1106", "2026-11-09", "UNKNOWN MERCHANT 5521", "Unknown merchant 5521", -41.17, { reviewed: false }), // not filed, no category
+    B("txn-cb-1107", "2026-11-05", "TOWN GAS WATER", "Town Gas & Water", -9.0, { categoryId: "cat-gas-water" }),
+    B("txn-cb-1108", "2026-11-07", "BLUE CROSS DENTAL VISION", "Blue Cross Dental & Vision", -14.0, { categoryId: "cat-blue-dental" }),
   ];
 }
 
@@ -318,7 +320,10 @@ function build() {
   const pays = buildCardPayments([...hist, ...nov]);
   const savings = buildSavingsTransfers([...hist, ...pays]);
   const now = decorateCurrent(fx.BANK_ROWS);
-  const all = [...hist, ...pays, ...savings, ...now, ...nov];
+  // A payment entered by hand to a linked card, stored under the card's OLD saved name ("Payment — Maple Rewards Card"): the card
+  // is now named "Card A ••1007", so every screen that names this payment must say so (display only; the text stays as saved).
+  const byHand = [{ ...base("txn-pay-maple-1109", "2026-11-09", "Payment — Maple Rewards Card", -35, CHECKING, { categoryId: "cat-debt", debtId: "debt-maple", transfer: true, displayName: "Payment — Maple Rewards Card" }), source: "manual" }];
+  const all = [...hist, ...pays, ...savings, ...now, ...nov, ...byHand];
   // newest first; within a day by id so the order never moves
   all.sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : a.id < b.id ? 1 : -1));
   return all;

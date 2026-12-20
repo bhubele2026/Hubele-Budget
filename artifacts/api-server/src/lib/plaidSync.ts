@@ -14,6 +14,8 @@ import {
   plaid,
   institutionSlug,
   plaidSourceFor,
+  CARD_ISSUER_SLUGS,
+  isDepositoryType,
   isValidPlaidAccessToken,
   isAccessTokenForCurrentEnv,
   isSyntheticPlaidItem,
@@ -688,6 +690,31 @@ export function accountMergeSummary(m: DedupeReport): string {
   return `${head.charAt(0).toUpperCase()}${head.slice(1)}${tail}.`;
 }
 
+/**
+ * Rows of a bank account at a card issuer that took the card source before the account's type was
+ * known move to the bank source (`plaid:<slug>` to `plaid:<slug>-bank`). Only that one change, only
+ * for depository accounts of this item; no other row's source is touched.
+ */
+async function moveIssuerBankRowsOffCardLedger(
+  householdId: string,
+  slug: string,
+  accounts: ReadonlyArray<{ accountId: string | null; type: string | null }>,
+): Promise<void> {
+  if (!CARD_ISSUER_SLUGS.includes(slug)) return;
+  const ids = accounts.filter((a) => a.accountId && isDepositoryType(a.type)).map((a) => a.accountId as string);
+  if (ids.length === 0) return;
+  await db
+    .update(transactionsTable)
+    .set({ source: `plaid:${slug}-bank` })
+    .where(
+      and(
+        eq(transactionsTable.householdId, householdId),
+        eq(transactionsTable.source, `plaid:${slug}`),
+        inArray(transactionsTable.plaidAccountId, ids),
+      ),
+    );
+}
+
 export async function syncPlaidItem(
   userId: string,
   itemRowId: string,
@@ -982,6 +1009,7 @@ export async function syncPlaidItem(
   const acctByExternalId = new Map(
     itemAccounts.map((a) => [a.accountId, a] as const),
   );
+  await moveIssuerBankRowsOffCardLedger(householdId, slug, itemAccounts);
   // Map plaid account row id → linked debt ids (debts whose
   // `plaidAccountId` points at this Plaid account row). Used as the
   // merge-scope for credit-card accounts so the ±7-day merge only
@@ -996,6 +1024,7 @@ export async function syncPlaidItem(
 
   // (PR4d) From a null cursor Plaid replays the item's whole history in `added`,
   // so an id absent from this sync's rows no longer exists (re-mint evidence).
+  let accountsRefreshed = false;
   const startedFromNullCursor = item.cursor == null;
   let cursor = item.cursor ?? undefined;
   let added: PlaidTxn[] = [];
@@ -1399,6 +1428,30 @@ export async function syncPlaidItem(
     // (PR4d review) The batch in order, for the re-mint tie-break: a gone row goes
     // to the incoming row nearest its date, not to the first in the list.
     const batchRows = [...added, ...modified];
+    // A row on an account this item has not listed yet (a webhook sync right after an
+    // update-mode Link, or after a failed accounts pull) would land on the wrong ledger
+    // for good. List the item's accounts first, once per sync, and read them again.
+    if (!accountsRefreshed && batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
+      accountsRefreshed = true;
+      try {
+        const { refreshPlaidAccountsForItem } = await import("./upsertPlaidAccount");
+        await refreshPlaidAccountsForItem({ userId, itemRowId });
+        const fresh = await db
+          .select()
+          .from(plaidAccountsTable)
+          .where(
+            and(
+              eq(plaidAccountsTable.itemId, itemRowId),
+              eq(plaidAccountsTable.householdId, householdId),
+            ),
+          );
+        acctByExternalId.clear();
+        for (const a of fresh) acctByExternalId.set(a.accountId, a);
+        await moveIssuerBankRowsOffCardLedger(householdId, slug, fresh);
+      } catch (err) {
+        logger.warn({ err, itemRowId }, "Plaid sync: could not list the item's accounts before its rows");
+      }
+    }
     const batchEntries = remintBatchEntries(
       batchRows,
       await plaidIdsOnFile(batchRows.map((r) => r.transaction_id)),
@@ -1861,6 +1914,17 @@ export async function syncPlaidItem(
             occurredAt: keepFirstRealTime(sql`excluded.occurred_at`),
             description: values.description,
             amount: values.amount,
+            // A bank account at a card issuer is not on the card ledger. A row stored before its
+            // account's type was known (so it took the card source) moves to the bank source now;
+            // only between `plaid:<slug>` and `plaid:<slug>-bank`, only for a depository account at
+            // a card issuer, and never any other row's source.
+            ...(CARD_ISSUER_SLUGS.includes(slug) &&
+            isDepositoryType(acctByExternalId.get(t.account_id)?.type) &&
+            source === `plaid:${slug}-bank`
+              ? {
+                  source: sql`CASE WHEN ${transactionsTable.source} = ${`plaid:${slug}`} THEN ${source} ELSE ${transactionsTable.source} END`,
+                }
+              : {}),
             // (#728) Refresh the pending boolean on every upsert so the
             // pending→posted lifecycle flip Plaid surfaces via a
             // `modified` row actually lands in the DB (and the UI's

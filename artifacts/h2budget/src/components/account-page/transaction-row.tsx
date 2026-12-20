@@ -169,6 +169,8 @@ export function AccountTransactionRow({
   const cardNames = useCardNames();
   // The card is named once everywhere: a recorded payment's saved debt name prints as the card's one title (display only).
   const merchant = cardNames.inLabel(tx.displayName || tx.description);
+  // The hover: the bank's words, except on a payment linked to a card, where the server's displayName already names the card now.
+  const hoverText = tx.debtId && tx.description.startsWith("Payment — ") ? tx.displayName || tx.description : tx.description;
   return (
     <div
       className={cn(
@@ -218,7 +220,7 @@ export function AccountTransactionRow({
                 <button
                   type="button"
                   className="press min-w-0 max-w-full truncate rounded-control text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
-                  title={tx.description}
+                  title={hoverText}
                   data-testid={`rename-merchant-${tx.id}`}
                 >
                   {merchant}
@@ -229,7 +231,7 @@ export function AccountTransactionRow({
             <>
               <span
                 className="min-w-0 truncate font-medium text-foreground"
-                title={tx.description}
+                title={hoverText}
               >
                 {merchant}
               </span>

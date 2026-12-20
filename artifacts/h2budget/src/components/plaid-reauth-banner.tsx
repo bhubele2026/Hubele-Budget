@@ -1,3 +1,4 @@
+import { ArriveGlide } from "@/components/collapse";
 import { useEffect, useMemo, useState } from "react";
 import {
   useListPlaidItems,
@@ -118,6 +119,7 @@ export function PlaidReauthBannerView({
   const consentRefreshError = worst.consentExpirationLastRefreshError ?? null;
 
   return (
+    <ArriveGlide>
     <div
       className="relative flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap sm:items-center rounded-card bg-bad-bg px-4 py-3 shadow-rest ring-1 ring-bad/15 text-foreground"
       data-testid="banner-plaid-reauth"
@@ -162,6 +164,7 @@ export function PlaidReauthBannerView({
       </Button>
       </div>
     </div>
+    </ArriveGlide>
   );
 }
 

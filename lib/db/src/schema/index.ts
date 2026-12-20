@@ -699,6 +699,9 @@ export const plaidAccountsTable = pgTable(
     // never merges them. Null on a row never listed since this column was added.
     // Added by lib/db/migrations/0265_plaid_accounts_listed_at.sql (keep them equal).
     listedAt: timestamp("listed_at", { withTimezone: true }),
+    // true for an account that was already linked when own-account transfers shipped (migration
+    // 0266): such accounts never switch the pairing on by themselves, so a deploy changes no stored row.
+    beforeOwnTransfers: boolean("before_own_transfers").notNull().default(false),
     // (F5 round 3) The ids of this account's rows that were PENDING when
     // `liability_balance` was read (written with it, by the same liability
     // fetch). Plaid's current balance holds posted rows only, and Plaid's

@@ -29,6 +29,7 @@ vi.mock("wouter", () => ({
 }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: () => ({ id: "t", update: () => {} }) }) }));
 vi.mock("@/hooks/useReviewInboxCount", () => ({ useReviewInboxCount: () => state.needs, useReviewInboxSplit: () => { const v = (state.needs) as number | null; return v == null ? null : { card: v, other: v }; }}));
+vi.mock("@/hooks/useNeedsYouMark", () => ({ useNeedsYouMark: () => () => false }));
 vi.mock("@/components/plaid-link-button", () => ({ PlaidLinkButton: ({ label }: { label: string }) => <button>{label}</button> }));
 vi.mock("@/components/post-link-progress", () => ({ PostLinkProgressBanner: () => null }));
 vi.mock("@/components/plaid-reauth-banner", () => ({ PlaidReauthBannerView: () => null }));

@@ -1,6 +1,8 @@
 // The home page's extra answers, from the same invented household (fixture.mjs).
 // Every name and amount is made up.
 import * as fx from "./fixture.mjs";
+import * as L from "./ledger.mjs";
+import { needsYou } from "./needsYou.mjs";
 
 // Scenario for this request (set by the middleware from the x-scenario header). Invented figures only.
 export const state = { scenario: "under" };
@@ -8,7 +10,10 @@ const has = (w) => state.scenario.split(",").includes(w);
 
 export function spine() {
   const s = fx.spine();
-  return { ...s, debt: { ...s.debt, paidDownMtd: 400, confirmedPaymentsMtd: 400 } };
+  // The top-bar count, the Cards chip and the Register chip are all the one counted set (`needsYou().ids`).
+  const ids = new Set(needsYou().ids);
+  const card = L.ALL.filter((t) => ids.has(t.id) && t.plaidAccountId !== fx.CHECKING.externalId).length;
+  return { ...s, reviewCount: ids.size, reviewCountCard: card, reviewCountOther: ids.size - card, debt: { ...s.debt, paidDownMtd: 400, confirmedPaymentsMtd: 400 } };
 }
 
 export const settings = { preferences: {} };

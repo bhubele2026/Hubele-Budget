@@ -75,6 +75,12 @@ interface UpsertOpts {
    * offered to another. `upsertPlaidAccountsFromApi` keeps this for a response.
    */
   claimedRowIds?: Set<string>;
+  /**
+   * Another new account of the SAME response has this account's mask and name. Which of two
+   * lookalike rows is which cannot be told from what the bank lists, so the match is not guessed:
+   * each is added as its own account and the older rows keep their history where it is.
+   */
+  hasLookalikeInResponse?: boolean;
 }
 
 function normalizeName(name: string | null | undefined): string {
@@ -96,7 +102,7 @@ async function followRotatedAccountId(householdId: string, oldId: string, newId:
   if (!prefs) return;
   let dirty = false;
   const next: Record<string, unknown> = { ...prefs };
-  for (const key of ["amexCardNames", "amexCardBrands", "amexCardCadence"]) {
+  for (const key of ["amexCardNames", "amexCardBrands", "amexCardCadence", "amexCardPayoffMode"]) {
     const m = prefs[key];
     if (m && typeof m === "object" && oldId in (m as Record<string, unknown>) && !(newId in (m as Record<string, unknown>))) {
       const { [oldId]: v, ...rest } = m as Record<string, unknown>;
@@ -202,6 +208,9 @@ export async function upsertPlaidAccountFromApi(
       }
     }
 
+    // Two or more rows that fit and two or more incoming accounts that look the same: no guess.
+    if (opts.hasLookalikeInResponse && candidatesByName.length >= 2) candidatesByName = [];
+
     const targetInstitution = (institutionName ?? "").toLowerCase();
     const sameItem = candidatesByName.find((c) => c.itemId === itemRowId);
     const crossItem = candidatesByName.find(
@@ -304,10 +313,18 @@ export async function upsertPlaidAccountsFromApi(opts: {
     ...opts.accounts.filter((a) => known.has(a.account_id)),
     ...opts.accounts.filter((a) => !known.has(a.account_id)),
   ];
+  const lookKey = (a: PlaidApiAccount): string =>
+    `${a.mask ?? ""}|${normalizeName(a.name ?? a.official_name)}|${a.type ?? ""}`;
+  const unknownCount = new Map<string, number>();
+  for (const a of opts.accounts) {
+    if (known.has(a.account_id) || !a.mask) continue;
+    unknownCount.set(lookKey(a), (unknownCount.get(lookKey(a)) ?? 0) + 1);
+  }
   for (const a of ordered) {
     try {
       out.push(
         await upsertPlaidAccountFromApi({
+          hasLookalikeInResponse: !known.has(a.account_id) && (unknownCount.get(lookKey(a)) ?? 0) >= 2,
           householdId: opts.householdId,
           userId: opts.userId,
           itemRowId: opts.itemRowId,

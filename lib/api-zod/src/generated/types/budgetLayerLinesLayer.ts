@@ -13,7 +13,6 @@ export const BudgetLayerLinesLayer = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
   cards: "cards",
 } as const;

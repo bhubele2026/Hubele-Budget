@@ -1,3 +1,4 @@
+import { householdToday } from "@/lib/householdDay";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   render,
@@ -63,8 +64,7 @@ const state = vi.hoisted(() => ({
   pendingUpdate: false,
 }));
 
-const today = new Date();
-const todayIso = today.toISOString().slice(0, 10);
+const todayIso = householdToday();
 
 function makeTxn(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

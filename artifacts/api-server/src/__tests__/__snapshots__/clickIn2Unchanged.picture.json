@@ -33,19 +33,11 @@
       },
       {
         "key": "everyday",
-        "lineCount": 0,
-        "plan": "0.00",
-        "paid": "0.00",
+        "lineCount": 5,
+        "plan": "582.86",
+        "paid": "284.65",
         "over": "0.00",
-        "leftAfter": "2300.00"
-      },
-      {
-        "key": "weekly",
-        "lineCount": 3,
-        "plan": "442.86",
-        "paid": "209.65",
-        "over": "0.00",
-        "leftAfter": "1857.14"
+        "leftAfter": "1717.14"
       },
       {
         "key": "extra",
@@ -53,11 +45,11 @@
         "plan": "0.00",
         "paid": "0.00",
         "over": "0.00",
-        "leftAfter": "1857.14"
+        "leftAfter": "1717.14"
       }
     ],
-    "planTotal": "1642.86",
-    "leftOver": "1857.14",
+    "planTotal": "1782.86",
+    "leftOver": "1717.14",
     "toCardsAndLoans": "0.00"
   },
   "lines": [
@@ -84,7 +76,7 @@
       "groupName": "Everyday",
       "sourceKind": "manual",
       "planSource": "bills",
-      "group": "weekly",
+      "group": "everyday",
       "plan": "265.72",
       "actual": "118.25",
       "over": "0.00",
@@ -100,7 +92,7 @@
       "groupName": "Everyday",
       "sourceKind": "manual",
       "planSource": "bills",
-      "group": "weekly",
+      "group": "everyday",
       "plan": "177.14",
       "actual": "91.40",
       "over": "0.00",
@@ -116,7 +108,7 @@
       "groupName": "Everyday",
       "sourceKind": "manual",
       "planSource": "bills",
-      "group": "weekly",
+      "group": "everyday",
       "plan": "0.00",
       "actual": "0.00",
       "over": "0.00",
@@ -139,7 +131,7 @@
       "noBudget": false,
       "weekly": false,
       "extraToDebt": false,
-      "inPlan": false
+      "inPlan": true
     },
     {
       "categoryId": "cat:Hobbies",
@@ -155,7 +147,7 @@
       "noBudget": false,
       "weekly": false,
       "extraToDebt": false,
-      "inPlan": false
+      "inPlan": true
     },
     {
       "categoryId": "<uuid>",

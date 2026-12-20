@@ -1,7 +1,7 @@
 // The Picture card's pure models, on an invented household: the river foots, boxes tile the whole area with no overlap, the calendar
 // reads Sun to Sat, the funnel's words come from the figures. No figure here is real.
 import { describe, expect, it } from "vitest";
-import { boxItems, boxLayout, boxText, boxesHeadline, overSentence, overSummary, squarify } from "./boxesModel";
+import { boxItems, boxLayout, boxText, fitName, boxesHeadline, overSentence, overSummary, squarify } from "./boxesModel";
 import { calendarModel, stepOf, unitOf } from "./calendarModel";
 import { funnelModel } from "./funnelModel";
 import { GUTTER_MAX, LABEL_SLOT, labelPx, riverGutter, riverLegend, riverModel, wrapName } from "./riverModel";
@@ -22,14 +22,14 @@ const LINES: PictureLine[] = [
   line("Phone", 250, 250, { groupName: "Housing & Utilities", group: "bills" }),
   line("Streaming", 12, 12, { groupName: "Housing & Utilities", group: "bills" }),
   line("Parking", 9, 9, { groupName: "Housing & Utilities", group: "bills" }),
-  line("Groceries", 866, 742, { weekly: true, group: "weekly" }),
-  line("Dining", 217, 298, { weekly: true, group: "weekly" }),
-  line("Fun", 130, 142, { weekly: true, group: "weekly" }),
+  line("Groceries", 866, 742, { weekly: true }),
+  line("Dining", 217, 298, { weekly: true }),
+  line("Fun", 130, 142, { weekly: true }),
   line("Store card", 130, 130, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
   line("Loan", 620, 620, { planSource: "debts", sourceKind: "auto_debts", groupName: "Debts", group: "cards" }),
   line("Avalanche payment", 1250, 1250, { planSource: "debts", extraToDebt: true, groupName: "Avalanche — Extra to Highest APR", group: "cards" }),
   line("Subscriptions", 60, 55),
-  line("Hobby", 40, 75, { planSource: "unbacked", inPlan: false }),
+  line("Hobby", 40, 75, { planSource: "unbacked" }),
 ];
 const sumPlan = (ls: PictureLine[]) => ls.filter((l) => l.inPlan).reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0) / 100;
 
@@ -55,9 +55,8 @@ const PICTURE: Picture = {
     layers: [
       { key: "bills", lineCount: 5, plan: "3721.00", paid: "3679.00", over: "0.00", leftAfter: "5679.00" },
       { key: "minimums", lineCount: 2, plan: "750.00", paid: "750.00", over: "0.00", leftAfter: "4929.00" },
-      { key: "everyday", lineCount: 1, plan: "60.00", paid: "55.00", over: "0.00", leftAfter: "4869.00" },
-      { key: "weekly", lineCount: 3, plan: "1213.00", paid: "1182.00", over: "0.00", leftAfter: "3656.00" },
-      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2406.00" },
+      { key: "everyday", lineCount: 5, plan: "1313.00", paid: "1312.00", over: "0.00", leftAfter: "3616.00" },
+      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2366.00" },
     ],
   },
   lines: LINES,
@@ -102,18 +101,25 @@ describe("funnel model", () => {
     const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
     expect(short.headline).toBe("The plan runs $300 past a $9,400 month. Three lines are over it by $128 so far.");
   });
-  it("five stages in order, the liquid level is paid over plan, shares are of take-home", () => {
-    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Everyday spending", "Weekly spending", "Extra debt payment"]);
+  it("⭐ the layer is called Everyday, and its plan and paid are Budget's Everyday group (weekly and hand-made lines together)", () => {
+    const st = funnelModel(PICTURE).stages.find((x) => x.key === "everyday")!;
+    expect(st.name).toBe("Everyday");
+    const ev = LINES.filter((l) => l.group === "everyday");
+    expect(Math.round(st.plan * 100)).toBe(ev.reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0));
+    expect(Math.round(st.paid * 100)).toBe(ev.reduce((t, l) => t + Math.round(Number(l.actual) * 100), 0));
+  });
+  it("four stages in order, the liquid level is paid over plan, shares are of take-home", () => {
+    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Everyday", "Extra debt payment"]);
     expect(m.stages[0]!.level).toBeCloseTo(3679 / 3721, 6);
-    expect(m.stages[4]!.level).toBe(1);
+    expect(m.stages[3]!.level).toBe(1);
     expect(m.stages[0]!.share).toBe("40% of take-home");
     expect(m.stages[0]!.rightFigure).toBe("$5,679 left after");
     expect(m.stages[0]!.rightSub).toBe("paid $3,679 so far");
   });
   it("an over layer says Over by, a $0 plan holds no liquid", () => {
-    const over = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, paid: "1300.00", over: "87.00" } : l.key === "extra" ? { ...l, plan: "0.00", paid: "0.00" } : l)) } });
-    expect(over.stages[3]!.rightFigure).toBe("Over by $87");
-    expect(over.stages[3]!.level).toBe(1);
+    const over = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === "everyday" ? { ...l, paid: "1400.00", over: "87.00" } : l.key === "extra" ? { ...l, plan: "0.00", paid: "0.00" } : l)) } });
+    expect(over.stages[2]!.rightFigure).toBe("Over by $87");
+    expect(over.stages[2]!.level).toBe(1);
     // An empty layer (no plan, nothing paid) is not drawn at all.
     expect(over.stages.map((x) => x.key)).not.toContain("extra");
   });
@@ -134,13 +140,15 @@ describe("river model", () => {
     expect(m.ends.reduce((t, n) => t + n.cents, 0)).toBe(940000);
     expect(m.foots).toBe(true);
   });
-  it("groups sum to their lines; only plan lines flow (a hand-made envelope is not in the plan)", () => {
+  it("groups sum to their lines; every expense line flows (a hand-made, non-weekly Everyday line is in Everyday)", () => {
     for (const g of m.rows) expect(g.lines.reduce((t, l) => t + l.cents, 0)).toBe(g.name === "Left over" ? 0 : g.cents);
-    expect(m.rows.flatMap((r) => r.lines.map((l) => l.name))).not.toContain("Hobby");
+    expect(m.rows.find((r) => r.name === "Everyday")!.lines.map((l) => l.name)).toEqual(expect.arrayContaining(["Hobby", "Subscriptions", "Groceries"]));
+    // The groups' plans add up to the header's plan: every line's plan, to the cent.
+    expect(m.planCents).toBe(LINES.reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0));
     expect(m.planCents).toBe(Math.round(PLAN * 100));
   });
   it("uses the app's own groups, and minimums and extra both end in ONE Cards and loans node", () => {
-    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Weekly spending", "Everyday spending", "Card and loan minimums", "Extra debt payment", "Left over"]);
+    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Everyday", "Card and loan minimums", "Extra debt payment", "Left over"]);
     const cards = m.ends.filter((n) => n.name === "Cards and loans");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.cents).toBe(75000 + 125000);
@@ -204,11 +212,47 @@ describe("boxes", () => {
     }
     for (const b of r) expect(b.w * b.h / (W * H)).toBeCloseTo(b.spentC / items.reduce((t, x) => t + x.spentC, 0), 6);
   });
+  it("⭐ fitName: whole, else cut at a word with …, never ending on a mark, else nothing", () => {
+    const ch = 7.4;
+    expect(fitName("Gas", 100, ch)).toBe("Gas");
+    expect(fitName("Gas, Electric and Water", 60, ch)).toBe("Gas…");
+    expect(fitName("Blue, Green", 50, ch)).toBe("Blue…");
+    expect(fitName("Home Maintenance & Warranty", 120, ch)).toBe("Home…");
+    expect(fitName("Home Maintenance & Warranty", 160, ch)).toBe("Home Maintenance…");
+    // a cut never ends on punctuation, wherever it falls
+    for (let room = 10; room < 200; room += 3) {
+      for (const n of ["Gas, Electric and Water", "Home Maintenance & Warranty", "Kids - Sports, Camps", "Pets (Vet, Food) Care"]) {
+        const f = fitName(n, room, ch);
+        if (f !== null) {
+          expect(/[,;:.\-–—&/+(\[]…?$/u.test(f), `${n} @ ${room}: ${f}`).toBe(false);
+          expect(f.length * ch).toBeLessThanOrEqual(room);
+          expect(f === n || f.endsWith("…")).toBe(true);
+        }
+      }
+    }
+    // too small even for the first word and the ellipsis
+    expect(fitName("Groceries and more", 30, ch)).toBeNull();
+    expect(fitName("Groceries", 30, ch)).toBeNull();
+  });
+  it("⭐ a box too small for its name prints nothing, and never a lone figure; the hover label still carries both", () => {
+    const over = { id: "x", name: "Blue Cross premium", spentC: 20000, planC: 10000, overC: 10000, noBudget: false };
+    for (const w of [20, 40, 60, 80, 120]) for (const h of [20, 40, 70, 120]) {
+      const t = boxText(over, w, h);
+      if (t.name === null) {
+        expect(t.amount, `${w}x${h}`).toBeNull();
+        expect(t.over, `${w}x${h}`).toBeNull();
+      } else {
+        expect(/[,;:.\-–—&/+(\[]$/u.test(t.name)).toBe(false);
+      }
+    }
+    // every real layout: a figure only ever appears with a name
+    for (const b of boxLayout(PICTURE, 420, 180)) if (b.text.name === null) { expect(b.text.over).toBeNull(); expect(b.text.amount).toBeNull(); }
+  });
   it("text rules: the name shortens to its first word, then drops, and an over box says Over by when it has room", () => {
     const it = { id: "x", name: "Dining and coffee", spentC: 29800, planC: 21700, overC: 8100, noBudget: false };
     expect(boxText(it, 400, 300).name).toBe("Dining and coffee");
     expect(boxText(it, 400, 300).over).toBe("Over by $81");
-    expect(boxText(it, 100, 100).name).toBe("Dining");
+    expect(boxText(it, 100, 100).name).toBe("Dining…");
     expect(boxText(it, 100, 100).over).toBe("+$81");
     expect(boxText(it, 40, 100).name).toBeNull();
     expect(boxText(it, 200, 30).amount).toBeNull();
@@ -267,28 +311,28 @@ describe("empty and no-plan layers", () => {
     ...PICTURE,
     funnel: { ...PICTURE.funnel, layers: PICTURE.funnel.layers.map((l) => (l.key === key ? { ...l, ...patch } : l)) },
   });
-  // What the server sends when the everyday layer is empty: the chain after it is 60 higher.
+  // What the server sends when the everyday layer is empty: the chain after it is 1,313 higher.
   const chainWithoutEveryday = (pic: Picture): Picture => ({
     ...pic,
-    funnel: { ...pic.funnel, layers: pic.funnel.layers.map((l) => (l.key === "weekly" ? { ...l, leftAfter: "3716.00" } : l.key === "extra" ? { ...l, leftAfter: "2466.00" } : l)) },
+    funnel: { ...pic.funnel, layers: pic.funnel.layers.map((l) => (l.key === "extra" ? { ...l, leftAfter: "3679.00" } : l)) },
   });
   const emptyEveryday = withLayer("everyday", { lineCount: 0, plan: "0.00", paid: "0.00", over: "0.00", leftAfter: "4929.00" });
-  it("all five layers present: five glasses and the sub-line says five", () => {
+  it("all four layers present: four glasses and the sub-line says four", () => {
     const m = funnelModel(PICTURE);
-    expect(m.stages).toHaveLength(5);
-    expect(m.description).toContain("in five layers");
+    expect(m.stages).toHaveLength(4);
+    expect(m.description).toContain("in four layers");
   });
   it("⭐ a layer with no plan and nothing paid is not drawn; the rest keep their own left-after; the sub-line counts what is drawn", () => {
     const m = funnelModel(chainWithoutEveryday(emptyEveryday));
-    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Weekly spending", "Extra debt payment"]);
-    expect(m.description).toContain("in four layers");
-    expect(m.stages.map((s) => s.leftAfter)).toEqual([5679, 4929, 3716, 2466]);
+    expect(m.stages.map((s) => s.name)).toEqual(["Bills", "Card and loan minimums", "Extra debt payment"]);
+    expect(m.description).toContain("in three layers");
+    expect(m.stages.map((s) => s.leftAfter)).toEqual([5679, 4929, 3679]);
     expect(m.stages.every((s) => s.plan > 0)).toBe(true);
   });
   it("⭐ a layer with no plan but spending IS drawn: full, over, 'No plan · paid $X so far'", () => {
     const m = funnelModel(withLayer("everyday", { lineCount: 1, plan: "0.00", paid: "50.00", over: "50.00" }));
     const st = m.stages.find((s) => s.key === "everyday")!;
-    expect(m.stages).toHaveLength(5);
+    expect(m.stages).toHaveLength(4);
     expect(st.noPlan).toBe(true);
     expect(st.level).toBe(1);
     expect(st.shown).toBe(50);
@@ -298,10 +342,10 @@ describe("empty and no-plan layers", () => {
   it("⭐ the river legend lists exactly the groups drawn (plus the paychecks colour), never an empty group", () => {
     const noEveryday = { ...PICTURE, lines: LINES.filter((l) => l.group !== "everyday") };
     const m = riverModel(noEveryday);
-    expect(m.groups.map((g) => g.name)).not.toContain("Everyday spending");
+    expect(m.groups.map((g) => g.name)).not.toContain("Everyday");
     const names = riverLegend(m).map((e) => e.name);
     expect(names).toEqual([...m.groups.filter((g) => g.name !== "Left over").map((g) => g.name), "Paychecks and left over"]);
-    expect(names).not.toContain("Everyday spending");
-    expect(riverLegend(riverModel(PICTURE)).map((e) => e.name)).toContain("Everyday spending");
+    expect(names).not.toContain("Everyday");
+    expect(riverLegend(riverModel(PICTURE)).map((e) => e.name)).toContain("Everyday");
   });
 });

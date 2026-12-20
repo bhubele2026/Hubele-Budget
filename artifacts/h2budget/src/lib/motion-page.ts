@@ -4,6 +4,7 @@
  */
 import { useLayoutEffect } from "react";
 import { rowExit } from "./motion-extra";
+import { swapBusy, swapWaiting } from "./motion";
 
 /** ⭐ A row that is answered collapses away (motion-extra `rowExit`). A STABLE ref: React's cleanup is the hand-off. */
 export const rowExitRef = (el: HTMLElement | null): (() => void) | undefined => (el ? () => rowExit(el) : undefined);
@@ -18,7 +19,9 @@ export function useSwapDim(busy: boolean): void {
   useLayoutEffect(() => {
     const host = document.querySelector<HTMLElement>("[data-page]");
     if (!host) return;
-    if (busy) host.setAttribute("data-swapping", "");
+    swapBusy(busy);
+    // While a cross-fade holds the old page still there is nothing to dim: the answer simply fades in.
+    if (busy && !swapWaiting()) host.setAttribute("data-swapping", "");
     else host.removeAttribute("data-swapping");
     return () => host.removeAttribute("data-swapping");
   }, [busy]);

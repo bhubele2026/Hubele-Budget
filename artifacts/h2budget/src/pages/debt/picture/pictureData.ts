@@ -4,7 +4,56 @@
 //   - month i (1..N) is the END of the plan's i-th month (that month's endBalance);
 //   - N is the plan's own length, so the last month is the debt-free month the page prints.
 // The sum of the layers in any month is the plan's `totalBalanceEnd` for that month (pinned in the tests).
+import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, type PendingAwareDebt } from "@workspace/avalanche-core/pendingDebt";
 import type { SimResult } from "@/lib/avalanche";
+
+/** What the debts list says has been paid: the sum, over exactly the debts the Overview's "% paid" uses, of what each started from
+ * (`payoffBasisOf`) less what it owes now. Those are the active debts with a basis, and the finished ones (`isPaidOffDebt`: their whole anchor
+ * is paid). `pct` is that share, the same number `payoffPct` gives. No new rule here. */
+export function paidSoFar(debts: ReadonlyArray<PendingAwareDebt & { originalBalance?: number | string | null; status?: string | null }>): { paid: number; basis: number; pct: number | null } {
+  let basis = 0;
+  let owed = 0;
+  for (const d of debts) {
+    if (isPaidOffDebt(d)) {
+      basis += Number(d.originalBalance);
+      continue;
+    }
+    if (!inPayoffPopulation(d)) continue;
+    const b = payoffBasisOf(d);
+    if (b <= 0) continue;
+    basis += b;
+    owed += effectiveDebtBalance(d);
+  }
+  return { paid: Math.max(0, basis - owed), basis, pct: basis > 0 ? Math.max(0, Math.min(1, (basis - owed) / basis)) * 100 : null };
+}
+
+/** The picture with its finished debts attached: newest first (by `lastBalanceUpdate`), at most PAID_CAP, each a zero-balance debt carrying its anchor as `basis`. */
+export function withPaidDebts(
+  p: PictureData,
+  debts: ReadonlyArray<PendingAwareDebt & { id: string; name: string; originalBalance?: number | string | null; status?: string | null; lastBalanceUpdate?: string | null }>,
+  nameOf: (d: { id: string; name: string }) => string = (d) => d.name,
+): PictureData {
+  const done = debts
+    .filter(isPaidOffDebt)
+    .slice()
+    .sort((a, b) => String(b.lastBalanceUpdate ?? "").localeCompare(String(a.lastBalanceUpdate ?? "")))
+    .slice(0, PAID_CAP);
+  const paidDebts: PictureDebt[] = done.map((d) => ({
+    id: d.id,
+    name: nameOf(d),
+    apr: 0,
+    balance: 0,
+    basis: Number(d.originalBalance),
+    series: p.xs.map(() => 0),
+    payoffIndex: 0,
+    payoffX: 0,
+    payoffDate: p.debtFreeDate,
+    firstExtraX: null,
+    firstExtraDate: null,
+    paid: true,
+  }));
+  return { ...p, paidDebts };
+}
 
 export type PictureDebt = {
   id: string;
@@ -13,6 +62,8 @@ export type PictureDebt = {
   apr: number;
   /** Balance today. */
   balance: number;
+  /** What the debt started from (its original balance, or the balance today if that is higher or unknown): the pieces are cut from this, so they hold still as payments land. */
+  basis: number;
   /** Balance at each of the picture's points (point 0 = today); 0 from the payoff point on. */
   series: number[];
   /** Index of the point where the debt reaches $0. */
@@ -24,6 +75,8 @@ export type PictureDebt = {
   /** x where the plan's extra payment first lands on this debt; null when it never does. */
   firstExtraX: number | null;
   firstExtraDate: Date | null;
+  /** A finished debt drawn as an outline-only cluster (see `PictureData.paidDebts`). */
+  paid?: boolean;
 };
 
 export type PictureData = {
@@ -44,14 +97,23 @@ export type PictureData = {
   debts: PictureDebt[];
   /** The sum of all layers at each point. */
   totals: number[];
+  /** True where the point is one the plan itself holds (today, a payment day, a plan month); false for a point inserted only to
+   * give a payoff or the debt-free day its own place. Figures are read at the last real point (see `figureAt`). */
+  real: boolean[];
+  /** Debts that are finished (archived at $0 with an anchor: `isPaidOffDebt`), newest first, at most PAID_CAP: drawn as outline-only clusters in Bubbles,
+   * never in the plan, the table, the Race or the Mountain, and never numbered. */
+  paidDebts: PictureDebt[];
 };
+
+/** The most paid clusters the card draws. */
+export const PAID_CAP = 6;
 
 const EPS = 0.005;
 
 /** The monthly plan's run as a picture; null when there is nothing to draw (no debts, or the plan never finishes). */
 export function buildPicture(
   sim: SimResult,
-  info: ReadonlyMap<string, { name: string; apr: number }>,
+  info: ReadonlyMap<string, { name: string; apr: number; basis?: number }>,
 ): PictureData | null {
   if (sim.ranOutOfTime || !sim.debtFreeDate || sim.months.length === 0) return null;
   const N = sim.months.length;
@@ -81,6 +143,7 @@ export function buildPicture(
       name: meta?.name ?? snap.name,
       apr: meta?.apr ?? 0,
       balance: snap.startBalance,
+      basis: Math.max(meta?.basis ?? 0, snap.startBalance, ...series),
       series,
       payoffIndex: payoffMonth,
       payoffX: payoffMonth,
@@ -101,12 +164,15 @@ export function buildPicture(
     months: N,
     total: sum(debts, 0),
     debts,
+    paidDebts: [],
     totals: xs.map((_, m) => sum(debts, m)),
+    real: xs.map(() => true),
   };
 }
 
-const byPayoff = (a: PictureDebt, b: PictureDebt) =>
-  a.payoffX - b.payoffX || a.apr - b.apr || a.name.localeCompare(b.name);
+/** The order the plan finishes the debts, which is the victim number: the day it is gone, and when two go the same day the HIGHER rate first, then name. */
+export const byPayoff = (a: PictureDebt, b: PictureDebt) =>
+  a.payoffX - b.payoffX || b.apr - a.apr || a.name.localeCompare(b.name);
 const sum = (debts: PictureDebt[], i: number) => debts.reduce((s, d) => s + d.series[i]!, 0);
 
 /** The shape of `GET /avalanche/weekly/picture` this file reads (the generated type carries the same fields). */
@@ -136,7 +202,7 @@ const dayNo = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slic
  */
 export function buildWeeklyPicture(
   w: WeeklyPictureInput,
-  info: ReadonlyMap<string, { name: string; apr?: number }>,
+  info: ReadonlyMap<string, { name: string; apr?: number; basis?: number }>,
 ): PictureData | null {
   if (w.ranOutOfTime || !w.debtFreeDate || w.debts.length === 0) return null;
   const t0 = dayNo(w.today);
@@ -173,6 +239,7 @@ export function buildWeeklyPicture(
         name: meta?.name ?? d.name,
         apr: meta?.apr ?? d.apr,
         balance: d.balance,
+        basis: Math.max(meta?.basis ?? 0, d.balance, ...series),
         series,
         payoffIndex: xs.indexOf(payoffX),
         payoffX,
@@ -200,8 +267,80 @@ export function buildWeeklyPicture(
     months: Math.max(1, Math.round(xMax / 30.4375)),
     total: sum(debts, 0),
     debts,
+    paidDebts: [],
     totals: xs.map((_, i) => sum(debts, i)),
+    // Today and the payment days are the plan's own readings; a payoff day between two of them is a point added for the picture.
+    real: xs.map((x) => weekXs.includes(x)),
   };
+}
+
+// ── Readers: a point on the clock read off the plan. Nothing here computes a figure the plan does not hold. ──
+
+/** Index of the last plan point at or before `x` (0 before the first). The clock's x between points reads as the point behind it. */
+export function pointAt(p: Pick<PictureData, "xs">, x: number): number {
+  const xs = p.xs;
+  let lo = 0;
+  let hi = xs.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (xs[mid]! <= x + 1e-9) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** A series' figure at the last plan point at or before `x`. */
+export function readAt(series: readonly number[], p: Pick<PictureData, "xs">, x: number): number {
+  return series[pointAt(p, x)]!;
+}
+
+/** Index of the last real point (one the plan holds) at or before point `i`. */
+export function lastReal(p: Pick<PictureData, "real">, i: number): number {
+  let j = Math.min(i, p.real.length - 1);
+  while (j > 0 && !p.real[j]) j--;
+  return Math.max(0, j);
+}
+
+/** What a debt still owes at plan point `i`, as the PLAN holds it: its figure at the last real point at or before `i`, and $0 from its payoff on.
+ * (A point added between two payment days is never read for a figure: the other debts there were not worked out by the plan.) */
+export function figureAt(d: PictureDebt, p: Pick<PictureData, "real">, i: number): number {
+  return i >= d.payoffIndex ? 0 : d.series[lastReal(p, i)]!;
+}
+
+/** The total left at plan point `i`: the sum of the figures the card prints. */
+export function totalAt(p: PictureData, i: number): number {
+  return p.debts.reduce((s, d) => s + figureAt(d, p, i), 0);
+}
+
+/** The calendar date at `x`: day unit = the debt-free day minus the days still to go (a day not yet reached stays on the day before, so a date is
+ * never ahead of the point its figures are read from); month unit = the month of the last point at or before x (today reads as the plan's first month). */
+export function dateAt(p: Pick<PictureData, "xs" | "xMax" | "unit" | "debtFreeDate">, x: number): Date {
+  const f = p.debtFreeDate;
+  if (p.unit === "day") return new Date(f.getFullYear(), f.getMonth(), f.getDate() - Math.ceil(p.xMax - Math.min(p.xMax, Math.max(0, x)) - 1e-9));
+  const i = Math.max(1, pointAt(p, x));
+  return new Date(f.getFullYear(), f.getMonth() - (p.xMax - i), 1);
+}
+
+/** The readout's date: "Dec 19, 2026" (day unit), "March 2027" (month unit), and "Today" at the first point of a monthly plan. */
+export function dateWords(p: Pick<PictureData, "xs" | "xMax" | "unit" | "debtFreeDate">, x: number): string {
+  if (p.unit === "month" && pointAt(p, x) === 0) return "Today";
+  const d = dateAt(p, x);
+  return p.unit === "day" ? d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric" }) : longMonth(d);
+}
+
+/** Month marks for a timeline: every k-th candidate, with the smallest k that leaves `minGap` px between neighbours, so the marks are evenly spaced. */
+export function evenTicks(ticks: PictureData["ticks"], px: (x: number) => number, minGap = 52, rightLimit = Infinity): PictureData["ticks"] {
+  for (let k = 1; k <= ticks.length; k++) {
+    const pick = ticks.filter((t, i) => i % k === 0 && px(t.x) <= rightLimit);
+    let ok = true;
+    for (let i = 1; i < pick.length; i++) {
+      // "Today" is drawn starting at its tick, so the next mark keeps clear of its width.
+      const need = minGap + (pick[i - 1]!.x === 0 ? 16 : 0);
+      if (px(pick[i]!.x) - px(pick[i - 1]!.x) < need) ok = false;
+    }
+    if (ok) return pick;
+  }
+  return ticks.slice(0, 1);
 }
 
 export const longMonth = (d: Date): string => d.toLocaleString("en-US", { month: "long", year: "numeric" });
@@ -249,13 +388,5 @@ export function thinTicks(ticks: PictureData["ticks"], px: (x: number) => number
   return out;
 }
 
-/** The blue ramp step for layer k of n, as a CSS colour: the design's six steps, blended when there are more or fewer. */
-export function rampColor(k: number, n: number): string {
-  if (n <= 1) return "var(--dp-s1)";
-  const pos = (k / (n - 1)) * 5;
-  const lo = Math.floor(pos);
-  const hi = Math.min(5, Math.ceil(pos));
-  const f = pos - lo;
-  if (f < 1e-6 || lo === hi) return `var(--dp-s${lo + 1})`;
-  return `color-mix(in srgb, var(--dp-s${lo + 1}) ${Math.round((1 - f) * 100)}%, var(--dp-s${hi + 1}))`;
-}
+/** A date as the Next mark says it: "Jan 3" on a day-unit plan, "Jan '27" on a monthly one. */
+export const shortDate = (p: Pick<PictureData, "unit">, d: Date): string => (p.unit === "day" ? d.toLocaleString("en-US", { month: "short", day: "numeric" }) : shortMonth(d));
