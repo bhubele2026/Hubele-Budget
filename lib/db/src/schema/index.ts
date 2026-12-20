@@ -1180,3 +1180,4 @@ export * from "./watch";
 export * from "./watchLearn";
 export * from "./brain";
 export * from "./watchReview";
+export * from "./watchCardPlan";

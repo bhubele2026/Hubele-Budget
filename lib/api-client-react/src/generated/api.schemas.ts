@@ -6577,6 +6577,138 @@ export interface AmexSummary {
   limitations: string[];
 }
 
+export type CardPlanLineCheck =
+  (typeof CardPlanLineCheck)[keyof typeof CardPlanLineCheck];
+
+export const CardPlanLineCheck = {
+  wrong_account: "wrong_account",
+  retiring: "retiring",
+  left_account: "left_account",
+  credit: "credit",
+  cap: "cap",
+  recurring: "recurring",
+  interest: "interest",
+  posting: "posting",
+  not_linked: "not_linked",
+} as const;
+
+export type CardPlanLineSeverity =
+  (typeof CardPlanLineSeverity)[keyof typeof CardPlanLineSeverity];
+
+export const CardPlanLineSeverity = {
+  info: "info",
+  watch: "watch",
+  high: "high",
+} as const;
+
+export interface CardPlanLine {
+  check: CardPlanLineCheck;
+  key: string;
+  text: string;
+  /** @nullable */
+  ruleRef: string | null;
+  txnIds: string[];
+  flag: boolean;
+  severity: CardPlanLineSeverity;
+}
+
+export interface CardPlanReport {
+  date: string;
+  followed: CardPlanLine[];
+  broken: CardPlanLine[];
+  comingUp: CardPlanLine[];
+  cannotSee: CardPlanLine[];
+}
+
+export interface CardPlanReportResponse {
+  hasRules: boolean;
+  report: CardPlanReport;
+  text: string;
+}
+
+export interface CardPlanAccountInput {
+  /** @maxLength 60 */
+  key: string;
+  /** @maxLength 120 */
+  label: string;
+  /**
+   * @maxLength 8
+   * @nullable
+   */
+  mask?: string | null;
+  /**
+   * @maxLength 80
+   * @nullable
+   */
+  nameContains?: string | null;
+  /**
+   * YYYY-MM-DD
+   * @nullable
+   */
+  retiringAfter?: string | null;
+}
+
+export type CardPlanRuleInputKind =
+  (typeof CardPlanRuleInputKind)[keyof typeof CardPlanRuleInputKind];
+
+export const CardPlanRuleInputKind = {
+  merchant_account: "merchant_account",
+  credit: "credit",
+  cap: "cap",
+  plan_recurring: "plan_recurring",
+  expected_posting: "expected_posting",
+} as const;
+
+/**
+ * @nullable
+ */
+export type CardPlanRuleInputPeriod =
+  | (typeof CardPlanRuleInputPeriod)[keyof typeof CardPlanRuleInputPeriod]
+  | null;
+
+export const CardPlanRuleInputPeriod = {
+  monthly: "monthly",
+  yearly: "yearly",
+} as const;
+
+export interface CardPlanRuleInput {
+  /** @maxLength 60 */
+  ref: string;
+  kind: CardPlanRuleInputKind;
+  /** @maxLength 160 */
+  label: string;
+  /** @nullable */
+  accountKey?: string | null;
+  /** @maxItems 20 */
+  terms?: string[];
+  /**
+   * @maxLength 80
+   * @nullable
+   */
+  categoryName?: string | null;
+  /** @nullable */
+  amount?: number | null;
+  /** @nullable */
+  period?: CardPlanRuleInputPeriod;
+  /** @nullable */
+  dueDate?: string | null;
+  /** @nullable */
+  fromDate?: string | null;
+  active?: boolean;
+}
+
+export interface CardPlanRules {
+  /** @maxItems 100 */
+  accounts?: CardPlanAccountInput[];
+  /** @maxItems 500 */
+  rules?: CardPlanRuleInput[];
+}
+
+export interface CardPlanRulesWritten {
+  accounts: CardPlanAccountInput[];
+  rules: CardPlanRuleInput[];
+}
+
 export type WatchWeekRowsPeriod = {
   from: string;
   to: string;
@@ -7571,6 +7703,7 @@ export const WatchFindingKind = {
   line_habit: "line_habit",
   category_trend: "category_trend",
   fees_interest: "fees_interest",
+  card_plan: "card_plan",
 } as const;
 
 export type WatchFindingSeverity =
@@ -10321,6 +10454,14 @@ export type GetWatchWeekRowsParams = {
    * @maxLength 40
    */
   asOf?: string;
+};
+
+export type GetWatchCardPlanRowsParams = {
+  /**
+   * Comma-separated transaction ids (at most 100).
+   * @maxLength 3700
+   */
+  ids: string;
 };
 
 export type ListAgentFindingsParams = {

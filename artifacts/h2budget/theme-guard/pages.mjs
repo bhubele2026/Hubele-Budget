@@ -20,7 +20,7 @@ export const PAGES = [
   { id: "transactions", path: "/transactions", ready: ['[data-testid="register-tiles"]', '[data-testid^="row-tx-"]'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
   // (Fix pass 3) Watch: the open findings, this week's lines and the daily record.
-  { id: "watch", path: "/watch", ready: ['[data-testid="watch-head"]', '[data-testid="watch-open-f1"]', '[data-testid="watch-record-table"]'] },
+  { id: "watch", path: "/watch", ready: ['[data-testid="watch-head"]', '[data-testid="watch-open-f1"]', '[data-testid="watch-record-table"]', '[data-testid="watch-card-plan"]'] },
   // Stage 8: Rules (the counts, the learned names and the ranked categories).
   { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
 ];
