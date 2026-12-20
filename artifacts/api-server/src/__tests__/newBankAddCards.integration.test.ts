@@ -514,3 +514,38 @@ describe("the issuer is matched as the issuer", () => {
     expect(institutionSlug("Examexample Savings")).toBe("examexample-savings");
   });
 });
+
+describe("second bank switched off (H2_SECOND_BANK=off): adding accounts stores only cards", () => {
+  const prev = process.env["H2_SECOND_BANK"];
+  afterAll(() => { if (prev === undefined) delete process.env["H2_SECOND_BANK"]; else process.env["H2_SECOND_BANK"] = prev; });
+
+  it("a bank account at the card issuer, and a second bank's account, are not stored; the new card is, and the weekly figure does not move", async () => {
+    process.env["H2_SECOND_BANK"] = "off";
+    const it = await seedItem();
+    await seedAccount(it.id, card("e1", "Platinum Card", "7070"));
+    const bankItem = await seedItem("harbor", "Harbor Bank");
+    await seedAccount(bankItem.id, { account_id: "hb-chk", name: "Harbor Checking", mask: "1212", type: "depository", subtype: "checking" } as never);
+    nextAccounts = [
+      card("e1", "Platinum Card", "7070"), card("e2", "Gold Card", "8080"),
+      { account_id: "amex-chk", name: "Rewards Checking", mask: "5656", type: "depository", subtype: "checking" } as never,
+    ];
+    const r = await fetch(`${baseUrl}/plaid/accounts-added`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ itemId: it.id }) });
+    expect(r.status).toBe(200);
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(rows.map((x) => x.accountId).sort()).toEqual(["e1", "e2", "hb-chk"]);
+    expect(rows.find((x) => x.accountId === "e2")!.monthlyByDefault).toBe(true);
+    expect(rows.find((x) => x.accountId === "e1")!.monthlyByDefault).toBe(false);
+    const m = await readMainBank(TEST_HOUSEHOLD_ID, TEST_USER);
+    expect(m.accounts).toHaveLength(1);
+    expect(m.accounts[0]!.accountId).toBe("hb-chk");
+  });
+
+  it("a household's first bank still stores with the flag off", async () => {
+    process.env["H2_SECOND_BANK"] = "off";
+    const it = await seedItem("harbor", "Harbor Bank");
+    nextAccounts = [{ account_id: "hb-first", name: "Harbor Checking", mask: "1212", type: "depository", subtype: "checking" } as never];
+    await upsertPlaidAccountsFromApi({ householdId: TEST_HOUSEHOLD_ID, userId: TEST_USER, itemRowId: it.id, institutionName: "Harbor Bank", accounts: nextAccounts as never });
+    const rows = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.userId, TEST_USER));
+    expect(rows.map((x) => x.accountId)).toEqual(["hb-first"]);
+  });
+});

@@ -257,6 +257,61 @@ async function rowsPairedWithCardRows(pairsIn: ReadonlyArray<readonly [string, s
 
 const CARD_PAYMENT_PFC = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
 
+/** What a bank debit's text says about the card it pays: a linked card (its last four or name), another card, or nothing. */
+export type NamedCard =
+  | { kind: "linked"; accountIds: string[] }
+  | { kind: "other" }
+  | { kind: "none" };
+export interface CardPayDebit { id: string; cents: number; date: string; named: NamedCard }
+export interface CardPayCredit { id: string; accountKey: string; cents: number; date: string; pairable: boolean }
+
+export function namedCards(
+  description: string,
+  cards: ReadonlyArray<{ accountId: string | null; mask: string | null; name: string | null }>,
+): NamedCard {
+  const text = description.toLowerCase();
+  const hit: string[] = [];
+  for (const k of cards) {
+    const m = (k.mask ?? "").replace(/\W/g, "");
+    const n = (k.name ?? "").trim().toLowerCase();
+    if (k.accountId && ((m.length >= 4 && new RegExp(`(^|\\D)${m}(\\D|$)`).test(text)) || (n.length >= 6 && text.includes(n)))) hit.push(k.accountId);
+  }
+  if (hit.length > 0) return { kind: "linked", accountIds: hit };
+  // A four-digit group that is none of our cards' last four: a payment to a card we do not read.
+  return /(^|\D)\d{4}(\D|$)/.test(text) ? { kind: "other" } : { kind: "none" };
+}
+
+/**
+ * Card-payment pairs, never a guess. A bank debit pairs with a card credit of the same amount within the window only
+ * when the match is certain: the debit names THE card (its last four or name) and exactly one pairable credit on that
+ * card fits; or it names nothing, and across ALL the household's cards (old and new) exactly one credit of that amount
+ * fits, and exactly one such debit exists. A debit that names a card we do not read never pairs. Any tie: no pair.
+ */
+export function pairCardPayments(debits: readonly CardPayDebit[], credits: readonly CardPayCredit[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const gap = (a: string, b: string): number => Math.abs((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000);
+  const ordered = [...debits].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
+  for (const d of ordered) {
+    if (d.named.kind === "other" || out.has(d.id)) continue;
+    const near = credits.filter((c) => c.cents === -d.cents && gap(c.date, d.date) <= OWN_TRANSFER_DAYS);
+    const rivals = ordered.filter((o) => o.id !== d.id && o.cents === d.cents && o.named.kind !== "other" && gap(o.date, d.date) <= OWN_TRANSFER_DAYS);
+    let pick: CardPayCredit | null = null;
+    if (d.named.kind === "linked") {
+      const ids = new Set(d.named.accountIds);
+      const onThat = near.filter((c) => ids.has(c.accountKey));
+      const rivalsForThat = rivals.filter((o) => o.named.kind === "linked" && o.named.accountIds.some((x) => ids.has(x)));
+      if (onThat.length === 1 && onThat[0]!.pairable && rivalsForThat.length === 0 && !out.has(onThat[0]!.id)) pick = onThat[0]!;
+    } else {
+      if (near.length === 1 && near[0]!.pairable && rivals.length === 0 && !out.has(near[0]!.id)) pick = near[0]!;
+    }
+    if (pick) {
+      out.set(d.id, pick.id);
+      out.set(pick.id, d.id);
+    }
+  }
+  return out;
+}
+
 /**
  * A bank payment to a card the owner linked (a card first stored after this feature) is a move between the
  * household's own accounts, not spending: when the bank's debit and the card's payment credit are both in
@@ -285,6 +340,7 @@ async function syncCardPaymentTransfers(
   const banks = accts.filter((a) => (a.type ?? "").toLowerCase() === "depository");
   if (cards.length === 0 || banks.length === 0) return none;
   const cardIds = new Set(cards.map((c) => c.accountId!));
+  const allCardIds = new Set(accts.filter((a) => (a.type ?? "").toLowerCase() === "credit").map((a) => a.accountId!));
   const earliest = cards.map((c) => (c.createdAt ? householdDayOf(c.createdAt) : null)).filter((d): d is string => !!d).sort()[0];
   if (!earliest) return none;
   const today = opts.today ?? householdTodayISO();
@@ -311,7 +367,7 @@ async function syncCardPaymentTransfers(
     .where(
       and(
         eq(t.householdId, householdId),
-        inArray(t.plaidAccountId, [...banks.map((b) => b.accountId!), ...cardIds]),
+        inArray(t.plaidAccountId, [...banks.map((b) => b.accountId!), ...allCardIds]),
         gte(t.occurredOn, addDaysISO(floorDay, -OWN_TRANSFER_DAYS)),
       ),
     );
@@ -323,29 +379,33 @@ async function syncCardPaymentTransfers(
   const filedCats = new Set(filed.filter((c) => c.name.trim().toLowerCase() !== "transfer").map((c) => c.id));
   const hasPending = rowsAll.some((c) => c.pending);
   const dead = hasPending ? await findSupersededPending(householdId) : null;
-  const rows: OwnTransferRow[] = [];
+  const allCards = accts.filter((a) => (a.type ?? "").toLowerCase() === "credit");
+  const debits: CardPayDebit[] = [];
+  const credits: CardPayCredit[] = [];
   for (const c of rowsAll) {
-    if (!c.plaidAccountId || c.isTransferUserOverridden || c.debtId || c.paymentState) continue;
-    if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) continue;
-    // A line a rule filed it on does not make it spending; a line the person chose by hand does.
-    if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) continue;
+    if (!c.plaidAccountId) continue;
     const cents = Math.round(Number(c.amount) * 100);
+    const onCard = allCardIds.has(c.plaidAccountId);
+    const fresh = cardIds.has(c.plaidAccountId);
     const saysCardPayment = (c.pfcDetailed ?? "").toUpperCase() === CARD_PAYMENT_PFC;
-    const onCard = cardIds.has(c.plaidAccountId);
     if (onCard) {
       if (cents <= 0 || !(saysCardPayment || /\bpayment\b/i.test(c.description))) continue;
+      // An older card's credit is never paired, but it still counts as a competing credit.
+      let pairable = fresh;
+      if (c.isTransferUserOverridden || c.debtId || c.paymentState) pairable = false;
+      if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) pairable = false;
+      if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) pairable = false;
+      credits.push({ id: c.id, accountKey: c.plaidAccountId, cents, date: c.occurredOn, pairable });
     } else {
-      const text = c.description.toLowerCase();
-      const namesCard = cards.some((k) => {
-        const m = (k.mask ?? "").replace(/\W/g, "");
-        const n = (k.name ?? "").trim().toLowerCase();
-        return (m.length >= 4 && new RegExp(`(^|\\D)${m}(\\D|$)`).test(text)) || (n.length >= 6 && text.includes(n));
-      });
-      if (cents >= 0 || !(saysCardPayment || namesCard)) continue;
+      if (cents >= 0 || c.isTransferUserOverridden || c.debtId || c.paymentState) continue;
+      if (dead && (dead.replacedIds.has(c.id) || dead.expiredIds.has(c.id))) continue;
+      if (c.categoryId && filedCats.has(c.categoryId) && c.categoryLockedByUser) continue;
+      const named = namedCards(c.description, allCards);
+      if (!(saysCardPayment || named.kind === "linked")) continue;
+      debits.push({ id: c.id, cents, date: c.occurredOn, named });
     }
-    rows.push({ id: c.id, accountKey: c.plaidAccountId, cents, date: c.occurredOn, evidence: ["*"] });
   }
-  const pairs = pairOwnAccountTransfers(rows);
+  const pairs = pairCardPayments(debits, credits);
   const byId = new Map(rowsAll.map((c) => [c.id, c] as const));
   const writable = (id: string): boolean => {
     const c = byId.get(id);

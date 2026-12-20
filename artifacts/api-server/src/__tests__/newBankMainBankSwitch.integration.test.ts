@@ -256,3 +256,39 @@ describe("two bank accounts and no valid pointer: the app asks, it does not gues
     expect(m.mainBankId).toBe(rowB);
   });
 });
+
+describe("second bank switched off (H2_SECOND_BANK=off)", () => {
+  const setFlag = (v: string | undefined) => { if (v === undefined) delete process.env["H2_SECOND_BANK"]; else process.env["H2_SECOND_BANK"] = v; };
+  const prev = process.env["H2_SECOND_BANK"];
+  afterAll(() => setFlag(prev));
+
+  it("switching the main bank is refused (409) and the pointer and every reader stay on the first bank", async () => {
+    setFlag("off");
+    const before = await readers();
+    const r = await fetch(`${baseUrl}/forecast/bank-snapshot`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plaidAccountId: rowB }),
+    });
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { code?: string }).code).toBe("second_bank_off");
+    const after = await readers();
+    expect(after).toEqual(before);
+    expect(after.accountRow).toBe(rowA);
+  });
+
+  it("choosing the account that already is the main bank stays allowed", async () => {
+    setFlag("off");
+    const r = await fetch(`${baseUrl}/forecast/bank-snapshot`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plaidAccountId: rowA }),
+    });
+    expect(r.status).toBe(200);
+  });
+
+  it("two bank rows and no pointer never ask to pick: one bank, no choice", async () => {
+    setFlag("off");
+    await seed({ pointer: null });
+    const m = await readMainBank(TEST_HOUSEHOLD_ID, TEST_USER);
+    expect(m.state).toBe("ok");
+    expect(m.accounts).toHaveLength(1);
+    expect((await get("/forecast/main-bank")).state).toBe("ok");
+  });
+});

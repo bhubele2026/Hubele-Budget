@@ -86,7 +86,7 @@ export async function readBudgetMonthSpend(
       // ⭐ The cards H2 reads, in this same snapshot: each linked debt, its account's type, and when the card's own feed
       // starts (its earliest row). `budgetExclusions` decides from these; a linked debt alone is not proof.
       const linked = await tx
-        .select({ debtId: debtsTable.id, debtType: debtsTable.type, accountType: plaidAccountsTable.type, accountId: plaidAccountsTable.accountId })
+        .select({ debtId: debtsTable.id, debtType: debtsTable.type, accountType: plaidAccountsTable.type, accountId: plaidAccountsTable.accountId, floor: plaidAccountsTable.importFloorDate })
         .from(debtsTable)
         .innerJoin(plaidAccountsTable, eq(debtsTable.plaidAccountId, plaidAccountsTable.id))
         .where(eq(debtsTable.householdId, householdId));
@@ -98,7 +98,13 @@ export async function readBudgetMonthSpend(
             .groupBy(transactionsTable.plaidAccountId)
         : [];
       const firstOn = new Map(firsts.map((f) => [f.accountId, f.first] as const));
-      const cards: LinkedCardFacts[] = linked.map((l) => ({ ...l, firstRowOn: firstOn.get(l.accountId) ?? null }));
+      // A card added after the new-bank feature has no earlier history by design (its import floor is the first of its link
+      // month): its purchases from the floor on ARE all in the ledger, so the floor month counts as covered, not just the
+      // days after its first row. Cards with no floor (every card there was) read exactly as before.
+      const cards: LinkedCardFacts[] = linked.map(({ floor, ...l }) => {
+        const first = firstOn.get(l.accountId) ?? null;
+        return { ...l, firstRowOn: first !== null && floor && floor < first ? floor : first };
+      });
       return {
         supersede: withSkipped(patchSupersede(supersede, opts.overlay), twins.skipIds),
         monthRows: patchRows(monthRows, opts.overlay),

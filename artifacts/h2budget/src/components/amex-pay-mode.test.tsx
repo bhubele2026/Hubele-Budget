@@ -3,11 +3,12 @@ import { render, screen, cleanup, fireEvent, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 /** (F4) "How this card is paid": the words, the owner-only change, the confirm. Never set by itself. */
-const h = vi.hoisted(() => ({ me: { isOwner: true } as unknown, save: vi.fn(), toast: vi.fn(), settingsSave: vi.fn(async () => ({})) }));
+const h = vi.hoisted(() => ({ me: { isOwner: true } as unknown, save: vi.fn(), toast: vi.fn(), settingsSave: vi.fn(async () => ({})), settings: { preferences: { amexCardNames: { other: "x" } } } as unknown, fresh: { preferences: { amexCardNames: { other: "x" }, amexCardCadence: { "ext-other": "monthly" } } } as unknown }));
 vi.mock("@workspace/api-client-react", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   useGetMe: () => ({ data: h.me, isLoading: false }),
-  useGetSettings: () => ({ data: { preferences: { amexCardNames: { other: "x" } } } }),
+  useGetSettings: () => ({ data: h.settings }),
+  getSettings: async () => h.fresh,
   useUpdateSettings: () => ({ mutateAsync: h.settingsSave, isPending: false }),
 }));
 vi.mock("@workspace/api-client-react/features", async (orig) => ({
@@ -27,7 +28,7 @@ const card = (o: Record<string, unknown> = {}) =>
   }) as never;
 
 const mount = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
-beforeEach(() => { h.me = { isOwner: true }; h.save.mockReset(); h.toast.mockReset(); h.settingsSave.mockClear(); });
+beforeEach(() => { h.me = { isOwner: true }; h.save.mockReset(); h.toast.mockReset(); h.settingsSave.mockClear(); h.settings = { preferences: { amexCardNames: { other: "x" } } }; });
 afterEach(() => cleanup());
 
 describe("card pay mode words", () => {
@@ -278,7 +279,8 @@ describe("the cadence, set from the same dialog", () => {
     expect(h.settingsSave).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("amex-paymode-go"));
     await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
-    expect(h.settingsSave).toHaveBeenCalledWith({ data: { preferences: { amexCardNames: { other: "x" }, amexCardCadence: { "ext-plat": "weekly" } } } });
+    // Written from a FRESH read: the other card's cadence and the card names survive.
+    expect(h.settingsSave).toHaveBeenCalledWith({ data: { preferences: { amexCardNames: { other: "x" }, amexCardCadence: { "ext-other": "monthly", "ext-plat": "weekly" } } } });
   });
   it("leaving it alone saves no setting", async () => {
     mount(<CardPayMode card={card()} />);
@@ -286,5 +288,28 @@ describe("the cadence, set from the same dialog", () => {
     fireEvent.click(screen.getByTestId("amex-paymode-go"));
     await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
     expect(h.settingsSave).not.toHaveBeenCalled();
+  });
+
+  it("unloaded settings cannot write: Confirm waits, and nothing is saved", async () => {
+    h.settings = undefined;
+    mount(<CardPayMode card={card({ cadence: "monthly" })} />);
+    fireEvent.click(screen.getByTestId("amex-paymode-change"));
+    fireEvent.click(within(screen.getByTestId("amex-paymode-cadence")).getByTestId("amex-paymode-cadence-weekly"));
+    const go = screen.getByTestId("amex-paymode-go") as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    fireEvent.click(go);
+    expect(h.settingsSave).not.toHaveBeenCalled();
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it("a mode save that fails puts the cadence back (an unset key stays unset)", async () => {
+    h.save.mockImplementation((_v: unknown, o: { onError: (e: unknown) => void }) => o.onError(new Error("nope")));
+    mount(<CardPayMode card={card({ cadence: "monthly" })} />);
+    fireEvent.click(screen.getByTestId("amex-paymode-change"));
+    fireEvent.click(within(screen.getByTestId("amex-paymode-cadence")).getByTestId("amex-paymode-cadence-weekly"));
+    fireEvent.click(screen.getByTestId("amex-paymode-go"));
+    await vi.waitFor(() => expect(h.settingsSave).toHaveBeenCalledTimes(2));
+    const last = (h.settingsSave.mock.calls as unknown as unknown[][])[1]![0] as { data: { preferences: { amexCardCadence: Record<string, string> } } };
+    expect(last.data.preferences.amexCardCadence).toEqual({ "ext-other": "monthly" });
+    h.save.mockReset();
   });
 });

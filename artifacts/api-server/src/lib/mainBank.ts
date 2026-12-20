@@ -8,6 +8,7 @@ import { splitByKind } from "./dedupePlaidAccounts";
 import { and, eq, sql } from "drizzle-orm";
 import { db, forecastSettingsTable, plaidAccountsTable, plaidItemsTable } from "@workspace/db";
 import { isBankAccount, resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { secondBankEnabled } from "./secondBank";
 
 export interface MainBankAccount {
   id: string;
@@ -84,7 +85,17 @@ export async function readMainBank(householdId: string, ownerUserId: string): Pr
     (a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) || (a.id < b.id ? -1 : 1),
   );
   if (banks.length === 0) return { state: "none", mainBankId: null, accounts: [] };
-  const mainBankId = res.rowId && banks.some((b) => b.id === res.rowId) ? res.rowId : null;
+  let mainBankId = res.rowId && banks.some((b) => b.id === res.rowId) ? res.rowId : null;
+  if (!secondBankEnabled()) {
+    // One bank is the household's bank until the Forecast reads more than one: nothing to pick, no choice to show.
+    mainBankId = mainBankId ?? banks[0]!.id;
+    const only = banks.filter((b) => b.id === mainBankId);
+    return {
+      state: "ok",
+      mainBankId,
+      accounts: only.map((b) => ({ id: b.id, accountId: b.accountId, name: b.name, mask: b.mask, subtype: b.subtype, institutionName: b.institutionName, isMain: true })),
+    };
+  }
   return {
     state: mainBankId ? "ok" : banks.length >= 2 ? "pick" : "none",
     mainBankId,

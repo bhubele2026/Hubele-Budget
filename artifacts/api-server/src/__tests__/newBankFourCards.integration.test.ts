@@ -175,7 +175,7 @@ describe("a card linked after this feature stays out of the weekly payoff", () =
     const F = new Date();
     const mk = (accountId: string, name: string, mask: string, bal: string, own: boolean) => ({
       userId: USER, householdId: H, itemId: item!.id, accountId, name, mask, type: "credit", subtype: "credit card",
-      liabilityBalance: bal, liabilityLastFetchedAt: F, liabilityKind: "credit", beforeOwnTransfers: own,
+      liabilityBalance: bal, liabilityLastFetchedAt: F, liabilityKind: "credit", beforeOwnTransfers: own, monthlyByDefault: !own,
     });
     await db.insert(plaidAccountsTable).values([mk("h-plat", "Platinum Card", "1111", "1000.00", true), mk("h-new", "Everyday Sample Card", "2222", "500.00", false)]);
     const rows = (p: any) => p.cards.map((c: any) => [c.accountId, c.cadence, Number(c.statementBalance)]).sort((a: any[], b: any[]) => (a[0] < b[0] ? -1 : 1));
@@ -183,5 +183,21 @@ describe("a card linked after this feature stays out of the weekly payoff", () =
     // The owner's own choice wins.
     await db.insert(settingsTable).values({ userId: USER, householdId: H, preferences: { amexCardCadence: { "h-new": "weekly" } } });
     expect(rows(await computeWeeklyPayoff(H, undefined, USER))).toEqual([["h-new", "weekly", 500], ["h-plat", "weekly", 1000]]);
+  });
+});
+
+describe("a re-stored existing card keeps its weekly cadence", () => {
+  it("a card row inserted by a re-link (not by Add another account) stays weekly", async () => {
+    await clean();
+    await db.delete(settingsTable).where(eq(settingsTable.userId, USER));
+    const [item] = await db.insert(plaidItemsTable).values({ userId: USER, householdId: H, itemId: `i-${randomUUID().slice(0, 6)}`, accessToken: `access-sandbox-${randomUUID()}`, institutionName: "American Express", institutionSlug: "amex" }).returning();
+    const F = new Date();
+    // Re-stored row: first seen after the feature (beforeOwnTransfers false) but NOT marked by "Add another account".
+    await db.insert(plaidAccountsTable).values({
+      userId: USER, householdId: H, itemId: item!.id, accountId: "h-relinked", name: "Platinum Card", mask: "1111", type: "credit", subtype: "credit card",
+      liabilityBalance: "1000.00", liabilityLastFetchedAt: F, liabilityKind: "credit", beforeOwnTransfers: false,
+    });
+    const p = await computeWeeklyPayoff(H, undefined, USER);
+    expect(p.cards.map((c: any) => [c.accountId, c.cadence, Number(c.statementBalance)])).toEqual([["h-relinked", "weekly", 1000]]);
   });
 });

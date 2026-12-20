@@ -1,4 +1,5 @@
 import { readMainBank } from "../lib/mainBank";
+import { secondBankEnabled } from "../lib/secondBank";
 import { Router, type IRouter } from "express";
 import { withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
 import { and, eq, gte, lte, sql, ne, inArray } from "drizzle-orm";
@@ -686,6 +687,19 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
     if (acct.type === "credit" || acct.type === "loan") {
       res.status(400).json({ error: "Only a bank account can be the main bank" });
       return;
+    }
+    // Switching the main bank waits until the Forecast can read more than one bank. Choosing the account that already is
+    // the main bank (or the household's first one) stays allowed.
+    if (!secondBankEnabled()) {
+      const current = await resolveSnapshotAccount({
+        householdId,
+        bankSnapshotAccountId: settings.bankSnapshotAccountId ?? null,
+        bankSnapshotMask: settings.bankSnapshotMask ?? null,
+      });
+      if (current.rowId && current.rowId !== acct.id) {
+        res.status(409).json({ error: "Switching the main bank is not supported yet", code: "second_bank_off" });
+        return;
+      }
     }
     const [item] = await db
       .select()

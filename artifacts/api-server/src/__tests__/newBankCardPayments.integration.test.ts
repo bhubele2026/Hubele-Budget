@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { db, plaidAccountsTable, plaidItemsTable, transactionsTable, budgetCategoriesTable } from "@workspace/db";
+import { db, plaidAccountsTable, plaidItemsTable, transactionsTable, budgetCategoriesTable, debtsTable } from "@workspace/db";
 import { syncOwnAccountTransfers } from "../lib/ownTransfers";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { readBudgetMonthSpend } from "../lib/budgetMonthSpend";
@@ -106,5 +106,78 @@ describe("a bank payment to a newly linked card", () => {
     const before = JSON.stringify(await figures());
     expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 0, cleared: 0 });
     expect(JSON.stringify(await figures())).toBe(before);
+  });
+});
+
+describe("card-payment pairs are never a guess", () => {
+  const dayRow = (acct: string, source: string, amount: string, on: string, description: string, pfc: string | null = null) =>
+    db.insert(transactionsTable).values({ userId: USER, householdId: H, occurredOn: on, description, amount, source, plaidAccountId: acct, plaidTransactionId: `pt-${randomUUID()}`, pending: false, pfcDetailed: pfc }).returning().then((r) => r[0]!);
+  const PFC = "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT";
+  const strip = async () => {
+    await db.delete(transactionsTable).where(eq(transactionsTable.userId, USER));
+  };
+
+  it("(a) the new card is paid 1,000 from an unlinked account while the main bank pays an unlinked card 1,000: no pair, spending unchanged", async () => {
+    await seed(true);
+    await strip();
+    await dayRow(CARD, "plaid:harbor-cards", "1000.00", "2026-12-11", "Payment Thank You");
+    await dayRow(BANK, "plaid:cedar-hollow-bank", "-1000.00", "2026-12-10", "ONLINE PMT TO ****9999", PFC);
+    const before = await figures();
+    expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 0, cleared: 0 });
+    expect(await figures()).toEqual(before);
+  });
+
+  it("(a2) a debit that names no card, with two credits of that amount in the window across the cards: no pair", async () => {
+    await seed(true);
+    await strip();
+    const [oldItem] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.userId, USER));
+    await db.insert(plaidAccountsTable).values({ userId: USER, householdId: H, itemId: oldItem!.id, accountId: OLD, name: "Harbor Older", mask: "3333", type: "credit", subtype: "credit card", beforeOwnTransfers: true });
+    await dayRow(CARD, "plaid:harbor-cards", "1000.00", "2026-12-11", "Payment Thank You");
+    await dayRow(OLD, "plaid:harbor-cards", "1000.00", "2026-12-11", "Payment Thank You");
+    await dayRow(BANK, "plaid:cedar-hollow-bank", "-1000.00", "2026-12-10", "CARD PAYMENT", PFC);
+    expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 0, cleared: 0 });
+  });
+
+  it("(b) the new card and an older card each paid 1,000 the same day: the older card's rows are untouched; the new card's pairs only because its debit names it", async () => {
+    await seed(true);
+    await strip();
+    const [oldItem] = await db.select().from(plaidItemsTable).where(eq(plaidItemsTable.userId, USER));
+    await db.insert(plaidAccountsTable).values({ userId: USER, householdId: H, itemId: oldItem!.id, accountId: OLD, name: "Harbor Older", mask: "3333", type: "credit", subtype: "credit card", beforeOwnTransfers: true });
+    const newCredit = await dayRow(CARD, "plaid:harbor-cards", "1000.00", "2026-12-11", "Payment Thank You");
+    const oldCredit = await dayRow(OLD, "plaid:harbor-cards", "1000.00", "2026-12-11", "Payment Thank You");
+    const namedDebit = await dayRow(BANK, "plaid:cedar-hollow-bank", "-1000.00", "2026-12-10", "ONLINE PMT TO ****2222", PFC);
+    const unnamedDebit = await dayRow(BANK, "plaid:cedar-hollow-bank", "-1000.00", "2026-12-10", "ONLINE PMT TO ****3333", PFC);
+    expect(await syncOwnAccountTransfers(H, { today: "2026-12-15" })).toEqual({ paired: 2, cleared: 0 });
+    const get = async (id: string) => (await db.select().from(transactionsTable).where(eq(transactionsTable.id, id)))[0]!;
+    expect((await get(namedDebit.id)).ownTransferPairId).toBe(newCredit.id);
+    for (const r of [oldCredit, unnamedDebit]) {
+      const g = await get(r.id);
+      expect([g.isTransfer, g.ownTransferPairId]).toEqual([false, null]);
+    }
+  });
+});
+
+describe("a new card that becomes a debt line: the Budget counts the payment once, in the link month and after", () => {
+  it("exact Budget spent: the payment filed on the debt line is out in December (floor month) and in January; without a floor December would count it", async () => {
+    await seed(true);
+    const [card] = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.accountId, CARD));
+    await db.update(plaidAccountsTable).set({ importFloorDate: "2026-12-01" }).where(eq(plaidAccountsTable.id, card!.id));
+    const [debt] = await db.insert(debtsTable).values({ userId: USER, householdId: H, name: "Harbor Sample", type: "credit_card", balance: "1000.00", minPayment: "25.00", plaidAccountId: card!.id }).returning();
+    const [line] = await db.insert(budgetCategoriesTable).values({ userId: USER, householdId: H, name: `Debt-${sfx}`, kind: "expense", debtId: debt!.id, sourceKind: "auto_debts" } as never).returning();
+    // The December payment (already on file) and one in January, both filed on the card's debt line.
+    await db.update(transactionsTable).set({ categoryId: line!.id }).where(eq(transactionsTable.plaidAccountId, BANK));
+    await db.insert(transactionsTable).values({ userId: USER, householdId: H, occurredOn: "2027-01-05", description: "ONLINE PMT TO ****2222", amount: "-300.00", source: "plaid:cedar-hollow-bank", plaidAccountId: BANK, plaidTransactionId: `pt-${randomUUID()}`, pending: false, categoryId: line!.id });
+    const cats = (await db.select().from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, H))).map((c) => ({ id: c.id, name: c.name, debtId: c.debtId ?? null, sourceKind: c.sourceKind ?? null }));
+    const spent = async (month: string) => {
+      const b = await readBudgetMonthSpend(H, month, cats);
+      return b.monthSpend.shares.reduce((t, x) => t + x.spend, 0);
+    };
+    // December holds: the 12.25 coffee (unfiled, counts on no line), the 300.00 payment (debt line, out), the card's 40.00 purchase (unfiled).
+    expect(await spent("2026-12-01")).toBe(0);
+    expect(await spent("2027-01-01")).toBe(0);
+    // Without the floor the December payment would be spending on the debt line (the gap this closes).
+    await db.update(plaidAccountsTable).set({ importFloorDate: null }).where(eq(plaidAccountsTable.id, card!.id));
+    expect(await spent("2026-12-01")).toBe(30000 + 1225);
+    expect(await spent("2027-01-01")).toBe(0);
   });
 });

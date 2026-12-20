@@ -1027,6 +1027,8 @@ export async function syncPlaidItem(
   let accountsRefreshed = false;
   const startedFromNullCursor = item.cursor == null;
   let cursor = item.cursor ?? undefined;
+  // Rows held back for an account with no account row yet (see where they are held): the cursor does not move past them.
+  let heldUnknownAccountRows = 0;
   let added: PlaidTxn[] = [];
   let modified: PlaidTxn[] = [];
   let removed: { transaction_id: string }[] = [];
@@ -1498,6 +1500,23 @@ export async function syncPlaidItem(
         }
       } catch (err) {
         logger.warn({ err, itemRowId }, "Plaid sync: could not confirm which rows another connection holds; keeping every row");
+      }
+    }
+    // Rows of an account this item has no account row for (the account list could not be read), on a household that
+    // already has accounts: they would land with no import floor and no ledger. They are HELD: stored nowhere, and the
+    // cursor is not advanced past them, so Plaid hands them again on the next sync, once the account row exists.
+    // (Every row is keyed on its Plaid transaction id, so the replay of the rest is a no-op.)
+    if (batchRows.some((r) => !acctByExternalId.has(r.account_id))) {
+      const [anyAcct] = await db
+        .select({ id: plaidAccountsTable.id })
+        .from(plaidAccountsTable)
+        .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`))
+        .limit(1);
+      if (anyAcct) {
+        const kept = batchRows.filter((r) => acctByExternalId.has(r.account_id));
+        heldUnknownAccountRows = batchRows.length - kept.length;
+        batchRows.length = 0;
+        batchRows.push(...kept);
       }
     }
     const batchEntries = remintBatchEntries(
@@ -2283,7 +2302,7 @@ export async function syncPlaidItem(
     await db
       .update(plaidItemsTable)
       .set({
-        cursor,
+        cursor: heldUnknownAccountRows > 0 ? (item.cursor ?? null) : cursor,
         lastSyncedAt: new Date(),
         lastSyncError: null,
         lastSyncErrorCode: null,
@@ -3813,6 +3832,8 @@ export async function runGapBackfillForItem(
         startStr = oldestLocalPendingOn;
       }
     }
+    // An account added after the new-bank feature never asks for, or stores, anything before its import floor.
+    if (startStr && acct.importFloorDate && startStr < acct.importFloorDate) startStr = acct.importFloorDate;
     if (!startStr || startStr > todayStr) {
       perAccount.push({
         externalAcctId,
@@ -3860,6 +3881,10 @@ export async function runGapBackfillForItem(
 
       // (PR4d) /transactions/get returned every transaction in [startStr, todayStr],
       // so inside that window an id absent from `all` no longer exists.
+      if (acct.importFloorDate) {
+        const floor = acct.importFloorDate;
+        for (let i = all.length - 1; i >= 0; i--) if (all[i]!.date < floor) all.splice(i, 1);
+      }
       const fetchedIds = new Set(all.map((x) => x.transaction_id));
       const successorIds = new Set(
         all.map((x) => x.pending_transaction_id).filter((id): id is string => !!id),

@@ -724,6 +724,9 @@ export const plaidAccountsTable = pgTable(
     importCutoffDate: date("import_cutoff_date"),
     // Added by lib/db/migrations/0271_plaid_accounts_import_floor.sql (keep them equal).
     importFloorDate: date("import_floor_date"),
+    // true only for a card the owner added with "Add another account": its billing cadence reads monthly until the owner sets
+    // one. Every other card (and every card that existed before) keeps its brand default. Migration 0271.
+    monthlyByDefault: boolean("monthly_by_default").notNull().default(false),
     firstSyncCompletedAt: timestamp("first_sync_completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

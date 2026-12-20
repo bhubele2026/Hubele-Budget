@@ -9,3 +9,10 @@
 --                                      rows, pending or posted, stores nothing dated before it.
 
 ALTER TABLE plaid_accounts ADD COLUMN IF NOT EXISTS import_floor_date date;
+
+--   plaid_accounts.monthly_by_default  false for every account that exists when this column is added (and for every
+--                                      card any path but "Add another account" stores): a card's billing cadence is
+--                                      unchanged. True only for a card the owner added with "Add another account":
+--                                      it reads monthly until the owner sets a cadence.
+
+ALTER TABLE plaid_accounts ADD COLUMN IF NOT EXISTS monthly_by_default boolean NOT NULL DEFAULT false;

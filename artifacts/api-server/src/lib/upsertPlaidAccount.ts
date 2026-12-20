@@ -29,6 +29,7 @@
 //     legacy re-link path.
 import { and, eq, sql } from "drizzle-orm";
 import { householdTodayISO } from "./householdClock";
+import { secondBankEnabled } from "./secondBank";
 import {
   db,
   householdsTable,
@@ -89,6 +90,8 @@ interface UpsertOpts {
    * can switch on. Every other insert path leaves it true.
    */
   ownerLinking?: boolean;
+  /** "Add another account from this bank" (and nothing else): a new card is then monthly by default until the owner says otherwise. */
+  addingAccounts?: boolean;
   /**
    * The in-sync accounts refresh (the webhook path). It may ADD an account missing from its OWN
    * item, and refresh one the item already has. It never moves a row between items, never matches
@@ -364,6 +367,11 @@ export async function upsertPlaidAccountFromApi(
     .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
   const prior = others.filter((o) => !claimed.has(o.id));
   const firstBank = (a.type ?? "") === "depository" && !prior.some((o) => o.type === "depository");
+  // The second-bank path is off until the Forecast reads more than one bank: a bank account is stored only as the
+  // household's first. Anything else (a savings or checking account at a card issuer, a second bank) is skipped.
+  if ((a.type ?? "") === "depository" && !firstBank && !secondBankEnabled()) {
+    return { outcome: "skipped", rowId: "", accountId: a.account_id };
+  }
   const importFloorDate = prior.length > 0 && !firstBank ? `${householdTodayISO().slice(0, 7)}-01` : null;
   const inserted = await db
     .insert(plaidAccountsTable)
@@ -380,6 +388,7 @@ export async function upsertPlaidAccountFromApi(
       listedAt: new Date(),
       // Every account first seen after this feature is new, whichever path stores it first.
       beforeOwnTransfers: false,
+      monthlyByDefault: !!opts.addingAccounts && (a.type ?? "") === "credit",
       importFloorDate,
     })
     .onConflictDoUpdate({
@@ -420,6 +429,7 @@ export async function upsertPlaidAccountsFromApi(opts: {
   accounts: readonly PlaidApiAccount[];
   onError?: (a: PlaidApiAccount, e: unknown) => void;
   ownerLinking?: boolean;
+  addingAccounts?: boolean;
   insertOnly?: boolean;
 }): Promise<PlaidAccountUpsertResult[]> {
   const claimed = new Set<string>();
@@ -455,6 +465,7 @@ export async function upsertPlaidAccountsFromApi(opts: {
           account: a,
           claimedRowIds: claimed,
           ownerLinking: opts.ownerLinking,
+          addingAccounts: opts.addingAccounts,
           insertOnly: opts.insertOnly,
         }),
       );

@@ -43,7 +43,7 @@ export interface AmexCardRow {
   name: string | null;
   mask: string | null;
   liabilityBalance: string | null;
-  /** true for a card the owner linked after the new-bank feature (plaid_accounts.before_own_transfers = false). */
+  /** true for a card the owner added with "Add another account" (plaid_accounts.monthly_by_default). */
   newlyLinked?: boolean;
 }
 
@@ -116,7 +116,7 @@ export async function discoverAmexCards(
       name: plaidAccountsTable.name,
       mask: plaidAccountsTable.mask,
       liabilityBalance: plaidAccountsTable.liabilityBalance,
-      newlyLinked: sql<boolean>`${plaidAccountsTable.beforeOwnTransfers} = false`,
+      newlyLinked: plaidAccountsTable.monthlyByDefault,
     })
     .from(plaidAccountsTable)
     .innerJoin(plaidItemsTable, eq(plaidAccountsTable.itemId, plaidItemsTable.id))

@@ -557,6 +557,7 @@ router.post("/plaid/accounts-added", requireAuth, async (req, res): Promise<void
       institutionName: item.institutionName ?? null,
       accounts: acctResp.data.accounts,
       ownerLinking: true,
+      addingAccounts: true,
     });
     try {
       await autoDetectCutoffsForItem(req.userId!, item.id, item.institutionSlug);
