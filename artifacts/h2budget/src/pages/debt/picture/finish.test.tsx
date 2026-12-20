@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { PictureData } from "./pictureData";
-import { bubbleLayout, bubbleFrameHeight, bubbleK, EDGE, piecePlan, type Box, type BubbleLayout } from "./bubbleLayout";
+import { bubbleLayout, bubbleFrameHeight, bubbleK, EDGE, piecePlan, pieceDollars, slotCaps, nextToPop, type Box, type BubbleLayout } from "./bubbleLayout";
 import { fitSingle, cutName } from "./fitText";
 import { Bubbles } from "./Bubbles";
 import { Race } from "./Race";
@@ -11,6 +11,7 @@ import { Mountain, mountainLayout, ridgeAt } from "./Mountain";
 import { useClock, type Clock } from "./useClock";
 import { monthlyPicture, weeklyPicture } from "./household";
 import { textWidth } from "./chartKit";
+import { PictureCard } from "./PicturePanel";
 
 afterEach(() => {
   cleanup();
@@ -253,5 +254,64 @@ describe("item 13: Mountain", () => {
       expect(g.Y(ridgeAt(p, Math.max(0, xv)))).toBeGreaterThanOrEqual(baseline - 1e-6);
     }
     expect(container.textContent).not.toContain("Every card and loan is a layer");
+  });
+});
+
+const mk10000 = () => withBalances([10000.37]);
+describe("review fixes", () => {
+  it("5: a heat fill is never faded to highlight it (no opacity on a heat colour: it turns the warm stop brown in dark); brightness instead", async () => {
+    const src = (await import("node:fs")).readFileSync("src/pages/debt/picture/Mountain.tsx", "utf8");
+    expect(src).not.toMatch(/(hover|focus-visible):opacity/);
+    expect(src).toContain("hover:brightness-110");
+  });
+  it("2: a remainder under $1.00 folds into the first slot; $1.00 and over stays its own piece", () => {
+    const mk = (b: number) => withBalances([b]);
+    const tot = (p: PictureData) => piecePlan(p);
+    for (const [b, count, first] of [[10000.37, 4, 2500.37], [5000.99, 5, 1000.99], [5001, 6, 1]] as const) {
+      const p = mk(b);
+      const pl = tot(p);
+      expect(pl.count[0], `${b}`).toBe(count);
+      const caps = slotCaps(b, pl.piece[0]!, pl.count[0]!);
+      expect(caps[0]).toBeCloseTo(first, 6);
+      expect(caps.reduce((s, v) => s + v, 0)).toBeCloseTo(b, 6);
+      expect(pieceDollars(b, pl.piece[0]!, pl.count[0]!).reduce((s, v) => s + v, 0)).toBeCloseTo(b, 9);
+      expect(Math.min(...caps)).toBeGreaterThanOrEqual(1 - 1e-9);
+    }
+    expect(piecePlan(mk(0.5)).count[0]).toBe(1);
+    expect(slotCaps(0.5, 0.5, 1)).toEqual([0.5]);
+  });
+  it("2: no circle is ever worth under $1 while it is marked Next", () => {
+    const p = mk10000();
+    for (let i = 0; i < p.xs.length; i++) {
+      const n = nextToPop(p, p.xs[i]!);
+      if (n) expect(n.dollars).toBeGreaterThanOrEqual(1);
+    }
+  });
+  it("3: a plan figure above the starting basis does not overflow its reserved slot, and nothing sits on anything", () => {
+    const base = withBalances([4000, 9000, 2600]);
+    const d0 = base.debts[0]!;
+    const series = d0.series.map((v, j) => (j === 1 ? 4600 : v));
+    const p = { ...base, debts: [{ ...d0, series, basis: Math.max(d0.basis, ...series) }, ...base.debts.slice(1)] };
+    for (const W of [1280, 1440]) {
+      const H = bubbleFrameHeight(W);
+      p.xs.forEach((x) => {
+        const a = bubbleLayout(p, x, W, H);
+        for (const c of a.circles) expect(c.r).toBeLessThanOrEqual(c.cap + 1e-6);
+        const boxes = a.clusters.flatMap((c) => (c.pill ? [c.pill] : []));
+        for (const b of boxes) for (const c of a.circles) if (c.r > 0) expect(hitsCircle(b, c.cx, c.cy, c.r)).toBe(false);
+      });
+    }
+  });
+});
+
+describe("4: debts outside the plan are said once under the Bubbles headline too", () => {
+  it("the existing sentence shows on Bubbles when something is outside, and not otherwise", () => {
+    motion();
+    const p = monthlyPicture();
+    render(<PictureCard p={p} paid={1000} outside={true} />);
+    expect(document.querySelector('[data-testid="picture-sub"]')?.textContent).toBe("Cards paid in full each month are not in it.");
+    cleanup();
+    render(<PictureCard p={p} paid={1000} outside={false} />);
+    expect(document.querySelector('[data-testid="picture-sub"]')).toBeNull();
   });
 });

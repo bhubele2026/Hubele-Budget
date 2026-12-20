@@ -185,7 +185,7 @@ export function Mountain({ p, clock, label, onHidden }: { p: PictureData; clock:
               stroke="var(--dp-gap)"
               strokeWidth={2}
               strokeLinejoin="round"
-              className="outline-none hover:opacity-80 focus-visible:opacity-80"
+              className="outline-none hover:brightness-110 focus-visible:brightness-110"
               {...bind(title, lines)}
             />
           );

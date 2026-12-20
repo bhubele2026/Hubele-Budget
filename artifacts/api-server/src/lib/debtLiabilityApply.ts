@@ -110,7 +110,10 @@ export async function applyLiabilityToDebt(
     updatedAt: new Date(),
   };
   if (stampSync) patch.plaidLastSyncedAt = new Date();
-  const allowBalance = mode === "adopt" || debt.balanceSource === "plaid";
+  // An ARCHIVED debt keeps the balance it closed at: a finished debt counts as paid in "% paid" (`isPaidOffDebt`, which reads this stored balance),
+  // so a later Sync must not write the card's new balance onto it (the card used again would silently drop out of the % and the landing).
+  const archived = debt.status === "archived";
+  const allowBalance = !archived && (mode === "adopt" || debt.balanceSource === "plaid");
   const allowApr = mode === "adopt" || debt.aprSource === "plaid";
   const allowMin = mode === "adopt" || debt.minPaymentSource === "plaid";
   if (allowBalance && acct.liabilityBalance != null) {

@@ -65,7 +65,14 @@ export function piecePlan(p: PictureData): PiecePlan {
     for (let i = 1; i < 5; i++) if (Math.abs(PIECE_SIZES[i]! - b / 5) <= Math.abs(PIECE_SIZES[best]! - b / 5)) best = i;
     return best;
   });
-  const countOf = (i: number) => (size[i]! < 0 ? 1 : Math.max(1, Math.ceil(bal[i]! / PIECE_SIZES[size[i]!]! - 1e-9)));
+  // A remainder under $1.00 is folded into the first slot (a cents-sized circle would be a "Next" worth $0): 10,000.37 at 2,500 is four circles, the first 2,500.37.
+  const countOf = (i: number) => {
+    if (size[i]! < 0) return 1;
+    const piece = PIECE_SIZES[size[i]!]!;
+    const n = Math.floor(bal[i]! / piece + 1e-9);
+    const r = bal[i]! - n * piece;
+    return Math.max(1, r > 1e-6 && r >= 1 ? n + 1 : n);
+  };
   for (;;) {
     let total = 0;
     let pick = -1;
@@ -249,7 +256,7 @@ export function pillBoxWidth(p: PictureData, j: number): number {
   const count = piecePlan(p).count[j]!;
   if (d.paid) return Math.ceil(textWidth(d.name, 12, 500) + 8 + textWidth("\u00b7  Paid", 12, 400)) + 24;
   if (count < 2) return 0;
-  const top = Math.max(d.basis, d.balance, d.series[0] ?? 0);
+  const top = Math.max(d.basis, d.balance, ...d.series);
   const tail = `$${Math.round(top).toLocaleString("en-US")}  \u00b7  ${count} of ${count} left`;
   return Math.ceil(textWidth(d.name, 12, 500) + 8 + textWidth(tail, 12, 400)) + 24;
 }

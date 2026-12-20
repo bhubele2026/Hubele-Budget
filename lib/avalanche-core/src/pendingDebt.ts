@@ -34,8 +34,11 @@ export function effectiveDebtBalance(d: PendingAwareDebt): number {
  * ⭐ (WP4b) THE DEBTS ON THE PAYOFF PLAN: every ACTIVE debt — one population for
  * every figure ("$X left" and the names it covers, the Avalanche rows and their
  * Totals, "% paid", the milestones), so no figure drops money another counts.
- * An archived debt (paid off, or taken off the plan) is out of all of them. A
- * missing status reads as active, as the plan's other filters read it (the
+ * An archived debt that still owes, or has no starting balance (taken off the
+ * plan), is out of all of them. ONE exception, by owner decision (2026-12-19):
+ * a FINISHED debt (`isPaidOffDebt`: archived, $0, anchored) is not on the plan
+ * but keeps counting as paid in "% paid" (`payoffPct`) and its milestones; it
+ * never joins "$X left", the plan rows or the minimums. A missing status reads as active, as the plan's other filters read it (the
  * server always sends one).
  *
  * History: WP4 also required an anchor (`originalBalance > 0`). The anchor is
@@ -43,7 +46,7 @@ export function effectiveDebtBalance(d: PendingAwareDebt): number {
  * kept "0.00" after Plaid raised its balance — and dropped out of "$X left"
  * while the Accounts row, the Avalanche table and Reports still counted it.
  * (Before WP4 the filter was `status !== "paid_off"`, which nothing writes, so
- * every archived debt counted.)
+ * every archived debt counted; today only a finished one does, and only in "% paid".)
  */
 export function inPayoffPopulation(d: { status?: string | null }): boolean {
   return (d.status ?? "active") === "active";

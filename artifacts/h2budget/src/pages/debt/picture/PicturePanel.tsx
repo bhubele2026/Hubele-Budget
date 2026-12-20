@@ -118,7 +118,7 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
   return <PictureCard p={p} paid={paid} outside={plan.totalBalance - p.total > 1} />;
 }
 
-function PictureCard({ p, paid, outside }: { p: PictureData; paid: number; outside: boolean }) {
+export function PictureCard({ p, paid, outside }: { p: PictureData; paid: number; outside: boolean }) {
   const clock = useClock(p);
   const next = useMemo(() => nextToPop(p, p.xs[clock.idx]!), [p, clock.idx]);
   const [view, setView] = useState<PictureView>(readView);
@@ -137,12 +137,8 @@ function PictureCard({ p, paid, outside }: { p: PictureData; paid: number; outsi
       : view === "mountain"
         ? `Stacked area of ${plural(n, "debt")} falling from ${whole(p.total)} to zero by ${longMonth(p.debtFreeDate)}`
         : `One lane for each debt: ${plural(n, "debt")}, each running to $0, all done by ${longMonth(p.debtFreeDate)}`;
-  const sub =
-    view === "bubbles"
-      ? ""
-      : view === "mountain"
-      ? outside ? "Cards paid in full each month are not in it." : ""
-      : "";
+  // "Paid so far" counts every debt; the plan, and so "left", leaves out cards paid in full each month: said once, in the same words, under both headlines.
+  const sub = (view === "bubbles" || view === "mountain") && outside ? "Cards paid in full each month are not in it." : "";
 
   return (
     <Card

@@ -6,11 +6,11 @@
 // It prints each debt (status, anchor, balance, pending, basis) and % paid on
 // three rules: before WP4 (`status !== "paid_off"`, anchored), WP4 (active and
 // anchored) and WP4b, the current one (every active debt, measured against
-// max(anchor, owed) — `payoffPct`). No database, no network: it reads the file.
+// max(anchor, owed), plus every finished archived debt counted whole as paid since 2026-12-19 — `payoffPct`). No database, no network: it reads the file.
 // Without DEBTS_JSON it runs a built-in sample shaped like the fixture.
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { effectiveDebtBalance, inPayoffPopulation, payoffBasisOf, payoffPct } from "@workspace/avalanche-core";
+import { effectiveDebtBalance, inPayoffPopulation, isPaidOffDebt, payoffBasisOf, payoffPct } from "@workspace/avalanche-core";
 
 type DebtLike = {
   name?: string;
@@ -56,7 +56,7 @@ describe("% paid before and after the WP4 population fix", () => {
         `orig ${String(d.originalBalance ?? "—").padStart(10)}`,
         `bal ${String(d.balance).padStart(10)}`,
         `pending ${String(d.pendingPaymentTotal ?? "—").padStart(9)}`,
-        inPayoffPopulation(d) ? `counted · basis ${payoffBasisOf(d).toFixed(2)}` : "out",
+        isPaidOffDebt(d) ? `finished · counts ${Number(d.originalBalance).toFixed(2)} as paid` : inPayoffPopulation(d) ? `counted · basis ${payoffBasisOf(d).toFixed(2)}` : "out",
       ].join("  "),
     );
     const before = payoffPctBeforeWp4(debts);
