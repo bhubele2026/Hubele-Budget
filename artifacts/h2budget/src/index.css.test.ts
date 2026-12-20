@@ -414,7 +414,7 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     const root = CSS.slice(CSS.indexOf("--ease-out:"), CSS.indexOf("--default-transition-duration"));
     for (const [dial, ms] of [
       ["--dur-press", 120], ["--dur-in", 320], ["--dur-rise", 400], ["--dur-tile", 400], ["--dur-page", 400],
-      ["--dur-fade", 400], ["--dur-pop", 320], ["--dur-overlay", 400], ["--dur-out", 400], ["--dur-travel", 450],
+      ["--dur-fade", 400], ["--dur-pop", 400], ["--dur-overlay", 450], ["--dur-out", 400], ["--dur-travel", 450],
       ["--dur-roll", 400], ["--stagger", 0],
     ] as const) {
       expect(root, dial).toMatch(new RegExp(`${dial}:\\s*${ms}ms;`));
