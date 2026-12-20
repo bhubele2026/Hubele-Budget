@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   needsYou: 7 as number | null,
   txCalls: [] as Array<Record<string, unknown>>,
   txRows: [] as unknown[],
+  counted: new Set<string>(),
 }));
 
 const mkEntry = (rowId: string, view: "bank" | "card", label: string, mask4: string) => ({
