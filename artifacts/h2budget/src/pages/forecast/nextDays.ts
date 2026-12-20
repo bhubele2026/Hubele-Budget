@@ -97,7 +97,7 @@ export function buildDayRows(
 }
 
 /** (On its way) One held card payment, as the click-in answer gives it: dollars, negative (money leaving checking). */
-export type HeldPayment = { id: string; date: string; name: string; amount: number };
+export type HeldPayment = { id: string; date: string; name: string; /** The bank's own words, for the hover. */ title?: string; amount: number };
 
 /**
  * (On its way) Lists the held card payments ON THEIR DATES among the day rows, each marked "On its way". Nothing here is
@@ -122,7 +122,7 @@ export function withOnItsWay(rows: readonly DayRow[], held: readonly HeldPayment
       last: false,
       name: h.name,
       kind: ON_ITS_WAY,
-      title: h.name,
+      title: h.title ?? h.name,
       amount: h.amount,
       close: Number.NaN,
       held: true,

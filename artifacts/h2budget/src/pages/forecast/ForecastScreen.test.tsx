@@ -213,7 +213,10 @@ describe("ForecastScreen", () => {
     const list = screen.getByTestId("next-days-list");
     const yesterday = screen.getAllByTestId("next-day-2026-11-09");
     expect(yesterday).toHaveLength(1);
-    expect(yesterday[0]!.textContent).toContain("Online Payment - Thank You");
+    // each payment is named by its card and last digits (two payments never look the same); the bank's words are the hover
+    expect(yesterday[0]!.textContent).toContain("Harbor Card ••1111");
+    expect(yesterday[0]!.textContent).not.toContain("Online Payment");
+    expect(yesterday[0]!.querySelector("[title]")?.getAttribute("title")).toBe("Online Payment - Thank You");
     expect(yesterday[0]!.textContent).toContain("On its way");
     expect(yesterday[0]!.textContent).toContain("−$650.00");
     expect(yesterday[0]!.getAttribute("data-held")).toBe("true");
@@ -221,7 +224,7 @@ describe("ForecastScreen", () => {
     // Dated today it joins today's rows, before them, and today's close is still the curve's own.
     const today = screen.getAllByTestId("next-day-2026-11-10");
     expect(today).toHaveLength(2);
-    expect(today[0]!.textContent).toContain("Card Payment");
+    expect(today[0]!.textContent).toContain("Harbor Card ••1111");
     expect(today[0]!.textContent).toContain("On its way");
     expect(today[1]!.textContent).toContain("COFFEE CORNER");
     expect(text("next-day-balance-2026-11-10")).toContain("$2,475.90");

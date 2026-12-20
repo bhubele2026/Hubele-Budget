@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { Card } from "@/ui";
 import { MutationCache, QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 
 /**
@@ -111,6 +112,38 @@ describe("On its way: the chip", () => {
     expect(screen.getByTestId(`details-amount-${two()[0]!.id}`).textContent).toBe("−$650.00");
     fireEvent.click(screen.getByTestId("details-title"));
     expect(navigated).not.toHaveBeenCalled();
+  });
+
+  it("each row names its card and last digits in a visible chip, and there is no Category column", async () => {
+    h.held = two();
+    mount();
+    fireEvent.click(await screen.findByTestId("on-its-way-chip"));
+    const table = await screen.findByTestId("details-table");
+    expect(screen.getByTestId("details-account-head").textContent).toBe("Card");
+    const r1 = screen.getByTestId(`details-row-${two()[0]!.id}`);
+    const r2 = screen.getByTestId(`details-row-${two()[1]!.id}`);
+    expect(r1.textContent).toContain("Harbor Card ••1111");
+    expect(r2.textContent).toContain("Lake Card ••2222");
+    expect(within(table).queryByText("Category")).toBeNull();
+    expect(table.textContent).not.toContain("Not filed");
+    expect(within(table).getAllByRole("row").every((r) => r.querySelectorAll("td,th").length === 5)).toBe(true); // date, name, card, amount, the action
+  });
+
+  it("opened from inside a hero tile, the pop-up's chips are its own light ones, not the hero's translucent white (the card cell would vanish)", async () => {
+    h.held = two();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Card hero>
+          <OnItsWayChip />
+        </Card>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("on-its-way-chip"));
+    await screen.findByTestId("details-table");
+    const chip = within(screen.getByTestId(`details-row-${two()[0]!.id}`)).getByText("Harbor Card ••1111");
+    expect(chip.className).toContain("bg-chip-bg");
+    expect(chip.className).not.toContain("bg-hero-chip");
   });
 
   it("each row has one action, 'Not from checking': it calls the write with that row's id, and the row leaves", async () => {

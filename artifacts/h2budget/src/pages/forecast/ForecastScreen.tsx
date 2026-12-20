@@ -18,6 +18,7 @@ import { useDetails } from "@/components/details/useDetails";
 import { piecesSource } from "@/components/details/piecesSource";
 import { KindName } from "./KindName";
 import { buildDayRows, splitKind, withOnItsWay, type DayRow } from "./nextDays";
+import { nameWithMask } from "@/lib/accountIdentity";
 import { useOnItsWay } from "@/components/on-its-way/useOnItsWay";
 import { balancePieces, forecastItems, inOutPieces } from "./forecastPieces";
 import { useChartModel, FORECAST_DRAW_KEY, SHOW_BILLS_KEY } from "../next/forecast/ChartPanel";
@@ -441,7 +442,7 @@ function NextDays({
   // (On its way) The card payments the bank has not matched yet, on their dates, marked. Already in the curve's start: listed, never counted.
   const onWay = useOnItsWay().data;
   const held = useMemo(
-    () => (onWay?.rows ?? []).map((h) => ({ id: h.id, date: h.date.slice(0, 10), name: h.name, amount: Number(h.amount) })).filter((h) => Number.isFinite(h.amount)),
+    () => (onWay?.rows ?? []).map((h) => ({ id: h.id, date: h.date.slice(0, 10), name: nameWithMask(h.accountName, h.mask), title: h.name, amount: Number(h.amount) })).filter((h) => Number.isFinite(h.amount)),
     [onWay],
   );
   const rows = useMemo<DayRow[]>(

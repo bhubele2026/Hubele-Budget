@@ -3,7 +3,7 @@ import { useSetNotFromChecking } from "@workspace/api-client-react/features";
 import { Clickable } from "@/components/details/Clickable";
 import { useDetails } from "@/components/details/useDetails";
 import type { DetailsRow } from "@/components/details/types";
-import { Chip, whole } from "@/ui";
+import { Chip, OutsideHero, whole } from "@/ui";
 import { onItsWaySource } from "./onItsWaySource";
 import { useOnItsWay } from "./useOnItsWay";
 
@@ -45,7 +45,7 @@ export default function OnItsWayChip({ className, "data-testid": testId = "on-it
           <Chip>On its way {whole(data.total)}</Chip>
         </Clickable>
       ) : null}
-      <span className="contents" onClick={(e) => e.stopPropagation()}>{details.node}</span>
+      <span className="contents" onClick={(e) => e.stopPropagation()}><OutsideHero>{details.node}</OutsideHero></span>
     </>
   );
 }

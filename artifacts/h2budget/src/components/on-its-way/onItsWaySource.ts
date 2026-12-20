@@ -14,6 +14,7 @@ export function onItsWaySource(input: { expectedCount?: number; notFromChecking:
     noun: { one: "row", many: "rows" },
     empty: "No rows.",
     rowSign: -1,
+    hideCategory: true,
     ...(input.expectedCount != null ? { expectedCount: input.expectedCount } : {}),
     rowAction: { label: "Not from checking", run: input.notFromChecking },
     query: {

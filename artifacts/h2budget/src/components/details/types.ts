@@ -90,5 +90,7 @@ export interface RowsSource {
    * (On its way) ONE action on each row ("Not from checking"). `run` resolves when the write has landed; the row then leaves
    * the list in place (the pop-up closes itself when the last row leaves). Absent: rows have no action.
    */
+  /** Leave the Category column out of this pop-up (its rows have no category by design). */
+  hideCategory?: boolean;
   rowAction?: { label: string; run: (row: DetailsRow) => Promise<unknown> };
 }

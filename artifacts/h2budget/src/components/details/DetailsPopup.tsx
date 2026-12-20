@@ -178,14 +178,14 @@ export default function DetailsPopup({
                       <th className={`${th} pl-6`}>Date</th>
                       <th className={th}>Name</th>
                       <th className={`${th} hidden sm:table-cell`} data-testid="details-account-head">{rows.some((r) => r.kind !== "adjustment" && isBankAccount(r.accountName)) ? "Account" : "Card"}</th>
-                      <th className={`${th} hidden md:table-cell`}>Category</th>
+                      {source.hideCategory ? null : <th className={`${th} hidden md:table-cell`}>Category</th>}
                       <th className={cn(th, "text-right", action ? "" : "pr-6")}>Amount</th>
                       {action ? <th className={`${th} pr-6`}><span className="sr-only">{action.label}</span></th> : null}
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((r) => (
-                      <RowLine key={r.key ?? r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} action={action && r.kind !== "adjustment" ? { label: action.label, busy: busy.has(r.key ?? r.id), onPress: () => act(r) } : undefined} withActionCol={!!action} />
+                      <RowLine key={r.key ?? r.id} row={r} onOpen={() => setOpened(drawerRowOf(r, source))} action={action && r.kind !== "adjustment" ? { label: action.label, busy: busy.has(r.key ?? r.id), onPress: () => act(r) } : undefined} withActionCol={!!action} hideCategory={!!source.hideCategory} />
                     ))}
                   </tbody>
                 </table>
@@ -246,12 +246,14 @@ function RowLine({
   onOpen,
   action,
   withActionCol = false,
+  hideCategory = false,
 }: {
   row: DetailsRow;
   onOpen: () => void;
   /** (On its way) The row's one action. */
   action?: { label: string; busy: boolean; onPress: () => void };
   withActionCol?: boolean;
+  hideCategory?: boolean;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   if (row.kind === "adjustment") {
@@ -298,7 +300,7 @@ function RowLine({
       <td className={`${td} hidden whitespace-nowrap !py-1 sm:table-cell`}>
         <Chip>{nameWithMask(row.accountName, row.mask)}</Chip>
       </td>
-      <td className={`${td} hidden whitespace-nowrap !py-1 text-secondary-ink md:table-cell`}>{row.categoryName ?? "Not filed"}</td>
+      {hideCategory ? null : <td className={`${td} hidden whitespace-nowrap !py-1 text-secondary-ink md:table-cell`}>{row.categoryName ?? "Not filed"}</td>}
       <td className={`${tdNum} whitespace-nowrap !py-1 ${withActionCol ? "" : "pr-6"}`} data-testid={`details-amount-${row.key ?? row.id}`}>
         {cents(row.amount)}
       </td>

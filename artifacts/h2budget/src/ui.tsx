@@ -307,6 +307,10 @@ export function Label(props: { children: ReactNode; className?: string }) {
 /** True inside the navy hero tile, so the figures, labels, chips and bars inside take its white ink. */
 const HeroCtx = createContext(false);
 export const useHero = (): boolean => useContext(HeroCtx);
+/** A pop-up opened from inside a hero tile sits on its own light surface: its chips and controls are not the hero's translucent ones. */
+export function OutsideHero({ children }: { children: ReactNode }) {
+  return <HeroCtx.Provider value={false}>{children}</HeroCtx.Provider>;
+}
 
 /**
  * `<Card title="Over budget" aside="December · $17,003 of $14,442">…</Card>` — the 20 px tile.
