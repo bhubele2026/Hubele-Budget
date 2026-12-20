@@ -69,7 +69,7 @@ vi.mock("@workspace/api-client-react", () => ({
       income: [],
       bills: items.map((item) => ({ item, nextOccurrence: "2026-09-20", monthlyAmount: item.amount, actualAmount: "0" })),
       debtMins: [],
-      monthly: { income: "0", bills: "0", debtMin: "0", totalOutflow: "0", net: "0", active: items.length, monthStart: "2026-09-01", monthEnd: "2026-09-30" },
+      monthly: { income: "0", bills: "0", weekly: "0", billsExWeekly: "0", debtMin: "0", totalOutflow: "0", net: "0", active: items.length, monthStart: "2026-09-01", monthEnd: "2026-09-30" },
     },
     isLoading: false,
   }),

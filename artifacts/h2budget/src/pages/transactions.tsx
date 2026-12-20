@@ -1,3 +1,4 @@
+import { swapUntilReady } from "@/lib/motion";
 import { useSwapDim } from "@/lib/motion-page";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
@@ -98,6 +99,7 @@ import { FreshnessLine, moneyFace } from "@/components/data-state";
 import { useOlderSnapshot } from "@/lib/dataAsOf";
 import { useToast } from "@/hooks/use-toast";
 import { useReviewInboxCount, useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
+import { useNeedsYouMark } from "@/hooks/useNeedsYouMark";
 import { ToastAction } from "@/components/ui/toast";
 import { PlaidLinkButton } from "@/components/plaid-link-button";
 import { PostLinkProgressBanner } from "@/components/post-link-progress";
@@ -1184,6 +1186,8 @@ export default function TransactionsPage({
   // so the chip and the destination always agree.
   const awaitingMatchCount = useReviewInboxCount();
   const registerOtherCount = useReviewInboxSplit()?.other ?? null;
+  // The orange "Pick a category" is the count's own set (`useNeedsYouMark`), not a row's own fields.
+  const counted = useNeedsYouMark();
 
   // The configured Chase checking account's external Plaid account_id.
   // Forecast is scoped to this single account, not to all depository
@@ -2720,8 +2724,8 @@ export default function TransactionsPage({
       hideRename: false,
       dateNode: pending ? <Chip>Pending</Chip> : <span className="fig">{dayWords(tx.occurredOn.slice(0, 10))}</span>,
       balanceNode: !pending && tx.runningBalance != null ? moneyFace(tx.runningBalance) : null,
-      // H2 is not sure: no category yet, or one it only guessed.
-      unsure: !tx.categoryId || tx.categoryProvisional === true,
+      // Orange only for a charge the top bar's count counts (the server's set).
+      unsure: counted(tx.id),
       amountNode: (
         <span className={cn("fig font-medium", ledgerTone(parseSigned(tx.amount)))} data-testid={`amount-${tx.id}`}>
           {fmtMoney(parseSigned(tx.amount), { signed: true })}
@@ -2772,17 +2776,21 @@ export default function TransactionsPage({
     clearSelection();
   };
   const stepRange = (dir: -1 | 1) => {
-    if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
-    else setShift((n) => Math.min(0, n + dir));
+    swapUntilReady(() => {
+      if (rangeMode === "mo") setSelectedMonth(shiftMonth(selectedMonth, dir));
+      else setShift((n) => Math.min(0, n + dir));
+    });
   };
   const nowMonth = { year: Number(ledgerToday.slice(0, 4)), month: Number(ledgerToday.slice(5, 7)) - 1 };
   const registerToolbar = reg ? (
     <RegisterToolbar
       mode={rangeMode}
-      onMode={(m) => {
-        setRangeMode(m);
-        setShift(0);
-      }}
+      onMode={(m) =>
+        swapUntilReady(() => {
+          setRangeMode(m);
+          setShift(0);
+        })
+      }
       label={range.label}
       onPrev={() => stepRange(-1)}
       onNext={() => stepRange(1)}
@@ -2977,7 +2985,7 @@ export default function TransactionsPage({
           )}
 
           {register.isPlaceholderData && !register.isLoadingError ? (
-            <div className={emptyNote} role="status" data-testid="chase-switching">
+            <div className="sr-only" role="status" data-testid="chase-switching">
               Loading…
             </div>
           ) : null}

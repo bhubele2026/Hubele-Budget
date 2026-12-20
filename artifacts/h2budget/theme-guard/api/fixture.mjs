@@ -73,6 +73,9 @@ const CATS = [
   ["cat-travel", "Travel", "expense", "Family"],
   ["cat-debt", "Debt payments", "expense", "Debt"],
   ["cat-home-repair", "Home Maintenance & Warranty Plans", "expense", "Home"],
+  // Two small lines with long names, so the Boxes picture has boxes too small for their names.
+  ["cat-gas-water", "Gas, Electric & Water", "expense", "Home"],
+  ["cat-blue-dental", "Blue Cross, Dental & Vision", "expense", "Family"],
   ["cat-uncat", "Uncategorized", "expense", "Other"],
 ];
 export const categories = CATS.map(([id, name, kind, groupName], i) => ({
@@ -107,7 +110,8 @@ export const debts = DEBTS.map((d, i) => ({
   statementDay: d.statementDay,
   notes: null,
   lastBalanceUpdate: "2026-11-09",
-  plaidAccountId: null,
+  // The Maple card is the bank-linked Card A (named by its card title now; its saved name is the old one).
+  plaidAccountId: d.id === "debt-maple" ? "pa-card-a-1007" : null,
   plaidLastSyncedAt: null,
   plaidLastSyncError: null,
   plaidLastSyncErrorCode: null,

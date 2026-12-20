@@ -50,11 +50,17 @@ export function useCardNames(): CardNamer {
     // payment, Bills, the Watch), so a label arrives named. What is left here is a label that IS a saved card name, or
     // whose parts ("A + B", "A → B", "A · B") each are one: those exact parts are renamed. A saved name that merely sits
     // inside another name is never touched.
-    const inLabel = (label: string): string =>
-      label
-        .split(/(\s\+\s|\s→\s|\s·\s)/)
-        .map((part) => bySaved.get(part.trim().toLowerCase()) ?? part)
-        .join("");
+    // A hand-entered payment ("Payment — <saved card name>", with " (PAID OFF)" when it closed the card) is a payment to that
+    // card: it prints the card's title. The server names these rows through their debt link; this catches the words that
+    // reach a screen without one (a forecast label, a bank-row sentence).
+    const named = (part: string): string => {
+      const hit = bySaved.get(part.trim().toLowerCase());
+      if (hit) return hit;
+      const m = /^(\s*Payment — )(.+?)( \(PAID OFF\))?(\s*)$/.exec(part);
+      const card = m ? bySaved.get(m[2]!.trim().toLowerCase()) : undefined;
+      return m && card ? `${m[1]}${card}${m[3] ?? ""}${m[4]}` : part;
+    };
+    const inLabel = (label: string): string => label.split(/(\s\+\s|\s→\s|\s·\s)/).map(named).join("");
     return { prefs, debtName, savedNames: bySaved, savedName: (name) => bySaved.get(name.trim().toLowerCase()) ?? name, inLabel };
   }, [settings, items, debts]);
 }

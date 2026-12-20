@@ -18,11 +18,16 @@ function build() {
   const market = take(like(card, /FRESHFIELD|MARKET|GROCER/i) ?? card[0]);
   const unclear = take(like(chk, /PAWS AND CO/i) ?? chk[1]);
   const pendingFun = take(card.find((t) => t.pending && !used.has(t.id)) ?? like(card, /CINEMA|BISTRO|COFFEE/i) ?? card[1]);
+  // Two more card rows the count counts: an older charge with no category, and one H2 filed but is not sure of.
+  const olderBare = take(card.find((t) => !t.pending && !t.categoryId && !used.has(t.id)));
+  const olderGuess = take(card.find((t) => !t.pending && t.categoryId && !used.has(t.id)));
   const picks = [
     { t: carIns, acct: fx.CHECKING, kind: "match", suggestion: { label: "the Car insurance · Oakmont Mutual payment, planned $186.00 on Nov 5", planOccurrenceId: "ri-car-ins|2026-11-05", confidence: "medium" }, reason: "Looks like the Car insurance · Oakmont Mutual payment, planned $186.00 on Nov 5. Confirm the match or pick another." },
     { t: market, acct: L.CARD_A, kind: "category", suggestion: { label: "Groceries", categoryId: "cat-groceries", reviewItemId: "rv-fixture-1", confidence: "medium" }, reason: "H2's best guess. Confirm the category." },
     { t: unclear, acct: fx.CHECKING, kind: "match", suggestion: null, reason: "Not matched to the plan yet. Match it or mark it not in the plan." },
     { t: pendingFun, acct: L.CARD_A, kind: "category", suggestion: { label: "Dining & fun", categoryId: "cat-dining", confidence: "low" }, reason: "Learned from a correction. Confirm the category." },
+    { t: olderBare, acct: L.CARD_A, kind: "category", suggestion: null, reason: "No category yet. Pick one." },
+    { t: olderGuess, acct: L.CARD_A, kind: "category", suggestion: null, reason: "H2 isn't sure of the category." },
   ].filter((p) => p.t);
   const items = picks.map((p, i) => ({
     id: `${p.kind}:${p.t.id}`,
@@ -39,7 +44,8 @@ function build() {
     suggestion: p.suggestion,
     reason: p.reason,
   }));
-  return { throughDate: fx.TODAY, count: items.length, truncated: false, items, autoDone: { matched: 9, categorized: 14, since: "2026-11-03" } };
+  // `ids` is the counted set, the very rows behind `count`: the Cards, Register and Reconcile orange all read it.
+  return { throughDate: fx.TODAY, count: items.length, ids: items.map((i) => i.txId), truncated: false, items, autoDone: { matched: 9, categorized: 14, since: "2026-11-03" } };
 }
 
 export const needsYou = () => build();

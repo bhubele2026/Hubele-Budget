@@ -3152,7 +3152,7 @@ export const GetBudgetPictureResponse = zod.object({
       .describe("Minimums plus extra payment, planned"),
     layers: zod.array(
       zod.object({
-        key: zod.enum(["bills", "minimums", "everyday", "weekly", "extra"]),
+        key: zod.enum(["bills", "minimums", "everyday", "extra"]),
         lineCount: zod.number(),
         plan: zod.string(),
         paid: zod.string().describe("Paid or spent so far this month"),
@@ -3176,9 +3176,9 @@ export const GetBudgetPictureResponse = zod.object({
       sourceKind: zod.string(),
       planSource: zod.string(),
       group: zod
-        .enum(["weekly", "everyday", "bills", "cards", "income", "system"])
+        .enum(["everyday", "bills", "cards", "income"])
         .describe(
-          "The category picker's group (the River's group, the Funnel's layer)",
+          "The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday",
         ),
       plan: zod.string(),
       actual: zod.string(),
@@ -3300,26 +3300,12 @@ export const GetBudgetLayerLinesQueryParams = zod.object({
     .string()
     .regex(getBudgetLayerLinesQueryMonthRegExp)
     .describe("YYYY-MM"),
-  layer: zod.enum([
-    "bills",
-    "minimums",
-    "everyday",
-    "weekly",
-    "extra",
-    "cards",
-  ]),
+  layer: zod.enum(["bills", "minimums", "everyday", "extra", "cards"]),
 });
 
 export const GetBudgetLayerLinesResponse = zod.object({
   monthStart: zod.string(),
-  layer: zod.enum([
-    "bills",
-    "minimums",
-    "everyday",
-    "weekly",
-    "extra",
-    "cards",
-  ]),
+  layer: zod.enum(["bills", "minimums", "everyday", "extra", "cards"]),
   count: zod.number(),
   plan: zod.string().describe("Dollars; the sum of the pieces' plans."),
   paid: zod.string().describe("Dollars; the sum of the pieces' paid."),
@@ -7914,6 +7900,14 @@ export const GetBillsSummaryResponse = zod.object({
   monthly: zod.object({
     income: zod.string(),
     bills: zod.string(),
+    weekly: zod
+      .string()
+      .describe(
+        "Of `bills`, the weekly everyday item's withdrawals this month, counted on its dates",
+      ),
+    billsExWeekly: zod
+      .string()
+      .describe("`bills` less `weekly`: the Bills page's Bills chip"),
     debtMin: zod.string(),
     totalOutflow: zod.string(),
     net: zod.string(),
@@ -11764,6 +11758,11 @@ export const GetBankingNeedsYouResponse = zod.object({
   count: zod
     .number()
     .describe("Every charge on the list — the number every badge shows"),
+  ids: zod
+    .array(zod.string())
+    .describe(
+      'Every charge the count counts (count = ids.length, never capped by `limit`) — the one set every chip, list and orange \"Pick a category\" is drawn from',
+    ),
   truncated: zod
     .boolean()
     .describe("True when `limit` cut the list (count > items.length)"),

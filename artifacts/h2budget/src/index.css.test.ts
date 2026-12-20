@@ -192,6 +192,24 @@ describe("index.css — the literal-duration kills stay, because dials cannot re
     for (const m of SRC.matchAll(/([^{}]*)::details-content[^{]*\{/g)) expect(m[1]).not.toContain(",");
   });
 
+  it("(Debt Picture) every class that animates or eases is killed under reduced motion and stopped in lite mode", () => {
+    const kills = SRC.slice(SRC.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    for (const c of [".dp-halo", ".dp-halo-dot", ".dp-ripple", ".dp-next-in"]) {
+      expect(kills, c).toMatch(new RegExp(`\\${c}\\b[^{]*\\{[^}]*animation:\\s*none\\s*!important`, "s"));
+      expect(SRC, c).toMatch(new RegExp(`html\\[data-motion="lite"\\][^{]*\\${c}\\b[^{]*\\{[^}]*animation:\\s*none`, "s"));
+    }
+    for (const c of [".dp-bub-in", ".dp-disc", ".dp-fade", ".dp-free", ".dp-dot", ".dp-trail"]) {
+      expect(kills, c).toMatch(new RegExp(`\\${c}\\b[^{]*\\{[^}]*transition:\\s*none\\s*!important`, "s"));
+      expect(SRC, c).toMatch(new RegExp(`html\\[data-motion="lite"\\][^{]*\\${c}\\b[^{]*\\{[^}]*transition:\\s*none`, "s"));
+    }
+    // Every keyframe the card declares belongs to one of the killed classes (no animation is written outside that list).
+    const names = [...SRC.matchAll(/@keyframes (dp-[a-z-]+)/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(0);
+    for (const n of names) {
+      for (const m of SRC.matchAll(new RegExp(`([^{}]+)\\{[^}]*animation:[^;}]*\\b${n}\\b`, "g"))) expect(m[1], n).toMatch(/\.dp-(halo|halo-dot|ripple|next-in)/);
+    }
+  });
+
   it("collapses Radix overlay lifecycles instead of removing them", () => {
     // An animation removed outright never fires `animationend`, so a Radix
     // overlay would stay mounted. Near-instant, not `none`.
@@ -413,14 +431,15 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
   it("moves every page together — the shared dials, never one page's own pace", () => {
     const root = CSS.slice(CSS.indexOf("--ease-out:"), CSS.indexOf("--default-transition-duration"));
     for (const [dial, ms] of [
-      ["--dur-press", 120], ["--dur-in", 320], ["--dur-rise", 1200], ["--dur-tile", 1300], ["--dur-page", 1300],
-      ["--dur-fade", 1100], ["--dur-pop", 480], ["--dur-overlay", 800], ["--dur-out", 600], ["--dur-travel", 800],
-      ["--dur-roll", 800], ["--stagger", 120],
+      ["--dur-press", 120], ["--dur-in", 320], ["--dur-rise", 400], ["--dur-tile", 400], ["--dur-page", 400],
+      ["--dur-fade", 400], ["--dur-pop", 400], ["--dur-overlay", 450], ["--dur-out", 400], ["--dur-travel", 450],
+      ["--dur-roll", 400], ["--stagger", 0],
     ] as const) {
       expect(root, dial).toMatch(new RegExp(`${dial}:\\s*${ms}ms;`));
     }
-    expect(root).toMatch(/--enter-dist:\s*16px;/);
-    expect(root).toMatch(/--page-dist:\s*24px;/);
+    // (2026-12-19) One soft cross-fade in place: no page travel, a few pixels at most for a dialog, nothing one after another.
+    expect(root).toMatch(/--enter-dist:\s*4px;/);
+    expect(root).toMatch(/--page-dist:\s*0px;/);
     expect(root).toContain("--ease-out: cubic-bezier(0.22, 1, 0.36, 1)");
     expect(root).toContain("--ease-travel: cubic-bezier(0.45, 0, 0.55, 1)");
     expect(motion).toContain("export const STAGGER_CAP = 8;");
@@ -431,7 +450,8 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
   });
 
   it("arrives SOLID EARLY — a section by 50%, a page by 35%, a dialog, sheet or toast by 18%", () => {
-    expect(SRC).toMatch(/@keyframes riseIn \{[^}]*\}\s*50% \{ opacity: 1; \}/);
+    expect(SRC).toMatch(/@keyframes riseIn \{\s*from \{ opacity: 0; \}\s*to \{ opacity: 1; \}\s*\}/);
+    expect(SRC).not.toMatch(/@keyframes (riseIn|riseSoft|rollIn|rollOut|settleIn|pageOut|vtPageOut) \{[^}]*transform/);
     expect(SRC).toMatch(/@keyframes pageIn \{[^}]*\}\s*35% \{ opacity: 1; \}/);
     expect(SRC).toMatch(/@keyframes modalIn \{[^}]*\}\s*18% \{ opacity: 1; \}/);
     expect(SRC).toMatch(/@keyframes sheetInRight \{[^}]*\} 18% \{ opacity: 1; \}/);
@@ -452,9 +472,10 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     expect(motion).toContain("flushSync(() => navigate(to, opts))");
     // Back / Forward: heard before wouter, handed on inside the cross-fade.
     expect(motion).toContain("e.stopImmediatePropagation();");
-    // Overlapped: the next page starts at 30% of the exit.
-    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-new\(root\) \{[^}]*animation-delay: calc\(var\(--dur-out\) \* 0\.3\);/);
-    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-old\(root\) \{\s*animation: vtPageOut var\(--dur-out\) var\(--ease-travel\) both;/);
+    // One soft cross-fade, in place: the old and the new start together on the same dial, no delay, no travel.
+    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-new\(root\) \{\s*animation: vtPageFade var\(--dur-fade\) var\(--ease-travel\) both;\s*\}/);
+    expect(SRC).not.toMatch(/html\[data-vt="page"\]::view-transition[^{]*\{[^}]*animation-delay/);
+    expect(SRC).toMatch(/html\[data-vt="page"\]::view-transition-old\(root\) \{\s*animation: vtPageOut var\(--dur-fade\) var\(--ease-travel\) both;/);
     // The top bar and the section tabs dissolve in place, each its own group; the lit underline travels.
     expect(SRC).toContain("[data-vt-bar] { view-transition-name: h2-bar; }");
     expect(SRC).toContain("[data-vt-tabs] { view-transition-name: h2-tabs; }");
@@ -480,7 +501,9 @@ describe("every click glides — the KFI-Housing v220 pace", () => {
     // The first open's tiles rise from a visible start (never from nothing: first and largest paint do not wait).
     expect(SRC).toMatch(/@keyframes riseSoft \{\s*from \{ opacity: 0\.55;/);
     expect(SRC).toContain(".rise-in.rise-soft { animation-name: riseSoft; }");
-    expect(motion).toContain('firstOpen ? "rise-in rise-soft" : "rise-in"');
+    // Only the first open of a visit fades its sections in (together, no stagger); a click's page is the cross-fade itself.
+    expect(motion).toContain('return { className: "rise-in rise-soft" };');
+    expect(motion).toContain("if (!firstOpen ||");
     expect(layout).toContain("notePageArrived(k === \"first\")");
     // The pill travels on the travel dial; in a page cross-fade the bar's live picture shows; reduced motion stops both.
     expect(SRC).toMatch(/\.bar-pill\[data-ready\] \{\s*transition:\s*transform var\(--dur-travel\) var\(--ease-travel\)/);

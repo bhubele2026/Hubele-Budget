@@ -280,18 +280,26 @@ export interface MorningRunResult {
   sent: number;
 }
 
-/** One household's pass: draft and send each due member's morning text, once a day. Safe to run every 15 minutes. */
+/**
+ * One household's pass, safe to run every 15 minutes:
+ *
+ *   - ⭐ THE MORNING READ (the app's "This morning") is written ONCE per member per household day, at the first pass on or
+ *     after that member's morning time (`recap_settings.morning_at`, household clock), and kept: the row's
+ *     (member, day) key is unique, so a later pass or a later look never rewrites its words or its `generated_at`.
+ *     A morning the server missed is written by the next pass and stamped with the real time it was written. It is
+ *     written for every member, whether or not they can be texted (the page reads it).
+ *   - The text goes out only to a member who can be texted, has the morning text on, and is outside quiet hours.
+ */
 export async function runMorning(householdId: string, now: Date = new Date()): Promise<MorningRunResult> {
   const today = householdDayOf(now);
   const result: MorningRunResult = { members: 0, drafted: 0, sent: 0 };
   const members = await ensureHouseholdTextSettings(householdId);
   for (const m of members) {
-    // Only people who can be texted get a morning text drafted and sent. Everyone else reads today's text in the app,
-    // computed when they open it (GET /watch/morning).
-    if (!isTextable(m) || !isMorningDue(now, m)) continue;
-    result.members += 1;
+    if (!isMorningRead(now, m)) continue;
+    const toText = isTextable(m) && isMorningDue(now, m);
+    if (toText) result.members += 1;
     try {
-      const out = await morningForMember(householdId, m, today, now);
+      const out = await morningForMember(householdId, m, today, now, toText);
       if (out.drafted) result.drafted += 1;
       if (out.sent) result.sent += 1;
     } catch (err) {
@@ -301,25 +309,35 @@ export async function runMorning(householdId: string, now: Date = new Date()): P
   return result;
 }
 
+/** The household clock has reached this member's morning time: today's read may be written (quiet hours and texting do not matter). */
+export function isMorningRead(now: Date, s: Pick<RecapSettings, "morningAt">): boolean {
+  return localMinutes(now) >= minutesOf(s.morningAt);
+}
+
 async function morningForMember(
   householdId: string,
   m: RecapSettings,
   today: string,
   now: Date,
+  toText: boolean,
 ): Promise<{ drafted: boolean; sent: boolean }> {
-  const textable = isTextable(m);
   let [row] = await db
     .select()
     .from(recapsTable)
     .where(and(eq(recapsTable.userId, m.userId), eq(recapsTable.forDate, today), eq(recapsTable.householdId, householdId)));
-  if (row && (row.status === "sent" || !textable)) return { drafted: false, sent: false };
+  if (row && (row.status === "sent" || !toText)) return { drafted: false, sent: false };
 
   let drafted = false;
   if (!row) {
     const facts = await morningFacts(householdId, today, m.userId);
     const names = await loadNames(householdId, facts.went);
     // (W4) The one place a drafted jab may join the text: AI off, capped, slow or refused = the fixed text, unchanged.
-    const body = await morningTextDrafted(facts, m, { names }, { householdId, userId: m.userId });
+    // ⭐ (F2 item 5) Only a member who is going to be texted today gets the model call: anyone else's read for the app is
+    // the fixed text, so writing the read for everyone adds no model spend.
+    const body =
+      isTextable(m) && m.morningOn
+        ? await morningTextDrafted(facts, m, { names }, { householdId, userId: m.userId })
+        : { text: morningText(facts, m, { names }), source: "fixed" as const, reason: undefined, promptVersion: undefined, model: undefined };
     [row] = await db
       .insert(recapsTable)
       .values({
@@ -332,6 +350,8 @@ async function morningForMember(
         promptVersion: body.promptVersion ?? null,
         model: body.model ?? null,
         status: "drafted",
+        // The real moment it was written (the page shows it), never the database's clock for a pass that ran late.
+        generatedAt: now,
       })
       .onConflictDoNothing({ target: [recapsTable.userId, recapsTable.forDate] })
       .returning();
@@ -341,7 +361,7 @@ async function morningForMember(
       drafted = true;
     }
   }
-  if (!row || !textable) return { drafted, sent: false };
+  if (!row || !toText) return { drafted, sent: false };
 
   const sent = await sendSms(
     {

@@ -1,3 +1,4 @@
+import { householdToday } from "@/lib/householdDay";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, waitFor, act } from "@testing-library/react";
 import {
@@ -56,8 +57,7 @@ vi.mock("@/components/category-picker", () => ({
 vi.mock("@/components/bucket-bubbles", () => ({ BucketBubbles: () => null }));
 vi.mock("@/components/matched-rule-chip", () => ({ MatchedRuleChip: () => null }));
 
-const today = new Date();
-const todayIso = today.toISOString().slice(0, 10);
+const todayIso = householdToday();
 const monthTxn = {
   id: "tx-month-1",
   occurredOn: todayIso,
@@ -86,8 +86,8 @@ const monthQueryFn = vi.hoisted(() =>
   vi.fn(async () => [
     {
       id: "tx-month-1",
-      occurredOn: new Date().toISOString().slice(0, 10),
-      postedOn: new Date().toISOString().slice(0, 10),
+      occurredOn: householdToday(),
+      postedOn: householdToday(),
       description: "STARBUCKS",
       amount: "-12.34",
       source: "amex",

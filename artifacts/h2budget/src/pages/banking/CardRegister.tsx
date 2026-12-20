@@ -15,6 +15,7 @@ import { SplitByCategoryHost } from "@/components/splits/SplitByCategoryHost";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
 import { useReviewInboxSplit } from "@/hooks/useReviewInboxCount";
+import { useNeedsYouMark } from "@/hooks/useNeedsYouMark";
 import { cn, formatCurrency } from "@/lib/utils";
 import { fmtMoney } from "@/lib/money";
 import { shiftedRange } from "@/lib/registerRange";
@@ -58,6 +59,7 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
   const categoriesQ = useListCategories();
   const categories = categoriesQ.data;
   const needsYou = useReviewInboxSplit()?.card ?? null;
+  const counted = useNeedsYouMark();
   const updateTx = useUpdateTransaction();
   const bulk = useBulkUpdateTransactions();
 
@@ -164,7 +166,7 @@ export function CardRegister({ entry }: { entry: AccountEntry }) {
                   nameRenames
                   metaNode={null}
                   dateNode={t.pending ? <Chip>Pending</Chip> : <span className="fig">{dayWords(t.occurredOn.slice(0, 10))}</span>}
-                  unsure={!t.categoryId}
+                  unsure={counted(t.id)}
                   amountNode={
                     <span className={cn("fig font-medium", amount > 0 ? "text-chip-good-ink" : "text-foreground")} data-testid={`amount-${t.id}`}>
                       {fmtMoney(amount, { signed: true })}
