@@ -2104,7 +2104,6 @@ export const BudgetPictureFunnelLayersItemKey = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
 } as const;
 
@@ -2132,18 +2131,16 @@ export type BudgetPictureFunnel = {
 };
 
 /**
- * The category picker's group (the River's group, the Funnel's layer)
+ * The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday
  */
 export type BudgetPictureLinesItemGroup =
   (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
 
 export const BudgetPictureLinesItemGroup = {
-  weekly: "weekly",
   everyday: "everyday",
   bills: "bills",
   cards: "cards",
   income: "income",
-  system: "system",
 } as const;
 
 export type BudgetPictureLinesItem = {
@@ -2153,7 +2150,7 @@ export type BudgetPictureLinesItem = {
   groupName: string;
   sourceKind: string;
   planSource: string;
-  /** The category picker's group (the River's group, the Funnel's layer) */
+  /** The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday */
   group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
@@ -6682,7 +6679,6 @@ export const BudgetLayerLinesLayer = {
   bills: "bills",
   minimums: "minimums",
   everyday: "everyday",
-  weekly: "weekly",
   extra: "extra",
   cards: "cards",
 } as const;

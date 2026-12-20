@@ -37,6 +37,8 @@ export const GET_EXACT = {
   "/api/forecast/duplicate-transaction-count": () => ({ duplicateCount: 0 }),
   // plan
   "/api/budget/picture": (q) => budgetPicture(q),
+  // The weekly spending item: the Groceries bill feeds the weekly lines (Budget files them under Everyday).
+  "/api/budget/weekly-split": () => ({ effectiveFrom: null, weeklyItemId: "ri-groceries", weeklyAmount: "235.00", lines: [], valid: true }),
   "/api/debts": () => plan.debts,
   "/api/debts/balance-history": () => plan.debtBalanceHistory(),
   "/api/debt-plan": () => plan.debtPlan(),

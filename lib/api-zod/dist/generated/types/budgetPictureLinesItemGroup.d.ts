@@ -6,15 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
- * The category picker's group (the River's group, the Funnel's layer)
+ * The Budget page's own group for the line (cards = Debt payments); the weekly lines are Everyday
  */
 export type BudgetPictureLinesItemGroup = (typeof BudgetPictureLinesItemGroup)[keyof typeof BudgetPictureLinesItemGroup];
 export declare const BudgetPictureLinesItemGroup: {
-    readonly weekly: "weekly";
     readonly everyday: "everyday";
     readonly bills: "bills";
     readonly cards: "cards";
     readonly income: "income";
-    readonly system: "system";
 };
 //# sourceMappingURL=budgetPictureLinesItemGroup.d.ts.map

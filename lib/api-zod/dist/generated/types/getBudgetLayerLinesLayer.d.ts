@@ -10,7 +10,6 @@ export declare const GetBudgetLayerLinesLayer: {
     readonly bills: "bills";
     readonly minimums: "minimums";
     readonly everyday: "everyday";
-    readonly weekly: "weekly";
     readonly extra: "extra";
     readonly cards: "cards";
 };
