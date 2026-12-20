@@ -276,7 +276,7 @@ const gridOf = (W: number, H: number) => {
   let g = gridCache.get(key);
   if (!g) {
     g = [];
-    for (let y = EDGE; y <= H - EDGE; y += 8) for (let x = EDGE; x <= W - EDGE; x += 8) g.push([x, y]);
+    for (let y = EDGE; y <= H - EDGE; y += 10) for (let x = EDGE; x <= W - EDGE; x += 10) g.push([x, y]);
     g.sort((a, b) => Math.hypot((a[0] - W / 2) / W, (a[1] - H / 2) / H) - Math.hypot((b[0] - W / 2) / W, (b[1] - H / 2) / H));
     gridCache.set(key, g);
   }
@@ -450,15 +450,15 @@ export function bubbleK(p: PictureData, width: number, height: number): number {
       hi = lo;
       lo *= 0.93;
     }
-    for (let t = 0; t < 14; t++) {
+    for (let t = 0; t < 10; t++) {
       const mid = (lo + hi) / 2;
       if (fits(mid)) lo = mid;
       else hi = mid;
     }
     // the fit is only nearly monotone: probe a little higher for a k that still fits, and keep the largest
     let best = lo;
-    for (let t = 1; t <= 100; t++) {
-      const kk = Math.min(kMax, lo * (1 + 0.005 * t));
+    for (let t = 1; t <= 16; t++) {
+      const kk = Math.min(kMax, lo * (1 + 0.01 * t));
       if (fits(kk)) best = kk;
     }
     k = best;
