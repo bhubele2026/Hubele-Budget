@@ -1,7 +1,6 @@
 import {
   addDaysISO,
   budgetGroupsOf,
-  categoryGroupOf,
   envelopeRow,
   monthBounds,
   weekBounds,
@@ -22,9 +21,10 @@ import { AVALANCHE_PAYMENT_NAME } from "./avalanchePaymentCategory";
 //   take-home    = the month view's own income bucket (`planBySource.income`): the lines the Budget page calls
 //                  income. Income-looking deposits filed elsewhere (Savings) and anything excluded from the budget are
 //                  not income lines, so they never appear.
-//   funnel       = the month's PLAN in the River's groups: Bills, card and loan minimums, Everyday spending, Weekly spending,
-//                  Extra debt payment (and Savings when the plan has any).
-//                  Their plans add up to the plan total (`planBySource.plannedTotal`). Paid so far = the lines' actuals.
+//   funnel       = the month's PLAN in the BUDGET PAGE'S OWN groups (Bills, Everyday, Debt payments; the debt group is drawn as
+//                  two layers: card and loan minimums, and the extra payment). The weekly lines are Everyday lines, exactly as
+//                  the Budget page files them; every expense line is in a layer. Their plans add up to the Budget header's plan
+//                  (`summary.expenses.budget`), paid adds up to its spent, and left over is take-home less that plan.
 //   calendar     = each day's spend in the weekly spending lines, and each Sun to Sat week's total (the spine's week:
 //                  `buildSpendingFacts` by category) against the weekly amount.
 
@@ -33,10 +33,10 @@ const cents = (n: number): number => Math.round(n * 100);
 const d2 = (c: number): string => (c / 100).toFixed(2);
 
 /**
- * A line's group is the ONE rule the Budget page and the category picker read (`categoryGroupOf`, avalanche-core), so the
- * River's groups, the Funnel's layers and the picker sort a category the same way. Pinned by the picture test.
+ * A line's group is the Budget page's own (`budgetGroupsOf`, avalanche-core: Bills, Everyday with the weekly lines in it, Debt
+ * payments), so the River's groups, the Funnel's layers and By group sort a line the same way. Pinned by the picture test.
  */
-export type PictureGroup = "weekly" | "everyday" | "bills" | "cards" | "income" | "system";
+export type PictureGroup = "everyday" | "bills" | "cards" | "income";
 
 export type PictureLine = {
   categoryId: string;
@@ -45,7 +45,7 @@ export type PictureLine = {
   groupName: string;
   sourceKind: string;
   planSource: string;
-  /** The picker's group (the River's group, the Funnel's layer). */
+  /** The Budget page's own group for the line (Bills, Everyday, Debt payments as "cards"): the River's group, the Funnel's layer. */
   group: PictureGroup;
   plan: string;
   actual: string;
@@ -54,7 +54,7 @@ export type PictureLine = {
   noBudget: boolean;
   weekly: boolean;
   extraToDebt: boolean;
-  /** Part of the month's plan (bills + debt payments), as the Budget page counts it. */
+  /** Part of the month's plan: every expense line is, as the Budget header counts it. */
   inPlan: boolean;
 };
 
@@ -73,24 +73,25 @@ export async function weeklyIdsOfMonth(ctx: { householdId: string; householdOwne
   return (await readPictureLines(ctx, monthStart)).weeklyIds;
 }
 
-export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "weekly" | "extra";
+export type FunnelLayerKey = "bills" | "minimums" | "everyday" | "extra";
 
 /**
- * The funnel layer a line is in (null: not in the plan, or not a plan group). The ONE placing: the layers' plan and paid
- * are added up from it, and `GET /budget/picture/layer-lines` (click-in 2) lists the lines of a layer from it.
+ * The funnel layer a line is in (null: not in the plan). The ONE placing: the layers' plan and paid are added up from it,
+ * and `GET /budget/picture/layer-lines` (click-in 2) lists the lines of a layer from it. A line's group is the Budget page's
+ * own (weekly lines are Everyday), so a layer is a Budget group; only the debt group is split in two (minimums, extra).
  */
 export const layerOf = (l: PictureLine): FunnelLayerKey | null => {
   if (!l.inPlan) return null;
-  if (l.extraToDebt) return "extra";
   switch (l.group) {
-    case "cards": return "minimums";
+    case "cards": return l.extraToDebt ? "extra" : "minimums";
     case "bills": return "bills";
-    case "weekly": return "weekly";
     case "everyday": return "everyday";
     default: return null;
   }
 };
-const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "weekly", "extra"];
+/** The Budget page's group of a line, as the picture names it (`debt` is drawn as "cards"). No line is left out. */
+const budgetGroupOf = (g: "bills" | "everyday" | "debt" | "income" | undefined): PictureGroup => (g === "bills" ? "bills" : g === "debt" ? "cards" : "everyday");
+const ORDER: FunnelLayerKey[] = ["bills", "minimums", "everyday", "extra"];
 
 /**
  * The month's lines as the picture reads them (and its paychecks): the Budget month view's lines, each placed by the picker's
@@ -134,14 +135,14 @@ export async function readPictureLines(
       groupName: l.groupName,
       sourceKind: l.sourceKind,
       planSource: l.planSource ?? "unbacked",
-      group: categoryGroupOf({ id: l.categoryId, kind: l.kind, groupName: l.groupName ?? null, sourceKind: l.sourceKind ?? null, excludeFromBudget: (l as { excludeFromBudget?: boolean | null }).excludeFromBudget }, weeklyIds, budgetGroups),
+      group: budgetGroupOf(budgetGroups.get(l.categoryId)),
       plan: d2(cents(row.plan)),
       actual: d2(cents(row.spent)),
       over: d2(cents(row.over)),
       noBudget: row.noBudget,
       weekly,
       extraToDebt,
-      inPlan: l.planSource === "bills" || l.planSource === "debts",
+      inPlan: true,
     });
   }
   paychecks.sort((a, b) => cents(Number(b.amount)) - cents(Number(a.amount)) || a.name.localeCompare(b.name));

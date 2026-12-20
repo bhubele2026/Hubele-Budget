@@ -34,6 +34,7 @@ import {
 import { addDaysISO, budgetGroupsOf, categoryGroupOf, envelopesFromLines, monthBounds, weekBounds, weeklyCategoryIdsOf } from "@workspace/avalanche-core";
 import budgetRouter, { prepareBudgetMonth } from "../routes/budget";
 import budgetPictureRouter from "../routes/budgetPicture";
+import clickInRowsRouter from "../routes/clickInRows";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { householdTodayISO } from "../lib/householdClock";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -47,6 +48,7 @@ app.use((req: { log?: unknown }, _res, next) => {
 });
 app.use(budgetRouter);
 app.use(budgetPictureRouter);
+app.use(clickInRowsRouter);
 let server: Server;
 let baseUrl = "";
 
@@ -75,6 +77,7 @@ type Picture = {
 };
 type MonthView = {
   lines: Array<{ categoryId: string; categoryName: string; kind: string; planSource: string; plannedAmount: string; actualAmount: string; plannedSource: { bills: Array<{ id: string }> } }>;
+  summary: { expenses: { budget: string; actual: string } };
   planBySource: Record<"income" | "bills" | "debts" | "unbacked", { planned: string; actual: string }> & { plannedTotal: string; actualTotal: string };
 };
 const picture = async (): Promise<Picture> => {
@@ -203,30 +206,44 @@ describe("GET /budget/picture", () => {
     expect(p.takeHome.amount).toBe(v.planBySource.income.planned);
     expect(p.takeHome.amount).toBe("5600.00");
     const L = Object.fromEntries(p.funnel.layers.map((l) => [l.key, l]));
-    // Layers add up to the plan total the Budget page shows (bills + debt payments; hand-made envelopes are not in it).
-    expect(sumC(p.funnel.layers.map((l) => l.plan))).toBe(c100(v.planBySource.plannedTotal));
-    expect(p.funnel.planTotal).toBe(v.planBySource.plannedTotal);
-    expect(sumC(p.funnel.layers.map((l) => l.paid))).toBe(c100(v.planBySource.actualTotal));
-    // Bills + weekly = the month's bill-backed lines; minimums + extra = its debt lines.
-    expect(c100(L.bills!.plan) + c100(L.weekly!.plan)).toBe(c100(v.planBySource.bills.planned));
+    // ⭐ The layers ARE the Budget page's groups: their plans add up to the header's plan (summary.expenses.budget, every
+    // expense line, hand-made envelopes included), their paid to its spent, and left over is take-home less that plan.
+    const hdr = v.summary.expenses;
+    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "extra"]);
+    expect(sumC(p.funnel.layers.map((l) => l.plan))).toBe(c100(hdr.budget));
+    expect(p.funnel.planTotal).toBe(hdr.budget);
+    expect(sumC(p.funnel.layers.map((l) => l.paid))).toBe(c100(hdr.actual));
+    expect(c100(p.funnel.leftOver)).toBe(c100(v.planBySource.income.planned) - c100(hdr.budget));
+    // Everyday = Budget's Everyday group: the weekly lines AND the hand-made, non-weekly ones (Hobby, Rainy day).
+    const budgetEveryday = envelopesFromLines(v.lines, weeklyCategoryIdsOf(v.lines, weeklyItemId)).filter((e) => e.group === "everyday");
+    expect(c100(L.everyday!.plan)).toBe(sumC(budgetEveryday.map((e) => e.plan as string)));
+    expect(c100(L.everyday!.paid)).toBe(sumC(budgetEveryday.map((e) => e.spent as string)));
+    // A non-weekly Everyday line with a plan and a spend is in the layer (Hobby: 40 planned, 75 spent).
+    expect(p.lines.find((l) => l.name === "Hobby")!.group).toBe("everyday");
+    expect(c100(L.everyday!.plan)).toBeGreaterThanOrEqual(c100("140.00"));
+    // The debt group is the two debt layers together.
     expect(c100(L.minimums!.plan) + c100(L.extra!.plan)).toBe(c100(v.planBySource.debts.planned));
-    expect(c100(L.bills!.paid) + c100(L.weekly!.paid)).toBe(c100(v.planBySource.bills.actual));
     expect(c100(L.minimums!.paid) + c100(L.extra!.paid)).toBe(c100(v.planBySource.debts.actual));
-    // The weekly layer is exactly the lines the weekly item feeds, read from the month view itself.
-    const weeklyLines = v.lines.filter((l) => l.plannedSource.bills.some((b) => b.id === weeklyItemId));
-    expect(weeklyLines.length).toBe(3); // two split categories + the item's own (planned 0)
-    expect(c100(L.weekly!.plan)).toBe(sumC(weeklyLines.map((l) => l.plannedAmount)));
-    expect(c100(L.weekly!.paid)).toBe(sumC(weeklyLines.map((l) => l.actualAmount)));
+    // ⭐ The layer pop-up lists exactly the layer's lines: pieces add up to the layer, plan and paid.
+    for (const layer of p.funnel.layers) {
+      const r = await fetch(`${baseUrl}/budget/picture/layer-lines?month=${MS.slice(0, 7)}&layer=${layer.key}`);
+      expect(r.status).toBe(200);
+      const body = (await r.json()) as { plan: string; paid: string; count: number; pieces: Array<{ plan: string; paid: string }> };
+      expect(body.plan, layer.key).toBe(layer.plan);
+      expect(body.paid, layer.key).toBe(layer.paid);
+      expect(sumC(body.pieces.map((x) => x.plan)), layer.key).toBe(c100(layer.plan));
+      expect(sumC(body.pieces.map((x) => x.paid)), layer.key).toBe(c100(layer.paid));
+      expect(body.count).toBe(layer.lineCount);
+    }
     // Known figures of the seeded month.
     expect(L.bills!.plan).toBe("1440.00");
     expect(L.minimums!.plan).toBe("150.00");
     expect(L.extra!.plan).toBe("200.00");
     expect(L.bills!.paid).toBe("1390.00");
     expect(L.extra!.paid).toBe("250.00");
-    // Power alone is over (190 against 180) but the bills layer as a whole is not (1390 of 1440); the weekly layer is over.
+    // Power alone is over (190 against 180) but the bills layer as a whole is not (1390 of 1440); the everyday layer is not asserted over here.
     expect(L.bills!.over).toBe("0.00");
-    expect(c100(L.weekly!.over)).toBe(c100(L.weekly!.paid) - c100(L.weekly!.plan));
-    expect(c100(L.weekly!.over)).toBeGreaterThan(0);
+    expect(c100(L.everyday!.over)).toBe(Math.max(0, c100(L.everyday!.paid) - c100(L.everyday!.plan)));
     expect(L.extra!.over).toBe("0.00");
     // Left after each layer is take-home less the plans so far; the last is the left over.
     expect(c100(L.bills!.leftAfter)).toBe(c100(p.funnel.takeHome) - c100(L.bills!.plan));
@@ -259,8 +276,8 @@ describe("GET /budget/picture", () => {
     expect(over["Hobby"]).toBe("35.00");
     expect(over["Avalanche payment"]).toBe("0.00");
     expect(over["Rent"]).toBe("0.00");
-    // A hand-made envelope is on the page but not in the plan.
-    expect(p.lines.find((l) => l.name === "Hobby")!.inPlan).toBe(false);
+    // Every expense line is in the plan, a hand-made envelope included (the Budget header counts it).
+    expect(p.lines.find((l) => l.name === "Hobby")!.inPlan).toBe(true);
     expect(p.lines.find((l) => l.name === "Rent")!.inPlan).toBe(true);
   });
 
@@ -313,21 +330,20 @@ describe("GET /budget/picture", () => {
     for (const w of p.calendar.weeks.filter((x) => x.started)) expect(sumC(w.days.map((d) => d.spend ?? "0"))).toBe(c100(w.total!));
   });
 
-  it("⭐ groups: every funnel layer's plan is the River's group of the same name, line by line", async () => {
+  it("⭐ groups: every funnel layer's plan is the River's group of the same name, line by line (Budget's own groups)", async () => {
     const p = await picture();
     const inPlan = p.lines.filter((l) => l.inPlan);
     const planOf = (pred: (l: (typeof inPlan)[number]) => boolean) => sumC(inPlan.filter(pred).map((l) => l.plan));
     const L = Object.fromEntries(p.funnel.layers.map((l) => [l.key, l]));
-    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "weekly", "extra"]);
+    expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "extra"]);
     expect(c100(L.bills!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "bills"));
     expect(c100(L.minimums!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "cards"));
     expect(c100(L.everyday!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "everyday"));
-    expect(c100(L.weekly!.plan)).toBe(planOf((l) => !l.extraToDebt && l.group === "weekly"));
     expect(c100(L.extra!.plan)).toBe(planOf((l) => l.extraToDebt));
     // The picker's rule: housing lines are Bills, the weekly pool's lines are Weekly, debts are Cards and loans.
     const g = Object.fromEntries(p.lines.map((l) => [l.name, l.group]));
     expect(g["Rent"]).toBe("bills");
-    expect(g["Groceries"]).toBe("weekly");
+    expect(g["Groceries"]).toBe("everyday");
     expect(g["Test Loan"]).toBe("cards");
     expect(g["Avalanche payment"]).toBe("cards");
     expect(g["Hobby"]).toBe("everyday");
@@ -350,11 +366,11 @@ describe("GET /budget/picture", () => {
       const c = cats.find((x) => x.id === l.categoryId)!;
       // The picker's group for the same category (the shared function the web picker calls).
       const picker = categoryGroupOf(c, weekly, budgetGroups);
-      expect(l.group, l.name).toBe(picker);
-      // Budget's group, with the weekly lines in their own group on top.
-      const onBudget = weekly.has(l.categoryId) ? "weekly" : asPicker[budgetPage.get(l.categoryId)!];
-      expect(l.group, l.name).toBe(onBudget);
+      // The picker keeps the weekly lines in a group of their own; everywhere else it agrees.
+      if (!weekly.has(l.categoryId)) expect(l.group, l.name).toBe(picker);
+      // The picture reads Budget's own group, the weekly lines under Everyday.
+      expect(l.group, l.name).toBe(asPicker[budgetPage.get(l.categoryId)!]);
     }
-    expect(p.lines.filter((l) => l.group === "weekly").length).toBe(weekly.size);
+    for (const id of weekly) expect(p.lines.find((l) => l.categoryId === id)!.group).toBe("everyday");
   });
 });

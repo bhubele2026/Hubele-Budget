@@ -7,6 +7,7 @@
 // `hero`: drawn on the navy hero tile, so the line is white (85%) and the fill white-to-clear.
 // Motion (index.css): the line is drawn once, left to right (`.line-draw`); its fill and the low-point mark fade in after.
 // The classes sit on nodes that stay mounted, so a refetch or a resize never replays them.
+import { LOW_CHAR_PX, placeCushionLabel, type Box } from "@/lib/chartLabelPlacement";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { shortDate } from "@/lib/dates";
 import { MINUS } from "@/lib/money";
@@ -63,6 +64,9 @@ function useWidth(): [RefObject<HTMLDivElement | null>, number] {
   return [ref, w];
 }
 
+/** A px per character of the 12 px cushion words, a little generous so the box is never short of the text. */
+const CUSHION_CHAR_PX = 7;
+
 export default function ForecastLine({
   points,
   cushion,
@@ -118,7 +122,41 @@ export default function ForecastLine({
     // Nowhere clear: the dot stays and the "Low" chip above the chart already says the figure and the day.
     return null;
   })();
-  const cushionRight = lowX != null && lowX < PAD.left + (W - PAD.left) * 0.5;
+  // ⭐ The cushion label is drawn only where the balance line clears it by 6 px: the right end of the rule, else the left end,
+  // else not at all (`placeCushionLabel`, lib/chartLabelPlacement). The low label, when drawn, is kept clear of it too.
+  const cushionLabel = (() => {
+    if (cushion == null || cushion <= 0) return null;
+    const ih = H - PAD.top - PAD.bottom;
+    const text = `Cushion ${whole(cushion)}`;
+    const lowBox: Box | null =
+      labelY != null && lowX != null && low
+        ? (() => {
+            const w = `Low ${whole(low.value)} · ${shortDate(low.date)}`.length * LOW_CHAR_PX;
+            const x1 = flip ? lowX - 10 : lowX + 10 + w;
+            return { x0: x1 - w, x1, y0: labelY - 12, y1: labelY + 3 };
+          })()
+        : null;
+    return {
+      text,
+      spot: placeCushionLabel({
+        plot: { x0: PAD.left, x1: W - PAD.right, y0: PAD.top, y1: PAD.top + ih },
+        y: g.y(cushion),
+        width: text.length * CUSHION_CHAR_PX,
+        blockers: [lowBox],
+        curveSpan: (x0, x1) => {
+          let top = Infinity;
+          let bottom = -Infinity;
+          points.forEach((p, i) => {
+            const x = g.x(i);
+            if (x < x0 || x > x1) return;
+            top = Math.min(top, g.y(p.balance));
+            bottom = Math.max(bottom, g.y(p.balance));
+          });
+          return top <= bottom ? { y0: top, y1: bottom } : null;
+        },
+      }),
+    };
+  })();
   const halo = hero ? HALO_HERO : HALO;
   const axisInk = hero ? "fill-hero-ink-2" : "fill-secondary-ink";
   return (
@@ -145,17 +183,20 @@ export default function ForecastLine({
         {cushion != null && cushion > 0 ? (
           <g className="mark-in">
             <line x1={PAD.left} x2={W - PAD.right} y1={g.y(cushion)} y2={g.y(cushion)} className={hero ? "stroke-brand-orange" : "stroke-bad"} strokeWidth={1.25} strokeDasharray="4 4" strokeLinecap="round" opacity={0.85} />
-            <text
-              x={cushionRight ? W - PAD.right - 6 : PAD.left + 6}
-              y={g.y(cushion) - 5}
-              textAnchor={cushionRight ? "end" : "start"}
-              className={hero ? "fill-hero-ink-2" : "fill-bad-ink"}
-              strokeWidth={3}
-              style={halo}
-              fontSize={12}
-            >
-              Cushion {whole(cushion)}
-            </text>
+            {cushionLabel?.spot ? (
+              <text
+                data-testid="overview-cushion-label"
+                x={cushionLabel.spot.end === "right" ? cushionLabel.spot.box.x1 : cushionLabel.spot.box.x0}
+                y={cushionLabel.spot.above ? cushionLabel.spot.box.y1 : cushionLabel.spot.box.y1 - 2}
+                textAnchor={cushionLabel.spot.end === "right" ? "end" : "start"}
+                className={hero ? "fill-hero-ink-2" : "fill-bad-ink"}
+                strokeWidth={3}
+                style={halo}
+                fontSize={12}
+              >
+                {cushionLabel.text}
+              </text>
+            ) : null}
           </g>
         ) : null}
         {lowX != null && lowY != null && low ? (

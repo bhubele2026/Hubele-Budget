@@ -2,6 +2,7 @@ import { swapUntilReady } from "@/lib/motion";
 import type { ReactNode } from "react";
 import { segment } from "@/components/next/Toolbar";
 import { useSlidingPill } from "@/lib/motion";
+import { useCardNames } from "@/hooks/use-card-names";
 import { useSwapDim } from "@/lib/motion-page";
 import type { ForecastNextCtx, ForecastHorizonApi } from "./next/forecast/types";
 import {
@@ -757,7 +758,9 @@ export default function ForecastPage({
       ),
     [data?.transactions],
   );
-  const bankLabel = useCallback((id: string) => bundleTxnById.get(id)?.description ?? null, [bundleTxnById]);
+  // A hand-entered payment names its card as the card is named now (display only).
+  const cardNames = useCardNames();
+  const bankLabel = useCallback((id: string) => { const d = bundleTxnById.get(id)?.description; return d ? cardNames.inLabel(d) : null; }, [bundleTxnById, cardNames]);
 
   // (WP8) Each everyday-hook occurrence's card payoff (or the bank row that
   // paid it), for the register's words. (Task 4, D) The rows' amounts and the
@@ -1630,7 +1633,7 @@ export default function ForecastPage({
       busy={upsertResolution.isPending}
       bankOptions={bankInbox.map((c) => ({
         id: c.bank.txn.id,
-        label: `${c.bank.txn.description} · ${formatDate(c.bank.date)} · ${formatCurrency(c.bank.amount)}`,
+        label: `${cardNames.inLabel(c.bank.txn.description)} · ${formatDate(c.bank.date)} · ${formatCurrency(c.bank.amount)}`,
       }))}
       onJump={jumpToPlan}
       onMarkMissed={onMarkMissed}

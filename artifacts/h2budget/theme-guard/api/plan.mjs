@@ -185,7 +185,7 @@ export function billsSummary(q) {
 
 // ── budget ──────────────────────────────────────────────────────────────────
 /** What the household set aside for the categories no bill plans (per month). */
-const MANUAL_PLAN = { "cat-dining": 420, "cat-health": 120, "cat-pets": 90, "cat-travel": 300, "cat-home-repair": 150, "cat-subs": 60, "cat-fuel": 300, "cat-groceries": 1250 };
+const MANUAL_PLAN = { "cat-dining": 420, "cat-health": 120, "cat-pets": 90, "cat-travel": 300, "cat-home-repair": 150, "cat-gas-water": 20, "cat-blue-dental": 10, "cat-subs": 60, "cat-fuel": 300, "cat-groceries": 1250 };
 
 /** Money in / out of a category in [from, to], every account, payments and transfers left out. */
 function categoryActuals(from, to) {

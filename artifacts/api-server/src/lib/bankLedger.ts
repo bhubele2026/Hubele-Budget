@@ -1,3 +1,4 @@
+import { loadPaymentRowNamer } from "./paymentRowName";
 import { and, asc, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { markPairedClaims } from "./pairedClaimCash";
 import { withoutStoredTags } from "./retiredTags";
@@ -1125,6 +1126,7 @@ export async function loadAnnotatedRows(
   ]);
   const aliasBySignature = new Map(aliasRows.map((a) => [a.signature, a.alias]));
   const splitCountById = new Map(splitRows.map((s) => [s.transactionId, Number(s.n)]));
+  const paymentName = await loadPaymentRowNamer(householdId);
   for (const r of rows) {
     const sig = merchantSignature(r.description);
     const alias = sig ? aliasBySignature.get(sig) : undefined;
@@ -1132,7 +1134,7 @@ export async function loadAnnotatedRows(
       ...withoutStoredTags(r),
       matchedRuleId: findMatchedRuleId(r.description, r.categoryId, userRules),
       merchantSignature: sig,
-      displayName: alias ?? cleanMerchant(r.description),
+      displayName: paymentName(r) ?? alias ?? cleanMerchant(r.description),
       splitCount: splitCountById.get(r.id) ?? 0,
     });
   }

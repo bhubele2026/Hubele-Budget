@@ -218,7 +218,7 @@ export function AccountTransactionRow({
                 <button
                   type="button"
                   className="press min-w-0 max-w-full truncate rounded-control text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
-                  title={tx.description}
+                  title={cardNames.inLabel(tx.description)}
                   data-testid={`rename-merchant-${tx.id}`}
                 >
                   {merchant}
@@ -229,7 +229,7 @@ export function AccountTransactionRow({
             <>
               <span
                 className="min-w-0 truncate font-medium text-foreground"
-                title={tx.description}
+                title={cardNames.inLabel(tx.description)}
               >
                 {merchant}
               </span>

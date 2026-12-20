@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIR, BUF_CHAR_PX, bufferBox, bufferLabelAbove, FOOT, LOW_CHAR_PX, lowBox, overlaps, PLATE_PAD, placeCalmLabels, placeLowLabel, type Box } from "./chartLabelPlacement";
+import { AIR, CUSHION_CLEAR, placeCushionLabel, BUF_CHAR_PX, bufferBox, bufferLabelAbove, FOOT, LOW_CHAR_PX, lowBox, overlaps, PLATE_PAD, placeCalmLabels, placeLowLabel, type Box } from "./chartLabelPlacement";
 
 const plot = { plotTop: 14, plotH: 300, plotLeft: 56, plotRight: 380 };
 const buf = (y: number) => bufferBox(380, y, 110);
@@ -109,5 +109,41 @@ describe("(Clean forecast line) the calm chart's three plated labels", () => {
     const tight = placeCalmLabels({ plot: { x0: 56, x1: 180, y0: 14, y1: 314 }, todayX: 56, todayWidth: todayW, low: { dotX: 118, dotY: 270, width: 110, anchor: "middle" }, cushion: { y: 300, width: 110 } });
     expect(tight.low).toMatchObject({ below: true, dy: 0 });
     expect(tight.cushion).toBeNull();
+  });
+});
+
+describe("⭐ the cushion label is drawn only where the balance line clears it by 6 px", () => {
+  const P: Box = { x0: 56, x1: 878, y0: 14, y1: 414 };
+  const W = "Cushion $750".length * BUF_CHAR_PX + 2 * PLATE_PAD;
+  const Y = 200;
+  const right = bufferBox(P.x1, Y, W, false);
+  const left = { x0: P.x0 + 5, x1: P.x0 + 5 + W, y0: right.y0, y1: right.y1 };
+  /** The balance line crosses the given x ranges at the label's height; everywhere else it is far above. */
+  const lineThrough = (ranges: Array<[number, number]>) => (x0: number, x1: number) =>
+    ranges.some(([a, b]) => x0 < b && x1 > a) ? { y0: Y - 30, y1: Y + 30 } : { y0: 20, y1: 60 };
+  const spot = (curveSpan?: (a: number, b: number) => { y0: number; y1: number } | null) => placeCushionLabel({ plot: P, y: Y, width: W, curveSpan });
+
+  it("clear of the line: the right end", () => {
+    expect(spot(lineThrough([]))).toMatchObject({ end: "right" });
+    expect(spot()).toMatchObject({ end: "right" });
+  });
+  it("the line runs through the right end: the left end", () => {
+    const r = spot(lineThrough([[right.x0, right.x1]]));
+    expect(r).toMatchObject({ end: "left" });
+    expect(r!.box.x0).toBeGreaterThanOrEqual(P.x0);
+  });
+  it("the line runs through both ends: no label at all", () => {
+    expect(spot(lineThrough([[right.x0, right.x1], [left.x0, left.x1]]))).toBeNull();
+  });
+  it("the gap is 6 px: a line 5 px off the label does not clear it, a line 7 px off does", () => {
+    expect(CUSHION_CLEAR).toBe(6);
+    // The line sits wholly above the label under the rule (box.y0 = Y + 5); the label above the rule is blocked by it too.
+    const under = bufferBox(P.x1, Y, W, false);
+    const above = bufferBox(P.x1, Y, W, true);
+    const line = (gap: number) => (x0: number, x1: number) => (x0 < P.x1 && x1 > P.x0 ? { y0: above.y0 - 40, y1: under.y0 - gap } : null);
+    // gap 5: the line is within 6 px of the label under the rule (and crosses the one above): nowhere clears at either end.
+    expect(placeCushionLabel({ plot: P, y: Y, width: W, curveSpan: line(5) })).toBeNull();
+    // gap 7: under the rule clears it.
+    expect(placeCushionLabel({ plot: P, y: Y, width: W, curveSpan: line(7) })).toMatchObject({ end: "right", above: false });
   });
 });

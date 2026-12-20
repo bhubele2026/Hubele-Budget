@@ -52,7 +52,7 @@ export function dayRows(q) {
 export function layerLines(q) {
   const p = picture(new URLSearchParams({ month: q.get("month") }));
   const layer = q.get("layer");
-  const layerOf = (l) => (!l.inPlan ? null : l.extraToDebt ? "extra" : { cards: "minimums", bills: "bills", weekly: "weekly", everyday: "everyday" }[l.group] ?? null);
+  const layerOf = (l) => (!l.inPlan ? null : l.group === "cards" ? (l.extraToDebt ? "extra" : "minimums") : { bills: "bills", everyday: "everyday" }[l.group] ?? null);
   const want = layer === "cards" ? ["minimums", "extra"] : [layer];
   const ls = p.lines.filter((l) => want.includes(layerOf(l)) && (c(l.plan) > 0 || c(l.actual) > 0));
   const sum = (f) => ls.reduce((t, l) => t + c(l[f]), 0);
