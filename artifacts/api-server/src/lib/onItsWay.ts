@@ -43,6 +43,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, debtsTable, forecastSettingsTable, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import { CARD_CREDIT_PAIR_BEFORE, paymentNamesCardIssuer } from "@workspace/avalanche-core";
 import { addDaysISO, householdTodayISO } from "./householdClock";
+import { loadAccountNamer } from "./debtNames";
 import { findSupersededPending } from "./supersededPending";
 import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
 import { issuerTokens, namedCards, namesIssuerText, type NamedCard } from "./ownTransfers";
@@ -271,11 +272,14 @@ export async function readOnItsWay(
   }
 
   const released = releaseHolds(credits.filter((c) => !returnedIds.has(c.id)), debits);
-  const held: HeldPayment[] = credits
-    .filter((c) => !released.has(c.id) && !returnedIds.has(c.id))
+  const stillHeld = credits.filter((c) => !released.has(c.id) && !returnedIds.has(c.id));
+  // The card's one name (its current short name; the page adds the "••" mask), read once and only when something is held.
+  const nameOf = stillHeld.length > 0 ? await loadAccountNamer(householdId) : null;
+  const held: HeldPayment[] = stillHeld
     .map((c) => {
       const card = cardById.get(c.accountId);
-      return { id: c.id, date: c.date, cents: c.cents, accountId: c.accountId, accountName: card?.name ?? null, mask: card?.mask ?? null, description: c.description ?? "", pending: !!c.pending };
+      const named = nameOf?.(c.accountId);
+      return { id: c.id, date: c.date, cents: c.cents, accountId: c.accountId, accountName: named?.name ?? card?.name ?? null, mask: card?.mask ?? null, description: c.description ?? "", pending: !!c.pending };
     })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
   return { rows: held, cents: held.reduce((s, h) => s + h.cents, 0) };

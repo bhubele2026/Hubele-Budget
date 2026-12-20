@@ -300,7 +300,7 @@ describe("GET /forecast/on-its-way", () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ total: "-650.00", count: 2, capped: false, limit: 100 });
     expect(r.body.rows.map((x: { id: string }) => x.id)).toEqual([big.id, small.id]);
-    expect(r.body.rows[0]).toMatchObject({ key: big.id, date: "2026-12-18", name: "Online Payment - Thank You", accountName: "Harbor Sample", mask: "1111", pending: false, amount: "-400.00", categoryId: null });
+    expect(r.body.rows[0]).toMatchObject({ key: big.id, date: "2026-12-18", name: "Online Payment - Thank You", accountName: "Sample", mask: "1111", pending: false, amount: "-400.00", categoryId: null });
     expect((await call("GET", "/forecast/on-its-way?limit=1")).body).toMatchObject({ count: 2, capped: true, limit: 1, total: "-650.00" });
   });
   it("is an empty answer for a household with nothing on its way", async () => {

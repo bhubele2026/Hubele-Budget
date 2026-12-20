@@ -9,6 +9,8 @@ import {
   transactionsTable,
   watchRunsTable,
 } from "@workspace/db";
+import { accountNameWithMask as nameWithMask } from "@workspace/avalanche-core";
+import { loadAccountNamer } from "../../lib/debtNames";
 import { addDaysISO } from "../../lib/householdClock";
 import { merchantSignature } from "../../lib/merchantNameExtract";
 import { plannedFromItems } from "../plannedItems";
@@ -65,7 +67,9 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     .select({ accountId: plaidAccountsTable.accountId, name: plaidAccountsTable.name, officialName: plaidAccountsTable.officialName, mask: plaidAccountsTable.mask, type: plaidAccountsTable.type })
     .from(plaidAccountsTable)
     .where(eq(plaidAccountsTable.householdId, householdId));
-  const labelOfPlaid = new Map(plaid.map((p) => [p.accountId, `${p.name ?? p.officialName ?? "Account"}${p.mask ? ` ··${p.mask}` : ""}`] as const));
+  // The one name of an account: a card is its current short name, a bank account its bank name; both followed by the "••" mask.
+  const accountName = await loadAccountNamer(householdId);
+  const labelOfPlaid = new Map(plaid.map((p) => [p.accountId, nameWithMask(accountName(p.accountId)?.name ?? p.name ?? p.officialName ?? "Account", p.mask)] as const));
 
   const matched = planAccounts.map((a) => ({ a, hit: plaid.filter((p) => a.mask && p.mask === a.mask && (!a.nameContains || low(`${p.name ?? ""} ${p.officialName ?? ""}`).includes(low(a.nameContains)))) }));
   // A linked account claimed by two plan accounts (the same last digits, not told apart by name) is claimed by neither:

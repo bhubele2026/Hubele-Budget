@@ -16,6 +16,7 @@ import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transac
 import { cleanMerchant } from "../merchantNameExtract";
 import { loadAnnotatedRows } from "../bankLedger";
 import { buildSpendingFacts } from "../spendingFacts";
+import { loadAccountNamer } from "../debtNames";
 
 export const WEEK_ROWS_MAX = 100;
 
@@ -70,6 +71,8 @@ export async function buildWeekRows(householdId: string, q: WeekRowsQuery) {
       .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.id, [...wanted].length ? [...wanted] : ["00000000-0000-0000-0000-000000000000"]))),
   ]);
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
+  // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
+  const nameOf = await loadAccountNamer(householdId);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
 
   const rows = shown.map((r) => {
@@ -79,7 +82,7 @@ export async function buildWeekRows(householdId: string, q: WeekRowsQuery) {
       id: r.id,
       date: r.date,
       name: r.id.startsWith("adj:") ? r.description : String(t?.displayName ?? cleanMerchant(r.description) ?? r.description),
-      accountName: a?.name ?? a?.institution ?? t?.account ?? "Manual entry",
+      accountName: (a ? nameOf(a.accountId)?.name : undefined) ?? a?.name ?? a?.institution ?? t?.account ?? "Manual entry",
       mask: a?.mask ?? null,
       categoryName: categoryName.get(r.categoryId) ?? null,
       pending: r.pending,

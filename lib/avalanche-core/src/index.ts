@@ -1050,6 +1050,7 @@ export {
   cardShortName,
   cardTitle,
   debtDisplayName,
+  isCardAccount,
   mask as accountMask,
   nameWithMask as accountNameWithMask,
   productName as cardProductName,

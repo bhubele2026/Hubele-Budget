@@ -9,6 +9,7 @@ import { planBankMatches, listAutoDone, plannedRowTest, type MatchSuggestion } f
 import { computeCashSignalDetailed } from "./cashSignal";
 import { POSITION_HORIZON_DAYS } from "./moneyPosition";
 import { loadConfirmedPairIds } from "./paymentTwins";
+import { loadAccountNamer } from "./debtNames";
 
 /**
  * ⭐ (BANK-AUTO) ONE LIST, ONE COUNT — `GET /banking/needs-you`.
@@ -407,6 +408,8 @@ export async function computeNeedsYou(
     .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
     .where(eq(plaidAccountsTable.householdId, householdId));
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
+  // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
+  const nameOf = page.length > 0 ? await loadAccountNamer(householdId, ownerUserId) : null;
   const items: NeedsYouItem[] = [];
   for (const d of page) {
     const t = annotated.get(d.txId) as
@@ -424,7 +427,7 @@ export async function computeNeedsYou(
     const a = t.plaidAccountId ? accountOf.get(t.plaidAccountId) : undefined;
     items.push({
       ...d,
-      accountName: a?.name ?? a?.institution ?? t.account ?? "Manual entry",
+      accountName: (a ? nameOf?.(a.accountId)?.name : undefined) ?? a?.name ?? a?.institution ?? t.account ?? "Manual entry",
       mask: a?.mask ?? null,
       name: String(t.displayName ?? t.description),
       amount: t.amount,

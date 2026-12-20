@@ -8,6 +8,7 @@ import { loadAnnotatedRows } from "../lib/bankLedger";
 import { buildCardPlanReport, renderCardPlanText, LINE_ROWS_MAX } from "../monitor/cardPlan/checks";
 import { loadCardPlanFacts } from "../monitor/cardPlan/load";
 import { knownKeys, readRules, validateRules, writeRules, type RulesBody } from "../monitor/cardPlan/rulesIo";
+import { loadAccountNamer } from "../lib/debtNames";
 
 // (Watch: card plan) The card plan's reads and writes. Every route is scoped by `req.householdId` (any member of the
 // household). Nothing here calls the bank or a model; the report is computed from the household's stored rows and its
@@ -69,6 +70,8 @@ router.get("/watch/card-plan/rows", requireAuth, async (req, res): Promise<void>
     db.select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name }).from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, householdId)),
   ]);
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
+  // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
+  const nameOf = await loadAccountNamer(householdId);
   const catName = new Map(cats.map((c) => [c.id, c.name] as const));
   // Spend shows positive, a payment or refund negative: the Watch's other row lists read the same way.
   const rows = txns
@@ -80,7 +83,7 @@ router.get("/watch/card-plan/rows", requireAuth, async (req, res): Promise<void>
         id: t.id,
         date: t.occurredOn,
         name: String(ann?.displayName ?? cleanMerchant(t.description) ?? t.description),
-        accountName: a?.name ?? a?.institution ?? t.account ?? "Manual entry",
+        accountName: (a ? nameOf(a.accountId)?.name : undefined) ?? a?.name ?? a?.institution ?? t.account ?? "Manual entry",
         mask: a?.mask ?? null,
         categoryName: t.categoryId ? (catName.get(t.categoryId) ?? null) : null,
         pending: t.pending,

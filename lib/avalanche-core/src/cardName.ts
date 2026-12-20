@@ -29,6 +29,11 @@ export interface CardRef {
   mask?: string | null;
 }
 
+/** A linked account that is a credit card: Plaid type credit, or a subtype that says credit card (the web's rule, `accountIdentity.ts`). */
+export function isCardAccount(a: { type?: string | null; subtype?: string | null }): boolean {
+  return (a.type ?? "").trim().toLowerCase() === "credit" || (a.subtype ?? "").trim().toLowerCase().includes("credit card");
+}
+
 /** "••4410": two bullets and the last four digits; "" when there are no digits. */
 export function mask(raw: string | null | undefined): string {
   const digits = (raw ?? "").replace(/\D/g, "").slice(-4);

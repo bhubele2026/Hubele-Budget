@@ -1,4 +1,4 @@
-import { plainDay } from "@workspace/avalanche-core";
+import { accountNameWithMask as nameWithMask, plainDay } from "@workspace/avalanche-core";
 import type { Finding, MonitorFacts } from "../types";
 import { say, withSummary, type CheckResult } from "./watchHelpers";
 
@@ -19,7 +19,7 @@ export function detectOnItsWay(facts: MonitorFacts): CheckResult {
   for (const r of o.rows) {
     const days = gap(o.today, r.date);
     if (days <= ON_ITS_WAY_WATCH_DAYS) continue;
-    const card = r.mask ? `${r.card} ••${r.mask}` : r.card;
+    const card = nameWithMask(r.card, r.mask);
     out.push({
       kind: "on_its_way",
       dedupeKey: `on_its_way:${r.id}`,

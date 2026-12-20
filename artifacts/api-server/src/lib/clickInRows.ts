@@ -7,6 +7,7 @@
 // `limit` of them. Nothing here decides what counts. Reads only; no Plaid call.
 import { and, eq, inArray } from "drizzle-orm";
 import { budgetCategoriesTable, db, merchantAliasesTable, plaidAccountsTable, transactionsTable } from "@workspace/db";
+import { loadAccountNamer } from "./debtNames";
 import { loadPaymentRowNamer } from "./paymentRowName";
 import { cleanMerchant, merchantSignature } from "./merchantNameExtract";
 
@@ -100,6 +101,8 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
     : new Map<string, string | null>();
   const paymentName = await loadPaymentRowNamer(householdId, null, shown.map((i) => ({ description: i.description, debtId: debtOfTx.get(i.txId) })));
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
+  // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
+  const nameOf = accounts.length > 0 ? await loadAccountNamer(householdId) : null;
   const categoryName = new Map(categories.map((c) => [c.id, c.name] as const));
   const aliasBySignature = new Map(aliases.map((a) => [a.signature, a.alias] as const));
 
@@ -118,7 +121,7 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
         // The same precedence as the transactions list: a person's rename, else the cleaned bank text.
         name: paymentName({ description: i.description, debtId: debtOfTx.get(i.txId) }) ?? (sig ? aliasBySignature.get(sig) : undefined) ?? cleanMerchant(i.description),
         description: i.description,
-        accountName: a?.name ?? "Entered by hand",
+        accountName: (a ? nameOf?.(a.accountId)?.name : undefined) ?? a?.name ?? "Entered by hand",
         mask: a?.mask ?? null,
         categoryId: i.categoryId,
         categoryName: i.categoryLabel ?? (i.categoryId ? (categoryName.get(i.categoryId) ?? null) : null),
