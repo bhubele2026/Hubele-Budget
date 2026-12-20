@@ -13,7 +13,8 @@
 // which must never ride on the landing chunk: the Overview loads this file with
 // `React.lazy`, as it does `PayThisFridayRow`. The chart is a further lazy chunk.
 
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fmtMonth } from "@/lib/avalanche";
 import { BigNumber, Card, Chip, Label, whole } from "@/ui";
@@ -25,7 +26,9 @@ import { DetailsHost } from "@/components/details/DetailsHost";
 import { useDetails } from "@/components/details/useDetails";
 import { weeklyGoneOn } from "@/lib/clickIn/debt";
 
-const PayoffLine = lazy(() => import("./PayoffLine"));
+// (PERF) Loaded with the card (`WhenLoaded`): the line is in place the moment the card is, not a throttle later.
+export const importPayoffLine = () => import("./PayoffLine");
+const PayoffLine = lazyWithPreload(importPayoffLine);
 
 const PAID_OFF_EPSILON = 0.005;
 
@@ -133,7 +136,9 @@ export function DebtPaidOffCard({
           <Skeleton className="h-full min-h-[220px] w-full" />
         ) : line.length > 1 ? (
           <Suspense fallback={<Skeleton className="h-full min-h-[220px] w-full" />}>
-            <PayoffLine data={line} height="100%" hero={hero} />
+            <WhenLoaded importer={importPayoffLine} fallback={<Skeleton className="h-full min-h-[220px] w-full" />}>
+              <PayoffLine data={line} height="100%" hero={hero} />
+            </WhenLoaded>
           </Suspense>
         ) : null}
       </div>

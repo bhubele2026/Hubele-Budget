@@ -1,7 +1,10 @@
 import {
   createElement,
+  Fragment,
   lazy,
+  useEffect,
   useState,
+  type ReactNode,
   type ComponentProps,
   type ComponentType,
 } from "react";
@@ -71,4 +74,37 @@ export function lazyWithPreload<T extends ComponentType<any>>(
   }
   Preloadable.preload = () => preloadImporter(importer).then(() => undefined);
   return Preloadable as unknown as PreloadableComponent<T>;
+}
+
+/**
+ * ⭐ (PERF) A CARD'S FRAME NOW, ITS CONTENT THE MOMENT ITS CHUNK IS IN — NOT 300 ms LATER.
+ * A `<Suspense>` that has committed its fallback holds the content back for ~300 ms (React's reveal throttle) even
+ * when the chunk lands 20 ms later: a page painted from the device's last numbers still sat on grey boxes for a third of
+ * a second. This shows `fallback` (the same-size frame the Suspense uses) until `importer`'s chunk has loaded, then
+ * swaps in `children` at once, and `children` (a `lazyWithPreload` of the same importer) renders without suspending.
+ * A chunk that fails to load renders `children` anyway, so the card's own lazy load and error boundary take over.
+ * Keep the surrounding `<Suspense>`: it is the net under it, never the path.
+ */
+export function WhenLoaded({
+  importer,
+  fallback,
+  children,
+}: {
+  importer: () => Promise<unknown>;
+  fallback: ReactNode;
+  children: ReactNode;
+}) {
+  const [ready, setReady] = useState(() => loadedModule(importer as () => Promise<Mod<never>>) !== null);
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    const go = () => {
+      if (live) setReady(true);
+    };
+    preloadImporter(importer as () => Promise<Mod<never>>).then(go, go);
+    return () => {
+      live = false;
+    };
+  }, [importer, ready]);
+  return createElement(Fragment, null, ready ? children : fallback);
 }

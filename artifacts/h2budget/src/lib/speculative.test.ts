@@ -50,7 +50,7 @@ function reachesRecharts(file: string): boolean {
 function importerFiles(): Map<string, string> {
   const code = readFileSync(join(SRC, "lib/routePrefetch.ts"), "utf8");
   const byName = new Map<string, string>();
-  for (const m of code.matchAll(/export const (import\w+) = \(\) => import\("([^"]+)"\)/g)) {
+  for (const m of code.matchAll(/export const (import\w+) =\s*\(\) =>\s*(?:Promise\.all\(\[\s*)?import\("([^"]+)"\)/g)) {
     byName.set(m[1]!, resolveLocal(join(SRC, "lib/routePrefetch.ts"), m[2]!)!);
   }
   const out = new Map<string, string>();

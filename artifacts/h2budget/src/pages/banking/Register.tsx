@@ -1,4 +1,6 @@
-import { lazy, Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { importRegisterLedger } from "@/lib/routePrefetch";
+import { Suspense, useMemo, type CSSProperties, type ReactNode } from "react";
 import { useGetSettings, useListPlaidItems } from "@workspace/api-client-react";
 import { useUrlState, type UrlCodec } from "@/hooks/useUrlState";
 import { useSpine } from "@/hooks/useSpine";
@@ -26,7 +28,7 @@ import { cardNamePrefs } from "@/lib/cardName";
  * the bank balance rolls forward on opens first. Every tile figure is `useAccountBalances`, the one rule the old Accounts
  * page used; nothing is added up here.
  */
-const TransactionsLedger = lazy(() => import("@/pages/transactions"));
+const TransactionsLedger = lazyWithPreload(importRegisterLedger);
 
 const str: UrlCodec<string> = { read: (raw) => (raw ? raw : null), write: (v) => v || null };
 

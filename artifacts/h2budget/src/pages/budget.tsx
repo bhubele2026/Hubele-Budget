@@ -1,6 +1,6 @@
 import { useCardNames } from "@/hooks/use-card-names";
 import { cleanChargeName } from "@/lib/cleanChargeName";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -49,20 +49,21 @@ import type { RowsSource } from "@/components/details/types";
 import { budgetRowsSource } from "@/components/details/clickInSources";
 import { groupPlanSource, groupSpentSource, heroSource, incomeSource, lineSource, linePlanSource, overChipSource, overOfSource } from "./budget/clickIn";
 import { OpenRow } from "./budget/openRow";
+import { BIGGEST_LIMIT, BUDGET_MIN_MONTH, biggestParams as biggestParamsOf } from "./budget/warm";
+import { importBudgetPicture } from "@/lib/routePrefetch";
+import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { BiggestCharges, ByGroupCard, type BigCharge } from "./budget/sideCards";
 
-const MIN_MONTH = "2026-04-01";
+const MIN_MONTH = BUDGET_MIN_MONTH;
 /** The group a hand-made envelope is filed under (the server's name for it). */
 const MY_BUDGET_GROUP = "My budget";
-/** Biggest charges: asked for by month with a floor and a small limit; a full answer is said on screen. */
-const BIGGEST_FLOOR = "50";
-const BIGGEST_LIMIT = 100;
 const BIGGEST_SHOWN = 7;
 /** The debt card shows its biggest rows and folds the rest into one row (an over row or an open row is never folded). */
 const DEBT_ROWS_SHOWN = 6;
 
 /** ⭐ The Picture card (funnel, river, boxes, calendar): lazy, so none of it is on the landing path. */
-const PictureCard = lazy(() => import("./budget/picture/PictureCard"));
+// (PERF) Loaded WITH the page's own chunk (routePrefetch.importBudget): the frame is never an empty box waiting on it.
+const PictureCard = lazyWithPreload(importBudgetPicture);
 
 type View = "over" | "all";
 
@@ -137,13 +138,7 @@ export default function BudgetPage() {
   const monthEnd = useMemo(() => monthLastDay(currentMonth), [currentMonth]);
 
   // The month's biggest charges: this month only, a floor and a small limit (never the whole ledger).
-  const biggestParams = {
-    from: currentMonth,
-    to: monthEnd,
-    excludeTransfers: true,
-    minAmount: BIGGEST_FLOOR,
-    limit: BIGGEST_LIMIT,
-  };
+  const biggestParams = biggestParamsOf(currentMonth);
   const biggestQ = useListTransactions(biggestParams, { query: { queryKey: getListTransactionsQueryKey(biggestParams) } });
 
   // Auto-seed a brand-new household's default envelopes, once.
@@ -639,7 +634,9 @@ export default function BudgetPage() {
 
   const picture = budgetData ? (
     <Suspense fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
-      <PictureCard monthStart={shownMonth} />
+      <WhenLoaded importer={importBudgetPicture} fallback={<GhostDiv className="skeleton span-12 h-72 w-full rounded-card" aria-busy="true" />}>
+        <PictureCard monthStart={shownMonth} />
+      </WhenLoaded>
     </Suspense>
   ) : null;
 

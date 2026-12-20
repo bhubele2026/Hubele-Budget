@@ -39,6 +39,7 @@ import { startPerfNavigation } from "@/lib/perfMarks";
 import { makeGlideNav } from "@/lib/motion";
 import { mustClearForClerkUser } from "@/lib/clerkUserSwitch";
 import { dropLastKnown, lastKnown, seedLastKnown } from "@/lib/lastKnown";
+import { dropPersisted, noteRestored, restoreQueries, restoredUserId, trackFetched } from "@/lib/queryPersist";
 // Auth pages stay eagerly imported — they're on the unauthenticated
 // critical path (and are small), so code-splitting them would only add
 // a render-blocking chunk fetch before the user can even sign in.
@@ -68,6 +69,7 @@ import {
   prefetchRoute,
   whenRouteChunkLoaded,
 } from "./lib/routePrefetch";
+import { warmRoute } from "./lib/warmRoutes";
 
 // (#819) Route-level code splitting. Each page is loaded on demand so the
 // initial bundle no longer carries every page (and their heavy deps like
@@ -332,9 +334,17 @@ function hasSessionCookie(): boolean {
 //     signed in (`askForSpineAgainIfFailed`), as on the hint path.
 const EARLY_LANDING =
   typeof window !== "undefined" && onLanding() && (readAuthHint() || hasSessionCookie());
+// ⭐ (PERF) Signed in on this device before: the last visit's first screens go back into the cache NOW, before the
+// first render, marked stale, so every main page paints real content at once and asks again in the background
+// (lib/queryPersist.ts: allow-list, one person, a day, this build; wiped on sign-out). A hint gates pixels only.
+if (typeof window !== "undefined") trackFetched(queryClient);
+if (typeof window !== "undefined" && readAuthHint()) restoreQueries(queryClient);
 if (EARLY_LANDING) {
   // (PERF) Signed in on this device before: paint Home's last numbers at once (lib/lastKnown.ts); asked again below.
-  if (readAuthHint()) seedLastKnown(queryClient, getGetSpineQueryKey());
+  if (readAuthHint()) {
+    seedLastKnown(queryClient, getGetSpineQueryKey());
+    noteRestored(queryClient, getGetSpineQueryKey());
+  }
   void queryClient
     .prefetchQuery({
       queryKey: getGetSpineQueryKey(),
@@ -350,6 +360,8 @@ if (EARLY_LANDING) {
   // starts here too, beside the spine, instead of when the landing first renders
   // and Suspense lets it retry; its plan is asked as soon as that chunk runs.
   warmPayThisWeek(queryClient);
+  // (PERF) ... and the reads behind the lazy cards (over budget, cards, debt) start here too.
+  warmRoute(queryClient, "/home");
 }
 
 const clerkPubKey = publishableKeyFromHost(
@@ -374,7 +386,15 @@ function stripBase(path: string): string {
 // route first renders. Same map and dedupe as a nav hover; the landing has no
 // chunk (it is the entry) and an unknown path warms nothing.
 if (typeof window !== "undefined") {
-  prefetchRoute(stripBase(window.location.pathname));
+  const here = stripBase(window.location.pathname);
+  if (!onLanding() && (readAuthHint() || hasSessionCookie())) {
+    // ⭐ (PERF) A DIRECT OPEN OF ANY MAIN PAGE asks for its first reads NOW, beside its chunk and Clerk's boot, under the
+    // page's own keys (lib/warmRoutes): they used to start only after the chunk had arrived and the page had mounted, and
+    // the ones behind a lazy card or a settings gate a round trip after that. Same reason and same guard as the spine above.
+    warmRoute(queryClient, here + window.location.search);
+  } else {
+    prefetchRoute(here);
+  }
 }
 
 const clerkAppearance = {
@@ -500,7 +520,10 @@ function ProtectedShell() {
     noteClerkSettled();
     // Clerk says signed OUT after the optimistic routes mounted: nothing the
     // cookie fetched for them may stay in memory.
-    if (!isSignedIn) queryClient.clear();
+    if (!isSignedIn) {
+      queryClient.clear();
+      dropPersisted();
+    }
   }, [isLoaded, isSignedIn]);
 
   // (#perf) A query that went out before Clerk refreshed the ~60 s session
@@ -630,12 +653,15 @@ function ClerkQueryClientCacheInvalidator() {
     if (isLoaded && !isSignedIn) {
       qc.clear();
       dropLastKnown();
+      dropPersisted();
     }
   }, [isLoaded, isSignedIn, qc]);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const fetchedFor = () => qc.getQueryData<{ userId?: string }>(getGetMeQueryKey())?.userId ?? lastKnown()?.u ?? null;
+    const fetchedFor = () =>
+      qc.getQueryData<{ userId?: string }>(getGetMeQueryKey())?.userId ?? lastKnown()?.u ?? restoredUserId() ?? null;
     let stopSaving: (() => void) | null = null;
+    let stopPersisting: (() => void) | null = null;
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
       // (perf phase 2) Clerk's first word too: what the cookie fetched early must be this user's (/me says whose).
@@ -643,6 +669,7 @@ function ClerkQueryClientCacheInvalidator() {
         qc.clear();
         resetDataAsOf();
         dropLastKnown();
+        dropPersisted();
       }
       // (PERF) Keep this person's last numbers on the device (lazy chunk).
       if (userId && userId !== prevUserIdRef.current) {
@@ -650,6 +677,16 @@ function ClerkQueryClientCacheInvalidator() {
         void import("@/lib/lastKnownSave").then((m) => {
           stopSaving = m.persistLastKnown(qc, userId);
         });
+        // (PERF) ... and the first screens of every main page (lib/queryPersist.ts), for this person only.
+        stopPersisting?.();
+        void import("@/lib/queryPersistSave").then((m) => {
+          stopPersisting = m.persistQueries(qc, userId);
+        });
+      }
+      // Signed out: nothing more is written for anyone (and what was kept went with the sign-out above).
+      if (!userId) {
+        stopPersisting?.();
+        stopPersisting = null;
       }
       prevUserIdRef.current = userId;
     });
@@ -662,12 +699,14 @@ function ClerkQueryClientCacheInvalidator() {
       if (who && me && me !== who) {
         qc.clear();
         resetDataAsOf();
+        dropPersisted();
       }
     });
     return () => {
       unsubscribe();
       offMe();
       stopSaving?.();
+      stopPersisting?.();
     };
   }, [addListener, qc]);
   // (T1) Back to this tab: the balance reads older than a minute are asked again.

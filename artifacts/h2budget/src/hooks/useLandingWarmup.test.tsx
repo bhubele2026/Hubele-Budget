@@ -21,6 +21,7 @@ import {
   _resetLandingWarmupForTests,
   HOME_MARKS,
   STAGE_GAP_MS,
+  WARM_PLAN,
   useLandingWarmup,
   WARMUP_GIVE_UP_MS,
   WARMUP_QUIET_MS,
@@ -43,7 +44,7 @@ const hrefsWarmed = () =>
 const mount = () => render(<QueryClientProvider client={qc}><Probe /></QueryClientProvider>);
 const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const numbersIn = () => act(async () => { for (const m of HOME_MARKS) markReady(m); });
-const ALL_STAGES = 6 * STAGE_GAP_MS;
+const ALL_STAGES = 8 * STAGE_GAP_MS;
 
 function setNavigator(o: { saveData?: boolean; effectiveType?: string; deviceMemory?: number }) {
   Object.defineProperty(navigator, "connection", {
@@ -172,24 +173,39 @@ describe("useLandingWarmup — after the real numbers, never ahead of them", () 
     expect(pre.importers.length).toBe(soFar);
   });
 
-  it("the next likely pages only, and never a page that would bring the chart library before a chart did", async () => {
+  it("every main page is warmed in order, a chart page's chunk only in the LAST stage (its data is warmed in its turn)", async () => {
     mount();
     await numbersIn();
-    await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
-    // Banking, Bills and the Debt page (its payoff line is a lazy chunk) carry no static charts; Review and Spending do.
-    expect(hrefsWarmed()).toEqual(["/banking", "/bills", "/debt"]);
-    // Their DATA is still warmed, under the pages' own keys: /forecast's default horizon, the debts, Banking's Needs you.
+    // The stages run in the plan's order, 300 ms apart; the chart pages' chunks come last.
+    await tick(WARMUP_QUIET_MS + 300);
+    expect(hrefsWarmed()).toEqual(["/banking", "/budget"]);
+    await tick(STAGE_GAP_MS * 4);
+    expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/debt", "/watch"]);
+    await tick(STAGE_GAP_MS * 2);
+    expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/debt", "/watch", "/forecast", "/amex"]);
+    // Their DATA is warmed under the pages' own keys: /forecast's default horizon, the debts, Banking's Needs you.
     expect(keys).toContain(JSON.stringify(getGetForecastQueryKey({ days: 90 })));
     expect(keys).toContain(JSON.stringify(getListDebtsQueryKey()));
     await vi.waitFor(() => expect(keys).toContain(JSON.stringify(getGetBankingNeedsYouQueryKey())));
   });
 
-  it("once a chart on screen has loaded the library, the chart pages are warmed too", async () => {
+  it("once a chart on screen has loaded the library, the chart pages are warmed in their own turn", async () => {
     noteChartsLoaded();
     mount();
     await numbersIn();
     await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
-    expect(hrefsWarmed()).toEqual(["/banking", "/bills", "/debt"]);
+    expect(hrefsWarmed()).toEqual(["/banking", "/budget", "/amex", "/debt", "/forecast", "/watch"]);
+  });
+
+  it("the page the person is on is not warmed again", async () => {
+    startPerfNavigation("/budget");
+    window.history.pushState({}, "", "/budget");
+    mount();
+    await tick(WARMUP_GIVE_UP_MS);
+    await tick(WARMUP_QUIET_MS + 300 + ALL_STAGES);
+    window.history.pushState({}, "", "/");
+    expect(hrefsWarmed()).not.toContain("/budget");
+    expect(hrefsWarmed()).toContain("/banking");
   });
 
   it("the forecast warm is exactly the key /forecast asks at its default horizon", () => {

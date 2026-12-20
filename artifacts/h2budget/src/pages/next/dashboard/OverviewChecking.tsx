@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from "react";
+import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
 import { useSpine } from "@/hooks/useSpine";
 import { bankMatches } from "@/lib/bankMatches";
 import { shortDateOfInstant } from "@/lib/dates";
@@ -12,7 +13,8 @@ import { dayLabel } from "./shared";
 import { GoCard } from "./overviewParts";
 
 // The chart is its own lazy chunk (one small SVG, no chart library) behind a same-size placeholder.
-const ForecastLine = lazy(() => import("./ForecastLine"));
+export const importForecastLine = () => import("./ForecastLine");
+const ForecastLine = lazyWithPreload(importForecastLine);
 // (click-in 2b) The pop-up for the Checking figure: its own chunk, fetched on hover or focus, so the landing carries only the button.
 const importDetails = () => import("./CheckingDetails");
 const CheckingDetails = lazy(importDetails);
@@ -110,7 +112,9 @@ export default function OverviewChecking() {
         <div className={`mt-4 ${LINE_H}`}>
           {hasLine ? (
             <Suspense fallback={<GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />}>
-              <ForecastLine points={points} cushion={cushion} low={lowLine} hero />
+              <WhenLoaded importer={importForecastLine} fallback={<GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />}>
+                <ForecastLine points={points} cushion={cushion} low={lowLine} hero />
+              </WhenLoaded>
             </Suspense>
           ) : !proj && !cash.isError ? (
             <GhostDiv className={`skeleton-hero w-full rounded-control ${LINE_H}`} />
