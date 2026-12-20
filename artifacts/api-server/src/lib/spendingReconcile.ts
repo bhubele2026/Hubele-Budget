@@ -44,7 +44,7 @@
 // counts in neither, and each posted row in its effective filing
 // (`effectiveFiling`), exactly as both figures do. Read-only and pure.
 
-import { aggregateBudgetMonth, spendCents, type BudgetMonthRow } from "./budgetActuals";
+import { aggregateBudgetMonth, isExcludedShare, spendCents, type BudgetExclusions, type BudgetMonthRow } from "./budgetActuals";
 import { effectiveFiling, type FilingContext } from "./pendingFiling";
 import { countsNowhere } from "@workspace/avalanche-core";
 import type { SupersededPending } from "./supersededPending";
@@ -106,12 +106,12 @@ export function reconcileMonthSpend(
     today: string;
     expenseLineIds: ReadonlySet<string>;
     cardAccountIds: ReadonlySet<string>;
-    /** `budgetExcludedCategoryIds`: the Budget counts nothing on these lines (a payment to a card H2 already reads). */
-    excludedCategoryIds?: ReadonlySet<string>;
+    /** `budgetExclusions`: shares the Budget does not count (a payment to a card H2 already reads). */
+    exclusions?: BudgetExclusions;
   },
 ): MonthSpendReconciliation {
   const { today, expenseLineIds, cardAccountIds } = opts;
-  const excludedCategoryIds = opts.excludedCategoryIds ?? new Set<string>();
+  const exclusions: BudgetExclusions = opts.exclusions ?? new Map();
   const terms: Record<ReconcileTerm, number> = {
     futureDated: 0,
     cardPayments: 0,
@@ -142,7 +142,7 @@ export function reconcileMonthSpend(
         ? [{ categoryId: t.categoryId, spend: spendCents(row.source, centsOf(row.amount)) }]
         : [];
     let inLines = 0;
-    if (!t.isTransfer) for (const s of shares) if (expenseLineIds.has(s.categoryId) && !excludedCategoryIds.has(s.categoryId)) inLines += s.spend;
+    if (!t.isTransfer) for (const s of shares) if (expenseLineIds.has(s.categoryId) && !isExcludedShare(exclusions, s.categoryId, row.plaidAccountId)) inLines += s.spend;
     attributedA += inLines;
 
     // ── B's window ends today: a later row is A's alone.
@@ -205,7 +205,7 @@ export function reconcileMonthSpend(
 
   // A as the Budget page computes it — the canonical figure.
   let budgetActual = 0;
-  for (const [categoryId, a] of aggregateBudgetMonth(rows, supersede, filingCtx, splitParts, excludedCategoryIds).byCategory) {
+  for (const [categoryId, a] of aggregateBudgetMonth(rows, supersede, filingCtx, splitParts, exclusions).byCategory) {
     if (expenseLineIds.has(categoryId)) budgetActual += a.spend.posted + a.spend.pending;
   }
 
