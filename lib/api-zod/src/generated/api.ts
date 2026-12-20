@@ -3182,6 +3182,11 @@ export const GetBudgetPictureResponse = zod.object({
         ),
       plan: zod.string(),
       actual: zod.string(),
+      cardPaid: zod
+        .string()
+        .describe(
+          "The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total.",
+        ),
       over: zod.string(),
       noBudget: zod.boolean(),
       weekly: zod.boolean(),
@@ -3242,6 +3247,12 @@ export const GetBudgetMonthRowsQueryParams = zod.object({
     .max(getBudgetMonthRowsQueryCategoryIdsMax)
     .optional()
     .describe("Comma-separated category ids (one line, or a group's lines)."),
+  cardPaid: zod
+    .enum(["1"])
+    .optional()
+    .describe(
+      '\"1\" = list the card payments the Budget left out of the lines named (the rows behind a line\'s `cardPaidAmount`) instead of the rows it counted. Omit it for the counted rows.',
+    ),
   limit: zod.coerce
     .number()
     .min(1)
@@ -3315,6 +3326,11 @@ export const GetBudgetLayerLinesResponse = zod.object({
       name: zod.string(),
       plan: zod.string(),
       paid: zod.string(),
+      cardPaid: zod
+        .string()
+        .describe(
+          "The card payments the Budget left out of this line; in no total (not `paid`).",
+        ),
       over: zod.string(),
       noBudget: zod.boolean(),
     }),
@@ -3560,6 +3576,11 @@ export const GetBudgetMonthResponse = zod.object({
         .describe(
           "(PR-D) postedAmount + pendingAmount. Always equal to actualAmount.",
         ),
+      cardPaidAmount: zod
+        .string()
+        .describe(
+          '(Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted (\"0.00\" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation).',
+        ),
       note: zod.string().nullish(),
       groupName: zod.string(),
       sourceKind: zod.enum(["manual", "auto_bills", "auto_debts"]),
@@ -3657,6 +3678,11 @@ export const GetBudgetMonthResponse = zod.object({
             .string()
             .describe(
               "(PR-D) postedAmount + pendingAmount. Always equal to actualAmount.",
+            ),
+          cardPaidAmount: zod
+            .string()
+            .describe(
+              '(Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted (\"0.00\" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation).',
             ),
           note: zod.string().nullish(),
           groupName: zod.string(),

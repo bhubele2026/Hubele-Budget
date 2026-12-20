@@ -457,15 +457,15 @@ function NextDays({
     <Card
       title={`Next ${days} days`}
       aside={
-        <button
-          type="button"
-          onClick={() => setDays((d) => (d === 14 ? 30 : 14))}
-          aria-pressed={days === 30}
-          data-testid="next-days-toggle"
-          className="press rounded-control font-medium text-foreground hover:underline"
-        >
-          {days === 14 ? "30 days" : "14 days"}
-        </button>
+        <ChoiceChips
+          ariaLabel="Days shown"
+          value={String(days) as "14" | "30"}
+          onChange={(v) => setDays(v === "30" ? 30 : 14)}
+          options={[
+            { value: "14", label: "14 days" },
+            { value: "30", label: "30 days" },
+          ]}
+        />
       }
       data-testid="next-days-panel"
     >

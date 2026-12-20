@@ -10,6 +10,8 @@ export type BudgetLayerLinesPiecesItem = {
     name: string;
     plan: string;
     paid: string;
+    /** The card payments the Budget left out of this line; in no total (not `paid`). */
+    cardPaid: string;
     over: string;
     noBudget: boolean;
 };

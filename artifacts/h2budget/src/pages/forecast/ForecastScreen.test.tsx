@@ -138,6 +138,16 @@ const render = (ui: React.ReactElement, opts?: Parameters<typeof rtlRender>[1]) 
   rtlRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>, ...opts });
 
 describe("ForecastScreen", () => {
+  it("the Next days card title names the span the picked chip shows", () => {
+    show();
+    const panel = screen.getByTestId("next-days-panel");
+    const on = () => within(panel).getAllByRole("button").filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+    expect(panel.textContent).toContain("Next 14 days");
+    expect(on()).toEqual(["14 days"]);
+    fireEvent.click(within(panel).getByRole("button", { name: "30 days" }));
+    expect(panel.textContent).toContain("Next 30 days");
+    expect(on()).toEqual(["30 days"]);
+  });
   it("head shows the ctx figures: lowest and its day, today, payday, ends", () => {
     show();
     expect(text("forecast-lowest")).toContain("$543");

@@ -447,6 +447,7 @@ export * from "./getBankingReviewParams";
 export * from "./getBillsSummaryParams";
 export * from "./getBudgetLayerLinesLayer";
 export * from "./getBudgetLayerLinesParams";
+export * from "./getBudgetMonthRowsCardPaid";
 export * from "./getBudgetMonthRowsParams";
 export * from "./getBudgetMonthRowsScope";
 export * from "./getBudgetPictureDayRowsParams";

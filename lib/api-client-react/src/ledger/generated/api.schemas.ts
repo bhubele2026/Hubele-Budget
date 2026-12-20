@@ -2154,6 +2154,8 @@ export type BudgetPictureLinesItem = {
   group: BudgetPictureLinesItemGroup;
   plan: string;
   actual: string;
+  /** The card payments the Budget left out of this line (the month line's `cardPaidAmount`); in no total. */
+  cardPaid: string;
   over: string;
   noBudget: boolean;
   weekly: boolean;
@@ -4309,6 +4311,8 @@ row counts, at its final amount (owner decision 6).
   pendingAmount: string;
   /** (PR-D) postedAmount + pendingAmount. Always equal to actualAmount. */
   combinedAmount: string;
+  /** (Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted ("0.00" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation). */
+  cardPaidAmount: string;
   /** @nullable */
   note?: string | null;
   groupName: string;
@@ -6694,6 +6698,8 @@ export type BudgetLayerLinesPiecesItem = {
   name: string;
   plan: string;
   paid: string;
+  /** The card payments the Budget left out of this line; in no total (not `paid`). */
+  cardPaid: string;
   over: string;
   noBudget: boolean;
 };

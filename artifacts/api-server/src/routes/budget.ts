@@ -1,3 +1,4 @@
+import { managedLinePlanFor, syncManagedLinesToSetting } from "../lib/avalancheLinePlan";
 import { Router, type IRouter } from "express";
 import { and, eq, ne, sql, asc, desc, lt, gte, inArray, isNull, notInArray } from "drizzle-orm";
 import { readBudgetMonthSpend } from "../lib/budgetMonthSpend";
@@ -2125,6 +2126,8 @@ export async function buildBudgetMonthView(
     const linesByCat = new Map(lines.map((l) => [l.categoryId, l]));
 
     const monthPinned = month?.pinned === true;
+    // The managed Avalanche payment line IS the household's setting from the current month on (before any total below).
+    const managedPlan = await managedLinePlanFor(householdOwnerId, monthStart);
     const responseLines = cats.map((c) => {
       const line = linesByCat.get(c.id);
       // (PR-D) posted + still-pending, in cents. A replaced pending row is in
@@ -2152,11 +2155,14 @@ export async function buildBudgetMonthView(
       const linePinned = line?.pinned === true;
       const usePinnedLine =
         isAuto && line !== undefined && (monthPinned || linePinned);
-      const plannedAmount = usePinnedLine
-        ? line!.plannedAmount
-        : isAuto && derived !== undefined
-          ? derived
-          : line?.plannedAmount ?? "0";
+      const plannedAmount =
+        c.name === AVALANCHE_PAYMENT_NAME && managedPlan !== null
+          ? managedPlan
+          : usePinnedLine
+            ? line!.plannedAmount
+            : isAuto && derived !== undefined
+              ? derived
+              : line?.plannedAmount ?? "0";
       const buckets = breakdownByCat.get(c.id) ?? [];
       // Collapse "plaid:bank", "plaid:capitalone", etc. into a single "Bank"
       // bucket; Amex stays as Amex; everything else (manual, import) groups
@@ -2220,6 +2226,8 @@ export async function buildBudgetMonthView(
         postedAmount: (actualSplit.posted / 100).toFixed(2),
         pendingAmount: (actualSplit.pending / 100).toFixed(2),
         combinedAmount: actualAmount,
+        // ⭐ (card paid) The payments Rule B left out of this line (posted + pending). In NO total: shown only so the line reads paid.
+        cardPaidAmount: (((monthSpend.cardPaid.get(c.id)?.posted ?? 0) + (monthSpend.cardPaid.get(c.id)?.pending ?? 0)) / 100).toFixed(2),
         note: line?.note ?? null,
         groupName: c.groupName,
         sourceKind: c.sourceKind,
@@ -2458,6 +2466,8 @@ router.post("/budget/lines", requireAuth, async (req, res): Promise<void> => {
           updatedAt: new Date(),
         },
       });
+    // The setting moved: the stored managed rows from the current month on follow it.
+    await syncManagedLinesToSetting(householdId, parsed.data.plannedAmount);
   }
   res.json(row);
 });

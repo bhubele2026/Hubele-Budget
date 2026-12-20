@@ -27,6 +27,8 @@ export interface BudgetLineWithActual {
     pendingAmount: string;
     /** (PR-D) postedAmount + pendingAmount. Always equal to actualAmount. */
     combinedAmount: string;
+    /** (Card paid) The payments (posted + pending) the Budget left out of this line because the card is linked and its purchases are already counted ("0.00" when none). Shown so the line reads paid; in NO total (not actualAmount, not a group, the summary, planBySource or the reconciliation). */
+    cardPaidAmount: string;
     /** @nullable */
     note?: string | null;
     groupName: string;

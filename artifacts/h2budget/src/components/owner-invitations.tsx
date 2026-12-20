@@ -247,23 +247,17 @@ export function OwnerInvitationsSection() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-      )}
-
-      {invitesLoading ? null : (invitations ?? []).length > 0 ? (
-        <div className="mt-3 overflow-x-auto border-t border-brand-line pt-2 max-sm:overflow-visible" data-testid="table-invitations">
-          <table className={`${table} max-sm:block`}>
-            <tbody className="max-sm:block">
-              {(invitations ?? []).map((inv) => (
-                <tr key={inv.id} data-testid={`row-invitation-${inv.id}`} className="max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-brand-line max-sm:py-1 max-sm:[&>td]:!border-0 max-sm:[&>td]:!px-0">
-                  <td className={td}>{inv.emailAddress}</td>
-                  <td className={td}>
-                    <InvitationStatus status={inv.status} />
-                  </td>
-                  <td className={`${td} fig text-secondary-ink`}>{formatDate(inv.createdAt)}</td>
-                  <td className={`${td} text-right`}>
-                    {inv.status === "pending" && (
+            {invitesLoading ? null : (invitations ?? []).length > 0 ? (
+              <tbody className="max-sm:block" data-testid="table-invitations">
+                {(invitations ?? []).map((inv) => (
+                  <tr key={inv.id} data-testid={`row-invitation-${inv.id}`} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:border-b max-sm:border-brand-line max-sm:py-2">
+                    <td className={`${td} max-sm:col-start-1 max-sm:row-start-1 max-sm:!border-0 max-sm:!px-0 max-sm:!pb-0`}>
+                      <InvitationStatus status={inv.status} />
+                    </td>
+                    <td className={`${td} text-secondary-ink max-sm:col-start-1 max-sm:row-start-2 max-sm:!border-0 max-sm:!px-0 max-sm:!py-0 max-sm:break-all`}>{inv.emailAddress}</td>
+                    <td className={`${td} fig text-secondary-ink max-sm:col-start-2 max-sm:row-start-1 max-sm:!border-0 max-sm:!px-0 max-sm:!pb-0 max-sm:text-right`}>{formatDate(inv.createdAt)}</td>
+                    <td className={`${td} whitespace-nowrap text-right max-sm:col-start-2 max-sm:row-start-2 max-sm:!border-0 max-sm:!px-0 max-sm:!py-0`}>
+                      {inv.status === "pending" && (
                       <div className="flex justify-end gap-1">
                         <button
                           type="button"
@@ -285,13 +279,15 @@ export function OwnerInvitationsSection() {
                         </button>
                       </div>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            ) : null}
           </table>
         </div>
-      ) : null}
+      )}
+
     </Card>
   );
 }

@@ -50,6 +50,8 @@ export type PictureLine = {
   group: PictureGroup;
   plan: string;
   actual: string;
+  /** (card paid) Card payments the Budget left out of this line; in no total. */
+  cardPaid: string;
   /** spent - plan when positive (the one over rule), "0.00" otherwise. */
   over: string;
   noBudget: boolean;
@@ -107,7 +109,7 @@ export async function readPictureLines(
     loadWeeklySplit(ctx.householdId, ctx.householdOwnerId),
   ]);
 
-  const monthLines = (view.lines ?? []) as unknown as Array<MonthLineLike & { groupName: string; sourceKind: string }>;
+  const monthLines = (view.lines ?? []) as unknown as Array<MonthLineLike & { groupName: string; sourceKind: string; cardPaidAmount: string }>;
   const weeklyIds = weeklyCategoryIdsOf(monthLines, split.itemId);
   const budgetGroups = budgetGroupsOf(monthLines, split.itemId);
 
@@ -140,6 +142,7 @@ export async function readPictureLines(
       group: budgetGroupOf(budgetGroups.get(l.categoryId)),
       plan: d2(cents(row.plan)),
       actual: d2(cents(row.spent)),
+      cardPaid: d2(cents(num(l.cardPaidAmount))),
       over: d2(cents(row.over)),
       noBudget: row.noBudget,
       weekly,

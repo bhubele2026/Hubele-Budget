@@ -53,7 +53,7 @@ router.get("/budget/months/:monthStart/rows", requireAuth, async (req, res): Pro
     return;
   }
   const scope = q.data.scope === "expenses" ? ({ kind: "expenses" } as const) : q.data.scope === "income" ? ({ kind: "income" } as const) : ({ kind: "categories", categoryIds: ids } as const);
-  res.json(await buildBudgetMonthRows(req.householdId!, params.data.monthStart, scope, q.data.limit));
+  res.json(await buildBudgetMonthRows(req.householdId!, params.data.monthStart, scope, q.data.limit, q.data.cardPaid === "1"));
 });
 
 router.get("/budget/picture/day-rows", requireAuth, async (req, res): Promise<void> => {
