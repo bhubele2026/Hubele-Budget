@@ -111,6 +111,12 @@ export function slotCaps(basis: number, piece: number, count: number): number[] 
   return Array.from({ length: count }, (_, q) => (q === 0 ? Math.max(0, basis - (count - 1) * piece) : piece));
 }
 
+/** What each slot's faint ring is cut from: what the slot held when the debt stood at its `ringBasis` (its original or today's balance, before any growth). A slot the debt
+ * only grows into has none, so a ring is never drawn for growth: it means paid. A debt that does not grow has the same rings as `slotCaps` (its `basis` is its `ringBasis`). */
+export function ringCaps(d: { basis: number; ringBasis?: number }, piece: number, count: number): number[] {
+  return d.ringBasis == null || d.ringBasis >= d.basis ? slotCaps(d.basis, piece, count) : pieceDollars(d.ringBasis, piece, count);
+}
+
 /** Every debt's circle dollars at plan point `i`, in `p.debts` order. */
 export function dollarsAt(p: PictureData, i: number): number[][] {
   const pl = piecePlan(p);

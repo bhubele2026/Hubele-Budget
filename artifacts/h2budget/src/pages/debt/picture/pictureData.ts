@@ -64,6 +64,9 @@ export type PictureDebt = {
   balance: number;
   /** What the debt started from (its original balance, or the balance today if that is higher or unknown): the pieces are cut from this, so they hold still as payments land. */
   basis: number;
+  /** What the debt held before any growth: its original balance or the balance today, whichever is higher. `basis` also holds the plan's peak, so a debt that GROWS
+   * (no minimum, interest adds up) has a `basis` above this. The faint ring a paid-down circle leaves is cut from this, never from the peak: a ring means paid. Absent = `basis`. */
+  ringBasis?: number;
   /** Balance at each of the picture's points (point 0 = today); 0 from the payoff point on. */
   series: number[];
   /** Index of the point where the debt reaches $0. */
@@ -144,6 +147,7 @@ export function buildPicture(
       apr: meta?.apr ?? 0,
       balance: snap.startBalance,
       basis: Math.max(meta?.basis ?? 0, snap.startBalance, ...series),
+      ringBasis: Math.max(meta?.basis ?? 0, snap.startBalance),
       series,
       payoffIndex: payoffMonth,
       payoffX: payoffMonth,
@@ -240,6 +244,7 @@ export function buildWeeklyPicture(
         apr: meta?.apr ?? d.apr,
         balance: d.balance,
         basis: Math.max(meta?.basis ?? 0, d.balance, ...series),
+        ringBasis: Math.max(meta?.basis ?? 0, d.balance),
         series,
         payoffIndex: xs.indexOf(payoffX),
         payoffX,
