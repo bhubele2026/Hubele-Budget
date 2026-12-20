@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardPlanReportResponse, CardPlanRules, CardPlanRulesWritten, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetWatchCardPlanRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -1079,6 +1079,130 @@ export declare function useGetWatchWeekRows<TData = Awaited<ReturnType<typeof ge
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
 };
+/**
+ * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
+ * @summary The day's card-plan report (followed, broken, coming up, cannot see)
+ */
+export declare const getGetWatchCardPlanUrl: () => string;
+export declare const getWatchCardPlan: (options?: RequestInit) => Promise<CardPlanReportResponse>;
+export declare const getGetWatchCardPlanQueryKey: () => readonly ["/api/watch/card-plan"];
+export declare const getGetWatchCardPlanQueryOptions: <TData = Awaited<ReturnType<typeof getWatchCardPlan>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlan>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlan>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchCardPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchCardPlan>>>;
+export type GetWatchCardPlanQueryError = ErrorType<unknown>;
+/**
+ * @summary The day's card-plan report (followed, broken, coming up, cannot see)
+ */
+export declare function useGetWatchCardPlan<TData = Awaited<ReturnType<typeof getWatchCardPlan>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlan>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary The rows behind a card-plan line
+ */
+export declare const getGetWatchCardPlanRowsUrl: (params: GetWatchCardPlanRowsParams) => string;
+export declare const getWatchCardPlanRows: (params: GetWatchCardPlanRowsParams, options?: RequestInit) => Promise<WatchWeekRows>;
+export declare const getGetWatchCardPlanRowsQueryKey: (params?: GetWatchCardPlanRowsParams) => readonly ["/api/watch/card-plan/rows", ...GetWatchCardPlanRowsParams[]];
+export declare const getGetWatchCardPlanRowsQueryOptions: <TData = Awaited<ReturnType<typeof getWatchCardPlanRows>>, TError = ErrorType<void>>(params: GetWatchCardPlanRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchCardPlanRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchCardPlanRows>>>;
+export type GetWatchCardPlanRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind a card-plan line
+ */
+export declare function useGetWatchCardPlanRows<TData = Awaited<ReturnType<typeof getWatchCardPlanRows>>, TError = ErrorType<void>>(params: GetWatchCardPlanRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary The household's card-plan rules
+ */
+export declare const getGetWatchCardPlanRulesUrl: () => string;
+export declare const getWatchCardPlanRules: (options?: RequestInit) => Promise<CardPlanRules>;
+export declare const getGetWatchCardPlanRulesQueryKey: () => readonly ["/api/watch/card-plan/rules"];
+export declare const getGetWatchCardPlanRulesQueryOptions: <TData = Awaited<ReturnType<typeof getWatchCardPlanRules>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRules>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRules>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetWatchCardPlanRulesQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchCardPlanRules>>>;
+export type GetWatchCardPlanRulesQueryError = ErrorType<unknown>;
+/**
+ * @summary The household's card-plan rules
+ */
+export declare function useGetWatchCardPlanRules<TData = Awaited<ReturnType<typeof getWatchCardPlanRules>>, TError = ErrorType<unknown>>(options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getWatchCardPlanRules>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Replace the household's whole card-plan rule set
+ */
+export declare const getReplaceWatchCardPlanRulesUrl: () => string;
+export declare const replaceWatchCardPlanRules: (cardPlanRules: CardPlanRules, options?: RequestInit) => Promise<CardPlanRulesWritten>;
+export declare const getReplaceWatchCardPlanRulesMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof replaceWatchCardPlanRules>>, TError, {
+        data: BodyType<CardPlanRules>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof replaceWatchCardPlanRules>>, TError, {
+    data: BodyType<CardPlanRules>;
+}, TContext>;
+export type ReplaceWatchCardPlanRulesMutationResult = NonNullable<Awaited<ReturnType<typeof replaceWatchCardPlanRules>>>;
+export type ReplaceWatchCardPlanRulesMutationBody = BodyType<CardPlanRules>;
+export type ReplaceWatchCardPlanRulesMutationError = ErrorType<void>;
+/**
+ * @summary Replace the household's whole card-plan rule set
+ */
+export declare const useReplaceWatchCardPlanRules: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof replaceWatchCardPlanRules>>, TError, {
+        data: BodyType<CardPlanRules>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof replaceWatchCardPlanRules>>, TError, {
+    data: BodyType<CardPlanRules>;
+}, TContext>;
+/**
+ * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+ */
+export declare const getUpsertWatchCardPlanRulesUrl: () => string;
+export declare const upsertWatchCardPlanRules: (cardPlanRules: CardPlanRules, options?: RequestInit) => Promise<CardPlanRulesWritten>;
+export declare const getUpsertWatchCardPlanRulesMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof upsertWatchCardPlanRules>>, TError, {
+        data: BodyType<CardPlanRules>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof upsertWatchCardPlanRules>>, TError, {
+    data: BodyType<CardPlanRules>;
+}, TContext>;
+export type UpsertWatchCardPlanRulesMutationResult = NonNullable<Awaited<ReturnType<typeof upsertWatchCardPlanRules>>>;
+export type UpsertWatchCardPlanRulesMutationBody = BodyType<CardPlanRules>;
+export type UpsertWatchCardPlanRulesMutationError = ErrorType<void>;
+/**
+ * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+ */
+export declare const useUpsertWatchCardPlanRules: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof upsertWatchCardPlanRules>>, TError, {
+        data: BodyType<CardPlanRules>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof upsertWatchCardPlanRules>>, TError, {
+    data: BodyType<CardPlanRules>;
+}, TContext>;
 /**
  * @summary Look at the budget now (owner only)
  */

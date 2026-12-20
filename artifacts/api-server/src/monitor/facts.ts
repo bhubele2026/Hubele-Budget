@@ -18,6 +18,7 @@ import { loadGoalsWithCurrent } from "../lib/goals";
 import { loadWeeklySplit } from "../lib/weeklySplitStore";
 import { readAnsweredRows } from "../lib/supersededPending";
 import { loadWatchFacts } from "./watchFacts";
+import { loadCardPlanFacts } from "./cardPlan/load";
 import { loadLearnedFacts } from "./learn/loadLearned";
 import type { BillFacts, BillPayment, CategoryFacts, MonitorFacts, RecentRow } from "./types";
 
@@ -49,7 +50,7 @@ export async function loadMonitorFacts(
   ownerUserId: string,
   todayISO: string = householdTodayISO(),
   now: Date = new Date(),
-  opts: { watch?: boolean } = {},
+  opts: { watch?: boolean; force?: boolean } = {},
 ): Promise<MonitorFacts> {
   const cash = await computeCashSignalDetailed(householdId, ownerUserId, { horizonDays: POSITION_HORIZON_DAYS });
   const freshness = await computeBankFreshness(householdId, ownerUserId);
@@ -248,5 +249,7 @@ export async function loadMonitorFacts(
       : {}),
     // (Watch W3) What the household's own history says is normal, read from the stored baselines.
     ...(opts.watch ? { learned: await loadLearnedFacts(householdId, todayISO) } : {}),
+    // (Watch: card plan) The household's own rules and the rows they judge. A read that fails is no card plan, never a failed look.
+    ...(opts.watch ? { cardPlan: await loadCardPlanFacts(householdId, todayISO, { force: opts.force }).catch(() => null) } : {}),
   };
 }

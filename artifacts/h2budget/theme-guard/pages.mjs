@@ -20,7 +20,7 @@ export const PAGES = [
   { id: "transactions", path: "/transactions", ready: ['[data-testid="register-tiles"]', '[data-testid^="row-tx-"]'] },
   { id: "settings", path: "/settings", ready: ['[data-testid="plaid-item-pi-cedar-hollow"]'] },
   // (Fix pass 3) Watch: the open findings, this week's lines and the daily record.
-  { id: "watch", path: "/watch", ready: ['[data-testid="watch-head"]', '[data-testid="watch-open-f1"]', '[data-testid="watch-record-table"]'] },
+  { id: "watch", path: "/watch", ready: ['[data-testid="watch-head"]', '[data-testid="watch-open-f1"]', '[data-testid="watch-record-table"]', '[data-testid="watch-card-plan"]'] },
   // (New bank) The household with a second checking at the card issuer and four cards (`household` → x-household, api/newBank.mjs):
   // Settings → Banks with the Main bank choice, the same with none chosen, Banking asking to pick, and the Cards page with four cards.
   { id: "newbank-banks", path: "/settings", household: "newbank", ready: ['[data-testid="main-bank-list"]', '[data-testid="plaid-item-pi-juniper-cards"]'] },

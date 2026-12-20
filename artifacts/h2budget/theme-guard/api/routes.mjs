@@ -9,6 +9,7 @@ import * as st from "./settingsData.mjs";
 import { whatsNewMe } from "./whatsNew.mjs";
 import { autoDone, needsYou } from "./needsYou.mjs";
 import * as ci from "./clickIn.mjs";
+import { watchCardPlan, watchCardPlanRows } from "./watchCardPlan.mjs";
 import { mainBank } from "./newBank.mjs";
 import { watch, watchMorning, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
@@ -58,6 +59,8 @@ export const GET_EXACT = {
   // "This morning": written once at the morning time (07:00), kept; the page shows that time.
   "/api/watch/morning": () => watchMorning(),
   "/api/watch/week-rows": (q) => watchWeekRows(q),
+  "/api/watch/card-plan": () => watchCardPlan,
+  "/api/watch/card-plan/rows": (q) => watchCardPlanRows(q),
   "/api/watch/learned": () => watchLearned,
   "/api/watch/fixes": () => watchFixes,
   ...st.GET_EXACT,

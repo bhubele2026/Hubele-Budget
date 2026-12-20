@@ -130,7 +130,7 @@ export const agentFindingsTable = pgTable(
     householdOpenIdx: index("agent_findings_household_seen_idx").on(t.householdId, t.lastSeen),
     kindCheck: check(
       "agent_findings_kind_check",
-      sql`${t.kind} in ('bill_increase', 'category_acceleration', 'shortfall_before_income', 'duplicate_charge', 'goal_behind', 'limit_near', 'bank_stale', 'weekly_line', 'weekly_total', 'monthly_line', 'repeat_unplanned', 'new_subscription', 'big_charge', 'bill_late', 'cash_under_cushion', 'debt_pace', 'card_creep', 'pace_ahead', 'price_creep', 'renewal_ahead', 'line_habit', 'category_trend', 'fees_interest')`,
+      sql`${t.kind} in ('bill_increase', 'category_acceleration', 'shortfall_before_income', 'duplicate_charge', 'goal_behind', 'limit_near', 'bank_stale', 'weekly_line', 'weekly_total', 'monthly_line', 'repeat_unplanned', 'new_subscription', 'big_charge', 'bill_late', 'cash_under_cushion', 'debt_pace', 'card_creep', 'pace_ahead', 'price_creep', 'renewal_ahead', 'line_habit', 'category_trend', 'fees_interest', 'card_plan')`,
     ),
     answerCheck: check("agent_findings_answer_check", sql`${t.answer} is null or ${t.answer} in ('expected', 'dismiss')`),
     severityCheck: check("agent_findings_severity_check", sql`${t.severity} in ('info', 'watch', 'high')`),

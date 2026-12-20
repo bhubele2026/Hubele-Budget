@@ -58,6 +58,8 @@ vi.mock("@workspace/api-client-react/features", () => ({
     h.mutationOpts.push(o);
     return { mutate: () => (h.ran += 1), isPending: false, isError: false };
   },
+  // (Watch: card plan) A household with no card-plan rules: the card draws nothing.
+  useGetWatchCardPlan: () => ({ data: { hasRules: false }, isLoading: false, isError: false }),
 }));
 
 import WatchPage from "./index";

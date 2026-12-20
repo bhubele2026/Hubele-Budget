@@ -16,6 +16,7 @@ import { detectLineHabit } from "./lineHabit";
 import { detectPaceAhead, paceKey } from "./paceAhead";
 import { detectPriceCreep } from "./priceCreep";
 import { detectRenewalAhead } from "./renewalAhead";
+import { detectCardPlan } from "../cardPlan/detector";
 import { detectBankStale } from "./bankStale";
 import { detectBillIncrease } from "./billIncrease";
 import { detectCategoryAcceleration } from "./categoryAcceleration";
@@ -56,6 +57,8 @@ export const WATCH_CHECKS: ReadonlyArray<{ kind: FindingKind; run: (facts: Monit
   { kind: "line_habit", run: detectLineHabit },
   { kind: "category_trend", run: detectCategoryTrend },
   { kind: "fees_interest", run: detectFeesInterest },
+  // (Watch: card plan) Once per household day: the household's own card-plan rules against its stored rows.
+  { kind: "card_plan", run: detectCardPlan },
 ];
 
 /**
@@ -72,6 +75,17 @@ export function dropSharedHeadsUp(findings: Finding[]): Finding[] {
     if (!facts.categoryId || !facts.weekStart || (facts.step ?? 0) >= 1) return true;
     return !pace.has(paceKey(facts.categoryId, facts.weekStart));
   });
+}
+
+/**
+ * (Watch: card plan) One open finding per recurring charge across the pair. `repeat_unplanned` already speaks for a charge
+ * (two months, the same amount, a steady day, no plan); while it does, the card-plan finding of the same merchant is not
+ * filed (the Card plan list on the Watch page still names it).
+ */
+export function dropSharedRecurring(findings: Finding[], openKeys: ReadonlyArray<string> = []): Finding[] {
+  const spoken = new Set([...findings.filter((f) => f.kind === "repeat_unplanned").map((f) => f.dedupeKey), ...openKeys.filter((k) => k.startsWith("repeat_unplanned:"))]);
+  if (spoken.size === 0) return findings;
+  return findings.filter((f) => !(f.kind === "card_plan" && f.dedupeKey.startsWith("card_plan:recurring:") && spoken.has(`repeat_unplanned:${f.dedupeKey.slice("card_plan:recurring:".length)}`)));
 }
 
 export type CheckDetail = { status: "ran"; found: number } | { status: "skipped"; reason: string } | { status: "failed"; reason: string };
@@ -100,7 +114,7 @@ export function runWatchChecks(facts: MonitorFacts): { findings: Finding[]; ranK
       detail[c.kind] = { status: "failed", reason: (err instanceof Error ? err.message : String(err)).slice(0, 160) };
     }
   }
-  return { findings: dropSharedHeadsUp(findings), ranKinds, detail };
+  return { findings: dropSharedRecurring(dropSharedHeadsUp(findings), facts.learned?.openKeys), ranKinds, detail };
 }
 
 export function runDetectors(facts: MonitorFacts): Finding[] {

@@ -3407,6 +3407,84 @@ paths:
               schema: { $ref: "#/components/schemas/WatchWeekRows" }
         "400":
           description: A bad date, window or category id
+  /watch/card-plan:
+    get:
+      operationId: getWatchCardPlan
+      tags: [watch, features]
+      summary: The day's card-plan report (followed, broken, coming up, cannot see)
+      description: >-
+        (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows,
+        computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardPlanReportResponse" }
+  /watch/card-plan/rows:
+    get:
+      operationId: getWatchCardPlanRows
+      tags: [watch, features]
+      summary: The rows behind a card-plan line
+      parameters:
+        - in: query
+          name: ids
+          required: true
+          description: Comma-separated transaction ids (at most 100).
+          schema: { type: string, maxLength: 3700 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchWeekRows" }
+        "400":
+          description: A bad id list
+  /watch/card-plan/rules:
+    get:
+      operationId: getWatchCardPlanRules
+      tags: [watch, features]
+      summary: The household's card-plan rules
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardPlanRules" }
+    put:
+      operationId: replaceWatchCardPlanRules
+      tags: [watch, features]
+      summary: Replace the household's whole card-plan rule set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CardPlanRules" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardPlanRulesWritten" }
+        "400":
+          description: The first problem with the body, in one line
+    post:
+      operationId: upsertWatchCardPlanRules
+      tags: [watch, features]
+      summary: Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CardPlanRules" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardPlanRulesWritten" }
+        "400":
+          description: The first problem with the body, in one line
   /watch/run:
     post:
       operationId: runWatch
@@ -9671,6 +9749,69 @@ components:
           description: What the answer cannot see, e.g. "tracking_start:2026-05-01" when `from` was clamped.
           items: { type: string }
 
+    CardPlanLine:
+      type: object
+      required: [check, key, text, ruleRef, txnIds, flag, severity]
+      properties:
+        check: { type: string, enum: [wrong_account, retiring, left_account, credit, cap, recurring, interest, posting, not_linked] }
+        key: { type: string }
+        text: { type: string }
+        ruleRef: { type: [string, "null"] }
+        txnIds: { type: array, items: { type: string } }
+        flag: { type: boolean }
+        severity: { type: string, enum: [info, watch, high] }
+    CardPlanReport:
+      type: object
+      required: [date, followed, broken, comingUp, cannotSee]
+      properties:
+        date: { type: string }
+        followed: { type: array, items: { $ref: "#/components/schemas/CardPlanLine" } }
+        broken: { type: array, items: { $ref: "#/components/schemas/CardPlanLine" } }
+        comingUp: { type: array, items: { $ref: "#/components/schemas/CardPlanLine" } }
+        cannotSee: { type: array, items: { $ref: "#/components/schemas/CardPlanLine" } }
+    CardPlanReportResponse:
+      type: object
+      required: [hasRules, report, text]
+      properties:
+        hasRules: { type: boolean }
+        report: { $ref: "#/components/schemas/CardPlanReport" }
+        text: { type: string }
+    CardPlanAccountInput:
+      type: object
+      required: [key, label]
+      properties:
+        key: { type: string, maxLength: 60 }
+        label: { type: string, maxLength: 120 }
+        mask: { type: [string, "null"], maxLength: 8 }
+        nameContains: { type: [string, "null"], maxLength: 80 }
+        retiringAfter: { type: [string, "null"], description: YYYY-MM-DD }
+    CardPlanRuleInput:
+      type: object
+      required: [ref, kind, label]
+      properties:
+        ref: { type: string, maxLength: 60 }
+        kind: { type: string, enum: [merchant_account, credit, cap, plan_recurring, expected_posting] }
+        label: { type: string, maxLength: 160 }
+        accountKey: { type: [string, "null"] }
+        terms: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }
+        categoryName: { type: [string, "null"], maxLength: 80 }
+        amount: { type: [number, "null"] }
+        period: { type: [string, "null"], enum: [monthly, yearly, null] }
+        dueDate: { type: [string, "null"] }
+        fromDate: { type: [string, "null"] }
+        active: { type: boolean }
+    CardPlanRules:
+      type: object
+      properties:
+        accounts: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/CardPlanAccountInput" } }
+        rules: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/CardPlanRuleInput" } }
+    CardPlanRulesWritten:
+      type: object
+      required: [accounts, rules]
+      properties:
+        accounts: { type: array, items: { $ref: "#/components/schemas/CardPlanAccountInput" } }
+        rules: { type: array, items: { $ref: "#/components/schemas/CardPlanRuleInput" } }
+
     WatchWeekRows:
       type: object
       required: [period, total, liveTotal, count, capped, limit, note, rows]
@@ -10875,7 +11016,7 @@ components:
         id: { type: string }
         kind:
           type: string
-          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep, pace_ahead, price_creep, renewal_ahead, line_habit, category_trend, fees_interest]
+          enum: [bill_increase, category_acceleration, shortfall_before_income, duplicate_charge, goal_behind, limit_near, bank_stale, weekly_line, weekly_total, monthly_line, repeat_unplanned, new_subscription, big_charge, bill_late, cash_under_cushion, debt_pace, card_creep, pace_ahead, price_creep, renewal_ahead, line_habit, category_trend, fees_interest, card_plan]
         severity: { type: string, enum: [info, watch, high] }
         summary: { type: string, description: One plain line with the figures. }
         facts:
