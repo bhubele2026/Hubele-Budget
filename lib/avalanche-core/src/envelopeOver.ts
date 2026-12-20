@@ -8,6 +8,7 @@
  *   over = spent - plan, when positive.
  *   An envelope with spending and no plan is over by ALL of its spending and is `noBudget`.
  *   The extra-to-debt line is never over (it is a payment we choose, not a limit).
+ *   Neither is a line in the Debt payments group (a debt's minimum): a payment owed, not a spending limit.
  *   Over total = the sum of the overs; over count = the envelopes that are over.
  *   Rows sort biggest over first (ties: bigger spend, then name).
  *   Three groups: Bills, Everyday, Debt payments. Income is not an envelope here.
@@ -90,8 +91,10 @@ export function envelopeRow(input: EnvelopeInput): EnvelopeRow {
   const plan = toCents(input.plan);
   const spent = toCents(input.spent);
   const extra = input.extraToDebt === true;
-  const noBudget = !extra && plan <= 0 && spent > 0;
-  const over = extra ? 0 : noBudget ? spent : Math.max(0, spent - plan);
+  // A debt payment (the extra-to-debt line, or any line in the Debt payments group) is never over and never "No budget".
+  const exempt = extra || input.group === "debt";
+  const noBudget = !exempt && plan <= 0 && spent > 0;
+  const over = exempt ? 0 : noBudget ? spent : Math.max(0, spent - plan);
   return {
     id: input.id,
     name: input.name,
