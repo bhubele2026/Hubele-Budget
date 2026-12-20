@@ -52,6 +52,26 @@ const figures = async () => {
   return { spend: f.householdSpend.total, income: f.realIncome, budget };
 };
 
+const weekFigure = async () => {
+  const f = await buildSpendingFacts(H, "2026-12-06", "2026-12-12"); // the week of the payment
+  return JSON.stringify({ total: f.householdSpend.total, byCategory: f.byCategory, rows: f.spendRows.map((r) => [r.id, r.spend]).sort() });
+};
+
+describe("the weekly figure and its rows", () => {
+  it("a 300.00 payment to a newly added card changes neither the figure nor its rows once the pair is in; unpaired it would add 300.00", async () => {
+    const { out, inn } = await seed(true);
+    const unpaired = JSON.parse(await weekFigure());
+    await syncOwnAccountTransfers(H, { today: "2026-12-15" });
+    const paired = await weekFigure();
+    // The same week with neither payment row in the ledger at all.
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, out.id));
+    await db.delete(transactionsTable).where(eq(transactionsTable.id, inn.id));
+    const without = await weekFigure();
+    expect(paired).toBe(without);
+    expect(unpaired.total - JSON.parse(without).total).toBeCloseTo(300, 2);
+  });
+});
+
 describe("a bank payment to a newly linked card", () => {
   beforeEach(async () => { await seed(true); });
 
