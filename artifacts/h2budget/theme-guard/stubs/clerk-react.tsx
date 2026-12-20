@@ -5,8 +5,18 @@
 // (App.tsx, account-menu, WhatsNewMount, auth pages) so any of them can load.
 import type { ReactNode } from "react";
 
+// The perf rig (scripts/perf) signs in as the seeded household's owner: its id comes from here, so the app's own
+// "is the cached data this user's?" check (/me's userId against Clerk's) sees one person. Unset: the fixture.
+const USER_ID = (() => {
+  try {
+    return window.localStorage.getItem("guard:user-id") || "user_fixture_alex";
+  } catch {
+    return "user_fixture_alex";
+  }
+})();
+
 const USER = {
-  id: "user_fixture_alex",
+  id: USER_ID,
   firstName: "Alex",
   lastName: "Rivera",
   fullName: "Alex Rivera",
@@ -49,7 +59,11 @@ export function useClerk() {
     loaded: true,
     user: OUT ? null : USER,
     session: OUT ? null : { id: AUTH.sessionId },
-    addListener: () => () => {},
+    // Like clerk-js, a new listener hears the current state once it is loaded.
+    addListener: (cb?: (r: { user: typeof USER | null }) => void) => {
+      queueMicrotask(() => cb?.({ user: OUT ? null : USER }));
+      return () => {};
+    },
     signOut: async () => {},
     openUserProfile: () => {},
     openSignIn: () => {},

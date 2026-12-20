@@ -10,6 +10,7 @@ import {
   monthLastISO,
   type MonthKey,
 } from "@/components/account-page/month-navigator";
+import { WARM_DEFAULT, WARM_TXN } from "@/lib/warmCache";
 import { AMEX_SOURCES } from "@/lib/amexSources";
 import { cardsPeriodOf } from "@/lib/cardsPeriod";
 import { householdToday } from "@/lib/householdDay";
@@ -61,10 +62,12 @@ export function warmAmex(qc: QueryClient): void {
     void qc.prefetchQuery({
       queryKey: getGetAmexSummaryQueryKey(first.summary),
       queryFn: () => getAmexSummary(first.summary),
+      ...WARM_DEFAULT,
     });
   }
   void qc.prefetchQuery({
     queryKey: getListTransactionsQueryKey(first.list),
     queryFn: () => listTransactions(first.list),
+    ...WARM_TXN,
   });
 }

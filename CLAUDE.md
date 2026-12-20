@@ -89,6 +89,32 @@ to get the household out of debt; correctness and trust beat everything.
   (`lib/pageWarm.ts`) so the first open finds them kept. `RESPONSE_CACHE=off`,
   `PAGE_WARM=off` turn them off. `Server-Timing` on every `/api` response says where the
   time went (`rc.hit` = served from this cache). Measure with `scripts/perf/`.
+- **A return visit paints real content at once (`lib/queryPersist.ts`).** The
+  first screen of each main page is kept in this browser under ONE key
+  (`h2:qc:v1`) for ONE signed-in person and put back into the query cache
+  before the first render, marked stale, so every page mounts on real figures
+  and asks the server again in the background (the figure changes in place with
+  the app's own roll). It is household money data on a browser that may be
+  shared, so the rules are tested: an **allow-list of endpoints**
+  (`persistable`: never an open-ended transaction list, a search, a pop-up's
+  rows, rules, proposed fixes, Ask H2's history), one answer ≤ 160 KB and the
+  store ≤ 1.5 MB, an answer older than a day or from another build is never
+  read, and it is wiped on sign-out and when Clerk names someone else. A
+  restored answer is never written back as fresh; a query a write marked stale
+  leaves the disk copy, and after ANY successful write the restored answers the
+  server has not confirmed this visit leave it too. A new main page's reads go
+  on the allow-list in the same PR.
+- **Nothing waits on something it does not depend on.** A direct open of any
+  main page asks for that page's first reads at module load, beside its chunk
+  and Clerk's boot (`warmRoute` in `App.tsx`), under the page's own keys
+  (`lib/warmRoutes.ts`; `pages/budget/warm.ts` builds Budget's). A lazy card on
+  a main page loads WITH its page (`routePrefetch.ts` chains the card's
+  importer into the route's) and mounts through `WhenLoaded`
+  (`lib/lazyWithPreload.ts`): a `<Suspense>` that has committed a fallback holds
+  the content ~300 ms even when the chunk lands in 20. After the open has paid
+  for itself the shell warms every main page on idle (`WARM_PLAN` in
+  `hooks/useLandingWarmup.ts`; `lib/warmPlan.test.ts` keeps it in step with the
+  bar and `App.tsx`), the chart pages' chunks last.
 - **`routePrefetch.ts` and `App.tsx` move in lockstep on any route change.**
   Old links from the interim app (`/today`, `/activity`, `/plan/*`,
   `/household/*`, `/recap`, `/design`) are mapped in `lib/legacyRoutes.ts`,

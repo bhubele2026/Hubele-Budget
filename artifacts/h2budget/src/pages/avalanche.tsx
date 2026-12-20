@@ -11,7 +11,7 @@
 // was removed at Stage 11).
 
 import { Collapse } from "@/components/collapse";
-import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -31,6 +31,8 @@ import {
 import type { Debt } from "@workspace/api-client-react";
 import { invalidateForecastFamily } from "@/lib/invalidateForecast";
 import { PageSkeleton } from "@/components/page-skeleton";
+import { WhenLoaded, lazyWithPreload } from "@/lib/lazyWithPreload";
+import { importDebtPicture } from "@/lib/routePrefetch";
 import {
   Dialog,
   DialogContent,
@@ -64,7 +66,8 @@ import { useCardNames } from "@/hooks/use-card-names";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // The Picture (Mountain / Race) is its own lazy chunk: it never rides on the landing graph.
-const PicturePanel = lazy(() => import("./debt/picture/PicturePanel"));
+// (PERF) Loaded with the page's own chunk (routePrefetch.importAvalanche), so its frame is never an empty box.
+const PicturePanel = lazyWithPreload(importDebtPicture);
 
 type Filter = "open" | "paid" | "archived";
 const PAID_OFF_EPSILON = 0.005;
@@ -333,7 +336,9 @@ export default function AvalanchePage() {
 
       {settings && openDebts.length > 0 ? (
         <Suspense fallback={<Skeleton className="h-[568px] w-full rounded-card" />}>
-          <PicturePanel draftManualExtra={manualExtraDraft} />
+          <WhenLoaded importer={importDebtPicture} fallback={<Skeleton className="h-[568px] w-full rounded-card" />}>
+            <PicturePanel draftManualExtra={manualExtraDraft} />
+          </WhenLoaded>
         </Suspense>
       ) : null}
 

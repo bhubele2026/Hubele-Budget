@@ -1,14 +1,13 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { preloadImporter } from "@/lib/lazyWithPreload";
+import { WhenLoaded, lazyWithPreload, preloadImporter } from "@/lib/lazyWithPreload";
 import { PageGrid } from "@/components/next";
 import { RefreshBanner } from "@/components/data-state";
 import { useGetAvalancheSettings } from "@workspace/api-client-react";
 import { useSpine } from "@/hooks/useSpine";
-import { useLandingWarmup } from "@/hooks/useLandingWarmup";
 import { lastKnown } from "@/lib/lastKnown";
 import { useReadyMark } from "@/lib/perfMarks";
-import OverviewChecking from "./dashboard/OverviewChecking";
+import OverviewChecking, { importForecastLine } from "./dashboard/OverviewChecking";
 import { CardSkeleton, GoCard } from "./dashboard/overviewParts";
 
 // ⭐ STAGE 2: THE OVERVIEW. It shows nothing of its own: every card is the owning page's code and figures.
@@ -19,11 +18,21 @@ import { CardSkeleton, GoCard } from "./dashboard/overviewParts";
 //   Cards        the Cards page's own summary and week list, opens /amex
 // Everything that reads the `features` module or draws a chart is a lazy chunk behind a same-size placeholder, so the
 // landing weight cap holds. Last-known paint and "Updating…" ride on the spine (`lib/lastKnown.ts`).
-const DebtPaidOffCard = lazy(() => import("@/pages/debt/DebtPaidOffCard").then((m) => ({ default: m.DebtPaidOffCard })));
+// (PERF) `lazyWithPreload`, and every card's chunk is asked for at the open (`warmPayThisWeek`, below): on a return
+// visit, whose numbers are already in memory, the cards then mount with their chunk in hand instead of showing a
+// placeholder until it arrives.
+const importDebtCard = () => import("@/pages/debt/DebtPaidOffCard").then((m) => ({ default: m.DebtPaidOffCard }));
+/** The debt card's own line (a chunk of its own): asked for with the card. */
+const importDebtLine = () => import("@/pages/debt/DebtPaidOffCard").then((m) => m.importPayoffLine());
 const importPayFriday = () => import("./dashboard/PayFridayMount");
-const PayFriday = lazy(importPayFriday);
-const OverBudgetCard = lazy(() => import("./dashboard/OverBudgetCard"));
-const CardsCard = lazy(() => import("./dashboard/CardsCard"));
+const importOverBudget = () => import("./dashboard/OverBudgetCard");
+const importCards = () => import("./dashboard/CardsCard");
+const DebtPaidOffCard = lazyWithPreload(importDebtCard);
+const PayFriday = lazyWithPreload(importPayFriday);
+const OverBudgetCard = lazyWithPreload(importOverBudget);
+const CardsCard = lazyWithPreload(importCards);
+/** Every lazy card on the Overview (the lockstep test reads this list). */
+export const OVERVIEW_CARD_IMPORTERS = [importDebtCard, importPayFriday, importOverBudget, importCards, importForecastLine, importDebtLine] as const;
 
 /**
  * (perf) Start the weekly plan at the open, beside the spine (App.tsx, landing only): the chunk that holds the Debt
@@ -31,6 +40,8 @@ const CardsCard = lazy(() => import("./dashboard/CardsCard"));
  * lazy load and error boundary's to handle.
  */
 export function warmPayThisWeek(qc: QueryClient): void {
+  // The other cards' chunks, beside it (small, from the HTTP cache on a return visit); a failure is each card's own lazy load.
+  for (const imp of OVERVIEW_CARD_IMPORTERS) if (imp !== importPayFriday) void preloadImporter(imp as () => Promise<{ default: never }>).catch(() => {});
   void preloadImporter(importPayFriday).then(
     () =>
       import("./dashboard/warmWeekly").then((m) => m.warmWeekly(qc)),
@@ -52,8 +63,6 @@ function OverviewRefreshBanner() {
 }
 
 export default function DashboardPage() {
-  // Warm the other pages' chunks (and the forecast data) on idle, after the open has paid for itself.
-  useLandingWarmup();
   const spine = useSpine();
   const s = spine.data;
   const lk = lastKnown();
@@ -71,19 +80,27 @@ export default function DashboardPage() {
         <OverviewChecking />
         <GoCard href="/debt" label="Debt paid off" className="span-6" data-testid="overview-debt">
           <Suspense fallback={<CardSkeleton className="h-full min-h-[22rem]" />}>
-            <DebtPaidOffCard className="h-full" />
+            <WhenLoaded importer={importDebtCard} fallback={<CardSkeleton className="h-full min-h-[22rem]" />}>
+              <DebtPaidOffCard className="h-full" />
+            </WhenLoaded>
           </Suspense>
         </GoCard>
         <div className="span-12 empty:hidden" data-testid="overview-friday">
           <Suspense fallback={weekly ? <CardSkeleton className="h-[5.25rem]" /> : null}>
-            <PayFriday />
+            <WhenLoaded importer={importPayFriday} fallback={weekly ? <CardSkeleton className="h-[5.25rem]" /> : null}>
+              <PayFriday />
+            </WhenLoaded>
           </Suspense>
         </div>
         <Suspense fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
-          <OverBudgetCard />
+          <WhenLoaded importer={importOverBudget} fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
+            <OverBudgetCard />
+          </WhenLoaded>
         </Suspense>
         <Suspense fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
-          <CardsCard />
+          <WhenLoaded importer={importCards} fallback={<CardSkeleton className="span-6 min-h-[298px]" />}>
+            <CardsCard />
+          </WhenLoaded>
         </Suspense>
       </PageGrid>
     </div>

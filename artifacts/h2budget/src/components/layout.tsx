@@ -6,7 +6,7 @@ import { Info, LogOut, UserRound } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { prefetchRouteSpeculatively } from "@/lib/routePrefetch";
 import { whenForegroundIdle } from "@/lib/speculative";
-import { HOME_MARKS, WARMUP_GIVE_UP_MS, WARMUP_QUIET_MS } from "@/hooks/useLandingWarmup";
+import { HOME_MARKS, WARMUP_GIVE_UP_MS, WARMUP_QUIET_MS, useLandingWarmup } from "@/hooks/useLandingWarmup";
 import { warmHandlers, warmRoute } from "@/lib/warmRoutes";
 import { cn } from "@/lib/utils";
 import { loadMotionExtra, notePageArrived, takeArrival } from "@/lib/motion";
@@ -278,6 +278,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   // of a press, so the page renders from cache on click (lib/warmRoutes).
   const qc = useQueryClient();
   const prefetch = (rawHref: string) => warmRoute(qc, rawHref);
+  // ⭐ (PERF) After the open has paid for itself, every main page's chunk and first reads are warmed on idle (one pass per
+  // document, whichever page was opened first), so a click on any button paints real content from memory.
+  useLandingWarmup();
 
   // (#perf, perf phase 2) The NEXT LIKELY click, on idle: this section's other tabs.
   const sectionId = section?.id ?? null;

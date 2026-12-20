@@ -14,8 +14,10 @@ import {
   useState,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { isRestoredAnswer } from "@/lib/queryPersist";
 import {
   useGetForecast,
+  getGetForecastQueryKey,
   useGetForecastCashSignal,
   useUpsertForecastResolution,
   useDeleteForecastResolution,
@@ -826,7 +828,9 @@ export default function ForecastPage({
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   })();
   const inboxCount = inbox.length;
-  const cleared = shouldCelebrateClear({ inboxCount, isReconciledToBank });
+  // ⚠️ Not on the device's copy of the last visit (restored, unconfirmed): the one-shot would fire on an old answer.
+  const restoredUnconfirmed = isRestoredAnswer(qc, getGetForecastQueryKey({ days: deferredHorizonDays }), forecastQuery.dataUpdatedAt);
+  const cleared = shouldCelebrateClear({ inboxCount, isReconciledToBank, restoredUnconfirmed });
   const prevClearedRef = useRef<boolean | null>(null);
 
   // Single effect handles both hydration and transition so ordering is

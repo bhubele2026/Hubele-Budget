@@ -52,3 +52,17 @@ e2e helpers (`artifacts/h2budget/e2e/helpers/clerk.ts`) could drive a real sign-
   reports the process's CPU time per request alongside.
 - A shared ledger build (`lib/ledgerShare.ts`) counts once, for the request that started it; the others show
   `share;desc="1 joined"`. A 90-day build that prices the weekly plan includes its 400-day base's time.
+
+## The client half: time to REAL content per page (`client-open.mjs`)
+
+```sh
+# after seed.mts and the two builds above (web-dist + server-dist in PERF_DIR):
+PERF_DIR=… LAT=1500 RUNS=2 node scripts/perf/client-open.mjs   # [ONLY=/home,/budget] [DEBUGSK=1] [DUMPKEYS=1]
+```
+
+Per main page (Overview, Banking, Cards, Budget, Debt, Forecast, Watch), in ms to the first frame with no skeleton and a
+money figure on screen: `cold` (a fresh profile), `return` (the same profile, a new tab: what the app kept on the device),
+`nav` (a click from Overview after the idle warm-up) and `nav0` (the same click made at once). `LAT` holds every `/api`
+response back by that many ms (a proxy in front of the server): the artificially slow API. It also prints each page's
+`/api` request starts and ends, so a call that starts late (a waterfall) shows. `DEBUGSK=1` logs which skeleton is up, frame
+by frame, on each open.

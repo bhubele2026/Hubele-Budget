@@ -23,7 +23,8 @@ import {
   getListPlaidItemsQueryKey,
   getListTransactionsQueryKey,
 } from "@workspace/api-client-react";
-import { warmHandlers, warmRoute } from "./warmRoutes";
+import { warmHandlers } from "./warmRoutes";
+import { warmRoute } from "./warmRoutesData";
 import { bankingDefaultSummaryParams } from "@/pages/banking/reviewParams";
 import { amexFirstParams } from "@/pages/amexQueries";
 import { chaseFirstFilter } from "@/pages/transactions/warm";
@@ -55,7 +56,8 @@ const settle = () => vi.waitFor(() => expect(keys.length).toBeGreaterThan(0));
 describe("warmRoute — each section warms its real first queries", () => {
   it("Banking: the review's first call (summary + first pages), Needs you and the Plaid items", async () => {
     warmRoute(qc, "/banking");
-    await vi.waitFor(() => expect(keys.length).toBe(3));
+    await vi.waitFor(() => expect(keys.length).toBe(4));
+    expect(has(getListCategoriesQueryKey())).toBe(true); // (PERF) Needs you mounts after the review: its list is asked beside it
     expect(has(getGetBankingReviewQueryKey(bankingDefaultSummaryParams(NOW)))).toBe(true);
     // (perf phase 2) The page's own Needs-you key (needsYouApi.ts), asked beside the review.
     expect(has(getGetBankingNeedsYouQueryKey())).toBe(true);
@@ -64,7 +66,7 @@ describe("warmRoute — each section warms its real first queries", () => {
 
   it("Banking from a tile that names its account warms that account's review", async () => {
     warmRoute(qc, "/banking?account=c1");
-    await vi.waitFor(() => expect(keys.length).toBe(3));
+    await vi.waitFor(() => expect(keys.length).toBe(4));
     expect(has(getGetBankingReviewQueryKey(bankingDefaultSummaryParams(NOW, "c1")))).toBe(true);
   });
 

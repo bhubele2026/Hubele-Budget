@@ -1,14 +1,8 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  getForecast,
-  getGetForecastQueryKey,
-  getForecastCashSignal,
-  getGetForecastCashSignalQueryKey,
-  listDebts,
-  getListDebtsQueryKey,
-} from "@workspace/api-client-react";
-import { prefetchRouteSpeculatively } from "@/lib/routePrefetch";
+import { useLocation } from "wouter";
+import { CHART_ROUTES, prefetchRouteSpeculatively } from "@/lib/routePrefetch";
+import { warmRouteData } from "@/lib/warmRoutes";
 import { markReady } from "@/lib/perfMarks";
 import { whenForegroundIdle } from "@/lib/speculative";
 
@@ -40,48 +34,20 @@ import { whenForegroundIdle } from "@/lib/speculative";
  * (`prefetchRouteSpeculatively`); its data is warmed either way.
  */
 
-type WarmStage = { href: string; warm: (qc: ReturnType<typeof useQueryClient>) => void };
-
-const warmForecastBundle = (qc: ReturnType<typeof useQueryClient>) => {
-  void qc.prefetchQuery({
-    queryKey: getGetForecastQueryKey({ days: 90 }),
-    queryFn: () => getForecast({ days: 90 }),
-  });
-  void qc.prefetchQuery({
-    queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
-    queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
-  });
-};
-
-// ⭐ C11 — the landing IS the dashboard now, and it reads its own data (spine,
-// money position, accounts, bills, debts, cash signal). Idle time warms the
-// NEXT click: the area pages' chunks, and the forecast bundle the Forecast and
-// Review pages read.
-const STAGES: WarmStage[] = [
-  {
-    href: "/banking",
-    // The command center's chunk; its data is the LAST stage (below).
-    warm: () => {},
-  },
-  // (Stage 7) Bills carries no chart; the forecast bundle warmed with it is the one /forecast reads.
-  { href: "/bills", warm: warmForecastBundle },
-  // (Stage 3) Review is Reconcile now: /banking, already warmed above.
-  {
-    href: "/avalanche",
-    warm: (qc) => {
-      void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
-    },
-  },
-  {
-    // Banking's first reads (the review summary and Needs you) under the page's own keys
-    // (`warmBanking`, the hover warm's). Both are built from the ledger on the server, so
-    // they go last, behind the forecast bundle, and only under the same idle rules.
-    href: "/banking",
-    warm: (qc) => {
-      void import("@/pages/banking/reviewParams").then((m) => m.warmBanking(qc)).catch(() => {});
-    },
-  },
-];
+/**
+ * ⭐ (PERF) WHAT THE IDLE WARM-UP BUYS, IN ORDER: every main page's chunk and its first reads, under the pages' own keys
+ * (`warmRoute`'s data half), so a click on any of the six buttons paints real content from memory. The order is the
+ * likely next click first (the work page, then the plan, then the cards); the page the person is on is skipped. A
+ * page that draws a chart is warmed for DATA at once but its chunk (which carries the chart library) only after the
+ * speculative rule allows it (`prefetchRouteSpeculatively`), and the chart chunks get their own last stage, still
+ * under every idle rule: they are never imported by the landing route, only fetched here.
+ *
+ * ⚠️ THIS LIST AND THE ROUTES MOVE TOGETHER: `warmPlan.test.ts` fails when a main page of the nav (`lib/navModel.ts`)
+ * is missing from it, when an entry has no route chunk, or when a href is not a route in App.tsx.
+ */
+export const WARM_PLAN: readonly string[] = ["/banking", "/budget", "/amex", "/debt", "/forecast", "/watch"];
+/** Pages whose chunk statically carries the chart library: preloaded last, on idle only. */
+export const WARM_CHART_STAGE = "charts";
 
 /** After this long the warm-up stops waiting for the real-number marks (the quiet and device rules still hold). */
 export const WARMUP_GIVE_UP_MS = 15_000;
@@ -96,30 +62,47 @@ let warmed = false;
 
 export function useLandingWarmup(): void {
   const qc = useQueryClient();
+  const [location] = useLocation();
+  const here = location.split(/[?#]/)[0]!;
+  const onHome = here === "/home" || here === "/";
   useEffect(() => {
     if (warmed || typeof window === "undefined") return;
     const timers: number[] = [];
     const cancel = whenForegroundIdle(
       qc,
-      { marks: HOME_MARKS, quietMs: WARMUP_QUIET_MS, giveUpMs: WARMUP_GIVE_UP_MS },
+      // Home's own numbers first (its marks); any other page has only the quiet rule (nothing in flight, nothing loading).
+      { marks: onHome ? HOME_MARKS : undefined, quietMs: WARMUP_QUIET_MS, giveUpMs: WARMUP_GIVE_UP_MS },
       () => {
         warmed = true;
         markReady("h2:warmup-start"); // (PERF-0) when the warm-up began, for traces
-        STAGES.forEach((stage, i) => {
+        const stages = WARM_PLAN.filter((h) => h !== here);
+        stages.forEach((href, i) => {
           timers.push(
             window.setTimeout(() => {
-              prefetchRouteSpeculatively(stage.href);
-              stage.warm(qc);
+              // Not while a write is in flight (its answer could be read before the write lands): the write's own
+              // invalidation and the next page that reads it ask again.
+              if (qc.isMutating() > 0) return;
+              prefetchRouteSpeculatively(href);
+              warmRouteData(qc, href);
             }, i * STAGE_GAP_MS),
           );
         });
+        // The chart library's chunks, last: they are the heaviest and the least likely to matter before the data is in.
+        timers.push(
+          window.setTimeout(() => {
+            // The speculative rule still holds: a chart page's chunk comes only once a chart is on screen.
+            for (const href of CHART_ROUTES) prefetchRouteSpeculatively(href);
+          }, stages.length * STAGE_GAP_MS),
+        );
       },
     );
-    // Leaving Home (or unmounting) cancels the wait and every stage not yet run.
+    // Unmounting the shell cancels the wait and every stage not yet run.
     return () => {
       cancel();
       for (const t of timers) window.clearTimeout(t);
     };
+    // Once per document: the wait is planned from the first page the shell shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qc]);
 }
 

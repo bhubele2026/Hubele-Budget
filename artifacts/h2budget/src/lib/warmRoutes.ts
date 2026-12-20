@@ -1,23 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import {
-  getAvalancheExtra,
-  getAvalancheSettings,
-  getBillsSummary,
-  getBudgetMonth,
-  getForecast,
-  getForecastCashSignal,
-  getGetAvalancheExtraQueryKey,
-  getGetAvalancheSettingsQueryKey,
-  getGetBillsSummaryQueryKey,
-  getGetBudgetMonthQueryKey,
-  getGetForecastCashSignalQueryKey,
-  getGetForecastQueryKey,
-  getListCategoriesQueryKey,
-  getListDebtsQueryKey,
-  listCategories,
-  listDebts,
-} from "@workspace/api-client-react";
 import { prefetchRoute } from "./routePrefetch";
+
+// (PERF) The ENTRY-resident half of the warm-up. The data half (`warmRoutesData.ts`: every page's first reads, with the
+// request functions they call) is not needed before the first paint, so it loads with a dynamic import and stays out of
+// the landing JS (scripts/check-entry-graph.mjs). The route's chunk is still asked for synchronously.
 
 /**
  * (P4) ⭐ EACH SECTION WARMS ITS REAL FIRST QUERIES.
@@ -41,54 +27,16 @@ export function warmHandlers(warm: (href: string) => void, href: string) {
   return { onMouseEnter: go, onFocus: go, onPointerDown: go, onTouchStart: go };
 }
 
-/** The path alone: no query, no `#fragment` (`/banking#needs-you` warms Banking). */
-const pathOf = (href: string) => href.split(/[?#]/)[0]!;
-const lazyWarm = (load: () => Promise<void>) => void load().catch(() => {});
 
-/** (Q4) Every ledger row's category word reads this list: warmed so it is not "Unknown" on the first paint. */
-function warmCategories(qc: QueryClient): void {
-  void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
+const pathOf = (href: string) => href.split(/[?#]/)[0]!;
+
+/** A route's first READS only, no chunk (the data module loads on first use). */
+export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
+  void import("./warmRoutesData").then((m) => m.warmRouteData(qc, hrefWithHash)).catch(() => {});
 }
 
 export function warmRoute(qc: QueryClient, hrefWithHash: string): void {
-  const rawHref = hrefWithHash.split("#")[0]!;
-  const href = pathOf(rawHref);
   // The route's JS chunk first: the data is no use before the page can render it.
-  prefetchRoute(href);
-  const query = new URLSearchParams(rawHref.includes("?") ? rawHref.slice(rawHref.indexOf("?") + 1) : "");
-  if (href === "/banking") {
-    // A tile names its account (`?account=`); that is the account the page asks for.
-    const account = query.get("account") ?? "";
-    lazyWarm(async () => (await import("@/pages/banking/reviewParams")).warmBanking(qc, account));
-  } else if ([...query.keys()].some((k) => !(href.startsWith("/forecast") && (k === "horizon" || k === "day")))) {
-    // A link that names a month, card or period asks for a view the empty address does not: no guess.
-    return;
-  } else if (href === "/transactions") {
-    lazyWarm(async () => (await import("@/pages/transactions/warm")).warmChase(qc));
-    warmCategories(qc);
-  } else if (href === "/amex") {
-    lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
-    warmCategories(qc);
-  } else if (href === "/forecast/overview" || href === "/forecast" || href === "/review") {
-    // Review renders the same ForecastPage in a different mode, reading the identical bundle.
-    void qc.prefetchQuery({ queryKey: getGetForecastQueryKey({ days: 90 }), queryFn: () => getForecast({ days: 90 }) });
-    void qc.prefetchQuery({
-      queryKey: getGetForecastCashSignalQueryKey({ horizonDays: 90 }),
-      queryFn: () => getForecastCashSignal({ horizonDays: 90 }),
-    });
-  } else if (href === "/debt" || href === "/avalanche" || href === "/debts") {
-    void qc.prefetchQuery({ queryKey: getListDebtsQueryKey(), queryFn: () => listDebts() });
-    void qc.prefetchQuery({ queryKey: getGetAvalancheSettingsQueryKey(), queryFn: () => getAvalancheSettings() });
-    void qc.prefetchQuery({ queryKey: getGetAvalancheExtraQueryKey(), queryFn: () => getAvalancheExtra() });
-  } else if (href === "/bills") {
-    // The Bills page asks for its month by name (this month's first day), so that is the key warmed.
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-    void qc.prefetchQuery({ queryKey: getGetBillsSummaryQueryKey({ month }), queryFn: () => getBillsSummary({ month }) });
-  } else if (href === "/budget") {
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-    void qc.prefetchQuery({ queryKey: getGetBudgetMonthQueryKey(month), queryFn: () => getBudgetMonth(month) });
-    void qc.prefetchQuery({ queryKey: getListCategoriesQueryKey(), queryFn: () => listCategories() });
-  }
+  prefetchRoute(pathOf(hrefWithHash.split("#")[0]!));
+  warmRouteData(qc, hrefWithHash);
 }

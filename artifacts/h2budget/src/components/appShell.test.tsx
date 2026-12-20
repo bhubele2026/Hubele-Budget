@@ -46,6 +46,9 @@ vi.mock("@workspace/api-client-react", () => ({
   getGetAvalancheSettingsQueryKey: () => ["/api/avalanche/settings"],
   getAvalancheSettings: vi.fn(),
   getGetAvalancheExtraQueryKey: () => ["/api/avalanche/extra"],
+  // The idle warm-up of every page runs in the shell now (hooks/useLandingWarmup.ts).
+  getListDebtBalanceHistoryQueryKey: () => ["/api/debts/balance-history"],
+  listDebtBalanceHistory: vi.fn(),
   getAvalancheExtra: vi.fn(),
   getGetSettingsQueryKey: () => ["/api/settings"],
   getListPlaidItemsQueryKey: () => ["/api/plaid/items"],

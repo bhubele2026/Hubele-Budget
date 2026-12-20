@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { Suspense } from "react";
+import { Component, Suspense, type ReactNode } from "react";
 import { render, screen, act, cleanup } from "@testing-library/react";
-import { lazyWithPreload } from "./lazyWithPreload";
+import { WhenLoaded, lazyWithPreload } from "./lazyWithPreload";
 
 const Page = () => <div data-testid="page">page</div>;
 
@@ -49,5 +49,75 @@ describe("lazyWithPreload", () => {
     await Lazy.preload();
     await Lazy.preload();
     expect(importer).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("WhenLoaded: the frame now, the content the moment the chunk is in (never a Suspense throttle later)", () => {
+  it("shows the frame, then swaps the card in at once when the chunk arrives, with no Suspense fallback of its own", async () => {
+    vi.useFakeTimers();
+    let release: (m: { default: typeof Page }) => void = () => {};
+    const importer = () => new Promise<{ default: typeof Page }>((r) => (release = r));
+    const Lazy = lazyWithPreload(importer);
+    render(
+      <Suspense fallback={<div data-testid="net" />}>
+        <WhenLoaded importer={importer} fallback={<div data-testid="frame" />}>
+          <Lazy />
+        </WhenLoaded>
+      </Suspense>,
+    );
+    expect(screen.getByTestId("frame")).toBeTruthy();
+    expect(screen.queryByTestId("net")).toBeNull();
+    // 20 ms after the chunk lands the card is there: React's 300 ms reveal hold is not in this path.
+    await act(async () => {
+      release({ default: Page });
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(screen.getByTestId("page")).toBeTruthy();
+    expect(screen.queryByTestId("frame")).toBeNull();
+    expect(screen.queryByTestId("net")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("an already-loaded chunk renders the card on the very first commit", async () => {
+    const importer = () => Promise.resolve({ default: Page });
+    const Lazy = lazyWithPreload(importer);
+    await act(async () => {
+      await Lazy.preload();
+    });
+    render(
+      <WhenLoaded importer={importer} fallback={<div data-testid="frame" />}>
+        <Lazy />
+      </WhenLoaded>,
+    );
+    expect(screen.getByTestId("page")).toBeTruthy();
+    expect(screen.queryByTestId("frame")).toBeNull();
+  });
+
+  it("a chunk that fails to load hands over to the card's own load (its error boundary), never a frame forever", async () => {
+    const importer = () => Promise.reject(new Error("offline"));
+    const Lazy = lazyWithPreload(importer as never);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+      state = { failed: false };
+      static getDerivedStateFromError() {
+        return { failed: true };
+      }
+      render() {
+        return this.state.failed ? <div data-testid="boundary" /> : this.props.children;
+      }
+    }
+    render(
+      <Boundary>
+        <Suspense fallback={<div data-testid="net" />}>
+          <WhenLoaded importer={importer} fallback={<div data-testid="frame" />}>
+            <Lazy />
+          </WhenLoaded>
+        </Suspense>
+      </Boundary>,
+    );
+    await act(async () => {});
+    expect(screen.queryByTestId("frame")).toBeNull();
+    expect(await screen.findByTestId("boundary")).toBeTruthy();
+    spy.mockRestore();
   });
 });

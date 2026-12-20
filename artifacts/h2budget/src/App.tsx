@@ -21,7 +21,6 @@ import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 
 import { Toaster } from "@/components/ui/toaster";
-import { PlaidReconnectListener } from "@/components/plaid-reconnect-listener";
 import { VersionUpdatePrompt } from "@/components/version-update-prompt";
 import { WhatsNewMount } from "@/components/whats-new/WhatsNewMount";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -30,7 +29,7 @@ import { PageErrorBoundary } from "@/components/page-error-boundary";
 import { askForSpineAgainIfFailed, askForUnauthorizedAgain, clerkHasSettled, isUnauthorized, noteClerkSettled } from "@/lib/spineRecovery";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { oldRouteTarget } from "@/lib/legacyRoutes";
-import { onWriteSuccess } from "@/lib/mutationInvalidation";
+import { cancelUnobservedFetches, onWriteSuccess } from "@/lib/mutationInvalidation";
 import { recordDataAsOf, resetDataAsOf } from "@/lib/dataAsOf";
 import { useRefetchMoneyOnReturn } from "@/hooks/useRefetchMoneyOnReturn";
 import { confirmAppearance } from "@/lib/theme";
@@ -39,6 +38,7 @@ import { startPerfNavigation } from "@/lib/perfMarks";
 import { makeGlideNav } from "@/lib/motion";
 import { mustClearForClerkUser } from "@/lib/clerkUserSwitch";
 import { dropLastKnown, lastKnown, seedLastKnown } from "@/lib/lastKnown";
+import { dropPersisted, noteRestored, readHintedUser, restoreQueries, restoredUserId, trackFetched, writeHintedUser } from "@/lib/queryPersist";
 // Auth pages stay eagerly imported — they're on the unauthenticated
 // critical path (and are small), so code-splitting them would only add
 // a render-blocking chunk fetch before the user can even sign in.
@@ -68,12 +68,17 @@ import {
   prefetchRoute,
   whenRouteChunkLoaded,
 } from "./lib/routePrefetch";
+import { warmRoute } from "./lib/warmRoutes";
 
 // (#819) Route-level code splitting. Each page is loaded on demand so the
 // initial bundle no longer carries every page (and their heavy deps like
 // recharts) up front. Navigating to a route fetches just that route's
 // chunk, which is cached for subsequent visits. Behavior is unchanged —
 // a brief <Suspense> fallback shows while a route's chunk streams in.
+// (PERF) The Plaid reconnect launcher only answers a `plaid:reconnect` event raised after a failed sync, long after the first
+// paint: its chunk (with the Plaid Link wrapper and the sync hook, ~14 KB) stays off the landing JS. It mounts at once,
+// without a fallback, so the listener is attached a moment after the shell is up.
+const PlaidReconnectListener = lazyWithPreload(() => import("@/components/plaid-reconnect-listener").then((m) => ({ default: m.PlaidReconnectListener })));
 const CommandCenterPage = lazyWithPreload(importCommandCenter);
 const ForecastPage = lazyWithPreload(importForecast);
 const AvalanchePage = lazyWithPreload(importAvalanche);
@@ -115,6 +120,11 @@ const mutationCache = new MutationCache({
   // from this very cache, and the types go circular (TS7022).
   // (PR14 review M3) A write whose `meta` opts out (OWN_INVALIDATION) invalidates
   // exactly what it moves itself, once.
+  // ⚠️ (PERF) A warm-up read still in flight when a write starts (nobody is looking at it) would land the PRE-write answer
+  // as fresh data. Cancel those; the write's invalidation then marks them stale, and the next reader asks again.
+  onMutate: () => {
+    cancelUnobservedFetches(queryClient);
+  },
   onSuccess: (_data, _variables, _context, mutation) => {
     onWriteSuccess(queryClient, mutation);
   },
@@ -256,11 +266,14 @@ if (typeof window !== "undefined") {
 //
 // `h2:auth-hint` records that this browser has resolved to a signed-in session
 // before. When it is set we paint the shell immediately and let Clerk catch up.
-// It is a HINT, never an authorisation: it gates pixels, not data. The shell it
-// unlocks contains zero numbers, and every byte of real data still requires the
-// server to accept the session cookie — so the worst case for a stale hint is
-// that a signed-out visitor sees an empty navy frame for a moment before being
-// redirected to /sign-in.
+// It is a HINT, never an authorisation: it gates pixels, not data. Every byte of
+// fresh data still requires the server to accept the session cookie. ⚠️ The shell
+// is no longer number-free on a return open: the device's copy of the last visit
+// (lib/queryPersist.ts) paints at once, but ONLY for the person this browser last
+// resolved as signed in (`h2:auth-user`, written beside this hint at a signed-in
+// resolve): a copy kept for anyone else is wiped unread, and Clerk answering
+// signed-out or as someone else empties the cache and the copy
+// (ProtectedShell / ClerkQueryClientCacheInvalidator below).
 const AUTH_HINT_KEY = "h2:auth-hint";
 
 function readAuthHint(): boolean {
@@ -276,7 +289,10 @@ function readAuthHint(): boolean {
 function writeAuthHint(on: boolean): void {
   try {
     if (on) window.localStorage.setItem(AUTH_HINT_KEY, "1");
-    else window.localStorage.removeItem(AUTH_HINT_KEY);
+    else {
+      window.localStorage.removeItem(AUTH_HINT_KEY);
+      writeHintedUser(null);
+    }
   } catch {
     /* storage unavailable — the hint is an optimisation, never a requirement */
   }
@@ -332,9 +348,17 @@ function hasSessionCookie(): boolean {
 //     signed in (`askForSpineAgainIfFailed`), as on the hint path.
 const EARLY_LANDING =
   typeof window !== "undefined" && onLanding() && (readAuthHint() || hasSessionCookie());
+// ⭐ (PERF) Signed in on this device before: the last visit's first screens go back into the cache NOW, before the
+// first render, marked stale, so every main page paints real content at once and asks again in the background
+// (lib/queryPersist.ts: allow-list, one person, a day, this build; wiped on sign-out). A hint gates pixels only.
+if (typeof window !== "undefined") trackFetched(queryClient);
+if (typeof window !== "undefined" && readAuthHint()) restoreQueries(queryClient, { userId: readHintedUser() });
 if (EARLY_LANDING) {
   // (PERF) Signed in on this device before: paint Home's last numbers at once (lib/lastKnown.ts); asked again below.
-  if (readAuthHint()) seedLastKnown(queryClient, getGetSpineQueryKey());
+  if (readAuthHint()) {
+    seedLastKnown(queryClient, getGetSpineQueryKey());
+    noteRestored(queryClient, getGetSpineQueryKey());
+  }
   void queryClient
     .prefetchQuery({
       queryKey: getGetSpineQueryKey(),
@@ -350,6 +374,8 @@ if (EARLY_LANDING) {
   // starts here too, beside the spine, instead of when the landing first renders
   // and Suspense lets it retry; its plan is asked as soon as that chunk runs.
   warmPayThisWeek(queryClient);
+  // (PERF) ... and the reads behind the lazy cards (over budget, cards, debt) start here too.
+  warmRoute(queryClient, "/home");
 }
 
 const clerkPubKey = publishableKeyFromHost(
@@ -374,7 +400,15 @@ function stripBase(path: string): string {
 // route first renders. Same map and dedupe as a nav hover; the landing has no
 // chunk (it is the entry) and an unknown path warms nothing.
 if (typeof window !== "undefined") {
-  prefetchRoute(stripBase(window.location.pathname));
+  const here = stripBase(window.location.pathname);
+  if (!onLanding() && (readAuthHint() || hasSessionCookie())) {
+    // ⭐ (PERF) A DIRECT OPEN OF ANY MAIN PAGE asks for its first reads NOW, beside its chunk and Clerk's boot, under the
+    // page's own keys (lib/warmRoutes): they used to start only after the chunk had arrived and the page had mounted, and
+    // the ones behind a lazy card or a settings gate a round trip after that. Same reason and same guard as the spine above.
+    warmRoute(queryClient, here + window.location.search);
+  } else {
+    prefetchRoute(here);
+  }
 }
 
 const clerkAppearance = {
@@ -469,7 +503,7 @@ const HAD_AUTH_HINT = typeof window !== "undefined" && readAuthHint();
 function ProtectedShell() {
   const [location] = useLocation();
   const search = useSearch();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId: clerkUserId } = useAuth();
   // (PERF-0) Each route change is a new page view for the ready marks (lib/perfMarks.ts). A layout effect, so it
   // runs before the new page's own effects leave their marks.
   const perfPath = useRef(location);
@@ -497,11 +531,15 @@ function ProtectedShell() {
   useEffect(() => {
     if (!isLoaded) return;
     writeAuthHint(Boolean(isSignedIn));
+    if (isSignedIn && clerkUserId) writeHintedUser(clerkUserId);
     noteClerkSettled();
     // Clerk says signed OUT after the optimistic routes mounted: nothing the
     // cookie fetched for them may stay in memory.
-    if (!isSignedIn) queryClient.clear();
-  }, [isLoaded, isSignedIn]);
+    if (!isSignedIn) {
+      queryClient.clear();
+      dropPersisted();
+    }
+  }, [isLoaded, isSignedIn, clerkUserId]);
 
   // (#perf) A query that went out before Clerk refreshed the ~60 s session
   // cookie and got a 401 is asked again, once, when Clerk reports signed in.
@@ -630,19 +668,27 @@ function ClerkQueryClientCacheInvalidator() {
     if (isLoaded && !isSignedIn) {
       qc.clear();
       dropLastKnown();
+      dropPersisted();
+      writeHintedUser(null); // nobody is signed in: another tab's late flush has no one to write for
     }
   }, [isLoaded, isSignedIn, qc]);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const fetchedFor = () => qc.getQueryData<{ userId?: string }>(getGetMeQueryKey())?.userId ?? lastKnown()?.u ?? null;
+    const fetchedFor = () =>
+      qc.getQueryData<{ userId?: string }>(getGetMeQueryKey())?.userId ?? lastKnown()?.u ?? restoredUserId() ?? null;
     let stopSaving: (() => void) | null = null;
+    let stopPersisting: (() => void) | null = null;
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
+      // Who this device's copy may paint for (read at the next open, before anything renders); signed out clears it (below), so a
+      // late flush from another tab cannot write the previous person's copy back (queryPersistSave).
+      if (userId) writeHintedUser(userId);
       // (perf phase 2) Clerk's first word too: what the cookie fetched early must be this user's (/me says whose).
       if (mustClearForClerkUser(prevUserIdRef.current, userId, fetchedFor())) {
         qc.clear();
         resetDataAsOf();
         dropLastKnown();
+        dropPersisted();
       }
       // (PERF) Keep this person's last numbers on the device (lazy chunk).
       if (userId && userId !== prevUserIdRef.current) {
@@ -650,6 +696,16 @@ function ClerkQueryClientCacheInvalidator() {
         void import("@/lib/lastKnownSave").then((m) => {
           stopSaving = m.persistLastKnown(qc, userId);
         });
+        // (PERF) ... and the first screens of every main page (lib/queryPersist.ts), for this person only.
+        stopPersisting?.();
+        void import("@/lib/queryPersistSave").then((m) => {
+          stopPersisting = m.persistQueries(qc, userId);
+        });
+      }
+      // Signed out: nothing more is written for anyone (and what was kept went with the sign-out above).
+      if (!userId) {
+        stopPersisting?.();
+        stopPersisting = null;
       }
       prevUserIdRef.current = userId;
     });
@@ -662,12 +718,14 @@ function ClerkQueryClientCacheInvalidator() {
       if (who && me && me !== who) {
         qc.clear();
         resetDataAsOf();
+        dropPersisted();
       }
     });
     return () => {
       unsubscribe();
       offMe();
       stopSaving?.();
+      stopPersisting?.();
     };
   }, [addListener, qc]);
   // (T1) Back to this tab: the balance reads older than a minute are asked again.
@@ -702,7 +760,9 @@ function ClerkProviderWithRoutes() {
               update mode whenever any surface (sync-error toast,
               Settings → Recent activity row) dispatches the
               "plaid:reconnect" event for a specific itemId. */}
-          <PlaidReconnectListener />
+          <Suspense fallback={null}>
+            <PlaidReconnectListener />
+          </Suspense>
           {/* (#823) Non-intrusive "a new version is available" banner.
               Polls /api/version and prompts a one-click reload when a
               new bundle has been deployed. No-op in dev. */}
