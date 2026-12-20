@@ -145,6 +145,27 @@ describe("a payment to many debts reads as a count, the names one click away", (
   });
 });
 
+// The Next list: a row with more than two debts reads as a count, as the top figure does; the names open on a click.
+describe("the Next list counts a row's debts", () => {
+  const four = Array.from({ length: 4 }, (_, i) => ({ debtId: `d${i}`, name: `Card ${i + 1}`, amount: 25, paidOff: false }));
+  it("a Next row with four debts reads '4 debts' and a click lists all four names", () => {
+    plan.current = weekly({ weeks: [week(), week({ date: "2030-01-11", targets: four, paid: 100 })] });
+    opened.sources = [];
+    wrap(<PayThisFridayCard chips={<span>chip</span>} monthly={null} />);
+    expect(screen.getByTestId("avalanche-week-debts-2030-01-11").textContent).toBe("4 debts");
+    expect(screen.getByTestId("avalanche-week-2030-01-11").textContent).not.toContain("Card 1");
+    fireEvent.click(screen.getByTestId("avalanche-week-debts-open-2030-01-11"));
+    expect(opened.sources).toHaveLength(1);
+    expect(opened.sources[0]!.query.initialData.pieces.map((p) => p.label)).toEqual(four.map((t) => t.name));
+  });
+  it("a two-debt Next row keeps both names", () => {
+    plan.current = weekly({ weeks: [week(), week({ date: "2030-01-11", targets: four.slice(0, 2), paid: 50 })] });
+    wrap(<PayThisFridayCard chips={<span>chip</span>} monthly={null} />);
+    expect(screen.getByTestId("avalanche-week-2030-01-11").textContent).toContain("Card 1 + Card 2");
+    expect(screen.queryByTestId("avalanche-week-debts-open-2030-01-11")).toBeNull();
+  });
+});
+
 describe("shortDay", () => {
   it("is a household day with no timezone shift", () => {
     expect(shortDay("2026-12-25")).toBe("Dec 25");

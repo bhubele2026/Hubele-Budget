@@ -121,6 +121,22 @@ function usePayPieces(s: PayThisFridayState) {
   return { details, thisWeek, forWeek, open };
 }
 
+/** A Next row's debts: more than two read as a count ("4 debts", as the Pay this Friday figure does), the names one click away; else the names. */
+function NextWords({ w, names, onOpen }: { w: { date: string; targets: ReadonlyArray<unknown> }; names: string; onOpen: (el: HTMLElement | null) => void }) {
+  const counted = countedDebtWords(w.targets, names);
+  if (!counted.counted) return <span className="truncate text-foreground" title={names}>{names}</span>;
+  return (
+    <Clickable
+      label={`Show the ${counted.text} to pay on ${shortDay(w.date)}`}
+      onOpen={onOpen}
+      className="!min-h-0 -ml-2 justify-start px-2"
+      data-testid={`avalanche-week-debts-open-${w.date}`}
+    >
+      <span className="truncate text-foreground" data-testid={`avalanche-week-debts-${w.date}`}>{counted.text}</span>
+    </Clickable>
+  );
+}
+
 /** The paid chip (the latest press) and its Undo. Nothing when no press is on record. */
 function PaidAndUndo({ s }: { s: PayThisFridayState }) {
   if (!s.lastPaid) return null;
@@ -325,7 +341,7 @@ export function PayThisFridayCard({
                 className="grid grid-cols-subgrid col-span-4 items-center py-1.5 text-body"
               >
                 <span className="text-secondary-ink">{shortDay(w.date)}</span>
-                <span className="truncate text-foreground" title={weekCardLabel(w, cardNames.savedName)}>{weekCardLabel(w, cardNames.savedName)}</span>
+                <NextWords w={w} names={weekCardLabel(w, cardNames.savedName)} onOpen={(el) => click.open(el, `next-debts-${w.date}`, `Pay ${shortDay(w.date)}`, click.forWeek(w))} />
                 <span className="h-1.5 rounded-full bg-track" aria-hidden>
                   <GrowFill pct={max > 0 ? Math.max(0, Math.min(100, (w.paid / max) * 100)) : 0} index={i} className="bg-brand-fill" />
                 </span>
