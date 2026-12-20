@@ -52,6 +52,42 @@ export const READ_CLICK_FROM = "2026-10-16";
 /** Newest first. */
 export const WHATS_NEW: readonly WhatsNewUpdate[] = [
   {
+    id: "2026-12-20",
+    headline: "Money on its way, the card plan, more cards",
+    items: [
+      {
+        title: "Money on its way",
+        body: "A card payment the bank has not taken yet is held out of Checking. Forecast and Pay this Friday count it.",
+      },
+      {
+        title: "The card plan",
+        body: "Watch checks each charge and credit against your card rules and lists what broke.",
+      },
+      {
+        title: "Add a card from a bank",
+        body: "In Settings, Add another account links more cards from a bank you already use.",
+      },
+    ],
+  },
+  {
+    id: "2026-12-19",
+    headline: "Watch, Ask and the Debt picture",
+    items: [
+      {
+        title: "Watch",
+        body: "A new page beside Overview. H2 looks at your money every hour and lists what needs a look.",
+      },
+      {
+        title: "Ask and the morning read are back",
+        body: "Both are on the Watch page. Ask a question, or read where the week stands each morning.",
+      },
+      {
+        title: "The Debt picture",
+        body: "Each debt is a bubble sized by what is left. Press Play to watch them go, in payoff order.",
+      },
+    ],
+  },
+  {
     id: "2026-12-18",
     headline: "A simpler H2: six buttons, one inbox",
     items: [
@@ -77,7 +113,7 @@ export const WHATS_NEW: readonly WhatsNewUpdate[] = [
       },
       {
         title: "Retired",
-        body: "Ask, Suggestions, Morning text, Wish list, Can we afford it, Reports, Habits, the weekly plan and allowances. Your history is kept.",
+        body: "Suggestions, Wish list, Can we afford it, Reports, Habits, the weekly plan and allowances. Your history is kept.",
       },
     ],
   },

@@ -150,3 +150,18 @@ describe("helpers", () => {
     ).toEqual(["Read by Jen on Thursday, October 15", "Not read yet by Alex"]);
   });
 });
+
+describe("the 12/18 to 12/20 notes tell the truth", () => {
+  it("the 12/18 note no longer says Ask or Morning text are retired (both are back)", () => {
+    const note = WHATS_NEW.find((u) => u.id === "2026-12-18")!;
+    const retired = note.items.find((i) => i.title === "Retired")!;
+    expect(retired.body).not.toMatch(/\bAsk\b/);
+    expect(retired.body).not.toMatch(/Morning text/i);
+  });
+  it("the 12/19 and 12/20 notes exist, newest first", () => {
+    const ids = WHATS_NEW.map((u) => u.id);
+    expect(ids.slice(0, 3)).toEqual(["2026-12-20", "2026-12-19", "2026-12-18"]);
+    expect(WHATS_NEW[1]!.items.map((i) => i.title)).toContain("Ask and the morning read are back");
+    expect(WHATS_NEW[0]!.items).toHaveLength(3);
+  });
+});
