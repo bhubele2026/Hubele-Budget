@@ -502,8 +502,8 @@ describe("a second look", () => {
     expect(after).toHaveLength(before.length);
     expect(after.map((f) => f.firstSeen.getTime()).sort()).toEqual(before.map((f) => f.firstSeen.getTime()).sort());
     expect(await db.select().from(watchRunsTable).where(eq(watchRunsTable.householdId, HH))).toHaveLength(runsBefore + 1);
-    // Today's record already stands: kept, not rewritten.
-    expect((r2.detail.record as any).status).toBe("kept");
+    // Today's record already stands: the look writes its own reading over it (the day keeps its LAST reading).
+    expect((r2.detail.record as any).status).toBe("refreshed");
   });
 
   it("when the cause clears the finding closes by itself (no answer)", async () => {
@@ -828,7 +828,42 @@ describe("the record", () => {
     await db.insert(householdMetricsDailyTable).values({ householdId: HH, asOf: TODAY, version: 1, metrics: { totalDebtEffective: 1 } });
     const facts = await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true });
     expect((await ensureTodayRecord(HH, OWNER, TODAY, facts)).status).toBe("written");
-    expect((await ensureTodayRecord(HH, OWNER, TODAY, facts)).status).toBe("kept");
+    expect((await ensureTodayRecord(HH, OWNER, TODAY, facts)).status).toBe("refreshed");
+    // Without the Watch facts a look has nothing to add: the stored row is kept.
+    expect((await ensureTodayRecord(HH, OWNER, TODAY, { ...facts, watch: undefined })).status).toBe("kept");
+  });
+
+  it("⭐ (small truths T4-1) a day's row is its LAST reading and never changes after the day: the same on that evening and on the next day, after the rows under it changed", async () => {
+    const [before] = await db.select().from(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, TODAY)));
+    const withBank = (f: Awaited<ReturnType<typeof loadMonitorFacts>>, bank: number) => {
+      const c = structuredClone(f);
+      c.watch!.bank.bankToday = bank;
+      return c;
+    };
+    const base = await loadMonitorFacts(HH, OWNER, TODAY, NOW, { watch: true });
+    const bankOn = async (day: string) => (await get(`/watch/record?from=${day}&to=${day}`)).body.days[0]?.bankBalance;
+    try {
+      // The morning look, then the evening look: the day holds the evening's figure.
+      await ensureTodayRecord(HH, OWNER, TODAY, withBank(base, 1000));
+      expect(await bankOn(TODAY)).toBe(1000);
+      await ensureTodayRecord(HH, OWNER, TODAY, withBank(base, 1234.56));
+      expect(await bankOn(TODAY)).toBe(1234.56);
+      const evening = (await get(`/watch/record?from=${TODAY}&to=${TODAY}`)).body.days[0];
+      // The next day: the rows under the old day move, the new day is written, a recompute of the old day is asked for.
+      vi.setSystemTime(new Date("2026-12-20T15:00:00Z"));
+      await tx("NEXT DAY CAFE", 11, TODAY, cat.b);
+      const next = await loadMonitorFacts(HH, OWNER, "2026-12-20", new Date("2026-12-20T15:00:00Z"), { watch: true });
+      await ensureTodayRecord(HH, OWNER, "2026-12-20", withBank(next, 777));
+      await writeDailyMetrics(HH, OWNER, TODAY);
+      const after = (await get(`/watch/record?from=${TODAY}&to=2026-12-20`)).body.days;
+      expect(after.find((d: any) => d.date === TODAY)).toEqual(evening);
+      expect(after.find((d: any) => d.date === "2026-12-20").bankBalance).toBe(777);
+    } finally {
+      vi.setSystemTime(NOW);
+      await db.delete(householdMetricsDailyTable).where(and(eq(householdMetricsDailyTable.householdId, HH), eq(householdMetricsDailyTable.asOf, "2026-12-20")));
+      await db.delete(transactionsTable).where(and(eq(transactionsTable.householdId, HH), eq(transactionsTable.description, "NEXT DAY CAFE")));
+      if (before) await db.update(householdMetricsDailyTable).set({ metrics: before.metrics, version: before.version }).where(eq(householdMetricsDailyTable.id, before.id));
+    }
   });
 });
 

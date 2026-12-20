@@ -176,20 +176,25 @@ async function look(
   return { runId: row!.id, trigger, checksRun, findingsOpen: open?.n ?? 0, findingsNew: result.created.length, events: result.events.map((e) => ({ id: e.finding.id, kind: e.finding.kind, event: e.event })), detail: out, alreadyDone: false };
 }
 
-/** Write today's `household_metrics_daily` row only when today has none, or only an older definition's. */
+/**
+ * Today's `household_metrics_daily` row is the day's LAST reading: it is written when today has none or only an older
+ * definition's, and every later look of the day writes it again with its own facts. The day then ends holding the last
+ * look's figures, the same ones the page shows for today, so a past day never reads differently from how it read on the
+ * day. A past day is never written here: only today's row is, and `computeMetricsForDay` keeps a past day's own.
+ */
 export async function ensureTodayRecord(
   householdId: string,
   ownerUserId: string,
   todayISO: string,
   facts: MonitorFacts,
-): Promise<{ status: "written" | "kept" }> {
+): Promise<{ status: "written" | "refreshed" | "kept" }> {
   const [row] = await db
     .select({ version: householdMetricsDailyTable.version })
     .from(householdMetricsDailyTable)
     .where(and(eq(householdMetricsDailyTable.householdId, householdId), eq(householdMetricsDailyTable.asOf, todayISO)))
     .orderBy(desc(householdMetricsDailyTable.asOf))
     .limit(1);
-  if (row && row.version >= METRICS_VERSION) return { status: "kept" };
+  if (row && row.version >= METRICS_VERSION && !facts.watch) return { status: "kept" };
   await writeDailyMetrics(householdId, ownerUserId, todayISO, facts.watch ? { watch: facts.watch } : {});
-  return { status: "written" };
+  return { status: row && row.version >= METRICS_VERSION ? "refreshed" : "written" };
 }

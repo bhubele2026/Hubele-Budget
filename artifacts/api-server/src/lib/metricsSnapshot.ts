@@ -194,9 +194,10 @@ export async function computeMetricsForDay(
   ]);
   // ⭐ The Watch's piece must never cost the nightly row: if it cannot be built, the day's record keeps every other
   // field and `watch` is null (readers already treat a missing one as null).
-  const watch = await watchDayRecord(householdId, ownerUserId, today, cash, extras.watch).catch((err) => {
-    logger.warn({ err, householdId }, "metrics: the Watch part of today's record failed; stored as null");
-    return null;
+  // A failed build keeps the day's last good reading (the stored row of the same day), never blanks it.
+  const watch = await watchDayRecord(householdId, ownerUserId, today, cash, extras.watch).catch(async (err) => {
+    logger.warn({ err, householdId }, "metrics: the Watch part of today's record failed; keeping the day's last reading");
+    return (await loadStoredMetrics(householdId, today))?.metrics.watch ?? null;
   });
   return {
     ...computeDailyMetrics({
