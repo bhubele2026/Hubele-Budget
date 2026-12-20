@@ -18,7 +18,7 @@ export interface PlanRuleFacts {
   kind: RuleKind;
   label: string;
   accountKey: string | null;
-  /** Lower-cased words a row's description must contain (any one). */
+  /** Lower-cased words a row's description must contain (any one). A word starting with "=" matches only when the whole description equals the rest. */
   terms: string[];
   /** Lower-cased category name a row must be filed under (alternative to `terms`). */
   categoryName: string | null;

@@ -316,3 +316,42 @@ describe("findings, de-duplication and the daily gate", () => {
     }
   });
 });
+
+describe("exact-match terms (a term starting with =)", () => {
+  const ringRows = () => [row({ text: "Ring", acct: EVERYDAY, spend: 10 }), row({ text: "Catering Co", acct: EVERYDAY, spend: 10 })];
+  it("=ring matches the whole description only; substring terms behave as before", () => {
+    const [ring, catering] = ringRows();
+    const exact = { terms: ["=ring"], categoryName: null };
+    expect(matchesRule(exact, ring!)).toBe(true);
+    expect(matchesRule(exact, catering!)).toBe(false);
+    expect(matchesRule({ terms: ["ring"], categoryName: null }, catering!)).toBe(true);
+    expect(matchesRule({ terms: ["= ring "], categoryName: null }, ring!)).toBe(true);
+  });
+  it("a bare = matches nothing", () => {
+    const [ring] = ringRows();
+    expect(matchesRule({ terms: ["="], categoryName: null }, ring!)).toBe(false);
+    expect(matchesRule({ terms: ["=  "], categoryName: null }, row({ text: "" }))).toBe(false);
+  });
+  it("merchant_account: only the exact merchant on the wrong account is flagged", () => {
+    const r1 = rule({ ref: "ring", kind: "merchant_account", label: "Ring", accountKey: "rewards", terms: ["=ring"] });
+    const rep = buildCardPlanReport(facts({ rules: [r1], rows: ringRows() }));
+    expect(of(rep.broken, "wrong_account")).toHaveLength(1);
+    expect(of(rep.broken, "wrong_account")[0]!.figures).toMatchObject({ count: 1 });
+  });
+  it("plan_recurring: the named charge is not flagged, a different one containing the word still is", () => {
+    const plan = rule({ ref: "plan-ring", kind: "plan_recurring", label: "Ring", terms: ["=ring"] });
+    const monthly = (text: string) => ["2026-10-12", "2026-11-12", "2026-12-12"].map((date) => row({ text, spend: 14, date }));
+    expect(of(buildCardPlanReport(facts({ rules: [plan], rows: monthly("Ring") })).broken, "recurring")).toHaveLength(0);
+    expect(of(buildCardPlanReport(facts({ rules: [plan], rows: monthly("Catering Co") })).broken, "recurring")).toHaveLength(1);
+  });
+  it("credit and cap rules honour it", () => {
+    const credit = rule({ ref: "c", kind: "credit", label: "Ring credit", accountKey: "rewards", amount: 10, period: "monthly", terms: ["=ring"] });
+    const used = buildCardPlanReport(facts({ today: "2026-12-28", rules: [credit], rows: [row({ acct: REWARDS, text: "Ring", date: "2026-12-03" })] }));
+    expect(of(used.followed, "credit")).toHaveLength(1);
+    const notUsed = buildCardPlanReport(facts({ today: "2026-12-28", rules: [credit], rows: [row({ acct: REWARDS, text: "Catering Co", date: "2026-12-03" })] }));
+    expect(of(notUsed.followed, "credit")).toHaveLength(0);
+    const cap = rule({ ref: "k", kind: "cap", label: "Ring cap", accountKey: "rewards", amount: 100, terms: ["=ring"] });
+    const rows = [row({ acct: REWARDS, text: "Ring", spend: 40, date: "2026-06-01" }), row({ acct: REWARDS, text: "Catering Co", spend: 500, date: "2026-06-02" })];
+    expect(of(buildCardPlanReport(facts({ rules: [cap], rows })).followed, "cap")[0]!.text).toContain("$40 of the $100 cap");
+  });
+});

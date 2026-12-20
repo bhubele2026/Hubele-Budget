@@ -25,9 +25,9 @@ const word = (n: number, one: string, many: string): string => `${n} ${n === 1 ?
 
 const isSpend = (r: PlanRow): boolean => r.amount < 0 && !r.isTransfer;
 
-/** A row matches a rule by any of its words in the description, or by the category it is filed under. */
+/** A row matches a rule by any of its words in the description (a word starting with "=" must equal the whole description), or by the category it is filed under. */
 export function matchesRule(rule: Pick<PlanRuleFacts, "terms" | "categoryName">, r: PlanRow): boolean {
-  if (rule.terms.some((t) => t !== "" && r.text.includes(t))) return true;
+  if (rule.terms.some((t) => (t.startsWith("=") ? t.slice(1).trim() !== "" && r.text.trim() === t.slice(1).trim() : t !== "" && r.text.includes(t)))) return true;
   return !!rule.categoryName && r.category === rule.categoryName;
 }
 const hasMatcher = (rule: PlanRuleFacts): boolean => rule.terms.length > 0 || !!rule.categoryName;
