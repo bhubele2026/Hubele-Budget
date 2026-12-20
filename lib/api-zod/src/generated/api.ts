@@ -13426,6 +13426,17 @@ export const GetWatchCardPlanResponse = zod.object({
         txnIds: zod.array(zod.string()),
         flag: zod.boolean(),
         severity: zod.enum(["info", "watch", "high"]),
+        accountKey: zod
+          .string()
+          .nullish()
+          .describe("A not-linked line: the plan account it is about."),
+        accountLabel: zod.string().nullish(),
+        ruleLabel: zod
+          .string()
+          .nullish()
+          .describe(
+            "A not-linked line: the rule's own label; null for a retiring account.",
+          ),
       }),
     ),
     broken: zod.array(
@@ -13447,6 +13458,17 @@ export const GetWatchCardPlanResponse = zod.object({
         txnIds: zod.array(zod.string()),
         flag: zod.boolean(),
         severity: zod.enum(["info", "watch", "high"]),
+        accountKey: zod
+          .string()
+          .nullish()
+          .describe("A not-linked line: the plan account it is about."),
+        accountLabel: zod.string().nullish(),
+        ruleLabel: zod
+          .string()
+          .nullish()
+          .describe(
+            "A not-linked line: the rule's own label; null for a retiring account.",
+          ),
       }),
     ),
     comingUp: zod.array(
@@ -13468,6 +13490,17 @@ export const GetWatchCardPlanResponse = zod.object({
         txnIds: zod.array(zod.string()),
         flag: zod.boolean(),
         severity: zod.enum(["info", "watch", "high"]),
+        accountKey: zod
+          .string()
+          .nullish()
+          .describe("A not-linked line: the plan account it is about."),
+        accountLabel: zod.string().nullish(),
+        ruleLabel: zod
+          .string()
+          .nullish()
+          .describe(
+            "A not-linked line: the rule's own label; null for a retiring account.",
+          ),
       }),
     ),
     cannotSee: zod.array(
@@ -13489,6 +13522,17 @@ export const GetWatchCardPlanResponse = zod.object({
         txnIds: zod.array(zod.string()),
         flag: zod.boolean(),
         severity: zod.enum(["info", "watch", "high"]),
+        accountKey: zod
+          .string()
+          .nullish()
+          .describe("A not-linked line: the plan account it is about."),
+        accountLabel: zod.string().nullish(),
+        ruleLabel: zod
+          .string()
+          .nullish()
+          .describe(
+            "A not-linked line: the rule's own label; null for a retiring account.",
+          ),
       }),
     ),
   }),

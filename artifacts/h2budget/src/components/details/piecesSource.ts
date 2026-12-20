@@ -33,6 +33,8 @@ export function piecesSource(input: {
   subHead?: string;
   amountHead?: string;
   note?: string | null;
+  /** "count": the header's big figure is the number of pieces (for pieces that carry no dollars). */
+  figure?: "money" | "count";
 }): RowsSource {
   const total = fromCents(piecesCents(input.pieces));
   const answer: DetailsAnswer = { total, count: input.pieces.length, capped: false, rows: [], pieces: input.pieces, note: input.note ?? null };
@@ -47,6 +49,7 @@ export function piecesSource(input: {
     ...(input.labelHead ? { labelHead: input.labelHead } : {}),
     ...(input.subHead ? { subHead: input.subHead } : {}),
     ...(input.amountHead ? { amountHead: input.amountHead } : {}),
+    ...(input.figure ? { figure: input.figure } : {}),
     query: {
       queryKey: ["pieces", input.id, total, input.pieces.map((p) => `${p.key}:${p.value}:${p.sub ?? ""}`).join("|")],
       queryFn: async () => answer,

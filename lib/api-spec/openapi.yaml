@@ -9819,6 +9819,9 @@ components:
         txnIds: { type: array, items: { type: string } }
         flag: { type: boolean }
         severity: { type: string, enum: [info, watch, high] }
+        accountKey: { type: [string, "null"], description: "A not-linked line: the plan account it is about." }
+        accountLabel: { type: [string, "null"] }
+        ruleLabel: { type: [string, "null"], description: "A not-linked line: the rule's own label; null for a retiring account." }
     CardPlanReport:
       type: object
       required: [date, followed, broken, comingUp, cannotSee]

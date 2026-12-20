@@ -6622,6 +6622,18 @@ export interface CardPlanLine {
   txnIds: string[];
   flag: boolean;
   severity: CardPlanLineSeverity;
+  /**
+   * A not-linked line: the plan account it is about.
+   * @nullable
+   */
+  accountKey?: string | null;
+  /** @nullable */
+  accountLabel?: string | null;
+  /**
+   * A not-linked line: the rule's own label; null for a retiring account.
+   * @nullable
+   */
+  ruleLabel?: string | null;
 }
 
 export interface CardPlanReport {

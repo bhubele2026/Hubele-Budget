@@ -25,20 +25,22 @@ export function PiecesTable({
   rowPx: number;
   onDrill?: (source: RowsSource) => void;
 }) {
+  // Pieces with no dollars at all (a list of rules) draw no amount column of dashes.
+  const noAmounts = pieces.length > 0 && pieces.every((p) => p.value == null);
   return (
     <table className="details-rows-in w-full border-collapse" data-testid="details-pieces">
       <thead>
         <tr>
-          <th className={`${th} pl-6`}>{labelHead}</th>
+          <th className={`${th} pl-6 ${noAmounts ? "pr-6" : ""}`}>{labelHead}</th>
           <th className={`${th} ${subHead ? "" : "hidden sm:table-cell"}`}>{subHead}</th>
           {sideHead ? <th className={`${th} text-right`}>{sideHead}</th> : null}
-          <th className={`${th} pr-6 text-right`}>{amountHead}</th>
+          {noAmounts ? null : <th className={`${th} pr-6 text-right`}>{amountHead}</th>}
         </tr>
       </thead>
       <tbody>
         {pieces.map((p) => (
           <tr key={p.key} className="hover:bg-chrome-hover" style={{ minHeight: rowPx, height: rowPx }} data-testid={`details-piece-${p.key}`}>
-            <td className={`${td} w-full min-w-[12rem] !py-1 pl-6`}>
+            <td className={`${td} w-full min-w-[12rem] !py-1 pl-6 ${noAmounts ? "pr-6" : ""}`}>
               {p.drill && onDrill ? (
                 <button
                   type="button"
@@ -56,9 +58,11 @@ export function PiecesTable({
             </td>
             <td className={`${td} whitespace-nowrap !py-1 text-secondary-ink ${subHead ? "" : "hidden sm:table-cell"}`}>{p.sub ?? ""}</td>
             {sideHead ? <td className={`${tdNum} whitespace-nowrap !py-1 text-secondary-ink`}>{p.side == null ? "" : cents(p.side)}</td> : null}
-            <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.key}`}>
-              {p.value == null ? "—" : cents(p.value)}
-            </td>
+            {noAmounts ? null : (
+              <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.key}`}>
+                {p.value == null ? "—" : cents(p.value)}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>

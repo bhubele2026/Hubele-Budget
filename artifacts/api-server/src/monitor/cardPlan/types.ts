@@ -93,6 +93,10 @@ export interface PlanLine {
   severity: "info" | "watch" | "high";
   /** The figures a flag carries (cents-free dollars). */
   figures?: Record<string, number | string>;
+  /** A not-linked line: the plan account it is about (its key and label) and the rule's own label (null for a retiring account). */
+  accountKey?: string | null;
+  accountLabel?: string | null;
+  ruleLabel?: string | null;
 }
 
 export interface CardPlanReport {

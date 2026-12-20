@@ -31392,6 +31392,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             txnIds: zod.ZodArray<zod.ZodString, "many">;
             flag: zod.ZodBoolean;
             severity: zod.ZodEnum<["info", "watch", "high"]>;
+            accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            accountLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            ruleLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
@@ -31400,6 +31403,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }, {
             key: string;
             text: string;
@@ -31408,6 +31414,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }>, "many">;
         broken: zod.ZodArray<zod.ZodObject<{
             check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
@@ -31417,6 +31426,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             txnIds: zod.ZodArray<zod.ZodString, "many">;
             flag: zod.ZodBoolean;
             severity: zod.ZodEnum<["info", "watch", "high"]>;
+            accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            accountLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            ruleLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
@@ -31425,6 +31437,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }, {
             key: string;
             text: string;
@@ -31433,6 +31448,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }>, "many">;
         comingUp: zod.ZodArray<zod.ZodObject<{
             check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
@@ -31442,6 +31460,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             txnIds: zod.ZodArray<zod.ZodString, "many">;
             flag: zod.ZodBoolean;
             severity: zod.ZodEnum<["info", "watch", "high"]>;
+            accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            accountLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            ruleLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
@@ -31450,6 +31471,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }, {
             key: string;
             text: string;
@@ -31458,6 +31482,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }>, "many">;
         cannotSee: zod.ZodArray<zod.ZodObject<{
             check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
@@ -31467,6 +31494,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             txnIds: zod.ZodArray<zod.ZodString, "many">;
             flag: zod.ZodBoolean;
             severity: zod.ZodEnum<["info", "watch", "high"]>;
+            accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            accountLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+            ruleLabel: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
@@ -31475,6 +31505,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }, {
             key: string;
             text: string;
@@ -31483,6 +31516,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
         date: string;
@@ -31494,6 +31530,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         broken: {
             key: string;
@@ -31503,6 +31542,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         comingUp: {
             key: string;
@@ -31512,6 +31554,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         cannotSee: {
             key: string;
@@ -31521,6 +31566,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
     }, {
         date: string;
@@ -31532,6 +31580,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         broken: {
             key: string;
@@ -31541,6 +31592,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         comingUp: {
             key: string;
@@ -31550,6 +31604,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         cannotSee: {
             key: string;
@@ -31559,6 +31616,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
     }>;
     text: zod.ZodString;
@@ -31575,6 +31635,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         broken: {
             key: string;
@@ -31584,6 +31647,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         comingUp: {
             key: string;
@@ -31593,6 +31659,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         cannotSee: {
             key: string;
@@ -31602,6 +31671,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
     };
 }, {
@@ -31617,6 +31689,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         broken: {
             key: string;
@@ -31626,6 +31701,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         comingUp: {
             key: string;
@@ -31635,6 +31713,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
         cannotSee: {
             key: string;
@@ -31644,6 +31725,9 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleRef: string | null;
             txnIds: string[];
             flag: boolean;
+            accountKey?: string | null | undefined;
+            accountLabel?: string | null | undefined;
+            ruleLabel?: string | null | undefined;
         }[];
     };
 }>;

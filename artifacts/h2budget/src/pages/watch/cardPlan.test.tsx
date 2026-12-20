@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render as rtlRender, screen, cleanup, within, fireEvent } from "@testing-library/react";
+import { render as rtlRender, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,7 +25,7 @@ const report = {
   broken: [line({ key: "wrong:groceries", text: "Corner Grocer: 1 charge, $43, on Harbor Bank Everyday ··1234. The plan says Lakeside Rewards Card ··5678.", txnIds: ["00000000-0000-4000-8000-000000000001"], flag: true })],
   comingUp: [line({ check: "credit", key: "credit:dining", text: "Dining credit: $10 credit not used this month. Ends Dec 31, 11 days left." })],
   followed: [line({ check: "cap", key: "cap:g", text: "Grocery rewards cap: $300 of the $1,000 cap so far this year (30%)." })],
-  cannotSee: [line({ check: "not_linked", key: "not_linked:ghost", text: "Ghost credit: Ghost Card ··0000 is not linked: cannot see." })],
+  cannotSee: [line({ check: "not_linked", key: "not_linked:ghost", text: "Ghost credit: Ghost Card ··0000 is not linked: cannot see.", accountKey: "ghost", accountLabel: "Ghost Card ··0000", ruleLabel: "Ghost credit" })],
 };
 
 beforeEach(() => {
@@ -44,7 +44,27 @@ describe("Card plan card", () => {
     expect(screen.getByTestId("card-plan-broken").textContent).toContain("Corner Grocer: 1 charge");
     expect(screen.getByTestId("card-plan-coming").textContent).toContain("Dining credit");
     expect(screen.getByTestId("card-plan-followed").textContent).toContain("30%");
-    expect(screen.getByTestId("card-plan-cannot").textContent).toContain("not linked: cannot see");
+    // (Polish Q2) One row per unlinked card: its name, "not linked", and how many of the plan's lines it holds.
+    expect(screen.getByTestId("card-plan-unlinked-open-ghost").textContent).toContain("Ghost Card ··0000 · not linked · 1");
+  });
+
+  it("(Polish Q2) eleven not-linked lines on three cards are three rows, most lines first, and a click lists the rules", async () => {
+    const mk = (acct: string, label: string, n: number) =>
+      Array.from({ length: n }, (_, i) => line({ check: "not_linked", key: `not_linked:${acct}-${i}`, text: `${label} rule ${i + 1}: ${label} ··9999 is not linked: cannot see.`, accountKey: acct, accountLabel: label, ruleLabel: `${label} rule ${i + 1}` }));
+    data = { hasRules: true, report: { ...report, cannotSee: [...mk("silver", "Silver", 3), ...mk("gold", "Gold", 5), ...mk("bronze", "Bronze", 3)] }, text: "" };
+    render(<CardPlan />);
+    const rows = Array.from(screen.getByTestId("card-plan-cannot").querySelectorAll("li"));
+    expect(rows).toHaveLength(3);
+    const words = (el: Element) => (el.querySelector("button")!.firstChild?.textContent ?? "").replace(/\s+/g, " ").trim();
+    // 5 first; the two 3s by name.
+    expect(rows.map(words)).toEqual(["Gold · not linked · 5", "Bronze · not linked · 3", "Silver · not linked · 3"]);
+    fireEvent.click(screen.getByTestId("card-plan-unlinked-open-silver"));
+    await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
+    expect(screen.getByTestId("details-title").textContent).toBe("Silver");
+    expect(Array.from(screen.getByTestId("details-pieces").querySelectorAll("tbody tr")).map((r) => r.textContent)).toEqual(["Silver rule 1", "Silver rule 2", "Silver rule 3"]);
+    // Rules carry no dollars: no column of dashes, and the footer counts them.
+    expect(screen.queryByTestId("details-piece-amount-not_linked:silver-0")).toBeNull();
+    expect(screen.getByTestId("details-total").textContent).toBe("3 rules");
   });
 
   it("a line with rows behind it has a button that opens them; one without has none", () => {

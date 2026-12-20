@@ -46,6 +46,9 @@ function unlinked(rule: PlanRuleFacts, acct: PlanAccountFacts | undefined, key: 
     txnIds: [],
     flag: false,
     severity: "info",
+    accountKey: acct?.key ?? key,
+    accountLabel: acct?.label ?? key ?? null,
+    ruleLabel: rule.label,
   };
 }
 
@@ -100,7 +103,7 @@ function retiring(facts: CardPlanFacts, out: Out): void {
   for (const acct of facts.accounts.filter((a) => a.retiringAfter)) {
     const after = acct.retiringAfter!;
     if (!acct.linked) {
-      out.cannotSee.push({ check: "not_linked", key: `not_linked:retiring:${acct.key}`, text: `${acct.label} is retiring after ${plainDay(after)}. It is not linked: cannot see.`, ruleRef: null, txnIds: [], flag: false, severity: "info" });
+      out.cannotSee.push({ check: "not_linked", key: `not_linked:retiring:${acct.key}`, text: `${acct.label} is retiring after ${plainDay(after)}. It is not linked: cannot see.`, ruleRef: null, txnIds: [], flag: false, severity: "info", accountKey: acct.key, accountLabel: acct.label, ruleLabel: null });
       continue;
     }
     if (after >= facts.today) {

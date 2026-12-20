@@ -299,6 +299,25 @@ describe("a rule whose account is not linked", () => {
     expect(r.broken.filter((l) => l.check !== "wrong_account")).toHaveLength(0);
     expect(findingsOf(r).filter((f) => f.dedupeKey.includes("not_linked"))).toHaveLength(0);
   });
+
+  it("(Polish Q2) every not-linked line carries the plan account's key and label and the rule's own label", () => {
+    const rules = [
+      rule({ ref: "ghost-credit", kind: "credit", label: "Ghost credit", accountKey: "ghost", amount: 10, period: "monthly", terms: ["bistro"] }),
+      rule({ ref: "ghost-cap", kind: "cap", label: "Ghost cap", accountKey: "ghost", amount: 500, terms: ["x"] }),
+      rule({ ref: "ghost-groceries", kind: "merchant_account", label: "Ghost groceries", accountKey: "ghost", terms: ["corner grocer"] }),
+    ];
+    const r = buildCardPlanReport(facts({ rules, rows: [row({ acct: REWARDS })] }));
+    expect(r.cannotSee).toHaveLength(3);
+    for (const l of r.cannotSee) {
+      expect(l.check).toBe("not_linked");
+      expect(l.accountKey).toBe("ghost");
+      expect(l.accountLabel).toBe("Ghost Card ··0000");
+    }
+    expect(r.cannotSee.map((l) => l.ruleLabel).sort()).toEqual(["Ghost cap", "Ghost credit", "Ghost groceries"]);
+    // The per-line words and the findings are as they were.
+    expect(r.cannotSee.every((l) => l.text === `${l.ruleLabel}: Ghost Card ··0000 is not linked: cannot see.`)).toBe(true);
+    expect(findingsOf(r).filter((f) => f.dedupeKey.includes("not_linked"))).toHaveLength(0);
+  });
 });
 
 describe("findings, de-duplication and the daily gate", () => {
