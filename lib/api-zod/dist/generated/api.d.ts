@@ -5973,6 +5973,7 @@ export declare const ListCategoriesResponseItem: zod.ZodObject<{
     groupName: zod.ZodString;
     sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
     sortOrder: zod.ZodNumber;
+    debtId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     excludeFromBudget: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
@@ -5981,6 +5982,7 @@ export declare const ListCategoriesResponseItem: zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }, {
     id: string;
@@ -5989,6 +5991,7 @@ export declare const ListCategoriesResponseItem: zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }>;
 export declare const ListCategoriesResponse: zod.ZodArray<zod.ZodObject<{
@@ -5998,6 +6001,7 @@ export declare const ListCategoriesResponse: zod.ZodArray<zod.ZodObject<{
     groupName: zod.ZodString;
     sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
     sortOrder: zod.ZodNumber;
+    debtId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     excludeFromBudget: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
@@ -6006,6 +6010,7 @@ export declare const ListCategoriesResponse: zod.ZodArray<zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }, {
     id: string;
@@ -6014,6 +6019,7 @@ export declare const ListCategoriesResponse: zod.ZodArray<zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }>, "many">;
 export declare const CreateCategoryBody: zod.ZodObject<{
@@ -6062,6 +6068,7 @@ export declare const UpdateCategoryResponse: zod.ZodObject<{
     groupName: zod.ZodString;
     sourceKind: zod.ZodEnum<["manual", "auto_bills", "auto_debts"]>;
     sortOrder: zod.ZodNumber;
+    debtId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     excludeFromBudget: zod.ZodOptional<zod.ZodBoolean>;
 }, "strip", zod.ZodTypeAny, {
     id: string;
@@ -6070,6 +6077,7 @@ export declare const UpdateCategoryResponse: zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }, {
     id: string;
@@ -6078,6 +6086,7 @@ export declare const UpdateCategoryResponse: zod.ZodObject<{
     sortOrder: number;
     groupName: string;
     sourceKind: "manual" | "auto_bills" | "auto_debts";
+    debtId?: string | null | undefined;
     excludeFromBudget?: boolean | undefined;
 }>;
 export declare const DeleteCategoryParams: zod.ZodObject<{
