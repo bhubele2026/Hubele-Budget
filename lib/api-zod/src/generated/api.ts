@@ -3520,6 +3520,12 @@ export const ListCategoriesResponseItem = zod.object({
   groupName: zod.string(),
   sourceKind: zod.enum(["manual", "auto_bills", "auto_debts"]),
   sortOrder: zod.number(),
+  debtId: zod
+    .string()
+    .nullish()
+    .describe(
+      "The debt a debt line follows (a line of source \"auto_debts\"), else null. A debt's line is served under the\ndebt's one name, so the pickers match line to debt by this id and never by the words.\n",
+    ),
   excludeFromBudget: zod
     .boolean()
     .optional()
@@ -3560,6 +3566,12 @@ export const UpdateCategoryResponse = zod.object({
   groupName: zod.string(),
   sourceKind: zod.enum(["manual", "auto_bills", "auto_debts"]),
   sortOrder: zod.number(),
+  debtId: zod
+    .string()
+    .nullish()
+    .describe(
+      "The debt a debt line follows (a line of source \"auto_debts\"), else null. A debt's line is served under the\ndebt's one name, so the pickers match line to debt by this id and never by the words.\n",
+    ),
   excludeFromBudget: zod
     .boolean()
     .optional()

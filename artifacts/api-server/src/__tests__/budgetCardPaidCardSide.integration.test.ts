@@ -62,7 +62,8 @@ const get = async (path: string): Promise<any> => {
 };
 const c = (v: string | number) => Math.round(Number(v) * 100);
 const month = () => get(`/budget/months/${MS}`);
-const line = (v: any, name: string) => v.lines.find((l: any) => l.categoryName === name);
+// A debt line is found by its category: a linked card is served under the card's one name, not the debt's saved name.
+const line = (v: any, name: string) => v.lines.find((l: any) => (catOf[name] ? l.categoryId === catOf[name] : l.categoryName === name));
 const catOf: Record<string, string> = {};
 let amexAccountId = "";
 const BEFORE = fileURLToPath(new URL("./fixtures/budgetCardPaidCardSide.before.json", import.meta.url));
@@ -208,7 +209,7 @@ describe("the chip is in no total", () => {
     const v = await month();
     const spentLines = v.lines.filter((x: any) => x.kind !== "income").reduce((t: number, x: any) => t + c(x.actualAmount), 0);
     expect(c(v.summary.expenses.actual)).toBe(spentLines);
-    const g = v.groups.find((x: any) => x.lines.some((y: any) => y.categoryName === "Plat Card"));
+    const g = v.groups.find((x: any) => x.lines.some((y: any) => y.categoryId === catOf["Plat Card"]));
     expect(c(g.actualTotal)).toBe(g.lines.reduce((t: number, x: any) => t + c(x.actualAmount), 0));
     expect(line(v, "Plat Card").actualAmount).toBe("0.00");
     expect(v.spendingReconciliation.unexplained).toBe("0.00");
@@ -216,7 +217,7 @@ describe("the chip is in no total", () => {
 
   it("the picture's line carries the chip but not in plan, actual, paid or over", async () => {
     const p = await get(`/budget/picture?month=${MS.slice(0, 7)}`);
-    expect(p.lines.find((x: any) => x.name === "Plat Card")).toMatchObject({ actual: "0.00", cardPaid: "575.50", over: "0.00" });
+    expect(p.lines.find((x: any) => x.categoryId === catOf["Plat Card"])).toMatchObject({ actual: "0.00", cardPaid: "575.50", over: "0.00" });
   });
 
   it("IDENTITY: with the chip removed, the month answer equals what the code answered before this change for this fixture", async () => {

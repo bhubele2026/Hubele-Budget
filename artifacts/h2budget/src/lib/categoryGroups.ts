@@ -23,6 +23,8 @@ export type PickerCategory = {
   kind?: string | null;
   groupName?: string | null;
   sourceKind?: string | null;
+  /** The debt a debt-linked line follows (the line's name is the debt's one name, so the two are matched by id, never by words). */
+  debtId?: string | null;
   excludeFromBudget?: boolean | null;
   disabled?: boolean;
   title?: string;
@@ -49,7 +51,7 @@ export type GroupContext = {
   /** The weekly split's category ids, in the split's own order (empty when there is no valid split). */
   weeklyIds?: readonly string[];
   /** Debt-linked categories carry their debt's name; a credit-card debt makes the category a card. */
-  debts?: ReadonlyArray<{ name: string; type?: string | null }>;
+  debts?: ReadonlyArray<{ id?: string; name: string; type?: string | null }>;
   /** The Budget month's lines (`GET /budget/months/:m`), and the weekly split's item: where Budget puts each category. */
   lines?: readonly MonthLineLike[];
   weeklyItemId?: string | null;
@@ -65,7 +67,7 @@ export function classifyCategory(c: PickerCategory, weekly: ReadonlySet<string>,
 export function groupCategories(categories: readonly PickerCategory[], ctx: GroupContext = {}): Record<Exclude<GroupKey, "suggested">, PickerCategory[]> {
   const weeklyIds = ctx.weeklyIds ?? [];
   const weekly = new Set(weeklyIds);
-  const cardNames = new Set((ctx.debts ?? []).filter((d) => d.type === "credit_card").map((d) => d.name));
+  const cardIds = new Set((ctx.debts ?? []).filter((d) => d.type === "credit_card" && d.id).map((d) => d.id!));
   const out: Record<Exclude<GroupKey, "suggested">, PickerCategory[]> = {
     weekly: [], everyday: [], bills: [], cards: [], income: [], system: [],
   };
@@ -73,7 +75,7 @@ export function groupCategories(categories: readonly PickerCategory[], ctx: Grou
   for (const c of categories) out[classifyCategory(c, weekly, budget)].push(c);
   out.weekly.sort((a, b) => weeklyIds.indexOf(a.id) - weeklyIds.indexOf(b.id));
   for (const k of ["everyday", "bills", "income", "system"] as const) out[k].sort(byName);
-  const rank = (c: PickerCategory) => (c.groupName === AVALANCHE_GROUP_NAME ? 0 : c.sourceKind === "auto_debts" && cardNames.has(c.name) ? 1 : 2);
+  const rank = (c: PickerCategory) => (c.groupName === AVALANCHE_GROUP_NAME ? 0 : c.sourceKind === "auto_debts" && !!c.debtId && cardIds.has(c.debtId) ? 1 : 2);
   out.cards.sort((a, b) => rank(a) - rank(b) || byName(a, b));
   return out;
 }

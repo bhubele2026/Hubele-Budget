@@ -48,7 +48,8 @@ const get = async (path: string): Promise<any> => {
 };
 const c = (v: string | number) => Math.round(Number(v) * 100);
 const month = () => get(`/budget/months/${MS}`);
-const line = (v: any, name: string) => v.lines.find((l: any) => l.categoryName === name);
+// A debt line is found by its category: a linked card is served under the card's one name, not the debt's saved name.
+const line = (v: any, name: string) => v.lines.find((l: any) => (catOfDebt[name] ? l.categoryId === catOfDebt[name] : l.categoryName === name));
 const rowsOf = (qs: string) => get(`/budget/months/${MS}/rows?${qs}`);
 
 let before: any;
@@ -133,7 +134,7 @@ describe("a debt line is never over: every surface agrees, no total moves", () =
     const card = summarizeEnvelopes(envelopesFromLines(v.lines)); // Budget page + Overview card: one function
     expect(card.rows.filter((r) => r.group === "debt").every((r) => r.over === 0 && !r.noBudget)).toBe(true);
     const names = card.overRows.map((r) => r.name);
-    for (const n of ["Linked Card", "Unlinked Card", "Made Up Loan"]) expect(names).not.toContain(n);
+    for (const n of ["Linked Card", "Linked card ••0001", "Unlinked Card", "Made Up Loan"]) expect(names).not.toContain(n);
     expect(card.overCount).toBeGreaterThan(0); // an ordinary line (Household 155 on 100) is still over
 
     const found = detectMonthlyLine({ month: { start: MS }, watch: { monthLines: v.lines, weeklyCategoryIds: [] } } as never) as any;

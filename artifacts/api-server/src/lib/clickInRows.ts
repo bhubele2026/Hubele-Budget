@@ -5,6 +5,7 @@
 // `{ total, count, capped, limit, rows }`, the largest-first order, the cap, and the names a row wears (a person's merchant
 // rename, the account and its last digits, the category). `total` and `count` are for ALL the rows, `rows` the largest
 // `limit` of them. Nothing here decides what counts. Reads only; no Plaid call.
+import { withBudgetLineNames } from "./budgetLineNames";
 import { and, eq, inArray } from "drizzle-orm";
 import { budgetCategoriesTable, db, merchantAliasesTable, plaidAccountsTable, transactionsTable } from "@workspace/db";
 import { loadAccountNamer } from "./debtNames";
@@ -66,7 +67,8 @@ export function largestFirst(a: ClickInItem, b: ClickInItem): number {
   );
 }
 
-export async function answerOf(householdId: string, items: readonly ClickInItem[], limitIn?: number): Promise<ClickInAnswer> {
+/** `ownerUserId` (when the caller has it) lets a debt's line read under the debt's one name; without it the saved name is shown. */
+export async function answerOf(householdId: string, items: readonly ClickInItem[], limitIn?: number, ownerUserId?: string | null): Promise<ClickInAnswer> {
   const limit = clampLimit(limitIn);
   const total = items.reduce((s, i) => s + i.cents, 0);
   const shown = [...items].sort(largestFirst).slice(0, limit);
@@ -82,10 +84,11 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
       : Promise.resolve([] as Array<{ accountId: string; name: string; mask: string | null }>),
     categoryIds.length > 0
       ? db
-          .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
+          // The household's whole list (a few dozen rows): a debt line's one name is only used when no other line is stored under it.
+          .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId })
           .from(budgetCategoriesTable)
-          .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.id, categoryIds)))
-      : Promise.resolve([] as Array<{ id: string; name: string }>),
+          .where(eq(budgetCategoriesTable.householdId, householdId))
+      : Promise.resolve([] as Array<{ id: string; name: string; sourceKind: string; debtId: string | null }>),
     shown.length > 0
       ? db
           .select({ signature: merchantAliasesTable.signature, alias: merchantAliasesTable.alias })
@@ -103,7 +106,7 @@ export async function answerOf(householdId: string, items: readonly ClickInItem[
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
   // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
   const nameOf = accounts.length > 0 ? await loadAccountNamer(householdId) : null;
-  const categoryName = new Map(categories.map((c) => [c.id, c.name] as const));
+  const categoryName = new Map((ownerUserId ? await withBudgetLineNames(householdId, ownerUserId, categories) : categories).map((c) => [c.id, c.name] as const));
   const aliasBySignature = new Map(aliases.map((a) => [a.signature, a.alias] as const));
 
   return {

@@ -36,7 +36,7 @@ export function useCategoryPickerData() {
   const ctx = useMemo<GroupContext>(
     () => ({
       weeklyIds: split.data?.valid ? split.data.lines.map((l) => l.categoryId) : [],
-      debts: (debts.data ?? []).map((d) => ({ name: d.name, type: d.type })),
+      debts: (debts.data ?? []).map((d) => ({ id: d.id, name: d.name, type: d.type })),
       lines: (month.data?.lines ?? []) as unknown as MonthLineLike[],
       weeklyItemId: split.data?.weeklyItemId ?? null,
     }),
@@ -44,10 +44,11 @@ export function useCategoryPickerData() {
   );
   /** Each planned amount with the category it files under: a debt's minimum (by its category) and a bill's amount. */
   const candidates = useMemo(() => {
-    const byDebtName = new Map<string, string>();
-    for (const c of cats.data ?? []) if (c.sourceKind === "auto_debts") byDebtName.set(c.name, c.id);
+    // A debt's line is matched by the debt's id: the line is served under the debt's one name, which is not the saved name.
+    const byDebt = new Map<string, string>();
+    for (const c of cats.data ?? []) if (c.sourceKind === "auto_debts" && c.debtId) byDebt.set(c.debtId, c.id);
     return [
-      ...(debts.data ?? []).filter((d) => d.status === "active").map((d) => ({ amount: d.minPayment, categoryId: byDebtName.get(d.name) })),
+      ...(debts.data ?? []).filter((d) => d.status === "active").map((d) => ({ amount: d.minPayment, categoryId: byDebt.get(d.id) })),
       ...(bills.data ?? []).map((b) => ({ amount: b.amount, categoryId: b.categoryId })),
     ];
   }, [cats.data, debts.data, bills.data]);

@@ -47,7 +47,8 @@ const get = async (path: string): Promise<any> => {
 };
 const c = (v: string | number) => Math.round(Number(v) * 100);
 const month = () => get(`/budget/months/${MS}`);
-const line = (v: any, name: string) => v.lines.find((l: any) => l.categoryName === name);
+// A debt line is found by its category: a linked card is served under the card's one name, not the debt's saved name.
+const line = (v: any, name: string) => v.lines.find((l: any) => (catOf[name] ? l.categoryId === catOf[name] : l.categoryName === name));
 const catOf: Record<string, string> = {};
 const GOLDEN = fileURLToPath(new URL("./fixtures/budgetCardPaidMonth.main.json", import.meta.url));
 
@@ -137,7 +138,7 @@ describe("a payment to a linked card shows as paid on its line and adds nothing 
     const v = await month();
     const spentLines = v.lines.filter((x: any) => x.kind !== "income").reduce((t: number, x: any) => t + c(x.actualAmount), 0);
     expect(c(v.summary.expenses.actual)).toBe(spentLines);
-    const g = v.groups.find((x: any) => x.lines.some((y: any) => y.categoryName === "Linked Card"));
+    const g = v.groups.find((x: any) => x.lines.some((y: any) => y.categoryId === catOf["Linked Card"]));
     expect(c(g.actualTotal)).toBe(g.lines.reduce((t: number, x: any) => t + c(x.actualAmount), 0));
     expect(v.spendingReconciliation.unexplained).toBe("0.00");
   });
@@ -163,10 +164,10 @@ describe("a payment to a linked card shows as paid on its line and adds nothing 
 
   it("the picture's line and its layer piece carry the payment but not in plan, actual, paid or over", async () => {
     const p = await get(`/budget/picture?month=${MS.slice(0, 7)}`);
-    const pl = p.lines.find((x: any) => x.name === "Linked Card");
+    const pl = p.lines.find((x: any) => x.categoryId === catOf["Linked Card"]);
     expect(pl).toMatchObject({ actual: "48.00", cardPaid: "150.00", over: "0.00", noBudget: false });
     const layer = await get(`/budget/picture/layer-lines?month=${MS.slice(0, 7)}&layer=minimums`);
-    const piece = layer.pieces.find((x: any) => x.name === "Linked Card");
+    const piece = layer.pieces.find((x: any) => x.categoryId === catOf["Linked Card"]);
     expect(piece).toMatchObject({ paid: "48.00", cardPaid: "150.00" });
     expect(c(layer.paid)).toBe(layer.pieces.reduce((t: number, x: any) => t + c(x.paid), 0));
   });

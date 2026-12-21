@@ -7669,6 +7669,12 @@ components:
         groupName: { type: string }
         sourceKind: { type: string, enum: [manual, auto_bills, auto_debts] }
         sortOrder: { type: integer }
+        debtId:
+          type: string
+          nullable: true
+          description: |
+            The debt a debt line follows (a line of source "auto_debts"), else null. A debt's line is served under the
+            debt's one name, so the pickers match line to debt by this id and never by the words.
         excludeFromBudget:
           type: boolean
           description: |

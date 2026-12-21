@@ -46,7 +46,8 @@ const get = async (path: string): Promise<any> => {
 };
 const c = (v: string | number) => Math.round(Number(v) * 100);
 const month = () => get(`/budget/months/${MS}`);
-const line = (v: any, name: string) => v.lines.find((l: any) => l.categoryName === name);
+// A debt line is found by its category (a linked card is served under the card's one name, not the debt's saved name).
+const line = (v: any, name: string) => v.lines.find((l: any) => (catOfDebt[name] ? l.categoryId === catOfDebt[name] : l.categoryName === name));
 const rowsOf = (qs: string) => get(`/budget/months/${MS}/rows?${qs}`);
 
 let before: any;
@@ -206,7 +207,7 @@ describe("a payment to a card H2 already reads is not spending", () => {
 
   it("the Budget picture follows the month: the 300 is out, and no debt line is over or No budget (Rule A)", async () => {
     const p = await get(`/budget/picture?month=${MS.slice(0, 7)}`);
-    const pl = (name: string) => p.lines.find((l: any) => l.name === name);
+    const pl = (name: string) => p.lines.find((l: any) => (catOfDebt[name] ? l.categoryId === catOfDebt[name] : l.name === name));
     expect(pl("Linked Card")).toMatchObject({ actual: "48.00", over: "0.00", noBudget: false });
     expect(pl("Unlinked Card")).toMatchObject({ actual: "200.00", over: "0.00", noBudget: false });
     expect(pl("Household").over).not.toBe("0.00");

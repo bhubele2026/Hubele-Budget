@@ -11,7 +11,7 @@ const META: PickerCategory[] = [
   { id: "e1", name: "Pets", kind: "expense", groupName: "Kids & Pets" },
   { id: "b1", name: "Utilities", kind: "expense", groupName: "Housing & Utilities" },
   { id: "d0", name: "Avalanche payment", kind: "expense", groupName: AVALANCHE_GROUP_NAME },
-  { id: "d1", name: "Harbor Card", kind: "expense", groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" },
+  { id: "d1", name: "Harbor Card", kind: "expense", groupName: "Debt — Minimum Payments", sourceKind: "auto_debts", debtId: "debt-harbor" },
   { id: "d2", name: "Cedar Loan", kind: "expense", groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" },
   { id: "s1", name: "Emergency Fund", kind: "expense", groupName: "Savings & Debt Payoff" },
   { id: "i1", name: "Pat's paycheck", kind: "income", groupName: "Income" },
@@ -21,7 +21,7 @@ const META: PickerCategory[] = [
 vi.mock("@/hooks/use-category-picker-data", () => ({
   useCategoryPickerData: () => ({
     meta: new Map(META.map((c) => [c.id, c])),
-    ctx: { weeklyIds: ["w2", "w1"], lines: [{ categoryId: "b1", categoryName: "Utilities", plannedAmount: "100", actualAmount: "0", kind: "expense", planSource: "bills" }], weeklyItemId: null, debts: [{ name: "Harbor Card", type: "credit_card" }, { name: "Cedar Loan", type: "loan" }] },
+    ctx: { weeklyIds: ["w2", "w1"], lines: [{ categoryId: "b1", categoryName: "Utilities", plannedAmount: "100", actualAmount: "0", kind: "expense", planSource: "bills" }], weeklyItemId: null, debts: [{ id: "debt-harbor", name: "Harbor Card", type: "credit_card" }, { name: "Cedar Loan", type: "loan" }] },
     candidates: [{ amount: "182.00", categoryId: "d2" }],
   }),
 }));

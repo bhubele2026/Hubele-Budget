@@ -48,7 +48,7 @@ export async function buildDayRows(
     });
   }
   const listed = items.reduce((t, i) => t + i.cents, 0);
-  const answer = await answerOf(ctx.householdId, items, limit);
+  const answer = await answerOf(ctx.householdId, items, limit, ctx.householdOwnerId);
   if (listed === figure) return { date, ...answer };
   // Not every refund counted in full: say so in one row that adds the difference.
   const adjustment = {

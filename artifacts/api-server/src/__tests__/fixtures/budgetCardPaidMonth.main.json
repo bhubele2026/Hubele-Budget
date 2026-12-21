@@ -239,7 +239,7 @@
   {
    "id": "<id12>",
    "categoryId": "<id13>",
-   "categoryName": "Linked Card",
+   "categoryName": "Linked card ••0001",
    "plannedAmount": "25.00",
    "actualAmount": "48.00",
    "postedAmount": "48.00",
@@ -454,7 +454,7 @@
     {
      "id": "<id12>",
      "categoryId": "<id13>",
-     "categoryName": "Linked Card",
+     "categoryName": "Linked card ••0001",
      "plannedAmount": "25.00",
      "actualAmount": "48.00",
      "postedAmount": "48.00",

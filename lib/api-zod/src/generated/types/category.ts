@@ -14,6 +14,10 @@ export interface Category {
   groupName: string;
   sourceKind: CategorySourceKind;
   sortOrder: number;
+  /** The debt a debt line follows (a line of source "auto_debts"), else null. A debt's line is served under the
+debt's one name, so the pickers match line to debt by this id and never by the words.
+ */
+  debtId?: string | null;
   /** (#474) When true, this category is omitted from every Budget
 page roll-up (planned, actual, group totals, summary) — same
 way transfers are excluded from actuals. Today only the

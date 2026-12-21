@@ -75,6 +75,7 @@ import {
 } from "../lib/weeklySplitStore";
 import { monthEndExclusive, daysInMonth } from "../lib/monthBounds";
 import { syncAutoDebtCategories } from "../lib/budgetDebtSync";
+import { loadBudgetLineNames, withBudgetLineNames } from "../lib/budgetLineNames";
 import { loadCardAccountIds } from "../lib/cardAccounts";
 import {
   SEED_ACTOR,
@@ -1026,7 +1027,8 @@ router.get("/budget/categories", requireAuth, async (req, res): Promise<void> =>
     .from(budgetCategoriesTable)
     .where(eq(budgetCategoriesTable.householdId, householdId))
     .orderBy(asc(budgetCategoriesTable.sortOrder), asc(budgetCategoriesTable.name));
-  res.json(rows);
+  // A debt's line is shown under the debt's one name (stored rows untouched; see lib/budgetLineNames.ts).
+  res.json(await withBudgetLineNames(householdId, req.householdOwnerId, rows));
 });
 
 router.post(
@@ -1916,6 +1918,8 @@ export async function buildBudgetMonthView(
       .from(budgetCategoriesTable)
       .where(eq(budgetCategoriesTable.householdId, householdId))
       .orderBy(asc(budgetCategoriesTable.sortOrder), asc(budgetCategoriesTable.name));
+    // The line of a linked card is served under the card's one name; every match below still reads the stored name.
+    const shownNames = await loadBudgetLineNames(householdId, ctx.householdOwnerId, allCats);
 
     // (#474) Filter out `exclude_from_budget` categories (today: just the
     // system-managed "Uncategorized" row) before computing planned/actual
@@ -2229,7 +2233,7 @@ export async function buildBudgetMonthView(
       return {
         id: line?.id ?? null,
         categoryId: c.id,
-        categoryName: c.name,
+        categoryName: shownNames.get(c.id) ?? c.name,
         plannedAmount,
         actualAmount,
         postedAmount: (actualSplit.posted / 100).toFixed(2),

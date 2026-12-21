@@ -30,10 +30,10 @@ const CATS: PickerCategory[] = [
   cat("b4", "Health", { groupName: "Insurance & Health" }),
   cat("b3", "Streaming plan", { groupName: "Subscriptions", sourceKind: "auto_bills" }),
   cat("d0", "Avalanche payment", { groupName: AVALANCHE_GROUP_NAME }),
-  cat("d1", "Harbor Card", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" }),
+  cat("d1", "Harbor Card", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts", debtId: "debt-harbor" }),
   cat("d2", "Cedar Loan (Affirm)", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" }),
   cat("d3", "Birch Loan (Affirm)", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" }),
-  cat("d4", "Atlas Card", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts" }),
+  cat("d4", "Atlas Card", { groupName: "Debt — Minimum Payments", sourceKind: "auto_debts", debtId: "debt-atlas" }),
   cat("s1", "Emergency Fund", { groupName: "Savings & Debt Payoff" }),
   cat("s2", "Tax Sinking Fund", { groupName: "Savings & Debt Payoff" }),
   cat("i1", "Pat's paycheck", { kind: "income", groupName: "Income", sourceKind: "auto_bills" }),
@@ -73,7 +73,7 @@ const CTX = {
   weeklyIds: ["w2", "w1"],
   lines: LINES,
   weeklyItemId: WEEKLY_ITEM,
-  debts: [{ name: "Harbor Card", type: "credit_card" }, { name: "Atlas Card", type: "credit_card" }, { name: "Cedar Loan (Affirm)", type: "loan" }, { name: "Birch Loan (Affirm)", type: "loan" }],
+  debts: [{ id: "debt-harbor", name: "Harbor Card", type: "credit_card" }, { id: "debt-atlas", name: "Atlas Card", type: "credit_card" }, { name: "Cedar Loan (Affirm)", type: "loan" }, { name: "Birch Loan (Affirm)", type: "loan" }],
 };
 const names = (cs: PickerCategory[]) => cs.map((c) => c.name);
 const outline = (es: PickerEntry[]): string[] =>
