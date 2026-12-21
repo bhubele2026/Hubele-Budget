@@ -227,7 +227,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
   const planFigures = [
     { label: "take-home this month", value: usd(m.takeHome) },
     { label: "to cards and loans", value: usd(m.toCardsAndLoans) },
-    { label: m.leftOver >= 0 ? "left over" : "short", value: usd(Math.abs(m.leftOver)) },
+    { label: m.spoutWords, value: usd(Math.abs(m.leftOver)) },
   ];
 
   return (
@@ -240,7 +240,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
               {m.stages.map((st, i) => {
                 const over = st.over > 0;
                 const title = st.name;
-                const body = `${st.noPlan ? "no plan" : `${usd(st.plan)} planned`} · paid ${usd(st.paid)} so far${over ? ` · over by ${usd(st.over)}` : ` · ${st.afterWords}`}`;
+                const body = `${st.noPlan ? "no plan" : `${usd(st.plan)} planned`} · paid ${usd(st.paid)}${m.ended ? "" : " so far"}${over ? ` · over by ${usd(st.over)}` : ` · ${st.afterWords}`}`;
                 const mk = marks(title, body);
                 return (
                   <div
@@ -248,7 +248,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
                     {...mk}
                     role={details ? undefined : "group"}
                     {...pop(details, () => funnelSource(picture, st))}
-                    aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : st.afterWords}`}
+                    aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)}${m.ended ? "" : " so far"}, ${over ? `over by ${usd(st.over)}` : st.afterWords}`}
                     className={`absolute inset-x-0 z-10 flex rounded-control ${details ? "cursor-pointer" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40`}
                     style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}
                     data-stage={st.key}
@@ -392,7 +392,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
           <svg width="18" height="10" aria-hidden><ellipse cx="9" cy="5" rx="8" ry="3.5" fill="none" stroke={CHART.orange} strokeWidth="2" /></svg>
           Orange rim: over its plan
         </span>
-        <span>The liquid is what has been paid so far</span>
+        <span>{m.ended ? "The liquid is what was paid" : "The liquid is what has been paid so far"}</span>
       </p>
       <dl className="mt-4 grid grid-cols-3 divide-x divide-brand-line border-t border-brand-line pt-3 text-center">
         {planFigures.map((f) => (
@@ -406,16 +406,16 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
       <AsTable
         testId="picture-funnel-table"
         caption={`This month in ${m.stages.length} layers`}
-        head={["Layer", "Planned", "Paid so far", "Left after", "Over or under"]}
+        head={["Layer", "Planned", m.ended ? "Paid" : "Paid so far", "Left after", "Over or under"]}
         rows={[
           ...m.stages.map((st) => [
             st.name,
             usdCents(st.plan),
             usdCents(st.paid),
-            Math.sign(st.leftAfter) * Math.round(Math.abs(st.leftAfter)) < 0 ? `Short after ${usdCents(Math.abs(st.leftAfter))}` : usdCents(Math.max(0, st.leftAfter)),
+            st.leftAfter < 0 ? `Short after ${usdCents(Math.abs(st.leftAfter))}` : usdCents(st.leftAfter),
             st.over > 0 ? `Over by ${usdCents(st.over)}` : st.plan > 0 ? (st.paid > st.plan ? `Ahead by ${usdCents(st.paid - st.plan)}` : st.paid === st.plan ? "On plan" : `Under by ${usdCents(st.plan - st.paid)}`) : "—",
           ]),
-          [m.leftOver >= 0 ? "Left over" : "Short", "", "", usdCents(Math.abs(m.leftOver)), ""],
+          [m.leftOver < 0 ? "Short" : "Left over", "", "", usdCents(Math.abs(m.leftOver)), ""],
         ]}
       />
     </div>

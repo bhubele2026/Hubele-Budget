@@ -38,6 +38,8 @@ export interface FunnelModel {
   description: string;
   /** "left over", or "short" when the month takes more than take-home. */
   spoutWords: string;
+  /** The month has ended: the words are past tense and nothing is "so far". */
+  ended: boolean;
 }
 
 const NAME: Record<FunnelKey, string> = {
@@ -52,6 +54,8 @@ const whole = (c: number): number => Math.sign(c) * Math.round(Math.abs(c) / 100
 
 export function funnelModel(p: Picture): FunnelModel {
   const takeC = toCents(p.funnel.takeHome);
+  // An ended month has nothing more coming: no figure in it is "so far".
+  const soFar = p.today > p.monthEnd ? "" : " so far";
   // A layer with no plan and nothing paid has nothing to draw: it gets no glass and no row. The "left after" chain is the server's
   // running figure (take-home less each layer's take), which an empty layer leaves unchanged, so it stays right for the layers shown.
   const stages = p.funnel.layers.filter((l) => toCents(l.plan) > 0 || toCents(l.paid) > 0).map((l): FunnelStage => {
@@ -76,7 +80,7 @@ export function funnelModel(p: Picture): FunnelModel {
       afterWords: whole(afterC) < 0 ? `${usd(-whole(afterC))} short after` : `${usd(whole(afterC))} left after`,
       // Over keeps priority; a chain below zero at this layer reads "short after", never a minus sign.
       rightFigure: overC > 0 ? `Over by ${usd(dollars(overC))}` : whole(afterC) < 0 ? `${usd(-whole(afterC))} short after` : `${usd(whole(afterC))} left after`,
-      rightSub: noPlan ? `No plan · paid ${usd(dollars(paidC))} so far` : `paid ${usd(dollars(paidC))} so far`,
+      rightSub: noPlan ? `No plan · paid ${usd(dollars(paidC))}${soFar}` : `paid ${usd(dollars(paidC))}${soFar}`,
     };
   });
   // ⭐ The server's month: every line takes the larger of its plan and what was paid, so the "left after" chain, the spout and the
@@ -100,5 +104,6 @@ export function funnelModel(p: Picture): FunnelModel {
     headline,
     description: `This month in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid. ${ended ? "A line counts what was paid." : "A line counts its plan, or what was paid once it is over."} Take-home ${usd(dollars(takeC))}, ${wholeLeft < 0 ? "short" : "left over"} ${usd(Math.abs(wholeLeft))}.`,
     spoutWords: wholeLeft < 0 ? "short" : "left over",
+    ended,
   };
 }

@@ -114,6 +114,14 @@ describe("funnel model", () => {
     expect(funnelModel(end("2366.00")).headline).toBe("Ended the month with $2,366 left over.");
     expect(funnelModel(end("0.00")).headline).toBe("Ended the month even.");
     expect(funnelModel(end("2238.00", PICTURE)).headline).toBe("Ended the month with $2,238 left over. Three lines are over plan by $128.");
+    // nothing in an ended month is "so far": the glass sub-lines drop it too, and the model says the month has ended
+    const done = funnelModel(end("2238.00", PICTURE));
+    expect(done.ended).toBe(true);
+    expect(done.stages.map((x) => x.rightSub).join(" ")).not.toContain("so far");
+    expect(funnelModel(PICTURE).ended).toBe(false);
+    expect(funnelModel(PICTURE).stages.every((x) => x.rightSub.endsWith("so far"))).toBe(true);
+    // the footer's word is the spout's word: forty cents short rounds to "even", and the footer never says "$0 short"
+    expect(funnelModel(end("-0.40")).spoutWords).toBe("left over");
     // the last day itself is still the month
     expect(funnelModel({ ...PICTURE, today: "2026-12-31" }).headline).toContain("On pace to end the month");
   });
@@ -133,7 +141,7 @@ describe("funnel model", () => {
     expect(st[2]!.afterWords).toBe("$300 short after");
     expect(st[0]!.rightFigure).toBe("Over by $40");
     expect(st[1]!.rightFigure).toBe("$4,929 left after");
-    expect(st.map((x) => x.rightFigure).join(" ")).not.toContain("-");
+    expect(st.map((x) => x.rightFigure).join(" ")).not.toMatch(/[-\u2212]/);
   });
   it("⭐ the Boxes and the Funnel give the same N and Z from the same lines", () => {
     for (const pic of [noneOver, oneOver, PICTURE]) {
