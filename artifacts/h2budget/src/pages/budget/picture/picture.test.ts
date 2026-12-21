@@ -155,14 +155,14 @@ describe("river model", () => {
     expect(m.foots).toBe(true);
   });
   it("groups sum to their lines; every expense line flows (a hand-made, non-weekly Everyday line is in Everyday)", () => {
-    for (const g of m.rows) expect(g.lines.reduce((t, l) => t + l.cents, 0)).toBe(g.name === "Left over" ? 0 : g.cents);
+    for (const g of m.rows) expect(g.lines.reduce((t, l) => t + l.cents, 0)).toBe(g.name === "Not planned" ? 0 : g.cents);
     expect(m.rows.find((r) => r.name === "Everyday")!.lines.map((l) => l.name)).toEqual(expect.arrayContaining(["Hobby", "Subscriptions", "Groceries"]));
     // The groups' plans add up to the header's plan: every line's plan, to the cent.
     expect(m.planCents).toBe(LINES.reduce((t, l) => t + Math.round(Number(l.plan) * 100), 0));
     expect(m.planCents).toBe(Math.round(PLAN * 100));
   });
   it("uses the app's own groups, and minimums and extra both end in ONE Cards and loans node", () => {
-    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Everyday", "Card and loan minimums", "Extra debt payment", "Left over"]);
+    expect(m.groups.map((g) => g.name)).toEqual(["Bills", "Everyday", "Card and loan minimums", "Extra debt payment", "Not planned"]);
     const cards = m.ends.filter((n) => n.name === "Cards and loans");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.cents).toBe(75000 + 125000);
@@ -175,8 +175,8 @@ describe("river model", () => {
       expect(g, st.name).toBeTruthy();
       expect(Math.round(st.plan * 100)).toBe(g!.cents);
     }
-    // and every river group (bar Left over) is a funnel layer
-    expect(m.groups.filter((g) => g.name !== "Left over").map((g) => g.name).sort()).toEqual(f.stages.map((x) => x.name).sort());
+    // and every river group (bar Not planned) is a funnel layer
+    expect(m.groups.filter((g) => g.name !== "Not planned").map((g) => g.name).sort()).toEqual(f.stages.map((x) => x.name).sort());
   });
   it("small lines fold into Other in <group>, and no two end labels sit closer than a label slot", () => {
     const other = m.ends.find((n) => n.name === "Other in bills");
@@ -199,7 +199,7 @@ describe("river model", () => {
     const tight = riverModel({ ...PICTURE, takeHome: { amount: "6000.00", paychecks: [{ categoryId: "p1", name: "Paycheck one", amount: "6000.00" }] } });
     expect(tight.shortCents).toBeGreaterThan(0);
     expect(tight.foots).toBe(true);
-    expect(tight.ends.find((n) => n.name === "Left over")).toBeUndefined();
+    expect(tight.ends.find((n) => n.name === "Not planned")).toBeUndefined();
   });
 });
 
@@ -358,7 +358,7 @@ describe("empty and no-plan layers", () => {
     const m = riverModel(noEveryday);
     expect(m.groups.map((g) => g.name)).not.toContain("Everyday");
     const names = riverLegend(m).map((e) => e.name);
-    expect(names).toEqual([...m.groups.filter((g) => g.name !== "Left over").map((g) => g.name), "Paychecks and left over"]);
+    expect(names).toEqual([...m.groups.filter((g) => g.name !== "Not planned").map((g) => g.name), "Paychecks and not planned"]);
     expect(names).not.toContain("Everyday");
     expect(riverLegend(riverModel(PICTURE)).map((e) => e.name)).toContain("Everyday");
   });

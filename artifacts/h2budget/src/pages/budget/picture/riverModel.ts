@@ -114,7 +114,7 @@ export function riverModel(p: Picture, height = 440): RiverModel {
     }
     const cardsC = sumC(minimums) + sumC(extra);
     if (cardsC > 0) endNodes.push({ id: "e-cards", name: "Cards and loans", cents: cardsC, tone: 2, y: 0, h: 0 });
-    if (leftC > 0) endNodes.push({ id: "e-left", name: "Left over", cents: leftC, tone: 4, y: 0, h: 0 });
+    if (leftC > 0) endNodes.push({ id: "e-left", name: "Not planned", cents: leftC, tone: 4, y: 0, h: 0 });
     return endNodes;
   };
   const colHeight = (ns: RiverNode[], k: number, slot: boolean) => ns.reduce((t, n) => t + (slot ? Math.max(LABEL_SLOT, n.cents * k) : n.cents * k) + NODE_GAP, -NODE_GAP);
@@ -124,7 +124,7 @@ export function riverModel(p: Picture, height = 440): RiverModel {
     ends = build(K);
   }
   const groupNodes: RiverNode[] = defs.map((d) => ({ id: d.id, name: d.name, cents: sumC(d.lines), tone: d.tone, y: 0, h: 0 }));
-  if (leftC > 0) groupNodes.push({ id: "g-left", name: "Left over", cents: leftC, tone: 4, y: 0, h: 0 });
+  if (leftC > 0) groupNodes.push({ id: "g-left", name: "Not planned", cents: leftC, tone: 4, y: 0, h: 0 });
 
   // vertical placement: each column is centred on the middle; a node sits in a slot at least a label tall
   const mid = height / 2;
@@ -178,7 +178,7 @@ export function riverModel(p: Picture, height = 440): RiverModel {
     tone: d.tone,
     lines: [...d.lines].sort((a, b) => toCents(b.plan) - toCents(a.plan) || a.name.localeCompare(b.name)).map((l) => ({ name: l.name, cents: toCents(l.plan) })),
   }));
-  if (leftC > 0) rows.push({ name: "Left over", cents: leftC, tone: 4, lines: [] });
+  if (leftC > 0) rows.push({ name: "Not planned", cents: leftC, tone: 4, lines: [] });
 
   const cardsC = sumC(minimums) + sumC(extra);
   const outC = groupNodes.reduce((t, g) => t + g.cents, 0);
@@ -248,5 +248,5 @@ export function riverGutter(sources: Array<{ id: string; name: string; cents: nu
 
 /** The legend: one entry per group that has a ribbon, in the order drawn, then the paychecks and left-over colour. */
 export function riverLegend(m: RiverModel): Array<{ name: string; tone: RiverTone }> {
-  return [...m.groups.filter((g) => g.id !== "g-left").map((g) => ({ name: g.name, tone: g.tone })), { name: "Paychecks and left over", tone: 4 as RiverTone }];
+  return [...m.groups.filter((g) => g.id !== "g-left").map((g) => ({ name: g.name, tone: g.tone })), { name: "Paychecks and not planned", tone: 4 as RiverTone }];
 }

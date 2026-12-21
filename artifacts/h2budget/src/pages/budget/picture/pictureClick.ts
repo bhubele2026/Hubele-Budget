@@ -126,7 +126,7 @@ export function riverSource(picture: Picture, node: RiverNode): RowsSource | nul
   if (node.id === "g-left" || node.id === "e-left") {
     return piecesSource({
       id: `river:${ms}:left:${node.cents}`,
-      title: "Left over",
+      title: "Not planned",
       noun: noun("part"),
       pieces: withRemainder([{ key: "take", label: "Take-home", value: picture.takeHome.amount }, { key: "plan", label: "Planned", value: d2(-inPlan.reduce((t, l) => t + toCents(l.plan), 0)) }], d2(node.cents), "Other"),
       columns: { amount: "Amount" },

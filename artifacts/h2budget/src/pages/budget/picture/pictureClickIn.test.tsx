@@ -163,7 +163,7 @@ describe("Budget Picture: click into every mark (click-in 2)", () => {
     await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
     expect(pieceSum()).toBe(40_000);
     await closeIt();
-    fireEvent.click(node("Left over: $3,000")); // the group node and the end node share the name; the first is enough
+    fireEvent.click(node("Not planned: $3,000")); // the group node and the end node share the name; the first is enough
     await waitFor(() => expect(screen.getByTestId("details-pieces")).toBeTruthy());
     expect(screen.getByTestId("details-figure").textContent).toBe("$3,000");
     expect(pieceSum()).toBe(300_000);
