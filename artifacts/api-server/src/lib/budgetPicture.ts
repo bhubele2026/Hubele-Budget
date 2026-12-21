@@ -25,7 +25,8 @@ import { AVALANCHE_PAYMENT_NAME } from "./avalanchePaymentCategory";
 //   funnel       = the month's PLAN in the BUDGET PAGE'S OWN groups (Bills, Everyday, Debt payments; the debt group is drawn as
 //                  two layers: card and loan minimums, and the extra payment). The weekly lines are Everyday lines, exactly as
 //                  the Budget page files them; every expense line is in a layer. Their plans add up to the Budget header's plan
-//                  (`summary.expenses.budget`), paid adds up to its spent, and left over is take-home less that plan.
+//                  (`summary.expenses.budget`), paid adds up to its spent, and left over is take-home less what the month takes
+//                  (each line: the larger of its plan and what was paid; in a month that has ENDED, what was really paid).
 //   calendar     = each day's spend in the weekly spending lines, and each Sun to Sat week's total (the spine's week:
 //                  `buildSpendingFacts` by category) against the weekly amount.
 
@@ -157,11 +158,12 @@ export async function readPictureLines(
 
 /**
  * ⭐ The funnel: the month in layers, one per River group. Every in-plan line takes `max(plan, paid)` from the month (the plan while
- * it is at or under it, since the rest is still to be paid; what really left once it is over), on all four layers. The `leftAfter`
+ * it is at or under it, since the rest is still to be paid; what really left once it is over), on all four layers. Once the month
+ * has ended (`ended`) nothing is still to be paid: a line takes `max(0, paid)`. The `leftAfter`
  * chain is take-home less each layer's take, so it foots to the spout (`leftOver`) to the cent. A layer's `over` is the Boxes'
  * line-by-line figure (never netted across the layer), so the layers' overs add up to the headline's over total.
  */
-export function buildFunnel(takeHomeC: number, lines: PictureLine[]) {
+export function buildFunnel(takeHomeC: number, lines: PictureLine[], ended = false) {
   const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, takeC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; takeC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
@@ -172,7 +174,8 @@ export function buildFunnel(takeHomeC: number, lines: PictureLine[]) {
     acc[k].paidC += paidC;
     // ⭐ What the month takes from this line: the plan while it is at or under it (the rest is still to be paid), what was
     // really paid once it is over. Cash that left counts on the debt layers too.
-    acc[k].takeC += Math.max(planC, paidC);
+    // In a month that has ended nothing more is coming: a line takes what was really paid (a refund takes nothing).
+    acc[k].takeC += ended ? Math.max(0, paidC) : Math.max(planC, paidC);
     // The Boxes' own line-by-line over (`envelopeRow`: a debt line is never over, a line with spend and no plan is over by all
     // of it), so the layers' overs add up to the headline's over total.
     acc[k].overC += cents(Number(l.over));
@@ -218,7 +221,8 @@ export async function buildBudgetPicture(
 
   const takeHomeC = cents(num(view.planBySource.income.planned));
 
-  const funnel = buildFunnel(takeHomeC, lines);
+  // The month has ended when the household's today is past its last day.
+  const funnel = buildFunnel(takeHomeC, lines, today > month.end);
 
   // ── calendar: Sun to Sat weeks that touch the month ──
   const firstSunday = weekBounds(month.start).start;

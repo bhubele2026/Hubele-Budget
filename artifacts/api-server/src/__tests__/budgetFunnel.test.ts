@@ -70,3 +70,45 @@ describe("funnel: the month takes max(plan, paid) per line", () => {
     expect(h.layers[2]).toMatchObject({ lineCount: 0, plan: "0.00", paid: "0.00" });
   });
 });
+
+// Hand-worked figures (cents written out by hand, not recomputed with the formula).
+describe("funnel: edge months", () => {
+  const D = (f: ReturnType<typeof buildFunnel>) => ({ left: f.leftOver, chain: f.layers.map((l) => l.leftAfter) });
+  it("a refund (negative paid) with a plan takes the plan; without a plan it takes nothing", () => {
+    // Rent plan 100, paid -20: takes 100.  Gift plan 0, paid -15: takes 0.
+    const f = buildFunnel(500_00, [mk("Rent", "bills", 100, -20), mk("Gift", "bills", 0, -15)]);
+    expect(f.layers[0]!.leftAfter).toBe("400.00");
+    expect(f.leftOver).toBe("400.00");
+    expect(f.layers[0]!.over).toBe("0.00");
+  });
+  it("ended month: a refund takes nothing, even with a plan", () => {
+    const f = buildFunnel(500_00, [mk("Rent", "bills", 100, -20)], true);
+    expect(f.leftOver).toBe("500.00");
+  });
+  it("take-home 0: everything is short, the chain still foots", () => {
+    const f = buildFunnel(0, [mk("Rent", "bills", 100, 40), mk("Food", "everyday", 50, 70)]);
+    // takes 100 and 70
+    expect(D(f)).toEqual({ left: "-170.00", chain: ["-100.00", "-100.00", "-170.00", "-170.00"] });
+  });
+  it("odd cents foot exactly", () => {
+    // takes: 10.10 (plan), 20.20 (paid over 20.05 plan), 0.07 (paid, no plan)  => 30.37 ; 100.00 - 30.37 = 69.63
+    const f = buildFunnel(100_00, [mk("A", "bills", 10.1, 3.33), mk("B", "bills", 20.05, 20.2), mk("C", "everyday", 0, 0.07)]);
+    expect(f.layers[0]!.leftAfter).toBe("69.70");
+    expect(f.leftOver).toBe("69.63");
+    expect(f.layers[0]!.over).toBe("0.15");
+    expect(f.layers[2]!.over).toBe("0.07");
+  });
+  it("a minimums line paid above its plan counts what was paid, next to one not paid at all", () => {
+    // Card A plan 50 paid 80 -> 80; Card B plan 30 paid 0 -> 30; total 110; over stays 0.
+    const f = buildFunnel(300_00, [mk("Card A", "cards", 50, 80), mk("Card B", "cards", 30, 0)]);
+    expect(f.layers[1]).toMatchObject({ plan: "80.00", paid: "80.00", over: "0.00", leftAfter: "190.00" });
+    expect(f.leftOver).toBe("190.00");
+  });
+  it("an ended month takes only what was paid; the same lines in a current month take max(plan, paid)", () => {
+    const lines = [mk("Rent", "bills", 1000, 900), mk("Gas", "bills", 200, 260), mk("Food", "everyday", 300, 250)];
+    // current: 1000 + 260 + 300 = 1560 -> 440 ; ended: 900 + 260 + 250 = 1410 -> 590
+    expect(buildFunnel(2000_00, lines).leftOver).toBe("440.00");
+    expect(buildFunnel(2000_00, lines, true).leftOver).toBe("590.00");
+    expect(buildFunnel(2000_00, lines, true).layers[0]!.over).toBe("60.00");
+  });
+});

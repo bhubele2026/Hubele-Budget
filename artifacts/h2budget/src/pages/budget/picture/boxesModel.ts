@@ -132,10 +132,10 @@ export function overSummary(p: Picture): { count: number; cents: number } {
   return { count: over.length, cents: over.reduce((t, i) => t + i.overC, 0) };
 }
 
-/** "Three lines are over plan by $255 so far" (Boxes) or "Three lines are over it by $255 so far" (Funnel); null with nothing over. */
-export function overSentence(count: number, cents: number, what: "plan" | "it"): string | null {
+/** "Three lines are over plan by $255 so far" (Boxes and Funnel); "over it" is the older wording; null with nothing over. A month that has ended drops "so far". */
+export function overSentence(count: number, cents: number, what: "plan" | "it", soFar = true): string | null {
   if (count === 0) return null;
-  return `${countWord(count)} ${count === 1 ? "line is" : "lines are"} over ${what} by ${usd(cents / 100)} so far`;
+  return `${countWord(count)} ${count === 1 ? "line is" : "lines are"} over ${what} by ${usd(cents / 100)}${soFar ? " so far" : ""}`;
 }
 
 export function boxesHeadline(p: Picture): { headline: string; description: string; overCount: number; overC: number; totalC: number } {

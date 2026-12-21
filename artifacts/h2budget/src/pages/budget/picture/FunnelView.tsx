@@ -240,7 +240,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
               {m.stages.map((st, i) => {
                 const over = st.over > 0;
                 const title = st.name;
-                const body = `${st.noPlan ? "no plan" : `${usd(st.plan)} planned`} · paid ${usd(st.paid)} so far${over ? ` · over by ${usd(st.over)}` : ` · ${usd(st.leftAfter)} left after`}`;
+                const body = `${st.noPlan ? "no plan" : `${usd(st.plan)} planned`} · paid ${usd(st.paid)} so far${over ? ` · over by ${usd(st.over)}` : ` · ${st.afterWords}`}`;
                 const mk = marks(title, body);
                 return (
                   <div
@@ -248,7 +248,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
                     {...mk}
                     role={details ? undefined : "group"}
                     {...pop(details, () => funnelSource(picture, st))}
-                    aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : `${usd(st.leftAfter)} left after`}`}
+                    aria-label={`${st.name}: ${st.noPlan ? "no plan" : `${usd(st.plan)} planned`}, ${st.share}, paid ${usd(st.paid)} so far, ${over ? `over by ${usd(st.over)}` : st.afterWords}`}
                     className={`absolute inset-x-0 z-10 flex rounded-control ${details ? "cursor-pointer" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40`}
                     style={{ top: bandTop(s, i) - 2, height: s.band + 6, }}
                     data-stage={st.key}
@@ -274,7 +274,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
                     </div>
                     <div className="min-w-0 flex-1" />
                     <div className="flex min-w-0 flex-none flex-col justify-center pl-3" style={{ width: R }}>
-                      <span className="fig text-[13px] font-medium leading-tight sm:text-body" style={{ color: over ? CHART.badInk : "var(--color-foreground)" }} data-row-figure>{st.rightFigure.replace("left after", "left\u00a0after").replace("Over by", "Over\u00a0by")}</span>
+                      <span className="fig text-[13px] font-medium leading-tight sm:text-body" style={{ color: over ? CHART.badInk : "var(--color-foreground)" }} data-row-figure>{st.rightFigure.replace("left after", "left\u00a0after").replace("short after", "short\u00a0after").replace("Over by", "Over\u00a0by")}</span>
                       <span className="fig mt-0.5 text-micro leading-tight text-secondary-ink">{narrow ? st.rightSub.replace(" so far", "") : st.rightSub}</span>
                     </div>
                   </div>
@@ -412,7 +412,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
             st.name,
             usdCents(st.plan),
             usdCents(st.paid),
-            usdCents(st.leftAfter),
+            Math.sign(st.leftAfter) * Math.round(Math.abs(st.leftAfter)) < 0 ? `Short after ${usdCents(Math.abs(st.leftAfter))}` : usdCents(Math.max(0, st.leftAfter)),
             st.over > 0 ? `Over by ${usdCents(st.over)}` : st.plan > 0 ? (st.paid > st.plan ? `Ahead by ${usdCents(st.paid - st.plan)}` : st.paid === st.plan ? "On plan" : `Under by ${usdCents(st.plan - st.paid)}`) : "—",
           ]),
           [m.leftOver >= 0 ? "Left over" : "Short", "", "", usdCents(Math.abs(m.leftOver)), ""],

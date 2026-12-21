@@ -22,6 +22,8 @@ export interface FunnelStage {
   /** The dollars on the glass: the plan, or what was spent when there is no plan. */
   shown: number;
   leftAfter: number;
+  /** The right-hand words for the chain alone: "$X left after" or "$X short after" (no minus sign). */
+  afterWords: string;
   /** "$4,250 left after" or "Over by $X" */
   rightFigure: string;
   rightSub: string;
@@ -45,6 +47,8 @@ const NAME: Record<FunnelKey, string> = {
   extra: "Extra debt payment",
 };
 const dollars = (c: number): number => c / 100;
+/** Whole dollars, rounding half away from zero (the same as the screen's whole-dollar format). */
+const whole = (c: number): number => Math.sign(c) * Math.round(Math.abs(c) / 100);
 
 export function funnelModel(p: Picture): FunnelModel {
   const takeC = toCents(p.funnel.takeHome);
@@ -69,17 +73,24 @@ export function funnelModel(p: Picture): FunnelModel {
       noPlan,
       shown: dollars(noPlan ? paidC : planC),
       leftAfter: dollars(afterC),
-      rightFigure: overC > 0 ? `Over by ${usd(dollars(overC))}` : `${usd(dollars(afterC))} left after`,
+      afterWords: whole(afterC) < 0 ? `${usd(-whole(afterC))} short after` : `${usd(whole(afterC))} left after`,
+      // Over keeps priority; a chain below zero at this layer reads "short after", never a minus sign.
+      rightFigure: overC > 0 ? `Over by ${usd(dollars(overC))}` : whole(afterC) < 0 ? `${usd(-whole(afterC))} short after` : `${usd(whole(afterC))} left after`,
       rightSub: noPlan ? `No plan · paid ${usd(dollars(paidC))} so far` : `paid ${usd(dollars(paidC))} so far`,
     };
   });
   // ⭐ The server's month: every line takes the larger of its plan and what was paid, so the "left after" chain, the spout and the
   // headline are one figure and a month with lines over plan cannot look roomier than it is.
   const leftC = toCents(p.funnel.leftOver);
+  // The month has ended once the household's today is past its last day: nothing more is coming, so the words are past tense.
+  const ended = p.today > p.monthEnd;
   // Lines over plan, line by line (the Boxes' own count and total); the layers' overs add up to this.
   const ov = overSummary(p);
-  const overWords = overSentence(ov.count, ov.cents, "plan");
-  const pace = leftC < 0 ? `On pace to end the month ${usd(dollars(-leftC))} short.` : leftC > 0 ? `On pace to end the month with ${usd(dollars(leftC))} left over.` : "On pace to end the month even.";
+  const overWords = overSentence(ov.count, ov.cents, "plan", !ended);
+  // Whole dollars decide the words: a figure that rounds to $0 is "even", never "$0 short" or "with $0 left over".
+  const wholeLeft = whole(leftC);
+  const lead = ended ? "Ended the month" : "On pace to end the month";
+  const pace = wholeLeft < 0 ? `${lead} ${usd(-wholeLeft)} short.` : wholeLeft > 0 ? `${lead} with ${usd(wholeLeft)} left over.` : `${lead} even.`;
   const headline = takeC <= 0 ? "No take-home is planned this month" : overWords ? `${pace} ${overWords}.` : pace;
   return {
     stages,
@@ -87,7 +98,7 @@ export function funnelModel(p: Picture): FunnelModel {
     toCardsAndLoans: dollars(toCents(p.funnel.toCardsAndLoans)),
     leftOver: dollars(leftC),
     headline,
-    description: `This month in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid. A line counts its plan, or what was paid once it is over. Take-home ${usd(dollars(takeC))}, ${leftC >= 0 ? "left over" : "short"} ${usd(dollars(Math.abs(leftC)))}.`,
-    spoutWords: leftC >= 0 ? "left over" : "short",
+    description: `This month in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid. ${ended ? "A line counts what was paid." : "A line counts its plan, or what was paid once it is over."} Take-home ${usd(dollars(takeC))}, ${wholeLeft < 0 ? "short" : "left over"} ${usd(Math.abs(wholeLeft))}.`,
+    spoutWords: wholeLeft < 0 ? "short" : "left over",
   };
 }

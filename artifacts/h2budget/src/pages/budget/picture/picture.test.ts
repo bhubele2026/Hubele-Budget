@@ -108,6 +108,33 @@ describe("funnel model", () => {
     expect(stages[2]!.rightFigure).toBe("Over by $128");
     expect(stages[3]!.rightFigure).toBe("$2,238 left after");
   });
+  it("⭐ an ended month reads 'Ended the month ...' and the over sentence drops 'so far'", () => {
+    const end = (leftOver: string, pic: Picture = noneOver): Picture => ({ ...pic, today: "2027-01-05", funnel: { ...pic.funnel, leftOver } });
+    expect(funnelModel(end("-300.00")).headline).toBe("Ended the month $300 short.");
+    expect(funnelModel(end("2366.00")).headline).toBe("Ended the month with $2,366 left over.");
+    expect(funnelModel(end("0.00")).headline).toBe("Ended the month even.");
+    expect(funnelModel(end("2238.00", PICTURE)).headline).toBe("Ended the month with $2,238 left over. Three lines are over plan by $128.");
+    // the last day itself is still the month
+    expect(funnelModel({ ...PICTURE, today: "2026-12-31" }).headline).toContain("On pace to end the month");
+  });
+  it("⭐ whole dollars decide the words: a figure that rounds to $0 is 'even'", () => {
+    const at = (leftOver: string) => funnelModel({ ...noneOver, funnel: { ...noneOver.funnel, leftOver } });
+    expect(at("0.40").headline).toBe("On pace to end the month even.");
+    expect(at("-0.40").headline).toBe("On pace to end the month even.");
+    expect(at("-0.40").spoutWords).toBe("left over");
+    expect(at("-0.60").headline).toBe("On pace to end the month $1 short.");
+    expect(at("0.60").headline).toBe("On pace to end the month with $1 left over.");
+  });
+  it("⭐ a chain below zero reads 'short after', never a minus; Over by keeps priority; the table says Short after", () => {
+    const layers = PICTURE.funnel.layers.map((l) => (l.key === "everyday" ? { ...l, leftAfter: "-300.00", over: "0.00" } : l.key === "bills" ? { ...l, over: "40.00" } : l));
+    const pic: Picture = { ...PICTURE, funnel: { ...PICTURE.funnel, layers } };
+    const st = funnelModel(pic).stages;
+    expect(st[2]!.rightFigure).toBe("$300 short after");
+    expect(st[2]!.afterWords).toBe("$300 short after");
+    expect(st[0]!.rightFigure).toBe("Over by $40");
+    expect(st[1]!.rightFigure).toBe("$4,929 left after");
+    expect(st.map((x) => x.rightFigure).join(" ")).not.toContain("-");
+  });
   it("⭐ the Boxes and the Funnel give the same N and Z from the same lines", () => {
     for (const pic of [noneOver, oneOver, PICTURE]) {
       const { count, cents } = overSummary(pic);

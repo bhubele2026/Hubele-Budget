@@ -51,4 +51,27 @@ describe("PictureCard switch", () => {
     expect(table()).toContain("Joint Platinum ••4410");
     state.nick = undefined;
   });
+
+  it("⭐ the funnel table reads 'Short after' for a chain below zero, never a bare negative", () => {
+    const line = (categoryId: string, name: string, group: string, plan: string, actual: string) => ({ categoryId, name, kind: "expense", groupName: "x", sourceKind: "manual", planSource: "bills", group, plan, actual, over: "0.00", noBudget: false, weekly: false, extraToDebt: false, inPlan: true });
+    state.picture = {
+      monthStart: "2026-11-01", monthEnd: "2026-11-30", today: "2026-11-10",
+      lines: [line("c1", "Rent", "bills", "1200.00", "1200.00"), line("c2", "Food", "everyday", "500.00", "100.00")],
+      takeHome: { amount: "1400.00", paychecks: [] },
+      funnel: { takeHome: "1400.00", planTotal: "1700.00", leftOver: "-300.00", toCardsAndLoans: "0.00", layers: [
+        { key: "bills", lineCount: 1, plan: "1200.00", paid: "1200.00", over: "0.00", leftAfter: "200.00" },
+        { key: "minimums", lineCount: 0, plan: "0.00", paid: "0.00", over: "0.00", leftAfter: "200.00" },
+        { key: "everyday", lineCount: 1, plan: "500.00", paid: "100.00", over: "0.00", leftAfter: "-300.00" },
+        { key: "extra", lineCount: 0, plan: "0.00", paid: "0.00", over: "0.00", leftAfter: "-300.00" },
+      ] },
+      calendar: { weeklyAmount: null, weeks: [] },
+    };
+    window.localStorage.setItem("h2:budget-picture-view", "funnel");
+    render(<PictureCard monthStart="2026-11-01" />);
+    const t = screen.getByTestId("picture-funnel-table").textContent ?? "";
+    expect(t).toContain("Short after $300.00");
+    expect(t).toContain("$200.00");
+    expect(t).not.toContain("-$");
+    expect(t).not.toContain("-300");
+  });
 });
