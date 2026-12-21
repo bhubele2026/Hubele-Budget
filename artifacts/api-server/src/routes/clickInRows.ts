@@ -129,6 +129,7 @@ router.get("/amex/needs-you-rows", requireAuth, async (req, res): Promise<void> 
       req.householdId!,
       items.map((r) => ({ txId: r.id, date: r.date, description: r.description, plaidAccountId: r.plaidAccountId, categoryId: r.categoryId, pending: r.pending, cents: r.cents })),
       q.data.limit,
+      req.householdOwnerId!,
     ),
   );
 });

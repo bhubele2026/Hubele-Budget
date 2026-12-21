@@ -11,6 +11,7 @@
 // something else (a charge arrived, or one was filed differently, since the look) ONE short row says by how much, so the
 // list still adds up to the figure and the pop-up never shows a total that disagrees with it. Read-only.
 
+import { withBudgetLineNames } from "../budgetLineNames";
 import { and, eq, inArray } from "drizzle-orm";
 import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import { cleanMerchant } from "../merchantNameExtract";
@@ -35,7 +36,7 @@ export interface WeekRowsQuery {
 const money = (cents: number): string => (cents / 100).toFixed(2);
 const toCents = (n: number): number => Math.round(n * 100);
 
-export async function buildWeekRows(householdId: string, q: WeekRowsQuery) {
+export async function buildWeekRows(householdId: string, q: WeekRowsQuery, ownerUserId?: string | null) {
   const limit = Math.min(Math.max(Math.trunc(q.limit ?? WEEK_ROWS_MAX), 1), WEEK_ROWS_MAX);
   const facts = await buildSpendingFacts(householdId, q.start, q.end, { withShares: true });
   const wanted = new Set(q.categoryIds);
@@ -66,14 +67,15 @@ export async function buildWeekRows(householdId: string, q: WeekRowsQuery) {
       .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
       .where(eq(plaidAccountsTable.householdId, householdId)),
     db
-      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
+      .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId })
       .from(budgetCategoriesTable)
-      .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.id, [...wanted].length ? [...wanted] : ["00000000-0000-0000-0000-000000000000"]))),
+      .where(eq(budgetCategoriesTable.householdId, householdId)),
   ]);
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
   // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
   const nameOf = await loadAccountNamer(householdId);
-  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  // The whole list is read so a debt line's one name is used only when no other line is stored under it.
+  const categoryName = new Map((ownerUserId ? await withBudgetLineNames(householdId, ownerUserId, categories) : categories).map((c) => [c.id, c.name]));
 
   const rows = shown.map((r) => {
     const t = annotated.get(r.id) as { displayName?: unknown; plaidAccountId?: string | null; account?: string | null } | undefined;

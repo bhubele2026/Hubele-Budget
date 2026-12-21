@@ -9,6 +9,7 @@
 // `evaluateModelGate`, which this view also calls, so the screen and the job
 // cannot disagree. The per-user `/me/ui-preferences` copies of those keys are
 // deprecated: the server never read them.
+import { loadHouseholdLineNames } from "../lib/budgetLineNames";
 import { Router, type IRouter, type Request } from "express";
 import * as z from "zod/v4";
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
@@ -47,7 +48,7 @@ const UpdateBody = z
 
 const total = async (q: Promise<Array<{ n: number }>>): Promise<number> => Number((await q)[0]?.n ?? 0);
 
-async function recentDecisions(householdId: string) {
+async function recentDecisions(householdId: string, ownerUserId: string) {
   const rows = await db
     .select({
       id: categoryDecisionsTable.id,
@@ -78,6 +79,8 @@ async function recentDecisions(householdId: string) {
     .where(eq(categoryDecisionsTable.householdId, householdId))
     .orderBy(desc(categoryDecisionsTable.createdAt), desc(categoryDecisionsTable.id))
     .limit(RECENT_DECISIONS_MAX);
+  // A debt's line reads under the debt's one name (display only).
+  const lineNames = await loadHouseholdLineNames(householdId, ownerUserId);
   return rows.map((r) => ({
     id: r.id,
     transactionId: r.transactionId,
@@ -87,7 +90,7 @@ async function recentDecisions(householdId: string) {
     source: r.source,
     band: r.band,
     categoryId: r.categoryId,
-    categoryName: r.categoryName ?? null,
+    categoryName: (r.categoryId ? lineNames.get(r.categoryId) : undefined) ?? r.categoryName ?? null,
     resolution: r.resolution as "accepted" | "corrected" | "skipped" | "unreviewed" | null,
     resolvedBy: (r.resolvedVia ?? null) as "user" | "silent" | null,
     decidedAt: r.createdAt.toISOString(),
@@ -150,7 +153,7 @@ export async function categorizationSettingsView(householdId: string, ownerUserI
         .from(recurringItemsTable)
         .where(and(eq(recurringItemsTable.householdId, householdId), eq(recurringItemsTable.active, "true"))),
     ),
-    recentDecisions(householdId),
+    recentDecisions(householdId, ownerUserId),
     openReviewCount(householdId),
     unreviewedCount(householdId),
     backlogOf(householdId),

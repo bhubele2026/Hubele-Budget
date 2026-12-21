@@ -181,6 +181,8 @@ export type LedgerFilter = {
   categoryId?: string;
   source?: string;
   member?: string;
+  /** Server-set, never read from a request: the debt lines whose shown (one-name) words hold `search`, so a search for the name the page shows finds them as well as the saved name. */
+  searchCategoryIds?: readonly string[];
 };
 
 /** Every key a bulk-review filter may carry. An unknown key is refused, never ignored. */
@@ -810,7 +812,12 @@ function filterWhere(f: LedgerFilter, withReviewed: boolean, householdId: string
   if (f.source !== undefined) parts.push(sql`r.source = ${f.source}`);
   if (f.member !== undefined) parts.push(sql`coalesce(r.member, '') = ${f.member}`);
   if (f.search) {
-    parts.push(sql`(r.description || ' ' || coalesce(c.name, '')) ilike ${likePattern(f.search)}`);
+    const shownIds = f.searchCategoryIds ?? [];
+    parts.push(
+      shownIds.length > 0
+        ? sql`((r.description || ' ' || coalesce(c.name, '')) ilike ${likePattern(f.search)} or r.category_id in (${sql.join(shownIds.map((id) => sql`${id}::uuid`), sql`, `)}))`
+        : sql`(r.description || ' ' || coalesce(c.name, '')) ilike ${likePattern(f.search)}`,
+    );
   }
   if (withReviewed && f.reviewed !== undefined) parts.push(sql`r.reviewed = ${f.reviewed}`);
   return sql.join(parts, sql` and `);

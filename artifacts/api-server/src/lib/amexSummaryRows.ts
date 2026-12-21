@@ -16,6 +16,7 @@ import { budgetCategoriesTable, db, merchantAliasesTable, transactionSplitsTable
 import { isCalendarDay } from "./bankLedger";
 import { AmexSummaryError, readClassifiedCardRows, resolveCardScope, type CardBucket, type ClassifiedCardRow } from "./amexSummary";
 import { cleanMerchant, merchantSignature } from "./merchantNameExtract";
+import { withBudgetLineNames } from "./budgetLineNames";
 
 export type AmexRowsBucket = "purchases" | "payments" | "refunds";
 
@@ -77,10 +78,11 @@ export async function buildAmexRows(householdId: string, ownerUserId: string, q:
   const [categories, splitParents, aliases] = await Promise.all([
     categoryIds.length > 0
       ? db
-          .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
+          // The whole list (a few dozen rows): a debt line's one name is used only when no other line is stored under it.
+          .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId })
           .from(budgetCategoriesTable)
-          .where(and(eq(budgetCategoriesTable.householdId, householdId), inArray(budgetCategoriesTable.id, categoryIds)))
-      : Promise.resolve([] as Array<{ id: string; name: string }>),
+          .where(eq(budgetCategoriesTable.householdId, householdId))
+      : Promise.resolve([] as Array<{ id: string; name: string; sourceKind: string; debtId: string | null }>),
     ids.length > 0
       ? db
           .select({ transactionId: transactionSplitsTable.transactionId })
@@ -94,7 +96,7 @@ export async function buildAmexRows(householdId: string, ownerUserId: string, q:
           .where(eq(merchantAliasesTable.householdId, householdId))
       : Promise.resolve([] as Array<{ signature: string; alias: string }>),
   ]);
-  const categoryName = new Map(categories.map((c) => [c.id, c.name]));
+  const categoryName = new Map((await withBudgetLineNames(householdId, ownerUserId, categories)).map((c) => [c.id, c.name]));
   const isSplit = new Set(splitParents.map((r) => r.transactionId));
   const aliasBySignature = new Map(aliases.map((a) => [a.signature, a.alias]));
 

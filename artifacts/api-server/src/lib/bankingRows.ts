@@ -42,6 +42,7 @@ export async function buildFlowRows(
     householdId,
     rows.map((r) => ({ txId: r.id, date: r.date, description: r.description, plaidAccountId: r.plaidAccountId, categoryId: r.categoryId, pending: r.pending, cents: r.cents })),
     q.limit,
+    ownerUserId,
   );
   return { dir: q.dir, period: { from: q.from, to: q.to }, ...answer };
 }

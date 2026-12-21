@@ -20,6 +20,16 @@ import { and, eq } from "drizzle-orm";
 
 const OWNER = `bcps-${process.pid}-${randomUUID().slice(0, 8)}`;
 let HH = "";
+// A switch for the IDENTITY check only: "off" serves the stored names, exactly as before the one-name respelling.
+const respell = vi.hoisted(() => ({ off: false }));
+vi.mock("../lib/budgetLineNames", async (orig) => {
+  const m = await orig<typeof import("../lib/budgetLineNames")>();
+  return {
+    ...m,
+    loadBudgetLineNames: (...a: Parameters<typeof m.loadBudgetLineNames>) => (respell.off ? Promise.resolve(new Map<string, string>()) : m.loadBudgetLineNames(...a)),
+    withBudgetLineNames: (...a: Parameters<typeof m.withBudgetLineNames>) => (respell.off ? Promise.resolve([...a[2]]) : m.withBudgetLineNames(...a)),
+  };
+});
 vi.mock("../middlewares/requireAuth", () => ({
   requireAuth: (req: { userId?: string; actualUserId?: string; householdId?: string; householdOwnerId?: string }, _res: unknown, next: () => void) => {
     req.userId = OWNER;
@@ -221,9 +231,16 @@ describe("the chip is in no total", () => {
   });
 
   it("IDENTITY: with the chip removed, the month answer equals what the code answered before this change for this fixture", async () => {
+    respell.off = true;
     const got = normal(await month());
+    respell.off = false;
     if (process.env.WRITE_CARD_SIDE_BEFORE === "1") writeFileSync(BEFORE, got + "\n");
     expect(got + "\n").toBe(readFileSync(BEFORE, "utf8"));
+  });
+
+  it("IDENTITY, names only: with the one-name respelling on, the answer is that same record but for the words of a card line", async () => {
+    const noNames = (s: string) => s.replace(/"categoryName": ".*"/g, '"categoryName": ""');
+    expect(noNames(normal(await month())) + "\n").toBe(noNames(readFileSync(BEFORE, "utf8")));
   });
 });
 

@@ -11,6 +11,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { findMatchedRuleId, loadUserRules } from "../lib/autoCategorize";
 import { withPendingPayments } from "../lib/debtPending";
 import { loadPaymentTwins, notSkipped } from "../lib/paymentTwins";
+import { loadHouseholdLineNames } from "../lib/budgetLineNames";
 import { addDaysISO, householdTodayISO, monthBounds } from "../lib/householdClock";
 import { effectiveDebtBalance } from "@workspace/avalanche-core";
 
@@ -194,6 +195,9 @@ router.get("/dashboard", requireAuth, async (req, res): Promise<void> => {
     )
     .limit(5);
 
+  // A debt's line reads under the debt's one name (display only; the grouping above is by the stored row).
+  const lineNames = await loadHouseholdLineNames(householdId, req.householdOwnerId);
+
   const upcoming = await db
     .select()
     .from(recurringItemsTable)
@@ -225,7 +229,7 @@ router.get("/dashboard", requireAuth, async (req, res): Promise<void> => {
     transactionCount: txAgg?.cnt ?? 0,
     recentTransactions: recentAnnotated,
     topCategories: topRows.map((r) => ({
-      categoryName: r.categoryName ?? "Uncategorized",
+      categoryName: (r.categoryId ? lineNames.get(r.categoryId) : undefined) ?? r.categoryName ?? "Uncategorized",
       total: r.total,
     })),
     upcomingBills: upcoming,

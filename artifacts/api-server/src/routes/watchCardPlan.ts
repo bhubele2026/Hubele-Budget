@@ -9,6 +9,7 @@ import { buildCardPlanReport, renderCardPlanText, LINE_ROWS_MAX } from "../monit
 import { loadCardPlanFacts } from "../monitor/cardPlan/load";
 import { knownKeys, readRules, validateRules, writeRules, type RulesBody } from "../monitor/cardPlan/rulesIo";
 import { loadAccountNamer } from "../lib/debtNames";
+import { withBudgetLineNames } from "../lib/budgetLineNames";
 
 // (Watch: card plan) The card plan's reads and writes. Every route is scoped by `req.householdId` (any member of the
 // household). Nothing here calls the bank or a model; the report is computed from the household's stored rows and its
@@ -67,12 +68,13 @@ router.get("/watch/card-plan/rows", requireAuth, async (req, res): Promise<void>
       .from(plaidAccountsTable)
       .leftJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
       .where(eq(plaidAccountsTable.householdId, householdId)),
-    db.select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name }).from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, householdId)),
+    db.select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId }).from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, householdId)),
   ]);
   const accountOf = new Map(accounts.map((a) => [a.accountId, a] as const));
   // A card reads by its current short name (the page adds the mask); a bank account keeps its bank name.
   const nameOf = await loadAccountNamer(householdId);
-  const catName = new Map(cats.map((c) => [c.id, c.name] as const));
+  // Display only: the rules match the STORED name (monitor/cardPlan/load.ts); this row list shows the debt's one name.
+  const catName = new Map((await withBudgetLineNames(householdId, req.householdOwnerId, cats)).map((c) => [c.id, c.name] as const));
   // Spend shows positive, a payment or refund negative: the Watch's other row lists read the same way.
   const rows = txns
     .map((t) => {

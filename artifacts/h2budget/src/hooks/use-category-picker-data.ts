@@ -43,15 +43,24 @@ export function useCategoryPickerData() {
     [split.data, debts.data, month.data],
   );
   /** Each planned amount with the category it files under: a debt's minimum (by its category) and a bill's amount. */
-  const candidates = useMemo(() => {
-    // A debt's line is matched by the debt's id: the line is served under the debt's one name, which is not the saved name.
-    const byDebt = new Map<string, string>();
-    for (const c of cats.data ?? []) if (c.sourceKind === "auto_debts" && c.debtId) byDebt.set(c.debtId, c.id);
-    return [
-      ...(debts.data ?? []).filter((d) => d.status === "active").map((d) => ({ amount: d.minPayment, categoryId: byDebt.get(d.id) })),
-      ...(bills.data ?? []).map((b) => ({ amount: b.amount, categoryId: b.categoryId })),
-    ];
-  }, [cats.data, debts.data, bills.data]);
+  const candidates = useMemo(() => planCandidates(cats.data ?? [], debts.data ?? [], bills.data ?? []), [cats.data, debts.data, bills.data]);
 
   return { meta, ctx, candidates };
+}
+
+/**
+ * Each planned amount with the category it files under: an active debt's minimum (by the line that follows that debt, matched by
+ * the debt's id: the line is served under the debt's one name, which is not its saved name) and a bill's amount.
+ */
+export function planCandidates(
+  cats: ReadonlyArray<{ id: string; sourceKind: string; debtId?: string | null }>,
+  debts: ReadonlyArray<{ id: string; status: string; minPayment: string }>,
+  bills: ReadonlyArray<{ amount: string; categoryId?: string | null }>,
+) {
+  const byDebt = new Map<string, string>();
+  for (const c of cats) if (c.sourceKind === "auto_debts" && c.debtId) byDebt.set(c.debtId, c.id);
+  return [
+    ...debts.filter((d) => d.status === "active").map((d) => ({ amount: d.minPayment, categoryId: byDebt.get(d.id) })),
+    ...bills.map((b) => ({ amount: b.amount, categoryId: b.categoryId })),
+  ];
 }

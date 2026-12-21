@@ -1,5 +1,4 @@
 import { SyncButton } from "@/components/sync-button";
-import { CardNameSync } from "@/components/card-name-sync";
 
 /**
  * The one Sync, in the thin tab row (`layout.tsx`): `Synced 9:06 AM` and `Sync`.
@@ -9,7 +8,6 @@ import { CardNameSync } from "@/components/card-name-sync";
 export default function ShellSync() {
   return (
     <>
-      <CardNameSync />
       <SyncButton row />
     </>
   );

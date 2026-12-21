@@ -28,6 +28,7 @@ import { classifyOutflow, spendAmount } from "../../lib/spendingFilter";
 import { spendContextOf } from "../../lib/spendContext";
 import { findSupersededPendingForRange } from "../../lib/supersededPending";
 import { loadPaymentTwins } from "../../lib/paymentTwins";
+import { loadHouseholdLineNames } from "../../lib/budgetLineNames";
 import { effectiveFiling, uncategorizedCategoryIds, type FilingContext } from "../../lib/pendingFiling";
 import { Builder, maskName, modelJson, toolError, type Money, type ToolOut } from "./figures";
 
@@ -202,13 +203,15 @@ export async function budgetMonth(ctx: AskContext, input: { month?: string | und
       const spent = cents(r.spent);
       const over = cents(r.over);
       const noBudget = r.noBudget;
-      return { name: l.categoryName, plan, spent, over, noBudget };
+      return { name: l.categoryName, saved: l.categoryId, plan, spent, over, noBudget };
     });
   const overRows = all.filter((l) => l.over > 0);
   const filter = input.category?.trim().toLowerCase();
+  // A question may use the line's SAVED name or the one name the page shows: both find it.
+  const savedNameOf = filter ? new Map((await db.select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name }).from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, ctx.householdId))).map((c) => [c.id, c.name.toLowerCase()] as const)) : null;
   const shown = (
     filter
-      ? all.filter((l) => l.name.toLowerCase().includes(filter))
+      ? all.filter((l) => l.name.toLowerCase().includes(filter) || (savedNameOf?.get(l.saved) ?? "").includes(filter))
       : all.filter((l) => l.plan > 0 || l.spent > 0)
   )
     .sort((a, c) => c.over - a.over || c.plan - a.plan || c.spent - a.spent || a.name.localeCompare(c.name))
@@ -249,9 +252,11 @@ export async function spendBy(ctx: AskContext, input: { from: string; to: string
   const b = new Builder("spend_by", today);
   const facts = await buildSpendingFacts(ctx.householdId, input.from, input.to);
   const groupBy = input.groupBy ?? "category";
+  // A debt's line is labelled with the debt's one name (display only; the totals are by category id).
+  const lineNames = groupBy === "category" ? await loadHouseholdLineNames(ctx.householdId, ctx.ownerUserId) : new Map<string, string>();
   const rows =
     groupBy === "category"
-      ? facts.byCategory.map((c) => ({ name: c.name, total: cents(c.total), count: c.txnCount }))
+      ? facts.byCategory.map((c) => ({ name: lineNames.get(c.categoryId) ?? c.name, total: cents(c.total), count: c.txnCount }))
       : facts.byMerchant.map((c) => ({ name: c.name, total: cents(c.total), count: c.count }));
   const raw: SpendBy = {
     from: b.d(facts.range.start),

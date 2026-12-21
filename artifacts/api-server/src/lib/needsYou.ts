@@ -10,6 +10,7 @@ import { computeCashSignalDetailed } from "./cashSignal";
 import { POSITION_HORIZON_DAYS } from "./moneyPosition";
 import { loadConfirmedPairIds } from "./paymentTwins";
 import { loadAccountNamer } from "./debtNames";
+import { loadBudgetLineNames } from "./budgetLineNames";
 
 /**
  * ⭐ (BANK-AUTO) ONE LIST, ONE COUNT — `GET /banking/needs-you`.
@@ -348,14 +349,13 @@ export async function computeNeedsYou(
     });
   }
   // The household's categories (a short list): the suggestions' names and each row's current one.
-  const catNames = new Map<string, string>(
-    (
-      await db
-        .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name })
-        .from(budgetCategoriesTable)
-        .where(eq(budgetCategoriesTable.householdId, householdId))
-    ).map((c) => [c.id, c.name] as const),
-  );
+  // A debt's line reads under the debt's one name (lib/budgetLineNames.ts); every match below is by id.
+  const catRows = await db
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId })
+    .from(budgetCategoriesTable)
+    .where(eq(budgetCategoriesTable.householdId, householdId));
+  const lineNames = await loadBudgetLineNames(householdId, ownerUserId, catRows);
+  const catNames = new Map<string, string>(catRows.map((c) => [c.id, lineNames.get(c.id) ?? c.name] as const));
   // READ-PATH GUARD (no data write): a saved suggestion that goes against the money's direction (a deposit filed under an
   // expense category, a payment under an income one) is not offered, whatever it was saved as. Same rule the engine applies
   // when it decides (`guardDirection`), so Reconcile and Register give the same answer.

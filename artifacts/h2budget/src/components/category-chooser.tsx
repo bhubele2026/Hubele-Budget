@@ -3,7 +3,6 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type M
 import { Check, ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCategoryPickerData } from "@/hooks/use-category-picker-data";
-import { useSavedCardName } from "@/lib/savedCardNames";
 import { buildEntries, suggestByAmount, type Direction, type PickerCategory, type PickerEntry } from "@/lib/categoryGroups";
 import { categorySelect, categorySelectUnsure } from "@/ui";
 import { cn } from "@/lib/utils";
@@ -59,9 +58,8 @@ export function CategoryChooser(
   const loading = props.categories === undefined;
   const chosen = props.categories?.find((c) => c.id === props.value);
   const leadingHit = props.leading?.find((l) => l.value === props.value);
-  // ⭐ A card's category reads as the card does everywhere else ("Platinum ••4410"), never its saved name.
-  const savedName = useSavedCardName();
-  const label = loading ? "" : (chosen ? savedName(chosen.name) : undefined) ?? leadingHit?.label ?? (props.value !== "" ? props.fallbackLabel ?? "" : "");
+  // A card's category arrives already named as the card is ("Platinum ••4410"): the server serves the one name (lib/budgetLineNames.ts).
+  const label = loading ? "" : chosen?.name ?? leadingHit?.label ?? (props.value !== "" ? props.fallbackLabel ?? "" : "");
   const empty = !loading && label === "";
 
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -144,7 +142,6 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
   const [folds, setFolds] = useState<ReadonlySet<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const data = useCategoryPickerData();
-  const savedName = useSavedCardName();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -152,8 +149,8 @@ export function ChooserList(props: ListProps & { initialQuery: string; onPick: (
 
   // The caller's membership, enriched with kind / group from the shared list.
   const cats = useMemo<PickerCategory[]>(
-    () => props.categories.map((c) => ({ ...(data.meta.get(c.id) ?? {}), ...c, name: savedName(c.name), kind: c.kind ?? data.meta.get(c.id)?.kind })),
-    [props.categories, data.meta, savedName],
+    () => props.categories.map((c) => ({ ...(data.meta.get(c.id) ?? {}), ...c, kind: c.kind ?? data.meta.get(c.id)?.kind })),
+    [props.categories, data.meta],
   );
   const suggestedIds = useMemo(
     () => [...(props.suggestedIds ?? []), ...(props.amount != null ? suggestByAmount(props.amount, data.candidates) : [])],

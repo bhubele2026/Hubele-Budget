@@ -246,7 +246,7 @@ router.get("/watch/week-rows", requireAuth, async (req, res): Promise<void> => {
       .limit(WATCH_RUNS_SHOWN);
     asOf = recent.find((r) => (r.detail as { week?: unknown } | null)?.week !== undefined)?.ranAt;
   }
-  res.json(await buildWeekRows(req.householdId!, { start, end, categoryIds: ids, figure, asOf }));
+  res.json(await buildWeekRows(req.householdId!, { start, end, categoryIds: ids, figure, asOf }, req.householdOwnerId));
 });
 
 router.post("/watch/run", requireAuth, async (req, res): Promise<void> => {

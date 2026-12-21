@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db, debtsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, debtsTable } from "@workspace/db";
 import { loadDebtNamer, type DebtNamer } from "./debtNames";
 
 // ⭐ THE BUDGET LINE OF A DEBT CARRIES THE DEBT'S ONE NAME. A debt that is a linked card is "<product> ••<mask>" on every page
@@ -69,4 +69,21 @@ export async function loadBudgetLineNames(
 export async function withBudgetLineNames<T extends LineNameRow>(householdId: string, ownerUserId: string | null | undefined, rows: readonly T[]): Promise<T[]> {
   const shown = await loadBudgetLineNames(householdId, ownerUserId, rows);
   return shown.size === 0 ? [...rows] : rows.map((r) => (shown.has(r.id) ? { ...r, name: shown.get(r.id)! } : r));
+}
+
+/** The respelling for the whole household's categories: categoryId -> shown name, for the lines that differ. One short read. */
+export async function loadHouseholdLineNames(householdId: string, ownerUserId: string | null | undefined): Promise<Map<string, string>> {
+  const cats = await db
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, sourceKind: budgetCategoriesTable.sourceKind, debtId: budgetCategoriesTable.debtId })
+    .from(budgetCategoriesTable)
+    .where(eq(budgetCategoriesTable.householdId, householdId));
+  return loadBudgetLineNames(householdId, ownerUserId, cats);
+}
+
+/** The ids of the debt lines whose shown (one-name) words contain `search`, for a search by the name the page shows. */
+export async function lineIdsMatchingShownName(householdId: string, ownerUserId: string | null | undefined, search: string): Promise<string[]> {
+  const needle = search.trim().toLowerCase();
+  if (!needle) return [];
+  const shown = await loadHouseholdLineNames(householdId, ownerUserId);
+  return [...shown].filter(([, name]) => name.toLowerCase().includes(needle)).map(([id]) => id);
 }

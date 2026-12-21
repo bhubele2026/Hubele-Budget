@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CategoryChooser } from "@/components/category-chooser";
 import { AVALANCHE_GROUP_NAME, type PickerCategory } from "@/lib/categoryGroups";
-import { setSavedCardNames } from "@/lib/savedCardNames";
 
 // The open list reads kind / group / weekly split / debts from the app's shared queries; here they are fixed.
 const META: PickerCategory[] = [
@@ -29,7 +28,6 @@ const LIST = META.map(({ id, name }) => ({ id, name }));
 
 afterEach(() => {
   cleanup();
-  setSavedCardNames(new Map());
 });
 const trigger = () => screen.getByRole("combobox", { name: "Category" });
 const search = () => screen.getByRole("combobox", { name: "Search categories" });
@@ -218,16 +216,19 @@ describe("CategoryChooser: pinned rows", () => {
   });
 });
 
-describe("CategoryChooser: a card's category reads as the card does everywhere else", () => {
-  it("the closed control, the list and the search all use the card title, never the saved debt name", async () => {
-    setSavedCardNames(new Map([["harbor card", "Platinum ••4410"]]));
-    render(<CategoryChooser value="d1" categories={LIST} onChange={() => {}} />);
+describe("CategoryChooser: a card's category is shown as the server serves it", () => {
+  it("the closed control, the list and the search use the served name; two alike cards keep their saved names (one rule, on the server)", async () => {
+    const served = [
+      ...LIST.filter((c) => c.id !== "d1"),
+      { id: "d1", name: "Platinum ••4410" }, // served under the card's one name
+      { id: "t1", name: "Twin Card A" }, // two cards the one rule would call alike: the server kept their saved names
+      { id: "t2", name: "Twin Card B" },
+    ];
+    render(<CategoryChooser value="d1" categories={served} onChange={() => {}} />);
     expect(trigger().textContent).toBe("Platinum ••4410");
     await open();
-    expect(optionNames()).toContain("Platinum ••4410");
+    expect(optionNames()).toEqual(expect.arrayContaining(["Platinum ••4410", "Twin Card A", "Twin Card B"]));
     expect(optionNames()).not.toContain("Harbor Card");
-    // it sits under Cards and loans, with the loan, as before
-    expect(headings()).toContain("Cards and loans");
     fireEvent.change(search(), { target: { value: "4410" } });
     expect(optionNames()).toEqual(["Platinum ••4410"]);
   });

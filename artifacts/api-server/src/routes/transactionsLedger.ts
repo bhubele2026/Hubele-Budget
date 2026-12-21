@@ -1,3 +1,4 @@
+import { lineIdsMatchingShownName } from "../lib/budgetLineNames";
 import { Router, type IRouter, type Response } from "express";
 import {
   BulkReviewMatchingTransactionsBody,
@@ -82,6 +83,7 @@ router.get("/transactions/ledger", requireAuth, async (req, res): Promise<void> 
       source: q.data.source,
       member: q.data.member,
     });
+    if (filter.search) filter.searchCategoryIds = await lineIdsMatchingShownName(req.householdId!, req.householdOwnerId, filter.search);
     const cursor = q.data.cursor ? decodeLedgerCursor(q.data.cursor) : null;
     const scope = await resolveLedgerScope(
       req.householdId!,
@@ -156,6 +158,7 @@ router.post(
         throw new LedgerRequestError(400, "invalid_account", "account must be a uuid");
       }
       const filter = checkLedgerFilter(rest);
+      if (filter.search) filter.searchCategoryIds = await lineIdsMatchingShownName(req.householdId!, req.householdOwnerId, filter.search);
       const accounts = await resolveLedgerAccounts(
         req.householdId!,
         req.householdOwnerId!,
