@@ -45,7 +45,7 @@ export function picture(q) {
   const acc = Object.fromEntries(KEYS.map((k) => [k, [0, 0, 0, 0, 0]]));
   for (const l of lines) {
     const k = layerOf(l);
-    if (k) { acc[k][0] += c(l.plan); acc[k][1] += c(l.actual); acc[k][2] += 1; acc[k][3] += TODAY > me ? Math.max(0, c(l.actual)) : Math.max(c(l.plan), c(l.actual)); acc[k][4] += c(l.over); }
+    if (k) { acc[k][0] += c(l.plan); acc[k][1] += c(l.actual); acc[k][2] += 1; acc[k][3] += TODAY > me || (c(l.plan) > 0 && c(l.cardPaid ?? 0) >= c(l.plan)) ? Math.max(0, c(l.actual)) : Math.max(c(l.plan), c(l.actual)); acc[k][4] += c(l.over); }
   }
   let running = takeC;
   const layers = KEYS.map((key) => {

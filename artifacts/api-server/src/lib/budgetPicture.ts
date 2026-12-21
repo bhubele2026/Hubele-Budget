@@ -175,7 +175,10 @@ export function buildFunnel(takeHomeC: number, lines: PictureLine[], ended = fal
     // ⭐ What the month takes from this line: the plan while it is at or under it (the rest is still to be paid), what was
     // really paid once it is over. Cash that left counts on the debt layers too.
     // In a month that has ended nothing more is coming: a line takes what was really paid (a refund takes nothing).
-    acc[k].takeC += ended ? Math.max(0, paidC) : Math.max(planC, paidC);
+    // A card's planned minimum is met once the card itself shows payments this month that cover it (the Paid chip's figure,
+    // in no total): nothing more is coming on that line, so it takes only what was filed to it.
+    const metByCard = planC > 0 && cents(Number(l.cardPaid)) >= planC;
+    acc[k].takeC += ended || metByCard ? Math.max(0, paidC) : Math.max(planC, paidC);
     // The Boxes' own line-by-line over (`envelopeRow`: a debt line is never over, a line with spend and no plan is over by all
     // of it), so the layers' overs add up to the headline's over total.
     acc[k].overC += cents(Number(l.over));

@@ -112,3 +112,34 @@ describe("funnel: edge months", () => {
     expect(buildFunnel(2000_00, lines, true).layers[0]!.over).toBe("60.00");
   });
 });
+
+describe("funnel: a card's planned minimum is met once the card shows payments that cover it", () => {
+  // Hand-worked. Take-home 1,000.00.
+  //   Rent   bills  plan 400  paid 400                  takes 400
+  //   Maple  card   plan 100  paid 0   card paid 500    met: takes 0
+  //   Birch  card   plan 100  paid 0   card paid 60     not met: takes 100
+  //   Oak    card   plan 100  paid 30  card paid 100    met at exactly the plan: takes the 30 filed to it
+  //   Pine   card   plan 0    paid 0   card paid 200    no plan: takes 0
+  const lines: PictureLine[] = [
+    mk("Rent", "bills", 400, 400),
+    mk("Maple", "cards", 100, 0, { cardPaid: "500.00" }),
+    mk("Birch", "cards", 100, 0, { cardPaid: "60.00" }),
+    mk("Oak", "cards", 100, 30, { cardPaid: "100.00" }),
+    mk("Pine", "cards", 0, 0, { cardPaid: "200.00" }),
+  ];
+  it("⭐ a met minimum takes only what was filed to it; an unmet one still takes its plan", () => {
+    const f = buildFunnel(1000_00, lines);
+    const by = (k: string) => f.layers.find((l) => l.key === k)!;
+    expect(by("bills").leftAfter).toBe("600.00");
+    expect(by("minimums").leftAfter).toBe("470.00");
+    expect(f.leftOver).toBe("470.00");
+    // the plan and paid columns do not move, and the card's own payments are in no total
+    expect(by("minimums").plan).toBe("300.00");
+    expect(by("minimums").paid).toBe("30.00");
+    expect(f.planTotal).toBe("700.00");
+    expect(by("minimums").over).toBe("0.00");
+  });
+  it("an ended month is unchanged by it: every line takes what was paid", () => {
+    expect(buildFunnel(1000_00, lines, true).leftOver).toBe("570.00");
+  });
+});
