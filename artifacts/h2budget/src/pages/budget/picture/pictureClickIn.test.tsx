@@ -26,12 +26,12 @@ const PICTURE = {
   today: "2026-12-16",
   takeHome: { amount: "5000.00", paychecks: [{ categoryId: "p1", name: "Paycheck one", amount: "3000.00" }, { categoryId: "p2", name: "Paycheck two", amount: "2000.00" }] },
   funnel: {
-    takeHome: "5000.00", planTotal: "2000.00", leftOver: "3000.00", toCardsAndLoans: "400.00",
+    takeHome: "5000.00", planTotal: "2000.00", leftOver: "2940.00", toCardsAndLoans: "400.00",
     layers: [
-      { key: "bills", lineCount: 1, plan: "1200.00", paid: "1260.00", over: "60.00", leftAfter: "3800.00" },
-      { key: "minimums", lineCount: 1, plan: "100.00", paid: "100.00", over: "0.00", leftAfter: "3700.00" },
-      { key: "everyday", lineCount: 1, plan: "400.00", paid: "300.00", over: "0.00", leftAfter: "3300.00" },
-      { key: "extra", lineCount: 1, plan: "300.00", paid: "300.00", over: "0.00", leftAfter: "3000.00" },
+      { key: "bills", lineCount: 1, plan: "1200.00", paid: "1260.00", over: "60.00", leftAfter: "3740.00" },
+      { key: "minimums", lineCount: 1, plan: "100.00", paid: "100.00", over: "0.00", leftAfter: "3640.00" },
+      { key: "everyday", lineCount: 1, plan: "400.00", paid: "300.00", over: "0.00", leftAfter: "3240.00" },
+      { key: "extra", lineCount: 1, plan: "300.00", paid: "300.00", over: "0.00", leftAfter: "2940.00" },
     ],
   },
   lines: [

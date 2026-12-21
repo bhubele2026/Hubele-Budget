@@ -21,7 +21,7 @@
         "plan": "1200.00",
         "paid": "1260.00",
         "over": "60.00",
-        "leftAfter": "2300.00"
+        "leftAfter": "2240.00"
       },
       {
         "key": "minimums",
@@ -29,7 +29,7 @@
         "plan": "0.00",
         "paid": "0.00",
         "over": "0.00",
-        "leftAfter": "2300.00"
+        "leftAfter": "2240.00"
       },
       {
         "key": "everyday",
@@ -37,7 +37,7 @@
         "plan": "582.86",
         "paid": "284.65",
         "over": "0.00",
-        "leftAfter": "1717.14"
+        "leftAfter": "1657.14"
       },
       {
         "key": "extra",
@@ -45,11 +45,11 @@
         "plan": "0.00",
         "paid": "0.00",
         "over": "0.00",
-        "leftAfter": "1717.14"
+        "leftAfter": "1657.14"
       }
     ],
     "planTotal": "1782.86",
-    "leftOver": "1717.14",
+    "leftOver": "1657.14",
     "toCardsAndLoans": "0.00"
   },
   "lines": [

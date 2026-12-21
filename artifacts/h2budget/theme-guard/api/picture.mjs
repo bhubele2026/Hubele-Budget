@@ -42,16 +42,16 @@ export function picture(q) {
   });
   const layerOf = (l) => (!l.inPlan ? null : l.group === "cards" ? (l.extraToDebt ? "extra" : "minimums") : { bills: "bills", everyday: "everyday" }[l.group] ?? null);
   const KEYS = ["bills", "minimums", "everyday", "extra"];
-  const acc = Object.fromEntries(KEYS.map((k) => [k, [0, 0, 0]]));
+  const acc = Object.fromEntries(KEYS.map((k) => [k, [0, 0, 0, 0, 0]]));
   for (const l of lines) {
     const k = layerOf(l);
-    if (k) { acc[k][0] += c(l.plan); acc[k][1] += c(l.actual); acc[k][2] += 1; }
+    if (k) { acc[k][0] += c(l.plan); acc[k][1] += c(l.actual); acc[k][2] += 1; acc[k][3] += Math.max(c(l.plan), c(l.actual)); acc[k][4] += c(l.over); }
   }
   let running = takeC;
   const layers = KEYS.map((key) => {
-    const [planC, paidC, n] = acc[key];
-    running -= planC;
-    return { key, lineCount: n, plan: d2(planC), paid: d2(paidC), over: d2(key === "extra" ? 0 : Math.max(0, paidC - planC)), leftAfter: d2(running) };
+    const [planC, paidC, n, takeC, overC] = acc[key];
+    running -= takeC;
+    return { key, lineCount: n, plan: d2(planC), paid: d2(paidC), over: d2(key === "extra" || key === "minimums" ? 0 : overC), leftAfter: d2(running) };
   });
   const planTotal = layers.reduce((t, l) => t + c(l.plan), 0);
   // calendar
@@ -79,7 +79,7 @@ export function picture(q) {
   return {
     monthStart: ms, monthEnd: me, today: TODAY,
     takeHome: { amount: d2(takeC), paychecks },
-    funnel: { takeHome: d2(takeC), layers, planTotal: d2(planTotal), leftOver: d2(takeC - planTotal), toCardsAndLoans: d2(c(layers.find((l) => l.key === "minimums").plan) + c(layers.find((l) => l.key === "extra").plan)) },
+    funnel: { takeHome: d2(takeC), layers, planTotal: d2(planTotal), leftOver: d2(takeC - KEYS.reduce((t, k) => t + acc[k][3], 0)), toCardsAndLoans: d2(c(layers.find((l) => l.key === "minimums").plan) + c(layers.find((l) => l.key === "extra").plan)) },
     lines,
     calendar: { weeklyAmount: d2(WEEKLY_AMOUNT * 100), weeks },
   };

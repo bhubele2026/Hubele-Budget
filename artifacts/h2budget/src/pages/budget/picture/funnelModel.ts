@@ -34,7 +34,7 @@ export interface FunnelModel {
   leftOver: number;
   headline: string;
   description: string;
-  /** "left over", or "short" when the plan runs past take-home. */
+  /** "left over", or "short" when the month takes more than take-home. */
   spoutWords: string;
 }
 
@@ -49,7 +49,7 @@ const dollars = (c: number): number => c / 100;
 export function funnelModel(p: Picture): FunnelModel {
   const takeC = toCents(p.funnel.takeHome);
   // A layer with no plan and nothing paid has nothing to draw: it gets no glass and no row. The "left after" chain is the server's
-  // running figure, which an empty layer leaves unchanged, so it stays right for the layers shown.
+  // running figure (take-home less each layer's take), which an empty layer leaves unchanged, so it stays right for the layers shown.
   const stages = p.funnel.layers.filter((l) => toCents(l.plan) > 0 || toCents(l.paid) > 0).map((l): FunnelStage => {
     const planC = toCents(l.plan);
     const paidC = toCents(l.paid);
@@ -73,25 +73,21 @@ export function funnelModel(p: Picture): FunnelModel {
       rightSub: noPlan ? `No plan · paid ${usd(dollars(paidC))} so far` : `paid ${usd(dollars(paidC))} so far`,
     };
   });
+  // ⭐ The server's month: every line takes the larger of its plan and what was paid, so the "left after" chain, the spout and the
+  // headline are one figure and a month with lines over plan cannot look roomier than it is.
   const leftC = toCents(p.funnel.leftOver);
-  // With lines over plan the plan's left-over alone would flatter the month: say how many lines are over, and by how much (the Boxes' own count).
+  // Lines over plan, line by line (the Boxes' own count and total); the layers' overs add up to this.
   const ov = overSummary(p);
-  const overWords = overSentence(ov.count, ov.cents, "it");
-  const headline =
-    takeC <= 0
-      ? "No take-home is planned this month"
-      : leftC >= 0
-        ? overWords
-          ? `The plan leaves ${usd(dollars(leftC))}. ${overWords}.`
-          : `After everything, ${usd(dollars(leftC))} of a ${usd(dollars(takeC))} month is left`
-        : `The plan runs ${usd(dollars(-leftC))} past a ${usd(dollars(takeC))} month${overWords ? `. ${overWords}.` : ""}`;
+  const overWords = overSentence(ov.count, ov.cents, "plan");
+  const pace = leftC < 0 ? `On pace to end the month ${usd(dollars(-leftC))} short.` : leftC > 0 ? `On pace to end the month with ${usd(dollars(leftC))} left over.` : "On pace to end the month even.";
+  const headline = takeC <= 0 ? "No take-home is planned this month" : overWords ? `${pace} ${overWords}.` : pace;
   return {
     stages,
     takeHome: dollars(takeC),
     toCardsAndLoans: dollars(toCents(p.funnel.toCardsAndLoans)),
     leftOver: dollars(leftC),
     headline,
-    description: `This month's plan in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid.`,
+    description: `This month in ${countWord(stages.length).toLowerCase()} ${stages.length === 1 ? "layer" : "layers"}, the same groups as the River. Each glass fills as that layer is paid. A line counts its plan, or what was paid once it is over. Take-home ${usd(dollars(takeC))}, ${leftC >= 0 ? "left over" : "short"} ${usd(dollars(Math.abs(leftC)))}.`,
     spoutWords: leftC >= 0 ? "left over" : "short",
   };
 }

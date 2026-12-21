@@ -50,13 +50,14 @@ const PICTURE: Picture = {
   funnel: {
     takeHome: "9400.00",
     planTotal: PLAN.toFixed(2),
-    leftOver: (9400 - PLAN).toFixed(2),
+    // The month takes max(plan, paid) per line: Dining, Fun and Hobby are over, so everyday takes 1,441 (not its 1,313 plan).
+    leftOver: "2238.00",
     toCardsAndLoans: "2000.00",
     layers: [
       { key: "bills", lineCount: 5, plan: "3721.00", paid: "3679.00", over: "0.00", leftAfter: "5679.00" },
       { key: "minimums", lineCount: 2, plan: "750.00", paid: "750.00", over: "0.00", leftAfter: "4929.00" },
-      { key: "everyday", lineCount: 5, plan: "1313.00", paid: "1312.00", over: "0.00", leftAfter: "3616.00" },
-      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2366.00" },
+      { key: "everyday", lineCount: 5, plan: "1313.00", paid: "1312.00", over: "128.00", leftAfter: "3488.00" },
+      { key: "extra", lineCount: 1, plan: "1250.00", paid: "1250.00", over: "0.00", leftAfter: "2238.00" },
     ],
   },
   lines: LINES,
@@ -75,17 +76,39 @@ describe("funnel model", () => {
   const m = funnelModel(PICTURE);
   it("states the finding from the figures", () => {
     // Three lines are over plan in the fixture, so the headline says so (the Boxes' own count).
-    expect(m.headline).toBe(`The plan leaves $${Math.round(9400 - PLAN).toLocaleString("en-US")}. Three lines are over it by $128 so far.`);
+    expect(m.headline).toBe("On pace to end the month with $2,238 left over. Three lines are over plan by $128 so far.");
   });
   const noneOver = { ...PICTURE, lines: LINES.map((l) => ({ ...l, over: "0.00" })) };
   const oneOver = { ...PICTURE, lines: LINES.map((l) => ({ ...l, over: l.name === "Dining" ? "81.00" : "0.00" })) };
-  it("⭐ nothing over keeps the plain wording; one over reads 'One line is over it'; many reads the count", () => {
-    const left = `$${Math.round(9400 - PLAN).toLocaleString("en-US")}`;
-    expect(funnelModel(noneOver).headline).toBe(`After everything, ${left} of a $9,400 month is left`);
-    expect(funnelModel(oneOver).headline).toBe(`The plan leaves ${left}. One line is over it by $81 so far.`);
-    expect(funnelModel(PICTURE).headline).toBe(`The plan leaves ${left}. Three lines are over it by $128 so far.`);
+  it("⭐ the three headlines: short, left over, even; the over sentence follows when lines are over plan", () => {
+    const at = (leftOver: string, pic: Picture = noneOver): Picture => ({ ...pic, funnel: { ...pic.funnel, leftOver } });
+    expect(funnelModel(at("-300.00")).headline).toBe("On pace to end the month $300 short.");
+    expect(funnelModel(at("2366.00")).headline).toBe("On pace to end the month with $2,366 left over.");
+    expect(funnelModel(at("0.00")).headline).toBe("On pace to end the month even.");
+    expect(funnelModel(at("2366.00", oneOver)).headline).toBe("On pace to end the month with $2,366 left over. One line is over plan by $81 so far.");
+    expect(funnelModel(at("-300.00", PICTURE)).headline).toBe("On pace to end the month $300 short. Three lines are over plan by $128 so far.");
+    expect(funnelModel(PICTURE).headline).toBe("On pace to end the month with $2,238 left over. Three lines are over plan by $128 so far.");
   });
-  it("⭐ Funnel and Boxes give the same N and Z from the same lines", () => {
+  it("⭐ spout words: left over, short; zero reads left over with $0", () => {
+    const at = (leftOver: string) => funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver } });
+    expect(at("12.00").spoutWords).toBe("left over");
+    expect(at("-12.00").spoutWords).toBe("short");
+    expect(at("0.00").spoutWords).toBe("left over");
+  });
+  it("⭐ the over figures shown on the glasses add up to the headline's over total (Boxes' line-by-line figure)", () => {
+    const shown = funnelModel(PICTURE).stages.reduce((t, st) => t + Math.round(st.over * 100), 0);
+    expect(shown).toBe(overSummary(PICTURE).cents);
+    // The layers carry the line-by-line over: everyday 128 (nothing is netted against its lines under plan).
+    expect(PICTURE.funnel.layers.reduce((t, l) => t + Math.round(Number(l.over) * 100), 0)).toBe(overSummary(PICTURE).cents);
+  });
+  it("⭐ the chain foots to the spout, and the glass figures read from it", () => {
+    const stages = funnelModel(PICTURE).stages;
+    expect(stages.map((x) => x.leftAfter)).toEqual([5679, 4929, 3488, 2238]);
+    expect(stages[stages.length - 1]!.leftAfter).toBe(funnelModel(PICTURE).leftOver);
+    expect(stages[2]!.rightFigure).toBe("Over by $128");
+    expect(stages[3]!.rightFigure).toBe("$2,238 left after");
+  });
+  it("⭐ the Boxes and the Funnel give the same N and Z from the same lines", () => {
     for (const pic of [noneOver, oneOver, PICTURE]) {
       const { count, cents } = overSummary(pic);
       expect(boxesHeadline(pic).overCount).toBe(count);
@@ -93,13 +116,9 @@ describe("funnel model", () => {
       const f = funnelModel(pic).headline;
       const b = boxesHeadline(pic).headline;
       if (count === 0) continue;
-      expect(f).toContain(overSentence(count, cents, "it")!);
+      expect(f).toContain(overSentence(count, cents, "plan")!);
       expect(b).toBe(overSentence(count, cents, "plan"));
     }
-  });
-  it("a plan past take-home still names the over lines", () => {
-    const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
-    expect(short.headline).toBe("The plan runs $300 past a $9,400 month. Three lines are over it by $128 so far.");
   });
   it("⭐ the layer is called Everyday, and its plan and paid are Budget's Everyday group (weekly and hand-made lines together)", () => {
     const st = funnelModel(PICTURE).stages.find((x) => x.key === "everyday")!;
@@ -122,11 +141,6 @@ describe("funnel model", () => {
     expect(over.stages[2]!.level).toBe(1);
     // An empty layer (no plan, nothing paid) is not drawn at all.
     expect(over.stages.map((x) => x.key)).not.toContain("extra");
-  });
-  it("a plan past take-home says so", () => {
-    const short = funnelModel({ ...PICTURE, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } });
-    expect(funnelModel({ ...noneOver, funnel: { ...PICTURE.funnel, leftOver: "-300.00" } }).headline).toBe("The plan runs $300 past a $9,400 month");
-    expect(short.spoutWords).toBe("short");
   });
 });
 

@@ -155,33 +155,38 @@ export async function readPictureLines(
   return { view, split, lines, paychecks, weeklyIds };
 }
 
-export async function buildBudgetPicture(
-  ctx: { householdId: string; householdOwnerId: string; userId: string },
-  monthStart: string,
-) {
-  const today = householdTodayISO();
-  const month = monthBounds(monthStart);
-  const { view, split, lines, paychecks, weeklyIds } = await readPictureLines(ctx, monthStart);
-
-  const takeHomeC = cents(num(view.planBySource.income.planned));
-
-  // ── funnel: the plan in layers, one per River group ──
-  const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; overC: number; n: number }>;
+/**
+ * ⭐ The funnel: the month in layers, one per River group. Every in-plan line takes `max(plan, paid)` from the month (the plan while
+ * it is at or under it, since the rest is still to be paid; what really left once it is over), on all four layers. The `leftAfter`
+ * chain is take-home less each layer's take, so it foots to the spout (`leftOver`) to the cent. A layer's `over` is the Boxes'
+ * line-by-line figure (never netted across the layer), so the layers' overs add up to the headline's over total.
+ */
+export function buildFunnel(takeHomeC: number, lines: PictureLine[]) {
+  const acc = Object.fromEntries(ORDER.map((k) => [k, { planC: 0, paidC: 0, takeC: 0, overC: 0, n: 0 }])) as Record<FunnelLayerKey, { planC: number; paidC: number; takeC: number; overC: number; n: number }>;
   for (const l of lines) {
     const k = layerOf(l);
     if (!k) continue;
-    acc[k].planC += cents(Number(l.plan));
-    acc[k].paidC += cents(Number(l.actual));
+    const planC = cents(Number(l.plan));
+    const paidC = cents(Number(l.actual));
+    acc[k].planC += planC;
+    acc[k].paidC += paidC;
+    // ⭐ What the month takes from this line: the plan while it is at or under it (the rest is still to be paid), what was
+    // really paid once it is over. Cash that left counts on the debt layers too.
+    acc[k].takeC += Math.max(planC, paidC);
+    // The Boxes' own line-by-line over (`envelopeRow`: a debt line is never over, a line with spend and no plan is over by all
+    // of it), so the layers' overs add up to the headline's over total.
+    acc[k].overC += cents(Number(l.over));
     acc[k].n += 1;
   }
   let running = takeHomeC;
-  // The five layers always show.
+  // The four layers always show.
   const layers = ORDER.map((key) => {
     const a = acc[key];
-    running -= a.planC;
+    running -= a.takeC;
     // A debt payment is never "over": the extra-to-debt line is a payment the household chooses, a minimum is a payment owed
-    // (the one over rule, `envelopeRow`: no debt-group line is over, so neither is the minimums layer).
-    const overC = key === "extra" || key === "minimums" ? 0 : Math.max(0, a.paidC - a.planC);
+    // (the one over rule, `envelopeRow`: no debt-group line is over, so neither is the minimums layer). Their take still
+    // uses max(plan, paid) above.
+    const overC = key === "extra" || key === "minimums" ? 0 : a.overC;
     return {
       key,
       lineCount: a.n,
@@ -192,6 +197,28 @@ export async function buildBudgetPicture(
     };
   });
   const planTotalC = ORDER.reduce((t, k) => t + acc[k].planC, 0);
+  const takeTotalC = ORDER.reduce((t, k) => t + acc[k].takeC, 0);
+  return {
+    takeHome: d2(takeHomeC),
+    layers,
+    planTotal: d2(planTotalC),
+    // take-home less what the month takes: the last layer's `leftAfter`, to the cent.
+    leftOver: d2(takeHomeC - takeTotalC),
+    toCardsAndLoans: d2(acc.minimums.planC + acc.extra.planC),
+  };
+}
+
+export async function buildBudgetPicture(
+  ctx: { householdId: string; householdOwnerId: string; userId: string },
+  monthStart: string,
+) {
+  const today = householdTodayISO();
+  const month = monthBounds(monthStart);
+  const { view, split, lines, paychecks, weeklyIds } = await readPictureLines(ctx, monthStart);
+
+  const takeHomeC = cents(num(view.planBySource.income.planned));
+
+  const funnel = buildFunnel(takeHomeC, lines);
 
   // ── calendar: Sun to Sat weeks that touch the month ──
   const firstSunday = weekBounds(month.start).start;
@@ -248,13 +275,7 @@ export async function buildBudgetPicture(
       amount: d2(takeHomeC),
       paychecks,
     },
-    funnel: {
-      takeHome: d2(takeHomeC),
-      layers,
-      planTotal: d2(planTotalC),
-      leftOver: d2(takeHomeC - planTotalC),
-      toCardsAndLoans: d2(acc.minimums.planC + acc.extra.planC),
-    },
+    funnel,
     lines,
     calendar: {
       weeklyAmount: weeklyAmountC === null ? null : d2(weeklyAmountC),

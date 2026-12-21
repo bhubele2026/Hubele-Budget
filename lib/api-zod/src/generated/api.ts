@@ -3175,7 +3175,7 @@ export const GetBudgetPictureResponse = zod.object({
     leftOver: zod
       .string()
       .describe(
-        "takeHome less planTotal (negative when the plan is more than take-home)",
+        "takeHome less what the month takes: each line counts the larger of its plan and what was paid (negative when that is more than take-home)",
       ),
     toCardsAndLoans: zod
       .string()
@@ -3189,11 +3189,13 @@ export const GetBudgetPictureResponse = zod.object({
         over: zod
           .string()
           .describe(
-            "paid less plan when positive; always 0.00 for the extra payment",
+            "Line by line, paid less plan when positive, added up; always 0.00 for minimums and the extra payment",
           ),
         leftAfter: zod
           .string()
-          .describe("Take-home left after this layer's plan"),
+          .describe(
+            "Take-home left after this layer and the ones above it; each line counts the larger of its plan and what was paid",
+          ),
       }),
     ),
   }),

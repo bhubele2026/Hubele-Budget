@@ -6002,7 +6002,7 @@ components:
           properties:
             takeHome: { type: string }
             planTotal: { type: string, description: "The layers' plans added up (equals the Budget plan total)" }
-            leftOver: { type: string, description: "takeHome less planTotal (negative when the plan is more than take-home)" }
+            leftOver: { type: string, description: "takeHome less what the month takes: each line counts the larger of its plan and what was paid (negative when that is more than take-home)" }
             toCardsAndLoans: { type: string, description: "Minimums plus extra payment, planned" }
             layers:
               type: array
@@ -6014,8 +6014,8 @@ components:
                   lineCount: { type: integer }
                   plan: { type: string }
                   paid: { type: string, description: "Paid or spent so far this month" }
-                  over: { type: string, description: "paid less plan when positive; always 0.00 for the extra payment" }
-                  leftAfter: { type: string, description: "Take-home left after this layer's plan" }
+                  over: { type: string, description: "Line by line, paid less plan when positive, added up; always 0.00 for minimums and the extra payment" }
+                  leftAfter: { type: string, description: "Take-home left after this layer and the ones above it; each line counts the larger of its plan and what was paid" }
         lines:
           type: array
           items:

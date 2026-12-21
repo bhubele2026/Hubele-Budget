@@ -10,7 +10,7 @@ export type BudgetPictureFunnel = {
     takeHome: string;
     /** The layers' plans added up (equals the Budget plan total) */
     planTotal: string;
-    /** takeHome less planTotal (negative when the plan is more than take-home) */
+    /** takeHome less what the month takes: each line counts the larger of its plan and what was paid (negative when that is more than take-home) */
     leftOver: string;
     /** Minimums plus extra payment, planned */
     toCardsAndLoans: string;

@@ -405,7 +405,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
       {node}
       <AsTable
         testId="picture-funnel-table"
-        caption={`This month's plan in ${m.stages.length} layers`}
+        caption={`This month in ${m.stages.length} layers`}
         head={["Layer", "Planned", "Paid so far", "Left after", "Over or under"]}
         rows={[
           ...m.stages.map((st) => [
@@ -415,7 +415,7 @@ export default function FunnelView({ picture, details }: { picture: Picture; det
             usdCents(st.leftAfter),
             st.over > 0 ? `Over by ${usdCents(st.over)}` : st.plan > 0 ? (st.paid > st.plan ? `Ahead by ${usdCents(st.paid - st.plan)}` : st.paid === st.plan ? "On plan" : `Under by ${usdCents(st.plan - st.paid)}`) : "—",
           ]),
-          [m.leftOver >= 0 ? "Left over" : "Short", usdCents(Math.abs(m.leftOver)), "", "", ""],
+          [m.leftOver >= 0 ? "Left over" : "Short", "", "", usdCents(Math.abs(m.leftOver)), ""],
         ]}
       />
     </div>

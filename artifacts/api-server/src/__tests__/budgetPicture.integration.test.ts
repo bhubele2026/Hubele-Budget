@@ -207,13 +207,14 @@ describe("GET /budget/picture", () => {
     expect(p.takeHome.amount).toBe("5600.00");
     const L = Object.fromEntries(p.funnel.layers.map((l) => [l.key, l]));
     // ⭐ The layers ARE the Budget page's groups: their plans add up to the header's plan (summary.expenses.budget, every
-    // expense line, hand-made envelopes included), their paid to its spent, and left over is take-home less that plan.
+    // expense line, hand-made envelopes included), their paid to its spent, and left over is take-home less what the month takes (max(plan, paid) per line).
     const hdr = v.summary.expenses;
     expect(p.funnel.layers.map((l) => l.key)).toEqual(["bills", "minimums", "everyday", "extra"]);
     expect(sumC(p.funnel.layers.map((l) => l.plan))).toBe(c100(hdr.budget));
     expect(p.funnel.planTotal).toBe(hdr.budget);
     expect(sumC(p.funnel.layers.map((l) => l.paid))).toBe(c100(hdr.actual));
-    expect(c100(p.funnel.leftOver)).toBe(c100(v.planBySource.income.planned) - c100(hdr.budget));
+    const takeC = p.lines.reduce((t, l) => t + Math.max(c100(l.plan), c100(l.actual)), 0);
+    expect(c100(p.funnel.leftOver)).toBe(c100(v.planBySource.income.planned) - takeC);
     // Everyday = Budget's Everyday group: the weekly lines AND the hand-made, non-weekly ones (Hobby, Rainy day).
     const budgetEveryday = envelopesFromLines(v.lines, weeklyCategoryIdsOf(v.lines, weeklyItemId)).filter((e) => e.group === "everyday");
     expect(c100(L.everyday!.plan)).toBe(sumC(budgetEveryday.map((e) => e.plan as string)));
@@ -241,14 +242,19 @@ describe("GET /budget/picture", () => {
     expect(L.extra!.plan).toBe("200.00");
     expect(L.bills!.paid).toBe("1390.00");
     expect(L.extra!.paid).toBe("250.00");
-    // Power alone is over (190 against 180) but the bills layer as a whole is not (1390 of 1440); the everyday layer is not asserted over here.
-    expect(L.bills!.over).toBe("0.00");
-    expect(c100(L.everyday!.over)).toBe(Math.max(0, c100(L.everyday!.paid) - c100(L.everyday!.plan)));
+    // Over is line by line: Power alone is over (190 against 180), so the bills layer is over by 10 even though the layer as a whole
+    // is under its plan (1390 of 1440). The layers' overs add up to the Boxes' own total (the lines that are over, by the lines' own over).
+    expect(L.bills!.over).toBe("10.00");
+    expect(L.minimums!.over).toBe("0.00");
     expect(L.extra!.over).toBe("0.00");
-    // Left after each layer is take-home less the plans so far; the last is the left over.
-    expect(c100(L.bills!.leftAfter)).toBe(c100(p.funnel.takeHome) - c100(L.bills!.plan));
+    const boxesOver = p.lines.filter((l) => c100(l.actual) > 0 && c100(l.over) > 0).reduce((t, l) => t + c100(l.over), 0);
+    expect(sumC(p.funnel.layers.map((l) => l.over))).toBe(boxesOver);
+    // Left after each layer is take-home less the takes so far (each line: the larger of its plan and paid); the last is the left over.
+    const takeOf = (key: string) => p.lines.filter((l) => l.group === (key === "bills" ? "bills" : key === "everyday" ? "everyday" : "cards") && (key === "extra" ? l.extraToDebt : key === "minimums" ? !l.extraToDebt : true)).reduce((t, l) => t + Math.max(c100(l.plan), c100(l.actual)), 0);
+    expect(c100(L.bills!.leftAfter)).toBe(c100(p.funnel.takeHome) - takeOf("bills"));
+    expect(c100(L.extra!.leftAfter)).toBe(c100(p.funnel.takeHome) - takeOf("bills") - takeOf("minimums") - takeOf("everyday") - takeOf("extra"));
     expect(L.extra!.leftAfter).toBe(p.funnel.leftOver);
-    expect(c100(p.funnel.leftOver)).toBe(c100(p.funnel.takeHome) - c100(p.funnel.planTotal));
+    expect(c100(p.funnel.leftOver)).toBe(c100(p.funnel.takeHome) - takeC);
     expect(p.funnel.toCardsAndLoans).toBe("350.00");
   });
 

@@ -13,8 +13,8 @@ export type BudgetPictureFunnelLayersItem = {
   plan: string;
   /** Paid or spent so far this month */
   paid: string;
-  /** paid less plan when positive; always 0.00 for the extra payment */
+  /** Line by line, paid less plan when positive, added up; always 0.00 for minimums and the extra payment */
   over: string;
-  /** Take-home left after this layer's plan */
+  /** Take-home left after this layer and the ones above it; each line counts the larger of its plan and what was paid */
   leftAfter: string;
 };
