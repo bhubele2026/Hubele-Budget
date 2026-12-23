@@ -902,7 +902,7 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
   // (Two banks) The account being left keeps counting: its stored reading becomes its own account reading.
   if (movedTo && secondBankEnabled() && settings.bankSnapshotAccountId && settings.bankSnapshotBalance != null && settings.bankSnapshotAt) {
     await writeAccountReadings(ownerUserId, [
-      { rowId: settings.bankSnapshotAccountId, balance: Number(settings.bankSnapshotBalance), at: settings.bankSnapshotAt, name: settings.bankSnapshotName, mask: settings.bankSnapshotMask },
+      { rowId: settings.bankSnapshotAccountId, balance: Number(settings.bankSnapshotBalance), at: settings.bankSnapshotAt, name: settings.bankSnapshotName, mask: settings.bankSnapshotMask, source: settings.bankSnapshotSource === "plaid" ? "plaid" : "manual" },
     ]);
   }
   const [row] = await db

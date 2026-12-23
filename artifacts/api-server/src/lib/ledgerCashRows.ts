@@ -161,13 +161,15 @@ export async function classifyLedgerRowsThroughToday(opts: {
   todayISO: string;
 }): Promise<LedgerCashRows> {
   const { householdId, anchor, accountExternalId, todayISO } = opts;
+  // (Two banks) The earliest reading day of any account: rows, and the holds before them, are read from there.
+  const oldestDay = Object.values(anchor.byAccount ?? {}).reduce((m, a) => (a.day < m ? a.day : m), anchor.day);
   const rows = await db
     .select()
     .from(transactionsTable)
     .where(
       ledgerActualRowsWhere({
         householdId,
-        snapshotDay: Object.values(anchor.byAccount ?? {}).reduce((m, a) => (a.day < m ? a.day : m), anchor.day),
+        snapshotDay: oldestDay,
         todayISO,
         upperISO: addDaysISO(todayISO, SUPERSEDE_MAX_DAYS),
       }),
@@ -175,7 +177,7 @@ export async function classifyLedgerRowsThroughToday(opts: {
   const cashRows = await markPairedClaims(householdId, rows.map(toCashRow), { accountExternalId, todayISO });
   const ruleOn = expiredHoldsRuleOn();
   // (F6 round 4) The holds before the lower edge a reversal here can pair with — the ledger's own read.
-  const priorRows = await readReversalHoldRows({ householdId, anchorDay: anchor.day, accountExternalId, todayISO, rows: cashRows, ruleOn });
+  const priorRows = await readReversalHoldRows({ householdId, anchorDay: oldestDay, accountExternalId, todayISO, rows: cashRows, ruleOn });
   const result = classifyCashRows(cashRows, { anchor, accountExternalId, todayISO, expiredHolds: ruleOn, priorRows });
   // Outcomes come back in input order. A manual row never pairs and never shares
   // a Plaid id, so leaving it out moves no other row's outcome.

@@ -104,6 +104,9 @@ async function cleanup(): Promise<void> {
     .where(inArray(plaidItemsTable.userId, [TEST_USER, LINKER]));
 }
 
+// These cases link a second bank, which ships switched off (lib/secondBank.ts).
+process.env.H2_SECOND_BANK = "on";
+
 beforeAll(async () => {
   TEST_HOUSEHOLD_ID = (await createTestHousehold(TEST_USER)).householdId;
   await cleanup();

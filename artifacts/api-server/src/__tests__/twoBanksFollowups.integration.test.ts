@@ -17,9 +17,11 @@ import {
 import { computeCashSignal } from "../lib/cashSignal";
 import { computeBankFreshness } from "../lib/bankFreshness";
 import { runGapBackfillForItem, syncPlaidItem } from "../lib/plaidSync";
+import { secondBankEnabled } from "../lib/secondBank";
 import forecastRouter from "../routes/forecast";
 import spineRouter from "../routes/spine";
 import bankingRouter from "../routes/banking";
+import bankingCheckExplainRouter from "../routes/bankingCheckExplain";
 import transactionsLedgerRouter from "../routes/transactionsLedger";
 import bankBalanceExplainRouter from "../routes/bankBalanceExplain";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -27,7 +29,8 @@ import { createTestHousehold } from "./_helpers/testHousehold";
 // What Plaid answers, per test.
 let synced: { added: unknown[]; accounts: unknown[] } = { added: [], accounts: [] };
 let fetched: unknown[] = [];
-let liveFails: string | null = null;
+// The live balance call: an error, a figure for every account asked, or (null) no balance at all.
+let live: Error | number | null = null;
 
 vi.mock("../middlewares/requireAuth", () => ({
   requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
@@ -45,9 +48,10 @@ vi.mock("../lib/plaid", async () => {
       }),
       transactionsGet: async () => ({ data: { transactions: fetched, total_transactions: fetched.length, accounts: [] } }),
       transactionsRefresh: async () => ({ data: {} }),
-      accountsBalanceGet: async () => {
-        if (liveFails) throw new Error(liveFails);
-        return { data: { accounts: [] } };
+      accountsBalanceGet: async (req: { options?: { account_ids?: string[] } }) => {
+        if (live instanceof Error) throw live;
+        const ids = live == null ? [] : (req.options?.account_ids ?? []);
+        return { data: { accounts: ids.map((id) => ({ account_id: id, balances: { available: live, current: live } })) } };
       },
       itemGet: async () => ({ data: { item: { item_id: "item", consent_expiration_time: null } } }),
       accountsGet: async () => ({ data: { accounts: [] } }),
@@ -98,7 +102,7 @@ app.use((req: { log?: unknown }, _res, next) => {
   req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
   next();
 });
-app.use(forecastRouter, spineRouter, bankingRouter, transactionsLedgerRouter, bankBalanceExplainRouter);
+app.use(forecastRouter, spineRouter, bankingRouter, transactionsLedgerRouter, bankBalanceExplainRouter, bankingCheckExplainRouter);
 let server: Server;
 let baseUrl = "";
 
@@ -121,7 +125,7 @@ beforeEach(async () => {
   await clean();
   synced = { added: [], accounts: [] };
   fetched = [];
-  liveFails = null;
+  live = null;
   a = await mkAccount("Bank A", "1111", "2026-01-01T12:00:00Z");
   b = await mkAccount("Bank B", "2222", "2026-05-01T12:00:00Z");
   await db.insert(forecastSettingsTable).values({
@@ -136,17 +140,84 @@ beforeEach(async () => {
   });
 });
 
-const readingOfB = async () => {
-  const [s] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
-  return s!.accountSnapshots?.[b.rowId]?.balance;
-};
 
-describe("a failed live balance call", () => {
-  it("keeps the second bank's free reading", async () => {
-    synced.accounts = [{ account_id: b.ext, balances: { available: 4100, current: 4100 } }];
-    liveFails = "bank unavailable";
-    await syncPlaidItem(USER, b.itemRowId, { syncOrigin: "manual" });
-    expect(Number(await readingOfB())).toBe(4100);
+const entryOfB = async () => {
+  const [s] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
+  return s!.accountSnapshots?.[b.rowId] as { balance: string; at: string; source: string; name: string | null; mask: string | null } | undefined;
+};
+const cachedForB = () => [{ account_id: b.ext, balances: { available: 4100, current: 4100 } }];
+const manualSync = () => syncPlaidItem(USER, b.itemRowId, { syncOrigin: "manual" });
+
+describe("the second bank on a manual Sync", () => {
+  it("a failed live call keeps the old reading and its time, and flags the balance", async () => {
+    await db.update(forecastSettingsTable).set({ bankSnapshotAt: new Date() }).where(eq(forecastSettingsTable.userId, USER));
+    const before = await entryOfB();
+    synced.accounts = cachedForB();
+    live = new Error("bank unavailable");
+    await manualSync();
+    expect(await entryOfB()).toEqual(before);
+    expect(await computeBankFreshness(H, USER)).toMatchObject({ stale: true, staleReason: "refresh_failed" });
+  });
+
+  it("a live call that returns no balance is a failure too", async () => {
+    synced.accounts = cachedForB();
+    await manualSync();
+    expect((await entryOfB())!.balance).toBe("4000.00");
+    expect((await computeBankFreshness(H, USER)).staleReason).toBe("refresh_failed");
+  });
+
+  it("a live read writes the reading and clears an earlier failure, keeping the stored name and digits", async () => {
+    await db
+      .update(forecastSettingsTable)
+      .set({ bankSnapshotAt: new Date(), accountSnapshots: { [b.rowId]: { balance: "4000.00", at: day(3).toISOString(), source: "plaid", name: "Bank B Checking", mask: "2222" } } })
+      .where(eq(forecastSettingsTable.userId, USER));
+    live = new Error("bank unavailable");
+    await manualSync();
+    live = 4200;
+    await manualSync();
+    expect(await entryOfB()).toMatchObject({ balance: "4200.00", name: "Bank B Checking", mask: "2222" });
+    expect((await computeBankFreshness(H, USER)).staleReason).toBeNull();
+  });
+
+  it("an account with no reading yet takes its first from the balance that came with the rows", async () => {
+    await db.update(forecastSettingsTable).set({ accountSnapshots: {} }).where(eq(forecastSettingsTable.userId, USER));
+    synced.accounts = cachedForB();
+    await manualSync();
+    expect((await entryOfB())!.balance).toBe("4100.00");
+  });
+});
+
+describe("a typed reading left behind by a main-bank switch", () => {
+  it("is still a typed reading", async () => {
+    await db.update(forecastSettingsTable).set({ bankSnapshotSource: "manual" }).where(eq(forecastSettingsTable.userId, USER));
+    live = 4000;
+    const res = await fetch(`${baseUrl}/forecast/bank-snapshot`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plaidAccountId: b.rowId }) });
+    expect(res.status).toBeLessThan(300);
+    const [s] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
+    expect(s!.accountSnapshots?.[a.rowId]).toMatchObject({ balance: "1000.00", source: "manual" });
+  });
+});
+
+describe("a refund on the bank whose reading is much older", () => {
+  it("counts: the hold it reverses is read from the earliest reading day", async () => {
+    await db
+      .update(forecastSettingsTable)
+      .set({ bankSnapshotAt: day(1), accountSnapshots: { [b.rowId]: { balance: "4000.00", at: day(10).toISOString(), source: "plaid", name: null, mask: null } } })
+      .where(eq(forecastSettingsTable.userId, USER));
+    const hold = { userId: USER, householdId: H, description: "Restaurant Transaction", source: "plaid:bank-b", plaidAccountId: b.ext, pending: true, forecastFlag: true };
+    // The hold is older than the rows read for bank B; its reversal arrived after B's reading.
+    await db.insert(transactionsTable).values([
+      { ...hold, occurredOn: ymd(22), amount: "-75.00", plaidTransactionId: `h-${randomUUID()}`, createdAt: day(22) },
+      { ...hold, occurredOn: ymd(9), amount: "75.00", plaidTransactionId: `r-${randomUUID()}`, createdAt: day(9) },
+    ]);
+    expect(await today()).toBe(5075);
+  });
+});
+
+describe("the second bank switch", () => {
+  it("ships off", () => {
+    delete process.env.H2_SECOND_BANK;
+    expect(secondBankEnabled()).toBe(false);
   });
 });
 
@@ -192,6 +263,30 @@ describe("every reading a screen shows", () => {
     const closed = await fetch(`${baseUrl}/forecast/closed-months`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ monthKey: "2026-01" }) });
     expect(closed.status).toBeLessThan(300);
     expect(Number((await get("/forecast")).monthSnapshots["2026-01"].balance)).toBe(5000);
+  });
+});
+
+describe("the balance check beside the total", () => {
+  it("shows both banks on both sides, with the main account's difference", async () => {
+    const at = new Date();
+    const figure = { balance: "900.00", at: at.toISOString(), field: "available" as const };
+    await db
+      .update(forecastSettingsTable)
+      .set({
+        bankSnapshotBalance: "900.00",
+        bankSnapshotAt: at,
+        lastBankReconciliation: {
+          checkedAt: at.toISOString(), accountId: a.ext, unexplained: "-10.00", status: "drift", reason: null,
+          prevAnchor: null, bank: figure, anchor: figure, predicted: "910.00", pendingDeposits: null,
+          excluded: null, added: null, fieldChanged: false, lastDrift: null,
+        },
+      })
+      .where(eq(forecastSettingsTable.userId, USER));
+    for (const path of [`/banking/review?from=${ymd(6)}&to=${ymd(0)}`, "/banking/check-explain"]) {
+      const body = (await (await fetch(`${baseUrl}${path}`)).json()) as any;
+      const check = body.balanceCheck ?? body.check;
+      expect([check.bank.balance, check.h2.balance, check.difference], path).toEqual(["4900.00", "4910.00", "10.00"]);
+    }
   });
 });
 

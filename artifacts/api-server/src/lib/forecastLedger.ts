@@ -1017,7 +1017,8 @@ async function buildForecastLedgerUntimed(
     expiredHolds: expiredRuleOn,
     priorRows: await readReversalHoldRows({
       householdId,
-      anchorDay: cashAnchor?.day ?? null,
+      // (Two banks) The rows were read from the earliest reading day; the older holds sit before THAT edge.
+      anchorDay: oldestSnapshotDay(cashAnchor?.day ?? null, bankSet),
       accountExternalId: configuredCheckingExternalId,
       todayISO,
       rows: actualCashRows,

@@ -62,6 +62,7 @@ import { carriedPfcEvidence, effectiveFiling } from "./pendingFiling";
 import { billSuggestionsOf, evidenceContextOf, evidenceView, rowEvidenceOf } from "./rowEvidence";
 import { NEEDS_REVIEW_PARTIAL_STATUS, NEEDS_REVIEW_STATUS, readPausedReview } from "./oneTimeBillMove";
 import { readBankBalanceCheck } from "./bankBalanceCheck";
+import { loadBankSet } from "./bankSet";
 import { addDaysISO, householdTodayISO } from "./householdClock";
 import { dataAsOfOf } from "./dataAsOf";
 import type { LedgerPlanFate, LedgerPlanOccurrence } from "./forecastLedger";
@@ -884,7 +885,7 @@ export async function buildBankingReview(
     balanceTie: tieApplies
       ? { status: tie!.status, checkedAt: tie!.checkedAt, unexplained: tie!.unexplained }
       : { status: "not_checked" as const, checkedAt: null, unexplained: null },
-    balanceCheck: presentBalanceCheck(balanceCheck),
+    balanceCheck: presentBalanceCheck(balanceCheck, scope.snapshotAccount ? (await loadBankSet(householdId, ownerUserId)).othersBalance : 0),
     page: q.bucket
       ? { bucket: q.bucket, kind: q.kind ?? null, rows: pageRows.map(rowOut), nextCursor, limit: q.limit }
       : null,
@@ -898,7 +899,10 @@ export type BankingReview = Awaited<ReturnType<typeof buildBankingReview>>;
  * with GET /banking/check-explain (T2), so "Review difference" reads the very
  * check the review shows.
  */
-export function presentBalanceCheck(balanceCheck: BankBalanceCheck) {
+export function presentBalanceCheck(balanceCheck: BankBalanceCheck, otherAccounts = 0) {
+  // (Two banks) The check compares the main account. The other accounts' readings go on BOTH sides, so the two
+  // figures are every checking account together and their difference is unchanged.
+  const combined = (cents: number) => money(cents + Math.round(otherAccounts * 100));
   return {
     status: balanceCheck.status,
     reason: balanceCheck.reason,
@@ -906,9 +910,9 @@ export function presentBalanceCheck(balanceCheck: BankBalanceCheck) {
     staleReason: balanceCheck.staleReason,
     checkedAt: balanceCheck.checkedAt,
     bank: balanceCheck.bank
-      ? { balance: money(balanceCheck.bank.balanceCents), at: balanceCheck.bank.at, field: balanceCheck.bank.field }
+      ? { balance: combined(balanceCheck.bank.balanceCents), at: balanceCheck.bank.at, field: balanceCheck.bank.field }
       : null,
-    h2: balanceCheck.h2 ? { balance: money(balanceCheck.h2.balanceCents) } : null,
+    h2: balanceCheck.h2 ? { balance: combined(balanceCheck.h2.balanceCents) } : null,
     difference: balanceCheck.differenceCents == null ? null : money(balanceCheck.differenceCents),
     direction: balanceCheck.direction,
     lastDrift: balanceCheck.lastDrift

@@ -3,8 +3,9 @@
 // Friday" and the Watch's cash sum them, a bill or debit is subtracted once whichever account it posts on, a transfer
 // between the household's own accounts is no spending (lib/ownTransfers.ts), and savings stay apart. With it off, one bank
 // is the household's bank and a bank account other than the first is never stored.
-// `H2_SECOND_BANK=on|off` overrides. (The API test run defaults to on; `H2_SECOND_BANK_TEST=off` runs it off.)
-export const SECOND_BANK_ENABLED = true;
+// It ships off: the owner turns it on when he links the new bank. `H2_SECOND_BANK=on|off` overrides.
+// (The API test run sets it on; `H2_SECOND_BANK_TEST=off` runs it off, and tests of two banks set it themselves.)
+export const SECOND_BANK_ENABLED = false;
 
 export function secondBankEnabled(): boolean {
   const o = process.env["H2_SECOND_BANK"];

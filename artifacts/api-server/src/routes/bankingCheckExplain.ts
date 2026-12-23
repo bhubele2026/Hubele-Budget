@@ -6,6 +6,7 @@ import { requireAuth } from "../middlewares/requireAuth";
 import { resolveLedgerScope } from "../lib/bankLedger";
 import { readBankBalanceCheck, readBankCheckLedger, type BankCheckLedgerRead } from "../lib/bankBalanceCheck";
 import { presentBalanceCheck } from "../lib/bankingReview";
+import { loadBankSet } from "../lib/bankSet";
 import { dataAsOfOf } from "../lib/dataAsOf";
 import { householdDayOf, householdTodayISO } from "../lib/householdClock";
 
@@ -73,6 +74,7 @@ router.get("/banking/check-explain", requireAuth, async (req, res): Promise<void
       currentAnchorAt,
       now,
     }),
+    scope.snapshotAccount ? (await loadBankSet(householdId, ownerUserId)).othersBalance : 0,
   );
 
   // The check's own rows: the recompute the review runs, under the same conditions.

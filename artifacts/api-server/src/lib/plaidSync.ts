@@ -2544,24 +2544,30 @@ export async function syncPlaidItem(
 
     // ⭐ (Two banks) THE OTHER CHECKING ACCOUNTS ON THIS ITEM KEEP THEIR OWN READING. The main bank re-anchors the
     // `bank_snapshot_*` columns above; a second checking account's balance lives in `account_snapshots`, and the figures
-    // roll each account forward from its own reading. A manual Sync asks Plaid for them (one call for all); a bank-pushed
-    // sync reads the balances that came with the rows (free). A failure never fails the sync: the reading stays as it was.
+    // roll each account forward from its own reading. A manual Sync asks Plaid live for every account that has a reading
+    // (one call for all); the balance that came with the rows is cached, so it only gives an account its FIRST reading. A
+    // bank-pushed sync reads the balances that came with the rows (free). A failure never fails the sync: the old reading
+    // and its time stay, and the failed attempt is recorded below so freshness flags it.
+    let otherReadError: { code: string | null; message: string; details: ReturnType<typeof extractPlaidError> | null } | null = null;
+    let otherReread = false; // a counted account got a new reading
+    let otherMissed = false; // a counted account kept its old one
     if (secondBankEnabled() && hasSnapshotAnchor) {
       try {
         const others = await otherCheckingOnItem(householdId, itemRowId, mainSnapshotRowId);
         if (others.length > 0) {
           const reads = new Map<string, { available: number | null; current: number | null }>();
-          // Free first: the balances that came with the rows. An account's first reading comes from here.
+          const counted = others.filter((o) => !!forecastSettings?.accountSnapshots?.[o.rowId]);
+          const countedIds = new Set(counted.map((o) => o.externalId));
+          // The balances that came with the rows (free). On a manual Sync, only an account's first reading.
           if (syncOrigin === "manual" || (syncOrigin === "webhook" && freeBalanceAnchorEnabled())) {
             for (const o of others) {
+              if (syncOrigin === "manual" && countedIds.has(o.externalId)) continue;
               const b = syncedBalances.get(o.externalId);
               if (b) reads.set(o.externalId, b);
             }
           }
           // A manual Sync asks Plaid live, as for the main bank, for the accounts the figures already count.
-          const counted = others.filter((o) => !!forecastSettings?.accountSnapshots?.[o.rowId]);
           if (syncOrigin === "manual" && counted.length > 0) {
-            // A failed live read keeps the free balances above.
             try {
               const resp = await plaid().accountsBalanceGet({
                 access_token: item.accessToken,
@@ -2571,7 +2577,9 @@ export async function syncPlaidItem(
                 reads.set(a.account_id, { available: a.balances?.available ?? null, current: a.balances?.current ?? null });
               }
             } catch (e) {
-              logger.warn({ householdId, itemRowId, err: extractPlaidError(e).message }, "[plaid-sync] live balance read for another checking account failed");
+              const details = extractPlaidError(e);
+              otherReadError = { code: details.code, message: `Balance refresh failed: ${details.message}`, details };
+              logger.warn({ householdId, itemRowId, err: details.message }, "[plaid-sync] live balance read for another checking account failed");
             }
           }
           const at = new Date();
@@ -2579,10 +2587,17 @@ export async function syncPlaidItem(
           for (const o of others) {
             const b = reads.get(o.externalId);
             const live = b?.available ?? b?.current;
-            if (live == null) continue;
+            if (live == null) {
+              if (countedIds.has(o.externalId)) otherMissed = true;
+              continue;
+            }
+            if (countedIds.has(o.externalId)) otherReread = true;
             readings.push({ rowId: o.rowId, balance: Number(live), at, name: null, mask: null });
           }
           await writeAccountReadings(ownerUserId, readings);
+          if (syncOrigin === "manual" && otherMissed && !otherReadError) {
+            otherReadError = { code: "no_balance", message: "Plaid did not return a balance", details: null };
+          }
         }
       } catch (e) {
         logger.warn({ householdId, itemRowId, err: extractPlaidError(e).message }, "[plaid-sync] other checking account balance read failed");
@@ -2615,7 +2630,8 @@ export async function syncPlaidItem(
     // Exactly when the balance call above ran: a manual Sync, on an anchored
     // snapshot, whose account resolved (by pointer or recovery) to this item. A
     // success only when a balance was actually re-read.
-    if (freeAnchorWritten) {
+    // (Two banks) One `balance` row speaks for every checking account on this item.
+    if (freeAnchorWritten && !otherMissed) {
       await recordPlaidSyncAttempt({
         userId,
         plaidItemId: itemRowId,
@@ -2630,15 +2646,15 @@ export async function syncPlaidItem(
         userId,
         plaidItemId: itemRowId,
         kind: "balance",
-        success: !balanceRefreshError && !balanceNotReread,
-        errorCode: balanceRefreshErrorCode ?? balanceNotReread,
+        success: !balanceRefreshError && !balanceNotReread && !otherReadError,
+        errorCode: balanceRefreshErrorCode ?? balanceNotReread ?? otherReadError?.code ?? null,
         errorMessage:
           balanceRefreshError ??
           (balanceNotReread === "no_balance"
             ? "Plaid did not return a balance"
             : balanceNotReread === "PRODUCT_NOT_READY"
               ? "Plaid is still preparing this account's balance"
-              : null),
+              : (otherReadError?.message ?? null)),
         // (#357) Persist the structured Plaid failure so the Settings →
         // Recent activity row carries the same plain-English reason +
         // Reconnect CTA the live toast does, without re-deriving from
@@ -2647,6 +2663,20 @@ export async function syncPlaidItem(
         requestId: balanceErrorDetails?.requestId ?? null,
         httpStatus: balanceErrorDetails?.httpStatus ?? null,
         errorKind: balanceErrorDetails?.kind ?? null,
+      });
+    } else if (!freeAnchorWritten && (otherReadError || otherReread)) {
+      // (Two banks) This item holds no main bank: its own checking balance read, failed or recovered.
+      await recordPlaidSyncAttempt({
+        userId,
+        plaidItemId: itemRowId,
+        kind: "balance",
+        success: !otherReadError,
+        errorCode: otherReadError?.code ?? null,
+        errorMessage: otherReadError?.message ?? null,
+        plaidDisplayMessage: otherReadError?.details?.displayMessage ?? null,
+        requestId: otherReadError?.details?.requestId ?? null,
+        httpStatus: otherReadError?.details?.httpStatus ?? null,
+        errorKind: otherReadError?.details?.kind ?? null,
       });
     }
 

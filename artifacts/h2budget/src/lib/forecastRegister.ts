@@ -29,6 +29,22 @@ export function reconcileReading(data: ForecastBundle) {
   return together ?? data.bankSnapshot ?? null;
 }
 
+/**
+ * Two banks: what the "Checking today" card says beside the total. It names all checking, never the main bank,
+ * and dates the total by the oldest reading in it. Null with one account. The server lists the main account first.
+ */
+export function allChecking(data: ForecastBundle): { label: string; at: string; source: "manual" | "plaid" } | null {
+  const ids = data.checkingAccountExternalIds ?? [];
+  if (ids.length < 2 || !data.bankSnapshot) return null;
+  let oldest: { at: string; source: "manual" | "plaid" } = data.bankSnapshot;
+  for (const id of ids.slice(1)) {
+    const row = data.plaidCheckingAccounts.find((a) => a.accountId === id);
+    const reading = row ? data.accountSnapshots?.[row.id] : undefined;
+    if (reading && Date.parse(reading.at) < Date.parse(oldest.at)) oldest = reading;
+  }
+  return { label: `All checking · ${ids.length} accounts`, at: oldest.at, source: oldest.source };
+}
+
 /** The one checking account's external id, as the server resolves it (an older bundle falls back to the snapshot's). */
 export function checkingAccountIds(data: ForecastBundle | undefined): Set<string> {
   const s = new Set<string>();

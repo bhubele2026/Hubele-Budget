@@ -103,7 +103,7 @@ import {
 } from "@/lib/forecastPastDue";
 import { computeBankReconcile, EMPTY_RECONCILE } from "@/lib/forecastReconcile";
 import { MoveOccurrenceDialog } from "@/components/move-occurrence-dialog";
-import { buildPlannedRegister, checkingAccountIds, reconcileReading } from "@/lib/forecastRegister";
+import { buildPlannedRegister, checkingAccountIds, reconcileReading, allChecking } from "@/lib/forecastRegister";
 import { withResolutionWrite } from "@/lib/forecastResolutionCache";
 import {
   linkRecurringToDebts,
@@ -165,10 +165,12 @@ function writeReconciledMap(map: Record<string, boolean>) {
 }
 
 /** (C1) The two halves of "Checking today" from the forecast bundle's own cash signal (one moment). */
-function checkingHalves(data: { cashSignal?: { opening?: { reading: { balance: string; at: string; source: string } | null; since: { count: number } | null } | null } | null; bankSnapshot?: { balance: string; at: string; source: string } | null }) {
+function checkingHalves(data: Parameters<typeof allChecking>[0]) {
   const o = data.cashSignal?.opening ?? null;
   const reading = o?.reading ?? (data.bankSnapshot ? { balance: data.bankSnapshot.balance, at: data.bankSnapshot.at, source: data.bankSnapshot.source } : null);
-  return { reading, since: o?.since ?? null };
+  // Two banks: the total is as old as its oldest reading.
+  const all = allChecking(data);
+  return { reading: reading && all ? { ...reading, at: all.at } : reading, since: o?.since ?? null };
 }
 
 type HorizonOpt = { label: string; days: number };
@@ -1352,10 +1354,11 @@ export default function ForecastPage({
   // snapshot's name.
   const resolvedBankAccount =
     proj?.account && proj.account.via !== "unresolved" ? proj.account : null;
-  const { name: bankAccountName, mask: bankAccountMask } = pairedAccountLabel(
-    resolvedBankAccount,
-    { name: data.bankSnapshot?.name ?? null, mask: data.bankSnapshot?.mask ?? null },
-  );
+  // Two banks: the figure beside the label is every checking account together, so no one bank names it.
+  const everyChecking = allChecking(data);
+  const { name: bankAccountName, mask: bankAccountMask } = everyChecking
+    ? { name: everyChecking.label, mask: null }
+    : pairedAccountLabel(resolvedBankAccount, { name: data.bankSnapshot?.name ?? null, mask: data.bankSnapshot?.mask ?? null });
   // ⚠️ `no_data` STILL CARRIES BALANCES. With no bank balance the server rolls
   // forward from a $0 start, so those figures are not a projection. The hero and
   // its footnotes show "—" then, as the tiles below already do.
@@ -1702,11 +1705,11 @@ export default function ForecastPage({
                 spineData?.bank?.source &&
                 spineData.bank.asOfDate &&
                 Date.parse(spineData.bank.asOfDate) === Date.parse(data.bankSnapshot.at) ? (
-                  <FreshnessLine bank={spineData.bank} fetchedAt={spineData.bankConfidence?.fetchedAt} />
+                  <FreshnessLine bank={spineData.bank} fetchedAt={everyChecking?.at ?? spineData.bankConfidence?.fetchedAt} />
                 ) : (
                   <BankSnapshotFreshness
-                    source={data.bankSnapshot.source}
-                    at={data.bankSnapshot.at}
+                    source={everyChecking?.source ?? data.bankSnapshot.source}
+                    at={everyChecking?.at ?? data.bankSnapshot.at}
                   />
                 )
               ) : (

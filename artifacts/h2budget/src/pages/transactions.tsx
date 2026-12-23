@@ -2389,7 +2389,7 @@ export default function TransactionsPage({
       chasePlaidAccountIds.has(tx.plaidAccountId);
     const label = formatTransactionSource(tx.source, own ? accountIdentity?.shortLabel : null);
     // Two banks: the other checking account's rows carry their own digits.
-    const other = !own && tx.plaidAccountId ? pickerAccounts.find((a) => a.accountId === tx.plaidAccountId) : undefined;
+    const other = !own && tx.plaidAccountId && forecastData?.checkingAccountExternalIds?.includes(tx.plaidAccountId) ? pickerAccounts.find((a) => a.accountId === tx.plaidAccountId) : undefined;
     const mask = own ? (accountIdentity?.mask4 ?? "") : (other?.mask ?? "");
     return {
       label: mask && label ? nameWithMask(label, mask) : label,

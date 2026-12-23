@@ -344,6 +344,10 @@ export async function computeBankFreshness(
 /** (Two banks) The first stale reason among the other checking accounts the balance sums, or null. */
 async function otherAccountsStaleReason(householdId: string, ownerUserId: string, now: Date) {
   const set = await loadBankSet(householdId, ownerUserId);
+  const [settings] = await db
+    .select({ accountSnapshots: forecastSettingsTable.accountSnapshots })
+    .from(forecastSettingsTable)
+    .where(eq(forecastSettingsTable.userId, ownerUserId));
   for (const other of set.others) {
     const [row] = await db
       .select({
@@ -356,7 +360,8 @@ async function otherAccountsStaleReason(householdId: string, ownerUserId: string
       .where(eq(plaidAccountsTable.id, other.rowId));
     if (!row) continue;
     const reason = staleReasonFor({
-      source: "plaid",
+      // A typed reading ages by the typed rule, as the main bank's does.
+      source: settings?.accountSnapshots?.[other.rowId]?.source === "manual" ? "manual" : "plaid",
       snapshotAt: other.reading!.at,
       lastContactAt: row.lastSyncedAt ?? null,
       lastFailureAt: (await unrecoveredFailureAt([row.itemRowId])).get(row.itemRowId) ?? null,

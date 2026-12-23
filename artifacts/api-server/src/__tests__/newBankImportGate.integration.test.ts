@@ -36,6 +36,9 @@ async function cleanup() {
   await db.delete(settingsTable).where(eq(settingsTable.userId, USER));
   await db.delete(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
 }
+// These cases link a second bank, which ships switched off (lib/secondBank.ts).
+process.env.H2_SECOND_BANK = "on";
+
 beforeAll(async () => { H = (await createTestHousehold(USER)).householdId; await cleanup(); });
 afterAll(cleanup);
 beforeEach(async () => { await cleanup(); fedModified = []; fedPending = false; });

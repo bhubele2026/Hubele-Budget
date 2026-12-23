@@ -248,16 +248,27 @@ export async function otherCheckingOnItem(
 /** (Two banks) Write other accounts' own readings into `account_snapshots` without touching any other key. */
 export async function writeAccountReadings(
   ownerUserId: string,
-  readings: Array<{ rowId: string; balance: number; at: Date; name: string | null; mask: string | null }>,
+  readings: Array<{ rowId: string; balance: number; at: Date; name: string | null; mask: string | null; source?: "manual" | "plaid" }>,
 ): Promise<void> {
   if (readings.length === 0) return;
-  const patch: Record<string, unknown> = {};
+  // A reading that carries no name or digits keeps the stored ones.
+  let merged = sql`coalesce(${forecastSettingsTable.accountSnapshots}, '{}'::jsonb)`;
   for (const r of readings) {
-    patch[r.rowId] = { balance: r.balance.toFixed(2), at: r.at.toISOString(), source: "plaid", name: r.name, mask: r.mask };
+    const entry = {
+      balance: r.balance.toFixed(2),
+      at: r.at.toISOString(),
+      source: r.source ?? "plaid",
+      ...(r.name != null ? { name: r.name } : {}),
+      ...(r.mask != null ? { mask: r.mask } : {}),
+    };
+    merged = sql`${merged} || jsonb_build_object(${r.rowId}::text,
+      '{"name":null,"mask":null}'::jsonb
+        || coalesce(${forecastSettingsTable.accountSnapshots} -> ${r.rowId}::text, '{}'::jsonb)
+        || ${JSON.stringify(entry)}::jsonb)`;
   }
   await db
     .update(forecastSettingsTable)
-    .set({ accountSnapshots: sql`coalesce(${forecastSettingsTable.accountSnapshots}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
+    .set({ accountSnapshots: merged })
     .where(eq(forecastSettingsTable.userId, ownerUserId));
 }
 

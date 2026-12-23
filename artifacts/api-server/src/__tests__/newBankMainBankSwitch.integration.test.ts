@@ -132,6 +132,9 @@ async function seed(opts: { pointer: "A" | null; mask?: string | null }) {
   BANK_BALANCE[EXT_B] = 4000;
 }
 
+// These cases link a second bank, which ships switched off (lib/secondBank.ts).
+process.env.H2_SECOND_BANK = "on";
+
 beforeAll(async () => {
   TEST_HOUSEHOLD_ID = (await createTestHousehold(TEST_USER)).householdId;
   server = createServer(app);
