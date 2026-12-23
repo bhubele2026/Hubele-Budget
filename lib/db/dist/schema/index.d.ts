@@ -467,6 +467,23 @@ export declare const debtsTable: import("drizzle-orm/pg-core").PgTableWithColumn
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        payFirst: import("drizzle-orm/pg-core").PgColumn<{
+            name: "pay_first";
+            tableName: "debts";
+            dataType: "boolean";
+            columnType: "PgBoolean";
+            data: boolean;
+            driverParam: boolean;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         dueDay: import("drizzle-orm/pg-core").PgColumn<{
             name: "due_day";
             tableName: "debts";
@@ -2165,6 +2182,23 @@ export declare const transactionsTable: import("drizzle-orm/pg-core").PgTableWit
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        notFromChecking: import("drizzle-orm/pg-core").PgColumn<{
+            name: "not_from_checking";
+            tableName: "transactions";
+            dataType: "boolean";
+            columnType: "PgBoolean";
+            data: boolean;
+            driverParam: boolean;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         adoptedFromHousehold: import("drizzle-orm/pg-core").PgColumn<{
             name: "adopted_from_household";
             tableName: "transactions";
@@ -3783,6 +3817,40 @@ export declare const plaidAccountsTable: import("drizzle-orm/pg-core").PgTableWi
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
+        importFloorDate: import("drizzle-orm/pg-core").PgColumn<{
+            name: "import_floor_date";
+            tableName: "plaid_accounts";
+            dataType: "string";
+            columnType: "PgDateString";
+            data: string;
+            driverParam: string;
+            notNull: false;
+            hasDefault: false;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
+        monthlyByDefault: import("drizzle-orm/pg-core").PgColumn<{
+            name: "monthly_by_default";
+            tableName: "plaid_accounts";
+            dataType: "boolean";
+            columnType: "PgBoolean";
+            data: boolean;
+            driverParam: boolean;
+            notNull: true;
+            hasDefault: true;
+            isPrimaryKey: false;
+            isAutoincrement: false;
+            hasRuntimeDefault: false;
+            enumValues: undefined;
+            baseColumn: never;
+            identity: undefined;
+            generated: undefined;
+        }, {}, {}>;
         firstSyncCompletedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "first_sync_completed_at";
             tableName: "plaid_accounts";
@@ -5362,6 +5430,7 @@ export declare const insertDebtSchema: import("zod/v4").ZodObject<{
     apr: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     payment: import("zod/v4").ZodOptional<import("zod/v4").ZodString>;
     sortOrder: import("zod/v4").ZodOptional<import("zod/v4").ZodInt>;
+    payFirst: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     dueDay: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodInt>>;
     statementDay: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodInt>>;
     lastBalanceUpdate: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodDate>>;
@@ -5444,6 +5513,7 @@ export declare const insertTransactionSchema: import("zod/v4").ZodObject<{
     splitsInvalid: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     isExternalCardPayment: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     ownTransferPairId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
+    notFromChecking: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     adoptedFromHousehold: import("zod/v4").ZodOptional<import("zod/v4").ZodBoolean>;
     importBatchId: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodUUID>>;
     notes: import("zod/v4").ZodOptional<import("zod/v4").ZodNullable<import("zod/v4").ZodString>>;
@@ -5920,4 +5990,5 @@ export * from "./watch";
 export * from "./watchLearn";
 export * from "./brain";
 export * from "./watchReview";
+export * from "./watchCardPlan";
 //# sourceMappingURL=index.d.ts.map

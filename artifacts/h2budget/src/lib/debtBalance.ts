@@ -82,6 +82,7 @@ export function debtToSim(d: Debt): SimDebt {
     balance: effectiveDebtBalance(d),
     minPayment: Number(d.minPayment),
     status: d.status,
+    payFirst: d.payFirst === true,
   };
 }
 

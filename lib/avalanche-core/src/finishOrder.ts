@@ -9,10 +9,10 @@ export function isoDayNumber(iso: string): number {
 
 /**
  * The debts in the order the plan finishes them: the day each is gone, soonest first; when two go the same day the
- * HIGHER rate first, then the name. A debt the plan never finishes (`dayOf` gives null, undefined or a number that is
+ * pay-first debt first, then the HIGHER rate, then the name. A debt the plan never finishes (`dayOf` gives null, undefined or a number that is
  * not finite) goes last, in the same rate-then-name order. Returns a new array; the input is untouched.
  */
-export function finishOrder<T extends { apr: number; name: string; id?: string }>(
+export function finishOrder<T extends { apr: number; name: string; id?: string; payFirst?: boolean | null }>(
   items: readonly T[],
   dayOf: (item: T) => number | null | undefined,
 ): T[] {
@@ -24,6 +24,8 @@ export function finishOrder<T extends { apr: number; name: string; id?: string }
     const da = day(a);
     const db = day(b);
     if (da !== db) return da < db ? -1 : 1;
+    // Same day: a pay-first debt is numbered ahead (the one rule, `comparePayoff`, applied to the rate-only tie).
+    if ((a.payFirst === true) !== (b.payFirst === true)) return a.payFirst === true ? -1 : 1;
     // Last tie-break: the id when the item carries one, so two debts alike in day, rate and name number the same on every surface.
     return (Number(b.apr) || 0) - (Number(a.apr) || 0) || (a.name ?? "").localeCompare(b.name ?? "") || (a.id ?? "").localeCompare(b.id ?? "");
   });

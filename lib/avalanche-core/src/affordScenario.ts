@@ -260,7 +260,7 @@ export function composeCutRun(o: CutRunOptions): CutRun {
   const balance = new Map(live.map((d) => [d.id, d.balance] as const));
   const monthAt = (i: number) => new Date(o.startDate.getFullYear(), o.startDate.getMonth() + (i - 1), 1);
   const debtsNow = (): SimDebt[] =>
-    live.map((d) => ({ id: d.id, name: d.name, apr: d.apr, minPayment: d.minPayment, balance: balance.get(d.id)! }));
+    live.map((d) => ({ id: d.id, name: d.name, apr: d.apr, minPayment: d.minPayment, balance: balance.get(d.id)!, payFirst: d.payFirst === true }));
   // The engine's pool: the extra, plus the minimum of every debt already at $0, in order.
   const poolFrom = (base: number): number => {
     let p = base;

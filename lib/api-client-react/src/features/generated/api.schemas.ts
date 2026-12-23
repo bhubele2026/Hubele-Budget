@@ -3353,6 +3353,7 @@ export interface Debt {
   type?: string | null;
   status: string;
   sortOrder: number;
+  payFirst?: boolean;
   /** @nullable */
   dueDay?: number | null;
   /** @nullable */
@@ -3477,6 +3478,7 @@ export interface DebtInput {
   type?: string | null;
   status?: string;
   sortOrder?: number;
+  payFirst?: boolean;
   /** @nullable */
   dueDay?: number | null;
   /** @nullable */

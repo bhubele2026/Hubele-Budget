@@ -170,6 +170,8 @@ async function buildWeeklyPlanInput(
         apr: Number(d.apr) || 0,
         balance: effectiveDebtBalance(d),
         minPayment,
+        // Only written when set, so a plan with no pay-first debt stores the exact input it always did.
+        ...(d.payFirst === true ? { payFirst: true } : {}),
         dueDay: d.dueDay ?? null,
         // `expandDebtMin`'s own rule: its `debt:<id>` minimum is on the curve.
         minimumOnCurve: minPayment > 0 && Number(d.balance) > CENTS && !linked.has(d.id),

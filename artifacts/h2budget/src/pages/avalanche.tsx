@@ -769,6 +769,7 @@ function DebtDialog({
     dueDay?: number | null;
     notes?: string | null;
     status?: string;
+    payFirst?: boolean;
   }) => Promise<void>;
   onArchive?: () => void | Promise<void>;
   onDelete?: () => void | Promise<void>;
@@ -782,6 +783,7 @@ function DebtDialog({
   const [type, setType] = useState(initial?.type ?? "");
   const [dueDay, setDueDay] = useState(initial?.dueDay?.toString() ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [payFirst, setPayFirst] = useState(initial?.payFirst === true);
   const [submitting, setSubmitting] = useState(false);
 
   // Reset on open
@@ -794,6 +796,7 @@ function DebtDialog({
       setType(initial.type ?? "");
       setDueDay(initial.dueDay?.toString() ?? "");
       setNotes(initial.notes ?? "");
+      setPayFirst(initial.payFirst === true);
     } else if (open && !initial) {
       setName("");
       setAprPct("0");
@@ -802,6 +805,7 @@ function DebtDialog({
       setType("");
       setDueDay("");
       setNotes("");
+      setPayFirst(false);
     }
   }, [open, initial]);
 
@@ -873,6 +877,10 @@ function DebtDialog({
           <Field label="Notes">
             <input className={input} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={payFirst} onChange={(e) => setPayFirst(e.target.checked)} data-testid="debt-pay-first" />
+            Pay first
+          </label>
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           <div className="flex gap-2">
@@ -907,6 +915,8 @@ function DebtDialog({
                     type: type.trim() || null,
                     dueDay: dueDay ? Number(dueDay) : null,
                     notes: notes.trim() || null,
+                    // Only sent when it changed, so an edit that leaves it alone writes what it always wrote.
+                    ...(payFirst !== (initial?.payFirst === true) ? { payFirst } : {}),
                   });
                 } finally {
                   setSubmitting(false);

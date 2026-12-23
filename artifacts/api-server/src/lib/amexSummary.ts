@@ -374,6 +374,7 @@ export async function buildAmexSummary(householdId: string, ownerUserId: string,
         balance: debtsTable.balance,
         apr: debtsTable.apr,
         minPayment: debtsTable.minPayment,
+        payFirst: debtsTable.payFirst,
         plaidAccountId: debtsTable.plaidAccountId,
       })
       .from(debtsTable)

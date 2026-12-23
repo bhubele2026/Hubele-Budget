@@ -53,7 +53,7 @@ export function payoffOrderPieces(
   const openDebts = [...byId.values()].filter((d) => inPayoffPopulation(d) && toCents(effectiveDebtBalance(d)) > 0);
   // The one rule (`finishOrder`): the day it is gone, a tie to the higher rate, then name; a debt never cleared last.
   const open = finishOrder(
-    openDebts.map((d) => ({ d, id: d.id, apr: Number(d.apr), name: nameOf(d) })),
+    openDebts.map((d) => ({ d, id: d.id, apr: Number(d.apr), name: nameOf(d), payFirst: d.payFirst === true })),
     ({ d }) => {
       const day = goneOn(d.id);
       return day ? isoDayNumber(day) : null;
@@ -137,7 +137,7 @@ export function weeklyFinishRank(
   // Every debt on the plan, not only the open ones: a week that clears a debt still lists it in its place.
   const all = (debts ?? []).filter((d) => inPayoffPopulation(d) || goneOn(d.id));
   const ordered = finishOrder(
-    all.map((d) => ({ id: d.id, apr: Number(d.apr), name: nameOf(d) })),
+    all.map((d) => ({ id: d.id, apr: Number(d.apr), name: nameOf(d), payFirst: d.payFirst === true })),
     (d) => {
       const day = goneOn(d.id);
       return day ? isoDayNumber(day) : null;

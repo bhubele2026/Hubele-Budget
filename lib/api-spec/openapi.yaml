@@ -7046,6 +7046,7 @@ components:
         type: { type: ["string", "null"] }
         status: { type: string }
         sortOrder: { type: integer }
+        payFirst: { type: boolean }
         dueDay: { type: ["integer", "null"] }
         statementDay: { type: ["integer", "null"] }
         notes: { type: ["string", "null"] }
@@ -7187,6 +7188,7 @@ components:
         type: { type: ["string", "null"] }
         status: { type: string }
         sortOrder: { type: integer }
+        payFirst: { type: boolean }
         dueDay: { type: ["integer", "null"] }
         statementDay: { type: ["integer", "null"] }
         notes: { type: ["string", "null"] }

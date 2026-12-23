@@ -24,6 +24,7 @@ export type SimInputDebt = {
   apr: number;
   balance: number;
   minPayment: number;
+  payFirst?: boolean;
 };
 
 /**
@@ -48,6 +49,7 @@ export function monthsUntilAvalanchePayoff(
       apr: d.apr,
       balance: d.balance,
       minPayment: d.minPayment,
+      payFirst: d.payFirst === true,
     }));
   if (work.length === 0) return 0;
 
@@ -79,6 +81,7 @@ export function resolveAvalancheTargetDebt(
     active.map((d) => ({
       balance: Number(d.balance) || 0,
       apr: Number(d.apr) || 0,
+      payFirst: d.payFirst === true,
     })),
   );
   if (idx === -1) return null;
@@ -99,12 +102,12 @@ export function resolveAvalancheTargetDebt(
  * no balance (the plan has nothing to attack there). An order, not a figure.
  */
 export function avalancheRankOf(
-  debts: ReadonlyArray<Pick<DebtRow, "id" | "status" | "balance" | "apr">>,
+  debts: ReadonlyArray<Pick<DebtRow, "id" | "status" | "balance" | "apr"> & { payFirst?: boolean | null }>,
   debtId: string,
 ): number | null {
   const left = debts
     .filter((d) => (d.status ?? "active") === "active" && Number(d.balance) > CENTS)
-    .map((d) => ({ id: d.id, balance: Number(d.balance) || 0, apr: Number(d.apr) || 0 }));
+    .map((d) => ({ id: d.id, balance: Number(d.balance) || 0, apr: Number(d.apr) || 0, payFirst: d.payFirst === true }));
   for (let rank = 1; left.length > 0; rank += 1) {
     const idx = targetIndex(left);
     if (idx === -1) return null;
@@ -172,6 +175,7 @@ export function computeAvalanchePayoffFacts(
       apr: Number(d.apr) || 0,
       balance: Number(d.balance) || 0,
       minPayment: Number(d.minPayment) || 0,
+      payFirst: d.payFirst === true,
     }));
 
   const totalDebt = round2(work.reduce((s, d) => s + d.balance, 0));

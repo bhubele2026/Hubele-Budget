@@ -57,6 +57,8 @@ export type WeeklyPlanDebt = {
   apr: number;
   balance: number;
   minPayment: number;
+  /** Household data: paid before every other debt. Missing = false. */
+  payFirst?: boolean;
   dueDay: number | null;
   /**
    * The debt's minimum is on the cash curve as its own `debt:<id>` occurrences,
@@ -282,14 +284,14 @@ export function planWeeklyAvalanche(input: WeeklyPlanInput): WeeklyPlan {
     const isAnswered = answered.has(day);
     const due = round2(Math.min(room === null ? planned : input.capAtTarget ? Math.min(planned, room) : room, owed));
     const paid = isAnswered ? 0 : due;
-    const first = targetIndex(work.map((d) => ({ balance: d.left, apr: d.apr })));
+    const first = targetIndex(work.map((d) => ({ balance: d.left, apr: d.apr, payFirst: d.payFirst })));
     const nextTarget = first === -1 ? null : { debtId: work[first]!.id, name: work[first]!.name };
 
     // 3. Where it goes: the highest-interest debt, then the next, the same day.
     const targets: WeeklyPlanTarget[] = [];
     let pool = paid;
     while (pool > CENTS) {
-      const rows = work.map((d) => ({ balance: d.left, apr: d.apr }));
+      const rows = work.map((d) => ({ balance: d.left, apr: d.apr, payFirst: d.payFirst }));
       const idx = targetIndex(rows);
       if (idx === -1) break;
       const d = work[idx]!;

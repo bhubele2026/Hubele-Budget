@@ -107,6 +107,8 @@ export const debtsTable = pgTable(
     type: text("type"),
     status: text("status").notNull().default("active"),
     sortOrder: integer("sort_order").notNull().default(0),
+    // Household data: a debt the plan pays before every other, whatever its rate (see avalanche-core `targetIndex`).
+    payFirst: boolean("pay_first").notNull().default(false),
     dueDay: integer("due_day"),
     statementDay: integer("statement_day"),
     notes: text("notes"),

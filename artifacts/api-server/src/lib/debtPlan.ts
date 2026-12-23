@@ -67,6 +67,7 @@ export async function loadPlanDebts(householdId: string): Promise<{ all: PlanDeb
       apr: Number(d.apr) || 0,
       balance: effectiveDebtBalance(d),
       minPayment: Number(d.minPayment) || 0,
+      payFirst: d.payFirst === true,
       status: d.status,
       minPaymentSource: d.minPaymentSource,
       aprSource: d.aprSource,

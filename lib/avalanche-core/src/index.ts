@@ -301,6 +301,8 @@ export type SimDebt = {
   balance: number;
   minPayment: number;
   status?: string;
+  /** Household data: a debt the plan pays before every other. Missing = false. */
+  payFirst?: boolean;
 };
 
 export type SimDebtSnapshot = {
@@ -378,15 +380,28 @@ export function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-// The payoff order is highest interest first, always: the highest APR takes the extra, the smaller balance wins a tie.
-export function targetIndex(rows: { balance: number; apr: number }[]): number {
+/**
+ * THE ONE payoff-order rule. Debts marked pay-first come before all others; inside each group the highest APR goes
+ * first and a tie goes to the smaller balance. Negative = `a` is paid before `b`. A missing `payFirst` is false.
+ */
+export function comparePayoff(
+  a: { balance: number; apr: number; payFirst?: boolean | null },
+  b: { balance: number; apr: number; payFirst?: boolean | null },
+): number {
+  const fa = a.payFirst === true;
+  const fb = b.payFirst === true;
+  if (fa !== fb) return fa ? -1 : 1;
+  if (a.apr !== b.apr) return b.apr - a.apr;
+  return a.balance - b.balance;
+}
+
+// The debt that takes the next dollar: pay-first rows first, then highest interest, the smaller balance wins a tie.
+export function targetIndex(rows: { balance: number; apr: number; payFirst?: boolean | null }[]): number {
   let bestIdx = -1;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     if (r.balance <= CENTS) continue;
-    if (bestIdx === -1) { bestIdx = i; continue; }
-    const best = rows[bestIdx];
-    if (r.apr > best.apr || (r.apr === best.apr && r.balance < best.balance)) bestIdx = i;
+    if (bestIdx === -1 || comparePayoff(r, rows[bestIdx]) < 0) bestIdx = i;
   }
   return bestIdx;
 }
@@ -444,6 +459,7 @@ export function simulate(opts: {
       apr: d.apr,
       balance: d.balance,
       minPayment: d.minPayment,
+      payFirst: d.payFirst === true,
     }));
 
   const startingTotalBalance = round2(work.reduce((s, d) => s + d.balance, 0));
@@ -653,6 +669,7 @@ export function simulateMinimumsOnly(opts: {
       apr: d.apr,
       balance: d.balance,
       minPayment: d.minPayment,
+      payFirst: d.payFirst === true,
     }));
   const startingTotalBalance = round2(work.reduce((s, d) => s + d.balance, 0));
   const startingTotalMin = round2(work.reduce((s, d) => s + d.minPayment, 0));
@@ -799,10 +816,7 @@ export function dailyInterest(debt: SimDebt): number {
 }
 
 export function sortDebts<T extends SimDebt>(debts: T[]): T[] {
-  return [...debts].sort((a, b) => {
-    if (b.apr !== a.apr) return b.apr - a.apr;
-    return a.balance - b.balance;
-  });
+  return [...debts].sort(comparePayoff);
 }
 
 // ── The debt-balance basis ──────────────────────────────────────────────────

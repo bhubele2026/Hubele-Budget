@@ -2372,6 +2372,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2462,6 +2463,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2511,6 +2513,7 @@ export declare const ListDebtsResponseItem: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2556,6 +2559,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2646,6 +2650,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2695,6 +2700,7 @@ export declare const ListDebtsResponse: zod.ZodArray<zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2738,6 +2744,7 @@ export declare const CreateDebtBody: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodOptional<zod.ZodString>;
     sortOrder: zod.ZodOptional<zod.ZodNumber>;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2752,6 +2759,7 @@ export declare const CreateDebtBody: zod.ZodObject<{
     minPayment?: string | undefined;
     payment?: string | undefined;
     sortOrder?: number | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2765,6 +2773,7 @@ export declare const CreateDebtBody: zod.ZodObject<{
     minPayment?: string | undefined;
     payment?: string | undefined;
     sortOrder?: number | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2794,6 +2803,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -2884,6 +2894,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2933,6 +2944,7 @@ export declare const LinkDebtToPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -2985,6 +2997,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -3075,6 +3088,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -3124,6 +3138,7 @@ export declare const UnlinkDebtFromPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -3176,6 +3191,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -3266,6 +3282,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -3315,6 +3332,7 @@ export declare const RefreshDebtFromPlaidResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -4760,6 +4778,7 @@ export declare const UpdateDebtBody: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodOptional<zod.ZodString>;
     sortOrder: zod.ZodOptional<zod.ZodNumber>;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -4774,6 +4793,7 @@ export declare const UpdateDebtBody: zod.ZodObject<{
     minPayment?: string | undefined;
     payment?: string | undefined;
     sortOrder?: number | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -4787,6 +4807,7 @@ export declare const UpdateDebtBody: zod.ZodObject<{
     minPayment?: string | undefined;
     payment?: string | undefined;
     sortOrder?: number | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -4802,6 +4823,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     type: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     status: zod.ZodString;
     sortOrder: zod.ZodNumber;
+    payFirst: zod.ZodOptional<zod.ZodBoolean>;
     dueDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     statementDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     notes: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -4892,6 +4914,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
@@ -4941,6 +4964,7 @@ export declare const UpdateDebtResponse: zod.ZodObject<{
     notes?: string | null | undefined;
     plaidAccountId?: string | null | undefined;
     originalBalance?: string | null | undefined;
+    payFirst?: boolean | undefined;
     dueDay?: number | null | undefined;
     statementDay?: number | null | undefined;
     lastBalanceUpdate?: string | null | undefined;
