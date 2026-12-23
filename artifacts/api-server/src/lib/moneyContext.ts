@@ -82,7 +82,7 @@ export interface MoneyContext extends MovementContext {
   /** `effectiveFiling`'s uncategorized-category lookup. */
   filingCtx: FilingContext;
   /** The household's tracked checking account, or null with none resolved. */
-  checkingAccountExternalId: string | null;
+  checkingAccountExternalId: string | readonly string[] | null;
   /** External Amex account id -> billing cadence. */
   amexCardCadence: ReadonlyMap<string, "weekly" | "monthly">;
   /** (S6) External ids of the household's Plaid credit accounts (`loadCardAccountIds`). */

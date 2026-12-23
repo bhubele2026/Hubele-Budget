@@ -32,7 +32,25 @@ export type CashRow = {
 // `toCashRow` fills them).
 
 /** The bank balance the rows roll forward from: the instant it was read and its household day. */
-export type CashAnchor = { at: Date; day: string };
+export type CashAnchor = {
+  at: Date;
+  day: string;
+  /**
+   * (Two banks) Another linked checking account's OWN reading, by Plaid account id. A row on that account is
+   * held by its own reading, never by the main bank's: every account's balance was read at its own instant.
+   * Absent with one account: the row rule is then exactly what it was.
+   */
+  byAccount?: Readonly<Record<string, { at: Date; day: string }>>;
+};
+
+/** The reading that holds a row on this Plaid account: its own when it has one, else the anchor's. */
+export function anchorFor(anchor: CashAnchor, plaidAccountId: string | null): { at: Date; day: string } {
+  const own = plaidAccountId && anchor.byAccount ? anchor.byAccount[plaidAccountId] : undefined;
+  return own ?? anchor;
+}
+
+/** The household's linked checking accounts the cash rule counts: one Plaid account id, or several (two banks), or none. */
+export type BankAccountIds = string | readonly string[] | null;
 
 /**
  * Why a row adds what it adds:
@@ -97,10 +115,13 @@ export type CashRowsResult = {
 export function isBankRow(
   source: string | null,
   plaidAccountId: string | null,
-  accountExternalId: string | null,
+  accountExternalId: BankAccountIds,
 ): boolean {
   if (plaidAccountId) {
-    return accountExternalId !== null && plaidAccountId === accountExternalId;
+    if (accountExternalId === null) return false;
+    return typeof accountExternalId === "string"
+      ? plaidAccountId === accountExternalId
+      : accountExternalId.includes(plaidAccountId);
   }
   const s = (source ?? "").toLowerCase();
   if (s === "amex" || s.startsWith("plaid:")) return false;
@@ -160,7 +181,7 @@ export function classifyCashRows(
   rows: readonly CashRow[],
   opts: {
     anchor: CashAnchor | null;
-    accountExternalId: string | null;
+    accountExternalId: BankAccountIds;
     todayISO: string;
     /**
      * (F6 round 3) Apply the expired-hold rule (step 3b). The server passes
@@ -200,9 +221,16 @@ export function classifyCashRows(
     occurredAt: r.occurredAt,
     plaidAccountId: r.plaidAccountId,
   });
-  const held = (r: CashRow): boolean => !!anchor && isInSnapshot(toSnapshotRow(r), anchor.at, anchor.day);
-  const pendingWasInBalance = (r: CashRow): boolean =>
-    !!anchor && pendingChargeWasInBalance(toSnapshotRow(r), anchor.at, anchor.day);
+  const held = (r: CashRow): boolean => {
+    if (!anchor) return false;
+    const a = anchorFor(anchor, r.plaidAccountId);
+    return isInSnapshot(toSnapshotRow(r), a.at, a.day);
+  };
+  const pendingWasInBalance = (r: CashRow): boolean => {
+    if (!anchor) return false;
+    const a = anchorFor(anchor, r.plaidAccountId);
+    return pendingChargeWasInBalance(toSnapshotRow(r), a.at, a.day);
+  };
   // (F6 round 5) The snapshot the reversal pairing prefers unheld charges by.
   const pairAnchor = anchor ?? opts.pairingAnchor ?? null;
 
@@ -254,7 +282,9 @@ export function classifyCashRows(
     const isHeld = pairAnchor
       ? (h: ExpiredHoldRow): boolean => {
           const c = holdById.get(h.id);
-          return !!c && isInSnapshot(toSnapshotRow(c), pairAnchor.at, pairAnchor.day);
+          if (!c) return false;
+          const a = anchorFor(pairAnchor, c.plaidAccountId);
+          return isInSnapshot(toSnapshotRow(c), a.at, a.day);
         }
       : undefined;
     expired = expiredHolds([...priorBank, ...bankCashRows].map(toExpiredHoldRow), todayISO, replaced, { isHeld });
@@ -338,7 +368,8 @@ export function heldExpiredPairs(
   if (!anchor) return out;
   for (const [reversalId, holdId] of holdOf) {
     const hold = rowOf(holdId);
-    if (hold && isInSnapshot(hold, anchor.at, anchor.day)) {
+    const a = hold ? anchorFor(anchor, hold.plaidAccountId ?? null) : anchor;
+    if (hold && isInSnapshot(hold, a.at, a.day)) {
       out.add(holdId);
       out.add(reversalId);
     }

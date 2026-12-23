@@ -29,7 +29,10 @@ import {
   descriptorsMatch,
   expiredHolds,
   heldExpiredPairs,
+  anchorFor,
+  isBankRow,
   isInSnapshot,
+  type BankAccountIds,
   labelEvidence,
   matchesCardPaymentPattern,
   namesCardIssuer,
@@ -46,7 +49,7 @@ import {
 import { addDaysISO, householdDayOf, householdTodayISO } from "./householdClock";
 import { ledgerSharingEnabled, shareInFlight } from "./ledgerShare";
 import { cachedLedgerRead, householdRevision } from "./ledgerCache";
-import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { loadBankSet } from "./bankSet";
 import type { Filing } from "./pendingFiling";
 
 /** `db` or a transaction on it: everything here only reads. */
@@ -706,7 +709,7 @@ function evidenceElsewhere(q: { description: string | null; categoryId: string |
 }
 
 /** (F6 round 5) The bank snapshot a list's labels read: when it was read, its household day, its account. */
-export type BankSnapshotRef = { anchor: CashAnchor; accountExternalId: string };
+export type BankSnapshotRef = { anchor: CashAnchor; accountExternalId: string | readonly string[] };
 
 /**
  * (F6 round 5) The bank snapshot the ledger rolls from — the forecast
@@ -715,26 +718,15 @@ export type BankSnapshotRef = { anchor: CashAnchor; accountExternalId: string };
  * them. Null without a snapshot or an account.
  */
 export async function loadBankSnapshotRef(householdId: string, ownerUserId: string): Promise<BankSnapshotRef | null> {
-  const [settings] = await db
-    .select({
-      bankSnapshotAt: forecastSettingsTable.bankSnapshotAt,
-      bankSnapshotAccountId: forecastSettingsTable.bankSnapshotAccountId,
-      bankSnapshotMask: forecastSettingsTable.bankSnapshotMask,
-    })
-    .from(forecastSettingsTable)
-    .where(eq(forecastSettingsTable.userId, ownerUserId));
-  if (!settings?.bankSnapshotAt) return null;
-  const account = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings.bankSnapshotMask ?? null,
-  });
-  return snapshotRefOf(settings.bankSnapshotAt, account.externalId);
+  const set = await loadBankSet(householdId, ownerUserId);
+  const ref = snapshotRefOf(set.mainReading?.at, set.externalIds && set.externalIds.length > 1 ? set.externalIds : set.main.externalId);
+  if (ref && Object.keys(set.anchors).length > 0) ref.anchor = { ...ref.anchor, byAccount: set.anchors };
+  return ref;
 }
 
 /** (F6 round 5) The snapshot ref from what a caller already read (null without either). */
-export function snapshotRefOf(at: Date | null | undefined, accountExternalId: string | null | undefined): BankSnapshotRef | null {
-  if (!at || !accountExternalId) return null;
+export function snapshotRefOf(at: Date | null | undefined, accountExternalId: string | readonly string[] | null | undefined): BankSnapshotRef | null {
+  if (!at || !accountExternalId || accountExternalId.length === 0) return null;
   return { anchor: { at, day: householdDayOf(at) }, accountExternalId };
 }
 
@@ -774,10 +766,10 @@ export async function findExpiredLabelsAmong(
   const days = rows.filter((r) => r.pending === true && !!r.plaidAccountId).map((r) => r.occurredOn).sort();
   if (days.length === 0) return none;
   const today = opts.today ?? householdTodayISO();
-  const onSnapshot = (r: PendingRow): boolean => !!snapshot && r.plaidAccountId === snapshot.accountExternalId;
+  const onSnapshot = (r: PendingRow): boolean => !!snapshot && !!r.plaidAccountId && isBankRow(null, r.plaidAccountId, snapshot.accountExternalId as BankAccountIds);
   const read = await expiredRead(householdId, days[0]!, addDaysISO(days[days.length - 1]!, REVERSAL_MAX_DAYS), reader, today, {
     everyPair: true,
-    isHeld: snapshot ? (r) => onSnapshot(r) && isInSnapshot(snapshotRowOf(r), snapshot.anchor.at, snapshot.anchor.day) : undefined,
+    isHeld: snapshot ? (r) => onSnapshot(r) && isInSnapshot(snapshotRowOf(r), anchorFor(snapshot.anchor, r.plaidAccountId).at, anchorFor(snapshot.anchor, r.plaidAccountId).day) : undefined,
   });
   const byId = new Map(read.pending.map((r) => [r.id, r] as const));
   const pairs = heldExpiredPairs(

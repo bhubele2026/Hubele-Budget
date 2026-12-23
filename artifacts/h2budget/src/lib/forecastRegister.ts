@@ -25,6 +25,11 @@ export function checkingAccountIds(data: ForecastBundle | undefined): Set<string
   const s = new Set<string>();
   // The server resolves the account exactly as the balance roll-forward does, so a dangling snapshot pointer can't
   // empty the list while the curve keeps moving. The local lookup below is only for an older bundle.
+  // Two banks: every checking account the server counts.
+  if (data?.checkingAccountExternalIds?.length) {
+    for (const id of data.checkingAccountExternalIds) s.add(id);
+    return s;
+  }
   if (data?.checkingAccountExternalId) {
     s.add(data.checkingAccountExternalId);
     return s;

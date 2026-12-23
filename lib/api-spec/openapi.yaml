@@ -9521,6 +9521,12 @@ components:
             the same way the balance roll-forward resolves it. Null when no
             account can be identified uniquely.
           type: ["string", "null"]
+        checkingAccountExternalIds:
+          description: >-
+            Every checking account's Plaid account_id the forecast counts
+            together. Present only when there is more than one.
+          type: array
+          items: { type: string }
         today:
           description: >-
             The calendar date (YYYY-MM-DD) the server judged "already happened"

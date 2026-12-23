@@ -6077,6 +6077,8 @@ export interface ForecastBundle {
    * @nullable
    */
   checkingAccountExternalId?: string | null;
+  /** Every checking account's Plaid account_id the forecast counts together. Present only when there is more than one. */
+  checkingAccountExternalIds?: string[];
   /** The calendar date (YYYY-MM-DD) the server judged "already happened" against when it built this bundle, the curve and the review badge. The page uses it so its inbox agrees with the badge. */
   today?: string;
   monthSnapshots?: ForecastBundleMonthSnapshots;

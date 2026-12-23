@@ -10,7 +10,8 @@ import {
   forecastSettingsTable,
   avalancheSettingsTable,
 } from "@workspace/db";
-import { resolveSnapshotAccount, type SnapshotAccountResolution } from "./resolveSnapshotAccount";
+import { type SnapshotAccountResolution } from "./resolveSnapshotAccount";
+import { readBankSet, type BankSet } from "./bankSet";
 import { ledgerActualRowsWhere, readReversalHoldRows, toCashRow } from "./ledgerCashRows";
 import { expiredHoldsRuleOn, readAnsweredRows } from "./supersededPending";
 import { inForecastWhere } from "./forecastInclusion";
@@ -292,6 +293,8 @@ export type ForecastLedger = {
    * actually produced them.
    */
   snapshotAccount: SnapshotAccountResolution;
+  /** (Two banks) The linked checking accounts the figures sum, and the savings kept apart. See `bankSet.ts`. */
+  bankSet: BankSet;
   /**
    * ⭐ (SAVINGS) The money active goals hold in checking, and the paychecks that feed them
    * (`savingsLedger.ts`). `savings.heldCents` leaves the curve once, at its start (`curveStartBalance`);
@@ -454,6 +457,14 @@ export function forecastLedgerBuildCount(): number {
  * counts for the request that started it (`lib/requestTiming.ts`: Server-Timing
  * `ledger`, or `base400` for the weekly avalanche's base). Nothing else differs.
  */
+/** The earliest day any account in the set was read: the ledger reads rows from there. */
+function oldestSnapshotDay(mainDay: string | null, set: BankSet): string | null {
+  if (!mainDay) return mainDay;
+  let min = mainDay;
+  for (const a of Object.values(set.anchors)) if (a.day < min) min = a.day;
+  return min;
+}
+
 export async function buildForecastLedger(
   ...args: Parameters<typeof buildForecastLedgerUntimed>
 ): Promise<ForecastLedger> {
@@ -631,10 +642,16 @@ async function buildForecastLedgerUntimed(
   const to = addDays(fromDateOnly, daysAhead);
   const toISO = fmtISO(to);
 
-  const snapshotBalance = settings?.bankSnapshotBalance != null
-    ? Number(settings.bankSnapshotBalance)
-    : null;
-  const snapshotAt = settings?.bankSnapshotAt ?? null;
+  // ⭐ (Two banks) EVERY LINKED CHECKING ACCOUNT, READ TOGETHER (`bankSet.ts`). With one bank this is the main bank
+  // alone and every line below reads as it always did. With two, the start balance is the sum of their own readings
+  // and each account's rows are held by its own reading.
+  const bankSet = await readBankSet({ householdId, settings });
+  // A half reading (a balance with no time, or a time with no balance) reads as the stored columns say, as before.
+  const mainBalance =
+    bankSet.mainReading?.balance ??
+    (settings?.bankSnapshotBalance != null ? Number(settings.bankSnapshotBalance) : null);
+  const snapshotBalance = mainBalance == null ? null : mainBalance + bankSet.othersBalance;
+  const snapshotAt = bankSet.mainReading?.at ?? settings?.bankSnapshotAt ?? null;
   // The calendar day the snapshot was taken on, in the household's timezone —
   // a snapshot at 9pm Central belongs to that day, not to tomorrow in UTC.
   const snapshotISO = snapshotAt ? householdDayOf(snapshotAt) : null;
@@ -872,11 +889,7 @@ async function buildForecastLedgerUntimed(
   // account from what the snapshot remembers; see the file header for why a
   // wrong guess would be worse than a stale number.
   // (P2) Read below, at once with the actual rows and the matched rows.
-  const snapshotAccountRead = resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-  });
+  const snapshotAccountRead = Promise.resolve(bankSet.main);
 
   // ⭐ ONE SET OF ACTUAL ROWS FOR BOTH `bankToday` AND THE CURVE (PR4a).
   //
@@ -924,7 +937,8 @@ async function buildForecastLedgerUntimed(
       .where(
         ledgerActualRowsWhere({
           householdId,
-          snapshotDay: snapshotISO,
+          // The oldest reading of any account in the set: its rows read from there.
+          snapshotDay: oldestSnapshotDay(snapshotISO, bankSet),
           todayISO,
           upperISO: actualUpperISO,
         }),
@@ -952,7 +966,9 @@ async function buildForecastLedgerUntimed(
   ]);
   // (Q1) A dry run's rows carry the columns the fix writes (no amount or date moves).
   const actualRowsAll = patchRows(actualRowsAsStored, overlay);
-  const configuredCheckingExternalId = snapshotAccount.externalId;
+  // One Plaid account id with one bank (exactly as before), the list of them with two.
+  const configuredCheckingExternalId: string | string[] | null =
+    bankSet.externalIds && bankSet.externalIds.length > 1 ? bankSet.externalIds : snapshotAccount.externalId;
   let bankToday = startBalanceAtAnchor;
   const actuals: LedgerActual[] = [];
   // ⭐ WHAT EACH ROW ADDS — `classifyCashRows` (PR4e), the one rule shared with
@@ -983,7 +999,14 @@ async function buildForecastLedgerUntimed(
   //     (`readReversalHoldRows`; usually no query).
   const actualCashRows = await markPairedClaims(householdId, actualRowsAll.map(toCashRow), { accountExternalId: configuredCheckingExternalId, todayISO });
   const expiredRuleOn = expiredHoldsRuleOn();
-  const cashAnchor = snapshotISO && snapshotAt ? { at: snapshotAt, day: snapshotISO } : null;
+  const cashAnchor =
+    snapshotISO && snapshotAt
+      ? {
+          at: snapshotAt,
+          day: snapshotISO,
+          ...(Object.keys(bankSet.anchors).length > 0 ? { byAccount: bankSet.anchors } : {}),
+        }
+      : null;
   const cash = classifyCashRows(actualCashRows, {
     anchor: cashAnchor,
     accountExternalId: configuredCheckingExternalId,
@@ -1490,7 +1513,7 @@ async function buildForecastLedgerUntimed(
       // of them can be evidence — a cash row that proves nothing would leave its bill
       // dragging while the row also subtracts — EXCEPT a manual row carrying a debt
       // tag: a payment logged in the app against a debt (PR-F pairs those).
-      const plaidChecking = !!row.plaidAccountId && row.plaidAccountId === configuredCheckingExternalId;
+      const plaidChecking = !!row.plaidAccountId && isBankRow("plaid", row.plaidAccountId, configuredCheckingExternalId);
       const onChecking = plaidChecking || !full.debtId;
       const bankTag = full.debtId && plaidChecking ? full.debtId : null;
       const candidate: MatchRow = {
@@ -2271,6 +2294,7 @@ async function buildForecastLedgerUntimed(
     snapshotSource: settings?.bankSnapshotSource ?? null,
     snapshotBalance,
     snapshotAccount,
+    bankSet,
     savings,
     startBalanceAtAnchor,
     onItsWay,

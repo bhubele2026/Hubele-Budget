@@ -17,12 +17,14 @@ import {
   classifyCashRows,
   heldExpiredPairs,
   inForecast,
+  anchorFor,
   isBankRow,
   isInSnapshot,
   type CashRow,
   type CashRowOutcome,
 } from "@workspace/avalanche-core";
 import { computeCashSignal, type CashSignal } from "./cashSignal";
+import { readBankSet } from "./bankSet";
 import { addDaysISO, householdDayOf, householdTodayISO } from "./householdClock";
 import {
   resolveSnapshotAccount,
@@ -283,7 +285,7 @@ function afterCursor(c: LedgerCursor): SQL {
 export type LedgerAccounts = {
   householdId: string;
   /** The Plaid account the bank balance reads, or null when none resolves. */
-  accountExternalId: string | null;
+  accountExternalId: string | readonly string[] | null;
   /** The Plaid account ids on the ledger: that account and its mask twins. */
   plaidAccountIds: string[];
   via: SnapshotAccountResolution["via"];
@@ -307,6 +309,8 @@ export type LedgerAnchor = {
   snapshotBalance: string | null;
   snapshotAt: string | null;
   snapshotDay: string | null;
+  /** (Two banks) Each other checking account's own reading, by Plaid account id: it holds that account's rows. */
+  byAccount?: Record<string, { at: string; day: string }>;
 };
 
 export type LedgerScope = LedgerAccounts & { anchor: LedgerAnchor };
@@ -359,18 +363,10 @@ export async function resolveLedgerAccounts(
   if (account !== undefined && !isUuid(account)) {
     throw bad("invalid_account", "account must be a uuid");
   }
-  const [settings] = await db
-    .select({
-      bankSnapshotAccountId: forecastSettingsTable.bankSnapshotAccountId,
-      bankSnapshotMask: forecastSettingsTable.bankSnapshotMask,
-    })
-    .from(forecastSettingsTable)
-    .where(eq(forecastSettingsTable.userId, ownerUserId));
-  const resolved = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-  });
+  const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId));
+  // (Two banks) Every linked checking account the figures sum; with one bank, the main bank alone.
+  const bankSet = await readBankSet({ householdId, settings });
+  const resolved = bankSet.main;
 
   const accounts: AccountRow[] =
     resolved.rowId || account !== undefined
@@ -388,15 +384,19 @@ export async function resolveLedgerAccounts(
           .where(eq(plaidAccountsTable.householdId, householdId))
       : [];
   const anchorRow = accounts.find((a) => a.id === resolved.rowId) ?? null;
+  const setRows = anchorRow
+    ? [anchorRow, ...bankSet.others.map((o) => accounts.find((a) => a.id === o.rowId)).filter((a): a is AccountRow => !!a)]
+    : [];
   const members = anchorRow
-    ? accounts.filter((a) => a.id === anchorRow.id || isMaskTwin(anchorRow, a))
+    ? accounts.filter((a) => setRows.some((r) => a.id === r.id || isMaskTwin(r, a)))
     : [];
   if (account === undefined || members.some((m) => m.id === account)) {
     return {
       householdId,
-      accountExternalId: resolved.externalId,
+      accountExternalId:
+        bankSet.externalIds && bankSet.externalIds.length > 1 ? bankSet.externalIds : resolved.externalId,
       plaidAccountIds: resolved.externalId
-        ? Array.from(new Set([resolved.externalId, ...members.map((m) => m.accountId)]))
+        ? Array.from(new Set([...(bankSet.externalIds ?? [resolved.externalId]), ...members.map((m) => m.accountId)]))
         : [],
       via: resolved.via,
       snapshotAccount: true,
@@ -439,10 +439,7 @@ export async function readLedgerAnchor(
   opts: LedgerAnchorOptions = {},
 ): Promise<LedgerAnchor> {
   const [[settings], signal] = await Promise.all([
-    db
-      .select({ bankSnapshotBalance: forecastSettingsTable.bankSnapshotBalance })
-      .from(forecastSettingsTable)
-      .where(eq(forecastSettingsTable.userId, ownerUserId)),
+    db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId)),
     // ⚠️ The spine's call, unchanged: its `bank.balance` IS this `bankToday`.
     opts.signal ?? computeCashSignal(householdId, ownerUserId, { horizonDays: SPINE_HORIZON_DAYS }),
   ]);
@@ -450,12 +447,18 @@ export async function readLedgerAnchor(
   // Without a snapshot the cash signal's `bankToday` is the starting balance,
   // which belongs to no day, so there is nothing to anchor a register on.
   const hasSnapshot = snapshotBalance !== null && signal.snapshotAt !== null;
+  const byAccount: Record<string, { at: string; day: string }> = {};
+  if (hasSnapshot) {
+    const set = await readBankSet({ householdId, settings });
+    for (const [id, a] of Object.entries(set.anchors)) byAccount[id] = { at: a.at.toISOString(), day: a.day };
+  }
   return {
     today: signal.fromDate ?? householdTodayISO(),
     todayBalance: hasSnapshot ? signal.bankToday : null,
     snapshotBalance,
     snapshotAt: signal.snapshotAt,
     snapshotDay: signal.snapshotAt ? householdDayOf(signal.snapshotAt) : null,
+    ...(Object.keys(byAccount).length > 0 ? { byAccount } : {}),
   };
 }
 
@@ -617,7 +620,17 @@ export async function loadRegister(scope: LedgerScope): Promise<Register> {
   // not hold, as the anchored rule does (`pairingAnchor`).
   const anchor =
     scope.anchor.snapshotAt && scope.anchor.snapshotDay
-      ? { at: new Date(scope.anchor.snapshotAt), day: scope.anchor.snapshotDay }
+      ? {
+          at: new Date(scope.anchor.snapshotAt),
+          day: scope.anchor.snapshotDay,
+          ...(scope.anchor.byAccount
+            ? {
+                byAccount: Object.fromEntries(
+                  Object.entries(scope.anchor.byAccount).map(([id, a]) => [id, { at: new Date(a.at), day: a.day }]),
+                ),
+              }
+            : {}),
+        }
       : null;
 
   // ⭐ WHICH ROWS PAIR (second review, R2). `bankToday` reads every row dated
@@ -648,7 +661,11 @@ export async function loadRegister(scope: LedgerScope): Promise<Register> {
   // does not depend on the anchor, so the pairs above serve; a second, anchored
   // `classifyCashRows` run over the whole history is not needed.
   const indexById = new Map(rows.map((r, i) => [r.id, i] as const));
-  const held = (i: number): boolean => anchor !== null && isInSnapshot(cashRows[i]!, anchor.at, anchor.day);
+  const held = (i: number): boolean => {
+    if (anchor === null) return false;
+    const a = anchorFor(anchor, cashRows[i]!.plaidAccountId);
+    return isInSnapshot(cashRows[i]!, a.at, a.day);
+  };
 
   // ⭐ (F6 round 4, finding 11) A HELD HOLD AND ITS REVERSAL COUNT HERE, AT FULL
   // AMOUNT. The bank balance counts the reversal of a hold the snapshot held —
@@ -703,7 +720,7 @@ export async function loadRegister(scope: LedgerScope): Promise<Register> {
       replacedPendingId: outcome.replacedId,
       heldAhead:
         anchor !== null &&
-        row.occurredOn > anchor.day &&
+        row.occurredOn > anchorFor(anchor, cashRows[i]!.plaidAccountId).day &&
         held(i) &&
         (replacedIndex === undefined || held(replacedIndex)),
       expiredPair: expiredPair.has(i),

@@ -5264,6 +5264,12 @@ export const GetForecastResponse = zod.object({
     .describe(
       "Plaid account_id the forecast treats as the bank account, resolved the same way the balance roll-forward resolves it. Null when no account can be identified uniquely.",
     ),
+  checkingAccountExternalIds: zod
+    .array(zod.string())
+    .optional()
+    .describe(
+      "Every checking account's Plaid account_id the forecast counts together. Present only when there is more than one.",
+    ),
   today: zod
     .string()
     .optional()

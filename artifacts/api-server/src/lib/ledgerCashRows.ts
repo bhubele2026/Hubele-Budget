@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, lt, lte } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte } from "drizzle-orm";
 import { markPairedClaims } from "./pairedClaimCash";
 import { db, transactionsTable } from "@workspace/db";
 import {
@@ -7,6 +7,7 @@ import {
   isBankRow,
   REVERSAL_MAX_DAYS,
   SUPERSEDE_MAX_DAYS,
+  type BankAccountIds,
   type CashAnchor,
   type CashRow,
   type CashRowsResult,
@@ -71,13 +72,13 @@ export function ledgerActualRowsWhere(opts: {
 export async function readReversalHoldRows(opts: {
   householdId: string;
   anchorDay: string | null;
-  accountExternalId: string | null;
+  accountExternalId: BankAccountIds;
   todayISO: string;
   rows: readonly CashRow[];
   ruleOn: boolean;
 }): Promise<CashRow[]> {
   const { householdId, anchorDay, accountExternalId, todayISO, rows } = opts;
-  if (!opts.ruleOn || !anchorDay || !accountExternalId) return [];
+  if (!opts.ruleOn || !anchorDay || !accountExternalId || accountExternalId.length === 0) return [];
   const needed = rows.some(
     (r) => r.pending && r.amount > 0 && r.occurredOn > anchorDay && isBankRow(r.source, r.plaidAccountId, accountExternalId),
   );
@@ -89,7 +90,9 @@ export async function readReversalHoldRows(opts: {
     .where(
       and(
         eq(transactionsTable.householdId, householdId),
-        eq(transactionsTable.plaidAccountId, accountExternalId),
+        typeof accountExternalId === "string"
+          ? eq(transactionsTable.plaidAccountId, accountExternalId)
+          : inArray(transactionsTable.plaidAccountId, [...accountExternalId]),
         inForecastWhere(todayISO),
         gte(transactionsTable.occurredOn, addDaysISO(edge, -REVERSAL_MAX_DAYS)),
         lt(transactionsTable.occurredOn, edge),
@@ -154,7 +157,7 @@ export type LedgerCashRows = CashRowsResult & {
 export async function classifyLedgerRowsThroughToday(opts: {
   householdId: string;
   anchor: CashAnchor;
-  accountExternalId: string | null;
+  accountExternalId: BankAccountIds;
   todayISO: string;
 }): Promise<LedgerCashRows> {
   const { householdId, anchor, accountExternalId, todayISO } = opts;
@@ -164,7 +167,7 @@ export async function classifyLedgerRowsThroughToday(opts: {
     .where(
       ledgerActualRowsWhere({
         householdId,
-        snapshotDay: anchor.day,
+        snapshotDay: Object.values(anchor.byAccount ?? {}).reduce((m, a) => (a.day < m ? a.day : m), anchor.day),
         todayISO,
         upperISO: addDaysISO(todayISO, SUPERSEDE_MAX_DAYS),
       }),

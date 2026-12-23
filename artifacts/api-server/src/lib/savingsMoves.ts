@@ -10,12 +10,12 @@
 //   adjust   a signed correction with a reason.
 //   undo     reverses one move and stamps it; the row stays.
 // Nothing here raises spendable cash except `spend` and a correction the household makes.
-import { and, desc, eq, isNull, notExists, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { db, forecastSettingsTable, goalMovesTable, goalsTable, transactionsTable, type Goal, type GoalMove } from "@workspace/db";
 import { addDaysISO } from "@workspace/avalanche-core";
 import { computeCashSignalDetailed } from "./cashSignal";
 import { POSITION_HORIZON_DAYS } from "./moneyPosition";
-import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { loadBankSet } from "./bankSet";
 import { inForecastWhere } from "./forecastInclusion";
 import { householdTodayISO } from "./householdClock";
 
@@ -55,17 +55,10 @@ async function setHeld(tx: Tx, goalId: string, newCents: number): Promise<void> 
 }
 
 /** The Plaid account id of the household's checking account (the snapshot account), or null. */
-export async function checkingExternalId(householdId: string, ownerUserId: string): Promise<string | null> {
-  const [s] = await db
-    .select({ id: forecastSettingsTable.bankSnapshotAccountId, mask: forecastSettingsTable.bankSnapshotMask })
-    .from(forecastSettingsTable)
-    .where(eq(forecastSettingsTable.userId, ownerUserId));
-  const r = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: s?.id ?? null,
-    bankSnapshotMask: s?.mask ?? null,
-  });
-  return r.externalId ?? null;
+export async function checkingExternalId(householdId: string, ownerUserId: string): Promise<string[] | null> {
+  // (Two banks) Every linked checking account: money that left either one can be paid from Savings.
+  const set = await loadBankSet(householdId, ownerUserId);
+  return set.externalIds;
 }
 
 /** ⭐ Write every credit the ledger says is due. Safe to run any number of times. Returns how many it wrote. */
@@ -115,7 +108,7 @@ export async function spendFromGoal(args: {
     .where(and(eq(transactionsTable.id, args.txnId), eq(transactionsTable.householdId, args.householdId)));
   if (!t) throw new SavingsInputError("No such charge", 404);
   const out = -toCents(t.amount);
-  if (!ext || t.plaidAccountId !== ext || out <= 0) {
+  if (!ext || !t.plaidAccountId || !ext.includes(t.plaidAccountId) || out <= 0) {
     throw new SavingsInputError("Only money that already left checking can be paid from Savings");
   }
   const want = args.amount != null ? toCents(args.amount) : out;
@@ -263,7 +256,7 @@ export async function listSpendCandidates(householdId: string, ownerUserId: stri
     .where(
       and(
         eq(transactionsTable.householdId, householdId),
-        eq(transactionsTable.plaidAccountId, ext),
+        inArray(transactionsTable.plaidAccountId, ext),
         sql`${transactionsTable.amount} < 0`,
         inForecastWhere(today),
         sql`${transactionsTable.occurredOn} >= ${addDaysISO(today, -SPEND_CANDIDATE_DAYS)}`,

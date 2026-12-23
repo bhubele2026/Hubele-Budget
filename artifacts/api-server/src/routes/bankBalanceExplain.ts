@@ -9,7 +9,7 @@ import {
 } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
 import { computeCashSignal } from "../lib/cashSignal";
-import { resolveSnapshotAccount } from "../lib/resolveSnapshotAccount";
+import { readBankSet } from "../lib/bankSet";
 import { householdDayOf, householdTodayISO } from "../lib/householdClock";
 import { bankFetchedAt, computeBankFreshness } from "../lib/bankFreshness";
 import { classifyLedgerRowsThroughToday } from "../lib/ledgerCashRows";
@@ -74,11 +74,9 @@ router.get(
       .from(forecastSettingsTable)
       .where(eq(forecastSettingsTable.userId, ownerUserId));
 
-    const resolved = await resolveSnapshotAccount({
-      householdId,
-      bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-      bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-    });
+    // (Two banks) Every linked checking account counts; with one bank this is the main bank alone.
+    const bankSet = await readBankSet({ householdId, settings });
+    const resolved = bankSet.main;
 
     const items = await db
       .select({
@@ -162,8 +160,12 @@ router.get(
     if (anchorDay && settings?.bankSnapshotAt) {
       const cash = await classifyLedgerRowsThroughToday({
         householdId,
-        anchor: { at: new Date(settings.bankSnapshotAt), day: anchorDay },
-        accountExternalId: resolved.externalId,
+        anchor: {
+          at: new Date(settings.bankSnapshotAt),
+          day: anchorDay,
+          ...(Object.keys(bankSet.anchors).length > 0 ? { byAccount: bankSet.anchors } : {}),
+        },
+        accountExternalId: bankSet.externalIds && bankSet.externalIds.length > 1 ? bankSet.externalIds : resolved.externalId,
         todayISO: todayDay,
       });
       sinceAnchor = {
@@ -182,7 +184,7 @@ router.get(
             pending: r.pending,
             accountExternalId: r.plaidAccountId,
             source: r.source,
-            onAccount: isBankRow(r.source, r.plaidAccountId, resolved.externalId),
+            onAccount: isBankRow(r.source, r.plaidAccountId, bankSet.externalIds && bankSet.externalIds.length > 1 ? bankSet.externalIds : resolved.externalId),
             counted: o.counts,
             contribution: (Math.round(o.contribution * 100) / 100).toFixed(2),
             reason: o.reason,

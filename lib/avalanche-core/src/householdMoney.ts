@@ -64,7 +64,7 @@
 // (`everydayHooks`), which ship with PR8r. Until then a card row's timing is
 // `card` with its own date.
 
-import { isBankRow } from "./cashRows";
+import { isBankRow, type BankAccountIds } from "./cashRows";
 import {
   CARD_LEDGER_SOURCES,
   classifyOutflow,
@@ -175,7 +175,7 @@ export interface MovementContext extends SpendContext {
    * Null with no bank account resolved — then no Plaid row is checking, while a
    * manual row still is (see the file header).
    */
-  checkingAccountExternalId: string | null;
+  checkingAccountExternalId: BankAccountIds;
   /**
    * Transaction ids with a CONFIRMED bill match: a `forecast_resolutions` row
    * with status `matched` or `partial` whose `matched_txn_id` is this row — or

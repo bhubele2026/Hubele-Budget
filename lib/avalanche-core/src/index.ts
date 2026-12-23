@@ -112,9 +112,11 @@ export {
   type SupersedeRow,
 } from "./pendingSupersede";
 export {
+  anchorFor,
   classifyCashRows,
   heldExpiredPairs,
   isBankRow,
+  type BankAccountIds,
   type CashAnchor,
   type CashRow,
   type CashRowOutcome,

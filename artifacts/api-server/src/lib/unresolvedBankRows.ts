@@ -9,7 +9,7 @@ import {
 import { rowAnswersResolve } from "@workspace/avalanche-core";
 import { inForecastWhere } from "./forecastInclusion";
 import { householdTodayISO, monthBounds } from "./householdClock";
-import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { loadBankSet } from "./bankSet";
 import { NEEDS_REVIEW_PARTIAL_STATUS, NEEDS_REVIEW_STATUS, readPausedReview } from "./oneTimeBillMove";
 import { countsNowhere, expiredHoldsRuleOn, findSupersededPendingForRange } from "./supersededPending";
 import { cachedLedgerRead } from "./ledgerCache";
@@ -79,18 +79,10 @@ async function readUnresolvedBankRowsUncached(
   ownerUserId: string,
   range?: { from: string; to: string },
 ): Promise<UnresolvedBankRows> {
-  const [settings] = await db
-    .select({
-      bankSnapshotAccountId: forecastSettingsTable.bankSnapshotAccountId,
-      bankSnapshotMask: forecastSettingsTable.bankSnapshotMask,
-    })
-    .from(forecastSettingsTable)
-    .where(eq(forecastSettingsTable.userId, ownerUserId));
-  const { externalId: checkingExternalId } = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-  });
+  // (Two banks) Every linked checking account's rows are bank rows; with one bank, that one.
+  const bankSet = await loadBankSet(householdId, ownerUserId);
+  const checkingIds = bankSet.externalIds ?? [];
+  const checkingExternalId = bankSet.main.externalId;
 
   const today = householdTodayISO();
   const { start: monthStart, end: monthEnd } = range ? { start: range.from, end: range.to } : monthBounds(today);
@@ -164,8 +156,7 @@ async function readUnresolvedBankRowsUncached(
   const rows: UnresolvedBankRow[] = [];
   for (const t of txns) {
     if (t.plaidAccountId) {
-      if (!checkingExternalId || t.plaidAccountId !== checkingExternalId)
-        continue;
+      if (!checkingIds.includes(t.plaidAccountId)) continue;
     } else {
       const s = (t.source ?? "manual").toLowerCase();
       if (s === "amex" || s.startsWith("plaid:")) continue;

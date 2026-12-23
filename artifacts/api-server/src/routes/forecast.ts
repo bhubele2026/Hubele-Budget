@@ -1,4 +1,5 @@
 import { readMainBank } from "../lib/mainBank";
+import { readBankSet } from "../lib/bankSet";
 import { secondBankEnabled } from "../lib/secondBank";
 import { Router, type IRouter } from "express";
 import { withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
@@ -351,21 +352,17 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
   //
   // Resolved exactly as the balance roll-forward resolves it, so a dangling
   // pointer can't leave Review empty while the curve keeps moving.
-  const snapshotAccount = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings.bankSnapshotMask ?? null,
-  });
+  // (Two banks) Every linked checking account is a bank row; with one bank, that one.
+  const bankSet = await readBankSet({ householdId, settings });
+  const snapshotAccount = bankSet.main;
   const configuredCheckingExternalId = snapshotAccount.externalId;
+  const bankIds: string[] = bankSet.externalIds ?? [];
   const isBankRow = (
     source: string | null | undefined,
     plaidAccountId: string | null | undefined,
   ): boolean => {
     if (plaidAccountId) {
-      return (
-        configuredCheckingExternalId !== null &&
-        plaidAccountId === configuredCheckingExternalId
-      );
+      return bankIds.includes(plaidAccountId);
     }
     const s = (source ?? "manual").toLowerCase();
     if (s === "amex" || s === "plaid:amex") return false;
@@ -408,7 +405,11 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
   const labels = await findExpiredLabelsAmong(
     householdId,
     txnsBank,
-    snapshotRefOf(settings.bankSnapshotAt, configuredCheckingExternalId),
+    (() => {
+      const ref = snapshotRefOf(settings.bankSnapshotAt, bankIds.length > 1 ? bankIds : configuredCheckingExternalId);
+      if (ref && Object.keys(bankSet.anchors).length > 0) ref.anchor = { ...ref.anchor, byAccount: bankSet.anchors };
+      return ref;
+    })(),
   );
   const txns = txnsBank.map((t) => ({
     ...t,
@@ -538,6 +539,7 @@ router.get("/forecast", requireAuth, async (req, res): Promise<void> => {
     cashSignal,
     plaidCheckingAccounts,
     checkingAccountExternalId: configuredCheckingExternalId,
+    ...(bankIds.length > 1 ? { checkingAccountExternalIds: bankIds } : {}),
     today: forecastToday,
     monthSnapshots: settings.monthSnapshots ?? {},
     accountSnapshots: settings.accountSnapshots ?? {},

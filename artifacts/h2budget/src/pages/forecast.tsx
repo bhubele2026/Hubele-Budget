@@ -701,7 +701,9 @@ export default function ForecastPage({
     return computeBankReconcile({
       allBank: register.allBank,
       allPlan: register.allPlan,
-      bankSnapshot: data.bankSnapshot ?? null,
+      // Two banks: the reading is every checking account's together, as the curve starts from it.
+      bankSnapshot:
+        (data.checkingAccountExternalIds?.length ? data.cashSignal?.opening?.reading : null) ?? data.bankSnapshot ?? null,
       settingsStartingBalance: data.settings.startingBalance,
       fromDate: data.fromDate,
       monthFilter: deferredMonthFilter,

@@ -1218,7 +1218,8 @@ export default function TransactionsPage({
   const canSendToForecast = (tx: Transaction): boolean =>
     isBankTxn(
       { source: tx.source, plaidAccountId: tx.plaidAccountId ?? null },
-      checkingPlaidAccountIdSet,
+      // Two banks: a row on any checking account the forecast counts can be sent.
+      new Set([...checkingPlaidAccountIdSet, ...(forecastData?.checkingAccountExternalIds ?? [])]),
     );
 
   // The server's "today" (sent with the forecast bundle) so a row's in-Review
@@ -2387,7 +2388,9 @@ export default function TransactionsPage({
       !!chasePlaidAccountIds &&
       chasePlaidAccountIds.has(tx.plaidAccountId);
     const label = formatTransactionSource(tx.source, own ? accountIdentity?.shortLabel : null);
-    const mask = own ? (accountIdentity?.mask4 ?? "") : "";
+    // Two banks: the other checking account's rows carry their own digits.
+    const other = !own && tx.plaidAccountId ? pickerAccounts.find((a) => a.accountId === tx.plaidAccountId) : undefined;
+    const mask = own ? (accountIdentity?.mask4 ?? "") : (other?.mask ?? "");
     return {
       label: mask && label ? nameWithMask(label, mask) : label,
       accent: own || (tx.source ?? "").toLowerCase().startsWith("plaid:") ? "checking" : null,

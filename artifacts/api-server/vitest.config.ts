@@ -25,6 +25,6 @@ export default defineConfig({
     // (P2) Every forecast ledger result is deep-frozen in the API suite: a
     // consumer that mutates a result other requests may share throws here
     // (lib/ledgerShare.ts).
-    env: { LEDGER_SHARING_FREEZE: "1", H2_SECOND_BANK: "on" },
+    env: { LEDGER_SHARING_FREEZE: "1", H2_SECOND_BANK: process.env["H2_SECOND_BANK_TEST"] === "off" ? "off" : "on" },
   },
 });

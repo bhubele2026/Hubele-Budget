@@ -38,6 +38,8 @@ import { afterPlaidSyncDebtPass } from "./debtPaymentConfirm";
 import { debtIdForSyncedRow } from "./debtPending";
 import { logger } from "./logger";
 import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { otherCheckingOnItem, writeAccountReadings } from "./bankSet";
+import { secondBankEnabled } from "./secondBank";
 import { laterRowIsNearer, pickRemintCandidate, type RemintBatchEntry } from "./remintMatch";
 import { checkBankBalanceOnSync, type BankBalanceRead } from "./bankBalanceCheck";
 import {
@@ -926,6 +928,9 @@ export async function syncPlaidItem(
   // is not a small thing: it silently disables both the roll-forward and this
   // refresh, so the balance freezes and Sync cannot unfreeze it.
   let healedSnapshotRowId: string | null = null;
+  // (Two banks) The main bank's row, and the other checking accounts (on any item) whose rows are forecast rows too.
+  let mainSnapshotRowId: string | null = null;
+  const otherCheckingIds = new Set<string>();
   // The anchor as it stood BEFORE this sync, kept for the reconciliation at the
   // end: rolling THIS forward through our rows is the prediction we test the
   // bank's own number against. Captured here because the refresh below
@@ -945,6 +950,14 @@ export async function syncPlaidItem(
       bankSnapshotMask: forecastSettings?.bankSnapshotMask ?? null,
     });
     checkingPlaidAccountId = resolved.externalId;
+    mainSnapshotRowId = resolved.rowId;
+    if (secondBankEnabled() && resolved.externalId) {
+      const checkingRows = await db
+        .select({ id: plaidAccountsTable.id, accountId: plaidAccountsTable.accountId })
+        .from(plaidAccountsTable)
+        .where(and(eq(plaidAccountsTable.householdId, householdId), eq(plaidAccountsTable.subtype, "checking")));
+      for (const r of checkingRows) if (r.accountId && r.id !== resolved.rowId) otherCheckingIds.add(r.accountId);
+    }
     if (resolved.rowId) {
       const [acct] = await db
         .select({ itemId: plaidAccountsTable.itemId })
@@ -1592,7 +1605,8 @@ export async function syncPlaidItem(
         }
       }
       const isChecking =
-        checkingPlaidAccountId !== null && t.account_id === checkingPlaidAccountId;
+        checkingPlaidAccountId !== null &&
+        (t.account_id === checkingPlaidAccountId || otherCheckingIds.has(t.account_id));
       // Plaid `datetime` / `authorized_datetime` are ISO 8601 strings that
       // some institutions populate with a real time. The docs warn they
       // "may contain default time values (such as 00:00:00)" — treat
@@ -2521,6 +2535,48 @@ export async function syncPlaidItem(
           { householdId, itemRowId, anchorField: b?.available != null ? "available" : "current" },
           "[plaid-sync] bank snapshot re-anchored from the sync's own balance",
         );
+      }
+    }
+
+    // ⭐ (Two banks) THE OTHER CHECKING ACCOUNTS ON THIS ITEM KEEP THEIR OWN READING. The main bank re-anchors the
+    // `bank_snapshot_*` columns above; a second checking account's balance lives in `account_snapshots`, and the figures
+    // roll each account forward from its own reading. A manual Sync asks Plaid for them (one call for all); a bank-pushed
+    // sync reads the balances that came with the rows (free). A failure never fails the sync: the reading stays as it was.
+    if (secondBankEnabled() && hasSnapshotAnchor) {
+      try {
+        const others = await otherCheckingOnItem(householdId, itemRowId, mainSnapshotRowId);
+        if (others.length > 0) {
+          const reads = new Map<string, { available: number | null; current: number | null }>();
+          // Free first: the balances that came with the rows. An account's first reading comes from here.
+          if (syncOrigin === "manual" || (syncOrigin === "webhook" && freeBalanceAnchorEnabled())) {
+            for (const o of others) {
+              const b = syncedBalances.get(o.externalId);
+              if (b) reads.set(o.externalId, b);
+            }
+          }
+          // A manual Sync asks Plaid live, as for the main bank, for the accounts the figures already count.
+          const counted = others.filter((o) => !!forecastSettings?.accountSnapshots?.[o.rowId]);
+          if (syncOrigin === "manual" && counted.length > 0) {
+            const resp = await plaid().accountsBalanceGet({
+              access_token: item.accessToken,
+              options: { account_ids: counted.map((o) => o.externalId) },
+            });
+            for (const a of resp.data.accounts) {
+              reads.set(a.account_id, { available: a.balances?.available ?? null, current: a.balances?.current ?? null });
+            }
+          }
+          const at = new Date();
+          const readings: Array<{ rowId: string; balance: number; at: Date; name: string | null; mask: string | null }> = [];
+          for (const o of others) {
+            const b = reads.get(o.externalId);
+            const live = b?.available ?? b?.current;
+            if (live == null) continue;
+            readings.push({ rowId: o.rowId, balance: Number(live), at, name: null, mask: null });
+          }
+          await writeAccountReadings(ownerUserId, readings);
+        }
+      } catch (e) {
+        logger.warn({ householdId, itemRowId, err: extractPlaidError(e).message }, "[plaid-sync] other checking account balance read failed");
       }
     }
 

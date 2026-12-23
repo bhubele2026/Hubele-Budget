@@ -52,6 +52,16 @@ export const READ_CLICK_FROM = "2026-10-16";
 /** Newest first. */
 export const WHATS_NEW: readonly WhatsNewUpdate[] = [
   {
+    id: "2026-12-23",
+    headline: "Two checking accounts at once",
+    items: [
+      {
+        title: "Both banks count",
+        body: "Checking now adds up every linked checking account. A bill paid from either one comes off once. Savings stays separate.",
+      },
+    ],
+  },
+  {
     id: "2026-12-20",
     headline: "Money on its way, the card plan, more cards",
     items: [

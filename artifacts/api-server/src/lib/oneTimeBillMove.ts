@@ -9,7 +9,7 @@ import {
   rowWithinMatchAmount,
 } from "@workspace/avalanche-core";
 import { householdTodayISO } from "./householdClock";
-import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { loadBankSet } from "./bankSet";
 
 /**
  * ⭐ EDITING A ONE-TIME BILL KEEPS ITS ANSWERS — AND NEVER MARKS IT PAID OR
@@ -192,7 +192,7 @@ type ReviewContext = {
   todayISO: string;
   registerFromISO: string;
   registerToISO: string;
-  checkingExternalId: string | null;
+  checkingExternalId: string | string[] | null;
 };
 
 function firstOfLastMonthISO(todayISO: string): string {
@@ -213,18 +213,13 @@ function daysApart(a: string, b: string): number {
  */
 async function loadReviewContext(householdId: string, ownerUserId: string): Promise<ReviewContext> {
   const [settings] = await db
-    .select({
-      daysAhead: forecastSettingsTable.daysAhead,
-      bankSnapshotAccountId: forecastSettingsTable.bankSnapshotAccountId,
-      bankSnapshotMask: forecastSettingsTable.bankSnapshotMask,
-    })
+    .select({ daysAhead: forecastSettingsTable.daysAhead })
     .from(forecastSettingsTable)
     .where(eq(forecastSettingsTable.userId, ownerUserId));
-  const { externalId } = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-  });
+  // (Two banks) Every linked checking account is a checking row in the forecast.
+  const bankSet = await loadBankSet(householdId, ownerUserId);
+  const externalId: string | string[] | null =
+    bankSet.externalIds && bankSet.externalIds.length > 1 ? bankSet.externalIds : bankSet.main.externalId;
   const todayISO = householdTodayISO();
   return {
     todayISO,

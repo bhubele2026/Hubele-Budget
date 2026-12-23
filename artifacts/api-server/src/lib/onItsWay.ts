@@ -45,7 +45,7 @@ import { CARD_CREDIT_PAIR_BEFORE, paymentNamesCardIssuer } from "@workspace/aval
 import { addDaysISO, householdTodayISO } from "./householdClock";
 import { loadAccountNamer } from "./debtNames";
 import { findSupersededPending } from "./supersededPending";
-import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { readBankSet } from "./bankSet";
 import { issuerTokens, namedCards, namesIssuerText, type NamedCard } from "./ownTransfers";
 
 /** The day this rule starts. A card payment dated before it was never held and is not judged. `ON_ITS_WAY_START` (env) moves it for tests. */
@@ -150,7 +150,8 @@ export function releaseHolds(credits: readonly PayCredit[], debits: readonly Pay
 export async function readOnItsWay(
   householdId: string,
   opts: {
-    bankAccountExternalId: string | null;
+    /** The checking account (or, with two banks, accounts) a card payment may be debited from. */
+    bankAccountExternalId: string | readonly string[] | null;
     hasSnapshot: boolean;
     today?: string;
     /** Bank rows the forecast already gave a job (a plan or recurring item it matched, a stored match): pass 3 never takes them. */
@@ -158,9 +159,11 @@ export async function readOnItsWay(
   },
 ): Promise<OnItsWay> {
   const bank = opts.bankAccountExternalId;
-  if (!bank || !opts.hasSnapshot) return NOTHING_ON_ITS_WAY;
-  const today = opts.today ?? householdTodayISO();
   const t = transactionsTable;
+  if (!bank || bank.length === 0 || !opts.hasSnapshot) return NOTHING_ON_ITS_WAY;
+  const bankIds: string[] = typeof bank === "string" ? [bank] : [...bank];
+  const onBank = typeof bank === "string" ? eq(t.plaidAccountId, bank) : inArray(t.plaidAccountId, bankIds);
+  const today = opts.today ?? householdTodayISO();
 
   const accounts = await db
     .select({
@@ -184,7 +187,7 @@ export async function readOnItsWay(
   const [first] = await db
     .select({ day: sql<string | null>`min(${t.occurredOn})` })
     .from(t)
-    .where(and(eq(t.householdId, householdId), eq(t.plaidAccountId, bank)));
+    .where(and(eq(t.householdId, householdId), onBank));
   const historyStart = first?.day ?? null;
   if (!historyStart) return NOTHING_ON_ITS_WAY;
   const start = onItsWayStart();
@@ -214,7 +217,7 @@ export async function readOnItsWay(
   const debitRows = await db
     .select({ id: t.id, amount: t.amount, description: t.description, occurredOn: t.occurredOn, pending: t.pending, forecastFlag: t.forecastFlag, ownTransferPairId: t.ownTransferPairId, debtId: t.debtId, pfcDetailed: t.pfcDetailed })
     .from(t)
-    .where(and(eq(t.householdId, householdId), eq(t.plaidAccountId, bank), gte(t.occurredOn, addDaysISO(earliest, -ON_ITS_WAY_DEBIT_BEFORE_DAYS)), sql`${t.amount} < 0`));
+    .where(and(eq(t.householdId, householdId), onBank, gte(t.occurredOn, addDaysISO(earliest, -ON_ITS_WAY_DEBIT_BEFORE_DAYS)), sql`${t.amount} < 0`));
 
   // Pending rows that count nowhere (replaced by a posted row, or expired) neither hold nor release. Read only with a pending row.
   const anyPending = candidates.some((r) => r.pending) || debitRows.some((r) => r.pending);
@@ -288,10 +291,6 @@ export async function readOnItsWay(
 /** What is on its way for a household, resolving its main checking account the way the forecast does. */
 export async function onItsWayFor(householdId: string, ownerUserId: string, opts: { claimedDebitIds?: ReadonlySet<string> } = {}): Promise<OnItsWay> {
   const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId));
-  const account = await resolveSnapshotAccount({
-    householdId,
-    bankSnapshotAccountId: settings?.bankSnapshotAccountId ?? null,
-    bankSnapshotMask: settings?.bankSnapshotMask ?? null,
-  });
-  return readOnItsWay(householdId, { bankAccountExternalId: account.externalId, hasSnapshot: settings?.bankSnapshotBalance != null, ...opts });
+  const set = await readBankSet({ householdId, settings });
+  return readOnItsWay(householdId, { bankAccountExternalId: set.externalIds, hasSnapshot: settings?.bankSnapshotBalance != null, ...opts });
 }

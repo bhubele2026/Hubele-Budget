@@ -9,7 +9,7 @@
 // AND the cash rule counts that bank row: a twin on another account, or a hold that
 // expired, adds nothing to cash, so its claim must keep counting (the money is never
 // dropped from both sides). Read-time only; nothing written.
-import { classifyCashRows, type CashRow } from "@workspace/avalanche-core";
+import { classifyCashRows, type BankAccountIds, type CashRow } from "@workspace/avalanche-core";
 import { db } from "@workspace/db";
 import { loadPaymentTwins } from "./paymentTwins";
 import { expiredHoldsRuleOn, type DbReader } from "./supersededPending";
@@ -17,7 +17,7 @@ import { expiredHoldsRuleOn, type DbReader } from "./supersededPending";
 export async function markPairedClaims(
   householdId: string,
   rows: CashRow[],
-  cash: { accountExternalId: string | null; todayISO: string },
+  cash: { accountExternalId: BankAccountIds; todayISO: string },
   reader: DbReader = db,
 ): Promise<CashRow[]> {
   const claims = rows.filter((r) => r.source === "manual" && r.amount < 0 && !r.claimConfirmed);
