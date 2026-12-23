@@ -103,7 +103,7 @@ import {
 } from "@/lib/forecastPastDue";
 import { computeBankReconcile, EMPTY_RECONCILE } from "@/lib/forecastReconcile";
 import { MoveOccurrenceDialog } from "@/components/move-occurrence-dialog";
-import { buildPlannedRegister, checkingAccountIds } from "@/lib/forecastRegister";
+import { buildPlannedRegister, checkingAccountIds, reconcileReading } from "@/lib/forecastRegister";
 import { withResolutionWrite } from "@/lib/forecastResolutionCache";
 import {
   linkRecurringToDebts,
@@ -701,9 +701,7 @@ export default function ForecastPage({
     return computeBankReconcile({
       allBank: register.allBank,
       allPlan: register.allPlan,
-      // Two banks: the reading is every checking account's together, as the curve starts from it.
-      bankSnapshot:
-        (data.checkingAccountExternalIds?.length ? data.cashSignal?.opening?.reading : null) ?? data.bankSnapshot ?? null,
+      bankSnapshot: reconcileReading(data),
       settingsStartingBalance: data.settings.startingBalance,
       fromDate: data.fromDate,
       monthFilter: deferredMonthFilter,

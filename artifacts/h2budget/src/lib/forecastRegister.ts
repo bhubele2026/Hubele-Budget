@@ -20,6 +20,15 @@ import { hookCurveOf } from "@/lib/forecastHooks";
  */
 type HookSignalArg = Parameters<typeof hookCurveOf>[0];
 
+/**
+ * The bank reading the reconcile card compares against. Two banks: every checking account's reading
+ * together, as the curve starts from it; `bankSnapshot` holds the main bank's alone.
+ */
+export function reconcileReading(data: ForecastBundle) {
+  const together = data.checkingAccountExternalIds?.length ? data.cashSignal?.opening?.reading : null;
+  return together ?? data.bankSnapshot ?? null;
+}
+
 /** The one checking account's external id, as the server resolves it (an older bundle falls back to the snapshot's). */
 export function checkingAccountIds(data: ForecastBundle | undefined): Set<string> {
   const s = new Set<string>();

@@ -1675,20 +1675,24 @@ export async function syncPlaidItem(
       // (it only checks `addedTxnIds`), so the pending→posted
       // lifecycle keeps converging on a single row via the existing
       // `onConflictDoUpdate` below.
+      // (Two banks) Another checking account takes over hand-typed checking rows too. It has no
+      // import cutoff (that is read off the main bank's typed rows), so it merges and skips nothing.
+      const isOtherChecking = otherCheckingIds.has(t.account_id);
       const isFirstSyncForAcct =
         addedTxnIds.has(t.transaction_id) &&
         acctRow != null &&
         acctRow.firstSyncCompletedAt == null &&
-        acctRow.importCutoffDate != null &&
+        (acctRow.importCutoffDate != null || isOtherChecking) &&
         !t.pending;
       if (isFirstSyncForAcct) {
-        const cutoffStr = acctRow.importCutoffDate as string;
-        const cutoffMs = parseISO(cutoffStr).getTime();
+        const cutoffStr = acctRow.importCutoffDate;
+        const cutoffMs = cutoffStr ? parseISO(cutoffStr).getTime() : null;
         const txnMs = parseISO(t.date).getTime();
         const debtScope = debtIdsByAcctRowId.get(acctRow.id) ?? [];
         const isCheckingScope =
-          !!forecastSettings?.bankSnapshotAccountId &&
-          forecastSettings.bankSnapshotAccountId === acctRow.id;
+          isOtherChecking ||
+          (!!forecastSettings?.bankSnapshotAccountId &&
+            forecastSettings.bankSnapshotAccountId === acctRow.id);
         // (#452) Widened first-sync merge. Two independent merge
         // attempts so any manual row the user already typed in for
         // this account can be absorbed instead of insert-duplicating
@@ -1739,7 +1743,7 @@ export async function syncPlaidItem(
                 baseScope,
                 eq(transactionsTable.occurredOn, t.date),
                 eq(transactionsTable.amount, signedAmount),
-                sql`${transactionsTable.occurredOn} <= ${cutoffStr}`,
+                cutoffStr ? sql`${transactionsTable.occurredOn} <= ${cutoffStr}` : undefined,
               ),
             )
             .limit(1);
@@ -1782,7 +1786,7 @@ export async function syncPlaidItem(
           firstSyncMerged++;
           continue;
         }
-        if (txnMs <= cutoffMs) {
+        if (cutoffMs != null && txnMs <= cutoffMs) {
           firstSyncSkipped++;
           continue;
         }
@@ -3996,8 +4000,10 @@ export async function runGapBackfillForItem(
         // to the same debt; the user's chosen checking account
         // merges against manual|bank rows with no debt link.
         const debtScope = debtIdsByAcctRowId.get(acct.id) ?? [];
+        // (Two banks) Every checking account counted takes over hand-typed checking rows.
         const isCheckingScope =
-          checkingAcctRowId !== null && checkingAcctRowId === acct.id;
+          checkingAcctRowId !== null &&
+          (checkingAcctRowId === acct.id || (secondBankEnabled() && acct.subtype === "checking"));
         let mergeWhere = null as ReturnType<typeof and> | null;
         if (debtScope.length > 0) {
           mergeWhere = and(
