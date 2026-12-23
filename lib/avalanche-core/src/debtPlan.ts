@@ -128,7 +128,7 @@ export function planAssumptions(debts: PlanDebt[], newChargesPerMonth: number): 
       key: "new_charges_measured",
       text:
         newChargesPerMonth > CENTS
-          ? `New card charges as measured: ${money(newChargesPerMonth)} a month, added to the debt being paid down.`
+          ? `New card charges as measured: ${money(newChargesPerMonth)} a month, added to the highest-rate debt.`
           : "No new card charges were measured.",
     },
   ];
@@ -140,7 +140,7 @@ export function planAssumptions(debts: PlanDebt[], newChargesPerMonth: number): 
  *   - `base`: the plan as set (`extraMonthly`);
  *   - `half_extra`: half the extra, for months the full extra is not paid;
  *   - `new_charges`: the plan as set, with `newChargesPerMonth` (measured, never
- *     guessed) added each month to the debt being paid down.
+ *     guessed) added each month to the highest-rate debt (pay-first ignored).
  * Earliest = the earliest finishing run; latest = the latest, or null (open
  * ended) when any run never finishes inside MAX_MONTHS.
  */

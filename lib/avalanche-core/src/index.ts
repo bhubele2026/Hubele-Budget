@@ -439,7 +439,7 @@ export function simulate(opts: {
   startDate?: Date;
   /**
    * (PR-D) New card charges added each month, after interest and before any
-   * payment, to the debt the plan is paying extra to (`targetIndex`). Only
+   * payment, to the highest-rate debt (`targetIndex` with pay-first ignored). Only
    * `debtFreeRange`'s third run passes it. Absent or 0 — every other caller —
    * the block that reads it never runs and the schedule is the one this
    * function has always produced (pinned in `debtPlan.test.ts`).
