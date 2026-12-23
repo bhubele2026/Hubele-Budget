@@ -106,7 +106,7 @@ export default function PicturePanel({ draftManualExtra = null }: { draftManualE
     const info = new Map(
       debts.map((d) => {
         const apr = Number(d.apr);
-        return [d.id, { name: names.debtName(d), apr: Number.isFinite(apr) ? apr : 0, basis: payoffBasisOf(d) }] as const;
+        return [d.id, { name: names.debtName(d), apr: Number.isFinite(apr) ? apr : 0, basis: payoffBasisOf(d), payFirst: d.payFirst === true }] as const;
       }),
     );
     const built = weeklyOn ? (weekly ? buildWeeklyPicture(weekly, info) : null) : buildPicture(sim, info);

@@ -79,6 +79,8 @@ export type PictureDebt = {
   apr: number;
   /** Balance today. */
   balance: number;
+  /** Marked pay first by the household: numbered ahead of a same-day tie (`finishOrder`). Missing = false. */
+  payFirst?: boolean;
   /** What the debt started from (its original balance, or the balance today if that is higher or unknown): the pieces are cut from this, so they hold still as payments land. */
   basis: number;
   /** What the debt held before any growth: its original balance or the balance today, whichever is higher. `basis` also holds the plan's peak, so a debt that GROWS
@@ -132,7 +134,7 @@ export const PAID_CAP = 6;
 /** The monthly plan's run as a picture; null when there is nothing to draw (no debts, or the plan never finishes). */
 export function buildPicture(
   sim: SimResult,
-  info: ReadonlyMap<string, { name: string; apr: number; basis?: number }>,
+  info: ReadonlyMap<string, { name: string; apr: number; basis?: number; payFirst?: boolean }>,
 ): PictureData | null {
   if (sim.ranOutOfTime || !sim.debtFreeDate || sim.months.length === 0) return null;
   const N = sim.months.length;
@@ -161,6 +163,7 @@ export function buildPicture(
       id: snap.id,
       name: meta?.name ?? snap.name,
       apr: meta?.apr ?? 0,
+      payFirst: meta?.payFirst === true,
       balance: snap.startBalance,
       basis: Math.max(meta?.basis ?? 0, snap.startBalance, ...series),
       ringBasis: Math.max(meta?.basis ?? 0, snap.startBalance),
@@ -190,7 +193,7 @@ export function buildPicture(
   };
 }
 
-/** The order the plan finishes the debts, which is the victim number: `finishOrder`, the one rule every page reads (the day it is gone; a tie goes to the higher rate, then name). */
+/** The order the plan finishes the debts, which is the victim number: `finishOrder`, the one rule every page reads (the day it is gone; a tie goes to a pay-first debt, then the higher rate, then name). */
 const sortByPayoff = (debts: PictureDebt[]): void => void debts.splice(0, debts.length, ...finishOrder(debts, (d) => d.payoffX));
 const sum = (debts: PictureDebt[], i: number) => debts.reduce((s, d) => s + d.series[i]!, 0);
 
@@ -221,7 +224,7 @@ const dayNo = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slic
  */
 export function buildWeeklyPicture(
   w: WeeklyPictureInput,
-  info: ReadonlyMap<string, { name: string; apr?: number; basis?: number }>,
+  info: ReadonlyMap<string, { name: string; apr?: number; basis?: number; payFirst?: boolean }>,
 ): PictureData | null {
   if (w.ranOutOfTime || !w.debtFreeDate || w.debts.length === 0) return null;
   const t0 = dayNo(w.today);
@@ -257,6 +260,7 @@ export function buildWeeklyPicture(
         id: d.debtId,
         name: meta?.name ?? d.name,
         apr: meta?.apr ?? d.apr,
+        payFirst: meta?.payFirst === true,
         balance: d.balance,
         basis: Math.max(meta?.basis ?? 0, d.balance, ...series),
         ringBasis: Math.max(meta?.basis ?? 0, d.balance),

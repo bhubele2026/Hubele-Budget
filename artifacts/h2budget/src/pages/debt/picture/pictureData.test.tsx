@@ -140,6 +140,28 @@ describe("the weekly picture reads the weekly plan's own balances", () => {
   });
 });
 
+describe("a same-day tie numbers the pay-first debt ahead of the higher rate", () => {
+  const tie: WeeklyPictureInput = {
+    ...WEEKLY,
+    debts: WEEKLY.debts.map((d) => ({ ...d, owed: [300, 100, 0], firstExtraWeek: 0, payoffDate: "2026-11-27" })),
+    debtFreeDate: "2026-11-27",
+  };
+  const flagged = new Map<string, { name: string; apr: number; payFirst?: boolean }>([...winfo, ["y", { name: "Card Y", apr: 0.1, payFirst: true }]]);
+
+  it("weekly picture", () => {
+    expect(buildWeeklyPicture(tie, winfo)!.debts.map((d) => d.id)).toEqual(["x", "y"]);
+    expect(buildWeeklyPicture(tie, flagged)!.debts.map((d) => d.id)).toEqual(["y", "x"]);
+  });
+
+  it("monthly picture", () => {
+    const snap = (id: string) => ({ id, name: id, startBalance: 100, endBalance: 0, interest: 0, minPaid: 0, extraPaid: 100, paidOffThisMonth: true });
+    const day = new Date(2027, 0, 1);
+    const sim = { ranOutOfTime: false, debtFreeDate: day, months: [{ date: day, perDebt: [snap("x"), snap("y")] }] } as never;
+    expect(buildPicture(sim, winfo)!.debts.map((d) => d.id)).toEqual(["x", "y"]);
+    expect(buildPicture(sim, flagged)!.debts.map((d) => d.id)).toEqual(["y", "x"]);
+  });
+});
+
 // One large first payment clears three small debts and part of a fourth (made-up figures).
 const CLIFF: WeeklyPictureInput = {
   today: "2026-11-10",

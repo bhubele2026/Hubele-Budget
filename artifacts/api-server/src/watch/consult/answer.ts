@@ -281,10 +281,13 @@ async function payFirstAnswer(ctx: AskContext): Promise<FixedAnswer> {
   const rate = b.p(pct(target.apr));
   const nextRate = next ? b.p(pct(next.apr)) : null;
   const top = Math.max(...debts.sim.map((d) => d.apr));
-  const why = target.apr >= top ? "the highest rate" : "the plan's pick";
+  const why = target.payFirst === true ? "marked pay first" : target.apr >= top ? "the highest rate" : "the plan's pick";
   const out = b.finish({
     today,
-    meaning: "The debt the plan pays extra to first, its rate, and the debt after it. The plan pays the highest rate first.",
+    meaning:
+      target.payFirst === true
+        ? "The debt the plan pays extra to first, its rate, and the debt after it. This debt is marked pay first, so the plan pays it ahead of higher rates."
+        : "The debt the plan pays extra to first, its rate, and the debt after it. The plan pays the highest rate first.",
     target: { name: b.name(target.name), rate, owed },
     next: next ? { name: b.name(next.name), rate: nextRate } : null,
     debtCount: b.n(debts.sim.length),

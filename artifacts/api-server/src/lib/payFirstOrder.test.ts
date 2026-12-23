@@ -5,7 +5,8 @@
 import { describe, it, expect } from "vitest";
 import { simulate, sortDebts, targetIndex, finishOrder, type SimDebt } from "@workspace/avalanche-core";
 import { CreateDebtBody, UpdateDebtBody } from "@workspace/api-zod";
-import { avalancheRankOf, resolveAvalancheTargetDebt } from "./avalancheSim";
+import { activeSimDebts, avalancheRankOf, monthsUntilAvalanchePayoff, resolveAvalancheTargetDebt } from "./avalancheSim";
+import { expandAvalancheExtra } from "./debtMinSchedule";
 import { planWeeklyAvalanche } from "./avalancheWeekly";
 import { START_DATE } from "../__tests__/_fixtures/avalancheOrderFixtures";
 
@@ -86,5 +87,36 @@ describe("pay first: the API body", () => {
     expect(CreateDebtBody.parse({ name: "Card A", balance: "1000", apr: "0.2500", minPayment: "25", payFirst: true }).payFirst).toBe(true);
     expect(UpdateDebtBody.parse({ payFirst: false }).payFirst).toBe(false);
     expect(UpdateDebtBody.parse({ notes: "x" }).payFirst).toBeUndefined();
+  });
+});
+
+describe("pay first: the forecast's extra cutoff and modelled new charges", () => {
+  const row = (id: string, apr: string, balance: string, payFirst: boolean) =>
+    ({ id, name: `Card ${id}`, status: "active", apr, balance, minPayment: "25.00", payFirst }) as never;
+
+  it("a pay-first low-rate debt moves the month the forecast's extra stops", () => {
+    const rows = (flag: boolean) => [row("hi", "0.3600", "5000.00", false), row("lo", "0.0000", "3000.00", flag)];
+    expect(activeSimDebts(rows(true)).map((x) => x.payFirst)).toEqual([false, true]);
+    const off = monthsUntilAvalanchePayoff(activeSimDebts(rows(false)), 300)!;
+    const on = monthsUntilAvalanchePayoff(activeSimDebts(rows(true)), 300)!;
+    expect(on).toBeGreaterThan(off);
+    const today = new Date(2027, 0, 1);
+    const dates = (flag: boolean) => expandAvalancheExtra(rows(flag), 300, today, new Date(2032, 11, 31), today).length;
+    expect(dates(false)).toBe(off);
+    expect(dates(true)).toBe(on);
+  });
+
+  it("new monthly charges land by rate alone, not on the pay-first debt", () => {
+    const sim = simulate({
+      debts: [d("hi", 0.3, 1000), d("lo", 0.1, 1000, true)],
+      extraPerMonth: 200,
+      startDate: START_DATE,
+      newChargesPerMonth: 100,
+    });
+    const first = sim.months[0]!;
+    const of = (id: string) => first.perDebt.find((p) => p.id === id)!;
+    // 1000 + one month's interest; the 100 of new spending sits on "hi", the extra still goes to "lo".
+    expect(of("hi").endBalance).toBe(1000 + 25 + 100 - 25);
+    expect(of("lo").extraPaid).toBe(200);
   });
 });

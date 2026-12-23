@@ -89,6 +89,8 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0272 | WATCH card plan (card_plan_accounts, card_plan_rules: the Watch's card-plan stage) |
 | | | 0273 | ON-ITS-WAY (transactions.not_from_checking: a card payment paid from somewhere other than the main checking account) |
 | | | 0274 | ON-ITS-WAY Watch (agent_findings.kind gains 'on_its_way') |
+| | | 0275 | Watch Record (a past day holds that day's last look, not the morning's first) |
+| | | 0276 | Pay first (debts.pay_first: a debt the payoff plan pays ahead of the rate order) |
 
 Packages may merge out of numeric order. The runner applies any file it has not
 recorded, whatever its number, so a lower-numbered file that lands later still

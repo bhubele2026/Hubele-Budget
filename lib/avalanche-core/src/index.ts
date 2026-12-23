@@ -498,7 +498,8 @@ export function simulate(opts: {
     }
 
     if (newCharges > CENTS) {
-      const ci = targetIndex(work);
+      // New charges are modelled spending, not a payment: they ignore pay-first and land by rate alone.
+      const ci = targetIndex(work.map((d) => ({ balance: d.balance, apr: d.apr })));
       if (ci !== -1) {
         work[ci].balance = round2(work[ci].balance + newCharges);
         perDebt[ci].endBalance = work[ci].balance;

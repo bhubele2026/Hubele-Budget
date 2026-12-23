@@ -250,6 +250,7 @@ export function activeSimDebts(debts: DebtRow[], opts: { exclude?: ReadonlySet<s
       apr: Number(d.apr) || 0,
       balance,
       minPayment,
+      payFirst: d.payFirst === true,
     });
   }
   return out;
