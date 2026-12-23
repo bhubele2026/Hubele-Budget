@@ -240,7 +240,11 @@ router.get(
       },
       // The anchor it is built on.
       snapshot: {
-        balance: settings?.bankSnapshotBalance ?? null,
+        // (Two banks) Every checking account's reading together: what the roll-forward starts from.
+        balance:
+          settings?.bankSnapshotBalance != null && bankSet.othersBalance
+            ? (Number(settings.bankSnapshotBalance) + bankSet.othersBalance).toFixed(2)
+            : (settings?.bankSnapshotBalance ?? null),
         at: settings?.bankSnapshotAt
           ? new Date(settings.bankSnapshotAt).toISOString()
           : null,

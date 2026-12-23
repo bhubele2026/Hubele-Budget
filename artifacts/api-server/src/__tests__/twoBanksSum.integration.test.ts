@@ -5,6 +5,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { createServer, type Server } from "node:http";
+import express from "express";
 import {
   db,
   forecastSettingsTable,
@@ -15,6 +17,8 @@ import {
   transactionsTable,
 } from "@workspace/db";
 import { computeCashSignal } from "../lib/cashSignal";
+import plaidRouter from "../routes/plaid";
+import forecastRouter from "../routes/forecast";
 import { buildForecastLedger } from "../lib/forecastLedger";
 import { resolveLedgerScope } from "../lib/bankLedger";
 import { loadBankSet, otherCheckingOnItem, writeAccountReadings } from "../lib/bankSet";
@@ -22,6 +26,25 @@ import { onItsWayFor } from "../lib/onItsWay";
 import { buildSpendingFacts } from "../lib/spendingFacts";
 import { syncOwnAccountTransfers } from "../lib/ownTransfers";
 import { createTestHousehold } from "./_helpers/testHousehold";
+
+vi.mock("../middlewares/requireAuth", () => ({
+  requireAuth: (req: Record<string, unknown>, _res: unknown, next: () => void) => {
+    Object.assign(req, { userId: USER, actualUserId: USER, householdId: H, householdOwnerId: USER });
+    next();
+  },
+}));
+vi.mock("../lib/plaid", async () => {
+  const actual = await vi.importActual<typeof import("../lib/plaid")>("../lib/plaid");
+  return {
+    ...actual,
+    plaid: () => ({
+      itemRemove: async () => ({ data: {} }),
+      accountsBalanceGet: async (req: { options?: { account_ids?: string[] } }) => ({
+        data: { accounts: (req.options?.account_ids ?? []).map((id) => ({ account_id: id, balances: { available: 4000, current: 4000 } })) },
+      }),
+    }),
+  };
+});
 
 const USER = `twobanks-${process.pid}-${Date.now()}-${randomUUID().slice(0, 6)}`;
 let H: string;
@@ -88,10 +111,27 @@ async function bill(name: string, amount: string) {
 
 const signal = () => computeCashSignal(H, USER, { horizonDays: 30 });
 
+const app = express();
+app.use(express.json());
+app.use((req: { log?: unknown }, _res, next) => {
+  req.log = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} };
+  next();
+});
+app.use(plaidRouter);
+app.use(forecastRouter);
+let server: Server;
+let baseUrl = "";
+
 beforeAll(async () => {
   H = (await createTestHousehold(USER)).householdId;
+  server = createServer(app);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const addr = server.address();
+  if (!addr || typeof addr === "string") throw new Error("no addr");
+  baseUrl = `http://127.0.0.1:${addr.port}`;
 });
 afterAll(async () => {
+  server.close();
   await clean();
   await db.delete(settingsTable).where(eq(settingsTable.userId, USER));
 });
@@ -188,6 +228,49 @@ describe("two checking accounts", () => {
     expect(settings!.accountSnapshots?.[rowS]?.balance).toBe("900.00");
     expect(settings!.bankSnapshotBalance).toBe("1000.00");
     expect((await signal()).bankToday).toBe("5100.00");
+  });
+
+  it("unlinking the old bank through the route keeps what it paid paid, and hands the main bank over", async () => {
+    process.env.ON_ITS_WAY_START = "2026-05-01";
+    try {
+      await seed({ secondBank: true });
+      const [itemB] = await db
+        .select({ id: plaidAccountsTable.itemId })
+        .from(plaidAccountsTable)
+        .where(eq(plaidAccountsTable.id, rowB));
+      const card = `ext-c-${randomUUID().slice(0, 6)}`;
+      await db.insert(plaidAccountsTable).values({ userId: USER, householdId: H, itemId: itemB!.id, accountId: card, name: "Blue Card", mask: "4444", type: "credit", subtype: "credit card" });
+      await bill("Power Utility", "120.00");
+      await debit(EXT.a, "-120.00", "Power Utility");
+      await debit(EXT.a, "-5.00", "Coffee Shop", "2026-05-02");
+      await debit(card, "250.00", "Payment received, thank you");
+      await debit(EXT.a, "-250.00", "Blue Card payment");
+      const [acct] = await db.select().from(plaidAccountsTable).where(eq(plaidAccountsTable.id, rowA));
+      const res = await fetch(`${baseUrl}/plaid/items/${acct!.itemId}`, { method: "DELETE" });
+      expect(res.status).toBe(204);
+      const s = await signal();
+      expect(s.bankToday).toBe("4000.00");
+      expect(s.daily?.[1]?.balance).toBe("4000.00");
+      expect((await onItsWayFor(H, USER)).cents).toBe(0);
+      const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
+      expect(settings!.bankSnapshotAccountId).toBe(rowB);
+      expect(settings!.retiredCheckingIds).toEqual([EXT.a]);
+    } finally {
+      delete process.env.ON_ITS_WAY_START;
+    }
+  });
+
+  it("switching the main bank keeps the account being left in the sum", async () => {
+    await seed({ secondBank: true });
+    const res = await fetch(`${baseUrl}/forecast/bank-snapshot`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plaidAccountId: rowB }),
+    });
+    expect(res.status).toBe(200);
+    const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, USER));
+    expect(settings!.bankSnapshotAccountId).toBe(rowB);
+    expect(settings!.accountSnapshots?.[rowA]?.balance).toBe("1000.00");
   });
 
   it("with the switch off the main bank is read alone", async () => {

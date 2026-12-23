@@ -1019,6 +1019,8 @@ export const forecastSettingsTable = pgTable("forecast_settings", {
       }
     >
   >(),
+  // (0276) Plaid account ids of unlinked checking accounts: payment evidence only, never cash (lib/bankSet.ts).
+  retiredCheckingIds: jsonb("retired_checking_ids").$type<string[]>(),
   autoDedupeRanAt: timestamp("auto_dedupe_ran_at", { withTimezone: true }),
   /**
    * (S4, 0190) The last bank-balance tie a manual Sync checked: written by

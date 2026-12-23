@@ -1,5 +1,5 @@
 import { readMainBank } from "../lib/mainBank";
-import { readBankSet } from "../lib/bankSet";
+import { readBankSet, writeAccountReadings } from "../lib/bankSet";
 import { secondBankEnabled } from "../lib/secondBank";
 import { Router, type IRouter } from "express";
 import { withDebtNames, withPlanDisplayNames } from "../lib/debtNames";
@@ -899,6 +899,12 @@ router.post("/forecast/bank-snapshot", requireAuth, async (req, res): Promise<vo
           lastDrift: null,
         } satisfies BankBalanceCheckRecord)
       : null;
+  // (Two banks) The account being left keeps counting: its stored reading becomes its own account reading.
+  if (movedTo && secondBankEnabled() && settings.bankSnapshotAccountId && settings.bankSnapshotBalance != null && settings.bankSnapshotAt) {
+    await writeAccountReadings(ownerUserId, [
+      { rowId: settings.bankSnapshotAccountId, balance: Number(settings.bankSnapshotBalance), at: settings.bankSnapshotAt, name: settings.bankSnapshotName, mask: settings.bankSnapshotMask },
+    ]);
+  }
   const [row] = await db
     .update(forecastSettingsTable)
     .set({
@@ -1398,6 +1404,8 @@ router.post(
     // ✓/gap badge later.
     const settings = await ensureSettings(ownerUserId, householdId);
     if (settings.bankSnapshotBalance != null && settings.bankSnapshotAt) {
+      // (Two banks) The month is frozen on every checking account's reading together.
+      const { othersBalance } = await readBankSet({ householdId, settings });
       const closedAt = new Date().toISOString();
       const entry: {
         balance: string;
@@ -1409,7 +1417,9 @@ router.post(
         reconciled?: boolean;
         closedAt?: string;
       } = {
-        balance: settings.bankSnapshotBalance,
+        balance: othersBalance
+          ? (Number(settings.bankSnapshotBalance) + othersBalance).toFixed(2)
+          : settings.bankSnapshotBalance,
         at: settings.bankSnapshotAt.toISOString(),
         closedAt,
       };

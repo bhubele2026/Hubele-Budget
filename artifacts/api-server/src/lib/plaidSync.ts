@@ -2557,12 +2557,17 @@ export async function syncPlaidItem(
           // A manual Sync asks Plaid live, as for the main bank, for the accounts the figures already count.
           const counted = others.filter((o) => !!forecastSettings?.accountSnapshots?.[o.rowId]);
           if (syncOrigin === "manual" && counted.length > 0) {
-            const resp = await plaid().accountsBalanceGet({
-              access_token: item.accessToken,
-              options: { account_ids: counted.map((o) => o.externalId) },
-            });
-            for (const a of resp.data.accounts) {
-              reads.set(a.account_id, { available: a.balances?.available ?? null, current: a.balances?.current ?? null });
+            // A failed live read keeps the free balances above.
+            try {
+              const resp = await plaid().accountsBalanceGet({
+                access_token: item.accessToken,
+                options: { account_ids: counted.map((o) => o.externalId) },
+              });
+              for (const a of resp.data.accounts) {
+                reads.set(a.account_id, { available: a.balances?.available ?? null, current: a.balances?.current ?? null });
+              }
+            } catch (e) {
+              logger.warn({ householdId, itemRowId, err: extractPlaidError(e).message }, "[plaid-sync] live balance read for another checking account failed");
             }
           }
           const at = new Date();

@@ -999,6 +999,9 @@ async function buildForecastLedgerUntimed(
   //     (`readReversalHoldRows`; usually no query).
   const actualCashRows = await markPairedClaims(householdId, actualRowsAll.map(toCashRow), { accountExternalId: configuredCheckingExternalId, todayISO });
   const expiredRuleOn = expiredHoldsRuleOn();
+  // Payment evidence reaches further than cash: unlinked and not-yet-read checking accounts too (`bankSet.ts`).
+  const evidenceExternalId: string | string[] | null =
+    bankSet.evidenceIds && bankSet.evidenceIds.length > 1 ? bankSet.evidenceIds : snapshotAccount.externalId;
   const cashAnchor =
     snapshotISO && snapshotAt
       ? {
@@ -1090,7 +1093,7 @@ async function buildForecastLedgerUntimed(
     resolvedTxnAmount.set(t.id, Number(t.amount) || 0);
     resolvedTxnDate.set(t.id, t.occurredOn);
     resolvedTxnDescription.set(t.id, t.description ?? null);
-    if (isBankRow(t.source, t.plaidAccountId ?? null, configuredCheckingExternalId)) {
+    if (isBankRow(t.source, t.plaidAccountId ?? null, evidenceExternalId)) {
       matchedTxnBankSet.add(t.id);
     }
   }
@@ -1464,10 +1467,10 @@ async function buildForecastLedgerUntimed(
       // (Q1) A dry run's candidates carry the columns the fix writes (a category the matcher reads).
       overlay,
     );
-    const candidateCashRows = await markPairedClaims(householdId, candidateRowsAll.map(toCashRow), { accountExternalId: configuredCheckingExternalId, todayISO });
+    const candidateCashRows = await markPairedClaims(householdId, candidateRowsAll.map(toCashRow), { accountExternalId: evidenceExternalId, todayISO });
     const classified = classifyCashRows(candidateCashRows, {
       anchor: null,
-      accountExternalId: configuredCheckingExternalId,
+      accountExternalId: evidenceExternalId,
       todayISO,
       // (F6 round 3) An expired hold is no payment evidence and no match candidate.
       expiredHolds: expiredHoldsRuleOn(),
@@ -1513,7 +1516,7 @@ async function buildForecastLedgerUntimed(
       // of them can be evidence — a cash row that proves nothing would leave its bill
       // dragging while the row also subtracts — EXCEPT a manual row carrying a debt
       // tag: a payment logged in the app against a debt (PR-F pairs those).
-      const plaidChecking = !!row.plaidAccountId && isBankRow("plaid", row.plaidAccountId, configuredCheckingExternalId);
+      const plaidChecking = !!row.plaidAccountId && isBankRow("plaid", row.plaidAccountId, evidenceExternalId);
       const onChecking = plaidChecking || !full.debtId;
       const bankTag = full.debtId && plaidChecking ? full.debtId : null;
       const candidate: MatchRow = {
@@ -2278,7 +2281,7 @@ async function buildForecastLedgerUntimed(
   for (const o of planOccurrences) if (o.txnId) claimedDebitIds.add(o.txnId);
   for (const m of [...matches, ...listingMatches, ...skippedSuggestions]) claimedDebitIds.add(m.txnId);
   for (const r of resolutionsLive) if (r.matchedTxnId) claimedDebitIds.add(r.matchedTxnId);
-  const onItsWay = await readOnItsWay(householdId, { bankAccountExternalId: configuredCheckingExternalId, hasSnapshot: snapshotBalance != null, today: todayISO, claimedDebitIds });
+  const onItsWay = await readOnItsWay(householdId, { bankAccountExternalId: evidenceExternalId, hasSnapshot: snapshotBalance != null, today: todayISO, claimedDebitIds });
 
   return {
     daysAhead,

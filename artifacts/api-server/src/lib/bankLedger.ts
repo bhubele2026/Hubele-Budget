@@ -443,13 +443,15 @@ export async function readLedgerAnchor(
     // ⚠️ The spine's call, unchanged: its `bank.balance` IS this `bankToday`.
     opts.signal ?? computeCashSignal(householdId, ownerUserId, { horizonDays: SPINE_HORIZON_DAYS }),
   ]);
-  const snapshotBalance = settings?.bankSnapshotBalance ?? null;
+  let snapshotBalance = settings?.bankSnapshotBalance ?? null;
   // Without a snapshot the cash signal's `bankToday` is the starting balance,
   // which belongs to no day, so there is nothing to anchor a register on.
   const hasSnapshot = snapshotBalance !== null && signal.snapshotAt !== null;
   const byAccount: Record<string, { at: string; day: string }> = {};
   if (hasSnapshot) {
     const set = await readBankSet({ householdId, settings });
+    // (Two banks) The reading shown beside today's balance is every checking account's together.
+    if (set.othersBalance) snapshotBalance = (Number(snapshotBalance) + set.othersBalance).toFixed(2);
     for (const [id, a] of Object.entries(set.anchors)) byAccount[id] = { at: a.at.toISOString(), day: a.day };
   }
   return {

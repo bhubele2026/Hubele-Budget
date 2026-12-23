@@ -48,6 +48,11 @@ export interface BankSet {
   others: BankSetAccount[];
   /** Plaid account ids of every account that counts (the main bank first), or just the main bank's. Null with none. */
   externalIds: string[] | null;
+  /**
+   * The accounts whose debits prove a payment (bill matching, "on its way" release): the counted ones, plus checking
+   * accounts with no reading yet and unlinked ones. Never used for cash.
+   */
+  evidenceIds: string[] | null;
   /** Each non-main account's own reading, by Plaid account id: the anchor that holds ITS rows. */
   anchors: Record<string, { at: Date; day: string }>;
   /** What the other accounts add to the main bank's reading: the sum of their own readings. */
@@ -113,11 +118,18 @@ export async function readBankSet(args: {
       bankSnapshotMask: settings?.bankSnapshotMask ?? null,
     }));
   const mainReading = mainReadingOf(settings, main);
+  // Unlinked checking accounts: their stored debits still prove a payment.
+  const retired = secondBankEnabled() ? (settings?.retiredCheckingIds ?? []) : [];
+  const withRetired = (ids: string[]): string[] | null => {
+    const all = [...new Set([...ids, ...retired])];
+    return all.length > 0 ? all : null;
+  };
   const alone: BankSet = {
     main,
     mainReading,
     others: [],
     externalIds: main.externalId ? [main.externalId] : null,
+    evidenceIds: withRetired(main.externalId ? [main.externalId] : []),
     anchors: {},
     othersBalance: 0,
     unread: [],
@@ -182,12 +194,14 @@ export async function readBankSet(args: {
   }
   // Without a reading on the main bank there is no anchor to roll the others on: the household's start-balance
   // fallback applies, and a lone account's rows are never counted without one.
-  if (!mainReading) return { ...alone, unread: [...unread, ...others], savings };
+  const evidenceIds = withRetired([main.externalId, ...others.map((o) => o.externalId), ...unread.map((o) => o.externalId)]);
+  if (!mainReading) return { ...alone, evidenceIds, unread: [...unread, ...others], savings };
   return {
     main,
     mainReading,
     others,
     externalIds: [main.externalId, ...others.map((o) => o.externalId)],
+    evidenceIds,
     anchors,
     othersBalance: others.reduce((s, o) => s + o.reading!.balance, 0),
     unread,
@@ -245,4 +259,57 @@ export async function writeAccountReadings(
     .update(forecastSettingsTable)
     .set({ accountSnapshots: sql`coalesce(${forecastSettingsTable.accountSnapshots}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb` })
     .where(eq(forecastSettingsTable.userId, ownerUserId));
+}
+
+/**
+ * (Two banks) Called before an item's accounts are deleted. Remembers its checking accounts (their debits stay payment
+ * evidence), and when the main bank is among them hands the stored reading to a checking account that stays: the one
+ * with its own reading first, else one with none (no balance until a sync reads it; never the old bank's figure).
+ */
+export async function handOverOnUnlink(householdId: string, ownerUserId: string, itemRowId: string): Promise<void> {
+  if (!secondBankEnabled()) return;
+  const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId));
+  if (!settings) return;
+  const main = await resolveSnapshotAccount({
+    householdId,
+    bankSnapshotAccountId: settings.bankSnapshotAccountId ?? null,
+    bankSnapshotMask: settings.bankSnapshotMask ?? null,
+  });
+  const rows = await db
+    .select({
+      id: plaidAccountsTable.id,
+      accountId: plaidAccountsTable.accountId,
+      name: plaidAccountsTable.name,
+      mask: plaidAccountsTable.mask,
+      type: plaidAccountsTable.type,
+      subtype: plaidAccountsTable.subtype,
+      itemId: plaidAccountsTable.itemId,
+      createdAt: plaidAccountsTable.createdAt,
+    })
+    .from(plaidAccountsTable)
+    .where(and(eq(plaidAccountsTable.householdId, householdId), sql`${plaidAccountsTable.accountId} is not null`));
+  const leaving = rows.filter((r) => r.itemId === itemRowId && (r.subtype === "checking" || r.id === main.rowId));
+  if (leaving.length === 0) return;
+  const update: Partial<SettingsRow> = {
+    retiredCheckingIds: [...new Set([...(settings.retiredCheckingIds ?? []), ...leaving.map((r) => r.accountId)])],
+  };
+  if (leaving.some((r) => r.id === main.rowId)) {
+    const staying = rows
+      .filter((r) => r.itemId !== itemRowId && r.subtype === "checking" && isBankAccount(r))
+      .sort((a, b) => (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0));
+    const next = staying.find((r) => accountSnapshotOf(settings, r.id)) ?? staying[0];
+    if (next) {
+      const reading = accountSnapshotOf(settings, next.id);
+      Object.assign(update, {
+        bankSnapshotAccountId: next.id,
+        bankSnapshotName: next.name,
+        bankSnapshotMask: next.mask,
+        bankSnapshotBalance: reading?.balance ?? null,
+        bankSnapshotAt: reading ? new Date(reading.at) : null,
+        bankSnapshotSource: reading?.source ?? null,
+        lastBankReconciliation: null,
+      });
+    }
+  }
+  await db.update(forecastSettingsTable).set(update).where(eq(forecastSettingsTable.userId, ownerUserId));
 }

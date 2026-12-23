@@ -186,8 +186,9 @@ describe("every reader follows the main bank pointer", () => {
     expect(b.accountRow).toBe(rowB);
     expect(b.spineAccountRow).toBe(rowB);
     expect(b.reviewAccountName).toBe("Rewards Checking");
-    // B's own fresh reading (4000), which already holds B's own row: nothing of A's carried over.
-    expect(Number(b.bankToday)).toBeCloseTo(4000, 2);
+    // Both checking accounts count: B's fresh reading (4000, holding its own row) and A's 970. Which one is the
+    // main bank moves the names, never the sum.
+    expect(Number(b.bankToday)).toBeCloseTo(4970, 2);
     expect(b.spineBalance).toBe(b.bankToday);
     expect(b.reviewToday).toBe(b.bankToday);
     expect(b.watchBank).toBe(Number(b.bankToday));
@@ -205,6 +206,8 @@ describe("every reader follows the main bank pointer", () => {
     const a2 = await readers();
     expect(a2.accountRow).toBe(rowA);
     expect(a2.spineBalance).toBe(a2.bankToday);
+    // A's balance was just read afresh (1000, holding its row), B keeps its own 4000.
+    expect(Number(a2.bankToday)).toBeCloseTo(5000, 2);
   });
 
   it("a card is never the main bank", async () => {

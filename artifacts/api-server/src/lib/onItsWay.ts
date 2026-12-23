@@ -292,5 +292,5 @@ export async function readOnItsWay(
 export async function onItsWayFor(householdId: string, ownerUserId: string, opts: { claimedDebitIds?: ReadonlySet<string> } = {}): Promise<OnItsWay> {
   const [settings] = await db.select().from(forecastSettingsTable).where(eq(forecastSettingsTable.userId, ownerUserId));
   const set = await readBankSet({ householdId, settings });
-  return readOnItsWay(householdId, { bankAccountExternalId: set.externalIds, hasSnapshot: settings?.bankSnapshotBalance != null, ...opts });
+  return readOnItsWay(householdId, { bankAccountExternalId: set.evidenceIds, hasSnapshot: settings?.bankSnapshotBalance != null, ...opts });
 }

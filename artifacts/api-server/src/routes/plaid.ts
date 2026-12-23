@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import type { CreditAccountSubtype } from "plaid";
 import { secondBankEnabled } from "../lib/secondBank";
+import { handOverOnUnlink } from "../lib/bankSet";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireOwner } from "../middlewares/requireOwner";
 import { maybeAlertOnMalformedTokenSpike } from "../lib/plaidMalformedTokenAlert";
@@ -1404,6 +1405,8 @@ router.delete("/plaid/items/:id", requireAuth, async (req, res): Promise<void> =
       ),
     );
   const itemAcctIds = itemAccounts.map((a) => a.id);
+  // (Two banks) Before the rows go: keep this bank's debits as evidence, and move the main bank to one that stays.
+  await handOverOnUnlink(req.householdId!, req.householdOwnerId!, item.id);
   // The owner's per-card names, tiers, cadence and payoff choice wait under last four + name, so the
   // same card linked again takes them back.
   try {

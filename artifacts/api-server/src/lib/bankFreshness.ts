@@ -9,6 +9,7 @@ import {
 import { MANUAL_SNAPSHOT_STALE_MS, PLAID_FEED_QUIET_MS } from "@workspace/avalanche-core/freshness";
 import { BANK_FEED_DEAD_CODES, PLAID_REAUTH_ERROR_CODES } from "./plaidReauthCodes";
 import { resolveSnapshotAccount } from "./resolveSnapshotAccount";
+import { loadBankSet } from "./bankSet";
 import { chargeArrivedAfterRead } from "./bankReadOutrun";
 
 export { chargeArrivedAfterRead };
@@ -319,7 +320,7 @@ export async function computeBankFreshness(
       ? await chargeArrivedAfterRead(householdId, resolved.externalId, settings.at)
       : false;
 
-  const staleReason = staleReasonFor({
+  let staleReason = staleReasonFor({
     source,
     snapshotAt: settings.at ?? null,
     lastContactAt,
@@ -328,6 +329,8 @@ export async function computeBankFreshness(
     now,
     dayOutranRead,
   });
+  // (Two banks) The balance is a sum: any counted account's stale reading makes it stale.
+  if (staleReason === null) staleReason = await otherAccountsStaleReason(householdId, ownerUserId, now);
 
   return {
     source,
@@ -336,4 +339,32 @@ export async function computeBankFreshness(
     stale: staleReason !== null,
     staleReason,
   };
+}
+
+/** (Two banks) The first stale reason among the other checking accounts the balance sums, or null. */
+async function otherAccountsStaleReason(householdId: string, ownerUserId: string, now: Date) {
+  const set = await loadBankSet(householdId, ownerUserId);
+  for (const other of set.others) {
+    const [row] = await db
+      .select({
+        itemRowId: plaidItemsTable.id,
+        lastSyncedAt: plaidItemsTable.lastSyncedAt,
+        lastSyncErrorCode: plaidItemsTable.lastSyncErrorCode,
+      })
+      .from(plaidAccountsTable)
+      .innerJoin(plaidItemsTable, eq(plaidItemsTable.id, plaidAccountsTable.itemId))
+      .where(eq(plaidAccountsTable.id, other.rowId));
+    if (!row) continue;
+    const reason = staleReasonFor({
+      source: "plaid",
+      snapshotAt: other.reading!.at,
+      lastContactAt: row.lastSyncedAt ?? null,
+      lastFailureAt: (await unrecoveredFailureAt([row.itemRowId])).get(row.itemRowId) ?? null,
+      feedDead: row.lastSyncErrorCode != null && BANK_FEED_DEAD_CODES.has(row.lastSyncErrorCode),
+      now,
+      dayOutranRead: await chargeArrivedAfterRead(householdId, other.externalId, other.reading!.at),
+    });
+    if (reason !== null) return reason;
+  }
+  return null;
 }
