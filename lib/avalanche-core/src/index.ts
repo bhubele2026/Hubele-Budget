@@ -1078,3 +1078,6 @@ export {
   type DebtNameInput,
 } from "./cardName";
 export { OWN_TRANSFER_DAYS, ownTransferBlocked, ownTransferEvidence, pairOwnAccountTransfers, type OwnTransferAccountName, type OwnTransferRow } from "./ownTransfers";
+
+// (Get it back) Card fees, credits, rewards and perks: pure sums over household rows.
+export * from "./getItBack";

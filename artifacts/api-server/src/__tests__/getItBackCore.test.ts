@@ -1,0 +1,243 @@
+// (Get it back) The pure sums, on an invented household: made-up cards, merchants and round figures.
+import { describe, it, expect } from "vitest";
+import {
+  computeGetItBack,
+  creditPeriod,
+  earnForYear,
+  feeDateOf,
+  feeWindow,
+  leftOnTable,
+  periodBounds,
+  periodsOfYear,
+  renewalOf,
+  type GibAccount,
+  type GibInput,
+  type GibRow,
+  type GibRule,
+} from "@workspace/avalanche-core";
+import { buildCardPlanReport } from "../monitor/cardPlan/checks";
+import type { CardPlanFacts, PlanRuleFacts } from "../monitor/cardPlan/types";
+
+const account = (over: Partial<GibAccount> & Pick<GibAccount, "key">): GibAccount => ({ label: over.key, linked: true, isCard: true, annualFee: null, feeMonth: null, feeDay: null, rewardKind: "cash", pointValue: null, ...over });
+const rule = (over: Partial<GibRule> & Pick<GibRule, "ref" | "kind">): GibRule => ({ label: over.ref, accountKey: "blue", terms: [], categoryName: null, creditTerms: [], amount: null, period: null, fromDate: null, dueDate: null, needsEnroll: false, how: null, rate: null, count: null, ...over });
+let n = 0;
+const row = (date: string, dollars: number, text: string, over: Partial<GibRow> = {}): GibRow => ({
+  id: `r${String(++n).padStart(4, "0")}`,
+  date,
+  accountKey: "blue",
+  onAccount: true,
+  cents: Math.round(dollars * 100),
+  money: dollars > 0 ? "purchase" : "refund",
+  text,
+  category: null,
+  noReward: false,
+  ...over,
+});
+const input = (over: Partial<GibInput> = {}): GibInput => ({ today: "2026-08-15", accounts: [account({ key: "blue" })], rules: [], rows: [], marks: [], ...over });
+const total = (items: { cents: number }[]) => items.reduce((t, i) => t + i.cents, 0);
+
+describe("periods", () => {
+  it("bounds the calendar month, quarter, half and year", () => {
+    expect(periodBounds("monthly", "2028-02-10")).toEqual({ start: "2028-02-01", end: "2028-02-29" });
+    expect(periodBounds("quarterly", "2026-08-15")).toEqual({ start: "2026-07-01", end: "2026-09-30" });
+    expect(periodBounds("halfyear", "2026-06-30")).toEqual({ start: "2026-01-01", end: "2026-06-30" });
+    expect(periodBounds("halfyear", "2026-07-01")).toEqual({ start: "2026-07-01", end: "2026-12-31" });
+    expect(periodBounds("yearly", "2026-07-01")).toEqual({ start: "2026-01-01", end: "2026-12-31" });
+    expect(periodsOfYear("quarterly", 2026).map((p) => p.start)).toEqual(["2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01"]);
+    expect(periodsOfYear("monthly", 2026)).toHaveLength(12);
+  });
+});
+
+describe("credits", () => {
+  const dining = rule({ ref: "dining", kind: "credit", amount: 20, period: "monthly", creditTerms: ["dining credit"] });
+  it("sums the money-back rows up to the amount, and states partial, missed, open and coming", () => {
+    const data = input({
+      rules: [dining],
+      rows: [row("2026-05-04", -15, "dining credit"), row("2026-05-09", -15, "dining credit"), row("2026-06-02", -5, "dining credit"), row("2026-08-03", -8, "dining credit"), row("2026-04-02", -20, "payment dining credit", { money: "payment" })],
+    });
+    const at = (m: string) => creditPeriod(data, dining, `2026-${m}-01`, periodBounds("monthly", `2026-${m}-01`).end);
+    expect([at("05").gotCents, at("05").state, at("05").source]).toEqual([2000, "used", "rows"]);
+    expect(total(at("05").items)).toBe(2000);
+    expect([at("06").gotCents, at("06").state]).toEqual([500, "partial"]);
+    expect([at("04").gotCents, at("04").state]).toEqual([0, "missed"]);
+    expect([at("08").gotCents, at("08").state]).toEqual([800, "partial"]);
+    expect([at("09").gotCents, at("09").state]).toEqual([0, "coming"]);
+    expect(creditPeriod(input({ rules: [dining] }), dining, "2026-08-01", "2026-08-31").state).toBe("open");
+  });
+  it("reads a matching charge as the whole amount, a mark as the whole amount, and an unlinked card as unseen", () => {
+    const charge = rule({ ref: "ride", kind: "credit", amount: 10, period: "monthly", terms: ["ride co"] });
+    const data = input({ rules: [charge], rows: [row("2026-08-02", 4, "ride co")] });
+    expect(creditPeriod(data, charge, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 1000, state: "used", source: "charge" });
+    const marked = input({ rules: [dining], rows: [row("2026-08-03", -8, "dining credit")], marks: [{ id: "m1", ruleRef: "dining", usedOn: "2026-08-04" }] });
+    const at = creditPeriod(marked, dining, "2026-08-01", "2026-08-31");
+    expect(at).toMatchObject({ gotCents: 2000, state: "used", source: "mark", uses: 1 });
+    expect(at.items.map((i) => [i.kind, i.cents])).toEqual([["credit", 800], ["mark", 1200]]);
+    const unlinked = input({ accounts: [account({ key: "blue", linked: false })], rules: [dining] });
+    expect(creditPeriod(unlinked, dining, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 0, state: "not_linked", source: "not_linked" });
+  });
+});
+
+describe("rewards", () => {
+  const base = rule({ ref: "base", kind: "earn", rate: 0.01 });
+  const food = rule({ ref: "food", kind: "earn", rate: 0.03, terms: ["grocer"] });
+  const better = rule({ ref: "better", kind: "earn", rate: 0.05, terms: ["corner grocer"] });
+  it("picks the highest matching rule over the base, and a refund reduces spend", () => {
+    const data = input({ rules: [base, food, better], rows: [row("2026-02-01", 100, "corner grocer"), row("2026-02-02", 100, "big grocer"), row("2026-02-03", 100, "hardware"), row("2026-02-04", -40, "hardware"), row("2026-02-05", 50, "fee", { noReward: true })] });
+    const e = earnForYear(data, data.accounts[0]!, 2026);
+    expect(Object.fromEntries(e.rules.map((r) => [r.ref, [r.spendCents, r.earnedCents]]))).toEqual({ better: [10000, 500], food: [10000, 300], base: [6000, 60] });
+    expect([e.spendCents, e.earnedCents]).toEqual([26000, 860]);
+    expect(total(e.items)).toBe(860);
+  });
+  it("applies a capped rate in date order and spills the rest to the base rate", () => {
+    const capped = rule({ ref: "capped", kind: "earn", rate: 0.05, terms: ["grocer"], amount: 100 });
+    const data = input({ rules: [base, capped], rows: [row("2026-03-02", 80, "grocer"), row("2026-03-01", 70, "grocer"), row("2026-03-03", -20, "grocer")] });
+    const e = earnForYear(data, data.accounts[0]!, 2026);
+    const by = Object.fromEntries(e.rules.map((r) => [r.ref, r]));
+    // 70 then 30 of the 80 at the capped rate, 50 spilled; the 20 refund comes back out of the spill.
+    expect([by.capped!.spendCents, by.capped!.capUsedCents, by.capped!.earnedCents]).toEqual([10000, 10000, 500]);
+    expect([by.base!.spendCents, by.base!.earnedCents]).toEqual([3000, 30]);
+    expect(e.spendCents).toBe(13000);
+  });
+  it("caps the year's net spend, whichever of a refund and its purchase comes first", () => {
+    const capped = rule({ ref: "capped", kind: "earn", rate: 0.05, terms: ["grocer"], amount: 100 });
+    const data = input({ rules: [base, capped], rows: [row("2026-01-02", -100, "grocer"), row("2026-02-02", 200, "grocer")] });
+    const e = earnForYear(data, data.accounts[0]!, 2026);
+    expect([e.spendCents, e.earnedCents, e.rules.find((r) => r.ref === "capped")!.capUsedCents]).toEqual([10000, 500, 10000]);
+  });
+  it("values points at the point value, rounding once per rule with rows that add up", () => {
+    const points = account({ key: "blue", rewardKind: "points", pointValue: 0.006 });
+    const data = input({ accounts: [points], rules: [rule({ ref: "p", kind: "earn", rate: 3 })], rows: [1, 2, 3, 4, 5, 6, 7].map((d) => row(`2026-01-0${d}`, 10.33, "x")) });
+    const e = earnForYear(data, points, 2026);
+    expect(e.points).toBe(216.93);
+    expect(e.earnedCents).toBe(Math.round(7231 * 3 * 0.006));
+    expect(total(e.items)).toBe(e.earnedCents);
+  });
+});
+
+describe("left on the table", () => {
+  it("is what the planned card would have earned, less what the row earned where it landed", () => {
+    const accounts = [account({ key: "blue" }), account({ key: "plain" })];
+    const rules = [
+      rule({ ref: "m", kind: "merchant_account", terms: ["grocer"], accountKey: "blue", fromDate: "2026-02-01" }),
+      rule({ ref: "b", kind: "earn", rate: 0.04, accountKey: "blue" }),
+      rule({ ref: "p", kind: "earn", rate: 0.01, accountKey: "plain" }),
+    ];
+    const data = input({
+      accounts,
+      rules,
+      rows: [
+        row("2026-01-15", 100, "grocer", { accountKey: "plain" }), // before the rule starts
+        row("2026-02-02", 100, "grocer", { accountKey: "plain" }),
+        row("2026-02-03", 100, "grocer", { accountKey: null }), // off the plan
+        row("2026-02-04", 100, "grocer"), // where it belongs
+        row("2026-02-05", 100, "grocer", { accountKey: null, onAccount: false }),
+      ],
+    });
+    expect(leftOnTable(data, 2026).map((i) => i.cents)).toEqual([300, 400]);
+    const better = input({ accounts, rules: [rules[0]!, rule({ ref: "p", kind: "earn", rate: 0.09, accountKey: "plain" }), rules[1]!], rows: [row("2026-02-02", 100, "grocer", { accountKey: "plain" })] });
+    expect(leftOnTable(better, 2026)).toEqual([]);
+  });
+});
+
+describe("the fee year", () => {
+  const card = account({ key: "blue", annualFee: 100, feeMonth: 9, feeDay: 1 });
+  it("finds the fee day and the window around today", () => {
+    expect(feeDateOf({ annualFee: 1, feeMonth: 2, feeDay: 31 }, 2026)).toBe("2026-02-28");
+    expect(feeWindow(card, "2026-08-15")).toEqual({ start: "2025-09-01", end: "2026-08-31", next: "2026-09-01", daysToFee: 17 });
+    expect(feeWindow(card, "2026-09-01")!.daysToFee).toBe(0);
+    expect(feeWindow(card, "2026-09-02")!.start).toBe("2026-09-01");
+    expect(feeWindow(account({ key: "x" }), "2026-08-15")).toBeNull();
+  });
+  const earn = rule({ ref: "base", kind: "earn", rate: 0.01 });
+  const credit = (amount: number) => rule({ ref: "c", kind: "credit", amount, period: "yearly", terms: ["airline"] });
+  const verdictFor = (spend: number, rules: GibRule[]) => renewalOf(input({ accounts: [card], rules, rows: [row("2025-10-01", spend, "x")] }), card)!;
+  it("keeps, says use the credits, or says ask for an offer", () => {
+    expect(verdictFor(10_000, [earn])).toMatchObject({ verdict: "keep", backCents: 10_000, unusedCents: 0, show: true });
+    expect(verdictFor(5_000, [earn, credit(50)])).toMatchObject({ verdict: "use_credits", backCents: 5_000, unusedCents: 5_000 });
+    expect(verdictFor(5_000, [earn, credit(20)])).toMatchObject({ verdict: "ask_offer" });
+    // On the fee day nothing more can be claimed against it.
+    expect(renewalOf(input({ today: "2026-09-01", accounts: [card], rules: [rule({ ref: "m", kind: "credit", amount: 500, period: "monthly", terms: ["airline"] })] }), card)).toMatchObject({ unusedCents: 0, verdict: "ask_offer" });
+    expect(renewalOf(input({ today: "2026-05-01", accounts: [card] }), card)!.show).toBe(false);
+  });
+});
+
+describe("the page", () => {
+  const data = input({
+    accounts: [account({ key: "blue", annualFee: 95, feeMonth: 10, feeDay: 5 }), account({ key: "gold", annualFee: 250, feeMonth: 3, rewardKind: "points", pointValue: 0.006 }), account({ key: "bank", isCard: false, rewardKind: null })],
+    rules: [
+      rule({ ref: "blue-base", kind: "earn", rate: 0.013 }),
+      rule({ ref: "gold-base", kind: "earn", rate: 1, accountKey: "gold" }),
+      rule({ ref: "dining", kind: "credit", accountKey: "gold", amount: 10, period: "monthly", creditTerms: ["dining credit"], needsEnroll: true }),
+      rule({ ref: "stream", kind: "credit", amount: 7, period: "monthly", terms: ["stream"] }),
+      rule({ ref: "lounge", kind: "perk", accountKey: "gold", period: "halfyear", count: 2 }),
+      rule({ ref: "shop", kind: "merchant_account", terms: ["grocer"], accountKey: "blue" }),
+    ],
+    rows: [
+      row("2026-01-09", 333.33, "grocer"),
+      row("2026-02-09", 111.11, "grocer", { accountKey: "gold" }),
+      row("2026-02-10", -10, "dining credit", { accountKey: "gold" }),
+      row("2026-08-02", 7.77, "stream"),
+    ],
+    marks: [{ id: "m1", ruleRef: "lounge", usedOn: "2026-08-01" }],
+  });
+  const { view, itemsFor } = computeGetItBack(data, 2026);
+  const c = (n: number) => Math.round(n * 100);
+  it("has cards that add up to the summary to the cent", () => {
+    const s = view.summary;
+    expect(view.cards.map((x) => x.key)).toEqual(["blue", "gold"]);
+    for (const k of ["credits", "cashBack", "back"] as const) expect(view.cards.reduce((t, x) => t + c(x[k]), 0)).toBe(c(s[k]));
+    expect(c(s.fees)).toBe(34_500);
+    expect(c(s.back)).toBe(c(s.credits) + c(s.cashBack));
+    expect(c(s.net)).toBe(c(s.back) - c(s.fees));
+    expect(view.cards.reduce((t, x) => t + c(x.net), 0)).toBe(c(s.net));
+    // The statement credit counts as a credit, not as money off the spend.
+    expect(view.cards[1]).toMatchObject({ spend: 111.11, credits: 10, points: 111.11 });
+  });
+  it("has rows that add up to each figure", () => {
+    const sum = (key: string) => total(itemsFor(key)!);
+    expect(sum("summary:credits")).toBe(c(view.summary.credits));
+    expect(sum("summary:cashBack")).toBe(c(view.summary.cashBack));
+    expect(sum("summary:leftOnTable")).toBe(c(view.summary.leftOnTable));
+    for (const card of view.cards) {
+      expect(sum(`card:${card.key}:credits`)).toBe(c(card.credits));
+      expect(sum(`card:${card.key}:cashBack`)).toBe(c(card.cashBack));
+      expect(sum(`card:${card.key}:spend`)).toBe(c(card.spend));
+      for (const e of card.earn) expect(sum(`earn:${e.ref}`)).toBe(c(e.earned));
+      expect(sum(`renewal:${card.key}`)).toBe(c(card.renewal!.back));
+    }
+    expect(sum("credit:stream:2026-08-01")).toBe(700);
+    expect(itemsFor("credit:stream:2026-08-02")).toBeNull();
+    expect(itemsFor("card:nobody:spend")).toBeNull();
+  });
+  it("lists what to do now, the schedule, which card and the perks", () => {
+    expect(view.doNow.map((d) => [d.ref, d.left, d.needsEnroll, d.daysLeft])).toEqual([["dining", 10, true, 16]]);
+    expect(view.summary.creditsAvailable).toBe(10);
+    const lounge = view.schedule.find((s) => s.ref === "lounge")!;
+    expect(lounge.cells.map((x) => [x.monthStart, x.monthSpan, x.state, x.uses])).toEqual([[1, 6, "missed", 0], [7, 6, "partial", 1]]);
+    expect(view.whichCard).toEqual([{ ref: "shop", label: "shop", cardKey: "blue", earnRef: "blue-base", rate: 0.013, rewardKind: "cash" }]);
+    expect(view.perks).toMatchObject([{ ref: "lounge", uses: 1, count: 2, periodEnd: "2026-12-31", marks: [{ id: "m1", usedOn: "2026-08-01" }] }]);
+  });
+});
+
+describe("the Watch's new lines", () => {
+  const facts = (rules: PlanRuleFacts[], over: Partial<CardPlanFacts> = {}): CardPlanFacts => ({
+    today: "2026-12-28",
+    accounts: [{ key: "blue", label: "Blue Card", retiringAfter: null, linked: true, plaidAccountIds: ["p"], isCard: true, annualFee: 100, feeMonth: 1, feeDay: 7, rewardKind: "cash" }],
+    rules,
+    rows: [{ id: "a", date: "2026-12-02", amount: 4, plaidAccountId: "p", accountKey: "blue", accountLabel: "Blue Card", text: "dining credit", signature: "", category: null, categoryId: null, isTransfer: false, interestHint: false }],
+    cardAccountIds: ["p"],
+    ...over,
+  });
+  const planRule = (over: Partial<PlanRuleFacts> & Pick<PlanRuleFacts, "ref" | "kind">): PlanRuleFacts => ({ label: over.ref, accountKey: "blue", terms: [], categoryName: null, amount: null, period: null, dueDate: null, fromDate: null, ...over });
+  const r = buildCardPlanReport(facts([planRule({ ref: "dine", kind: "credit", amount: 10, period: "quarterly", creditTerms: ["dining credit"] }), planRule({ ref: "pass", kind: "perk", period: "yearly", count: 2 })]));
+  it("says how much of a credit is left", () => {
+    expect(r.comingUp.find((l) => l.check === "credit")!.text).toBe("dine: $4 of $10 credit used this quarter: $6 left. Ends Dec 31, 3 days left.");
+  });
+  it("warns of a fee with its verdict, and of a perk ending unused", () => {
+    expect(r.comingUp.find((l) => l.check === "fee")).toMatchObject({ key: "fee:blue:2027-01-07", flag: true });
+    expect(r.comingUp.find((l) => l.check === "fee")!.text).toContain("Ask for a retention offer.");
+    expect(r.comingUp.find((l) => l.check === "perk")).toMatchObject({ key: "perk:pass:2026-01-01", text: "pass: 0 of 2 used. Ends Dec 31, 3 days left.", flag: true });
+    const early = buildCardPlanReport(facts([planRule({ ref: "pass", kind: "perk", period: "yearly" })], { today: "2026-11-01" }));
+    expect(early.comingUp).toEqual([]);
+  });
+});

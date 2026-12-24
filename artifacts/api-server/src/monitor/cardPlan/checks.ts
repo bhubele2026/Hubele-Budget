@@ -1,16 +1,30 @@
-import { monthBounds, plainDay, wholePercent } from "@workspace/avalanche-core";
+import {
+  creditPeriod,
+  matchesRule as matches,
+  periodBounds,
+  perksNow,
+  plainDay,
+  renewalOf,
+  wholePercent,
+  type GibInput,
+} from "@workspace/avalanche-core";
 import { addDaysISO } from "../../lib/householdClock";
 import { isItsCategorysPlan, similarAmount, steadySpacing, REPEAT_MIN_DOLLARS } from "../detectors/repeatUnplanned";
 import { shortHash } from "../hash";
+import { toGibInput } from "./gib";
 import type { CardPlanFacts, CardPlanReport, PlanAccountFacts, PlanLine, PlanRow, PlanRuleFacts } from "./types";
 
-// (Watch: card plan) The seven checks, as pure functions of `CardPlanFacts`. Every line is fixed wording around a stored
+// (Watch: card plan) The checks, as pure functions of `CardPlanFacts`. Every line is fixed wording around a stored
 // row's figures and a household rule's own label; nothing here calls a model, a database, the clock or the bank.
 
 /** How far back a "recent" row is looked at, in household days. */
 export const RECENT_DAYS = 14;
 /** A periodic credit unused is flagged from this many days before its period ends. */
 export const CREDIT_WARN_DAYS = 5;
+/** A yearly fee is flagged from this many days before it posts. */
+export const FEE_WARN_DAYS = 30;
+/** A perk not used up is flagged from this many days before its period ends. */
+export const PERK_WARN_DAYS = 5;
 /** A cap tally speaks at this share of the cap, and again at the cap. */
 export const CAP_WARN_PERCENT = 80;
 /** The most rows one line carries. */
@@ -25,10 +39,9 @@ const word = (n: number, one: string, many: string): string => `${n} ${n === 1 ?
 
 const isSpend = (r: PlanRow): boolean => r.amount < 0 && !r.isTransfer;
 
-/** A row matches a rule by any of its words in the description (a word starting with "=" must equal the whole description), or by the category it is filed under. */
+/** The core's one match: any word in the description, or the category. */
 export function matchesRule(rule: Pick<PlanRuleFacts, "terms" | "categoryName">, r: PlanRow): boolean {
-  if (rule.terms.some((t) => (t.startsWith("=") ? t.slice(1).trim() !== "" && r.text.trim() === t.slice(1).trim() : t !== "" && r.text.includes(t)))) return true;
-  return !!rule.categoryName && r.category === rule.categoryName;
+  return matches(rule, r);
 }
 const hasMatcher = (rule: PlanRuleFacts): boolean => rule.terms.length > 0 || !!rule.categoryName;
 
@@ -147,43 +160,87 @@ function retiring(facts: CardPlanFacts, out: Out): void {
 }
 
 function periodOf(rule: PlanRuleFacts, today: string): { start: string; end: string } {
-  if (rule.period === "yearly") return { start: `${today.slice(0, 4)}-01-01`, end: `${today.slice(0, 4)}-12-31` };
-  return monthBounds(today);
+  return periodBounds(rule.period, today);
 }
 
 const daysBetween = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
-/** 3. Periodic credits: used, or not yet; flagged from 5 days before the period ends. */
-function credits(facts: CardPlanFacts, out: Out): void {
-  // A credit rule names the merchant or category that uses it; one with neither (old data) cannot be judged and raises no line.
-  for (const rule of facts.rules.filter((r) => r.kind === "credit" && hasMatcher(r))) {
+const PER: Record<string, string> = { monthly: "this month", quarterly: "this quarter", halfyear: "this half-year", yearly: "this year" };
+const endsIn = (end: string, left: number): string => (left === 0 ? "Ends today" : `Ends ${plainDay(end)}, ${word(left, "day", "days")} left`);
+
+/** 3. Periodic credits: used, part used, or not yet; flagged from 5 days before the period ends. */
+function credits(facts: CardPlanFacts, out: Out, input: GibInput): void {
+  // A credit rule names the merchant, category or money-back row that uses it; one with none (old data) cannot be judged and raises no line.
+  for (const rule of facts.rules.filter((r) => r.kind === "credit" && (hasMatcher(r) || (r.creditTerms?.length ?? 0) > 0))) {
     const acct = accountOf(facts, rule.accountKey);
     if (!acct || !acct.linked) {
       out.cannotSee.push(unlinked(rule, acct, rule.accountKey));
       continue;
     }
     const { start, end } = periodOf(rule, facts.today);
-    const inPeriod = facts.rows.filter((r) => onAccount(acct)(r) && r.date >= start && r.date <= facts.today && r.date <= end);
-    // A matching row on the account is the use.
-    const used = inPeriod.filter((r) => matchesRule(rule, r));
-    const per = rule.period === "yearly" ? "this year" : "this month";
+    const at = creditPeriod(input, input.rules.find((r) => r.ref === rule.ref)!, start, end);
+    const per = PER[rule.period ?? "monthly"] ?? "this month";
     const amt = rule.amount != null ? `${say(rule.amount)} ` : "";
-    if (used.length > 0) {
-      const last = [...used].sort((a, b) => (a.date < b.date ? 1 : -1))[0]!;
-      out.followed.push({ check: "credit", key: `credit:${rule.ref}:${start}`, text: `${rule.label}: ${amt}credit used ${per}, ${plainDay(last.date)}.`, ruleRef: rule.ref, txnIds: ids(used), flag: false, severity: "info" });
+    const txnIds = at.matchedIds.slice(0, LINE_ROWS_MAX);
+    if (at.items.length > 0 && at.gotCents >= at.amountCents) {
+      const last = at.items.map((i) => i.date).sort().pop()!;
+      out.followed.push({ check: "credit", key: `credit:${rule.ref}:${start}`, text: `${rule.label}: ${amt}credit used ${per}, ${plainDay(last)}.`, ruleRef: rule.ref, txnIds, flag: false, severity: "info" });
       continue;
     }
     const left = daysBetween(facts.today, end);
-    const flag = left <= CREDIT_WARN_DAYS;
+    const said = at.gotCents > 0 ? `${say(at.gotCents / 100)} of ${amt}credit used ${per}: ${say((at.amountCents - at.gotCents) / 100)} left` : `${amt}credit not used ${per}`;
     out.comingUp.push({
       check: "credit",
       key: `credit:${rule.ref}:${start}`,
-      text: `${rule.label}: ${amt}credit not used ${per}. ${left === 0 ? "Ends today" : `Ends ${plainDay(end)}, ${word(left, "day", "days")} left`}.`,
+      text: `${rule.label}: ${said}. ${endsIn(end, left)}.`,
       ruleRef: rule.ref,
-      txnIds: [],
-      flag,
+      txnIds,
+      flag: left <= CREDIT_WARN_DAYS,
       severity: "info",
-      figures: { daysLeft: left, periodEnd: end },
+      figures: { daysLeft: left, periodEnd: end, left: (at.amountCents - at.gotCents) / 100 },
+    });
+  }
+}
+
+/** 8. A yearly fee about to post, with what the card gave back this fee year. */
+function fees(out: Out, input: GibInput): void {
+  for (const account of input.accounts) {
+    const r = renewalOf(input, account);
+    if (!r || r.daysToFee > FEE_WARN_DAYS) continue;
+    const back = say(r.backCents / 100);
+    const verdict =
+      r.verdict === "keep"
+        ? `It has paid for itself: ${back} back this card year.`
+        : r.verdict === "use_credits"
+          ? `${back} back this card year; the unused credits, ${say(r.unusedCents / 100)}, would cover it.`
+          : `${back} back this card year. Ask for a retention offer.`;
+    out.comingUp.push({
+      check: "fee",
+      key: `fee:${account.key}:${r.feeDate}`,
+      text: `${account.label}: the ${say(r.feeCents / 100)} yearly fee posts ${r.daysToFee === 0 ? "today" : plainDay(r.feeDate)}. ${verdict}`,
+      ruleRef: null,
+      txnIds: [],
+      flag: true,
+      severity: "info",
+      figures: { fee: r.feeCents / 100, back: r.backCents / 100, daysToFee: r.daysToFee },
+    });
+  }
+}
+
+/** 9. A perk whose period is ending with uses left. */
+function perks(out: Out, input: GibInput): void {
+  for (const p of perksNow(input)) {
+    const need = p.count ?? 1;
+    if (p.periodEnd === null || p.daysLeft === null || p.daysLeft > PERK_WARN_DAYS || p.periodStart > input.today || p.uses >= need) continue;
+    out.comingUp.push({
+      check: "perk",
+      key: `perk:${p.ref}:${p.periodStart}`,
+      text: `${p.label}: ${p.uses} of ${need} used. ${endsIn(p.periodEnd, p.daysLeft)}.`,
+      ruleRef: p.ref,
+      txnIds: [],
+      flag: true,
+      severity: "info",
+      figures: { daysLeft: p.daysLeft, periodEnd: p.periodEnd },
     });
   }
 }
@@ -309,11 +366,14 @@ export function buildCardPlanReport(facts: CardPlanFacts): CardPlanReport {
   const out: Out = { followed: [], broken: [], comingUp: [], cannotSee: [] };
   wrongAccount(facts, out);
   retiring(facts, out);
-  credits(facts, out);
+  const input = toGibInput(facts);
+  credits(facts, out, input);
   caps(facts, out);
   recurring(facts, out);
   interest(facts, out);
   postings(facts, out);
+  fees(out, input);
+  perks(out, input);
   // Unlinked accounts that no rule line already said (a retiring account is said above).
   const seen = new Set<string>();
   out.cannotSee = out.cannotSee.filter((l) => (seen.has(l.key) ? false : (seen.add(l.key), true)));

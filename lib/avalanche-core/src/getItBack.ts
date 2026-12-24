@@ -1,0 +1,657 @@
+// "Get it back": what a card costs and what it gives back. Pure functions over the household's own rules, posted rows
+// and hand-made marks: no database, no clock, no model, and no merchant, card or figure of anyone's. Money is whole
+// cents inside; a row's amount is CARD-SIGNED (a charge is positive, money back is negative).
+
+import { addDaysISO, monthBounds } from "./householdTime";
+
+export type GibPeriod = "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+/** What a row did: the card ledger's own words (`classifyCardCredit`). */
+export type GibMoney = "purchase" | "other_charge" | "refund" | "payment" | "other_credit";
+export type GibSource = "rows" | "charge" | "mark" | "not_linked";
+export type GibState = "used" | "partial" | "missed" | "open" | "coming" | "not_linked";
+export type GibVerdict = "keep" | "use_credits" | "ask_offer";
+
+/** The next fee is this close: the renewal is shown. */
+export const RENEWAL_SHOW_DAYS = 45;
+
+export interface GibAccount {
+  key: string;
+  label: string;
+  linked: boolean;
+  isCard: boolean;
+  annualFee: number | null;
+  feeMonth: number | null;
+  feeDay: number | null;
+  rewardKind: "cash" | "points" | null;
+  /** Dollars one point is worth. */
+  pointValue: number | null;
+}
+
+export interface GibRule {
+  ref: string;
+  kind: string;
+  label: string;
+  accountKey: string | null;
+  /** Lower-cased. */
+  terms: string[];
+  categoryName: string | null;
+  creditTerms: string[];
+  amount: number | null;
+  period: GibPeriod | null;
+  fromDate: string | null;
+  dueDate: string | null;
+  needsEnroll: boolean;
+  how: string | null;
+  rate: number | null;
+  count: number | null;
+}
+
+export interface GibRow {
+  id: string;
+  date: string;
+  /** The plan account the row is on, if one matched. */
+  accountKey: string | null;
+  /** True when the row came from a linked bank or card account. */
+  onAccount: boolean;
+  /** Card-signed cents: a charge is positive. */
+  cents: number;
+  money: GibMoney;
+  /** Lower-cased description and category name. */
+  text: string;
+  category: string | null;
+  /** A fee or interest charge: no reward is paid on it. */
+  noReward: boolean;
+}
+
+export interface GibMark {
+  id: string;
+  ruleRef: string;
+  usedOn: string;
+}
+
+export interface GibInput {
+  today: string;
+  accounts: GibAccount[];
+  rules: GibRule[];
+  rows: GibRow[];
+  marks: GibMark[];
+}
+
+/** One row's part of a figure. */
+export interface GibItem {
+  /** The row's id; a mark's id for `kind: "mark"`. */
+  id: string;
+  date: string;
+  accountKey: string | null;
+  ruleRef: string | null;
+  /** What it adds to the figure. */
+  cents: number;
+  /** The spend counted (refunds negative); null when the figure is not spend. */
+  spendCents: number | null;
+  kind: "purchase" | "refund" | "credit" | "mark";
+}
+
+const toCents = (n: number): number => Math.round(n * 100);
+const dollars = (c: number): number => (c === 0 ? 0 : c / 100);
+const daysBetween = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+const byDate = <T extends { date: string; id: string }>(a: T, b: T): number => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const sum = <T>(list: T[], f: (x: T) => number): number => list.reduce((t, x) => t + f(x), 0);
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+/** A row matches by any of the words in its description (a word starting with "=" must equal the whole description), or by its category. */
+export function matchesRule(rule: { terms: string[]; categoryName: string | null }, r: { text: string; category: string | null }): boolean {
+  if (rule.terms.some((t) => (t.startsWith("=") ? t.slice(1).trim() !== "" && r.text.trim() === t.slice(1).trim() : t !== "" && r.text.includes(t)))) return true;
+  return !!rule.categoryName && r.category === rule.categoryName;
+}
+const hasMatcher = (r: GibRule): boolean => r.terms.length > 0 || !!r.categoryName;
+
+/** The calendar month, quarter, half-year or year that holds `day`. */
+export function periodBounds(period: GibPeriod | null, day: string): { start: string; end: string } {
+  const year = day.slice(0, 4);
+  if (period === "yearly") return { start: `${year}-01-01`, end: `${year}-12-31` };
+  if (period === "quarterly" || period === "halfyear") {
+    const span = period === "quarterly" ? 3 : 6;
+    const first = Math.floor((Number(day.slice(5, 7)) - 1) / span) * span + 1;
+    return { start: `${year}-${pad(first)}-01`, end: monthBounds(`${year}-${pad(first + span - 1)}-01`).end };
+  }
+  const { start, end } = monthBounds(day);
+  return { start, end };
+}
+
+/** Every period of one calendar year, in order. */
+export function periodsOfYear(period: GibPeriod | null, year: number): { start: string; end: string }[] {
+  const out: { start: string; end: string }[] = [];
+  for (let day = `${year}-01-01`; day.startsWith(String(year)); ) {
+    const p = periodBounds(period, day);
+    out.push(p);
+    day = addDaysISO(p.end, 1);
+  }
+  return out;
+}
+
+// ── Credits and perks ───────────────────────────────────────────────────────
+
+export interface GibCreditPeriod {
+  start: string;
+  end: string;
+  state: GibState;
+  source: GibSource;
+  gotCents: number;
+  amountCents: number;
+  uses: number;
+  items: GibItem[];
+  /** Every row that matched, for a line that opens them. */
+  matchedIds: string[];
+}
+
+const marksIn = (marks: GibMark[], ref: string, start: string, end: string): GibMark[] =>
+  marks.filter((m) => m.ruleRef === ref && m.usedOn >= start && m.usedOn <= end).sort((a, b) => (a.usedOn < b.usedOn ? -1 : a.usedOn > b.usedOn ? 1 : a.id < b.id ? -1 : 1));
+
+/**
+ * What one credit rule got in one period. With `creditTerms`: the money-back rows on the card that match them, capped at
+ * the amount. Without: the whole amount once a matching charge exists. A mark counts as the whole amount. An account the
+ * app does not link cannot be judged.
+ */
+export function creditPeriod(input: GibInput, rule: GibRule, start: string, end: string): GibCreditPeriod {
+  const amountCents = toCents(rule.amount ?? 0);
+  const marks = marksIn(input.marks, rule.ref, start, end);
+  const base = { start, end, amountCents, uses: marks.length, items: [] as GibItem[], matchedIds: [] as string[] };
+  const account = input.accounts.find((a) => a.key === rule.accountKey);
+  if (!account || !account.linked) return { ...base, state: "not_linked", source: "not_linked", gotCents: 0 };
+  const rows = input.rows.filter((r) => r.accountKey === rule.accountKey && r.date >= start && r.date <= end && r.date <= input.today).sort(byDate);
+  let source: GibSource = rule.creditTerms.length > 0 ? "rows" : "charge";
+  const items: GibItem[] = [];
+  let got = 0;
+  let matched: GibRow[] = [];
+  if (rule.creditTerms.length > 0) {
+    matched = rows.filter((r) => r.cents < 0 && (r.money === "refund" || r.money === "other_credit") && matchesRule({ terms: rule.creditTerms, categoryName: null }, r));
+    for (const r of matched) {
+      const take = Math.min(-r.cents, amountCents - got);
+      if (take <= 0) continue;
+      got += take;
+      items.push({ id: r.id, date: r.date, accountKey: rule.accountKey, ruleRef: rule.ref, cents: take, spendCents: null, kind: "credit" });
+    }
+  } else if (hasMatcher(rule)) {
+    matched = rows.filter((r) => r.cents > 0 && r.money !== "payment" && matchesRule(rule, r));
+    const first = matched[0];
+    if (first && amountCents > 0) {
+      got = amountCents;
+      items.push({ id: first.id, date: first.date, accountKey: rule.accountKey, ruleRef: rule.ref, cents: got, spendCents: null, kind: "purchase" });
+    }
+  }
+  if (got < amountCents && marks.length > 0) {
+    const m = marks[0]!;
+    items.push({ id: m.id, date: m.usedOn, accountKey: rule.accountKey, ruleRef: rule.ref, cents: amountCents - got, spendCents: null, kind: "mark" });
+    got = amountCents;
+    source = "mark";
+  }
+  const state: GibState = start > input.today ? "coming" : got >= amountCents ? "used" : got > 0 ? "partial" : end < input.today ? "missed" : "open";
+  return { ...base, state, source, gotCents: got, items, matchedIds: matched.map((r) => r.id) };
+}
+
+const creditRules = (input: GibInput): GibRule[] => input.rules.filter((r) => r.kind === "credit" && (r.amount ?? 0) > 0 && !!r.period && r.period !== "once" && input.accounts.some((a) => a.key === r.accountKey));
+
+export interface GibPerkPeriod {
+  start: string;
+  /** Null: a one-time perk with no last day. */
+  end: string | null;
+  state: GibState;
+  uses: number;
+  marks: GibMark[];
+}
+
+/** A perk is used by hand. `once` runs from its start to its due day; every mark ever made counts. */
+export function perkPeriod(input: GibInput, rule: GibRule, start: string, end: string | null): GibPerkPeriod {
+  const marks = rule.period === "once" ? marksIn(input.marks, rule.ref, "0000-00-00", "9999-99-99") : marksIn(input.marks, rule.ref, start, end ?? "9999-99-99");
+  const need = rule.count ?? 1;
+  const state: GibState = start > input.today ? "coming" : marks.length >= need ? "used" : marks.length > 0 ? "partial" : end !== null && end < input.today ? "missed" : "open";
+  return { start, end, state, uses: marks.length, marks };
+}
+
+const perkNow = (input: GibInput, rule: GibRule): GibPerkPeriod => {
+  if (rule.period === "once") return perkPeriod(input, rule, rule.fromDate ?? `${input.today.slice(0, 4)}-01-01`, rule.dueDate);
+  const p = periodBounds(rule.period, input.today);
+  return perkPeriod(input, rule, p.start, p.end);
+};
+
+export interface GibPerkNow {
+  ref: string;
+  label: string;
+  cardKey: string;
+  period: GibPeriod;
+  count: number | null;
+  uses: number;
+  periodStart: string;
+  periodEnd: string | null;
+  daysLeft: number | null;
+  how: string | null;
+  marks: { id: string; usedOn: string }[];
+}
+
+/** Each perk in the period that holds today. */
+export function perksNow(input: GibInput): GibPerkNow[] {
+  return input.rules
+    .filter((r) => r.kind === "perk" && !!r.accountKey && !!r.period)
+    .map((r) => {
+      const p = perkNow(input, r);
+      return {
+        ref: r.ref,
+        label: r.label,
+        cardKey: r.accountKey!,
+        period: r.period!,
+        count: r.count,
+        uses: p.uses,
+        periodStart: p.start,
+        periodEnd: p.end,
+        daysLeft: p.end === null || p.end < input.today ? null : daysBetween(input.today, p.end),
+        how: r.how,
+        marks: [...p.marks].reverse().slice(0, 50).map((m) => ({ id: m.id, usedOn: m.usedOn })),
+      };
+    });
+}
+
+// ── Rewards ─────────────────────────────────────────────────────────────────
+
+/** Dollars per dollar of spend. A cash rate is already that; a point rate is worth its point value. */
+const unitOf = (account: GibAccount): number => (account.rewardKind === "points" ? (account.pointValue ?? 0) : 1);
+const bestFirst = (a: GibRule, b: GibRule): number => (b.rate ?? 0) - (a.rate ?? 0) || (a.ref < b.ref ? -1 : 1);
+const earnRulesOf = (input: GibInput, key: string): GibRule[] => input.rules.filter((r) => r.kind === "earn" && r.accountKey === key && (r.rate ?? 0) > 0).sort(bestFirst);
+/** A rule that names the row beats the base rule; among matches the highest rate wins. */
+const pickEarn = (rules: GibRule[], row: { text: string; category: string | null }): GibRule | undefined => rules.find((r) => hasMatcher(r) && matchesRule(r, row)) ?? rules.find((r) => !hasMatcher(r));
+/** Where spend goes past a cap: the next base rate, never one already passed through. */
+const nextBase = (rules: GibRule[], seen: ReadonlySet<string>): GibRule | undefined => rules.find((r) => !hasMatcher(r) && !seen.has(r.ref));
+
+export interface GibEarnRuleTotal {
+  ref: string;
+  label: string;
+  rate: number;
+  spendCents: number;
+  earnedCents: number;
+  points: number;
+  capCents: number | null;
+  capUsedCents: number | null;
+}
+
+export interface GibEarnAccount {
+  /** Net real spend on the account. */
+  spendCents: number;
+  earnedCents: number;
+  points: number;
+  rules: GibEarnRuleTotal[];
+  /** One per row and rule; `cents` is the reward, adding up to each rule's total. */
+  items: GibItem[];
+}
+
+/**
+ * One calendar year's rewards on one account. Spend is purchases less refunds (a row that is one of the card's credits is
+ * not a refund). A capped rule applies its rate up to the cap, in date order; the rest earns the base rate. Each rule's
+ * total is rounded to the cent once, and the rows' shares are apportioned so they add up to it.
+ */
+export function earnForYear(input: GibInput, account: GibAccount, year: number): GibEarnAccount {
+  const rules = earnRulesOf(input, account.key);
+  const creditWords = input.rules.filter((r) => r.kind === "credit" && r.accountKey === account.key && r.creditTerms.length > 0);
+  const rows = input.rows
+    .filter((r) => r.accountKey === account.key && r.date >= `${year}-01-01` && r.date <= `${year}-12-31` && r.date <= input.today && !r.noReward)
+    .filter((r) => (r.money === "purchase" && r.cents > 0) || (r.money === "refund" && r.cents < 0 && !creditWords.some((c) => matchesRule({ terms: c.creditTerms, categoryName: null }, r))))
+    .sort(byDate);
+
+  const used = new Map<string, number>();
+  const spilled = new Map<string, number>();
+  const allocations: { row: GibRow; ref: string | null; cents: number }[] = [];
+  const capOf = (r: GibRule): number | null => (r.amount != null && r.amount > 0 ? toCents(r.amount) : null);
+
+  for (const row of rows) {
+    const parts = new Map<string | null, number>();
+    const put = (ref: string | null, cents: number) => cents !== 0 && parts.set(ref, (parts.get(ref) ?? 0) + cents);
+    const seen = new Set<string>();
+    let rule = pickEarn(rules, row);
+    let left = Math.abs(row.cents);
+    const sign = row.cents > 0 ? 1 : -1;
+    while (left > 0) {
+      if (!rule) {
+        put(null, sign * left);
+        break;
+      }
+      seen.add(rule.ref);
+      const cap = capOf(rule);
+      if (cap === null) {
+        put(rule.ref, sign * left);
+        break;
+      }
+      const now = used.get(rule.ref) ?? 0;
+      if (sign > 0) {
+        const take = Math.min(left, Math.max(0, cap - now));
+        used.set(rule.ref, now + take);
+        put(rule.ref, take);
+        left -= take;
+        if (left > 0) spilled.set(rule.ref, (spilled.get(rule.ref) ?? 0) + left);
+        rule = left > 0 ? nextBase(rules, seen) : rule;
+      } else {
+        // A refund comes back out of what spilled past the cap first, then out of the capped spend.
+        const over = Math.min(left, spilled.get(rule.ref) ?? 0);
+        if (over > 0) {
+          spilled.set(rule.ref, spilled.get(rule.ref)! - over);
+          put(nextBase(rules, seen)?.ref ?? null, -over);
+          left -= over;
+        }
+        // May go below zero (a refund before its purchase): the cap is on the year's net spend.
+        used.set(rule.ref, now - left);
+        put(rule.ref, -left);
+        break;
+      }
+    }
+    for (const [ref, cents] of parts) allocations.push({ row, ref, cents });
+  }
+
+  const unit = unitOf(account);
+  const items: GibItem[] = [];
+  const running = new Map<string, { spend: number; earned: number }>();
+  for (const a of allocations) {
+    const rule = rules.find((r) => r.ref === a.ref);
+    let earned = 0;
+    if (rule) {
+      const t = running.get(rule.ref) ?? { spend: 0, earned: 0 };
+      t.spend += a.cents;
+      const total = Math.round(t.spend * rule.rate! * unit);
+      earned = total - t.earned;
+      t.earned = total;
+      running.set(rule.ref, t);
+    }
+    items.push({ id: a.row.id, date: a.row.date, accountKey: account.key, ruleRef: a.ref, cents: earned, spendCents: a.cents, kind: a.row.cents > 0 ? "purchase" : "refund" });
+  }
+
+  const totals: GibEarnRuleTotal[] = rules.map((r) => {
+    const t = running.get(r.ref) ?? { spend: 0, earned: 0 };
+    const cap = capOf(r);
+    return { ref: r.ref, label: r.label, rate: r.rate!, spendCents: t.spend, earnedCents: t.earned, points: account.rewardKind === "points" ? Math.round(t.spend * r.rate!) / 100 : 0, capCents: cap, capUsedCents: cap === null ? null : Math.max(0, used.get(r.ref) ?? 0) };
+  });
+  return {
+    spendCents: sum(rows, (r) => r.cents),
+    earnedCents: sum(totals, (t) => t.earnedCents),
+    points: Math.round(sum(totals, (t) => t.points) * 100) / 100,
+    rules: totals,
+    items,
+  };
+}
+
+// ── Money left on the table ─────────────────────────────────────────────────
+
+/**
+ * Purchases a `merchant_account` rule puts on one account that landed on another: what that account would have earned
+ * for the row, less what the row earned where it landed (nothing off the plan). Never negative.
+ */
+export function leftOnTable(input: GibInput, year: number): GibItem[] {
+  const merchants = input.rules.filter((r) => r.kind === "merchant_account" && hasMatcher(r) && input.accounts.some((a) => a.key === r.accountKey));
+  if (merchants.length === 0) return [];
+  const earned = new Map(input.accounts.map((a) => [a.key, earnForYear(input, a, year)] as const));
+  const rateOf = new Map(input.rules.filter((r) => r.kind === "earn").map((r) => [r.ref, r.rate ?? 0] as const));
+  const diverted = new Map<string, number>();
+  const out: GibItem[] = [];
+  const rows = input.rows.filter((r) => r.onAccount && r.money === "purchase" && r.cents > 0 && !r.noReward && r.date >= `${year}-01-01` && r.date <= `${year}-12-31` && r.date <= input.today).sort(byDate);
+  for (const row of rows) {
+    const hits = merchants.filter((m) => (!m.fromDate || row.date >= m.fromDate) && matchesRule(m, row));
+    if (hits.length === 0 || hits.some((m) => m.accountKey === row.accountKey)) continue;
+    const landed = input.accounts.find((a) => a.key === row.accountKey);
+    const actual = landed ? sum(earned.get(landed.key)!.items.filter((i) => i.id === row.id), (i) => (i.spendCents ?? 0) * (rateOf.get(i.ruleRef ?? "") ?? 0) * unitOf(landed)) : 0;
+    let best: { lost: number; cap: string | null; eligible: number } | null = null;
+    for (const m of hits) {
+      const target = input.accounts.find((a) => a.key === m.accountKey)!;
+      const rules = earnRulesOf(input, target.key);
+      const rule = pickEarn(rules, row);
+      if (!rule) continue;
+      let eligible = row.cents;
+      let spillRate = 0;
+      const capped = rule.amount != null && rule.amount > 0;
+      if (capped) {
+        const spent = sum(earned.get(target.key)!.items.filter((i) => i.ruleRef === rule.ref && i.date <= row.date), (i) => i.spendCents ?? 0);
+        eligible = Math.min(row.cents, Math.max(0, toCents(rule.amount!) - spent - (diverted.get(rule.ref) ?? 0)));
+        spillRate = nextBase(rules, new Set([rule.ref]))?.rate ?? 0;
+      }
+      const lost = Math.max(0, Math.round((eligible * rule.rate! + (row.cents - eligible) * spillRate) * unitOf(target) - actual));
+      if (!best || lost > best.lost) best = { lost, cap: capped ? rule.ref : null, eligible };
+    }
+    if (!best || best.lost === 0) continue;
+    if (best.cap) diverted.set(best.cap, (diverted.get(best.cap) ?? 0) + best.eligible);
+    out.push({ id: row.id, date: row.date, accountKey: row.accountKey, ruleRef: null, cents: best.lost, spendCents: row.cents, kind: "purchase" });
+  }
+  return out;
+}
+
+// ── The fee year ────────────────────────────────────────────────────────────
+
+/** The day the yearly fee posts in `year` (a day past the month's end posts on its last day). */
+export function feeDateOf(account: Pick<GibAccount, "annualFee" | "feeMonth" | "feeDay">, year: number): string | null {
+  if (account.annualFee == null || account.feeMonth == null) return null;
+  const month = `${year}-${pad(account.feeMonth)}`;
+  const last = monthBounds(`${month}-01`).end;
+  const day = `${month}-${pad(account.feeDay ?? 1)}`;
+  return day > last ? last : day;
+}
+
+/** The fee year that today is in: it ends the day before the next fee posts (today's fee closes the year before it). */
+export function feeWindow(account: Pick<GibAccount, "annualFee" | "feeMonth" | "feeDay">, today: string): { start: string; end: string; next: string; daysToFee: number } | null {
+  const year = Number(today.slice(0, 4));
+  const thisYear = feeDateOf(account, year);
+  if (!thisYear) return null;
+  const nextYear = thisYear >= today ? year : year + 1;
+  const next = feeDateOf(account, nextYear)!;
+  return { start: feeDateOf(account, nextYear - 1)!, end: addDaysISO(next, -1), next, daysToFee: daysBetween(today, next) };
+}
+
+/** The credit and reward rows dated inside a window, for one account. */
+export function windowItems(input: GibInput, account: GibAccount, from: string, to: string): { credits: GibItem[]; earned: GibItem[] } {
+  const credits: GibItem[] = [];
+  const earned: GibItem[] = [];
+  const inside = (i: GibItem) => i.date >= from && i.date <= to;
+  for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year += 1) {
+    for (const rule of creditRules(input).filter((r) => r.accountKey === account.key)) {
+      for (const p of periodsOfYear(rule.period, year)) credits.push(...creditPeriod(input, rule, p.start, p.end).items.filter(inside));
+    }
+    earned.push(...earnForYear(input, account, year).items.filter((i) => i.ruleRef !== null && inside(i)));
+  }
+  return { credits, earned };
+}
+
+export interface GibRenewal {
+  show: boolean;
+  verdict: GibVerdict;
+  daysToFee: number;
+  feeDate: string;
+  windowStart: string;
+  windowEnd: string;
+  backCents: number;
+  feeCents: number;
+  unusedCents: number;
+  items: GibItem[];
+}
+
+/** Keep the card when it has paid its fee; else whether the credits still claimable would; else ask for an offer. */
+export function renewalOf(input: GibInput, account: GibAccount): GibRenewal | null {
+  const w = feeWindow(account, input.today);
+  if (!w) return null;
+  const { credits, earned } = windowItems(input, account, w.start, w.end);
+  const items = [...credits, ...earned];
+  const backCents = sum(items, (i) => i.cents);
+  const feeCents = toCents(account.annualFee!);
+  // On the fee day the card year has already ended: nothing more can be claimed against this fee.
+  let unusedCents = 0;
+  for (const rule of creditRules(input).filter((r) => r.accountKey === account.key && w.end >= input.today)) {
+    for (let p = periodBounds(rule.period, input.today); p.start <= w.end; p = periodBounds(rule.period, addDaysISO(p.end, 1))) {
+      unusedCents += p.start <= input.today ? Math.max(0, toCents(rule.amount!) - creditPeriod(input, rule, p.start, p.end).gotCents) : toCents(rule.amount!);
+    }
+  }
+  const verdict: GibVerdict = backCents >= feeCents ? "keep" : backCents + unusedCents >= feeCents ? "use_credits" : "ask_offer";
+  return { show: w.daysToFee <= RENEWAL_SHOW_DAYS, verdict, daysToFee: w.daysToFee, feeDate: w.next, windowStart: w.start, windowEnd: w.end, backCents, feeCents, unusedCents, items };
+}
+
+// ── The page ────────────────────────────────────────────────────────────────
+
+const merged = (items: GibItem[]): GibItem[] => {
+  const out = new Map<string, GibItem>();
+  for (const i of items) {
+    const key = `${i.kind}:${i.id}`;
+    const at = out.get(key);
+    if (!at) out.set(key, { ...i });
+    else {
+      at.cents += i.cents;
+      at.spendCents = at.spendCents === null && i.spendCents === null ? null : (at.spendCents ?? 0) + (i.spendCents ?? 0);
+    }
+  }
+  return [...out.values()];
+};
+
+/** The whole page for one calendar year, and the rows behind each of its figures. */
+export function computeGetItBack(input: GibInput, year: number) {
+  const { today } = input;
+  const credits = creditRules(input);
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+
+  const creditCells = new Map(credits.map((r) => [r.ref, periodsOfYear(r.period, year).map((p) => creditPeriod(input, r, p.start, p.end))] as const));
+  const shown = input.accounts.filter((a) => a.isCard || a.annualFee != null || a.rewardKind != null || input.rules.some((r) => r.accountKey === a.key && (r.kind === "credit" || r.kind === "earn" || r.kind === "perk")));
+  const cardData = shown.map((account) => {
+    const creditItems = credits.filter((r) => r.accountKey === account.key).flatMap((r) => creditCells.get(r.ref)!.flatMap((c) => c.items));
+    return { account, creditItems, earn: earnForYear(input, account, year), renewal: renewalOf(input, account) };
+  });
+  const left = leftOnTable(input, year);
+
+  const cards = cardData.map(({ account, creditItems, earn, renewal }) => {
+    const creditCents = sum(creditItems, (i) => i.cents);
+    const backCents = creditCents + earn.earnedCents;
+    return {
+      key: account.key,
+      label: account.label,
+      linked: account.linked,
+      rewardKind: account.rewardKind,
+      pointValue: account.pointValue,
+      annualFee: account.annualFee,
+      feeDate: feeDateOf(account, year),
+      credits: dollars(creditCents),
+      cashBack: dollars(earn.earnedCents),
+      points: earn.points,
+      back: dollars(backCents),
+      net: dollars(backCents - toCents(account.annualFee ?? 0)),
+      spend: dollars(earn.spendCents),
+      renewal: renewal && {
+        show: renewal.show,
+        verdict: renewal.verdict,
+        daysToFee: renewal.daysToFee,
+        windowStart: renewal.windowStart,
+        windowEnd: renewal.windowEnd,
+        back: dollars(renewal.backCents),
+        fee: dollars(renewal.feeCents),
+        unusedCredits: dollars(renewal.unusedCents),
+      },
+      earn: earn.rules.map((t) => ({ ref: t.ref, label: t.label, rate: t.rate, spend: dollars(t.spendCents), earned: dollars(t.earnedCents), points: t.points, cap: t.capCents === null ? null : dollars(t.capCents), capUsed: t.capUsedCents === null ? null : dollars(t.capUsedCents) })),
+    };
+  });
+
+  const doNow = credits
+    .flatMap((rule) => {
+      const p = periodBounds(rule.period, today);
+      const c = creditPeriod(input, rule, p.start, p.end);
+      if (c.gotCents >= c.amountCents) return [];
+      return [{ ref: rule.ref, label: rule.label, cardKey: rule.accountKey!, amount: dollars(c.amountCents), got: dollars(c.gotCents), left: dollars(c.amountCents - c.gotCents), periodStart: p.start, periodEnd: p.end, daysLeft: daysBetween(today, p.end), needsEnroll: rule.needsEnroll, how: rule.how, source: c.source }];
+    })
+    .sort((a, b) => Number(b.needsEnroll) - Number(a.needsEnroll) || a.periodEnd.localeCompare(b.periodEnd) || a.ref.localeCompare(b.ref));
+
+  const span = (start: string, end: string) => {
+    const from = start < yearStart ? 1 : Number(start.slice(5, 7));
+    const to = end > yearEnd ? 12 : Number(end.slice(5, 7));
+    return { monthStart: from, monthSpan: Math.max(1, to - from + 1) };
+  };
+  const schedule = [
+    ...credits.map((rule) => ({
+      ref: rule.ref,
+      label: rule.label,
+      cardKey: rule.accountKey!,
+      kind: "credit" as const,
+      period: rule.period!,
+      amount: rule.amount,
+      count: rule.count,
+      cells: creditCells.get(rule.ref)!.map((c) => ({ periodStart: c.start, periodEnd: c.end, ...span(c.start, c.end), state: c.state, got: dollars(c.gotCents), amount: rule.amount, uses: c.uses })),
+    })),
+    ...input.rules
+      .filter((r) => r.kind === "perk" && !!r.accountKey && !!r.period)
+      .map((rule) => {
+        const periods: { start: string; end: string }[] =
+          rule.period === "once"
+            ? [{ start: rule.fromDate ?? yearStart, end: rule.dueDate ?? yearEnd }].filter((p) => p.start <= yearEnd && p.end >= yearStart)
+            : periodsOfYear(rule.period, year);
+        return {
+          ref: rule.ref,
+          label: rule.label,
+          cardKey: rule.accountKey!,
+          kind: "perk" as const,
+          period: rule.period!,
+          amount: rule.amount,
+          count: rule.count,
+          cells: periods.map((p) => {
+            const at = perkPeriod(input, rule, p.start, p.end);
+            return { periodStart: p.start, periodEnd: p.end, ...span(p.start, p.end), state: at.state, got: 0, amount: rule.amount, uses: at.uses };
+          }),
+        };
+      }),
+  ];
+
+  const whichCard = input.rules
+    .filter((r) => r.kind === "merchant_account" && !!r.accountKey)
+    .flatMap((rule) => {
+      const account = input.accounts.find((a) => a.key === rule.accountKey);
+      if (!account) return [];
+      const like = { text: rule.terms.map((t) => t.replace(/^=/, "")).join(" "), category: rule.categoryName };
+      const earn = pickEarn(earnRulesOf(input, account.key), like);
+      return [{ ref: rule.ref, label: rule.label, cardKey: account.key, earnRef: earn?.ref ?? null, rate: earn?.rate ?? null, rewardKind: account.rewardKind }];
+    });
+
+  const totalOf = (f: (c: (typeof cards)[number]) => number): number => sum(cards, (c) => toCents(f(c)));
+  const fees = sum(input.accounts, (a) => toCents(a.annualFee ?? 0));
+  const creditTotal = totalOf((c) => c.credits);
+  const cashTotal = totalOf((c) => c.cashBack);
+  const summary = {
+    fees: dollars(fees),
+    credits: dollars(creditTotal),
+    cashBack: dollars(cashTotal),
+    back: dollars(creditTotal + cashTotal),
+    net: dollars(creditTotal + cashTotal - fees),
+    leftOnTable: dollars(sum(left, (i) => i.cents)),
+    creditsAvailable: dollars(sum(doNow, (d) => toCents(d.left))),
+  };
+
+  const view = { asOf: today, year, summary, cards, doNow, schedule, whichCard, perks: perksNow(input).map(({ periodStart: _s, ...p }) => p) };
+
+  /** The rows behind a figure (`cents` adds up to it), or null when the key names nothing. */
+  const itemsFor = (key: string): GibItem[] | null => {
+    const earnedRows = (list: typeof cardData) => list.flatMap((c) => merged(c.earn.items.filter((i) => i.ruleRef !== null)));
+    const creditRows = (list: typeof cardData) => list.flatMap((c) => merged(c.creditItems));
+    if (key === "summary:credits") return creditRows(cardData);
+    if (key === "summary:cashBack") return earnedRows(cardData);
+    if (key === "summary:leftOnTable") return left;
+    const [kind, ref, part, ...rest] = key.split(":");
+    if (rest.length > 0 || !ref) return null;
+    if (kind === "card") {
+      const c = cardData.filter((x) => x.account.key === ref);
+      if (c.length === 0) return null;
+      if (part === "credits") return creditRows(c);
+      if (part === "cashBack") return earnedRows(c);
+      if (part === "spend") return merged(c[0]!.earn.items.map((i) => ({ ...i, cents: i.spendCents ?? 0 })));
+      return null;
+    }
+    if (kind === "credit") {
+      const cell = creditCells.get(ref)?.find((c) => c.start === part);
+      return cell ? cell.items : null;
+    }
+    if (part !== undefined) return null;
+    if (kind === "earn") {
+      const c = cardData.find((x) => x.earn.rules.some((r) => r.ref === ref));
+      return c ? c.earn.items.filter((i) => i.ruleRef === ref) : null;
+    }
+    if (kind === "renewal") {
+      const c = cardData.find((x) => x.account.key === ref);
+      return c?.renewal ? merged(c.renewal.items) : null;
+    }
+    return null;
+  };
+
+  return { view, itemsFor };
+}

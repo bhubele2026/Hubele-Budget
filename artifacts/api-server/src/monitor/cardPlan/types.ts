@@ -1,7 +1,9 @@
+import type { GibMark, GibMoney, GibPeriod } from "@workspace/avalanche-core";
+
 // (Watch: card plan) What the card-plan checks read. Every figure is a stored row's; every rule is a household row
 // (`card_plan_rules`, `card_plan_accounts`). Nothing here names a merchant, a card or a figure.
 
-export type RuleKind = "merchant_account" | "credit" | "cap" | "plan_recurring" | "expected_posting";
+export type RuleKind = "merchant_account" | "credit" | "cap" | "plan_recurring" | "expected_posting" | "earn" | "perk";
 
 export interface PlanAccountFacts {
   key: string;
@@ -11,6 +13,13 @@ export interface PlanAccountFacts {
   linked: boolean;
   /** `plaid_accounts.account_id` of each linked account that matched. */
   plaidAccountIds: string[];
+  /** (Get it back) The yearly fee and how the card pays back. Absent = none stored. */
+  isCard?: boolean;
+  annualFee?: number | null;
+  feeMonth?: number | null;
+  feeDay?: number | null;
+  rewardKind?: "cash" | "points" | null;
+  pointValue?: number | null;
 }
 
 export interface PlanRuleFacts {
@@ -24,10 +33,16 @@ export interface PlanRuleFacts {
   categoryName: string | null;
   /** Dollars. */
   amount: number | null;
-  period: "monthly" | "yearly" | null;
+  period: GibPeriod | null;
   dueDate: string | null;
   /** A row dated before this is not judged by merchant_account / left_account checks; expected_posting starts looking here. Null = no start. */
   fromDate: string | null;
+  /** (Get it back) Words on the money-back row; enrolment, how to use it, the reward rate and the uses per period. */
+  creditTerms?: string[];
+  needsEnroll?: boolean;
+  how?: string | null;
+  rate?: number | null;
+  count?: number | null;
 }
 
 /** One posted row of a linked account, as the checks read it. `amount` is signed dollars: a charge is negative. */
@@ -51,6 +66,10 @@ export interface PlanRow {
   isTransfer: boolean;
   /** True when the row's own bank category says interest charged. */
   interestHint: boolean;
+  /** (Get it back) What the row did on a card, its card-signed cents (a charge positive), and whether a reward skips it. Absent: read from `amount`. */
+  money?: GibMoney;
+  cardCents?: number;
+  noReward?: boolean;
 }
 
 export interface CardPlanFacts {
@@ -59,6 +78,8 @@ export interface CardPlanFacts {
   accounts: PlanAccountFacts[];
   rules: PlanRuleFacts[];
   rows: PlanRow[];
+  /** Uses of a credit or perk marked by hand. */
+  marks?: GibMark[];
   /** Linked credit-card accounts (`account_id`), for the interest check. */
   cardAccountIds: string[];
   /** The first day the loaded rows reach back to. A look-back that starts earlier cannot be judged. Absent = no limit known. */
@@ -78,7 +99,9 @@ export type LineCheck =
   | "recurring"
   | "interest"
   | "posting"
-  | "not_linked";
+  | "not_linked"
+  | "fee"
+  | "perk";
 
 export interface PlanLine {
   check: LineCheck;

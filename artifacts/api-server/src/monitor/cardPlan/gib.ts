@@ -1,0 +1,31 @@
+import type { GibInput, GibRow } from "@workspace/avalanche-core";
+import type { CardPlanFacts, PlanRow } from "./types";
+
+// (Get it back) The card-plan facts as the pure core reads them. A row with no card reading of its own (a hand-built
+// fact) is read from its sign: money out is a purchase, money in is a credit, a transfer is neither.
+
+function toGibRow(r: PlanRow): GibRow {
+  const cents = r.cardCents ?? -Math.round(r.amount * 100);
+  const money = r.money ?? (r.isTransfer ? (cents > 0 ? "other_charge" : "payment") : cents > 0 ? "purchase" : "refund");
+  return { id: r.id, date: r.date, accountKey: r.accountKey, onAccount: r.plaidAccountId !== null, cents, money, text: r.text, category: r.category, noReward: r.noReward ?? r.interestHint };
+}
+
+export function toGibInput(facts: CardPlanFacts): GibInput {
+  return {
+    today: facts.today,
+    accounts: facts.accounts.map((a) => ({
+      key: a.key,
+      label: a.label,
+      linked: a.linked,
+      isCard: a.isCard ?? false,
+      annualFee: a.annualFee ?? null,
+      feeMonth: a.feeMonth ?? null,
+      feeDay: a.feeDay ?? null,
+      rewardKind: a.rewardKind ?? null,
+      pointValue: a.pointValue ?? null,
+    })),
+    rules: facts.rules.map((r) => ({ ...r, creditTerms: r.creditTerms ?? [], needsEnroll: r.needsEnroll ?? false, how: r.how ?? null, rate: r.rate ?? null, count: r.count ?? null })),
+    rows: facts.rows.map(toGibRow),
+    marks: facts.marks ?? [],
+  };
+}

@@ -1,0 +1,162 @@
+// (Get it back) The routes over a real database, on an invented household: made-up cards, merchants and round figures.
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import express, { type Request, type Response, type NextFunction } from "express";
+import { createServer, type Server } from "node:http";
+import { randomUUID } from "node:crypto";
+
+const S = `gib-${process.pid}-${randomUUID().slice(0, 6)}`;
+const OWNER = `${S}-owner`;
+const STRANGER = `${S}-stranger`;
+let HH: string;
+let STRANGER_HH: string;
+let CURRENT_HH: string;
+
+vi.mock("../middlewares/requireAuth", () => ({
+  requireAuth: (req: Request, _res: Response, next: NextFunction) => {
+    req.userId = OWNER;
+    req.actualUserId = OWNER;
+    req.householdId = CURRENT_HH;
+    req.householdOwnerId = OWNER;
+    next();
+  },
+}));
+
+import { db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
+import getItBackRouter from "../routes/getItBack";
+import watchCardPlanRouter from "../routes/watchCardPlan";
+import { createTestHousehold } from "./_helpers/testHousehold";
+
+const app = express();
+app.use(express.json());
+app.use(watchCardPlanRouter);
+app.use(getItBackRouter);
+let server: Server;
+let baseUrl: string;
+
+const call = async (method: string, p: string, body?: unknown) => {
+  const r = await fetch(`${baseUrl}${p}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  return { status: r.status, body: (text ? JSON.parse(text) : null) as any };
+};
+
+const RULES = {
+  accounts: [
+    { key: "blue", label: "Lakeside Blue ··1234", mask: "1234", annualFee: 100, feeMonth: 1, feeDay: 15, rewardKind: "cash" },
+    { key: "gold", label: "Pine Gold ··5678", mask: "5678", annualFee: 200, feeMonth: 6, rewardKind: "points", pointValue: 0.01 },
+  ],
+  rules: [
+    { ref: "blue-base", kind: "earn", label: "Everything", accountKey: "blue", rate: 0.02 },
+    { ref: "gold-base", kind: "earn", label: "Everything", accountKey: "gold", rate: 1 },
+    { ref: "dining", kind: "credit", label: "Dining credit", accountKey: "gold", amount: 10, period: "monthly", creditTerms: ["dining credit"], needsEnroll: true, how: "Enroll on the card's page." },
+    { ref: "pass", kind: "perk", label: "Lounge pass", accountKey: "gold", period: "quarterly", count: 4 },
+    { ref: "grocer", kind: "merchant_account", label: "Corner Grocer", accountKey: "blue", terms: ["corner grocer"] },
+  ],
+};
+
+async function tx(description: string, amount: number, occurredOn: string, account: string, extra: Record<string, unknown> = {}) {
+  await db.insert(transactionsTable).values({ userId: OWNER, householdId: HH, occurredOn, description, amount: amount.toFixed(2), plaidAccountId: `${S}-${account}`, source: "plaid", pending: false, ...extra });
+}
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T18:00:00Z"));
+  HH = (await createTestHousehold(OWNER)).householdId;
+  STRANGER_HH = (await createTestHousehold(STRANGER)).householdId;
+  CURRENT_HH = HH;
+  await new Promise<void>((resolve) => {
+    server = createServer(app).listen(0, () => {
+      const a = server.address();
+      baseUrl = `http://127.0.0.1:${typeof a === "object" && a ? a.port : 0}`;
+      resolve();
+    });
+  });
+  const [item] = await db.insert(plaidItemsTable).values({ userId: OWNER, householdId: HH, itemId: `${S}-item`, accessToken: "synthetic-no-access", institutionName: "Harbor Bank" }).returning({ id: plaidItemsTable.id });
+  await db.insert(plaidAccountsTable).values([
+    { userId: OWNER, householdId: HH, itemId: item!.id, accountId: `${S}-blue`, name: "Lakeside Blue", mask: "1234", type: "credit", subtype: "credit card" },
+    { userId: OWNER, householdId: HH, itemId: item!.id, accountId: `${S}-gold`, name: "Pine Gold", mask: "5678", type: "credit", subtype: "credit card" },
+  ]);
+  expect((await call("POST", "/watch/card-plan/rules", RULES)).status).toBe(200);
+  // 120 small rows: more than one page of rows behind the figure.
+  for (let i = 0; i < 120; i += 1) await tx("HARDWARE STORE", -10, `2026-03-${String((i % 28) + 1).padStart(2, "0")}`, "blue");
+  await tx("CORNER GROCER", -50, "2026-12-02", "gold");
+  await tx("DINING CREDIT", 6, "2026-12-03", "gold");
+  await tx("ONLINE PAYMENT - THANK YOU", 500, "2026-12-04", "blue");
+});
+
+afterAll(async () => {
+  vi.useRealTimers();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+const get = async (p = "") => (await call("GET", `/cards/get-it-back${p}`)).body;
+
+describe("get it back", () => {
+  it("round-trips the new rule and account fields", async () => {
+    const { body } = await call("GET", "/watch/card-plan/rules");
+    expect(body.accounts[1]).toMatchObject({ annualFee: 200, feeMonth: 6, feeDay: null, rewardKind: "points", pointValue: 0.01 });
+    expect(body.rules.find((r: any) => r.ref === "dining")).toMatchObject({ creditTerms: ["dining credit"], needsEnroll: true, how: "Enroll on the card's page." });
+    expect(body.rules.find((r: any) => r.ref === "pass")).toMatchObject({ period: "quarterly", count: 4 });
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [{ ref: "bad", kind: "earn", label: "B", accountKey: "blue" }] })).status).toBe(400);
+  });
+
+  it("computes the page", async () => {
+    const page = await get();
+    expect(page).toMatchObject({ asOf: "2026-12-20", year: 2026, years: [2026, 2027] });
+    expect(page.summary).toEqual({ fees: 300, credits: 6, cashBack: 24.5, back: 30.5, net: -269.5, leftOnTable: 0.5, creditsAvailable: 4 });
+    expect(page.cards.map((c: any) => [c.key, c.spend, c.cashBack, c.points, c.credits, c.feeDate])).toEqual([
+      ["blue", 1200, 24, 0, 0, "2026-01-15"],
+      ["gold", 50, 0.5, 50, 6, "2026-06-01"],
+    ]);
+    expect(page.cards[0].renewal).toMatchObject({ show: true, daysToFee: 26, verdict: "ask_offer", windowStart: "2026-01-15", windowEnd: "2027-01-14", fee: 100, back: 24 });
+    expect(page.doNow).toMatchObject([{ ref: "dining", got: 6, left: 4, source: "rows", daysLeft: 11, needsEnroll: true }]);
+    const next = await get("?year=2027");
+    expect(next.summary).toMatchObject({ fees: 300, back: 0 });
+    expect(next.schedule[0].cells.every((c: any) => c.state === "coming")).toBe(true);
+    expect((await call("GET", "/cards/get-it-back?year=2025")).status).toBe(400);
+  });
+
+  it("returns rows that add up to the figure, capped at 100 with the whole total", async () => {
+    const page = await get();
+    const rows = async (key: string) => (await call("GET", `/cards/get-it-back/rows?key=${encodeURIComponent(key)}`)).body;
+    const cash = await rows("summary:cashBack");
+    expect([cash.total, cash.count, cash.rows.length, cash.truncated, cash.limit]).toEqual([page.summary.cashBack, 121, 100, true, 100]);
+    expect(cash.spendTotal).toBe(1250);
+    expect(cash.rows[0].date >= cash.rows[99].date).toBe(true);
+    for (const [key, figure] of [["summary:credits", page.summary.credits], ["summary:leftOnTable", page.summary.leftOnTable], ["card:gold:cashBack", page.cards[1].cashBack], ["card:gold:spend", page.cards[1].spend], ["credit:dining:2026-12-01", 6], ["earn:gold-base", page.cards[1].earn[0].earned], ["renewal:gold", page.cards[1].renewal.back]] as const) {
+      const got = await rows(key);
+      expect([key, got.total]).toEqual([key, figure]);
+      expect(got.truncated).toBe(false);
+      expect(got.rows.reduce((t: number, r: any) => t + Math.round(r.amount * 100), 0)).toBe(Math.round(figure * 100));
+    }
+    expect((await rows("credit:dining:2026-12-01")).rows[0]).toMatchObject({ kind: "credit", cardKey: "gold", spend: null });
+    expect((await call("GET", "/cards/get-it-back/rows?key=nope")).status).toBe(400);
+    expect((await call("GET", "/cards/get-it-back/rows?key=card:nobody:spend")).status).toBe(404);
+  });
+
+  it("marks a use and takes it back, for this household only", async () => {
+    expect((await call("POST", "/cards/get-it-back/marks", { ruleRef: "pass", usedOn: "2026-12-30" })).status).toBe(400);
+    expect((await call("POST", "/cards/get-it-back/marks", { ruleRef: "grocer", usedOn: "2026-12-10" })).status).toBe(404);
+    const made = await call("POST", "/cards/get-it-back/marks", { ruleRef: "dining", usedOn: "2026-12-10" });
+    expect(made.status).toBe(201);
+    const after = await get();
+    expect(after.doNow).toEqual([]);
+    expect(after.summary.credits).toBe(10);
+    const rows = (await call("GET", "/cards/get-it-back/rows?key=summary:credits")).body;
+    expect(rows.total).toBe(10);
+    expect(rows.rows.map((r: any) => [r.kind, r.amount, r.name])).toEqual([["mark", 4, "Dining credit"], ["credit", 6, expect.any(String)]]);
+
+    CURRENT_HH = STRANGER_HH;
+    const theirs = await get();
+    expect(theirs.cards).toEqual([]);
+    expect(theirs.summary).toMatchObject({ fees: 0, back: 0 });
+    expect((await call("GET", "/cards/get-it-back/rows?key=card:gold:spend")).status).toBe(404);
+    expect((await call("GET", "/cards/get-it-back/rows?key=summary:cashBack")).body.rows).toEqual([]);
+    expect((await call("POST", "/cards/get-it-back/marks", { ruleRef: "dining", usedOn: "2026-12-10" })).status).toBe(404);
+    expect((await call("DELETE", `/cards/get-it-back/marks/${made.body.id}`)).status).toBe(404);
+
+    CURRENT_HH = HH;
+    expect((await call("DELETE", `/cards/get-it-back/marks/${made.body.id}`)).status).toBe(204);
+    expect((await call("DELETE", "/cards/get-it-back/marks/nope")).status).toBe(400);
+    expect((await get()).summary.credits).toBe(6);
+  });
+});
