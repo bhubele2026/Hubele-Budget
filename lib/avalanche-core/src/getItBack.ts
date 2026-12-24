@@ -3,6 +3,7 @@
 // cents inside; a row's amount is CARD-SIGNED (a charge is positive, money back is negative).
 
 import { addDaysISO, monthBounds } from "./householdTime";
+import { matchesCardPaymentPattern, matchesTransferPhrase } from "./spendingRule";
 
 export type GibPeriod = "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
 /** What a row did: the card ledger's own words (`classifyCardCredit`). */
@@ -52,6 +53,8 @@ export interface GibRule {
   how: string | null;
   rate: number | null;
   count: number | null;
+  /** The household day the rule was last saved. */
+  savedOn?: string | null;
 }
 
 export interface GibRow {
@@ -199,6 +202,11 @@ const allocated = new WeakMap<GibInput, Map<string, GibItem[]>>();
 /** The length of the longest of a rule's words found on the row; 0 when none is. */
 const matchLength = (terms: string[], row: GibRow): number => terms.reduce((best, t) => (matchesRule({ terms: [t], categoryName: null }, row) ? Math.max(best, t.replace(/^=/, "").length) : best), 0);
 
+/** The row's own words say it is a card payment or a transfer: never money back, whatever it was filed as. */
+const movesMoney = (r: { text: string }): boolean => matchesCardPaymentPattern(r.text) || matchesTransferPhrase(r.text);
+/** A money-back row one credit rule's words can claim. */
+const claimsCredit = (rule: { creditTerms: string[] }, r: GibRow): boolean => r.cents < 0 && !movesMoney(r) && matchesRule({ terms: rule.creditTerms, categoryName: null }, r);
+
 /**
  * Each money-back row is handed out ONCE across a card's credit rules: the most specific match first (the longest word,
  * then the rule's ref), each rule only up to the room left in its period, never more than the row's own amount.
@@ -212,9 +220,9 @@ function creditAllocations(input: GibInput): Map<string, GibItem[]> {
   for (const account of input.accounts.filter((a) => a.linked)) {
     const own = rules.filter((r) => r.accountKey === account.key);
     if (own.length === 0) continue;
-    // Money back that names a credit IS that credit, however the row was filed (a debt, a transfer, a "payment"):
-    // a real payment never matches a rule's credit words.
-    const rows = input.rows.filter((r) => r.accountKey === account.key && r.date <= input.today && r.cents < 0).sort(byDate);
+    // Money back that names a credit IS that credit, however the row was filed (a debt, a transfer, a "payment"),
+    // unless its own words say it is a payment or a transfer.
+    const rows = input.rows.filter((r) => r.accountKey === account.key && r.date <= input.today && r.cents < 0 && !movesMoney(r)).sort(byDate);
     // Rows only one rule can take go first, so a row with a choice never strands them; then the most specific match.
     const matched = rows
       .map((row) => ({
@@ -280,7 +288,7 @@ export function creditPeriod(input: GibInput, rule: GibRule, start: string, end:
   let got = 0;
   let matched: GibRow[] = [];
   if (rule.creditTerms.length > 0) {
-    matched = rows.filter((r) => r.cents < 0 && matchesRule({ terms: rule.creditTerms, categoryName: null }, r));
+    matched = rows.filter((r) => claimsCredit(rule, r));
     for (const item of creditAllocations(input).get(rule.ref) ?? []) {
       if (item.date < start || item.date > end) continue;
       got += item.cents;
@@ -562,55 +570,88 @@ export function feeDateOf(account: Pick<GibAccount, "annualFee" | "feeMonth" | "
   return day > last ? last : day;
 }
 
-const feeMatches = (day: string, posted: readonly string[]): boolean => posted.some((p) => Math.abs(daysBetween(p, day)) <= FEE_MATCH_DAYS);
+const nearFee = (date: string, day: string): boolean => Math.abs(daysBetween(date, day)) <= FEE_MATCH_DAYS;
 const feeChargeable = (account: Pick<GibAccount, "feeFrom">, day: string): boolean => !account.feeFrom || day >= account.feeFrom;
 
-/** The card's own fee charges: rows on a linked card whose words match its `feeTerms`, up to today. */
+/** A fee the card charged: the day and the cents. */
+export interface GibFeeCharge {
+  date: string;
+  cents: number;
+}
+
+/**
+ * The card's own fee rows: rows on a linked card whose words match its `feeTerms`, up to today. Charges, and money back
+ * that names the fee (a reversal or refund), unless a credit rule claims that row or its words say it is a payment.
+ */
 export function postedFeeRows(input: GibInput, account: GibAccount): GibRow[] {
   const terms = account.feeTerms ?? [];
   if (!account.linked || terms.length === 0) return [];
-  return input.rows.filter((r) => r.accountKey === account.key && r.cents > 0 && r.money !== "payment" && r.date <= input.today && matchesRule({ terms, categoryName: null }, r)).sort(byDate);
+  const credits = creditRules(input).filter((r) => r.accountKey === account.key);
+  return input.rows
+    .filter((r) => r.accountKey === account.key && r.date <= input.today && matchesRule({ terms, categoryName: null }, r))
+    .filter((r) => (r.cents > 0 ? r.money !== "payment" : r.cents < 0 && !movesMoney(r) && !credits.some((c) => claimsCredit(c, r))))
+    .sort(byDate);
 }
 
+const chargesOf = (rows: GibRow[]): GibRow[] => rows.filter((r) => r.cents > 0);
+/** What was charged for one fee date. A reversal does not take a charge off its date: the yearly fee does not come back. */
+const chargedFor = (day: string, charges: readonly GibFeeCharge[]): number => sum(charges.filter((c) => nearFee(c.date, day)), (c) => c.cents);
+/** The charge that dates a fee: the largest near the fee date, then the latest. */
+const anchorOf = (day: string, charges: readonly GibFeeCharge[]): string | null =>
+  charges.filter((c) => nearFee(c.date, day)).sort((a, b) => b.cents - a.cents || (a.date < b.date ? 1 : -1))[0]?.date ?? null;
+
 /**
- * What a card's fees are for one calendar year: every fee charged in it, plus the yearly fee on its fee date when that
- * date is chargeable (on or after `feeFrom`) and no charged fee stands within 45 days of it. A fee with no month on
- * record has no date to match, so it counts once unless a fee was charged in the year.
+ * What a card's fees are for one calendar year: every fee row in it, net, plus what of the yearly fee (`annualFee`: all
+ * the fees expected on that date) is still to come. On a linked card with fee words, what was charged near the date comes
+ * off it; once the date is more than 45 days gone the rest is no longer counted, and with nothing charged at all the fee
+ * reads "not seen". Otherwise the fee counts on its date. A fee with no month on record counts once unless one was charged.
  */
-export function feesOfYear(input: GibInput, account: GibAccount, year: number): { items: GibItem[]; cents: number; scheduledOn: string | null; postedOn: string | null } {
+export function feesOfYear(input: GibInput, account: GibAccount, year: number): { items: GibItem[]; cents: number; scheduledOn: string | null; postedOn: string | null; notSeen: boolean } {
   const posted = postedFeeRows(input, account);
   const inYear = posted.filter((r) => r.date.startsWith(`${year}-`));
-  const items: GibItem[] = inYear.map((r) => ({ id: r.id, date: r.date, accountKey: account.key, ruleRef: null, cents: r.cents, spendCents: null, kind: "purchase" }));
+  const items: GibItem[] = inYear.map((r) => ({ id: r.id, date: r.date, accountKey: account.key, ruleRef: null, cents: r.cents, spendCents: null, kind: r.cents > 0 ? "purchase" : "refund" }));
   let scheduledOn: string | null = null;
+  let notSeen = false;
   if ((account.annualFee ?? 0) > 0) {
     const day = feeDateOf(account, year);
-    const counts = day
-      ? feeChargeable(account, day) && !feeMatches(day, posted.map((r) => r.date))
-      : inYear.length === 0 && (!account.feeFrom || year >= Number(account.feeFrom.slice(0, 4)));
-    if (counts) {
+    const annual = toCents(account.annualFee!);
+    let due = 0;
+    if (!day) {
+      if (chargesOf(inYear).length === 0 && (!account.feeFrom || year >= Number(account.feeFrom.slice(0, 4)))) due = annual;
+    } else if (feeChargeable(account, day)) {
+      if (!account.linked || (account.feeTerms ?? []).length === 0) due = annual;
+      else {
+        const charged = chargedFor(day, chargesOf(posted));
+        if (input.today <= addDaysISO(day, FEE_MATCH_DAYS)) due = Math.max(0, annual - charged);
+        else notSeen = charged === 0;
+      }
+    }
+    if (due > 0) {
       scheduledOn = day;
-      items.push({ id: `fee:${account.key}:${year}`, date: day ?? "", accountKey: account.key, ruleRef: null, cents: toCents(account.annualFee!), spendCents: null, kind: "scheduled" });
+      items.push({ id: `fee:${account.key}:${year}`, date: day ?? "", accountKey: account.key, ruleRef: null, cents: due, spendCents: null, kind: "scheduled" });
     }
   }
-  return { items, cents: sum(items, (i) => i.cents), scheduledOn, postedOn: inYear.at(-1)?.date ?? null };
+  return { items, cents: sum(items, (i) => i.cents), scheduledOn, postedOn: chargesOf(inYear).at(-1)?.date ?? null, notSeen };
 }
 
 /**
- * The fee year that today is in. It ends the day before the next fee: the next fee date on or after `feeFrom` that has not
- * already been charged (`posted`, the days fees were charged). It starts at the latest charged fee, or a later fee date
- * that passed with no charge seen; else at `feeFrom`; else one year before the next fee. Today's fee closes the year before it.
+ * The fee year that today is in. It ends the day before the next fee: the next fee date on or after `feeFrom` that is not
+ * already charged in full. It starts at the charge made for the fee date before that (within 45 days of it), else at that
+ * date, else at `feeFrom`. A fee row anywhere else in the year moves nothing. Today's fee closes the year before it.
  */
-export function feeWindow(account: Pick<GibAccount, "annualFee" | "feeMonth" | "feeDay" | "feeFrom">, today: string, posted: readonly string[] = []): { start: string; end: string; next: string; daysToFee: number } | null {
+export function feeWindow(account: Pick<GibAccount, "annualFee" | "feeMonth" | "feeDay" | "feeFrom">, today: string, charges: readonly GibFeeCharge[] = []): { start: string; end: string; next: string; daysToFee: number } | null {
   const first = Math.max(Number(today.slice(0, 4)), account.feeFrom ? Number(account.feeFrom.slice(0, 4)) : 0);
   if (!feeDateOf(account, first)) return null;
+  const paid = (day: string): boolean => {
+    const charged = chargedFor(day, charges);
+    return charged > 0 && charged >= toCents(account.annualFee!);
+  };
   let nextYear = first;
   let next = feeDateOf(account, nextYear)!;
-  while (nextYear < first + 2 && (next < today || !feeChargeable(account, next) || feeMatches(next, posted))) next = feeDateOf(account, (nextYear += 1))!;
+  while (nextYear < first + 2 && (next < today || !feeChargeable(account, next) || paid(next))) next = feeDateOf(account, (nextYear += 1))!;
   const passed = feeDateOf(account, nextYear - 1)!;
-  const unseen = passed <= today && feeChargeable(account, passed) && !feeMatches(passed, posted) ? passed : null;
-  const charged = posted.filter((d) => d <= today).sort().at(-1) ?? null;
-  const last = [charged, unseen].filter((d): d is string => d !== null).sort().at(-1);
-  const start = last ?? (account.feeFrom && account.feeFrom <= today && account.feeFrom < next ? account.feeFrom : passed);
+  const opened = account.feeFrom && account.feeFrom <= today && account.feeFrom < next ? account.feeFrom : null;
+  const start = anchorOf(passed, charges) ?? (feeChargeable(account, passed) ? passed : (opened ?? passed));
   return { start, end: addDaysISO(next, -1), next, daysToFee: daysBetween(today, next) };
 }
 
@@ -653,11 +694,13 @@ export interface GibRenewal {
   feeCents: number;
   unusedCents: number;
   items: GibItem[];
+  /** The issuer's figure covers part of this fee year and cannot be split, and H2's own count does not earn a verdict. */
+  issuerUnsplit: boolean;
 }
 
 /** Keep the card when it has paid its fee; else whether the credits still claimable would; else ask for an offer. */
 export function renewalOf(input: GibInput, account: GibAccount): GibRenewal | null {
-  const w = feeWindow(account, input.today, postedFeeRows(input, account).map((r) => r.date));
+  const w = feeWindow(account, input.today, chargesOf(postedFeeRows(input, account)));
   if (!w) return null;
   const { credits, earned } = windowItems(input, account, w.start, w.end);
   // The issuer's figure covers one calendar year. A fee year that is exactly that year takes it; any other fee year
@@ -676,8 +719,12 @@ export function renewalOf(input: GibInput, account: GibAccount): GibRenewal | nu
   }
   // No verdict from data the app cannot see: an unlinked card is judged only when marks alone cover the fee, and a cut read not at all.
   const seen: GibVerdict = backCents >= feeCents ? "keep" : backCents + unusedCents >= feeCents ? "use_credits" : "ask_offer";
-  const verdict = input.rowsCut || (!account.linked && seen !== "keep") ? null : seen;
-  return { show: w.daysToFee <= RENEWAL_SHOW_DAYS, verdict, daysToFee: w.daysToFee, feeDate: w.next, windowStart: w.start, windowEnd: w.end, backCents, feeCents, unusedCents, items };
+  // H2's count can be short of the issuer's: with a figure that covers part of this fee year, never "ask for an offer".
+  let overlaps = false;
+  for (let y = year; y <= Number(w.end.slice(0, 4)); y += 1) if (statedReward(input, account, y)) overlaps = true;
+  const issuerUnsplit = overlaps && !stated && seen === "ask_offer";
+  const verdict = input.rowsCut || issuerUnsplit || (!account.linked && seen !== "keep") ? null : seen;
+  return { show: w.daysToFee <= RENEWAL_SHOW_DAYS, verdict, daysToFee: w.daysToFee, feeDate: w.next, windowStart: w.start, windowEnd: w.end, backCents, feeCents, unusedCents, items, issuerUnsplit };
 }
 
 // ── The page ────────────────────────────────────────────────────────────────
@@ -726,10 +773,12 @@ export function computeGetItBack(input: GibInput, year: number) {
       fee: dollars(fee.cents),
       feeDate: fee.scheduledOn,
       feePostedOn: fee.postedOn,
+      feeNotSeen: fee.notSeen,
       credits: dollars(creditCents),
       cashBack: dollars(cashCents),
       estimated: dollars(earn.earnedCents),
       stated: stated ? dollars(stated.cents) : null,
+      statedAsOf: stated ? (input.rules.find((r) => r.ref === stated.ref)?.savedOn ?? null) : null,
       cashBackSource: stated ? ("stated" as const) : ("estimated" as const),
       points: stated && account.rewardKind === "points" ? stated.amount : earn.points,
       back: dollars(backCents),

@@ -94,8 +94,8 @@ const card = (key, label, o) => {
   const back = credits + cashBack;
   return {
     key, label, linked: o.linked, rewardKind: o.kind, pointValue: o.kind === "points" ? 0.006 : null, annualFee: o.fee,
-    fee: o.fee ?? 0, feeDate: o.feePostedOn ? null : o.feeDate, feePostedOn: o.feePostedOn ?? null,
-    credits, cashBack, estimated: cashBack, stated: null, cashBackSource: "estimated", points: sum(e, (x) => x.points), back, net: back - (o.fee ?? 0), spend: sum(e, (x) => x.spend),
+    fee: o.fee ?? 0, feeDate: o.feePostedOn ? null : o.feeDate, feePostedOn: o.feePostedOn ?? null, feeNotSeen: false,
+    credits, cashBack, estimated: cashBack, stated: null, statedAsOf: null, cashBackSource: "estimated", points: sum(e, (x) => x.points), back, net: back - (o.fee ?? 0), spend: sum(e, (x) => x.spend),
     renewal: o.renewal ? { show: true, verdict: o.renewal, daysToFee: o.days, windowStart: "2025-12-01", windowEnd: "2026-11-30", back, fee: o.fee ?? 0, unusedCredits: 40 } : null,
     earn: e,
   };

@@ -16,6 +16,7 @@ import {
   type GibRule,
 } from "@workspace/avalanche-core";
 import { buildCardPlanReport } from "../monitor/cardPlan/checks";
+import { toGibInput } from "../monitor/cardPlan/gib";
 import type { CardPlanFacts, PlanRuleFacts } from "../monitor/cardPlan/types";
 
 const account = (over: Partial<GibAccount> & Pick<GibAccount, "key">): GibAccount => ({ label: over.key, linked: true, isCard: true, annualFee: null, feeMonth: null, feeDay: null, rewardKind: "cash", pointValue: null, ...over });
@@ -436,7 +437,8 @@ describe("fees as charged", () => {
     expect(got.rows.map((i) => i.kind)).toEqual(["purchase"]);
     // 45 days either side counts as that date's fee; 46 does not.
     expect(page(card(), [fee("2026-03-01", 95)]).c.fee).toBe(95);
-    expect(page(card(), [fee("2026-03-02", 95)]).c.fee).toBe(195);
+    const late = page(card(), [fee("2026-03-02", 95)]).c;
+    expect([late.fee, late.feeNotSeen]).toEqual([95, true]);
   });
   it("counts every fee row, two on one day included", () => {
     const got = page(card(), [fee("2026-01-16", 95), fee("2026-01-16", 20.5)]);
@@ -446,17 +448,68 @@ describe("fees as charged", () => {
   it("shows what was charged when the fee changed mid-year", () => {
     const a = card({ annualFee: 200 });
     expect(page(a, [fee("2026-01-15", 95)]).c).toMatchObject({ fee: 95, annualFee: 200 });
-    expect(feeWindow(a, "2026-08-15", ["2026-01-15"])).toMatchObject({ start: "2026-01-15", next: "2027-01-15" });
+    expect(feeWindow(a, "2026-08-15", [{ date: "2026-01-15", cents: 9_500 }])).toMatchObject({ start: "2026-01-15", next: "2027-01-15" });
   });
   it("does not warn of a fee already charged early, and starts the fee year there", () => {
-    expect(feeWindow(card(), "2026-01-05", ["2026-01-03"])).toMatchObject({ start: "2026-01-03", next: "2027-01-15" });
+    expect(feeWindow(card(), "2026-01-05", [{ date: "2026-01-03", cents: 10_000 }])).toMatchObject({ start: "2026-01-03", next: "2027-01-15" });
     // A later date that passed with no charge seen starts the year instead of an old charge.
-    expect(feeWindow(card(), "2026-08-15", ["2024-01-15"])).toMatchObject({ start: "2026-01-15" });
+    expect(feeWindow(card(), "2026-08-15", [{ date: "2024-01-15", cents: 10_000 }])).toMatchObject({ start: "2026-01-15" });
   });
   it("gives an unlinked card only the scheduled fee", () => {
     const got = page(card({ linked: false }), [fee("2026-03-20", 95)]);
     expect(got.c).toMatchObject({ fee: 100, feeDate: "2026-01-15", feePostedOn: null });
     expect(got.rows).toMatchObject([{ kind: "scheduled", id: "fee:blue:2026", date: "2026-01-15", cents: 10_000 }]);
+  });
+  it("nets a reversed fee to nothing, showing both rows, and does not bring the yearly fee back", () => {
+    const june = card({ feeMonth: 6, feeDay: 1 });
+    const rows = [fee("2026-06-01", 100), row("2026-06-10", -100, "membership fee reversal")];
+    for (const today of ["2026-06-20", "2026-08-15"]) {
+      const got = page(june, rows, 2026, { today });
+      expect(got.c).toMatchObject({ fee: 0, feeDate: null, feeNotSeen: false });
+      expect(got.rows.map((i) => [i.kind, i.cents])).toEqual([["purchase", 10_000], ["refund", -10_000]]);
+    }
+    // A row a credit rule claims is that credit, not a reversal.
+    const claimed = rule({ ref: "back", kind: "credit", amount: 100, period: "yearly", creditTerms: ["membership fee reversal"] });
+    expect(page(june, rows, 2026, { rules: [claimed] }).c).toMatchObject({ fee: 100, credits: 100 });
+  });
+  it("counts what of the yearly fee is still to come beside a small extra-card row, until 45 days after", () => {
+    const june = card({ feeMonth: 6, feeDay: 1 });
+    const rows = [fee("2026-04-25", 35)];
+    const soon = page(june, rows, 2026, { today: "2026-05-20" });
+    expect(soon.c).toMatchObject({ fee: 100, feeDate: "2026-06-01", feePostedOn: "2026-04-25", feeNotSeen: false });
+    expect(soon.rows.map((i) => [i.kind, i.cents])).toEqual([["purchase", 3_500], ["scheduled", 6_500]]);
+    // It neither suppresses the warning nor starts a new fee year.
+    expect(renewalOf(input({ today: "2026-05-20", accounts: [june], rows }), june)).toMatchObject({ feeDate: "2026-06-01", show: true, windowStart: "2025-06-01" });
+    expect(page(june, rows, 2026, { today: "2026-07-16" }).c.fee).toBe(100);
+    expect(page(june, rows, 2026, { today: "2026-07-17" }).c).toMatchObject({ fee: 35, feeDate: null, feeNotSeen: false });
+    expect(page(june, [], 2026, { today: "2026-07-17" }).c).toMatchObject({ fee: 0, feeDate: null, feeNotSeen: true });
+    expect(page(card({ feeMonth: 6, feeDay: 1, feeTerms: [] }), [], 2026, { today: "2026-07-17" }).c).toMatchObject({ fee: 100, feeNotSeen: false });
+  });
+  it("keeps the fee year on the charge for the fee date, whatever a later extra-card row says", () => {
+    const june = card({ feeMonth: 6, feeDay: 1 });
+    const quarterly = rule({ ref: "q", kind: "credit", amount: 30, period: "quarterly", creditTerms: ["airline credit"] });
+    const data = input({
+      today: "2027-05-01",
+      accounts: [june],
+      rules: [quarterly],
+      rows: [fee("2026-06-01", 100), fee("2027-02-10", 35), ...["2026-08-01", "2026-11-01", "2027-02-01", "2027-04-15"].map((d) => row(d, -30, "airline credit"))],
+    });
+    expect(renewalOf(data, june)).toMatchObject({ windowStart: "2026-06-01", windowEnd: "2027-05-31", backCents: 12_000, verdict: "keep" });
+    // Two charges near the date: the larger one dates the year.
+    expect(feeWindow(june, "2026-08-15", [{ date: "2026-04-25", cents: 3_500 }, { date: "2026-06-03", cents: 6_500 }])!.start).toBe("2026-06-03");
+  });
+  it("takes a fee refund out of no reward spend", () => {
+    const facts: CardPlanFacts = {
+      today: "2026-08-15",
+      accounts: [{ key: "blue", label: "Blue Card", retiringAfter: null, linked: true, plaidAccountIds: ["p"], isCard: true, rewardKind: "cash", feeTerms: ["card renewal"] }],
+      rules: [{ ref: "base", kind: "earn", label: "Everything", accountKey: "blue", terms: [], categoryName: null, amount: null, period: null, dueDate: null, fromDate: null, rate: 0.02 }],
+      rows: ([["2026-03-01", -100, "card renewal"], ["2026-03-02", -500, "groceries"], ["2026-03-05", 100, "card renewal refund"]] as const).map(([date, amount, text], i) => ({
+        id: `f${i}`, date, amount, plaidAccountId: "p", accountKey: "blue", accountLabel: "Blue Card", text, signature: text, category: null, categoryId: null, isTransfer: false, interestHint: false,
+      })),
+      cardAccountIds: ["p"],
+    };
+    const card = computeGetItBack(toGibInput(facts), 2026).view.cards[0]!;
+    expect(card).toMatchObject({ cashBack: 10, spend: 500, fee: 0 });
   });
   it("still counts a fee with no month on record, with no day made up", () => {
     const got = page(card({ feeMonth: null, feeDay: null }));
@@ -471,6 +524,40 @@ describe("a credit filed as a payment", () => {
     const data = input({ rules: [credit], rows: [row("2026-08-02", -10, "dining credit", { money: "payment" }), row("2026-08-03", -25, "dining credit", { money: "other_credit" }), row("2026-08-04", -50, "online payment", { money: "payment" })] });
     const at = creditPeriod(data, credit, "2026-08-01", "2026-08-31");
     expect([at.gotCents, total(at.items), at.items.length, at.matchedIds.length]).toEqual([3000, 3000, 2, 2]);
+  });
+});
+
+describe("payments are never credits", () => {
+  it("drops a row whose own words are a payment, and keeps a reimbursement filed against a debt", () => {
+    const any = rule({ ref: "any", kind: "credit", amount: 1000, period: "monthly", creditTerms: ["credit"] });
+    const paid = input({ rules: [any], rows: [row("2026-08-02", -900, "credit card payment - thank you", { money: "payment" })] });
+    expect(creditPeriod(paid, any, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 0, matchedIds: [] });
+    const air = rule({ ref: "air", kind: "credit", amount: 50, period: "monthly", creditTerms: ["airline fee reimbursement"] });
+    const filed = input({ rules: [air], rows: [row("2026-08-02", -12, "issuer airline fee reimbursement", { money: "payment" })] });
+    expect(creditPeriod(filed, air, "2026-08-01", "2026-08-31").gotCents).toBe(1200);
+  });
+});
+
+describe("the issuer's figure against a fee year it cannot be split over", () => {
+  const spring = account({ key: "blue", annualFee: 500, feeMonth: 3, feeDay: 1 });
+  const said = rule({ ref: "said", kind: "stated_reward", amount: 900, fromDate: "2026-01-01", savedOn: "2026-08-01" });
+  const earn = rule({ ref: "base", kind: "earn", rate: 0.01 });
+  it("never says ask for an offer, on the tile or in the Watch", () => {
+    const data = input({ accounts: [spring], rules: [earn, said] });
+    expect(renewalOf(data, spring)).toMatchObject({ verdict: null, issuerUnsplit: true });
+    expect(computeGetItBack(data, 2026).view.cards[0]).toMatchObject({ statedAsOf: "2026-08-01", renewal: { verdict: null } });
+    expect(renewalOf(input({ accounts: [spring], rules: [earn] }), spring)!.verdict).toBe("ask_offer");
+    expect(renewalOf(input({ accounts: [spring], rules: [earn, said], rows: [row("2026-04-01", 60_000, "x")] }), spring)!.verdict).toBe("keep");
+  });
+  it("leaves the verdict off the Watch line", () => {
+    const facts: CardPlanFacts = {
+      today: "2026-02-20",
+      accounts: [{ key: "blue", label: "Blue Card", retiringAfter: null, linked: true, plaidAccountIds: ["p"], isCard: true, annualFee: 500, feeMonth: 3, feeDay: 1, rewardKind: "cash" }],
+      rules: [{ ref: "said", kind: "stated_reward", label: "Issuer's figure", accountKey: "blue", terms: [], categoryName: null, amount: 900, period: null, dueDate: null, fromDate: "2026-01-01" }],
+      rows: [],
+      cardAccountIds: ["p"],
+    };
+    expect(buildCardPlanReport(facts).comingUp.find((l) => l.check === "fee")!.text).toBe("Blue Card: the $500 yearly fee posts Mar 1.");
   });
 });
 

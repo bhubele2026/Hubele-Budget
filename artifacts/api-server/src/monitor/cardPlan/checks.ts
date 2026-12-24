@@ -219,8 +219,9 @@ function fees(out: Out, input: GibInput): void {
     // Near the fee, whole dollars could round "back" up to it: say the cents.
     const near = r.backCents !== r.feeCents && Math.abs(r.feeCents - r.backCents) <= 100;
     const back = near ? `$${(r.backCents / 100).toFixed(2)}` : say(r.backCents / 100);
-    const verdict =
-      r.verdict === null
+    const verdict = r.issuerUnsplit
+      ? ""
+      : r.verdict === null
         ? input.rowsCut
           ? "Too many rows to total this card year."
           : "The card is not linked: cannot see what it gave back."
@@ -232,7 +233,7 @@ function fees(out: Out, input: GibInput): void {
     out.comingUp.push({
       check: "fee",
       key: `fee:${account.key}:${r.feeDate}`,
-      text: `${account.label}: the ${say(r.feeCents / 100)} yearly fee posts ${r.daysToFee === 0 ? "today" : plainDay(r.feeDate)}. ${verdict}`,
+      text: `${account.label}: the ${say(r.feeCents / 100)} yearly fee posts ${r.daysToFee === 0 ? "today" : plainDay(r.feeDate)}. ${verdict}`.trimEnd(),
       ruleRef: null,
       txnIds: [],
       flag: true,

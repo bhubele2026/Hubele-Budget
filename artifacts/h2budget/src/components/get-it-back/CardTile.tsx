@@ -72,13 +72,15 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
   const stated = c.cashBackSource === "stated";
   // "No fee this year" is a card with a yearly fee that none of this year's dates or rows charged.
   const feeWords =
-    fee > 0
-      ? [`Fee ${whole(fee)}`, c.feePostedOn ? `posted ${shortDate(c.feePostedOn)}` : null, c.feeDate ? `posts ${shortDate(c.feeDate)}` : null].filter(Boolean).join(" · ")
-      : c.annualFee == null
-        ? `Fee ${DASH}`
-        : c.annualFee === 0
-          ? "No fee"
-          : "No fee this year";
+    fee !== 0
+      ? [`Fee ${whole(fee)}`, c.feePostedOn ? `posted ${shortDate(c.feePostedOn)}` : null, c.feeDate ? `posts ${shortDate(c.feeDate)}` : null, c.feeNotSeen ? "not seen" : null].filter(Boolean).join(" · ")
+      : c.feeNotSeen
+        ? "Fee not seen"
+        : c.annualFee == null
+          ? `Fee ${DASH}`
+          : c.annualFee === 0
+            ? "No fee"
+            : "No fee this year";
   const backSource = () =>
     listSource({
       id: `card-back-${c.key}-${year}`,
@@ -145,6 +147,7 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
             {cashName} {whole(c.cashBack)}
           </span>
           <Chip>Issuer's figure</Chip>
+          {c.statedAsOf ? <span className="text-micro text-secondary-ink">as of {shortDate(c.statedAsOf)}</span> : null}
         </Fig>
       ) : null}
 

@@ -46,6 +46,7 @@ export interface PlanRuleFacts {
   how?: string | null;
   rate?: number | null;
   count?: number | null;
+  savedOn?: string | null;
 }
 
 /** One posted row of a linked account, as the checks read it. `amount` is signed dollars: a charge is negative. */

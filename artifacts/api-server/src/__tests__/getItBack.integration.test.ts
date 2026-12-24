@@ -278,6 +278,18 @@ describe("get it back", () => {
     expect(gone.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ feeFrom: null, feeTerms: [] });
   });
 
+  it("refuses a short fee word, a unit change under a held figure, and a figure under a cent", async () => {
+    const post = (body: unknown) => call("POST", "/watch/card-plan/rules", body);
+    for (const feeTerms of [["ab"], ["=ab "], ["  x  "]]) expect((await post({ accounts: [{ key: "gold", label: "Pine Gold", feeTerms }] })).status).toBe(400);
+    const said = { ref: "unit", kind: "stated_reward", label: "Issuer's figure", accountKey: "gold", amount: 100, fromDate: "2024-01-01" };
+    expect((await post({ rules: [{ ...said, amount: 0.001 }] })).status).toBe(400);
+    expect((await post({ rules: [said] })).status).toBe(200);
+    const cash = { key: "gold", label: "Pine Gold", rewardKind: "cash" };
+    expect((await post({ accounts: [cash] })).status).toBe(400);
+    expect((await post({ accounts: [cash], rules: [{ ...said, amount: 1 }] })).status).toBe(200);
+    expect((await post({ accounts: [{ key: "gold", label: "Pine Gold", rewardKind: "points" }], rules: [{ ...said, active: false }] })).status).toBe(200);
+  });
+
   it("counts a matching credit even when it was filed to a debt and marked a transfer", async () => {
     const [debt] = await db.insert(debtsTable).values({ userId: OWNER, householdId: HH, name: "Pine Gold", balance: "100.00", apr: "0.2", minPayment: "25.00" }).returning({ id: debtsTable.id });
     expect((await call("POST", "/watch/card-plan/rules", { rules: [{ ref: "travel", kind: "credit", label: "Travel credit", accountKey: "gold", amount: 30, period: "monthly", creditTerms: ["travel credit"] }] })).status).toBe(200);
@@ -301,6 +313,7 @@ describe("get it back", () => {
     const page = await get();
     const blue = page.cards[0];
     expect(blue).toMatchObject({ cashBack: 80, stated: 80, estimated: 24, cashBackSource: "stated" });
+    expect(blue.statedAsOf).toBe("2026-12-20");
     expect(page.summary.cashBack).toBeCloseTo(80 + page.cards[1].cashBack, 2);
     const rows = async (key: string) => (await call("GET", `/cards/get-it-back/rows?key=${key}`)).body;
     expect((await rows("card:blue:cashBack")).rows).toMatchObject([{ kind: "stated", name: "Issuer's figure", amount: 80, date: "" }]);

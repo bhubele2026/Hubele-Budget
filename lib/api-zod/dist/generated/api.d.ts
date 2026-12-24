@@ -31464,10 +31464,12 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         fee: zod.ZodNumber;
         feeDate: zod.ZodNullable<zod.ZodString>;
         feePostedOn: zod.ZodNullable<zod.ZodString>;
+        feeNotSeen: zod.ZodBoolean;
         credits: zod.ZodNumber;
         cashBack: zod.ZodNumber;
         estimated: zod.ZodNumber;
         stated: zod.ZodNullable<zod.ZodNumber>;
+        statedAsOf: zod.ZodNullable<zod.ZodString>;
         cashBackSource: zod.ZodEnum<["stated", "estimated"]>;
         points: zod.ZodNumber;
         back: zod.ZodNumber;
@@ -31545,8 +31547,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         fee: number;
         feeDate: string | null;
         feePostedOn: string | null;
+        feeNotSeen: boolean;
         estimated: number;
         stated: number | null;
+        statedAsOf: string | null;
         cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
@@ -31584,8 +31588,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         fee: number;
         feeDate: string | null;
         feePostedOn: string | null;
+        feeNotSeen: boolean;
         estimated: number;
         stated: number | null;
+        statedAsOf: string | null;
         cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
@@ -31835,8 +31841,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         fee: number;
         feeDate: string | null;
         feePostedOn: string | null;
+        feeNotSeen: boolean;
         estimated: number;
         stated: number | null;
+        statedAsOf: string | null;
         cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
@@ -31949,8 +31957,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         fee: number;
         feeDate: string | null;
         feePostedOn: string | null;
+        feeNotSeen: boolean;
         estimated: number;
         stated: number | null;
+        statedAsOf: string | null;
         cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;

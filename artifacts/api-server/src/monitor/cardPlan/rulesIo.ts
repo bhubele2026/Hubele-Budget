@@ -132,6 +132,8 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (!optNum(a.pointValue, 0, 100)) return `${at}.pointValue must be dollars per point, 0 to 100.`;
     if (!optDay(a.feeFrom)) return `${at}.feeFrom must be YYYY-MM-DD.`;
     if (!wordList(a.feeTerms ?? [])) return `${at}.feeTerms must be a list of up to 20 words.`;
+    // A word this short would match ordinary charges.
+    if ((a.feeTerms ?? []).some((t) => t.trim().replace(/^=/, "").trim().length < 3)) return `${at}.feeTerms words need at least 3 characters.`;
   }
   // Two accounts with the same last digits must each say a name to tell them apart; otherwise neither can be linked.
   const byMask = new Map<string, number[]>();
@@ -179,12 +181,19 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (r.kind === "earn" && (!r.accountKey || r.rate == null || (r.amount != null && r.amount <= 0))) return `${at}: an earn rule needs accountKey and a rate above 0; amount, when given, is a positive yearly spend cap.`;
     if (r.kind === "perk" && (!r.accountKey || !r.period)) return `${at}: a perk rule needs accountKey and a period.`;
     if (r.kind === "stated_reward") {
-      if (!r.accountKey || !(r.amount != null && r.amount > 0) || !r.fromDate?.endsWith("-01-01")) return `${at}: a stated_reward rule needs accountKey, a positive amount and fromDate on January 1 of its year.`;
+      if (!r.accountKey || !(r.amount != null && r.amount >= 0.01) || !r.fromDate?.endsWith("-01-01")) return `${at}: a stated_reward rule needs accountKey, an amount of at least 0.01 and fromDate on January 1 of its year.`;
       if (r.active === false) continue;
       const year = `${r.accountKey}|${r.fromDate}`;
       if (statedYears.has(year)) return `${at}: this account already has the issuer's figure for that year.`;
       statedYears.add(year);
     }
+  }
+  // The issuer's figure is in the card's reward unit: changing the unit would silently re-read it.
+  for (const [i, a] of accounts.entries()) {
+    const old = stored?.accounts.find((s) => s.key === a.key);
+    if (!old || (a.rewardKind ?? null) === old.rewardKind) continue;
+    const held = stored!.rules.find((r) => r.kind === "stated_reward" && r.active && r.accountKey === a.key && !inBody.has(r.ref));
+    if (held) return `accounts[${i}].rewardKind cannot change while rule ${held.ref} holds the issuer's figure: send that rule again in the same write.`;
   }
   return rewardProblem(accounts, rules, stored);
 }

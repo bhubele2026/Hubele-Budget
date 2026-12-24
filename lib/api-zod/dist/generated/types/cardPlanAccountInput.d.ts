@@ -26,7 +26,10 @@ export interface CardPlanAccountInput {
      * @nullable
      */
     retiringAfter?: string | null;
-    /** @nullable */
+    /**
+     * All the fees expected on the fee date, extra cards included.
+     * @nullable
+     */
     annualFee?: number | null;
     /**
      * @minimum 1
@@ -53,7 +56,7 @@ export interface CardPlanAccountInput {
      */
     feeFrom?: string | null;
     /**
-     * Words on the card's own fee charge rows.
+     * Words on the card's own fee rows, each at least 3 characters.
      * @maxItems 20
      * @nullable
      */

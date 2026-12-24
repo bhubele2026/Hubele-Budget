@@ -9970,7 +9970,7 @@ components:
         creditsAvailable: { type: number }
     GetItBackCard:
       type: object
-      required: [key, label, linked, rewardKind, pointValue, annualFee, fee, feeDate, feePostedOn, credits, cashBack, estimated, stated, cashBackSource, points, back, net, spend, renewal, earn]
+      required: [key, label, linked, rewardKind, pointValue, annualFee, fee, feeDate, feePostedOn, feeNotSeen, credits, cashBack, estimated, stated, statedAsOf, cashBackSource, points, back, net, spend, renewal, earn]
       properties:
         key: { type: string }
         label: { type: string }
@@ -9978,13 +9978,15 @@ components:
         rewardKind: { type: [string, "null"], enum: [cash, points, null] }
         pointValue: { type: [number, "null"] }
         annualFee: { type: [number, "null"] }
-        fee: { type: number, description: "The year's fees: those charged, plus the scheduled one not seen as a row." }
+        fee: { type: number, description: "The year's fees: fee rows, net, plus what of the yearly fee is still to come." }
         feeDate: { type: [string, "null"], description: "The year's scheduled fee date, when that fee counts." }
         feePostedOn: { type: [string, "null"], description: "The day of the latest fee charged in the year." }
+        feeNotSeen: { type: boolean, description: "The fee date is more than 45 days gone and no charge was seen near it." }
         credits: { type: number }
         cashBack: { type: number, description: "The issuer's figure when there is one, else H2's estimate. Dollars." }
         estimated: { type: number, description: "H2's count: spend x rate over the rows it has. Dollars." }
         stated: { type: [number, "null"], description: "The issuer's own figure for the year, in dollars." }
+        statedAsOf: { type: [string, "null"], description: "The day the issuer's figure was last saved." }
         cashBackSource: { type: string, enum: [stated, estimated] }
         points: { type: number, description: "The issuer's figure on a points card when there is one, else H2's estimate." }
         back: { type: number }
@@ -10134,13 +10136,13 @@ components:
         mask: { type: [string, "null"], maxLength: 8 }
         nameContains: { type: [string, "null"], maxLength: 80 }
         retiringAfter: { type: [string, "null"], description: YYYY-MM-DD }
-        annualFee: { type: [number, "null"] }
+        annualFee: { type: [number, "null"], description: "All the fees expected on the fee date, extra cards included." }
         feeMonth: { type: [integer, "null"], minimum: 1, maximum: 12 }
         feeDay: { type: [integer, "null"], minimum: 1, maximum: 31 }
         rewardKind: { type: [string, "null"], enum: [cash, points, null] }
         pointValue: { type: [number, "null"], description: Dollars one point is worth. }
         feeFrom: { type: [string, "null"], description: "YYYY-MM-DD. No fee date before it is charged." }
-        feeTerms: { type: [array, "null"], maxItems: 20, items: { type: string, maxLength: 80 }, description: "Words on the card's own fee charge rows." }
+        feeTerms: { type: [array, "null"], maxItems: 20, items: { type: string, maxLength: 80 }, description: "Words on the card's own fee rows, each at least 3 characters." }
     CardPlanRuleInput:
       type: object
       required: [ref, kind, label]

@@ -28,7 +28,7 @@ import {
   type SpendTxn,
 } from "@workspace/avalanche-core";
 import { loadAccountNamer } from "../../lib/debtNames";
-import { addDaysISO } from "../../lib/householdClock";
+import { addDaysISO, householdDayOf } from "../../lib/householdClock";
 import { merchantSignature } from "../../lib/merchantNameExtract";
 import { plannedFromItems } from "../plannedItems";
 import type { WatchFacts } from "../types";
@@ -105,6 +105,7 @@ async function readRules(householdId: string): Promise<PlanRuleFacts[]> {
     how: r.how,
     rate: r.rate == null ? null : Number(r.rate),
     count: r.count,
+    savedOn: householdDayOf(r.updatedAt),
   }));
 }
 

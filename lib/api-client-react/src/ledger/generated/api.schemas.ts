@@ -6739,7 +6739,7 @@ export interface GetItBackCard {
   pointValue: number | null;
   /** @nullable */
   annualFee: number | null;
-  /** The year's fees: those charged, plus the scheduled one not seen as a row. */
+  /** The year's fees: fee rows, net, plus what of the yearly fee is still to come. */
   fee: number;
   /**
    * The year's scheduled fee date, when that fee counts.
@@ -6751,6 +6751,8 @@ export interface GetItBackCard {
    * @nullable
    */
   feePostedOn: string | null;
+  /** The fee date is more than 45 days gone and no charge was seen near it. */
+  feeNotSeen: boolean;
   credits: number;
   /** The issuer's figure when there is one, else H2's estimate. Dollars. */
   cashBack: number;
@@ -6761,6 +6763,11 @@ export interface GetItBackCard {
    * @nullable
    */
   stated: number | null;
+  /**
+   * The day the issuer's figure was last saved.
+   * @nullable
+   */
+  statedAsOf: string | null;
   cashBackSource: GetItBackCardCashBackSource;
   /** The issuer's figure on a points card when there is one, else H2's estimate. */
   points: number;
@@ -7020,7 +7027,10 @@ export interface CardPlanAccountInput {
    * @nullable
    */
   retiringAfter?: string | null;
-  /** @nullable */
+  /**
+   * All the fees expected on the fee date, extra cards included.
+   * @nullable
+   */
   annualFee?: number | null;
   /**
    * @minimum 1
@@ -7047,7 +7057,7 @@ export interface CardPlanAccountInput {
    */
   feeFrom?: string | null;
   /**
-   * Words on the card's own fee charge rows.
+   * Words on the card's own fee rows, each at least 3 characters.
    * @maxItems 20
    * @nullable
    */

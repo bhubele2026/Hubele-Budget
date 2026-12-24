@@ -13472,7 +13472,7 @@ export const GetGetItBackResponse = zod.object({
       fee: zod
         .number()
         .describe(
-          "The year's fees: those charged, plus the scheduled one not seen as a row.",
+          "The year's fees: fee rows, net, plus what of the yearly fee is still to come.",
         ),
       feeDate: zod
         .string()
@@ -13482,6 +13482,11 @@ export const GetGetItBackResponse = zod.object({
         .string()
         .nullable()
         .describe("The day of the latest fee charged in the year."),
+      feeNotSeen: zod
+        .boolean()
+        .describe(
+          "The fee date is more than 45 days gone and no charge was seen near it.",
+        ),
       credits: zod.number(),
       cashBack: zod
         .number()
@@ -13495,6 +13500,10 @@ export const GetGetItBackResponse = zod.object({
         .number()
         .nullable()
         .describe("The issuer's own figure for the year, in dollars."),
+      statedAsOf: zod
+        .string()
+        .nullable()
+        .describe("The day the issuer's figure was last saved."),
       cashBackSource: zod.enum(["stated", "estimated"]),
       points: zod
         .number()
@@ -13963,7 +13972,12 @@ export const GetWatchCardPlanRulesResponse = zod.object({
           .max(getWatchCardPlanRulesResponseAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
-        annualFee: zod.number().nullish(),
+        annualFee: zod
+          .number()
+          .nullish()
+          .describe(
+            "All the fees expected on the fee date, extra cards included.",
+          ),
         feeMonth: zod
           .number()
           .min(1)
@@ -13997,7 +14011,9 @@ export const GetWatchCardPlanRulesResponse = zod.object({
           )
           .max(getWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
           .nullish()
-          .describe("Words on the card's own fee charge rows."),
+          .describe(
+            "Words on the card's own fee rows, each at least 3 characters.",
+          ),
       }),
     )
     .max(getWatchCardPlanRulesResponseAccountsMax)
@@ -14131,7 +14147,12 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
           .max(replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
-        annualFee: zod.number().nullish(),
+        annualFee: zod
+          .number()
+          .nullish()
+          .describe(
+            "All the fees expected on the fee date, extra cards included.",
+          ),
         feeMonth: zod
           .number()
           .min(1)
@@ -14165,7 +14186,9 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
           )
           .max(replaceWatchCardPlanRulesBodyAccountsItemFeeTermsMax)
           .nullish()
-          .describe("Words on the card's own fee charge rows."),
+          .describe(
+            "Words on the card's own fee rows, each at least 3 characters.",
+          ),
       }),
     )
     .max(replaceWatchCardPlanRulesBodyAccountsMax)
@@ -14293,7 +14316,12 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
         .max(replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax)
         .nullish(),
       retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
-      annualFee: zod.number().nullish(),
+      annualFee: zod
+        .number()
+        .nullish()
+        .describe(
+          "All the fees expected on the fee date, extra cards included.",
+        ),
       feeMonth: zod
         .number()
         .min(1)
@@ -14323,7 +14351,9 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
         )
         .max(replaceWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
         .nullish()
-        .describe("Words on the card's own fee charge rows."),
+        .describe(
+          "Words on the card's own fee rows, each at least 3 characters.",
+        ),
     }),
   ),
   rules: zod.array(
@@ -14455,7 +14485,12 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
           .max(upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
-        annualFee: zod.number().nullish(),
+        annualFee: zod
+          .number()
+          .nullish()
+          .describe(
+            "All the fees expected on the fee date, extra cards included.",
+          ),
         feeMonth: zod
           .number()
           .min(1)
@@ -14489,7 +14524,9 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
           )
           .max(upsertWatchCardPlanRulesBodyAccountsItemFeeTermsMax)
           .nullish()
-          .describe("Words on the card's own fee charge rows."),
+          .describe(
+            "Words on the card's own fee rows, each at least 3 characters.",
+          ),
       }),
     )
     .max(upsertWatchCardPlanRulesBodyAccountsMax)
@@ -14613,7 +14650,12 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
         .max(upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax)
         .nullish(),
       retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
-      annualFee: zod.number().nullish(),
+      annualFee: zod
+        .number()
+        .nullish()
+        .describe(
+          "All the fees expected on the fee date, extra cards included.",
+        ),
       feeMonth: zod
         .number()
         .min(1)
@@ -14643,7 +14685,9 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
         )
         .max(upsertWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
         .nullish()
-        .describe("Words on the card's own fee charge rows."),
+        .describe(
+          "Words on the card's own fee rows, each at least 3 characters.",
+        ),
     }),
   ),
   rules: zod.array(
