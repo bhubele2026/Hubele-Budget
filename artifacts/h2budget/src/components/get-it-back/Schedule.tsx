@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { GetItBack, GetItBackCell, GetItBackScheduleRow } from "@workspace/api-client-react/features";
 import { Card, cents } from "@/ui";
 import { shortDate } from "@/lib/dates";
-import { asOfDay, cardOf, listSource, periodWords, rowsSource, STATE_WORD, type CardId } from "./model";
+import { asOfDay, cardOf, listSource, markPiece, periodWords, rowsSource, STATE_WORD, type CardId } from "./model";
 import { Bones, OpenerCtx } from "./parts";
 
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
@@ -46,14 +46,9 @@ function Cell({ row, cell, card, data, cardLabel }: { row: GetItBackScheduleRow;
       : `, ${cents(cell.got)}`;
   const label = `${row.label}, ${when}: ${STATE_WORD[cell.state]}${cell.state === "not_linked" ? "" : figure}`;
   const source = () => {
-    if (!perk) return rowsSource({ rowKey: `credit:${row.ref}:${cell.periodStart}`, year: data.year, title: `${row.label}, ${when}`, cardLabel, onRemoveMark: opener.removeMark });
-    // A perk has no charges: its cell lists the uses marked in the period.
-    const marks = (data.perks.find((p) => p.ref === row.ref)?.marks ?? []).filter((m) => m.usedOn >= cell.periodStart && m.usedOn <= cell.periodEnd);
-    const pieces = Array.from({ length: Math.max(cell.uses, marks.length) }, (_, i) => ({
-      key: marks[i]?.id ?? `use-${i}`,
-      label: marks[i] ? `Used ${shortDate(marks[i]!.usedOn)}` : "Used",
-      value: null,
-    }));
+    if (!perk) return rowsSource({ rowKey: `credit:${row.ref}:${cell.periodStart}`, year: data.year, title: `${row.label}, ${when}`, cardLabel, onRemoveMark: opener.removeMark, marks: cell.marks });
+    // A perk has no charges: its cell lists the marks of its own period.
+    const pieces = cell.marks.map((m) => markPiece(m, opener.removeMark, `Used ${shortDate(m.usedOn)}`));
     return listSource({ id: `perk-${row.ref}-${cell.periodStart}`, title: `${row.label}, ${when}`, one: "use", many: "uses", empty: "Not used.", pieces, figure: "count" });
   };
   const look = cellLook(cell.state, card.color);

@@ -17,6 +17,7 @@ export function PiecesTable({
   amountHead = "Amount",
   rowPx,
   onDrill,
+  onRemoved,
 }: {
   pieces: ReadonlyArray<DetailsPiece>;
   labelHead?: string;
@@ -25,6 +26,8 @@ export function PiecesTable({
   amountHead?: string;
   rowPx: number;
   onDrill?: (source: RowsSource) => void;
+  /** A piece whose action landed: the frame takes it off the list. */
+  onRemoved?: (key: string) => void;
 }) {
   // Pieces with no dollars at all (a list of rules) draw no amount column of dashes.
   const noAmounts = pieces.length > 0 && pieces.every((p) => p.value == null);
@@ -77,7 +80,10 @@ export function PiecesTable({
                     disabled={busy === p.key}
                     onClick={() => {
                       setBusy(p.key);
-                      void p.action!.run().catch(() => setBusy(null));
+                      void p.action!.run().then(
+                        () => onRemoved?.(p.key),
+                        () => setBusy(null),
+                      );
                     }}
                     className="press inline-flex h-8 w-8 items-center justify-center rounded-full bg-chip-bg text-micro text-foreground hover:bg-chrome-press disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
                     data-testid={`details-remove-${p.key}`}

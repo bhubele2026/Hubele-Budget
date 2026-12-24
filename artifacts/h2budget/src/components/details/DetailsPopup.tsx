@@ -113,8 +113,11 @@ export default function DetailsPopup({
       },
     );
   };
+  // (Get it back) A piece removed by its own button leaves at once, and its count with it.
+  const shownPieces = data?.pieces?.filter((p) => !gone.has(p.key));
+  const removed = (data?.pieces?.length ?? 0) - (shownPieces?.length ?? 0);
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
-  const listLength = data ? (data.pieces ? data.pieces.length : rows.length) : 0;
+  const listLength = data ? (shownPieces ? shownPieces.length : rows.length) : 0;
   const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
   // A piece with a second line under its name stands taller than a plain row.
   const notedRows = data?.pieces?.slice(0, MAX_ROWS).filter((p) => p.note).length ?? 0;
@@ -148,10 +151,10 @@ export default function DetailsPopup({
               <DialogDescription asChild>
                 <div className="mt-2 flex items-baseline gap-2.5">
                   <span className="fig text-medium font-medium tracking-figure text-foreground" data-testid="details-figure">
-                    {data ? (moneyFigure ? whole(data.total) : String(data.count)) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
+                    {data ? (moneyFigure ? whole(data.total) : String(data.count - removed)) : <span className="inline-block h-7 w-24 align-middle skeleton" aria-hidden />}
                   </span>
                   {data ? (
-                    <span className="fig text-label text-secondary-ink fade-swap" data-testid="details-count">{moneyFigure ? `${data.count} ${noun(data.count)}` : noun(data.count)}</span>
+                    <span className="fig text-label text-secondary-ink fade-swap" data-testid="details-count">{moneyFigure ? `${data.count - removed} ${noun(data.count - removed)}` : noun(data.count - removed)}</span>
                   ) : null}
                 </div>
               </DialogDescription>
@@ -167,7 +170,8 @@ export default function DetailsPopup({
                 </p>
               ) : data.pieces ? (
                 <PiecesTable
-                  pieces={data.pieces}
+                  pieces={shownPieces ?? []}
+                  onRemoved={(key) => setGone((g) => new Set(g).add(key))}
                   labelHead={source.labelHead}
                   subHead={source.subHead}
                   sideHead={source.sideHead}

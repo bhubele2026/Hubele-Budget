@@ -102,7 +102,7 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
   const net = !linked ? DASH : c.net > 0 ? `Ahead ${whole(c.net)}` : c.net < 0 ? `Behind ${whole(-c.net)}` : "Even";
   const past = linked && fee != null && fee > 0 && c.back > fee;
   const pct = !linked || fee == null || fee <= 0 ? 0 : Math.min(100, (c.back / fee) * 100);
-  const r = c.renewal?.show ? c.renewal : null;
+  const r = c.renewal?.show && c.renewal.verdict ? c.renewal : null;
 
   return (
     <Card data-testid={`gib-card-${c.key}`} className="flex min-w-0 flex-col">
@@ -148,7 +148,7 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
             className="flex w-full flex-wrap justify-between gap-2 rounded-control bg-chip-bg px-3 py-2"
             data-testid={`gib-renewal-${c.key}`}
           >
-            <span className="text-body font-medium text-foreground">{r.verdict ? VERDICT_WORD[r.verdict] : "Renewal"}</span>
+            <span className="text-body font-medium text-foreground">{VERDICT_WORD[r.verdict!]}</span>
             <span className={`fig text-label ${r.verdict === "ask_offer" ? "text-bad-ink" : "text-secondary-ink"}`}>
               {r.daysToFee} {r.daysToFee === 1 ? "day" : "days"}
             </span>

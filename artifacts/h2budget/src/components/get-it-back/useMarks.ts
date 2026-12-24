@@ -27,9 +27,9 @@ export function withMark(d: GetItBack, ref: string, usedOn: string, id: string):
             ...row,
             cells: row.cells.map((c) => {
               if (!holds(c)) return c;
-              if (!perk) return { ...c, state: "used" as const, got: c.amount ?? c.got };
+              if (!perk) return { ...c, state: "used" as const, got: c.amount ?? c.got, marks: [{ id, usedOn }, ...c.marks] };
               const uses = c.uses + 1;
-              return { ...c, uses, state: uses >= (row.count ?? 1) ? ("used" as const) : ("partial" as const) };
+              return { ...c, uses, marks: [{ id, usedOn }, ...c.marks], state: uses >= (row.count ?? 1) ? ("used" as const) : ("partial" as const) };
             }),
           },
     ),

@@ -204,6 +204,30 @@ describe("Get it back", () => {
     expect(tick.disabled).toBe(true);
   });
 
+  it("a perk cell lists its own period's marks and takes one away", async () => {
+    render();
+    await open("gib-cell-bag-2026-10-01");
+    expect(screen.getByTestId("details-figure").textContent).toBe("2");
+    fireEvent.click(screen.getByRole("button", { name: "Remove the mark on Oct 2" }));
+    expect(remove).toHaveBeenCalledWith({ id: "m-2" });
+    await waitFor(() => expect(screen.getByTestId("details-figure").textContent).toBe("1"));
+    expect(screen.queryByTestId("details-piece-m-2")).toBeNull();
+  });
+
+  it("a cut read says so once, and a renewal with no verdict shows no line", () => {
+    data = { ...getItBack, rowsCut: true, cards: getItBack.cards.map((c) => (c.key === "b" ? { ...c, renewal: { ...c.renewal!, verdict: null } } : c)) };
+    render();
+    expect(screen.getByTestId("gib-rows-cut").textContent).toBe("Showing the most recent rows");
+    expect(screen.queryByTestId("gib-renewal-b")).toBeNull();
+    expect(screen.getByTestId("gib-renewal-a")).toBeTruthy();
+  });
+
+  it("three year chips, this year pressed", () => {
+    render();
+    for (const y of ["2025", "2026", "2027"]) expect(screen.getByRole("button", { name: y })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "2026" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("year chips change the query", () => {
     render();
     expect(asked.at(-1)).toBeUndefined();

@@ -9,7 +9,7 @@ import { DoNow } from "@/components/get-it-back/DoNow";
 import { FreeStuff } from "@/components/get-it-back/FreeStuff";
 import { Schedule } from "@/components/get-it-back/Schedule";
 import { WhichCard } from "@/components/get-it-back/WhichCard";
-import { asOfDay, cardIds, cardOf, isEmptyPlan, PAGE_CACHE } from "@/components/get-it-back/model";
+import { asOfDay, cardIds, cardOf, isEmptyPlan, PAGE_CACHE, ROWS_CUT } from "@/components/get-it-back/model";
 import { Bones, OpenerCtx } from "@/components/get-it-back/parts";
 import { useMarks } from "@/components/get-it-back/useMarks";
 import { useDetails } from "@/components/details/useDetails";
@@ -60,6 +60,11 @@ export default function GetItBackPage() {
           </Card>
         ) : (
           <>
+            {data?.rowsCut ? (
+              <p className="text-micro text-secondary-ink" data-testid="gib-rows-cut">
+                {ROWS_CUT}
+              </p>
+            ) : null}
             <Band
               data={data}
               year={year ?? undefined}

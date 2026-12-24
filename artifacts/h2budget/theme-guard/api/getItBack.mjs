@@ -17,7 +17,7 @@ function cells(period, amount, pattern, linked, kind, count) {
     if (!linked) state = "not_linked";
     const got = state === "used" ? amount ?? 0 : state === "partial" ? Math.round((amount ?? 0) / 2) : 0;
     const uses = kind === "perk" ? (state === "used" ? count ?? 1 : state === "partial" ? 1 : 0) : 0;
-    out.push({ periodStart, periodEnd, monthStart: start, monthSpan: span, state, got: kind === "perk" ? 0 : got, amount, uses });
+    out.push({ periodStart, periodEnd, monthStart: start, monthSpan: span, state, got: kind === "perk" ? 0 : got, amount, uses, marks: [] });
   }
   return out;
 }
@@ -124,9 +124,12 @@ const perks = schedule
     };
   });
 
+for (const row of schedule) for (const c of row.cells) c.marks = (marks[row.ref] ?? []).filter((m) => m.usedOn >= c.periodStart && m.usedOn <= c.periodEnd).reverse();
+
 export const getItBack = {
   asOf: TODAY,
   year: YEAR,
+  rowsCut: false,
   years: [2025, 2026, 2027],
   summary: { fees, credits, cashBack, back, net: back - fees, leftOnTable, creditsAvailable: sum(doNow, (d) => d.left) },
   cards,
@@ -144,7 +147,7 @@ export const getItBack = {
 
 /** A plan with no rules loaded at all. */
 export const getItBackNone = {
-  asOf: TODAY, year: YEAR, years: [2025, 2026, 2027], summary: { fees: 0, credits: 0, cashBack: 0, back: 0, net: 0, leftOnTable: 0, creditsAvailable: 0 },
+  asOf: TODAY, year: YEAR, rowsCut: false, years: [2025, 2026, 2027], summary: { fees: 0, credits: 0, cashBack: 0, back: 0, net: 0, leftOnTable: 0, creditsAvailable: 0 },
   cards: [], doNow: [], schedule: [], whichCard: [], perks: [],
 };
 
@@ -156,5 +159,5 @@ export function getItBackRows(q) {
     id: `row-${i}`, date: `2026-11-0${3 + i}`, name: ["Corner Grocer", "Lakeside Diner", "Harbor Rides"][i], accountName: "Card A",
     cardKey: "a", amount, spend: spend ? amount : amount * 10, kind: "purchase",
   }));
-  return { key, year: Number(q.get("year") || YEAR), total: 90, spendTotal: 900, count: 3, truncated: false, limit: 100, rows };
+  return { key, year: Number(q.get("year") || YEAR), rowsCut: false, total: 90, spendTotal: 900, count: 3, truncated: false, limit: 100, rows };
 }

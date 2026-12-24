@@ -85,9 +85,28 @@ export function listSource(input: { id: string; title: string; one: string; many
 
 export type RemoveMark = (id: string) => Promise<unknown>;
 
+/** Said wherever the server read was cut at its cap. */
+export const ROWS_CUT = "Showing the most recent rows";
+
+/** A hand mark as a pop-up line with its remove button. */
+export const markPiece = (m: { id: string; usedOn: string }, remove: RemoveMark | undefined, label: string, note?: string): DetailsPiece => ({
+  key: m.id,
+  label,
+  ...(note ? { note } : {}),
+  value: null,
+  ...(remove && !m.id.startsWith("temp-") ? { action: { label: `Remove the mark on ${shortDate(m.usedOn)}`, run: () => remove(m.id) } } : {}),
+});
+
 /** The answer of `/cards/get-it-back/rows` as the pop-up's parts: these rows are read-only (a reward row is not the charge). */
-export function rowsAnswer(d: GetItBackRows, cardLabel: (key: string) => string, onRemoveMark?: RemoveMark): DetailsAnswer {
-  return {
+export function rowsAnswer(
+  d: GetItBackRows,
+  cardLabel: (key: string) => string,
+  onRemoveMark?: RemoveMark,
+  marks: ReadonlyArray<{ id: string; usedOn: string }> = [],
+): DetailsAnswer {
+  // A mark the figure does not count (the charges already cover it) is still listed, so it can be taken back.
+  const extra = onRemoveMark ? marks.filter((m) => !d.rows.some((r) => r.id === m.id)) : [];
+  const out: DetailsAnswer = {
     total: d.total.toFixed(2),
     count: d.count,
     capped: false,
@@ -106,8 +125,9 @@ export function rowsAnswer(d: GetItBackRows, cardLabel: (key: string) => string,
       value: r.amount.toFixed(2),
       ...(r.kind === "mark" && onRemoveMark ? { action: { label: `Remove the mark on ${shortDate(r.date)}`, run: () => onRemoveMark(r.id) } } : {}),
     })),
-    note: d.truncated ? `Newest ${d.rows.length} of ${d.count}` : null,
+    note: [d.truncated ? `Newest ${d.rows.length} of ${d.count}` : null, d.rowsCut ? ROWS_CUT : null].filter(Boolean).join(" · ") || null,
   };
+  return extra.length === 0 ? out : { ...out, pieces: [...(out.pieces ?? []), ...extra.map((m) => markPiece(m, onRemoveMark, shortDate(m.usedOn), "Marked by hand"))] };
 }
 
 /** The rows behind one figure (`key` is the server's own: `summary:credits`, `earn:<ref>`, …). */
@@ -119,6 +139,8 @@ export function rowsSource(input: {
   amountHead?: string;
   /** A hand mark in the list can be taken back from the pop-up. */
   onRemoveMark?: RemoveMark;
+  /** The marks of the period clicked. */
+  marks?: ReadonlyArray<{ id: string; usedOn: string }>;
 }): RowsSource {
   const params = { key: input.rowKey, year: input.year };
   return {
@@ -132,7 +154,7 @@ export function rowsSource(input: {
     labelHead: "Name",
     query: {
       queryKey: getGetGetItBackRowsQueryKey(params),
-      queryFn: async () => rowsAnswer(await getGetItBackRows(params), input.cardLabel, input.onRemoveMark),
+      queryFn: async () => rowsAnswer(await getGetItBackRows(params), input.cardLabel, input.onRemoveMark, input.marks),
       staleTime: MIN,
       gcTime: 10 * MIN,
     },
