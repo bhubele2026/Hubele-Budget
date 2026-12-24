@@ -10036,7 +10036,7 @@ components:
         cells: { type: array, items: { $ref: "#/components/schemas/GetItBackCell" } }
     GetItBackCell:
       type: object
-      required: [periodStart, periodEnd, monthStart, monthSpan, state, got, amount, uses]
+      required: [periodStart, periodEnd, monthStart, monthSpan, state, got, amount, uses, marks]
       properties:
         periodStart: { type: string }
         periodEnd: { type: string }
@@ -10046,6 +10046,7 @@ components:
         got: { type: number }
         amount: { type: [number, "null"] }
         uses: { type: integer }
+        marks: { type: array, items: { $ref: "#/components/schemas/GetItBackMarkRef" }, description: "Marks in this period (a once perk: all), newest first, at most 50." }
     GetItBackWhichCard:
       type: object
       required: [ref, label, cardKey, earnRef, rate, rewardKind]

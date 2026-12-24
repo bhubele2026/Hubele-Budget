@@ -64,7 +64,7 @@ describe("credits", () => {
     expect([at("09").gotCents, at("09").state]).toEqual([0, "coming"]);
     expect(creditPeriod(input({ rules: [dining] }), dining, "2026-08-01", "2026-08-31").state).toBe("open");
   });
-  it("reads a matching charge as the whole amount, a mark as the whole amount, and an unlinked card as unseen", () => {
+  it("reads a matching charge as the whole amount, a mark as the whole amount, and an unmarked unlinked card as unseen", () => {
     const charge = rule({ ref: "ride", kind: "credit", amount: 10, period: "monthly", terms: ["ride co"] });
     const data = input({ rules: [charge], rows: [row("2026-08-02", 4, "ride co")] });
     expect(creditPeriod(data, charge, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 1000, state: "used", source: "charge" });
@@ -74,6 +74,30 @@ describe("credits", () => {
     expect(at.items.map((i) => [i.kind, i.cents])).toEqual([["credit", 800], ["mark", 1200]]);
     const unlinked = input({ accounts: [account({ key: "blue", linked: false })], rules: [dining] });
     expect(creditPeriod(unlinked, dining, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 0, state: "not_linked", source: "not_linked" });
+  });
+});
+
+describe("marks", () => {
+  const credit = rule({ ref: "c", kind: "credit", amount: 20, period: "monthly", creditTerms: ["dining credit"] });
+  const pass = rule({ ref: "pass", kind: "perk", period: "quarterly" });
+  const data = input({
+    accounts: [account({ key: "blue", linked: false })],
+    rules: [credit, pass],
+    marks: [{ id: "a", ruleRef: "c", usedOn: "2026-08-02" }, { id: "b", ruleRef: "c", usedOn: "2026-03-02" }, { id: "d", ruleRef: "pass", usedOn: "2026-02-02" }],
+  });
+  const { view, itemsFor } = computeGetItBack(data, 2026);
+  it("counts on a card that is not linked; an unmarked period stays unseen", () => {
+    expect(creditPeriod(data, credit, "2026-08-01", "2026-08-31")).toMatchObject({ gotCents: 2000, state: "used", source: "mark" });
+    expect(creditPeriod(data, credit, "2026-07-01", "2026-07-31")).toMatchObject({ gotCents: 0, state: "not_linked" });
+    expect(view.doNow).toEqual([]);
+    expect(view.summary.credits).toBe(40);
+    expect(total(itemsFor("summary:credits")!)).toBe(4000);
+  });
+  it("gives each period its own marks, and a perk mark counts too", () => {
+    const cells = (ref: string) => view.schedule.find((s) => s.ref === ref)!.cells;
+    expect(cells("c")[2]).toMatchObject({ state: "used", marks: [{ id: "b", usedOn: "2026-03-02" }] });
+    expect(cells("c")[3]).toMatchObject({ state: "not_linked", marks: [] });
+    expect(cells("pass").map((x) => [x.state, x.marks.map((m) => m.id)])).toEqual([["used", ["d"]], ["missed", []], ["open", []], ["coming", []]]);
   });
 });
 

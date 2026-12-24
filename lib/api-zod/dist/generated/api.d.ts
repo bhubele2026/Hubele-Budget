@@ -31649,6 +31649,16 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: zod.ZodNumber;
             amount: zod.ZodNullable<zod.ZodNumber>;
             uses: zod.ZodNumber;
+            marks: zod.ZodArray<zod.ZodObject<{
+                id: zod.ZodString;
+                usedOn: zod.ZodString;
+            }, "strip", zod.ZodTypeAny, {
+                id: string;
+                usedOn: string;
+            }, {
+                id: string;
+                usedOn: string;
+            }>, "many">;
         }, "strip", zod.ZodTypeAny, {
             state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
             amount: number | null;
@@ -31658,6 +31668,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }, {
             state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
             amount: number | null;
@@ -31667,6 +31681,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
         count: number | null;
@@ -31685,6 +31703,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }, {
         count: number | null;
@@ -31703,6 +31725,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }>, "many">;
     whichCard: zod.ZodArray<zod.ZodObject<{
@@ -31855,6 +31881,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }[];
     whichCard: {
@@ -31959,6 +31989,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }[];
     whichCard: {

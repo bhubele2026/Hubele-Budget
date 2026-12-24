@@ -13550,6 +13550,16 @@ export const GetGetItBackResponse = zod.object({
           got: zod.number(),
           amount: zod.number().nullable(),
           uses: zod.number(),
+          marks: zod
+            .array(
+              zod.object({
+                id: zod.string(),
+                usedOn: zod.string(),
+              }),
+            )
+            .describe(
+              "Marks in this period (a once perk: all), newest first, at most 50.",
+            ),
         }),
       ),
     }),

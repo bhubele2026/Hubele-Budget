@@ -21,7 +21,7 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import getItBackRouter from "../routes/getItBack";
 import watchCardPlanRouter from "../routes/watchCardPlan";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -158,5 +158,24 @@ describe("get it back", () => {
     expect((await call("DELETE", `/cards/get-it-back/marks/${made.body.id}`)).status).toBe(204);
     expect((await call("DELETE", "/cards/get-it-back/marks/nope")).status).toBe(400);
     expect((await get()).summary.credits).toBe(6);
+  });
+
+  it("pays a reward on a reimbursable charge, and none on an ignored one, a transfer, a payment, a fee or interest", async () => {
+    const filed = async (name: string) => (await db.insert(budgetCategoriesTable).values({ userId: OWNER, householdId: HH, name, kind: "expense", sourceKind: "manual", groupName: "Everyday" }).returning({ id: budgetCategoriesTable.id }))[0]!.id;
+    const reimbursement = await filed("Reimbursement");
+    const ignore = await filed("Ignore");
+    const before = await get();
+    await tx("CORNER GROCER", -200, "2026-12-06", "gold", { categoryId: reimbursement });
+    await tx("HOTEL", -40, "2026-12-07", "gold", { categoryId: ignore });
+    await tx("ONLINE TRANSFER", -30, "2026-12-07", "gold", { categoryId: reimbursement, isTransfer: true });
+    await tx("ONLINE PAYMENT - THANK YOU", 70, "2026-12-07", "gold", { categoryId: reimbursement });
+    await tx("ANNUAL MEMBERSHIP FEE", -20, "2026-12-07", "gold");
+    await tx("PURCHASE INTEREST CHARGE", -10, "2026-12-07", "gold", { categoryId: reimbursement });
+    const after = await get();
+    expect(after.cards[1].spend - before.cards[1].spend).toBe(200);
+    expect(after.cards[1].cashBack - before.cards[1].cashBack).toBe(2);
+    expect(after.summary.leftOnTable - before.summary.leftOnTable).toBe(2);
+    const rows = (await call("GET", "/cards/get-it-back/rows?key=card:gold:spend")).body;
+    expect(rows.total).toBe(after.cards[1].spend);
   });
 });

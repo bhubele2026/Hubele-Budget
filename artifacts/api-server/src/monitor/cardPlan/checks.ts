@@ -173,12 +173,13 @@ function credits(facts: CardPlanFacts, out: Out, input: GibInput): void {
   // A credit rule names the merchant, category or money-back row that uses it; one with none (old data) cannot be judged and raises no line.
   for (const rule of facts.rules.filter((r) => r.kind === "credit" && (hasMatcher(r) || (r.creditTerms?.length ?? 0) > 0))) {
     const acct = accountOf(facts, rule.accountKey);
-    if (!acct || !acct.linked) {
+    const { start, end } = periodOf(rule, facts.today);
+    const at = creditPeriod(input, input.rules.find((r) => r.ref === rule.ref)!, start, end);
+    // A hand mark says it was used, linked card or not.
+    if ((!acct || !acct.linked) && at.source !== "mark") {
       out.cannotSee.push(unlinked(rule, acct, rule.accountKey));
       continue;
     }
-    const { start, end } = periodOf(rule, facts.today);
-    const at = creditPeriod(input, input.rules.find((r) => r.ref === rule.ref)!, start, end);
     const per = PER[rule.period ?? "monthly"] ?? "this month";
     const amt = rule.amount != null ? `${say(rule.amount)} ` : "";
     const txnIds = at.matchedIds.slice(0, LINE_ROWS_MAX);

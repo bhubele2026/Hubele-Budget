@@ -6800,6 +6800,11 @@ export const GetItBackCellState = {
   not_linked: "not_linked",
 } as const;
 
+export interface GetItBackMarkRef {
+  id: string;
+  usedOn: string;
+}
+
 export interface GetItBackCell {
   periodStart: string;
   periodEnd: string;
@@ -6814,6 +6819,8 @@ export interface GetItBackCell {
   /** @nullable */
   amount: number | null;
   uses: number;
+  /** Marks in this period (a once perk: all), newest first, at most 50. */
+  marks: GetItBackMarkRef[];
 }
 
 export interface GetItBackScheduleRow {
@@ -6863,11 +6870,6 @@ export const GetItBackPerkPeriod = {
   yearly: "yearly",
   once: "once",
 } as const;
-
-export interface GetItBackMarkRef {
-  id: string;
-  usedOn: string;
-}
 
 export interface GetItBackPerk {
   ref: string;

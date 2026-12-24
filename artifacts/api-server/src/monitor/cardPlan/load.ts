@@ -39,6 +39,8 @@ export const CARD_PLAN_MARKS_MAX = 5_000;
 const PERIODS: readonly string[] = ["monthly", "quarterly", "halfyear", "yearly", "once"];
 /** A fee or interest charge by its own words: no reward is paid on it. */
 const NO_REWARD_WORDS = /\b(annual (membership )?fee|interest charged?|purchase interest|finance charge|late fee)\b/;
+/** (Get it back only) The card pays its reward on a reimbursable charge; household spending still leaves it out. */
+const REIMBURSEMENT = "reimbursement";
 const low = (s: string | null | undefined): string => (s ?? "").trim().toLowerCase();
 
 /** The day the card-plan check last ran for this household (from a look's stored detail), or null. */
@@ -162,6 +164,8 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
   const rows: PlanRow[] = txns.map((t) => {
     const tx: SpendTxn = { ...t, source: t.source ?? "" };
     const text = low(t.description);
+    // What the card saw: a row filed under Reimbursement is read as if unfiled, so transfers and payments still drop out.
+    const onCard: SpendTxn = t.categoryId && catName.get(t.categoryId) === REIMBURSEMENT ? { ...tx, categoryId: null } : tx;
     return {
     id: t.id,
     date: t.date,
@@ -175,7 +179,7 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     categoryId: t.categoryId ?? null,
     isTransfer: t.isTransfer,
     interestHint: /INTEREST_CHARGE/i.test(t.pfcDetailed ?? ""),
-    money: classifyCardCredit(tx, ctx, { isCardAccount: onCardAccount(t, cardIds) }) ?? "other_charge",
+    money: classifyCardCredit(onCard, ctx, { isCardAccount: onCardAccount(t, cardIds) }) ?? "other_charge",
     cardCents: Math.round(spendAmount(tx) * 100) - Math.round(creditAmount(tx) * 100),
     noReward: /INTEREST_CHARGE|^BANK_FEES/i.test(t.pfcDetailed ?? "") || /^BANK_FEES/i.test(t.pfcPrimary ?? "") || NO_REWARD_WORDS.test(text),
     };

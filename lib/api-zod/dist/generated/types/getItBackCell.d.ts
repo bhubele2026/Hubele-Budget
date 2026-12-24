@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GetItBackCellState } from "./getItBackCellState";
+import type { GetItBackMarkRef } from "./getItBackMarkRef";
 export interface GetItBackCell {
     periodStart: string;
     periodEnd: string;
@@ -20,5 +21,7 @@ export interface GetItBackCell {
     /** @nullable */
     amount: number | null;
     uses: number;
+    /** Marks in this period (a once perk: all), newest first, at most 50. */
+    marks: GetItBackMarkRef[];
 }
 //# sourceMappingURL=getItBackCell.d.ts.map

@@ -139,6 +139,7 @@ export interface GibCreditPeriod {
   gotCents: number;
   amountCents: number;
   uses: number;
+  marks: GibMark[];
   items: GibItem[];
   /** Every row that matched, for a line that opens them. */
   matchedIds: string[];
@@ -149,16 +150,17 @@ const marksIn = (marks: GibMark[], ref: string, start: string, end: string): Gib
 
 /**
  * What one credit rule got in one period. With `creditTerms`: the money-back rows on the card that match them, capped at
- * the amount. Without: the whole amount once a matching charge exists. A mark counts as the whole amount. An account the
- * app does not link cannot be judged.
+ * the amount. Without: the whole amount once a matching charge exists. A mark counts as the whole amount, on any card. An
+ * account the app does not link cannot be judged without one.
  */
 export function creditPeriod(input: GibInput, rule: GibRule, start: string, end: string): GibCreditPeriod {
   const amountCents = toCents(rule.amount ?? 0);
   const marks = marksIn(input.marks, rule.ref, start, end);
-  const base = { start, end, amountCents, uses: marks.length, items: [] as GibItem[], matchedIds: [] as string[] };
+  const base = { start, end, amountCents, uses: marks.length, marks, items: [] as GibItem[], matchedIds: [] as string[] };
   const account = input.accounts.find((a) => a.key === rule.accountKey);
-  if (!account || !account.linked) return { ...base, state: "not_linked", source: "not_linked", gotCents: 0 };
-  const rows = input.rows.filter((r) => r.accountKey === rule.accountKey && r.date >= start && r.date <= end && r.date <= input.today).sort(byDate);
+  const linked = !!account?.linked;
+  if (!linked && marks.length === 0) return { ...base, state: "not_linked", source: "not_linked", gotCents: 0 };
+  const rows = input.rows.filter((r) => linked && r.accountKey === rule.accountKey && r.date >= start && r.date <= end && r.date <= input.today).sort(byDate);
   let source: GibSource = rule.creditTerms.length > 0 ? "rows" : "charge";
   const items: GibItem[] = [];
   let got = 0;
@@ -208,6 +210,9 @@ export function perkPeriod(input: GibInput, rule: GibRule, start: string, end: s
   return { start, end, state, uses: marks.length, marks };
 }
 
+/** A period's marks as the page reads them: newest first, at most 50. */
+const markRefs = (marks: GibMark[]): { id: string; usedOn: string }[] => [...marks].reverse().slice(0, 50).map((m) => ({ id: m.id, usedOn: m.usedOn }));
+
 const perkNow = (input: GibInput, rule: GibRule): GibPerkPeriod => {
   if (rule.period === "once") return perkPeriod(input, rule, rule.fromDate ?? `${input.today.slice(0, 4)}-01-01`, rule.dueDate);
   const p = periodBounds(rule.period, input.today);
@@ -245,7 +250,7 @@ export function perksNow(input: GibInput): GibPerkNow[] {
         periodEnd: p.end,
         daysLeft: p.end === null || p.end < input.today ? null : daysBetween(input.today, p.end),
         how: r.how,
-        marks: [...p.marks].reverse().slice(0, 50).map((m) => ({ id: m.id, usedOn: m.usedOn })),
+        marks: markRefs(p.marks),
       };
     });
 }
@@ -569,7 +574,7 @@ export function computeGetItBack(input: GibInput, year: number) {
       period: rule.period!,
       amount: rule.amount,
       count: rule.count,
-      cells: creditCells.get(rule.ref)!.map((c) => ({ periodStart: c.start, periodEnd: c.end, ...span(c.start, c.end), state: c.state, got: dollars(c.gotCents), amount: rule.amount, uses: c.uses })),
+      cells: creditCells.get(rule.ref)!.map((c) => ({ periodStart: c.start, periodEnd: c.end, ...span(c.start, c.end), state: c.state, got: dollars(c.gotCents), amount: rule.amount, uses: c.uses, marks: markRefs(c.marks) })),
     })),
     ...input.rules
       .filter((r) => r.kind === "perk" && !!r.accountKey && !!r.period)
@@ -588,7 +593,7 @@ export function computeGetItBack(input: GibInput, year: number) {
           count: rule.count,
           cells: periods.map((p) => {
             const at = perkPeriod(input, rule, p.start, p.end);
-            return { periodStart: p.start, periodEnd: p.end, ...span(p.start, p.end), state: at.state, got: 0, amount: rule.amount, uses: at.uses };
+            return { periodStart: p.start, periodEnd: p.end, ...span(p.start, p.end), state: at.state, got: 0, amount: rule.amount, uses: at.uses, marks: markRefs(at.marks) };
           }),
         };
       }),
