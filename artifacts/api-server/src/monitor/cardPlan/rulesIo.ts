@@ -103,8 +103,11 @@ function rewardProblem(accounts: AccountInput[], rules: RuleInput[], stored: Sto
   return null;
 }
 
-/** The first problem with a body, in one plain line, or null. `known` = account keys that already exist (for an upsert). */
-export function validateRules(body: unknown, known: ReadonlySet<string> = new Set(), stored?: StoredRules): string | null {
+/**
+ * The first problem with a body, in one plain line, or null. `known` = account keys that already exist (for an upsert);
+ * `sent` = the body as the writer sent it, before stored fields were merged in.
+ */
+export function validateRules(body: unknown, known: ReadonlySet<string> = new Set(), stored?: StoredRules, sent: unknown = body): string | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "The body must be an object with accounts and rules.";
   const b = body as RulesBody;
   const accounts = b.accounts ?? [];
@@ -189,11 +192,13 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     }
   }
   // The issuer's figure is in the card's reward unit: changing the unit would silently re-read it.
+  const sentRules = (sent as RulesBody | null)?.rules ?? [];
+  const restated = new Set(sentRules.filter((r) => typeof r.amount === "number").map((r) => r.ref));
   for (const [i, a] of accounts.entries()) {
     const old = stored?.accounts.find((s) => s.key === a.key);
     if (!old || (a.rewardKind ?? null) === old.rewardKind) continue;
-    const held = stored!.rules.find((r) => r.kind === "stated_reward" && r.active && r.accountKey === a.key && !inBody.has(r.ref));
-    if (held) return `accounts[${i}].rewardKind cannot change while rule ${held.ref} holds the issuer's figure: send that rule again in the same write.`;
+    const held = stored!.rules.find((r) => r.kind === "stated_reward" && r.active && r.accountKey === a.key && !restated.has(r.ref));
+    if (held) return `accounts[${i}].rewardKind cannot change while rule ${held.ref} holds the issuer's figure: send that rule with its amount in the same write.`;
   }
   return rewardProblem(accounts, rules, stored);
 }

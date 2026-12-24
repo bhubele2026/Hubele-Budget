@@ -13485,7 +13485,7 @@ export const GetGetItBackResponse = zod.object({
       feeNotSeen: zod
         .boolean()
         .describe(
-          "The fee date is more than 45 days gone and no charge was seen near it.",
+          "The fee date is more than 45 days gone, the card's rows reach back past it, and no charge was seen.",
         ),
       credits: zod.number(),
       cashBack: zod

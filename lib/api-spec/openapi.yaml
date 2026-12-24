@@ -9981,7 +9981,7 @@ components:
         fee: { type: number, description: "The year's fees: fee rows, net, plus what of the yearly fee is still to come." }
         feeDate: { type: [string, "null"], description: "The year's scheduled fee date, when that fee counts." }
         feePostedOn: { type: [string, "null"], description: "The day of the latest fee charged in the year." }
-        feeNotSeen: { type: boolean, description: "The fee date is more than 45 days gone and no charge was seen near it." }
+        feeNotSeen: { type: boolean, description: "The fee date is more than 45 days gone, the card's rows reach back past it, and no charge was seen." }
         credits: { type: number }
         cashBack: { type: number, description: "The issuer's figure when there is one, else H2's estimate. Dollars." }
         estimated: { type: number, description: "H2's count: spend x rate over the rows it has. Dollars." }

@@ -41,7 +41,7 @@ const write = (replace: boolean) =>
     // optional field alone when the body omits it.
     const stored = replace ? undefined : await readRules(householdId);
     const body = stored ? mergeUpsert(req.body, stored) : req.body;
-    const problem = validateRules(body, new Set(stored?.accounts.map((a) => a.key)), stored);
+    const problem = validateRules(body, new Set(stored?.accounts.map((a) => a.key)), stored, req.body);
     if (problem) {
       res.status(400).json({ error: problem });
       return;

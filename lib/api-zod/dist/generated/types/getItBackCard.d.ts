@@ -31,7 +31,7 @@ export interface GetItBackCard {
      * @nullable
      */
     feePostedOn: string | null;
-    /** The fee date is more than 45 days gone and no charge was seen near it. */
+    /** The fee date is more than 45 days gone, the card's rows reach back past it, and no charge was seen. */
     feeNotSeen: boolean;
     credits: number;
     /** The issuer's figure when there is one, else H2's estimate. Dollars. */

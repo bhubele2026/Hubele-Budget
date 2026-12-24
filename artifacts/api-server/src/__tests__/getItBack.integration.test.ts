@@ -257,6 +257,8 @@ describe("get it back", () => {
     const res = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold", annualFee: 250, feeMonth: 6, feeTerms: ["Yearly Card Charge"], feeFrom: "2026-01-01" }] });
     expect(res.status).toBe(200);
     expect(res.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ feeFrom: "2026-01-01", feeTerms: ["Yearly Card Charge"] });
+    // History from before the fee date: what was not charged near it is then known not to have been.
+    await tx("OLD GROCER", -1, "2026-03-01", "gold");
     const before = await get();
     await tx("YEARLY CARD CHARGE", -95, "2026-06-03", "gold");
     const page = await get();
@@ -286,6 +288,9 @@ describe("get it back", () => {
     expect((await post({ rules: [said] })).status).toBe(200);
     const cash = { key: "gold", label: "Pine Gold", rewardKind: "cash" };
     expect((await post({ accounts: [cash] })).status).toBe(400);
+    // Sending the rule without an amount is not restating it.
+    const { amount: _held, ...bare } = said;
+    expect((await post({ accounts: [cash], rules: [bare] })).status).toBe(400);
     expect((await post({ accounts: [cash], rules: [{ ...said, amount: 1 }] })).status).toBe(200);
     expect((await post({ accounts: [{ key: "gold", label: "Pine Gold", rewardKind: "points" }], rules: [{ ...said, active: false }] })).status).toBe(200);
   });
