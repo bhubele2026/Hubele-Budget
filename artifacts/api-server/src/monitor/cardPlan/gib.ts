@@ -1,13 +1,25 @@
 import type { GibInput, GibRow } from "@workspace/avalanche-core";
+import { refundSignature } from "../../lib/merchantNameExtract";
 import type { CardPlanFacts, PlanRow } from "./types";
 
 // (Get it back) The card-plan facts as the pure core reads them. A row with no card reading of its own (a hand-built
 // fact) is read from its sign: money out is a purchase, money in is a credit, a transfer is neither.
 
+/** Words before "*" that name the payment processor, not the merchant. */
+const PROCESSORS = new Set(["sq", "tst", "sp", "paypal", "pp", "py", "dd", "in", "cke", "toast", "square", "stripe", "google", "venmo", "cashapp", "sumup", "zettle", "clover", "fsp", "ls", "wpy"]);
+
+/** The names a refund may match on: the refund signature, and the name before "*" without store and order numbers. */
+export function refundKeys(text: string): string[] {
+  const parts = text.toLowerCase().split("*");
+  const name = parts.length > 1 && PROCESSORS.has(parts[0]!.trim()) ? parts[1]! : parts[0]!;
+  const plain = name.split(/\s+/).filter((w) => !/\d/.test(w)).join(" ");
+  return [...new Set([refundSignature(text), refundSignature(plain)].filter((k) => k !== ""))];
+}
+
 function toGibRow(r: PlanRow): GibRow {
   const cents = r.cardCents ?? -Math.round(r.amount * 100);
   const money = r.money ?? (r.isTransfer ? (cents > 0 ? "other_charge" : "payment") : cents > 0 ? "purchase" : "refund");
-  return { id: r.id, date: r.date, accountKey: r.accountKey, onAccount: r.plaidAccountId !== null, cents, money, text: r.text, category: r.category, noReward: r.noReward ?? r.interestHint, signature: r.signature, account: r.plaidAccountId, refundLinked: r.refundLinked ?? false };
+  return { id: r.id, date: r.date, accountKey: r.accountKey, onAccount: r.plaidAccountId !== null, cents, money, text: r.text, category: r.category, noReward: r.noReward ?? r.interestHint, keys: refundKeys(r.text), account: r.plaidAccountId, refundLinked: r.refundLinked ?? false };
 }
 
 export function toGibInput(facts: CardPlanFacts): GibInput {

@@ -37,8 +37,8 @@ router.get("/watch/card-plan/rules", requireAuth, async (req, res): Promise<void
 const write = (replace: boolean) =>
   async (req: Parameters<Parameters<IRouter["put"]>[1]>[0], res: Parameters<Parameters<IRouter["put"]>[1]>[1]): Promise<void> => {
     const householdId = req.householdId!;
-    // A replace names every account it needs. An upsert may also name accounts already stored, and leaves a stored fee,
-    // reward or rule field alone when the body omits it.
+    // A replace names every account it needs. An upsert may also name accounts already stored, and leaves every stored
+    // optional field alone when the body omits it.
     const stored = replace ? undefined : await readRules(householdId);
     const body = stored ? mergeUpsert(req.body, stored) : req.body;
     const problem = validateRules(body, new Set(stored?.accounts.map((a) => a.key)), stored);

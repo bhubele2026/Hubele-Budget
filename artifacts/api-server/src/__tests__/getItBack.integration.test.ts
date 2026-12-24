@@ -222,4 +222,34 @@ describe("get it back", () => {
     // Taking the point value away from a card that already has an earn rule is refused too.
     expect((await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold ··5678", mask: "5678", pointValue: null }] })).status).toBe(400);
   });
+
+  it("never earns on transfers, fees, interest or returned payments, whatever the bank says of them", async () => {
+    const before = (await get()).cards[1].spend;
+    for (const name of ["BALANCE TRANSFER", "AUTOPAY PAYMENT RETURNED", "ONLINE TRANSFER TO CHECKING", "INTEREST CHARGE ON PURCHASES", "RENEWAL MEMBERSHIP FEE", "LATE FEE", "CASH ADVANCE FEE"]) {
+      await tx(name, -11, "2026-12-12", "gold");
+      expect([name, (await get()).cards[1].spend - before]).toEqual([name, 0]);
+    }
+    await tx("FAKEVILLE PREPAY", -13, "2026-12-12", "gold");
+    expect((await get()).cards[1].spend - before).toBe(13);
+  });
+
+  it("matches refunds whose store or order numbers differ, or that say refund", async () => {
+    const before = (await get()).cards[1].spend;
+    for (const [buy, back] of [["ACME STORE 123", "ACME STORE 987"], ["SHOPSITE.COM*AB12", "SHOPSITE.COM*ZZ98"], ["WIDGET BARN", "STORE REFUND"]] as const) {
+      await tx(buy, -70, "2026-12-13", "gold");
+      await tx(back, 70, "2026-12-14", "gold");
+      expect([buy, (await get()).cards[1].spend - before]).toEqual([buy, 0]);
+    }
+  });
+
+  it("merges every optional field on an upsert", async () => {
+    const full = { ref: "capped", kind: "earn", label: "Capped", accountKey: "gold", terms: ["grocer"], amount: 500, rate: 3 };
+    await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold ··5678", mask: "5678", rewardKind: "points", pointValue: 0.01 }], rules: [full] });
+    const res = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold" }], rules: [{ ref: "capped", kind: "earn", label: "Capped", rate: 4 }] });
+    expect(res.status).toBe(200);
+    expect(res.body.rules.find((r: any) => r.ref === "capped")).toMatchObject({ accountKey: "gold", terms: ["grocer"], amount: 500, rate: 4 });
+    expect(res.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ mask: "5678" });
+    const cleared = await call("POST", "/watch/card-plan/rules", { rules: [{ ref: "capped", kind: "earn", label: "Capped", terms: [], amount: null }] });
+    expect(cleared.body.rules.find((r: any) => r.ref === "capped")).toMatchObject({ terms: [], amount: null, rate: 4 });
+  });
 });

@@ -17,6 +17,7 @@ import {
   feeWindow,
   isPaymentOrTransferCredit,
   matchesCardPaymentPattern,
+  matchesTransferPhrase,
   onCardAccount,
   REFUND_LOOKBACK_DAYS,
   RENEWAL_SHOW_DAYS,
@@ -42,22 +43,25 @@ export const CARD_PLAN_ROWS_MAX = 20_000;
 export const CARD_PLAN_MARKS_MAX = 5_000;
 const PERIODS: readonly string[] = ["monthly", "quarterly", "halfyear", "yearly", "once"];
 /** A fee or interest charge by its own words: no reward is paid on it. */
-const NO_REWARD_WORDS = /\b(annual (membership )?fee|interest charged?|purchase interest|finance charge|late fee)\b/;
+const NO_REWARD_WORDS = /\b(annual (membership )?fee|(renewal )?membership fee|foreign transaction fee|late fee|plan fee|interest charged?|interest on|purchase interest|finance charge|balance transfer|cash advance|returned payment|payment returned)\b/;
+/** A bank category that says refund (income tax refunds are not one). */
+const PLAID_REFUND = /^(?!INCOME).*(REFUND|RETURN)/i;
 /** (Get it back only) A reimbursable purchase is still a purchase; household spending leaves it out. */
 const REIMBURSEMENT = "reimbursement";
 const MOVES_MONEY = /^(LOAN_PAYMENTS|TRANSFER_IN|TRANSFER_OUT)/i;
 
 /**
  * (Get it back) What a row did, for rewards. On a CARD account the row's own signals decide (the transfer flag, payment
- * patterns, the bank's category), never the budget category: a reimbursable or ignored purchase, or a merchant whose name
+ * patterns, the bank's category), never the budget category (a debt's category aside): a reimbursable or ignored purchase, or a merchant whose name
  * holds "prepay", still earns. Off a card, the household's one rule decides, with Reimbursement read as unfiled.
  */
 function moneyOf(tx: SpendTxn, ctx: SpendContext, isCard: boolean, reimbursed: boolean): GibMoney {
+  const txCategory = tx.categoryId;
   const seen: SpendTxn = isCard || reimbursed ? { ...tx, categoryId: null } : tx;
   const kind = classifyCardCredit(seen, ctx, { isCardAccount: isCard }) ?? "other_charge";
   if (!isCard) return kind;
   if (spendAmount(tx) > 0) {
-    const moves = tx.isTransfer || !!tx.debtId || tx.isExternalCardPayment || MOVES_MONEY.test(tx.pfcDetailed ?? "") || MOVES_MONEY.test(tx.pfcPrimary ?? "") || matchesCardPaymentPattern(tx.description);
+    const moves = tx.isTransfer || !!tx.debtId || ctx.debtCategoryIds.has(txCategory ?? "") || matchesTransferPhrase(tx.description) || tx.isExternalCardPayment || MOVES_MONEY.test(tx.pfcDetailed ?? "") || MOVES_MONEY.test(tx.pfcPrimary ?? "") || matchesCardPaymentPattern(tx.description);
     return moves ? "other_charge" : "purchase";
   }
   if (kind === "other_credit" && !isPaymentOrTransferCredit(seen) && !/^INCOME/i.test(tx.pfcDetailed ?? "")) return "refund";
@@ -230,7 +234,7 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     isTransfer: t.isTransfer,
     interestHint: /INTEREST_CHARGE/i.test(t.pfcDetailed ?? ""),
     money: moneyOf(tx, ctx, onCardAccount(t, cardIds), !!t.categoryId && catName.get(t.categoryId) === REIMBURSEMENT),
-    refundLinked: !!t.refundOfTxnId,
+    refundLinked: !!t.refundOfTxnId || PLAID_REFUND.test(t.pfcDetailed ?? ""),
     cardCents: Math.round(spendAmount(tx) * 100) - Math.round(creditAmount(tx) * 100),
     noReward: /INTEREST_CHARGE|^BANK_FEES/i.test(t.pfcDetailed ?? "") || /^BANK_FEES/i.test(t.pfcPrimary ?? "") || NO_REWARD_WORDS.test(text),
     };
