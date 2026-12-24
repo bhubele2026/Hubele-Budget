@@ -5,6 +5,7 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { CardPlanAccountInputRewardKind } from "./cardPlanAccountInputRewardKind";
 export interface CardPlanAccountInput {
     /** @maxLength 60 */
     key: string;
@@ -25,5 +26,26 @@ export interface CardPlanAccountInput {
      * @nullable
      */
     retiringAfter?: string | null;
+    /** @nullable */
+    annualFee?: number | null;
+    /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+    feeMonth?: number | null;
+    /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+    feeDay?: number | null;
+    /** @nullable */
+    rewardKind?: CardPlanAccountInputRewardKind;
+    /**
+     * Dollars one point is worth.
+     * @nullable
+     */
+    pointValue?: number | null;
 }
 //# sourceMappingURL=cardPlanAccountInput.d.ts.map

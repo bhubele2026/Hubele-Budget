@@ -4,7 +4,9 @@ import { cardPlanAccountsTable, cardPlanRulesTable, db } from "@workspace/db";
 // (Watch: card plan) Reading and writing the household's card-plan rules. The rules are DATA: this file validates their
 // shape and stores them; it knows no merchant, card or figure. A write touches only these two tables.
 
-export const RULE_KINDS = ["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"] as const;
+export const RULE_KINDS = ["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"] as const;
+export const RULE_PERIODS = ["monthly", "quarterly", "halfyear", "yearly", "once"] as const;
+export const REWARD_KINDS = ["cash", "points"] as const;
 export const MAX_ACCOUNTS = 100;
 export const MAX_RULES = 500;
 
@@ -14,6 +16,11 @@ export interface AccountInput {
   mask?: string | null;
   nameContains?: string | null;
   retiringAfter?: string | null;
+  annualFee?: number | null;
+  feeMonth?: number | null;
+  feeDay?: number | null;
+  rewardKind?: (typeof REWARD_KINDS)[number] | null;
+  pointValue?: number | null;
 }
 export interface RuleInput {
   ref: string;
@@ -23,10 +30,15 @@ export interface RuleInput {
   terms?: string[];
   categoryName?: string | null;
   amount?: number | null;
-  period?: "monthly" | "yearly" | null;
+  period?: (typeof RULE_PERIODS)[number] | null;
   dueDate?: string | null;
   fromDate?: string | null;
   active?: boolean;
+  creditTerms?: string[];
+  needsEnroll?: boolean;
+  how?: string | null;
+  rate?: number | null;
+  count?: number | null;
 }
 export interface RulesBody {
   accounts?: AccountInput[];
@@ -42,6 +54,9 @@ const isDay = (s: unknown): s is string => {
 };
 const text = (v: unknown, max: number): v is string => typeof v === "string" && v.trim() !== "" && v.length <= max;
 const optText = (v: unknown, max: number): boolean => v === undefined || v === null || (typeof v === "string" && v.length <= max);
+const optNum = (v: unknown, min: number, max: number): boolean => v === undefined || v === null || (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max);
+const optInt = (v: unknown, min: number, max: number): boolean => v === undefined || v === null || (Number.isInteger(v) && optNum(v, min, max));
+const wordList = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 20 && v.every((t) => text(t, 80));
 const optDay = (v: unknown): boolean => v === undefined || v === null || isDay(v);
 
 /** The first problem with a body, in one plain line, or null. `known` = account keys that already exist (for an upsert). */
@@ -66,6 +81,11 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (!optText(a.mask, 8) || !optText(a.nameContains, 80)) return `${at}.mask or nameContains is too long.`;
     if (!optDay(a.retiringAfter)) return `${at}.retiringAfter must be YYYY-MM-DD.`;
     if (typeof a.mask === "string" && a.mask !== "" && !/^\d{1,8}$/.test(a.mask.trim())) return `${at}.mask must be 1 to 8 digits.`;
+    if (!optNum(a.annualFee, 0, 1e9)) return `${at}.annualFee must be a number, 0 or more.`;
+    if (!optInt(a.feeMonth, 1, 12)) return `${at}.feeMonth must be 1 to 12.`;
+    if (!optInt(a.feeDay, 1, 31)) return `${at}.feeDay must be 1 to 31.`;
+    if (a.rewardKind != null && !REWARD_KINDS.includes(a.rewardKind)) return `${at}.rewardKind must be cash or points.`;
+    if (!optNum(a.pointValue, 0, 100)) return `${at}.pointValue must be dollars per point, 0 to 100.`;
   }
   // Two accounts with the same last digits must each say a name to tell them apart; otherwise neither can be linked.
   const byMask = new Map<string, number[]>();
@@ -88,19 +108,27 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (!RULE_KINDS.includes(r.kind)) return `${at}.kind must be one of ${RULE_KINDS.join(", ")}.`;
     if (!text(r.label, 160)) return `${at}.label is required (up to 160 characters).`;
     const terms = r.terms ?? [];
-    if (!Array.isArray(terms) || terms.length > 20 || terms.some((t) => !text(t, 80))) return `${at}.terms must be a list of up to 20 words.`;
+    if (!wordList(terms)) return `${at}.terms must be a list of up to 20 words.`;
+    const creditTerms = r.creditTerms ?? [];
+    if (!wordList(creditTerms)) return `${at}.creditTerms must be a list of up to 20 words.`;
+    if (r.needsEnroll !== undefined && typeof r.needsEnroll !== "boolean") return `${at}.needsEnroll must be true or false.`;
+    if (!optText(r.how, 500)) return `${at}.how is too long.`;
+    if (r.rate != null && !(typeof r.rate === "number" && Number.isFinite(r.rate) && r.rate > 0 && r.rate <= 1000)) return `${at}.rate must be a number above 0.`;
+    if (!optInt(r.count, 1, 1000)) return `${at}.count must be a whole number, 1 or more.`;
     if (!optText(r.categoryName, 80)) return `${at}.categoryName is too long.`;
     if (r.accountKey != null && !keys.has(r.accountKey)) return `${at}.accountKey names no account.`;
     if (r.amount != null && (typeof r.amount !== "number" || !Number.isFinite(r.amount) || Math.abs(r.amount) > 1e9)) return `${at}.amount must be a number.`;
-    if (r.period != null && r.period !== "monthly" && r.period !== "yearly") return `${at}.period must be monthly or yearly.`;
+    if (r.period != null && !RULE_PERIODS.includes(r.period)) return `${at}.period must be one of ${RULE_PERIODS.join(", ")}.`;
     if (r.active !== undefined && typeof r.active !== "boolean") return `${at}.active must be true or false.`;
     if (!optDay(r.dueDate) || !optDay(r.fromDate)) return `${at}.dueDate and fromDate must be YYYY-MM-DD.`;
     const matcher = terms.length > 0 || !!r.categoryName;
     if (r.kind === "merchant_account" && (!r.accountKey || !matcher)) return `${at}: a merchant_account rule needs accountKey and terms or categoryName.`;
-    if (r.kind === "credit" && (!r.accountKey || !(r.amount != null && r.amount > 0) || !r.period || !matcher)) return `${at}: a credit rule needs accountKey, a positive amount, a period and terms or categoryName.`;
+    if (r.kind === "credit" && (!r.accountKey || !(r.amount != null && r.amount > 0) || !r.period || r.period === "once" || !(matcher || creditTerms.length > 0))) return `${at}: a credit rule needs accountKey, a positive amount, a period (monthly, quarterly, halfyear or yearly) and terms or categoryName or creditTerms.`;
     if (r.kind === "cap" && (!r.accountKey || !(r.amount != null && r.amount > 0) || !matcher)) return `${at}: a cap rule needs accountKey, a positive amount and terms or categoryName.`;
     if (r.kind === "plan_recurring" && terms.length === 0) return `${at}: a plan_recurring rule needs terms.`;
     if (r.kind === "expected_posting" && (!r.accountKey || r.amount == null || r.amount <= 0 || !r.dueDate)) return `${at}: an expected_posting rule needs accountKey, a positive amount and dueDate.`;
+    if (r.kind === "earn" && (!r.accountKey || r.rate == null || (r.amount != null && r.amount <= 0))) return `${at}: an earn rule needs accountKey and a rate above 0; amount, when given, is a positive yearly spend cap.`;
+    if (r.kind === "perk" && (!r.accountKey || !r.period)) return `${at}: a perk rule needs accountKey and a period.`;
   }
   return null;
 }
@@ -112,6 +140,11 @@ const accountRow = (householdId: string, a: AccountInput) => ({
   mask: a.mask?.trim() || null,
   nameContains: a.nameContains?.trim() || null,
   retiringAfter: a.retiringAfter ?? null,
+  annualFee: a.annualFee == null ? null : a.annualFee.toFixed(2),
+  feeMonth: a.feeMonth ?? null,
+  feeDay: a.feeDay ?? null,
+  rewardKind: a.rewardKind ?? null,
+  pointValue: a.pointValue == null ? null : a.pointValue.toFixed(4),
   updatedAt: new Date(),
 });
 const ruleRow = (householdId: string, r: RuleInput) => ({
@@ -127,6 +160,11 @@ const ruleRow = (householdId: string, r: RuleInput) => ({
   dueDate: r.dueDate ?? null,
   fromDate: r.fromDate ?? null,
   active: r.active ?? true,
+  creditTerms: (r.creditTerms ?? []).map((t) => t.trim()),
+  needsEnroll: r.needsEnroll ?? false,
+  how: r.how?.trim() || null,
+  rate: r.rate == null ? null : r.rate.toFixed(4),
+  count: r.count ?? null,
   updatedAt: new Date(),
 });
 
@@ -137,11 +175,11 @@ export async function writeRules(householdId: string, body: RulesBody, replace: 
   await db.transaction(async (tx) => {
     for (const a of accounts) {
       const v = accountRow(householdId, a);
-      await tx.insert(cardPlanAccountsTable).values(v).onConflictDoUpdate({ target: [cardPlanAccountsTable.householdId, cardPlanAccountsTable.key], set: { label: v.label, mask: v.mask, nameContains: v.nameContains, retiringAfter: v.retiringAfter, updatedAt: v.updatedAt } });
+      await tx.insert(cardPlanAccountsTable).values(v).onConflictDoUpdate({ target: [cardPlanAccountsTable.householdId, cardPlanAccountsTable.key], set: { label: v.label, mask: v.mask, nameContains: v.nameContains, retiringAfter: v.retiringAfter, annualFee: v.annualFee, feeMonth: v.feeMonth, feeDay: v.feeDay, rewardKind: v.rewardKind, pointValue: v.pointValue, updatedAt: v.updatedAt } });
     }
     for (const r of rules) {
       const v = ruleRow(householdId, r);
-      await tx.insert(cardPlanRulesTable).values(v).onConflictDoUpdate({ target: [cardPlanRulesTable.householdId, cardPlanRulesTable.ref], set: { kind: v.kind, label: v.label, accountKey: v.accountKey, terms: v.terms, categoryName: v.categoryName, amount: v.amount, period: v.period, dueDate: v.dueDate, fromDate: v.fromDate, active: v.active, updatedAt: v.updatedAt } });
+      await tx.insert(cardPlanRulesTable).values(v).onConflictDoUpdate({ target: [cardPlanRulesTable.householdId, cardPlanRulesTable.ref], set: { kind: v.kind, label: v.label, accountKey: v.accountKey, terms: v.terms, categoryName: v.categoryName, amount: v.amount, period: v.period, dueDate: v.dueDate, fromDate: v.fromDate, active: v.active, creditTerms: v.creditTerms, needsEnroll: v.needsEnroll, how: v.how, rate: v.rate, count: v.count, updatedAt: v.updatedAt } });
     }
     if (replace) {
       const refs = rules.map((r) => r.ref);
@@ -159,8 +197,8 @@ export async function readRules(householdId: string) {
     db.select().from(cardPlanRulesTable).where(eq(cardPlanRulesTable.householdId, householdId)).orderBy(cardPlanRulesTable.ref),
   ]);
   return {
-    accounts: accounts.map((a) => ({ key: a.key, label: a.label, mask: a.mask, nameContains: a.nameContains, retiringAfter: a.retiringAfter })),
-    rules: rules.map((r) => ({ ref: r.ref, kind: r.kind, label: r.label, accountKey: r.accountKey, terms: r.terms, categoryName: r.categoryName, amount: r.amount == null ? null : Number(r.amount), period: r.period, dueDate: r.dueDate, fromDate: r.fromDate, active: r.active })),
+    accounts: accounts.map((a) => ({ key: a.key, label: a.label, mask: a.mask, nameContains: a.nameContains, retiringAfter: a.retiringAfter, annualFee: a.annualFee == null ? null : Number(a.annualFee), feeMonth: a.feeMonth, feeDay: a.feeDay, rewardKind: a.rewardKind, pointValue: a.pointValue == null ? null : Number(a.pointValue) })),
+    rules: rules.map((r) => ({ ref: r.ref, kind: r.kind, label: r.label, accountKey: r.accountKey, terms: r.terms, categoryName: r.categoryName, amount: r.amount == null ? null : Number(r.amount), period: r.period, dueDate: r.dueDate, fromDate: r.fromDate, active: r.active, creditTerms: r.creditTerms, needsEnroll: r.needsEnroll, how: r.how, rate: r.rate == null ? null : Number(r.rate), count: r.count })),
   };
 }
 

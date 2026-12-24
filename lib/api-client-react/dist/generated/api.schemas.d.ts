@@ -5837,6 +5837,8 @@ export declare const CardPlanLineCheck: {
     readonly interest: "interest";
     readonly posting: "posting";
     readonly not_linked: "not_linked";
+    readonly fee: "fee";
+    readonly perk: "perk";
 };
 export type CardPlanLineSeverity = (typeof CardPlanLineSeverity)[keyof typeof CardPlanLineSeverity];
 export declare const CardPlanLineSeverity: {
@@ -5878,6 +5880,261 @@ export interface CardPlanReportResponse {
     report: CardPlanReport;
     text: string;
 }
+export interface GetItBackSummary {
+    fees: number;
+    credits: number;
+    /** Dollar value of cash back and of points. */
+    cashBack: number;
+    back: number;
+    net: number;
+    leftOnTable: number;
+    creditsAvailable: number;
+}
+/**
+ * @nullable
+ */
+export type GetItBackCardRewardKind = (typeof GetItBackCardRewardKind)[keyof typeof GetItBackCardRewardKind] | null;
+export declare const GetItBackCardRewardKind: {
+    readonly cash: "cash";
+    readonly points: "points";
+};
+/**
+ * @nullable
+ */
+export type GetItBackRenewalVerdict = (typeof GetItBackRenewalVerdict)[keyof typeof GetItBackRenewalVerdict] | null;
+export declare const GetItBackRenewalVerdict: {
+    readonly keep: "keep";
+    readonly use_credits: "use_credits";
+    readonly ask_offer: "ask_offer";
+};
+export interface GetItBackRenewal {
+    show: boolean;
+    /** @nullable */
+    verdict: GetItBackRenewalVerdict;
+    daysToFee: number;
+    windowStart: string;
+    windowEnd: string;
+    back: number;
+    fee: number;
+    unusedCredits: number;
+}
+export interface GetItBackEarn {
+    ref: string;
+    label: string;
+    rate: number;
+    spend: number;
+    earned: number;
+    points: number;
+    /** @nullable */
+    cap: number | null;
+    /** @nullable */
+    capUsed: number | null;
+}
+export interface GetItBackCard {
+    key: string;
+    label: string;
+    linked: boolean;
+    /** @nullable */
+    rewardKind: GetItBackCardRewardKind;
+    /** @nullable */
+    pointValue: number | null;
+    /** @nullable */
+    annualFee: number | null;
+    /** @nullable */
+    feeDate: string | null;
+    credits: number;
+    cashBack: number;
+    points: number;
+    back: number;
+    net: number;
+    spend: number;
+    renewal: GetItBackRenewal | null;
+    earn: GetItBackEarn[];
+}
+export type GetItBackDoNowSource = (typeof GetItBackDoNowSource)[keyof typeof GetItBackDoNowSource];
+export declare const GetItBackDoNowSource: {
+    readonly rows: "rows";
+    readonly charge: "charge";
+    readonly mark: "mark";
+    readonly not_linked: "not_linked";
+};
+export interface GetItBackDoNow {
+    ref: string;
+    label: string;
+    cardKey: string;
+    amount: number;
+    got: number;
+    left: number;
+    periodStart: string;
+    periodEnd: string;
+    daysLeft: number;
+    needsEnroll: boolean;
+    /** @nullable */
+    how: string | null;
+    source: GetItBackDoNowSource;
+}
+export type GetItBackScheduleRowKind = (typeof GetItBackScheduleRowKind)[keyof typeof GetItBackScheduleRowKind];
+export declare const GetItBackScheduleRowKind: {
+    readonly credit: "credit";
+    readonly perk: "perk";
+};
+export type GetItBackScheduleRowPeriod = (typeof GetItBackScheduleRowPeriod)[keyof typeof GetItBackScheduleRowPeriod];
+export declare const GetItBackScheduleRowPeriod: {
+    readonly monthly: "monthly";
+    readonly quarterly: "quarterly";
+    readonly halfyear: "halfyear";
+    readonly yearly: "yearly";
+    readonly once: "once";
+};
+export type GetItBackCellState = (typeof GetItBackCellState)[keyof typeof GetItBackCellState];
+export declare const GetItBackCellState: {
+    readonly used: "used";
+    readonly partial: "partial";
+    readonly missed: "missed";
+    readonly open: "open";
+    readonly coming: "coming";
+    readonly not_linked: "not_linked";
+};
+export interface GetItBackCell {
+    periodStart: string;
+    periodEnd: string;
+    /**
+     * @minimum 1
+     * @maximum 12
+     */
+    monthStart: number;
+    monthSpan: number;
+    state: GetItBackCellState;
+    got: number;
+    /** @nullable */
+    amount: number | null;
+    uses: number;
+}
+export interface GetItBackScheduleRow {
+    ref: string;
+    label: string;
+    cardKey: string;
+    kind: GetItBackScheduleRowKind;
+    period: GetItBackScheduleRowPeriod;
+    /** @nullable */
+    amount: number | null;
+    /** @nullable */
+    count: number | null;
+    cells: GetItBackCell[];
+}
+/**
+ * @nullable
+ */
+export type GetItBackWhichCardRewardKind = (typeof GetItBackWhichCardRewardKind)[keyof typeof GetItBackWhichCardRewardKind] | null;
+export declare const GetItBackWhichCardRewardKind: {
+    readonly cash: "cash";
+    readonly points: "points";
+};
+export interface GetItBackWhichCard {
+    ref: string;
+    label: string;
+    cardKey: string;
+    /** @nullable */
+    earnRef: string | null;
+    /** @nullable */
+    rate: number | null;
+    /** @nullable */
+    rewardKind: GetItBackWhichCardRewardKind;
+}
+export type GetItBackPerkPeriod = (typeof GetItBackPerkPeriod)[keyof typeof GetItBackPerkPeriod];
+export declare const GetItBackPerkPeriod: {
+    readonly monthly: "monthly";
+    readonly quarterly: "quarterly";
+    readonly halfyear: "halfyear";
+    readonly yearly: "yearly";
+    readonly once: "once";
+};
+export interface GetItBackMarkRef {
+    id: string;
+    usedOn: string;
+}
+export interface GetItBackPerk {
+    ref: string;
+    label: string;
+    cardKey: string;
+    period: GetItBackPerkPeriod;
+    /** @nullable */
+    count: number | null;
+    uses: number;
+    /** @nullable */
+    periodEnd: string | null;
+    /** @nullable */
+    daysLeft: number | null;
+    /** @nullable */
+    how: string | null;
+    marks: GetItBackMarkRef[];
+}
+export interface GetItBack {
+    asOf: string;
+    year: number;
+    years: number[];
+    summary: GetItBackSummary;
+    cards: GetItBackCard[];
+    doNow: GetItBackDoNow[];
+    schedule: GetItBackScheduleRow[];
+    whichCard: GetItBackWhichCard[];
+    perks: GetItBackPerk[];
+}
+export interface GetItBackMarkInput {
+    /** @maxLength 60 */
+    ruleRef: string;
+    /** YYYY-MM-DD, not after today. */
+    usedOn: string;
+}
+export interface GetItBackMark {
+    id: string;
+    ruleRef: string;
+    usedOn: string;
+}
+export type GetItBackRowKind = (typeof GetItBackRowKind)[keyof typeof GetItBackRowKind];
+export declare const GetItBackRowKind: {
+    readonly purchase: "purchase";
+    readonly refund: "refund";
+    readonly credit: "credit";
+    readonly mark: "mark";
+};
+export interface GetItBackRow {
+    /** The transaction id; for kind mark, the mark id. */
+    id: string;
+    date: string;
+    name: string;
+    /** @nullable */
+    accountName: string | null;
+    /** @nullable */
+    cardKey: string | null;
+    /** What this row adds to the figure. */
+    amount: number;
+    /**
+     * The charge (refunds negative) counted; null when not a spend figure.
+     * @nullable
+     */
+    spend: number | null;
+    kind: GetItBackRowKind;
+}
+export interface GetItBackRows {
+    key: string;
+    year: number;
+    total: number;
+    /** What the rows' `spend` adds up to (all of them). */
+    spendTotal: number;
+    count: number;
+    truncated: boolean;
+    limit: number;
+    rows: GetItBackRow[];
+}
+/**
+ * @nullable
+ */
+export type CardPlanAccountInputRewardKind = (typeof CardPlanAccountInputRewardKind)[keyof typeof CardPlanAccountInputRewardKind] | null;
+export declare const CardPlanAccountInputRewardKind: {
+    readonly cash: "cash";
+    readonly points: "points";
+};
 export interface CardPlanAccountInput {
     /** @maxLength 60 */
     key: string;
@@ -5898,6 +6155,27 @@ export interface CardPlanAccountInput {
      * @nullable
      */
     retiringAfter?: string | null;
+    /** @nullable */
+    annualFee?: number | null;
+    /**
+     * @minimum 1
+     * @maximum 12
+     * @nullable
+     */
+    feeMonth?: number | null;
+    /**
+     * @minimum 1
+     * @maximum 31
+     * @nullable
+     */
+    feeDay?: number | null;
+    /** @nullable */
+    rewardKind?: CardPlanAccountInputRewardKind;
+    /**
+     * Dollars one point is worth.
+     * @nullable
+     */
+    pointValue?: number | null;
 }
 export type CardPlanRuleInputKind = (typeof CardPlanRuleInputKind)[keyof typeof CardPlanRuleInputKind];
 export declare const CardPlanRuleInputKind: {
@@ -5906,6 +6184,8 @@ export declare const CardPlanRuleInputKind: {
     readonly cap: "cap";
     readonly plan_recurring: "plan_recurring";
     readonly expected_posting: "expected_posting";
+    readonly earn: "earn";
+    readonly perk: "perk";
 };
 /**
  * @nullable
@@ -5913,7 +6193,10 @@ export declare const CardPlanRuleInputKind: {
 export type CardPlanRuleInputPeriod = (typeof CardPlanRuleInputPeriod)[keyof typeof CardPlanRuleInputPeriod] | null;
 export declare const CardPlanRuleInputPeriod: {
     readonly monthly: "monthly";
+    readonly quarterly: "quarterly";
+    readonly halfyear: "halfyear";
     readonly yearly: "yearly";
+    readonly once: "once";
 };
 export interface CardPlanRuleInput {
     /** @maxLength 60 */
@@ -5934,6 +6217,27 @@ export interface CardPlanRuleInput {
     amount?: number | null;
     /** @nullable */
     period?: CardPlanRuleInputPeriod;
+    /**
+     * credit: words on the money-back row.
+     * @maxItems 20
+     */
+    creditTerms?: string[];
+    needsEnroll?: boolean;
+    /**
+     * @maxLength 500
+     * @nullable
+     */
+    how?: string | null;
+    /**
+     * earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).
+     * @nullable
+     */
+    rate?: number | null;
+    /**
+     * perk: uses per period.
+     * @nullable
+     */
+    count?: number | null;
     /** @nullable */
     dueDate?: string | null;
     /** @nullable */
@@ -9243,6 +9547,19 @@ export type GetWatchWeekRowsParams = {
      * @maxLength 40
      */
     asOf?: string;
+};
+export type GetGetItBackParams = {
+    /**
+     * The calendar year; one of `years`. Default, the household's current year.
+     */
+    year?: number;
+};
+export type GetGetItBackRowsParams = {
+    /**
+     * @maxLength 160
+     */
+    key: string;
+    year?: number;
 };
 export type GetWatchCardPlanRowsParams = {
     /**

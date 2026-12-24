@@ -3460,6 +3460,93 @@ paths:
               schema: { $ref: "#/components/schemas/WatchWeekRows" }
         "400":
           description: A bad date, window or category id
+  /cards/get-it-back:
+    get:
+      operationId: getGetItBack
+      tags: [features]
+      summary: What the cards cost and give back (fees, credits, rewards, perks)
+      description: >-
+        (Get it back) Computed by code from the household's card-plan rules, its stored posted rows and the uses marked by
+        hand. Money is in dollars with two decimals. No transaction rows; see /cards/get-it-back/rows.
+      parameters:
+        - in: query
+          name: year
+          required: false
+          description: The calendar year; one of `years`. Default, the household's current year.
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetItBack" }
+        "400":
+          description: A year that cannot be selected
+  /cards/get-it-back/rows:
+    get:
+      operationId: getGetItBackRows
+      tags: [features]
+      summary: The rows behind a Get it back figure
+      description: >-
+        Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`,
+        `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to
+        `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+      parameters:
+        - in: query
+          name: key
+          required: true
+          schema: { type: string, maxLength: 160 }
+        - in: query
+          name: year
+          required: false
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetItBackRows" }
+        "400":
+          description: A bad key or year
+        "404":
+          description: No such card or rule
+  /cards/get-it-back/marks:
+    post:
+      operationId: createGetItBackMark
+      tags: [features]
+      summary: Mark one use of a credit or perk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GetItBackMarkInput" }
+      responses:
+        "201":
+          description: Marked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GetItBackMark" }
+        "400":
+          description: A bad date or body
+        "404":
+          description: No such credit or perk
+  /cards/get-it-back/marks/{id}:
+    delete:
+      operationId: deleteGetItBackMark
+      tags: [features]
+      summary: Take a mark back
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Removed
+        "400":
+          description: A bad id
+        "404":
+          description: No such mark
   /watch/card-plan:
     get:
       operationId: getWatchCardPlan
@@ -9826,7 +9913,7 @@ components:
       type: object
       required: [check, key, text, ruleRef, txnIds, flag, severity]
       properties:
-        check: { type: string, enum: [wrong_account, retiring, left_account, credit, cap, recurring, interest, posting, not_linked] }
+        check: { type: string, enum: [wrong_account, retiring, left_account, credit, cap, recurring, interest, posting, not_linked, fee, perk] }
         key: { type: string }
         text: { type: string }
         ruleRef: { type: [string, "null"] }
@@ -9852,6 +9939,180 @@ components:
         hasRules: { type: boolean }
         report: { $ref: "#/components/schemas/CardPlanReport" }
         text: { type: string }
+    GetItBack:
+      type: object
+      required: [asOf, year, years, summary, cards, doNow, schedule, whichCard, perks]
+      properties:
+        asOf: { type: string }
+        year: { type: integer }
+        years: { type: array, items: { type: integer } }
+        summary: { $ref: "#/components/schemas/GetItBackSummary" }
+        cards: { type: array, items: { $ref: "#/components/schemas/GetItBackCard" } }
+        doNow: { type: array, items: { $ref: "#/components/schemas/GetItBackDoNow" } }
+        schedule: { type: array, items: { $ref: "#/components/schemas/GetItBackScheduleRow" } }
+        whichCard: { type: array, items: { $ref: "#/components/schemas/GetItBackWhichCard" } }
+        perks: { type: array, items: { $ref: "#/components/schemas/GetItBackPerk" } }
+    GetItBackSummary:
+      type: object
+      required: [fees, credits, cashBack, back, net, leftOnTable, creditsAvailable]
+      properties:
+        fees: { type: number }
+        credits: { type: number }
+        cashBack: { type: number, description: "Dollar value of cash back and of points." }
+        back: { type: number }
+        net: { type: number }
+        leftOnTable: { type: number }
+        creditsAvailable: { type: number }
+    GetItBackCard:
+      type: object
+      required: [key, label, linked, rewardKind, pointValue, annualFee, feeDate, credits, cashBack, points, back, net, spend, renewal, earn]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        linked: { type: boolean }
+        rewardKind: { type: [string, "null"], enum: [cash, points, null] }
+        pointValue: { type: [number, "null"] }
+        annualFee: { type: [number, "null"] }
+        feeDate: { type: [string, "null"] }
+        credits: { type: number }
+        cashBack: { type: number }
+        points: { type: number }
+        back: { type: number }
+        net: { type: number }
+        spend: { type: number }
+        renewal: { oneOf: [{ $ref: "#/components/schemas/GetItBackRenewal" }, { type: "null" }] }
+        earn: { type: array, items: { $ref: "#/components/schemas/GetItBackEarn" } }
+    GetItBackRenewal:
+      type: object
+      required: [show, verdict, daysToFee, windowStart, windowEnd, back, fee, unusedCredits]
+      properties:
+        show: { type: boolean }
+        verdict: { type: [string, "null"], enum: [keep, use_credits, ask_offer, null] }
+        daysToFee: { type: integer }
+        windowStart: { type: string }
+        windowEnd: { type: string }
+        back: { type: number }
+        fee: { type: number }
+        unusedCredits: { type: number }
+    GetItBackEarn:
+      type: object
+      required: [ref, label, rate, spend, earned, points, cap, capUsed]
+      properties:
+        ref: { type: string }
+        label: { type: string }
+        rate: { type: number }
+        spend: { type: number }
+        earned: { type: number }
+        points: { type: number }
+        cap: { type: [number, "null"] }
+        capUsed: { type: [number, "null"] }
+    GetItBackDoNow:
+      type: object
+      required: [ref, label, cardKey, amount, got, left, periodStart, periodEnd, daysLeft, needsEnroll, how, source]
+      properties:
+        ref: { type: string }
+        label: { type: string }
+        cardKey: { type: string }
+        amount: { type: number }
+        got: { type: number }
+        left: { type: number }
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        daysLeft: { type: integer }
+        needsEnroll: { type: boolean }
+        how: { type: [string, "null"] }
+        source: { type: string, enum: [rows, charge, mark, not_linked] }
+    GetItBackScheduleRow:
+      type: object
+      required: [ref, label, cardKey, kind, period, amount, count, cells]
+      properties:
+        ref: { type: string }
+        label: { type: string }
+        cardKey: { type: string }
+        kind: { type: string, enum: [credit, perk] }
+        period: { type: string, enum: [monthly, quarterly, halfyear, yearly, once] }
+        amount: { type: [number, "null"] }
+        count: { type: [integer, "null"] }
+        cells: { type: array, items: { $ref: "#/components/schemas/GetItBackCell" } }
+    GetItBackCell:
+      type: object
+      required: [periodStart, periodEnd, monthStart, monthSpan, state, got, amount, uses]
+      properties:
+        periodStart: { type: string }
+        periodEnd: { type: string }
+        monthStart: { type: integer, minimum: 1, maximum: 12 }
+        monthSpan: { type: integer }
+        state: { type: string, enum: [used, partial, missed, open, coming, not_linked] }
+        got: { type: number }
+        amount: { type: [number, "null"] }
+        uses: { type: integer }
+    GetItBackWhichCard:
+      type: object
+      required: [ref, label, cardKey, earnRef, rate, rewardKind]
+      properties:
+        ref: { type: string }
+        label: { type: string }
+        cardKey: { type: string }
+        earnRef: { type: [string, "null"] }
+        rate: { type: [number, "null"] }
+        rewardKind: { type: [string, "null"], enum: [cash, points, null] }
+    GetItBackPerk:
+      type: object
+      required: [ref, label, cardKey, period, count, uses, periodEnd, daysLeft, how, marks]
+      properties:
+        ref: { type: string }
+        label: { type: string }
+        cardKey: { type: string }
+        period: { type: string, enum: [monthly, quarterly, halfyear, yearly, once] }
+        count: { type: [integer, "null"] }
+        uses: { type: integer }
+        periodEnd: { type: [string, "null"] }
+        daysLeft: { type: [integer, "null"] }
+        how: { type: [string, "null"] }
+        marks: { type: array, items: { $ref: "#/components/schemas/GetItBackMarkRef" } }
+    GetItBackMarkRef:
+      type: object
+      required: [id, usedOn]
+      properties:
+        id: { type: string }
+        usedOn: { type: string }
+    GetItBackMarkInput:
+      type: object
+      required: [ruleRef, usedOn]
+      properties:
+        ruleRef: { type: string, maxLength: 60 }
+        usedOn: { type: string, description: "YYYY-MM-DD, not after today." }
+    GetItBackMark:
+      type: object
+      required: [id, ruleRef, usedOn]
+      properties:
+        id: { type: string }
+        ruleRef: { type: string }
+        usedOn: { type: string }
+    GetItBackRows:
+      type: object
+      required: [key, year, total, spendTotal, count, truncated, limit, rows]
+      properties:
+        key: { type: string }
+        year: { type: integer }
+        total: { type: number }
+        spendTotal: { type: number, description: "What the rows' `spend` adds up to (all of them)." }
+        count: { type: integer }
+        truncated: { type: boolean }
+        limit: { type: integer }
+        rows: { type: array, items: { $ref: "#/components/schemas/GetItBackRow" } }
+    GetItBackRow:
+      type: object
+      required: [id, date, name, accountName, cardKey, amount, spend, kind]
+      properties:
+        id: { type: string, description: "The transaction id; for kind mark, the mark id." }
+        date: { type: string }
+        name: { type: string }
+        accountName: { type: [string, "null"] }
+        cardKey: { type: [string, "null"] }
+        amount: { type: number, description: "What this row adds to the figure." }
+        spend: { type: [number, "null"], description: "The charge (refunds negative) counted; null when not a spend figure." }
+        kind: { type: string, enum: [purchase, refund, credit, mark] }
     CardPlanAccountInput:
       type: object
       required: [key, label]
@@ -9861,18 +10122,28 @@ components:
         mask: { type: [string, "null"], maxLength: 8 }
         nameContains: { type: [string, "null"], maxLength: 80 }
         retiringAfter: { type: [string, "null"], description: YYYY-MM-DD }
+        annualFee: { type: [number, "null"] }
+        feeMonth: { type: [integer, "null"], minimum: 1, maximum: 12 }
+        feeDay: { type: [integer, "null"], minimum: 1, maximum: 31 }
+        rewardKind: { type: [string, "null"], enum: [cash, points, null] }
+        pointValue: { type: [number, "null"], description: Dollars one point is worth. }
     CardPlanRuleInput:
       type: object
       required: [ref, kind, label]
       properties:
         ref: { type: string, maxLength: 60 }
-        kind: { type: string, enum: [merchant_account, credit, cap, plan_recurring, expected_posting] }
+        kind: { type: string, enum: [merchant_account, credit, cap, plan_recurring, expected_posting, earn, perk] }
         label: { type: string, maxLength: 160 }
         accountKey: { type: [string, "null"] }
         terms: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }
         categoryName: { type: [string, "null"], maxLength: 80 }
         amount: { type: [number, "null"] }
-        period: { type: [string, "null"], enum: [monthly, yearly, null] }
+        period: { type: [string, "null"], enum: [monthly, quarterly, halfyear, yearly, once, null] }
+        creditTerms: { type: array, maxItems: 20, items: { type: string, maxLength: 80 }, description: "credit: words on the money-back row." }
+        needsEnroll: { type: boolean }
+        how: { type: [string, "null"], maxLength: 500 }
+        rate: { type: [number, "null"], description: "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points)." }
+        count: { type: [integer, "null"], description: "perk: uses per period." }
         dueDate: { type: [string, "null"] }
         fromDate: { type: [string, "null"] }
         active: { type: boolean }

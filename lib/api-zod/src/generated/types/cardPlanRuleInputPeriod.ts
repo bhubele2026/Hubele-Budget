@@ -15,5 +15,8 @@ export type CardPlanRuleInputPeriod =
 
 export const CardPlanRuleInputPeriod = {
   monthly: "monthly",
+  quarterly: "quarterly",
+  halfyear: "halfyear",
   yearly: "yearly",
+  once: "once",
 } as const;

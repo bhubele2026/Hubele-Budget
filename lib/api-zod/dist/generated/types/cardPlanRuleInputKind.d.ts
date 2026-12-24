@@ -12,5 +12,7 @@ export declare const CardPlanRuleInputKind: {
     readonly cap: "cap";
     readonly plan_recurring: "plan_recurring";
     readonly expected_posting: "expected_posting";
+    readonly earn: "earn";
+    readonly perk: "perk";
 };
 //# sourceMappingURL=cardPlanRuleInputKind.d.ts.map

@@ -31413,6 +31413,691 @@ export declare const GetWatchWeekRowsResponse: zod.ZodObject<{
     liveTotal: string;
 }>;
 /**
+ * (Get it back) Computed by code from the household's card-plan rules, its stored posted rows and the uses marked by hand. Money is in dollars with two decimals. No transaction rows; see /cards/get-it-back/rows.
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+export declare const GetGetItBackQueryParams: zod.ZodObject<{
+    year: zod.ZodOptional<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    year?: number | undefined;
+}, {
+    year?: number | undefined;
+}>;
+export declare const getGetItBackResponseScheduleItemCellsItemMonthStartMax = 12;
+export declare const GetGetItBackResponse: zod.ZodObject<{
+    asOf: zod.ZodString;
+    year: zod.ZodNumber;
+    years: zod.ZodArray<zod.ZodNumber, "many">;
+    summary: zod.ZodObject<{
+        fees: zod.ZodNumber;
+        credits: zod.ZodNumber;
+        cashBack: zod.ZodNumber;
+        back: zod.ZodNumber;
+        net: zod.ZodNumber;
+        leftOnTable: zod.ZodNumber;
+        creditsAvailable: zod.ZodNumber;
+    }, "strip", zod.ZodTypeAny, {
+        net: number;
+        fees: number;
+        credits: number;
+        cashBack: number;
+        back: number;
+        leftOnTable: number;
+        creditsAvailable: number;
+    }, {
+        net: number;
+        fees: number;
+        credits: number;
+        cashBack: number;
+        back: number;
+        leftOnTable: number;
+        creditsAvailable: number;
+    }>;
+    cards: zod.ZodArray<zod.ZodObject<{
+        key: zod.ZodString;
+        label: zod.ZodString;
+        linked: zod.ZodBoolean;
+        rewardKind: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>;
+        pointValue: zod.ZodNullable<zod.ZodNumber>;
+        annualFee: zod.ZodNullable<zod.ZodNumber>;
+        feeDate: zod.ZodNullable<zod.ZodString>;
+        credits: zod.ZodNumber;
+        cashBack: zod.ZodNumber;
+        points: zod.ZodNumber;
+        back: zod.ZodNumber;
+        net: zod.ZodNumber;
+        spend: zod.ZodNumber;
+        renewal: zod.ZodUnion<[zod.ZodObject<{
+            show: zod.ZodBoolean;
+            verdict: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"keep">, zod.ZodLiteral<"use_credits">, zod.ZodLiteral<"ask_offer">, zod.ZodLiteral<null>]>>;
+            daysToFee: zod.ZodNumber;
+            windowStart: zod.ZodString;
+            windowEnd: zod.ZodString;
+            back: zod.ZodNumber;
+            fee: zod.ZodNumber;
+            unusedCredits: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        }, {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        }>, zod.ZodNull]>;
+        earn: zod.ZodArray<zod.ZodObject<{
+            ref: zod.ZodString;
+            label: zod.ZodString;
+            rate: zod.ZodNumber;
+            spend: zod.ZodNumber;
+            earned: zod.ZodNumber;
+            points: zod.ZodNumber;
+            cap: zod.ZodNullable<zod.ZodNumber>;
+            capUsed: zod.ZodNullable<zod.ZodNumber>;
+        }, "strip", zod.ZodTypeAny, {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }, {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        net: number;
+        linked: boolean;
+        key: string;
+        spend: number;
+        label: string;
+        credits: number;
+        cashBack: number;
+        back: number;
+        points: number;
+        rewardKind: "cash" | "points" | null;
+        pointValue: number | null;
+        annualFee: number | null;
+        feeDate: string | null;
+        renewal: {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        } | null;
+        earn: {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }[];
+    }, {
+        net: number;
+        linked: boolean;
+        key: string;
+        spend: number;
+        label: string;
+        credits: number;
+        cashBack: number;
+        back: number;
+        points: number;
+        rewardKind: "cash" | "points" | null;
+        pointValue: number | null;
+        annualFee: number | null;
+        feeDate: string | null;
+        renewal: {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        } | null;
+        earn: {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }[];
+    }>, "many">;
+    doNow: zod.ZodArray<zod.ZodObject<{
+        ref: zod.ZodString;
+        label: zod.ZodString;
+        cardKey: zod.ZodString;
+        amount: zod.ZodNumber;
+        got: zod.ZodNumber;
+        left: zod.ZodNumber;
+        periodStart: zod.ZodString;
+        periodEnd: zod.ZodString;
+        daysLeft: zod.ZodNumber;
+        needsEnroll: zod.ZodBoolean;
+        how: zod.ZodNullable<zod.ZodString>;
+        source: zod.ZodEnum<["rows", "charge", "mark", "not_linked"]>;
+    }, "strip", zod.ZodTypeAny, {
+        amount: number;
+        source: "rows" | "charge" | "mark" | "not_linked";
+        label: string;
+        periodStart: string;
+        periodEnd: string;
+        ref: string;
+        cardKey: string;
+        got: number;
+        left: number;
+        daysLeft: number;
+        needsEnroll: boolean;
+        how: string | null;
+    }, {
+        amount: number;
+        source: "rows" | "charge" | "mark" | "not_linked";
+        label: string;
+        periodStart: string;
+        periodEnd: string;
+        ref: string;
+        cardKey: string;
+        got: number;
+        left: number;
+        daysLeft: number;
+        needsEnroll: boolean;
+        how: string | null;
+    }>, "many">;
+    schedule: zod.ZodArray<zod.ZodObject<{
+        ref: zod.ZodString;
+        label: zod.ZodString;
+        cardKey: zod.ZodString;
+        kind: zod.ZodEnum<["credit", "perk"]>;
+        period: zod.ZodEnum<["monthly", "quarterly", "halfyear", "yearly", "once"]>;
+        amount: zod.ZodNullable<zod.ZodNumber>;
+        count: zod.ZodNullable<zod.ZodNumber>;
+        cells: zod.ZodArray<zod.ZodObject<{
+            periodStart: zod.ZodString;
+            periodEnd: zod.ZodString;
+            monthStart: zod.ZodNumber;
+            monthSpan: zod.ZodNumber;
+            state: zod.ZodEnum<["used", "partial", "missed", "open", "coming", "not_linked"]>;
+            got: zod.ZodNumber;
+            amount: zod.ZodNullable<zod.ZodNumber>;
+            uses: zod.ZodNumber;
+        }, "strip", zod.ZodTypeAny, {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }, {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        count: number | null;
+        amount: number | null;
+        kind: "credit" | "perk";
+        label: string;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        cells: {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }[];
+    }, {
+        count: number | null;
+        amount: number | null;
+        kind: "credit" | "perk";
+        label: string;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        cells: {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }[];
+    }>, "many">;
+    whichCard: zod.ZodArray<zod.ZodObject<{
+        ref: zod.ZodString;
+        label: zod.ZodString;
+        cardKey: zod.ZodString;
+        earnRef: zod.ZodNullable<zod.ZodString>;
+        rate: zod.ZodNullable<zod.ZodNumber>;
+        rewardKind: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>;
+    }, "strip", zod.ZodTypeAny, {
+        label: string;
+        rewardKind: "cash" | "points" | null;
+        ref: string;
+        rate: number | null;
+        cardKey: string;
+        earnRef: string | null;
+    }, {
+        label: string;
+        rewardKind: "cash" | "points" | null;
+        ref: string;
+        rate: number | null;
+        cardKey: string;
+        earnRef: string | null;
+    }>, "many">;
+    perks: zod.ZodArray<zod.ZodObject<{
+        ref: zod.ZodString;
+        label: zod.ZodString;
+        cardKey: zod.ZodString;
+        period: zod.ZodEnum<["monthly", "quarterly", "halfyear", "yearly", "once"]>;
+        count: zod.ZodNullable<zod.ZodNumber>;
+        uses: zod.ZodNumber;
+        periodEnd: zod.ZodNullable<zod.ZodString>;
+        daysLeft: zod.ZodNullable<zod.ZodNumber>;
+        how: zod.ZodNullable<zod.ZodString>;
+        marks: zod.ZodArray<zod.ZodObject<{
+            id: zod.ZodString;
+            usedOn: zod.ZodString;
+        }, "strip", zod.ZodTypeAny, {
+            id: string;
+            usedOn: string;
+        }, {
+            id: string;
+            usedOn: string;
+        }>, "many">;
+    }, "strip", zod.ZodTypeAny, {
+        count: number | null;
+        label: string;
+        periodEnd: string | null;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        daysLeft: number | null;
+        how: string | null;
+        uses: number;
+        marks: {
+            id: string;
+            usedOn: string;
+        }[];
+    }, {
+        count: number | null;
+        label: string;
+        periodEnd: string | null;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        daysLeft: number | null;
+        how: string | null;
+        uses: number;
+        marks: {
+            id: string;
+            usedOn: string;
+        }[];
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    cards: {
+        net: number;
+        linked: boolean;
+        key: string;
+        spend: number;
+        label: string;
+        credits: number;
+        cashBack: number;
+        back: number;
+        points: number;
+        rewardKind: "cash" | "points" | null;
+        pointValue: number | null;
+        annualFee: number | null;
+        feeDate: string | null;
+        renewal: {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        } | null;
+        earn: {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }[];
+    }[];
+    summary: {
+        net: number;
+        fees: number;
+        credits: number;
+        cashBack: number;
+        back: number;
+        leftOnTable: number;
+        creditsAvailable: number;
+    };
+    asOf: string;
+    year: number;
+    years: number[];
+    doNow: {
+        amount: number;
+        source: "rows" | "charge" | "mark" | "not_linked";
+        label: string;
+        periodStart: string;
+        periodEnd: string;
+        ref: string;
+        cardKey: string;
+        got: number;
+        left: number;
+        daysLeft: number;
+        needsEnroll: boolean;
+        how: string | null;
+    }[];
+    schedule: {
+        count: number | null;
+        amount: number | null;
+        kind: "credit" | "perk";
+        label: string;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        cells: {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }[];
+    }[];
+    whichCard: {
+        label: string;
+        rewardKind: "cash" | "points" | null;
+        ref: string;
+        rate: number | null;
+        cardKey: string;
+        earnRef: string | null;
+    }[];
+    perks: {
+        count: number | null;
+        label: string;
+        periodEnd: string | null;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        daysLeft: number | null;
+        how: string | null;
+        uses: number;
+        marks: {
+            id: string;
+            usedOn: string;
+        }[];
+    }[];
+}, {
+    cards: {
+        net: number;
+        linked: boolean;
+        key: string;
+        spend: number;
+        label: string;
+        credits: number;
+        cashBack: number;
+        back: number;
+        points: number;
+        rewardKind: "cash" | "points" | null;
+        pointValue: number | null;
+        annualFee: number | null;
+        feeDate: string | null;
+        renewal: {
+            verdict: "keep" | "use_credits" | "ask_offer" | null;
+            back: number;
+            show: boolean;
+            daysToFee: number;
+            windowStart: string;
+            windowEnd: string;
+            fee: number;
+            unusedCredits: number;
+        } | null;
+        earn: {
+            spend: number;
+            label: string;
+            points: number;
+            ref: string;
+            rate: number;
+            earned: number;
+            cap: number | null;
+            capUsed: number | null;
+        }[];
+    }[];
+    summary: {
+        net: number;
+        fees: number;
+        credits: number;
+        cashBack: number;
+        back: number;
+        leftOnTable: number;
+        creditsAvailable: number;
+    };
+    asOf: string;
+    year: number;
+    years: number[];
+    doNow: {
+        amount: number;
+        source: "rows" | "charge" | "mark" | "not_linked";
+        label: string;
+        periodStart: string;
+        periodEnd: string;
+        ref: string;
+        cardKey: string;
+        got: number;
+        left: number;
+        daysLeft: number;
+        needsEnroll: boolean;
+        how: string | null;
+    }[];
+    schedule: {
+        count: number | null;
+        amount: number | null;
+        kind: "credit" | "perk";
+        label: string;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        cells: {
+            state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
+            amount: number | null;
+            monthStart: number;
+            periodStart: string;
+            periodEnd: string;
+            got: number;
+            monthSpan: number;
+            uses: number;
+        }[];
+    }[];
+    whichCard: {
+        label: string;
+        rewardKind: "cash" | "points" | null;
+        ref: string;
+        rate: number | null;
+        cardKey: string;
+        earnRef: string | null;
+    }[];
+    perks: {
+        count: number | null;
+        label: string;
+        periodEnd: string | null;
+        period: "monthly" | "quarterly" | "halfyear" | "yearly" | "once";
+        ref: string;
+        cardKey: string;
+        daysLeft: number | null;
+        how: string | null;
+        uses: number;
+        marks: {
+            id: string;
+            usedOn: string;
+        }[];
+    }[];
+}>;
+/**
+ * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * @summary The rows behind a Get it back figure
+ */
+export declare const getGetItBackRowsQueryKeyMax = 160;
+export declare const GetGetItBackRowsQueryParams: zod.ZodObject<{
+    key: zod.ZodString;
+    year: zod.ZodOptional<zod.ZodNumber>;
+}, "strip", zod.ZodTypeAny, {
+    key: string;
+    year?: number | undefined;
+}, {
+    key: string;
+    year?: number | undefined;
+}>;
+export declare const GetGetItBackRowsResponse: zod.ZodObject<{
+    key: zod.ZodString;
+    year: zod.ZodNumber;
+    total: zod.ZodNumber;
+    spendTotal: zod.ZodNumber;
+    count: zod.ZodNumber;
+    truncated: zod.ZodBoolean;
+    limit: zod.ZodNumber;
+    rows: zod.ZodArray<zod.ZodObject<{
+        id: zod.ZodString;
+        date: zod.ZodString;
+        name: zod.ZodString;
+        accountName: zod.ZodNullable<zod.ZodString>;
+        cardKey: zod.ZodNullable<zod.ZodString>;
+        amount: zod.ZodNumber;
+        spend: zod.ZodNullable<zod.ZodNumber>;
+        kind: zod.ZodEnum<["purchase", "refund", "credit", "mark"]>;
+    }, "strip", zod.ZodTypeAny, {
+        date: string;
+        id: string;
+        amount: number;
+        name: string;
+        kind: "refund" | "mark" | "credit" | "purchase";
+        spend: number | null;
+        accountName: string | null;
+        cardKey: string | null;
+    }, {
+        date: string;
+        id: string;
+        amount: number;
+        name: string;
+        kind: "refund" | "mark" | "credit" | "purchase";
+        spend: number | null;
+        accountName: string | null;
+        cardKey: string | null;
+    }>, "many">;
+}, "strip", zod.ZodTypeAny, {
+    count: number;
+    total: number;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        amount: number;
+        name: string;
+        kind: "refund" | "mark" | "credit" | "purchase";
+        spend: number | null;
+        accountName: string | null;
+        cardKey: string | null;
+    }[];
+    key: string;
+    truncated: boolean;
+    year: number;
+    spendTotal: number;
+}, {
+    count: number;
+    total: number;
+    limit: number;
+    rows: {
+        date: string;
+        id: string;
+        amount: number;
+        name: string;
+        kind: "refund" | "mark" | "credit" | "purchase";
+        spend: number | null;
+        accountName: string | null;
+        cardKey: string | null;
+    }[];
+    key: string;
+    truncated: boolean;
+    year: number;
+    spendTotal: number;
+}>;
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export declare const createGetItBackMarkBodyRuleRefMax = 60;
+export declare const CreateGetItBackMarkBody: zod.ZodObject<{
+    ruleRef: zod.ZodString;
+    usedOn: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    usedOn: string;
+    ruleRef: string;
+}, {
+    usedOn: string;
+    ruleRef: string;
+}>;
+/**
+ * @summary Take a mark back
+ */
+export declare const DeleteGetItBackMarkParams: zod.ZodObject<{
+    id: zod.ZodString;
+}, "strip", zod.ZodTypeAny, {
+    id: string;
+}, {
+    id: string;
+}>;
+/**
  * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
  * @summary The day's card-plan report (followed, broken, coming up, cannot see)
  */
@@ -31421,7 +32106,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
     report: zod.ZodObject<{
         date: zod.ZodString;
         followed: zod.ZodArray<zod.ZodObject<{
-            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
+            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked", "fee", "perk"]>;
             key: zod.ZodString;
             text: zod.ZodString;
             ruleRef: zod.ZodNullable<zod.ZodString>;
@@ -31434,7 +32119,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31445,7 +32130,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31455,7 +32140,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleLabel?: string | null | undefined;
         }>, "many">;
         broken: zod.ZodArray<zod.ZodObject<{
-            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
+            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked", "fee", "perk"]>;
             key: zod.ZodString;
             text: zod.ZodString;
             ruleRef: zod.ZodNullable<zod.ZodString>;
@@ -31468,7 +32153,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31479,7 +32164,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31489,7 +32174,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleLabel?: string | null | undefined;
         }>, "many">;
         comingUp: zod.ZodArray<zod.ZodObject<{
-            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
+            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked", "fee", "perk"]>;
             key: zod.ZodString;
             text: zod.ZodString;
             ruleRef: zod.ZodNullable<zod.ZodString>;
@@ -31502,7 +32187,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31513,7 +32198,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31523,7 +32208,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
             ruleLabel?: string | null | undefined;
         }>, "many">;
         cannotSee: zod.ZodArray<zod.ZodObject<{
-            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked"]>;
+            check: zod.ZodEnum<["wrong_account", "retiring", "left_account", "credit", "cap", "recurring", "interest", "posting", "not_linked", "fee", "perk"]>;
             key: zod.ZodString;
             text: zod.ZodString;
             ruleRef: zod.ZodNullable<zod.ZodString>;
@@ -31536,7 +32221,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31547,7 +32232,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         }, {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31561,7 +32246,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         followed: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31573,7 +32258,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         broken: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31585,7 +32270,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         comingUp: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31597,7 +32282,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         cannotSee: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31611,7 +32296,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         followed: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31623,7 +32308,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         broken: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31635,7 +32320,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         comingUp: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31647,7 +32332,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         cannotSee: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31666,7 +32351,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         followed: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31678,7 +32363,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         broken: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31690,7 +32375,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         comingUp: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31702,7 +32387,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         cannotSee: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31720,7 +32405,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         followed: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31732,7 +32417,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         broken: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31744,7 +32429,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         comingUp: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31756,7 +32441,7 @@ export declare const GetWatchCardPlanResponse: zod.ZodObject<{
         cannotSee: {
             key: string;
             text: string;
-            check: "recurring" | "wrong_account" | "retiring" | "left_account" | "credit" | "cap" | "interest" | "posting" | "not_linked";
+            check: "recurring" | "fee" | "cap" | "not_linked" | "credit" | "perk" | "wrong_account" | "retiring" | "left_account" | "interest" | "posting";
             severity: "high" | "info" | "watch";
             ruleRef: string | null;
             txnIds: string[];
@@ -31873,12 +32558,17 @@ export declare const getWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
 export declare const getWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
 export declare const getWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const getWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+export declare const getWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+export declare const getWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 export declare const getWatchCardPlanRulesResponseAccountsMax = 100;
 export declare const getWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const getWatchCardPlanRulesResponseRulesItemLabelMax = 160;
 export declare const getWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export declare const getWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 export declare const getWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+export declare const getWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+export declare const getWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+export declare const getWatchCardPlanRulesResponseRulesItemHowMax = 500;
 export declare const getWatchCardPlanRulesResponseRulesMax = 500;
 export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
     accounts: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
@@ -31887,97 +32577,147 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         nameContains: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         retiringAfter: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        annualFee: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeMonth: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
+        pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<null>]>>>;
+        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
+        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         dueDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }>;
 /**
@@ -31987,12 +32727,17 @@ export declare const replaceWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemLabelMax = 120;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
+export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
+export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
 export declare const replaceWatchCardPlanRulesBodyAccountsMax = 100;
 export declare const replaceWatchCardPlanRulesBodyRulesItemRefMax = 60;
 export declare const replaceWatchCardPlanRulesBodyRulesItemLabelMax = 160;
 export declare const replaceWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
 export declare const replaceWatchCardPlanRulesBodyRulesItemTermsMax = 20;
 export declare const replaceWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+export declare const replaceWatchCardPlanRulesBodyRulesItemCreditTermsItemMax = 80;
+export declare const replaceWatchCardPlanRulesBodyRulesItemCreditTermsMax = 20;
+export declare const replaceWatchCardPlanRulesBodyRulesItemHowMax = 500;
 export declare const replaceWatchCardPlanRulesBodyRulesMax = 500;
 export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
     accounts: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
@@ -32001,108 +32746,163 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         nameContains: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         retiringAfter: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        annualFee: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeMonth: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
+        pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<null>]>>>;
+        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
+        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         dueDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }>;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 export declare const replaceWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const replaceWatchCardPlanRulesResponseRulesItemLabelMax = 160;
 export declare const replaceWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export declare const replaceWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 export declare const replaceWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+export declare const replaceWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+export declare const replaceWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+export declare const replaceWatchCardPlanRulesResponseRulesItemHowMax = 500;
 export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
     accounts: zod.ZodArray<zod.ZodObject<{
         key: zod.ZodString;
@@ -32110,97 +32910,147 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         nameContains: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         retiringAfter: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        annualFee: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeMonth: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
+        pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }>, "many">;
     rules: zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<null>]>>>;
+        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
+        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         dueDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     accounts: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[];
     rules: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[];
 }, {
     accounts: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[];
     rules: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[];
 }>;
 /**
@@ -32210,12 +33060,17 @@ export declare const upsertWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemLabelMax = 120;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
+export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
+export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
 export declare const upsertWatchCardPlanRulesBodyAccountsMax = 100;
 export declare const upsertWatchCardPlanRulesBodyRulesItemRefMax = 60;
 export declare const upsertWatchCardPlanRulesBodyRulesItemLabelMax = 160;
 export declare const upsertWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
 export declare const upsertWatchCardPlanRulesBodyRulesItemTermsMax = 20;
 export declare const upsertWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+export declare const upsertWatchCardPlanRulesBodyRulesItemCreditTermsItemMax = 80;
+export declare const upsertWatchCardPlanRulesBodyRulesItemCreditTermsMax = 20;
+export declare const upsertWatchCardPlanRulesBodyRulesItemHowMax = 500;
 export declare const upsertWatchCardPlanRulesBodyRulesMax = 500;
 export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
     accounts: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
@@ -32224,108 +33079,163 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         nameContains: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         retiringAfter: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        annualFee: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeMonth: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
+        pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<null>]>>>;
+        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
+        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         dueDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }, {
     accounts?: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[] | undefined;
 }>;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemLabelMax = 120;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
+export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 export declare const upsertWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const upsertWatchCardPlanRulesResponseRulesItemLabelMax = 160;
 export declare const upsertWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export declare const upsertWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 export declare const upsertWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+export declare const upsertWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+export declare const upsertWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+export declare const upsertWatchCardPlanRulesResponseRulesItemHowMax = 500;
 export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
     accounts: zod.ZodArray<zod.ZodObject<{
         key: zod.ZodString;
@@ -32333,97 +33243,147 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         mask: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         nameContains: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         retiringAfter: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        annualFee: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeMonth: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
+        pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }, {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }>, "many">;
     rules: zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
-        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<null>]>>>;
+        period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
+        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
+        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         dueDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }, {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     accounts: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[];
     rules: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[];
 }, {
     accounts: {
         key: string;
         label: string;
         mask?: string | null | undefined;
+        rewardKind?: "cash" | "points" | null | undefined;
+        pointValue?: number | null | undefined;
+        annualFee?: number | null | undefined;
         nameContains?: string | null | undefined;
         retiringAfter?: string | null | undefined;
+        feeMonth?: number | null | undefined;
+        feeDay?: number | null | undefined;
     }[];
     rules: {
-        kind: "credit" | "cap" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
         ref: string;
+        count?: number | null | undefined;
         amount?: number | null | undefined;
         categoryName?: string | null | undefined;
         active?: boolean | undefined;
         dueDate?: string | null | undefined;
         terms?: string[] | undefined;
         fromDate?: string | null | undefined;
-        period?: "monthly" | "yearly" | null | undefined;
+        period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
+        rate?: number | null | undefined;
+        needsEnroll?: boolean | undefined;
+        how?: string | null | undefined;
         accountKey?: string | null | undefined;
+        creditTerms?: string[] | undefined;
     }[];
 }>;
 /**
@@ -33433,7 +34393,7 @@ export declare const ListAgentRunsResponse: zod.ZodObject<{
         id: string;
         kind: "chat" | "categorize" | "monitor" | "recap" | "receipt" | "sms_question";
         summary: string | null;
-        trigger: "sms" | "user" | "txn_arrived" | "schedule" | "retry";
+        trigger: "sms" | "schedule" | "user" | "txn_arrived" | "retry";
         startedAt: Date;
         finishedAt: Date | null;
         inputTokens: number;
@@ -33444,7 +34404,7 @@ export declare const ListAgentRunsResponse: zod.ZodObject<{
         id: string;
         kind: "chat" | "categorize" | "monitor" | "recap" | "receipt" | "sms_question";
         summary: string | null;
-        trigger: "sms" | "user" | "txn_arrived" | "schedule" | "retry";
+        trigger: "sms" | "schedule" | "user" | "txn_arrived" | "retry";
         startedAt: Date;
         finishedAt: Date | null;
         inputTokens: number;
@@ -33457,7 +34417,7 @@ export declare const ListAgentRunsResponse: zod.ZodObject<{
         id: string;
         kind: "chat" | "categorize" | "monitor" | "recap" | "receipt" | "sms_question";
         summary: string | null;
-        trigger: "sms" | "user" | "txn_arrived" | "schedule" | "retry";
+        trigger: "sms" | "schedule" | "user" | "txn_arrived" | "retry";
         startedAt: Date;
         finishedAt: Date | null;
         inputTokens: number;
@@ -33470,7 +34430,7 @@ export declare const ListAgentRunsResponse: zod.ZodObject<{
         id: string;
         kind: "chat" | "categorize" | "monitor" | "recap" | "receipt" | "sms_question";
         summary: string | null;
-        trigger: "sms" | "user" | "txn_arrived" | "schedule" | "retry";
+        trigger: "sms" | "schedule" | "user" | "txn_arrived" | "retry";
         startedAt: Date;
         finishedAt: Date | null;
         inputTokens: number;

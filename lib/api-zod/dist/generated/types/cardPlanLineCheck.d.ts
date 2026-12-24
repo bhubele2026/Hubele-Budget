@@ -16,5 +16,7 @@ export declare const CardPlanLineCheck: {
     readonly interest: "interest";
     readonly posting: "posting";
     readonly not_linked: "not_linked";
+    readonly fee: "fee";
+    readonly perk: "perk";
 };
 //# sourceMappingURL=cardPlanLineCheck.d.ts.map

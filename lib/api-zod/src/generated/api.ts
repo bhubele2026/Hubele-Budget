@@ -13427,6 +13427,226 @@ export const GetWatchWeekRowsResponse = zod.object({
 });
 
 /**
+ * (Get it back) Computed by code from the household's card-plan rules, its stored posted rows and the uses marked by hand. Money is in dollars with two decimals. No transaction rows; see /cards/get-it-back/rows.
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+export const GetGetItBackQueryParams = zod.object({
+  year: zod.coerce
+    .number()
+    .optional()
+    .describe(
+      "The calendar year; one of `years`. Default, the household's current year.",
+    ),
+});
+
+export const getGetItBackResponseScheduleItemCellsItemMonthStartMax = 12;
+
+export const GetGetItBackResponse = zod.object({
+  asOf: zod.string(),
+  year: zod.number(),
+  years: zod.array(zod.number()),
+  summary: zod.object({
+    fees: zod.number(),
+    credits: zod.number(),
+    cashBack: zod.number().describe("Dollar value of cash back and of points."),
+    back: zod.number(),
+    net: zod.number(),
+    leftOnTable: zod.number(),
+    creditsAvailable: zod.number(),
+  }),
+  cards: zod.array(
+    zod.object({
+      key: zod.string(),
+      label: zod.string(),
+      linked: zod.boolean(),
+      rewardKind: zod
+        .union([zod.literal("cash"), zod.literal("points"), zod.literal(null)])
+        .nullable(),
+      pointValue: zod.number().nullable(),
+      annualFee: zod.number().nullable(),
+      feeDate: zod.string().nullable(),
+      credits: zod.number(),
+      cashBack: zod.number(),
+      points: zod.number(),
+      back: zod.number(),
+      net: zod.number(),
+      spend: zod.number(),
+      renewal: zod.union([
+        zod.object({
+          show: zod.boolean(),
+          verdict: zod
+            .union([
+              zod.literal("keep"),
+              zod.literal("use_credits"),
+              zod.literal("ask_offer"),
+              zod.literal(null),
+            ])
+            .nullable(),
+          daysToFee: zod.number(),
+          windowStart: zod.string(),
+          windowEnd: zod.string(),
+          back: zod.number(),
+          fee: zod.number(),
+          unusedCredits: zod.number(),
+        }),
+        zod.null(),
+      ]),
+      earn: zod.array(
+        zod.object({
+          ref: zod.string(),
+          label: zod.string(),
+          rate: zod.number(),
+          spend: zod.number(),
+          earned: zod.number(),
+          points: zod.number(),
+          cap: zod.number().nullable(),
+          capUsed: zod.number().nullable(),
+        }),
+      ),
+    }),
+  ),
+  doNow: zod.array(
+    zod.object({
+      ref: zod.string(),
+      label: zod.string(),
+      cardKey: zod.string(),
+      amount: zod.number(),
+      got: zod.number(),
+      left: zod.number(),
+      periodStart: zod.string(),
+      periodEnd: zod.string(),
+      daysLeft: zod.number(),
+      needsEnroll: zod.boolean(),
+      how: zod.string().nullable(),
+      source: zod.enum(["rows", "charge", "mark", "not_linked"]),
+    }),
+  ),
+  schedule: zod.array(
+    zod.object({
+      ref: zod.string(),
+      label: zod.string(),
+      cardKey: zod.string(),
+      kind: zod.enum(["credit", "perk"]),
+      period: zod.enum(["monthly", "quarterly", "halfyear", "yearly", "once"]),
+      amount: zod.number().nullable(),
+      count: zod.number().nullable(),
+      cells: zod.array(
+        zod.object({
+          periodStart: zod.string(),
+          periodEnd: zod.string(),
+          monthStart: zod
+            .number()
+            .min(1)
+            .max(getGetItBackResponseScheduleItemCellsItemMonthStartMax),
+          monthSpan: zod.number(),
+          state: zod.enum([
+            "used",
+            "partial",
+            "missed",
+            "open",
+            "coming",
+            "not_linked",
+          ]),
+          got: zod.number(),
+          amount: zod.number().nullable(),
+          uses: zod.number(),
+        }),
+      ),
+    }),
+  ),
+  whichCard: zod.array(
+    zod.object({
+      ref: zod.string(),
+      label: zod.string(),
+      cardKey: zod.string(),
+      earnRef: zod.string().nullable(),
+      rate: zod.number().nullable(),
+      rewardKind: zod
+        .union([zod.literal("cash"), zod.literal("points"), zod.literal(null)])
+        .nullable(),
+    }),
+  ),
+  perks: zod.array(
+    zod.object({
+      ref: zod.string(),
+      label: zod.string(),
+      cardKey: zod.string(),
+      period: zod.enum(["monthly", "quarterly", "halfyear", "yearly", "once"]),
+      count: zod.number().nullable(),
+      uses: zod.number(),
+      periodEnd: zod.string().nullable(),
+      daysLeft: zod.number().nullable(),
+      how: zod.string().nullable(),
+      marks: zod.array(
+        zod.object({
+          id: zod.string(),
+          usedOn: zod.string(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * @summary The rows behind a Get it back figure
+ */
+export const getGetItBackRowsQueryKeyMax = 160;
+
+export const GetGetItBackRowsQueryParams = zod.object({
+  key: zod.coerce.string().max(getGetItBackRowsQueryKeyMax),
+  year: zod.coerce.number().optional(),
+});
+
+export const GetGetItBackRowsResponse = zod.object({
+  key: zod.string(),
+  year: zod.number(),
+  total: zod.number(),
+  spendTotal: zod
+    .number()
+    .describe("What the rows' `spend` adds up to (all of them)."),
+  count: zod.number(),
+  truncated: zod.boolean(),
+  limit: zod.number(),
+  rows: zod.array(
+    zod.object({
+      id: zod
+        .string()
+        .describe("The transaction id; for kind mark, the mark id."),
+      date: zod.string(),
+      name: zod.string(),
+      accountName: zod.string().nullable(),
+      cardKey: zod.string().nullable(),
+      amount: zod.number().describe("What this row adds to the figure."),
+      spend: zod
+        .number()
+        .nullable()
+        .describe(
+          "The charge (refunds negative) counted; null when not a spend figure.",
+        ),
+      kind: zod.enum(["purchase", "refund", "credit", "mark"]),
+    }),
+  ),
+});
+
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export const createGetItBackMarkBodyRuleRefMax = 60;
+
+export const CreateGetItBackMarkBody = zod.object({
+  ruleRef: zod.string().max(createGetItBackMarkBodyRuleRefMax),
+  usedOn: zod.string().describe("YYYY-MM-DD, not after today."),
+});
+
+/**
+ * @summary Take a mark back
+ */
+export const DeleteGetItBackMarkParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+/**
  * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
  * @summary The day's card-plan report (followed, broken, coming up, cannot see)
  */
@@ -13446,6 +13666,8 @@ export const GetWatchCardPlanResponse = zod.object({
           "interest",
           "posting",
           "not_linked",
+          "fee",
+          "perk",
         ]),
         key: zod.string(),
         text: zod.string(),
@@ -13478,6 +13700,8 @@ export const GetWatchCardPlanResponse = zod.object({
           "interest",
           "posting",
           "not_linked",
+          "fee",
+          "perk",
         ]),
         key: zod.string(),
         text: zod.string(),
@@ -13510,6 +13734,8 @@ export const GetWatchCardPlanResponse = zod.object({
           "interest",
           "posting",
           "not_linked",
+          "fee",
+          "perk",
         ]),
         key: zod.string(),
         text: zod.string(),
@@ -13542,6 +13768,8 @@ export const GetWatchCardPlanResponse = zod.object({
           "interest",
           "posting",
           "not_linked",
+          "fee",
+          "perk",
         ]),
         key: zod.string(),
         text: zod.string(),
@@ -13633,6 +13861,10 @@ export const getWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 
 export const getWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 
+export const getWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+
+export const getWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+
 export const getWatchCardPlanRulesResponseAccountsMax = 100;
 
 export const getWatchCardPlanRulesResponseRulesItemRefMax = 60;
@@ -13644,6 +13876,12 @@ export const getWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export const getWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 
 export const getWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const getWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+
+export const getWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+
+export const getWatchCardPlanRulesResponseRulesItemHowMax = 500;
 
 export const getWatchCardPlanRulesResponseRulesMax = 500;
 
@@ -13664,6 +13902,28 @@ export const GetWatchCardPlanRulesResponse = zod.object({
           .max(getWatchCardPlanRulesResponseAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+        annualFee: zod.number().nullish(),
+        feeMonth: zod
+          .number()
+          .min(1)
+          .max(getWatchCardPlanRulesResponseAccountsItemFeeMonthMax)
+          .nullish(),
+        feeDay: zod
+          .number()
+          .min(1)
+          .max(getWatchCardPlanRulesResponseAccountsItemFeeDayMax)
+          .nullish(),
+        rewardKind: zod
+          .union([
+            zod.literal("cash"),
+            zod.literal("points"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        pointValue: zod
+          .number()
+          .nullish()
+          .describe("Dollars one point is worth."),
       }),
     )
     .max(getWatchCardPlanRulesResponseAccountsMax)
@@ -13678,6 +13938,8 @@ export const GetWatchCardPlanRulesResponse = zod.object({
           "cap",
           "plan_recurring",
           "expected_posting",
+          "earn",
+          "perk",
         ]),
         label: zod.string().max(getWatchCardPlanRulesResponseRulesItemLabelMax),
         accountKey: zod.string().nullish(),
@@ -13697,10 +13959,34 @@ export const GetWatchCardPlanRulesResponse = zod.object({
         period: zod
           .union([
             zod.literal("monthly"),
+            zod.literal("quarterly"),
+            zod.literal("halfyear"),
             zod.literal("yearly"),
+            zod.literal("once"),
             zod.literal(null),
           ])
           .nullish(),
+        creditTerms: zod
+          .array(
+            zod
+              .string()
+              .max(getWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
+          )
+          .max(getWatchCardPlanRulesResponseRulesItemCreditTermsMax)
+          .optional()
+          .describe("credit: words on the money-back row."),
+        needsEnroll: zod.boolean().optional(),
+        how: zod
+          .string()
+          .max(getWatchCardPlanRulesResponseRulesItemHowMax)
+          .nullish(),
+        rate: zod
+          .number()
+          .nullish()
+          .describe(
+            "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).",
+          ),
+        count: zod.number().nullish().describe("perk: uses per period."),
         dueDate: zod.string().nullish(),
         fromDate: zod.string().nullish(),
         active: zod.boolean().optional(),
@@ -13721,6 +14007,10 @@ export const replaceWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 
 export const replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
 
+export const replaceWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
+
+export const replaceWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
+
 export const replaceWatchCardPlanRulesBodyAccountsMax = 100;
 
 export const replaceWatchCardPlanRulesBodyRulesItemRefMax = 60;
@@ -13732,6 +14022,12 @@ export const replaceWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
 export const replaceWatchCardPlanRulesBodyRulesItemTermsMax = 20;
 
 export const replaceWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+
+export const replaceWatchCardPlanRulesBodyRulesItemCreditTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesBodyRulesItemCreditTermsMax = 20;
+
+export const replaceWatchCardPlanRulesBodyRulesItemHowMax = 500;
 
 export const replaceWatchCardPlanRulesBodyRulesMax = 500;
 
@@ -13752,6 +14048,28 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
           .max(replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+        annualFee: zod.number().nullish(),
+        feeMonth: zod
+          .number()
+          .min(1)
+          .max(replaceWatchCardPlanRulesBodyAccountsItemFeeMonthMax)
+          .nullish(),
+        feeDay: zod
+          .number()
+          .min(1)
+          .max(replaceWatchCardPlanRulesBodyAccountsItemFeeDayMax)
+          .nullish(),
+        rewardKind: zod
+          .union([
+            zod.literal("cash"),
+            zod.literal("points"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        pointValue: zod
+          .number()
+          .nullish()
+          .describe("Dollars one point is worth."),
       }),
     )
     .max(replaceWatchCardPlanRulesBodyAccountsMax)
@@ -13766,6 +14084,8 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
           "cap",
           "plan_recurring",
           "expected_posting",
+          "earn",
+          "perk",
         ]),
         label: zod.string().max(replaceWatchCardPlanRulesBodyRulesItemLabelMax),
         accountKey: zod.string().nullish(),
@@ -13785,10 +14105,34 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
         period: zod
           .union([
             zod.literal("monthly"),
+            zod.literal("quarterly"),
+            zod.literal("halfyear"),
             zod.literal("yearly"),
+            zod.literal("once"),
             zod.literal(null),
           ])
           .nullish(),
+        creditTerms: zod
+          .array(
+            zod
+              .string()
+              .max(replaceWatchCardPlanRulesBodyRulesItemCreditTermsItemMax),
+          )
+          .max(replaceWatchCardPlanRulesBodyRulesItemCreditTermsMax)
+          .optional()
+          .describe("credit: words on the money-back row."),
+        needsEnroll: zod.boolean().optional(),
+        how: zod
+          .string()
+          .max(replaceWatchCardPlanRulesBodyRulesItemHowMax)
+          .nullish(),
+        rate: zod
+          .number()
+          .nullish()
+          .describe(
+            "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).",
+          ),
+        count: zod.number().nullish().describe("perk: uses per period."),
         dueDate: zod.string().nullish(),
         fromDate: zod.string().nullish(),
         active: zod.boolean().optional(),
@@ -13806,6 +14150,10 @@ export const replaceWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 
 export const replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 
+export const replaceWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+
+export const replaceWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+
 export const replaceWatchCardPlanRulesResponseRulesItemRefMax = 60;
 
 export const replaceWatchCardPlanRulesResponseRulesItemLabelMax = 160;
@@ -13815,6 +14163,12 @@ export const replaceWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export const replaceWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 
 export const replaceWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const replaceWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+
+export const replaceWatchCardPlanRulesResponseRulesItemHowMax = 500;
 
 export const ReplaceWatchCardPlanRulesResponse = zod.object({
   accounts: zod.array(
@@ -13834,6 +14188,24 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
         .max(replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax)
         .nullish(),
       retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+      annualFee: zod.number().nullish(),
+      feeMonth: zod
+        .number()
+        .min(1)
+        .max(replaceWatchCardPlanRulesResponseAccountsItemFeeMonthMax)
+        .nullish(),
+      feeDay: zod
+        .number()
+        .min(1)
+        .max(replaceWatchCardPlanRulesResponseAccountsItemFeeDayMax)
+        .nullish(),
+      rewardKind: zod
+        .union([zod.literal("cash"), zod.literal("points"), zod.literal(null)])
+        .nullish(),
+      pointValue: zod
+        .number()
+        .nullish()
+        .describe("Dollars one point is worth."),
     }),
   ),
   rules: zod.array(
@@ -13845,6 +14217,8 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
         "cap",
         "plan_recurring",
         "expected_posting",
+        "earn",
+        "perk",
       ]),
       label: zod
         .string()
@@ -13866,10 +14240,34 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
       period: zod
         .union([
           zod.literal("monthly"),
+          zod.literal("quarterly"),
+          zod.literal("halfyear"),
           zod.literal("yearly"),
+          zod.literal("once"),
           zod.literal(null),
         ])
         .nullish(),
+      creditTerms: zod
+        .array(
+          zod
+            .string()
+            .max(replaceWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
+        )
+        .max(replaceWatchCardPlanRulesResponseRulesItemCreditTermsMax)
+        .optional()
+        .describe("credit: words on the money-back row."),
+      needsEnroll: zod.boolean().optional(),
+      how: zod
+        .string()
+        .max(replaceWatchCardPlanRulesResponseRulesItemHowMax)
+        .nullish(),
+      rate: zod
+        .number()
+        .nullish()
+        .describe(
+          "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).",
+        ),
+      count: zod.number().nullish().describe("perk: uses per period."),
       dueDate: zod.string().nullish(),
       fromDate: zod.string().nullish(),
       active: zod.boolean().optional(),
@@ -13888,6 +14286,10 @@ export const upsertWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 
 export const upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
 
+export const upsertWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
+
+export const upsertWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
+
 export const upsertWatchCardPlanRulesBodyAccountsMax = 100;
 
 export const upsertWatchCardPlanRulesBodyRulesItemRefMax = 60;
@@ -13899,6 +14301,12 @@ export const upsertWatchCardPlanRulesBodyRulesItemTermsItemMax = 80;
 export const upsertWatchCardPlanRulesBodyRulesItemTermsMax = 20;
 
 export const upsertWatchCardPlanRulesBodyRulesItemCategoryNameMax = 80;
+
+export const upsertWatchCardPlanRulesBodyRulesItemCreditTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesBodyRulesItemCreditTermsMax = 20;
+
+export const upsertWatchCardPlanRulesBodyRulesItemHowMax = 500;
 
 export const upsertWatchCardPlanRulesBodyRulesMax = 500;
 
@@ -13919,6 +14327,28 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
           .max(upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax)
           .nullish(),
         retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+        annualFee: zod.number().nullish(),
+        feeMonth: zod
+          .number()
+          .min(1)
+          .max(upsertWatchCardPlanRulesBodyAccountsItemFeeMonthMax)
+          .nullish(),
+        feeDay: zod
+          .number()
+          .min(1)
+          .max(upsertWatchCardPlanRulesBodyAccountsItemFeeDayMax)
+          .nullish(),
+        rewardKind: zod
+          .union([
+            zod.literal("cash"),
+            zod.literal("points"),
+            zod.literal(null),
+          ])
+          .nullish(),
+        pointValue: zod
+          .number()
+          .nullish()
+          .describe("Dollars one point is worth."),
       }),
     )
     .max(upsertWatchCardPlanRulesBodyAccountsMax)
@@ -13933,6 +14363,8 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
           "cap",
           "plan_recurring",
           "expected_posting",
+          "earn",
+          "perk",
         ]),
         label: zod.string().max(upsertWatchCardPlanRulesBodyRulesItemLabelMax),
         accountKey: zod.string().nullish(),
@@ -13950,10 +14382,34 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
         period: zod
           .union([
             zod.literal("monthly"),
+            zod.literal("quarterly"),
+            zod.literal("halfyear"),
             zod.literal("yearly"),
+            zod.literal("once"),
             zod.literal(null),
           ])
           .nullish(),
+        creditTerms: zod
+          .array(
+            zod
+              .string()
+              .max(upsertWatchCardPlanRulesBodyRulesItemCreditTermsItemMax),
+          )
+          .max(upsertWatchCardPlanRulesBodyRulesItemCreditTermsMax)
+          .optional()
+          .describe("credit: words on the money-back row."),
+        needsEnroll: zod.boolean().optional(),
+        how: zod
+          .string()
+          .max(upsertWatchCardPlanRulesBodyRulesItemHowMax)
+          .nullish(),
+        rate: zod
+          .number()
+          .nullish()
+          .describe(
+            "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).",
+          ),
+        count: zod.number().nullish().describe("perk: uses per period."),
         dueDate: zod.string().nullish(),
         fromDate: zod.string().nullish(),
         active: zod.boolean().optional(),
@@ -13971,6 +14427,10 @@ export const upsertWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 
 export const upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 
+export const upsertWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
+
+export const upsertWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+
 export const upsertWatchCardPlanRulesResponseRulesItemRefMax = 60;
 
 export const upsertWatchCardPlanRulesResponseRulesItemLabelMax = 160;
@@ -13980,6 +14440,12 @@ export const upsertWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
 export const upsertWatchCardPlanRulesResponseRulesItemTermsMax = 20;
 
 export const upsertWatchCardPlanRulesResponseRulesItemCategoryNameMax = 80;
+
+export const upsertWatchCardPlanRulesResponseRulesItemCreditTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesResponseRulesItemCreditTermsMax = 20;
+
+export const upsertWatchCardPlanRulesResponseRulesItemHowMax = 500;
 
 export const UpsertWatchCardPlanRulesResponse = zod.object({
   accounts: zod.array(
@@ -13997,6 +14463,24 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
         .max(upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax)
         .nullish(),
       retiringAfter: zod.string().nullish().describe("YYYY-MM-DD"),
+      annualFee: zod.number().nullish(),
+      feeMonth: zod
+        .number()
+        .min(1)
+        .max(upsertWatchCardPlanRulesResponseAccountsItemFeeMonthMax)
+        .nullish(),
+      feeDay: zod
+        .number()
+        .min(1)
+        .max(upsertWatchCardPlanRulesResponseAccountsItemFeeDayMax)
+        .nullish(),
+      rewardKind: zod
+        .union([zod.literal("cash"), zod.literal("points"), zod.literal(null)])
+        .nullish(),
+      pointValue: zod
+        .number()
+        .nullish()
+        .describe("Dollars one point is worth."),
     }),
   ),
   rules: zod.array(
@@ -14008,6 +14492,8 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
         "cap",
         "plan_recurring",
         "expected_posting",
+        "earn",
+        "perk",
       ]),
       label: zod
         .string()
@@ -14029,10 +14515,34 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
       period: zod
         .union([
           zod.literal("monthly"),
+          zod.literal("quarterly"),
+          zod.literal("halfyear"),
           zod.literal("yearly"),
+          zod.literal("once"),
           zod.literal(null),
         ])
         .nullish(),
+      creditTerms: zod
+        .array(
+          zod
+            .string()
+            .max(upsertWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
+        )
+        .max(upsertWatchCardPlanRulesResponseRulesItemCreditTermsMax)
+        .optional()
+        .describe("credit: words on the money-back row."),
+      needsEnroll: zod.boolean().optional(),
+      how: zod
+        .string()
+        .max(upsertWatchCardPlanRulesResponseRulesItemHowMax)
+        .nullish(),
+      rate: zod
+        .number()
+        .nullish()
+        .describe(
+          "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).",
+        ),
+      count: zod.number().nullish().describe("perk: uses per period."),
       dueDate: zod.string().nullish(),
       fromDate: zod.string().nullish(),
       active: zod.boolean().optional(),

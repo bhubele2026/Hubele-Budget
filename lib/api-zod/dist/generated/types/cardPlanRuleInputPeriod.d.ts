@@ -11,6 +11,9 @@
 export type CardPlanRuleInputPeriod = (typeof CardPlanRuleInputPeriod)[keyof typeof CardPlanRuleInputPeriod] | null;
 export declare const CardPlanRuleInputPeriod: {
     readonly monthly: "monthly";
+    readonly quarterly: "quarterly";
+    readonly halfyear: "halfyear";
     readonly yearly: "yearly";
+    readonly once: "once";
 };
 //# sourceMappingURL=cardPlanRuleInputPeriod.d.ts.map

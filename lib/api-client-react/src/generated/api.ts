@@ -140,6 +140,12 @@ import type {
   GetBudgetPictureParams,
   GetForecastCashSignalParams,
   GetForecastParams,
+  GetGetItBackParams,
+  GetGetItBackRowsParams,
+  GetItBack,
+  GetItBackMark,
+  GetItBackMarkInput,
+  GetItBackRows,
   GetMetricsParams,
   GetOnItsWayParams,
   GetReportsSpendingFactsParams,
@@ -13448,6 +13454,369 @@ export function useGetWatchWeekRows<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * (Get it back) Computed by code from the household's card-plan rules, its stored posted rows and the uses marked by hand. Money is in dollars with two decimals. No transaction rows; see /cards/get-it-back/rows.
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+export const getGetGetItBackUrl = (params?: GetGetItBackParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/cards/get-it-back?${stringifiedParams}`
+    : `/api/cards/get-it-back`;
+};
+
+export const getGetItBack = async (
+  params?: GetGetItBackParams,
+  options?: RequestInit,
+): Promise<GetItBack> => {
+  return customFetch<GetItBack>(getGetGetItBackUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGetItBackQueryKey = (params?: GetGetItBackParams) => {
+  return [`/api/cards/get-it-back`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetGetItBackQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGetItBack>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetGetItBackParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGetItBack>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGetItBackQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGetItBack>>> = ({
+    signal,
+  }) => getGetItBack(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGetItBack>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGetItBackQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGetItBack>>
+>;
+export type GetGetItBackQueryError = ErrorType<void>;
+
+/**
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+
+export function useGetGetItBack<
+  TData = Awaited<ReturnType<typeof getGetItBack>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetGetItBackParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGetItBack>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGetItBackQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * @summary The rows behind a Get it back figure
+ */
+export const getGetGetItBackRowsUrl = (params: GetGetItBackRowsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/cards/get-it-back/rows?${stringifiedParams}`
+    : `/api/cards/get-it-back/rows`;
+};
+
+export const getGetItBackRows = async (
+  params: GetGetItBackRowsParams,
+  options?: RequestInit,
+): Promise<GetItBackRows> => {
+  return customFetch<GetItBackRows>(getGetGetItBackRowsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGetItBackRowsQueryKey = (
+  params?: GetGetItBackRowsParams,
+) => {
+  return [`/api/cards/get-it-back/rows`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetGetItBackRowsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGetItBackRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetGetItBackRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGetItBackRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetGetItBackRowsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getGetItBackRows>>
+  > = ({ signal }) => getGetItBackRows(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGetItBackRows>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGetItBackRowsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGetItBackRows>>
+>;
+export type GetGetItBackRowsQueryError = ErrorType<void>;
+
+/**
+ * @summary The rows behind a Get it back figure
+ */
+
+export function useGetGetItBackRows<
+  TData = Awaited<ReturnType<typeof getGetItBackRows>>,
+  TError = ErrorType<void>,
+>(
+  params: GetGetItBackRowsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getGetItBackRows>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGetItBackRowsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export const getCreateGetItBackMarkUrl = () => {
+  return `/api/cards/get-it-back/marks`;
+};
+
+export const createGetItBackMark = async (
+  getItBackMarkInput: GetItBackMarkInput,
+  options?: RequestInit,
+): Promise<GetItBackMark> => {
+  return customFetch<GetItBackMark>(getCreateGetItBackMarkUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(getItBackMarkInput),
+  });
+};
+
+export const getCreateGetItBackMarkMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGetItBackMark>>,
+    TError,
+    { data: BodyType<GetItBackMarkInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createGetItBackMark>>,
+  TError,
+  { data: BodyType<GetItBackMarkInput> },
+  TContext
+> => {
+  const mutationKey = ["createGetItBackMark"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createGetItBackMark>>,
+    { data: BodyType<GetItBackMarkInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createGetItBackMark(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateGetItBackMarkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createGetItBackMark>>
+>;
+export type CreateGetItBackMarkMutationBody = BodyType<GetItBackMarkInput>;
+export type CreateGetItBackMarkMutationError = ErrorType<void>;
+
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export const useCreateGetItBackMark = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createGetItBackMark>>,
+    TError,
+    { data: BodyType<GetItBackMarkInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createGetItBackMark>>,
+  TError,
+  { data: BodyType<GetItBackMarkInput> },
+  TContext
+> => {
+  return useMutation(getCreateGetItBackMarkMutationOptions(options));
+};
+
+/**
+ * @summary Take a mark back
+ */
+export const getDeleteGetItBackMarkUrl = (id: string) => {
+  return `/api/cards/get-it-back/marks/${id}`;
+};
+
+export const deleteGetItBackMark = async (
+  id: string,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteGetItBackMarkUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteGetItBackMarkMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGetItBackMark>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteGetItBackMark>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  const mutationKey = ["deleteGetItBackMark"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteGetItBackMark>>,
+    { id: string }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteGetItBackMark(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteGetItBackMarkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteGetItBackMark>>
+>;
+
+export type DeleteGetItBackMarkMutationError = ErrorType<void>;
+
+/**
+ * @summary Take a mark back
+ */
+export const useDeleteGetItBackMark = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteGetItBackMark>>,
+    TError,
+    { id: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteGetItBackMark>>,
+  TError,
+  { id: string },
+  TContext
+> => {
+  return useMutation(getDeleteGetItBackMarkMutationOptions(options));
+};
 
 /**
  * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.

@@ -26,6 +26,27 @@ export interface CardPlanRuleInput {
     amount?: number | null;
     /** @nullable */
     period?: CardPlanRuleInputPeriod;
+    /**
+     * credit: words on the money-back row.
+     * @maxItems 20
+     */
+    creditTerms?: string[];
+    needsEnroll?: boolean;
+    /**
+     * @maxLength 500
+     * @nullable
+     */
+    how?: string | null;
+    /**
+     * earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points).
+     * @nullable
+     */
+    rate?: number | null;
+    /**
+     * perk: uses per period.
+     * @nullable
+     */
+    count?: number | null;
     /** @nullable */
     dueDate?: string | null;
     /** @nullable */

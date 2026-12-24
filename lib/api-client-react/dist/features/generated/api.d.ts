@@ -1,5 +1,5 @@
 import type { QueryKey, UseMutationOptions, UseMutationResult, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardPlanReportResponse, CardPlanRules, CardPlanRulesWritten, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetOnItsWayParams, GetWatchCardPlanRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OnItsWayRows, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, SetNotFromChecking200, SetNotFromCheckingBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
+import type { AgentAction, AgentActionList, AgentFinding, AgentFindingList, AgentMonitorRunResult, AgentRunList, AmexCardPayoffMode, AmexSummary, AmexSummaryRows, AppliedCorrection, AppliedCorrections, ApplyLearnedRuleRetroactivelyParams, ApplyRetroactivelyResult, ApplyReviewProposalInput, ApplyReviewProposalParams, AvalancheWeekPayInput, AvalancheWeekPayRefusal, AvalancheWeekPayResult, AvalancheWeeklyPicture, AvalancheWeeklyPlan, BankingAutoDone, BankingAutoSortResult, BankingCheckExplain, BankingFlowRows, BankingNeedsYou, BankingPlannedRows, BankingReview, BrainFact, BrainLearnResult, BrainPatchBody, BrainResponse, BrainTeachBody, BudgetDayRows, BudgetLayerLines, BudgetMonthRows, CardPlanReportResponse, CardPlanRules, CardPlanRulesWritten, CardsNeedsYouRows, CategorizationRunResult, CategorizationSettings, CategorizationSettingsInput, CategoryDecision, ConfirmWatchTextVerificationBody, CorrectDecisionInput, CorrectionPreview, CorrectionRefusal, CorrectionUndo, DebtPlan, ForecastResolutionUndoInput, ForecastResolutionUndone, GetAmexNeedsYouRowsParams, GetAmexSummaryParams, GetAmexSummaryRowsParams, GetBankingAutoDoneParams, GetBankingFlowRowsParams, GetBankingNeedsYouParams, GetBankingPlannedRowsParams, GetBankingReviewParams, GetBudgetLayerLinesParams, GetBudgetMonthRowsParams, GetBudgetPictureDayRowsParams, GetGetItBackParams, GetGetItBackRowsParams, GetItBack, GetItBackMark, GetItBackMarkInput, GetItBackRows, GetOnItsWayParams, GetWatchCardPlanRowsParams, GetWatchRecordParams, GetWatchWeekRowsParams, HealthStatus, ImportError, ImportHistory, ImportPreview, ImportRestorePreview, ImportRestoreResult, ImportSummary, ImportWorkbookBody, LearnedRule, ListAgentActionsParams, ListAgentFindingsParams, ListAgentRunsParams, ListCategoryDecisionsParams, ListImportHistoryParams, MappingRuleHistory, OnItsWayRows, OpsJobRetryResult, OpsJobsReport, PreviewWorkbookImportBody, ReplaceTransactionSplitsInput, ReviewProposals, ReviewRefusal, ReviewResolution, RunBankingAutoSortParams, RunCategorizationInput, SetAmexCardPayoffModeBody, SetNotFromChecking200, SetNotFromCheckingBody, StartWatchTextVerificationBody, StartWatchTextVerificationResult, TransactionSplits, UndoDecisionResult, UpdateLearnedRuleInput, UpdateWatchTextMemberBody, UpdateWatchTextsBody, WatchAnswerBody, WatchAskAnswer, WatchAskHistory, WatchAskInput, WatchFinding, WatchFixes, WatchForgetResult, WatchLearned, WatchMorning, WatchRecordResponse, WatchResponse, WatchRunResult, WatchTestTextResult, WatchTextMember, WatchTextMemberList, WatchTexts, WatchWeekReviewResponse, WatchWeekRows, WhatsNewMe, WhatsNewReadInput, WhatsNewReadReport, WhatsNewReadResult } from "./api.schemas";
 import { customFetch } from "../../custom-fetch";
 import type { ErrorType, BodyType } from "../../custom-fetch";
 type AwaitedInput<T> = PromiseLike<T> | T;
@@ -1135,6 +1135,107 @@ export declare function useGetWatchWeekRows<TData = Awaited<ReturnType<typeof ge
 }): UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
 };
+/**
+ * (Get it back) Computed by code from the household's card-plan rules, its stored posted rows and the uses marked by hand. Money is in dollars with two decimals. No transaction rows; see /cards/get-it-back/rows.
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+export declare const getGetGetItBackUrl: (params?: GetGetItBackParams) => string;
+export declare const getGetItBack: (params?: GetGetItBackParams, options?: RequestInit) => Promise<GetItBack>;
+export declare const getGetGetItBackQueryKey: (params?: GetGetItBackParams) => readonly ["/api/cards/get-it-back", ...GetGetItBackParams[]];
+export declare const getGetGetItBackQueryOptions: <TData = Awaited<ReturnType<typeof getGetItBack>>, TError = ErrorType<void>>(params?: GetGetItBackParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGetItBack>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getGetItBack>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetGetItBackQueryResult = NonNullable<Awaited<ReturnType<typeof getGetItBack>>>;
+export type GetGetItBackQueryError = ErrorType<void>;
+/**
+ * @summary What the cards cost and give back (fees, credits, rewards, perks)
+ */
+export declare function useGetGetItBack<TData = Awaited<ReturnType<typeof getGetItBack>>, TError = ErrorType<void>>(params?: GetGetItBackParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGetItBack>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * @summary The rows behind a Get it back figure
+ */
+export declare const getGetGetItBackRowsUrl: (params: GetGetItBackRowsParams) => string;
+export declare const getGetItBackRows: (params: GetGetItBackRowsParams, options?: RequestInit) => Promise<GetItBackRows>;
+export declare const getGetGetItBackRowsQueryKey: (params?: GetGetItBackRowsParams) => readonly ["/api/cards/get-it-back/rows", ...GetGetItBackRowsParams[]];
+export declare const getGetGetItBackRowsQueryOptions: <TData = Awaited<ReturnType<typeof getGetItBackRows>>, TError = ErrorType<void>>(params: GetGetItBackRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGetItBackRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseQueryOptions<Awaited<ReturnType<typeof getGetItBackRows>>, TError, TData> & {
+    queryKey: QueryKey;
+};
+export type GetGetItBackRowsQueryResult = NonNullable<Awaited<ReturnType<typeof getGetItBackRows>>>;
+export type GetGetItBackRowsQueryError = ErrorType<void>;
+/**
+ * @summary The rows behind a Get it back figure
+ */
+export declare function useGetGetItBackRows<TData = Awaited<ReturnType<typeof getGetItBackRows>>, TError = ErrorType<void>>(params: GetGetItBackRowsParams, options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof getGetItBackRows>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+};
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export declare const getCreateGetItBackMarkUrl: () => string;
+export declare const createGetItBackMark: (getItBackMarkInput: GetItBackMarkInput, options?: RequestInit) => Promise<GetItBackMark>;
+export declare const getCreateGetItBackMarkMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createGetItBackMark>>, TError, {
+        data: BodyType<GetItBackMarkInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof createGetItBackMark>>, TError, {
+    data: BodyType<GetItBackMarkInput>;
+}, TContext>;
+export type CreateGetItBackMarkMutationResult = NonNullable<Awaited<ReturnType<typeof createGetItBackMark>>>;
+export type CreateGetItBackMarkMutationBody = BodyType<GetItBackMarkInput>;
+export type CreateGetItBackMarkMutationError = ErrorType<void>;
+/**
+ * @summary Mark one use of a credit or perk
+ */
+export declare const useCreateGetItBackMark: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof createGetItBackMark>>, TError, {
+        data: BodyType<GetItBackMarkInput>;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof createGetItBackMark>>, TError, {
+    data: BodyType<GetItBackMarkInput>;
+}, TContext>;
+/**
+ * @summary Take a mark back
+ */
+export declare const getDeleteGetItBackMarkUrl: (id: string) => string;
+export declare const deleteGetItBackMark: (id: string, options?: RequestInit) => Promise<void>;
+export declare const getDeleteGetItBackMarkMutationOptions: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteGetItBackMark>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationOptions<Awaited<ReturnType<typeof deleteGetItBackMark>>, TError, {
+    id: string;
+}, TContext>;
+export type DeleteGetItBackMarkMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGetItBackMark>>>;
+export type DeleteGetItBackMarkMutationError = ErrorType<void>;
+/**
+ * @summary Take a mark back
+ */
+export declare const useDeleteGetItBackMark: <TError = ErrorType<void>, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteGetItBackMark>>, TError, {
+        id: string;
+    }, TContext>;
+    request?: SecondParameter<typeof customFetch>;
+}) => UseMutationResult<Awaited<ReturnType<typeof deleteGetItBackMark>>, TError, {
+    id: string;
+}, TContext>;
 /**
  * (Watch: card plan) The household's own card-plan rules (rows the household loaded) judged against its stored rows, computed now by code with fixed wording. Every line names the rows behind it (`txnIds`). Reads stored rows only.
  * @summary The day's card-plan report (followed, broken, coming up, cannot see)

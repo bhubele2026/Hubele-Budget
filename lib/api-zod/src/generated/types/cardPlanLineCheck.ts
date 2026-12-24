@@ -19,4 +19,6 @@ export const CardPlanLineCheck = {
   interest: "interest",
   posting: "posting",
   not_linked: "not_linked",
+  fee: "fee",
+  perk: "perk",
 } as const;

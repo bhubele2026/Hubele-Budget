@@ -15,4 +15,6 @@ export const CardPlanRuleInputKind = {
   cap: "cap",
   plan_recurring: "plan_recurring",
   expected_posting: "expected_posting",
+  earn: "earn",
+  perk: "perk",
 } as const;
