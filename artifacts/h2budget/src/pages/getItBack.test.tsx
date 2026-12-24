@@ -228,6 +228,13 @@ describe("Get it back", () => {
     expect(screen.getByRole("button", { name: "2026" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("a hand mark on an unlinked card shows in what it gave back; spend stays blank", () => {
+    data = { ...getItBack, cards: getItBack.cards.map((c) => (c.key === "d" ? { ...c, credits: 10, back: 10, net: 10 } : c)) };
+    render();
+    expect(screen.getByTestId("gib-got-d").textContent).toContain("$10");
+    expect(screen.getByTestId("gib-spend-d").textContent).toContain("—");
+  });
+
   it("year chips change the query", () => {
     render();
     expect(asked.at(-1)).toBeUndefined();

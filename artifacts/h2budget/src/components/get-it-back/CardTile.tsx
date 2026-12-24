@@ -65,6 +65,8 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
   const cardLabel = (k: string) => cardOf(ids, k).label;
   const rows = (rowKey: string, title: string) => () => rowsSource({ rowKey, year, title, cardLabel });
   const linked = c.linked;
+  // A credit marked by hand counts on an unlinked card too.
+  const seen = linked || c.back > 0;
   const fee = c.annualFee;
   const backSource = () =>
     listSource({
@@ -99,9 +101,9 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
       empty: "Nothing yet.",
       pieces: balanced([{ ...piece("back", "Got back", c.back), drill: backSource() }, piece("fee", "Annual fee", -(fee ?? 0))], c.net),
     });
-  const net = !linked ? DASH : c.net > 0 ? `Ahead ${whole(c.net)}` : c.net < 0 ? `Behind ${whole(-c.net)}` : "Even";
-  const past = linked && fee != null && fee > 0 && c.back > fee;
-  const pct = !linked || fee == null || fee <= 0 ? 0 : Math.min(100, (c.back / fee) * 100);
+  const net = !seen ? DASH : c.net > 0 ? `Ahead ${whole(c.net)}` : c.net < 0 ? `Behind ${whole(-c.net)}` : "Even";
+  const past = seen && fee != null && fee > 0 && c.back > fee;
+  const pct = !seen || fee == null || fee <= 0 ? 0 : Math.min(100, (c.back / fee) * 100);
   const r = c.renewal?.show && c.renewal.verdict ? c.renewal : null;
 
   return (
@@ -127,13 +129,13 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
       </Fig>
 
       <div className="mt-3 grid grid-cols-3 gap-3">
-        <Figure name="Got back" value={linked ? whole(c.back) : DASH} label={`Show what ${c.label} gave back`} source={backSource} testId={`gib-got-${c.key}`} />
+        <Figure name="Got back" value={seen ? whole(c.back) : DASH} label={`Show what ${c.label} gave back`} source={backSource} testId={`gib-got-${c.key}`} />
         <Figure name="Net" value={net} label={`Show ${c.label} net of its fee`} source={netSource} testId={`gib-net-${c.key}`} />
         <Figure name="Spent" value={linked ? whole(c.spend) : DASH} label={`Show the ${c.label} spend`} source={rows(`card:${c.key}:spend`, `${c.label}: spend`)} testId={`gib-spend-${c.key}`} />
       </div>
 
       <Fig label={`Show ${c.label} money back against its fee`} source={backSource} className="mt-1 flex w-full min-w-0 hover:bg-transparent" data-testid={`gib-meter-${c.key}`}>
-        <span className="block h-1.5 w-full rounded-full bg-track" role="img" aria-label={!linked ? "Not linked" : past ? "Past the fee" : `${Math.round(pct)}% of the fee back`}>
+        <span className="block h-1.5 w-full rounded-full bg-track" role="img" aria-label={!seen ? "Not linked" : past ? "Past the fee" : `${Math.round(pct)}% of the fee back`}>
           <span className="block h-full" style={{ ["--gib-accent" as string]: card.color }}>
             <GrowFill pct={pct} className="bg-[var(--gib-accent)]" />
           </span>
