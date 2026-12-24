@@ -9171,6 +9171,7 @@ export declare const GetForecastResponse: zod.ZodObject<{
         institutionName?: string | null | undefined;
     }>, "many">;
     checkingAccountExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    checkingAccountExternalIds: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
     today: zod.ZodOptional<zod.ZodString>;
     monthSnapshots: zod.ZodOptional<zod.ZodRecord<zod.ZodString, zod.ZodObject<{
         balance: zod.ZodString;
@@ -9480,6 +9481,7 @@ export declare const GetForecastResponse: zod.ZodObject<{
         }[] | undefined;
     } | null | undefined;
     checkingAccountExternalId?: string | null | undefined;
+    checkingAccountExternalIds?: string[] | undefined;
     monthSnapshots?: Record<string, {
         at: string;
         balance: string;
@@ -9758,6 +9760,7 @@ export declare const GetForecastResponse: zod.ZodObject<{
         }[] | undefined;
     } | null | undefined;
     checkingAccountExternalId?: string | null | undefined;
+    checkingAccountExternalIds?: string[] | undefined;
     monthSnapshots?: Record<string, {
         at: string;
         balance: string;
