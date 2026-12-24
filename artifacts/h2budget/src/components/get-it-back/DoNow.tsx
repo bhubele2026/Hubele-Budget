@@ -7,7 +7,21 @@ import { Bones, CardChip, Fig } from "./parts";
 /** Days at or under this take the attention accent. */
 export const SOON_DAYS = 5;
 
-export function DoNow({ data, ids }: { data: GetItBack | undefined; ids: Map<string, CardId> }) {
+export function DoNow({
+  data,
+  ids,
+  onUsed,
+  canMark,
+  pending,
+}: {
+  data: GetItBack | undefined;
+  ids: Map<string, CardId>;
+  onUsed: (ref: string) => void;
+  /** A use is dated today, so it can only be marked on the current year. */
+  canMark: boolean;
+  /** Rules whose mark is on its way. */
+  pending: ReadonlySet<string>;
+}) {
   const label = (k: string) => cardOf(ids, k).label;
   const source = (d: GetItBackDoNow) => () => rowsSource({ rowKey: `credit:${d.ref}:${d.periodStart}`, year: data!.year, title: d.label, cardLabel: label });
   return (
@@ -23,11 +37,11 @@ export function DoNow({ data, ids }: { data: GetItBack | undefined; ids: Map<str
           {data.doNow.map((d) => {
             const soon = d.daysLeft <= SOON_DAYS;
             return (
-              <li key={`${d.ref}:${d.periodStart}`} className="border-t border-brand-line first:border-t-0">
+              <li key={`${d.ref}:${d.periodStart}`} className="flex items-center gap-2 border-t border-brand-line first:border-t-0">
                 <Fig
                   label={`Show the rows for ${d.label}`}
                   source={source(d)}
-                  className="grid w-full min-w-0 grid-cols-[5rem_minmax(0,1fr)] items-center justify-start gap-x-3 px-1 py-2.5"
+                  className="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] items-center justify-start gap-x-3 px-1 py-2.5"
                   data-testid={`gib-donow-${d.ref}`}
                 >
                   <span className="fig self-start text-right text-title font-medium text-foreground">{cents(d.left)}</span>
@@ -53,6 +67,19 @@ export function DoNow({ data, ids }: { data: GetItBack | undefined; ids: Map<str
                     </span>
                   </span>
                 </Fig>
+                {canMark ? (
+                  <button
+                    type="button"
+                    onClick={() => onUsed(d.ref)}
+                    disabled={pending.has(d.ref)}
+                    aria-label={`Mark used: ${d.label}`}
+                    title="Mark used"
+                    data-testid={`gib-donow-tick-${d.ref}`}
+                    className="press disabled:opacity-55 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-body text-foreground hover:bg-btn-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                  >
+                    ✓
+                  </button>
+                ) : null}
               </li>
             );
           })}

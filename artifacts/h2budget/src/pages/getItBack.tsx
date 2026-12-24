@@ -36,7 +36,7 @@ export default function GetItBackPage() {
   const marks = useMarks();
   const ids = useMemo(() => cardIds(data?.cards ?? []), [data]);
   const currentYear = Number((data ? asOfDay(data.asOf) : householdToday(new Date())).slice(0, 4));
-  const opener = useMemo(() => ({ open: details.open, warm: details.warm }), [details.open, details.warm]);
+  const opener = useMemo(() => ({ open: details.open, warm: details.warm, removeMark: marks.remove }), [details.open, details.warm, marks.remove]);
   const empty = !!data && isEmptyPlan(data);
 
   return (
@@ -69,7 +69,7 @@ export default function GetItBackPage() {
               cardLabel={(k) => cardOf(ids, k).label}
             />
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-              <DoNow data={data} ids={ids} />
+              <DoNow data={data} ids={ids} onUsed={marks.used} pending={marks.pending} canMark={!!data && data.year === currentYear} />
               <Schedule data={data} ids={ids} />
             </div>
             <div className="grid gap-4 lg:grid-cols-2" data-testid="gib-cards">
@@ -83,7 +83,7 @@ export default function GetItBackPage() {
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <WhichCard data={data} ids={ids} />
-              <FreeStuff data={data} ids={ids} onUsed={marks.used} onRemoveMark={marks.remove} canMark={!!data && data.year === currentYear} />
+              <FreeStuff pending={marks.pending} data={data} ids={ids} onUsed={marks.used} onRemoveMark={marks.remove} canMark={!!data && data.year === currentYear} />
             </div>
           </>
         )}

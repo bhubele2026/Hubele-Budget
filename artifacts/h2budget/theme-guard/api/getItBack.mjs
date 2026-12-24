@@ -127,7 +127,7 @@ const perks = schedule
 export const getItBack = {
   asOf: TODAY,
   year: YEAR,
-  years: [2026, 2027],
+  years: [2025, 2026, 2027],
   summary: { fees, credits, cashBack, back, net: back - fees, leftOnTable, creditsAvailable: sum(doNow, (d) => d.left) },
   cards,
   doNow,
@@ -144,7 +144,7 @@ export const getItBack = {
 
 /** A plan with no rules loaded at all. */
 export const getItBackNone = {
-  asOf: TODAY, year: YEAR, years: [2026, 2027], summary: { fees: 0, credits: 0, cashBack: 0, back: 0, net: 0, leftOnTable: 0, creditsAvailable: 0 },
+  asOf: TODAY, year: YEAR, years: [2025, 2026, 2027], summary: { fees: 0, credits: 0, cashBack: 0, back: 0, net: 0, leftOnTable: 0, creditsAvailable: 0 },
   cards: [], doNow: [], schedule: [], whichCard: [], perks: [],
 };
 

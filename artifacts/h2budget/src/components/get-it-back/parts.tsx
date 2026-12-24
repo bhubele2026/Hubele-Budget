@@ -8,6 +8,7 @@ import type { CardId } from "./model";
 export interface Opener {
   open: (source: RowsSource, trigger?: HTMLElement | null) => void;
   warm: (source: RowsSource) => void;
+  removeMark?: (id: string) => Promise<unknown>;
 }
 export const OpenerCtx = createContext<Opener>({ open: () => {}, warm: () => {} });
 

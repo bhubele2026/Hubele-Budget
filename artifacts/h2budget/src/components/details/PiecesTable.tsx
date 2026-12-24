@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { td, tdNum, th, cents } from "@/ui";
 import type { DetailsPiece, RowsSource } from "./types";
 import "./details.css";
@@ -27,6 +28,8 @@ export function PiecesTable({
 }) {
   // Pieces with no dollars at all (a list of rules) draw no amount column of dashes.
   const noAmounts = pieces.length > 0 && pieces.every((p) => p.value == null);
+  const actions = pieces.some((p) => p.action);
+  const [busy, setBusy] = useState<string | null>(null);
   return (
     <table className="details-rows-in w-full border-collapse" data-testid="details-pieces">
       <thead>
@@ -34,7 +37,8 @@ export function PiecesTable({
           <th className={`${th} pl-6 ${noAmounts ? "pr-6" : ""}`}>{labelHead}</th>
           <th className={`${th} ${subHead ? "" : "hidden sm:table-cell"}`}>{subHead}</th>
           {sideHead ? <th className={`${th} text-right`}>{sideHead}</th> : null}
-          {noAmounts ? null : <th className={`${th} pr-6 text-right`}>{amountHead}</th>}
+          {noAmounts ? null : <th className={`${th} ${actions ? "" : "pr-6"} text-right`}>{amountHead}</th>}
+          {actions ? <th className={`${th} pr-4`}><span className="sr-only">Remove</span></th> : null}
         </tr>
       </thead>
       <tbody>
@@ -59,10 +63,30 @@ export function PiecesTable({
             <td className={`${td} whitespace-nowrap !py-1 text-secondary-ink ${subHead ? "" : "hidden sm:table-cell"}`}>{p.sub ?? ""}</td>
             {sideHead ? <td className={`${tdNum} whitespace-nowrap !py-1 text-secondary-ink`}>{p.side == null ? "" : cents(p.side)}</td> : null}
             {noAmounts ? null : (
-              <td className={`${tdNum} whitespace-nowrap !py-1 pr-6`} data-testid={`details-piece-amount-${p.key}`}>
+              <td className={`${tdNum} whitespace-nowrap !py-1 ${actions ? "" : "pr-6"}`} data-testid={`details-piece-amount-${p.key}`}>
                 {p.value == null ? "—" : cents(p.value)}
               </td>
             )}
+            {actions ? (
+              <td className={`${td} !py-1 pr-4 text-right`}>
+                {p.action ? (
+                  <button
+                    type="button"
+                    aria-label={p.action.label}
+                    title="Remove"
+                    disabled={busy === p.key}
+                    onClick={() => {
+                      setBusy(p.key);
+                      void p.action!.run().catch(() => setBusy(null));
+                    }}
+                    className="press inline-flex h-8 w-8 items-center justify-center rounded-full bg-chip-bg text-micro text-foreground hover:bg-chrome-press disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/40"
+                    data-testid={`details-remove-${p.key}`}
+                  >
+                    ✕
+                  </button>
+                ) : null}
+              </td>
+            ) : null}
           </tr>
         ))}
       </tbody>

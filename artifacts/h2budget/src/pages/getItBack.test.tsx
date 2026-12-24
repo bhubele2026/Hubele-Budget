@@ -10,7 +10,7 @@ import { getItBack, getItBackNone, getItBackRows } from "../../theme-guard/api/g
 let data: unknown;
 let asked: unknown[] = [];
 const rowKeys: string[] = [];
-const create = vi.fn();
+const create = vi.fn(async (_v: unknown) => ({ id: "m-new", ruleRef: "x", usedOn: "2026-11-10" }));
 const remove = vi.fn(async (_v: unknown) => {});
 
 vi.mock("@workspace/api-client-react/features", () => ({
@@ -22,13 +22,15 @@ vi.mock("@workspace/api-client-react/features", () => ({
   getGetGetItBackRowsQueryKey: (p: unknown) => ["/api/cards/get-it-back/rows", p],
   getGetItBackRows: async (p: { key: string; year: number }) => {
     rowKeys.push(p.key);
-    return getItBackRows(new URLSearchParams({ key: p.key, year: String(p.year) }));
+    const out = getItBackRows(new URLSearchParams({ key: p.key, year: String(p.year) }));
+    return p.key === "credit:ride:2026-03-01" ? { ...out, rows: [{ ...out.rows[0]!, id: "m-ride", kind: "mark" }] } : out;
   },
-  useCreateGetItBackMark: () => ({ mutate: create }),
+  useCreateGetItBackMark: () => ({ mutateAsync: create }),
   useDeleteGetItBackMark: () => ({ mutateAsync: remove }),
 }));
 
 import GetItBackPage from "./getItBack";
+import { withMark } from "@/components/get-it-back/useMarks";
 
 const render = () =>
   rtlRender(<GetItBackPage />, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
@@ -161,6 +163,45 @@ describe("Get it back", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("each Do now row has its own tick that marks the credit today", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-10T16:00:00Z"), toFake: ["Date"] });
+    try {
+      render();
+      for (const d of getItBack.doNow) expect(screen.getByTestId(`gib-donow-tick-${d.ref}`).getAttribute("aria-label")).toBe(`Mark used: ${d.label}`);
+      fireEvent.click(screen.getByTestId("gib-donow-tick-dining"));
+      expect(create).toHaveBeenCalledWith({ data: { ruleRef: "dining", usedOn: "2026-11-10" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the optimistic mark takes the credit off Do now and reads its cell used", () => {
+    const next = withMark(getItBack as never, "dining", "2026-11-10", "temp-1");
+    expect(next.doNow.some((d) => d.ref === "dining")).toBe(false);
+    const cell = next.schedule.find((r) => r.ref === "dining")!.cells.find((c) => c.periodStart === "2026-11-01")!;
+    expect(cell.state).toBe("used");
+    expect(cell.got).toBe(cell.amount);
+    const due = getItBack.doNow.find((d) => d.ref === "dining")!;
+    expect(next.summary.creditsAvailable).toBe(getItBack.summary.creditsAvailable - due.left);
+  });
+
+  it("a hand mark listed in a cell's pop-up can be removed there", async () => {
+    render();
+    await open("gib-cell-ride-2026-03-01");
+    fireEvent.click(screen.getByRole("button", { name: /^Remove the mark on/ }));
+    expect(remove).toHaveBeenCalledWith({ id: expect.any(String) });
+  });
+
+  it("a double tap stores one mark: the button is off while its request is out", () => {
+    create.mockImplementationOnce(() => new Promise(() => {}));
+    render();
+    const tick = screen.getByTestId("gib-tick-lounge") as HTMLButtonElement;
+    fireEvent.click(tick);
+    fireEvent.click(tick);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(tick.disabled).toBe(true);
   });
 
   it("year chips change the query", () => {

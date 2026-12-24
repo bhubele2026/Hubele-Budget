@@ -46,7 +46,7 @@ function Cell({ row, cell, card, data, cardLabel }: { row: GetItBackScheduleRow;
       : `, ${cents(cell.got)}`;
   const label = `${row.label}, ${when}: ${STATE_WORD[cell.state]}${cell.state === "not_linked" ? "" : figure}`;
   const source = () => {
-    if (!perk) return rowsSource({ rowKey: `credit:${row.ref}:${cell.periodStart}`, year: data.year, title: `${row.label}, ${when}`, cardLabel });
+    if (!perk) return rowsSource({ rowKey: `credit:${row.ref}:${cell.periodStart}`, year: data.year, title: `${row.label}, ${when}`, cardLabel, onRemoveMark: opener.removeMark });
     // A perk has no charges: its cell lists the uses marked in the period.
     const marks = (data.perks.find((p) => p.ref === row.ref)?.marks ?? []).filter((m) => m.usedOn >= cell.periodStart && m.usedOn <= cell.periodEnd);
     const pieces = Array.from({ length: Math.max(cell.uses, marks.length) }, (_, i) => ({

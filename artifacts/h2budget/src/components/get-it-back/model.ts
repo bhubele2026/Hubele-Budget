@@ -11,9 +11,10 @@ import { cents } from "@/ui";
 const MIN = 60_000;
 export const PAGE_CACHE = { staleTime: MIN, gcTime: 30 * MIN } as const;
 
-// ── Card accents: the same `--card-*` tokens the Cards page uses, by the word in the card's name. ─────────────────
-const WORD_ACCENT: Record<string, string> = { "Blue Cash": "blue", Platinum: "silver", Gold: "gold", Delta: "delta", Green: "green" };
-const SPARE = ["extra", "green", "blue", "delta", "gold", "silver"];
+// ── Card accents: the `--card-*` tokens, by the word in the card's name. Blue and silver read as one colour in dark, so
+// this tab gives Platinum the green token: four cards stay four colours in both themes. ───────────────────────────
+const WORD_ACCENT: Record<string, string> = { "Blue Cash": "blue", Platinum: "green", Gold: "gold", Delta: "delta", Green: "extra" };
+const SPARE = ["blue", "green", "gold", "delta", "extra", "silver"];
 
 export interface CardId {
   key: string;
@@ -82,8 +83,10 @@ export function listSource(input: { id: string; title: string; one: string; many
   });
 }
 
+export type RemoveMark = (id: string) => Promise<unknown>;
+
 /** The answer of `/cards/get-it-back/rows` as the pop-up's parts: these rows are read-only (a reward row is not the charge). */
-export function rowsAnswer(d: GetItBackRows, cardLabel: (key: string) => string): DetailsAnswer {
+export function rowsAnswer(d: GetItBackRows, cardLabel: (key: string) => string, onRemoveMark?: RemoveMark): DetailsAnswer {
   return {
     total: d.total.toFixed(2),
     count: d.count,
@@ -101,6 +104,7 @@ export function rowsAnswer(d: GetItBackRows, cardLabel: (key: string) => string)
         .filter(Boolean)
         .join(" · "),
       value: r.amount.toFixed(2),
+      ...(r.kind === "mark" && onRemoveMark ? { action: { label: `Remove the mark on ${shortDate(r.date)}`, run: () => onRemoveMark(r.id) } } : {}),
     })),
     note: d.truncated ? `Newest ${d.rows.length} of ${d.count}` : null,
   };
@@ -113,6 +117,8 @@ export function rowsSource(input: {
   title: string;
   cardLabel: (key: string) => string;
   amountHead?: string;
+  /** A hand mark in the list can be taken back from the pop-up. */
+  onRemoveMark?: RemoveMark;
 }): RowsSource {
   const params = { key: input.rowKey, year: input.year };
   return {
@@ -126,7 +132,7 @@ export function rowsSource(input: {
     labelHead: "Name",
     query: {
       queryKey: getGetGetItBackRowsQueryKey(params),
-      queryFn: async () => rowsAnswer(await getGetItBackRows(params), input.cardLabel),
+      queryFn: async () => rowsAnswer(await getGetItBackRows(params), input.cardLabel, input.onRemoveMark),
       staleTime: MIN,
       gcTime: 10 * MIN,
     },

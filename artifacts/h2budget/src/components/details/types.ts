@@ -36,6 +36,8 @@ export interface DetailsPiece {
   /** A second figure beside the amount (the plan beside what was paid; what was paid beside the plan). */
   side?: string | null;
   drill?: RowsSource;
+  /** (Get it back) One write on this piece (removing a hand mark): a small x at the end of the row. */
+  action?: { label: string; run: () => Promise<unknown> };
 }
 
 export interface DetailsAnswer {

@@ -160,9 +160,8 @@ describe("the 12/18 to 12/20 notes tell the truth", () => {
   });
   it("the 12/19 and 12/20 notes exist, newest first", () => {
     const ids = WHATS_NEW.map((u) => u.id);
-    const from = ids.indexOf("2026-12-20");
-    expect(ids.slice(from, from + 3)).toEqual(["2026-12-20", "2026-12-19", "2026-12-18"]);
-    expect(WHATS_NEW[from + 1]!.items.map((i) => i.title)).toContain("Ask and the morning read are back");
-    expect(WHATS_NEW[from]!.items).toHaveLength(3);
+    expect(ids.slice(0, 3)).toEqual(["2026-12-20", "2026-12-19", "2026-12-18"]);
+    expect(WHATS_NEW[1]!.items.map((i) => i.title)).toContain("Ask and the morning read are back");
+    expect(WHATS_NEW[0]!.items).toHaveLength(3);
   });
 });

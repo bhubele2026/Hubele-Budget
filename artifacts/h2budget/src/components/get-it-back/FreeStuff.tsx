@@ -12,6 +12,7 @@ export function FreeStuff({
   onUsed,
   onRemoveMark,
   canMark,
+  pending,
 }: {
   data: GetItBack | undefined;
   ids: Map<string, CardId>;
@@ -19,6 +20,8 @@ export function FreeStuff({
   onRemoveMark: (id: string) => Promise<unknown>;
   /** A use is dated today, so it can only be marked on the current year. */
   canMark: boolean;
+  /** Rules whose mark is on its way. */
+  pending: ReadonlySet<string>;
 }) {
   return (
     <Card title="Free stuff" data-testid="gib-free">
@@ -58,7 +61,7 @@ export function FreeStuff({
                   <button
                     type="button"
                     onClick={() => onUsed(p.ref)}
-                    disabled={full || !canMark}
+                    disabled={full || !canMark || pending.has(p.ref)}
                     aria-label={`Mark ${p.label} used today`}
                     title="Used today"
                     data-testid={`gib-tick-${p.ref}`}
