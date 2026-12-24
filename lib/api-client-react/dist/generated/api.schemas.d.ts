@@ -6074,6 +6074,8 @@ export interface GetItBackPerk {
 export interface GetItBack {
     asOf: string;
     year: number;
+    /** The read was cut at its cap: figures may be short and no renewal verdict is given. */
+    rowsCut: boolean;
     years: number[];
     summary: GetItBackSummary;
     cards: GetItBackCard[];
@@ -6121,6 +6123,7 @@ export interface GetItBackRow {
 export interface GetItBackRows {
     key: string;
     year: number;
+    rowsCut: boolean;
     total: number;
     /** What the rows' `spend` adds up to (all of them). */
     spendTotal: number;
@@ -6222,9 +6225,11 @@ export interface CardPlanRuleInput {
     /**
      * credit: words on the money-back row.
      * @maxItems 20
+     * @nullable
      */
-    creditTerms?: string[];
-    needsEnroll?: boolean;
+    creditTerms?: string[] | null;
+    /** @nullable */
+    needsEnroll?: boolean | null;
     /**
      * @maxLength 500
      * @nullable

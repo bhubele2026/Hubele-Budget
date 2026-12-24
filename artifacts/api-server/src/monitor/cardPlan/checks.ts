@@ -182,23 +182,31 @@ function credits(facts: CardPlanFacts, out: Out, input: GibInput): void {
     }
     const per = PER[rule.period ?? "monthly"] ?? "this month";
     const amt = rule.amount != null ? `${say(rule.amount)} ` : "";
-    const txnIds = at.matchedIds.slice(0, LINE_ROWS_MAX);
-    if (at.items.length > 0 && at.gotCents >= at.amountCents) {
-      const last = at.items.map((i) => i.date).sort().pop()!;
+    const byRows = (rule.creditTerms?.length ?? 0) > 0;
+    // Without money-back words any matching row in the period is the use; with them, the money-back rows are.
+    const matched =
+      byRows || !acct?.linked
+        ? facts.rows.filter((r) => at.matchedIds.includes(r.id))
+        : facts.rows.filter((r) => onAccount(acct)(r) && r.date >= start && r.date <= facts.today && r.date <= end && matchesRule(rule, r));
+    const txnIds = ids([...matched].sort((a, b) => (a.date < b.date ? 1 : -1)));
+    const used = byRows ? (at.items.length > 0 || at.source === "mark") && at.gotCents >= at.amountCents : matched.length > 0 || at.source === "mark";
+    if (used) {
+      const last = (matched.length > 0 ? matched.map((r) => r.date) : at.marks.map((m) => m.usedOn)).sort().pop()!;
       out.followed.push({ check: "credit", key: `credit:${rule.ref}:${start}`, text: `${rule.label}: ${amt}credit used ${per}, ${plainDay(last)}.`, ruleRef: rule.ref, txnIds, flag: false, severity: "info" });
       continue;
     }
     const left = daysBetween(facts.today, end);
-    const said = at.gotCents > 0 ? `${say(at.gotCents / 100)} of ${amt}credit used ${per}: ${say((at.amountCents - at.gotCents) / 100)} left` : `${amt}credit not used ${per}`;
+    const partLeft = (at.amountCents - at.gotCents) / 100;
+    const partial = byRows && at.gotCents > 0;
     out.comingUp.push({
       check: "credit",
       key: `credit:${rule.ref}:${start}`,
-      text: `${rule.label}: ${said}. ${endsIn(end, left)}.`,
+      text: `${rule.label}: ${partial ? `${say(at.gotCents / 100)} of ${amt}credit used ${per}: ${say(partLeft)} left` : `${amt}credit not used ${per}`}. ${endsIn(end, left)}.`,
       ruleRef: rule.ref,
       txnIds,
       flag: left <= CREDIT_WARN_DAYS,
       severity: "info",
-      figures: { daysLeft: left, periodEnd: end, left: (at.amountCents - at.gotCents) / 100 },
+      figures: partial ? { daysLeft: left, periodEnd: end, left: partLeft } : { daysLeft: left, periodEnd: end },
     });
   }
 }
@@ -208,9 +216,15 @@ function fees(out: Out, input: GibInput): void {
   for (const account of input.accounts) {
     const r = renewalOf(input, account);
     if (!r || r.daysToFee > FEE_WARN_DAYS) continue;
-    const back = say(r.backCents / 100);
+    // Near the fee, whole dollars could round "back" up to it: say the cents.
+    const near = r.backCents !== r.feeCents && Math.abs(r.feeCents - r.backCents) <= 100;
+    const back = near ? `$${(r.backCents / 100).toFixed(2)}` : say(r.backCents / 100);
     const verdict =
-      r.verdict === "keep"
+      r.verdict === null
+        ? input.rowsCut
+          ? "Too many rows to total this card year."
+          : "The card is not linked: cannot see what it gave back."
+        : r.verdict === "keep"
         ? `It has paid for itself: ${back} back this card year.`
         : r.verdict === "use_credits"
           ? `${back} back this card year; the unused credits, ${say(r.unusedCents / 100)}, would cover it.`

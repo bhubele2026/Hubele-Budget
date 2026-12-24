@@ -22,6 +22,7 @@ vi.mock("../middlewares/requireAuth", () => ({
 }));
 
 import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
+import { loadCardPlanFacts } from "../monitor/cardPlan/load";
 import getItBackRouter from "../routes/getItBack";
 import watchCardPlanRouter from "../routes/watchCardPlan";
 import { createTestHousehold } from "./_helpers/testHousehold";
@@ -101,7 +102,7 @@ describe("get it back", () => {
 
   it("computes the page", async () => {
     const page = await get();
-    expect(page).toMatchObject({ asOf: "2026-12-20", year: 2026, years: [2026, 2027] });
+    expect(page).toMatchObject({ asOf: "2026-12-20", year: 2026, years: [2025, 2026, 2027], rowsCut: false });
     expect(page.summary).toEqual({ fees: 300, credits: 6, cashBack: 24.5, back: 30.5, net: -269.5, leftOnTable: 0.5, creditsAvailable: 4 });
     expect(page.cards.map((c: any) => [c.key, c.spend, c.cashBack, c.points, c.credits, c.feeDate])).toEqual([
       ["blue", 1200, 24, 0, 0, "2026-01-15"],
@@ -112,7 +113,8 @@ describe("get it back", () => {
     const next = await get("?year=2027");
     expect(next.summary).toMatchObject({ fees: 300, back: 0 });
     expect(next.schedule[0].cells.every((c: any) => c.state === "coming")).toBe(true);
-    expect((await call("GET", "/cards/get-it-back?year=2025")).status).toBe(400);
+    expect((await get("?year=2025")).summary).toMatchObject({ fees: 300, back: 0 });
+    expect((await call("GET", "/cards/get-it-back?year=2024")).status).toBe(400);
   });
 
   it("returns rows that add up to the figure, capped at 100 with the whole total", async () => {
@@ -160,7 +162,7 @@ describe("get it back", () => {
     expect((await get()).summary.credits).toBe(6);
   });
 
-  it("pays a reward on a reimbursable charge, and none on an ignored one, a transfer, a payment, a fee or interest", async () => {
+  it("pays a reward on a reimbursable charge, and an ignored one, but none on a transfer, a payment, a fee or interest", async () => {
     const filed = async (name: string) => (await db.insert(budgetCategoriesTable).values({ userId: OWNER, householdId: HH, name, kind: "expense", sourceKind: "manual", groupName: "Everyday" }).returning({ id: budgetCategoriesTable.id }))[0]!.id;
     const reimbursement = await filed("Reimbursement");
     const ignore = await filed("Ignore");
@@ -172,10 +174,52 @@ describe("get it back", () => {
     await tx("ANNUAL MEMBERSHIP FEE", -20, "2026-12-07", "gold");
     await tx("PURCHASE INTEREST CHARGE", -10, "2026-12-07", "gold", { categoryId: reimbursement });
     const after = await get();
-    expect(after.cards[1].spend - before.cards[1].spend).toBe(200);
-    expect(after.cards[1].cashBack - before.cards[1].cashBack).toBe(2);
+    expect(after.cards[1].spend - before.cards[1].spend).toBe(240);
+    expect(after.cards[1].cashBack - before.cards[1].cashBack).toBeCloseTo(2.4, 2);
     expect(after.summary.leftOnTable - before.summary.leftOnTable).toBe(2);
     const rows = (await call("GET", "/cards/get-it-back/rows?key=card:gold:spend")).body;
     expect(rows.total).toBe(after.cards[1].spend);
+  });
+
+  it("counts a card's charges whatever they are filed under, but never a payment, and only proven refunds", async () => {
+    const [income] = await db.insert(budgetCategoriesTable).values({ userId: OWNER, householdId: HH, name: "Salary", kind: "income", sourceKind: "manual", groupName: "Income" }).returning({ id: budgetCategoriesTable.id });
+    const before = (await get()).cards[1].spend;
+    await tx("FUEL PREPAY 100", -30, "2026-12-08", "gold");
+    await tx("WORK SUPPLY", -20, "2026-12-08", "gold", { categoryId: income!.id });
+    await tx("MOVE", -15, "2026-12-08", "gold", { pfcPrimary: "TRANSFER_OUT", pfcDetailed: "TRANSFER_OUT_ACCOUNT_TRANSFER" });
+    await tx("POINTS REDEMPTION", 9, "2026-12-09", "gold");
+    await tx("WORK SUPPLY", 5, "2026-12-10", "gold");
+    expect((await get()).cards[1].spend - before).toBe(45);
+  });
+
+  it("reads only the rows the page needs, and says when the read was cut", async () => {
+    await db.insert(transactionsTable).values({ userId: OWNER, householdId: HH, occurredOn: "2026-12-11", description: "UNRELATED CHECKING ROW", amount: "-5.00", source: "plaid", pending: false });
+    const all = (await loadCardPlanFacts(HH, "2026-12-20", { force: true, page: true }))!;
+    expect(all.rows.some((r) => r.text === "unrelated checking row")).toBe(false);
+    expect(all.rowsCut).toBe(false);
+    const cut = (await loadCardPlanFacts(HH, "2026-12-20", { force: true, page: true, rowsMax: 5 }))!;
+    expect([cut.rows.length, cut.rowsCut]).toEqual([5, true]);
+  });
+
+  it("keeps stored fee, reward and rule fields an older write leaves out, and clears on null", async () => {
+    const old = await call("POST", "/watch/card-plan/rules", {
+      accounts: [{ key: "gold", label: "Pine Gold ··5678", mask: "5678" }],
+      rules: [{ ref: "dining", kind: "credit", label: "Dining credit", accountKey: "gold", amount: 10, period: "monthly" }],
+    });
+    expect(old.status).toBe(200);
+    expect(old.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ annualFee: 200, feeMonth: 6, rewardKind: "points", pointValue: 0.01 });
+    expect(old.body.rules.find((r: any) => r.ref === "dining")).toMatchObject({ creditTerms: ["dining credit"], needsEnroll: true, how: "Enroll on the card's page." });
+    const cleared = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold ··5678", mask: "5678", annualFee: null }], rules: [{ ref: "pass", kind: "perk", label: "Lounge pass", accountKey: "gold", period: "quarterly", count: null }] });
+    expect(cleared.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ annualFee: null, feeMonth: 6 });
+    expect(cleared.body.rules.find((r: any) => r.ref === "pass").count).toBeNull();
+  });
+
+  it("refuses an earn rule on an account with no reward kind or no point value", async () => {
+    const earn = { ref: "e2", kind: "earn", label: "E", accountKey: "bare", rate: 3 };
+    for (const account of [{ key: "bare", label: "Bare" }, { key: "bare", label: "Bare", rewardKind: "points" }]) {
+      expect((await call("POST", "/watch/card-plan/rules", { accounts: [account], rules: [earn] })).status).toBe(400);
+    }
+    // Taking the point value away from a card that already has an earn rule is refused too.
+    expect((await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold ··5678", mask: "5678", pointValue: null }] })).status).toBe(400);
   });
 });

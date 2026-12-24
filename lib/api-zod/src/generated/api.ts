@@ -13444,6 +13444,11 @@ export const getGetItBackResponseScheduleItemCellsItemMonthStartMax = 12;
 export const GetGetItBackResponse = zod.object({
   asOf: zod.string(),
   year: zod.number(),
+  rowsCut: zod
+    .boolean()
+    .describe(
+      "The read was cut at its cap: figures may be short and no renewal verdict is given.",
+    ),
   years: zod.array(zod.number()),
   summary: zod.object({
     fees: zod.number(),
@@ -13611,6 +13616,7 @@ export const GetGetItBackRowsQueryParams = zod.object({
 export const GetGetItBackRowsResponse = zod.object({
   key: zod.string(),
   year: zod.number(),
+  rowsCut: zod.boolean(),
   total: zod.number(),
   spendTotal: zod
     .number()
@@ -13983,9 +13989,9 @@ export const GetWatchCardPlanRulesResponse = zod.object({
               .max(getWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
           )
           .max(getWatchCardPlanRulesResponseRulesItemCreditTermsMax)
-          .optional()
+          .nullish()
           .describe("credit: words on the money-back row."),
-        needsEnroll: zod.boolean().optional(),
+        needsEnroll: zod.boolean().nullish(),
         how: zod
           .string()
           .max(getWatchCardPlanRulesResponseRulesItemHowMax)
@@ -14129,9 +14135,9 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
               .max(replaceWatchCardPlanRulesBodyRulesItemCreditTermsItemMax),
           )
           .max(replaceWatchCardPlanRulesBodyRulesItemCreditTermsMax)
-          .optional()
+          .nullish()
           .describe("credit: words on the money-back row."),
-        needsEnroll: zod.boolean().optional(),
+        needsEnroll: zod.boolean().nullish(),
         how: zod
           .string()
           .max(replaceWatchCardPlanRulesBodyRulesItemHowMax)
@@ -14264,9 +14270,9 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
             .max(replaceWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
         )
         .max(replaceWatchCardPlanRulesResponseRulesItemCreditTermsMax)
-        .optional()
+        .nullish()
         .describe("credit: words on the money-back row."),
-      needsEnroll: zod.boolean().optional(),
+      needsEnroll: zod.boolean().nullish(),
       how: zod
         .string()
         .max(replaceWatchCardPlanRulesResponseRulesItemHowMax)
@@ -14286,6 +14292,7 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
 });
 
 /**
+ * An omitted fee, reward, creditTerms, needsEnroll, how, rate or count keeps its stored value; an explicit null clears it.
  * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
  */
 export const upsertWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
@@ -14406,9 +14413,9 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
               .max(upsertWatchCardPlanRulesBodyRulesItemCreditTermsItemMax),
           )
           .max(upsertWatchCardPlanRulesBodyRulesItemCreditTermsMax)
-          .optional()
+          .nullish()
           .describe("credit: words on the money-back row."),
-        needsEnroll: zod.boolean().optional(),
+        needsEnroll: zod.boolean().nullish(),
         how: zod
           .string()
           .max(upsertWatchCardPlanRulesBodyRulesItemHowMax)
@@ -14539,9 +14546,9 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
             .max(upsertWatchCardPlanRulesResponseRulesItemCreditTermsItemMax),
         )
         .max(upsertWatchCardPlanRulesResponseRulesItemCreditTermsMax)
-        .optional()
+        .nullish()
         .describe("credit: words on the money-back row."),
-      needsEnroll: zod.boolean().optional(),
+      needsEnroll: zod.boolean().nullish(),
       how: zod
         .string()
         .max(upsertWatchCardPlanRulesResponseRulesItemHowMax)

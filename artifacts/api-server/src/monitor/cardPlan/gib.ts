@@ -7,7 +7,7 @@ import type { CardPlanFacts, PlanRow } from "./types";
 function toGibRow(r: PlanRow): GibRow {
   const cents = r.cardCents ?? -Math.round(r.amount * 100);
   const money = r.money ?? (r.isTransfer ? (cents > 0 ? "other_charge" : "payment") : cents > 0 ? "purchase" : "refund");
-  return { id: r.id, date: r.date, accountKey: r.accountKey, onAccount: r.plaidAccountId !== null, cents, money, text: r.text, category: r.category, noReward: r.noReward ?? r.interestHint };
+  return { id: r.id, date: r.date, accountKey: r.accountKey, onAccount: r.plaidAccountId !== null, cents, money, text: r.text, category: r.category, noReward: r.noReward ?? r.interestHint, signature: r.signature, account: r.plaidAccountId, refundLinked: r.refundLinked ?? false };
 }
 
 export function toGibInput(facts: CardPlanFacts): GibInput {
@@ -27,5 +27,6 @@ export function toGibInput(facts: CardPlanFacts): GibInput {
     rules: facts.rules.map((r) => ({ ...r, creditTerms: r.creditTerms ?? [], needsEnroll: r.needsEnroll ?? false, how: r.how ?? null, rate: r.rate ?? null, count: r.count ?? null })),
     rows: facts.rows.map(toGibRow),
     marks: facts.marks ?? [],
+    rowsCut: facts.rowsCut ?? false,
   };
 }

@@ -15,7 +15,7 @@ const isDay = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2
 /** The asked year (default: this one), or null after answering 400. */
 function yearOf(req: Request, res: Response, today: string): number | null {
   const years = selectableYears(today);
-  const year = req.query.year === undefined ? years[0]! : Number(req.query.year);
+  const year = req.query.year === undefined ? Number(today.slice(0, 4)) : Number(req.query.year);
   if (years.includes(year)) return year;
   res.status(400).json({ error: `year must be one of ${years.join(", ")}.` });
   return null;

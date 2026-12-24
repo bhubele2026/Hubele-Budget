@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import {
   budgetCategoriesTable,
   cardPlanAccountsTable,
@@ -15,9 +15,13 @@ import {
   classifyCardCredit,
   creditAmount,
   feeWindow,
+  isPaymentOrTransferCredit,
+  matchesCardPaymentPattern,
   onCardAccount,
+  REFUND_LOOKBACK_DAYS,
   RENEWAL_SHOW_DAYS,
   spendAmount,
+  type GibMoney,
   type GibPeriod,
   type SpendContext,
   type SpendTxn,
@@ -39,8 +43,26 @@ export const CARD_PLAN_MARKS_MAX = 5_000;
 const PERIODS: readonly string[] = ["monthly", "quarterly", "halfyear", "yearly", "once"];
 /** A fee or interest charge by its own words: no reward is paid on it. */
 const NO_REWARD_WORDS = /\b(annual (membership )?fee|interest charged?|purchase interest|finance charge|late fee)\b/;
-/** (Get it back only) The card pays its reward on a reimbursable charge; household spending still leaves it out. */
+/** (Get it back only) A reimbursable purchase is still a purchase; household spending leaves it out. */
 const REIMBURSEMENT = "reimbursement";
+const MOVES_MONEY = /^(LOAN_PAYMENTS|TRANSFER_IN|TRANSFER_OUT)/i;
+
+/**
+ * (Get it back) What a row did, for rewards. On a CARD account the row's own signals decide (the transfer flag, payment
+ * patterns, the bank's category), never the budget category: a reimbursable or ignored purchase, or a merchant whose name
+ * holds "prepay", still earns. Off a card, the household's one rule decides, with Reimbursement read as unfiled.
+ */
+function moneyOf(tx: SpendTxn, ctx: SpendContext, isCard: boolean, reimbursed: boolean): GibMoney {
+  const seen: SpendTxn = isCard || reimbursed ? { ...tx, categoryId: null } : tx;
+  const kind = classifyCardCredit(seen, ctx, { isCardAccount: isCard }) ?? "other_charge";
+  if (!isCard) return kind;
+  if (spendAmount(tx) > 0) {
+    const moves = tx.isTransfer || !!tx.debtId || tx.isExternalCardPayment || MOVES_MONEY.test(tx.pfcDetailed ?? "") || MOVES_MONEY.test(tx.pfcPrimary ?? "") || matchesCardPaymentPattern(tx.description);
+    return moves ? "other_charge" : "purchase";
+  }
+  if (kind === "other_credit" && !isPaymentOrTransferCredit(seen) && !/^INCOME/i.test(tx.pfcDetailed ?? "")) return "refund";
+  return kind;
+}
 const low = (s: string | null | undefined): string => (s ?? "").trim().toLowerCase();
 
 /** The day the card-plan check last ran for this household (from a look's stored detail), or null. */
@@ -82,8 +104,11 @@ async function readRules(householdId: string): Promise<PlanRuleFacts[]> {
   }));
 }
 
-/** `page`: the Get it back read — load even with no rules, and reach back over every card's fee year. */
-export async function loadCardPlanFacts(householdId: string, todayISO: string, opts: { force?: boolean; page?: boolean } = {}): Promise<CardPlanFacts | null> {
+/**
+ * `page`: the Get it back read — load even with no rules, reach back over last year and every card's fee year, and read only
+ * the cards' own rows plus rows a `merchant_account` rule names. `rowsMax` / `marksMax` lower the caps (tests).
+ */
+export async function loadCardPlanFacts(householdId: string, todayISO: string, opts: { force?: boolean; page?: boolean; rowsMax?: number; marksMax?: number } = {}): Promise<CardPlanFacts | null> {
   const { accounts: planAccounts, rules } = await loadRuleFacts(householdId);
   const base: CardPlanFacts = { today: todayISO, accounts: [], rules, rows: [], cardAccountIds: [] };
   if (rules.length === 0 && !opts.page) return base;
@@ -124,9 +149,33 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     const w = feeWindow({ annualFee: a.annualFee ?? null, feeMonth: a.feeMonth ?? null, feeDay: a.feeDay ?? null }, todayISO);
     return w && (opts.page || w.daysToFee <= RENEWAL_SHOW_DAYS) ? [`${w.start.slice(0, 4)}-01-01`] : [];
   });
-  const loadFrom = [from, ...feeYears].sort()[0]!;
+  const lastYear = `${Number(todayISO.slice(0, 4)) - 1}-01-01`;
+  const reach = [from, ...feeYears, ...(opts.page ? [lastYear] : [])].sort()[0]!;
+  // A credit early in the window may refund a purchase made before it.
+  const loadFrom = opts.page || feeYears.length > 0 ? addDaysISO(reach, -REFUND_LOOKBACK_DAYS) : reach;
+  const rowsMax = opts.rowsMax ?? CARD_PLAN_ROWS_MAX;
+  const marksMax = opts.marksMax ?? CARD_PLAN_MARKS_MAX;
+  const cats = await db
+    .select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget })
+    .from(budgetCategoriesTable)
+    .where(eq(budgetCategoriesTable.householdId, householdId));
+  // The page needs only the cards' own rows and the rows a merchant rule names, never every checking row.
+  const onlyNeeded = () => {
+    const cardKeys = new Set(rules.filter((r) => (r.kind === "earn" || r.kind === "credit" || r.kind === "perk") && r.accountKey).map((r) => r.accountKey!));
+    const ids = accounts.filter((a) => a.isCard || a.annualFee != null || a.rewardKind != null || cardKeys.has(a.key)).flatMap((a) => a.plaidAccountIds);
+    const merchants = rules.filter((r) => r.kind === "merchant_account");
+    const words = [...new Set(merchants.flatMap((r) => r.terms.map((t) => t.replace(/^=/, "").trim()).filter((t) => t !== "")))];
+    const names = new Set(merchants.flatMap((r) => (r.categoryName ? [r.categoryName] : [])));
+    const catIds = cats.filter((c) => names.has(low(c.name))).map((c) => c.id);
+    const any = [
+      ...(ids.length ? [inArray(transactionsTable.plaidAccountId, ids)] : []),
+      ...words.map((w) => ilike(transactionsTable.description, `%${w.replace(/[\\%_]/g, "\\$&")}%`)),
+      ...(catIds.length ? [inArray(transactionsTable.categoryId, catIds)] : []),
+    ];
+    return any.length ? or(...any) : sql`false`;
+  };
   const cardIds = new Set(plaid.filter((p) => p.type === "credit").map((p) => p.accountId));
-  const [txns, cats, recurring, marks] = await Promise.all([
+  const [txnRead, recurring, markRead] = await Promise.all([
     db
       .select({
         id: transactionsTable.id,
@@ -141,12 +190,12 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
         source: transactionsTable.source,
         debtId: transactionsTable.debtId,
         isExternalCardPayment: transactionsTable.isExternalCardPayment,
+        refundOfTxnId: transactionsTable.refundOfTxnId,
       })
       .from(transactionsTable)
-      .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.pending, false), gte(transactionsTable.occurredOn, loadFrom), lte(transactionsTable.occurredOn, todayISO)))
+      .where(and(eq(transactionsTable.householdId, householdId), eq(transactionsTable.pending, false), gte(transactionsTable.occurredOn, loadFrom), lte(transactionsTable.occurredOn, todayISO), opts.page ? onlyNeeded() : undefined))
       .orderBy(desc(transactionsTable.occurredOn), desc(transactionsTable.id))
-      .limit(CARD_PLAN_ROWS_MAX),
-    db.select({ id: budgetCategoriesTable.id, name: budgetCategoriesTable.name, debtId: budgetCategoriesTable.debtId, kind: budgetCategoriesTable.kind, excludeFromBudget: budgetCategoriesTable.excludeFromBudget }).from(budgetCategoriesTable).where(eq(budgetCategoriesTable.householdId, householdId)),
+      .limit(rowsMax + 1),
     db
       .select({ name: recurringItemsTable.name, active: recurringItemsTable.active, categoryId: recurringItemsTable.categoryId, amount: recurringItemsTable.amount })
       .from(recurringItemsTable)
@@ -156,16 +205,17 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
       .from(cardPlanMarksTable)
       .where(eq(cardPlanMarksTable.householdId, householdId))
       .orderBy(desc(cardPlanMarksTable.usedOn), desc(cardPlanMarksTable.id))
-      .limit(CARD_PLAN_MARKS_MAX),
+      .limit(marksMax + 1),
   ]);
+  const rowsCut = txnRead.length > rowsMax || markRead.length > marksMax;
+  const txns = txnRead.slice(0, rowsMax);
+  const marks = markRead.slice(0, marksMax);
   // The one spending rule decides what a row did on a card (a purchase, a refund, a payment).
   const ctx: SpendContext = { categoriesById: new Map(cats.map((c) => [c.id, c] as const)), debtCategoryIds: new Set(cats.filter((c) => c.debtId).map((c) => c.id)) };
   const catName = new Map(cats.map((c) => [c.id, low(c.name)] as const));
   const rows: PlanRow[] = txns.map((t) => {
     const tx: SpendTxn = { ...t, source: t.source ?? "" };
     const text = low(t.description);
-    // What the card saw: a row filed under Reimbursement is read as if unfiled, so transfers and payments still drop out.
-    const onCard: SpendTxn = t.categoryId && catName.get(t.categoryId) === REIMBURSEMENT ? { ...tx, categoryId: null } : tx;
     return {
     id: t.id,
     date: t.date,
@@ -179,7 +229,8 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     categoryId: t.categoryId ?? null,
     isTransfer: t.isTransfer,
     interestHint: /INTEREST_CHARGE/i.test(t.pfcDetailed ?? ""),
-    money: classifyCardCredit(onCard, ctx, { isCardAccount: onCardAccount(t, cardIds) }) ?? "other_charge",
+    money: moneyOf(tx, ctx, onCardAccount(t, cardIds), !!t.categoryId && catName.get(t.categoryId) === REIMBURSEMENT),
+    refundLinked: !!t.refundOfTxnId,
     cardCents: Math.round(spendAmount(tx) * 100) - Math.round(creditAmount(tx) * 100),
     noReward: /INTEREST_CHARGE|^BANK_FEES/i.test(t.pfcDetailed ?? "") || /^BANK_FEES/i.test(t.pfcPrimary ?? "") || NO_REWARD_WORDS.test(text),
     };
@@ -193,6 +244,7 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     rules,
     rows,
     marks,
+    rowsCut,
     cardAccountIds: plaid.filter((p) => p.type === "credit").map((p) => p.accountId),
     rowsFrom: from,
     planned: { signatures: planned.signatures, items: planned.items, txnIds: [] },

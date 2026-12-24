@@ -12,8 +12,8 @@ import { cleanMerchant } from "./merchantNameExtract";
 
 export const GIB_ROWS_MAX = 100;
 
-/** The years that can be asked for: this one and the next. */
-export const selectableYears = (today: string): number[] => [Number(today.slice(0, 4)), Number(today.slice(0, 4)) + 1];
+/** The years that can be asked for: last, this and next. */
+export const selectableYears = (today: string): number[] => [-1, 0, 1].map((d) => Number(today.slice(0, 4)) + d);
 
 async function load(householdId: string, year: number, today: string) {
   const facts = (await loadCardPlanFacts(householdId, today, { force: true, page: true }))!;
@@ -45,6 +45,7 @@ export async function getItBackRows(householdId: string, key: string, year: numb
   return {
     key,
     year,
+    rowsCut: input.rowsCut ?? false,
     total: cents(sorted, (i) => i.cents),
     spendTotal: cents(sorted, (i) => i.spendCents ?? 0),
     count: sorted.length,

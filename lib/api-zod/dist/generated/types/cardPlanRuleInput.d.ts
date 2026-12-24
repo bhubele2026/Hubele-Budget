@@ -29,9 +29,11 @@ export interface CardPlanRuleInput {
     /**
      * credit: words on the money-back row.
      * @maxItems 20
+     * @nullable
      */
-    creditTerms?: string[];
-    needsEnroll?: boolean;
+    creditTerms?: string[] | null;
+    /** @nullable */
+    needsEnroll?: boolean | null;
     /**
      * @maxLength 500
      * @nullable

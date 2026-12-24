@@ -59,8 +59,50 @@ const optInt = (v: unknown, min: number, max: number): boolean => v === undefine
 const wordList = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 20 && v.every((t) => text(t, 80));
 const optDay = (v: unknown): boolean => v === undefined || v === null || isDay(v);
 
+type Stored = Awaited<ReturnType<typeof readRules>>;
+export type StoredRules = Pick<Stored, "accounts" | "rules">;
+
+const ACCOUNT_KEEPS = ["annualFee", "feeMonth", "feeDay", "rewardKind", "pointValue"] as const;
+const RULE_KEEPS = ["creditTerms", "needsEnroll", "how", "rate", "count"] as const;
+
+/** `item` with each field it leaves out taken from the stored row: omitted means unchanged, an explicit null clears. */
+function keep(item: unknown, old: object | undefined, fields: readonly string[]): unknown {
+  if (!old || typeof item !== "object" || item === null) return item;
+  const out: Record<string, unknown> = { ...(item as Record<string, unknown>) };
+  for (const f of fields) if (out[f] === undefined) out[f] = (old as Record<string, unknown>)[f];
+  return out;
+}
+
+/** An upsert's body merged over what is stored, for the card fee, reward and rule fields an older writer does not send. */
+export function mergeUpsert(body: unknown, stored: StoredRules): unknown {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
+  const b = body as { accounts?: unknown; rules?: unknown };
+  return {
+    ...b,
+    ...(Array.isArray(b.accounts) ? { accounts: b.accounts.map((a) => keep(a, stored.accounts.find((s) => s.key === (a as AccountInput | null)?.key), ACCOUNT_KEEPS)) } : {}),
+    ...(Array.isArray(b.rules) ? { rules: b.rules.map((r) => keep(r, stored.rules.find((s) => s.ref === (r as RuleInput | null)?.ref), RULE_KEEPS)) } : {}),
+  };
+}
+
+/** A reward rate means nothing without knowing what it is paid in, and a point needs a value. */
+function rewardProblem(accounts: AccountInput[], rules: RuleInput[], stored: StoredRules | undefined): string | null {
+  const refs = new Set(rules.map((r) => r.ref));
+  const touched = new Set(accounts.map((a) => a.key));
+  const earns = [
+    ...rules.map((r, i) => ({ at: `rules[${i}]`, kind: r.kind as string, accountKey: r.accountKey })),
+    ...(stored?.rules ?? []).filter((r) => !refs.has(r.ref) && !!r.accountKey && touched.has(r.accountKey)).map((r) => ({ at: `rule ${r.ref}`, kind: r.kind, accountKey: r.accountKey })),
+  ].filter((r) => r.kind === "earn");
+  for (const rule of earns) {
+    const account = accounts.find((a) => a.key === rule.accountKey) ?? stored?.accounts.find((a) => a.key === rule.accountKey);
+    if (!account) continue;
+    if (!account.rewardKind) return `${rule.at}: an earn rule needs its account's rewardKind (cash or points).`;
+    if (account.rewardKind === "points" && !(typeof account.pointValue === "number" && account.pointValue > 0)) return `${rule.at}: a points account needs a pointValue above 0.`;
+  }
+  return null;
+}
+
 /** The first problem with a body, in one plain line, or null. `known` = account keys that already exist (for an upsert). */
-export function validateRules(body: unknown, known: ReadonlySet<string> = new Set()): string | null {
+export function validateRules(body: unknown, known: ReadonlySet<string> = new Set(), stored?: StoredRules): string | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "The body must be an object with accounts and rules.";
   const b = body as RulesBody;
   const accounts = b.accounts ?? [];
@@ -111,7 +153,7 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (!wordList(terms)) return `${at}.terms must be a list of up to 20 words.`;
     const creditTerms = r.creditTerms ?? [];
     if (!wordList(creditTerms)) return `${at}.creditTerms must be a list of up to 20 words.`;
-    if (r.needsEnroll !== undefined && typeof r.needsEnroll !== "boolean") return `${at}.needsEnroll must be true or false.`;
+    if (r.needsEnroll != null && typeof r.needsEnroll !== "boolean") return `${at}.needsEnroll must be true or false.`;
     if (!optText(r.how, 500)) return `${at}.how is too long.`;
     if (r.rate != null && !(typeof r.rate === "number" && Number.isFinite(r.rate) && r.rate > 0 && r.rate <= 1000)) return `${at}.rate must be a number above 0.`;
     if (!optInt(r.count, 1, 1000)) return `${at}.count must be a whole number, 1 or more.`;
@@ -130,7 +172,7 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (r.kind === "earn" && (!r.accountKey || r.rate == null || (r.amount != null && r.amount <= 0))) return `${at}: an earn rule needs accountKey and a rate above 0; amount, when given, is a positive yearly spend cap.`;
     if (r.kind === "perk" && (!r.accountKey || !r.period)) return `${at}: a perk rule needs accountKey and a period.`;
   }
-  return null;
+  return rewardProblem(accounts, rules, stored);
 }
 
 const accountRow = (householdId: string, a: AccountInput) => ({

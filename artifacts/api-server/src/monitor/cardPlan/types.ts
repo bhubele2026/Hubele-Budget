@@ -70,6 +70,7 @@ export interface PlanRow {
   money?: GibMoney;
   cardCents?: number;
   noReward?: boolean;
+  refundLinked?: boolean;
 }
 
 export interface CardPlanFacts {
@@ -80,6 +81,8 @@ export interface CardPlanFacts {
   rows: PlanRow[];
   /** Uses of a credit or perk marked by hand. */
   marks?: GibMark[];
+  /** True when the rows or the marks were cut at their cap. */
+  rowsCut?: boolean;
   /** Linked credit-card accounts (`account_id`), for the interest check. */
   cardAccountIds: string[];
   /** The first day the loaded rows reach back to. A look-back that starts earlier cannot be judged. Absent = no limit known. */
