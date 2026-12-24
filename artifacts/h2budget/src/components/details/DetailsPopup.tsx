@@ -13,6 +13,8 @@ import "./details.css";
 
 /** A row of the table: 36–40 px (CLAUDE.md "compact transaction tables"). */
 const ROW_PX = 38;
+/** What a piece's note line adds to its row. */
+const NOTE_PX = 8;
 /** The table never grows past this many rows' height; more rows scroll inside the frame. */
 const MAX_ROWS = 10;
 /** The rows reserved when the clicker did not say how many there would be. */
@@ -114,7 +116,9 @@ export default function DetailsPopup({
   // The frame's table height: what the clicker said, then what really came; the two agree unless the ledger moved.
   const listLength = data ? (data.pieces ? data.pieces.length : rows.length) : 0;
   const shownRows = data ? Math.min(Math.max(listLength, 1), MAX_ROWS) : reserved;
-  const bodyHeight = shownRows * ROW_PX + ROW_PX; // + the column heads
+  // A piece with a second line under its name stands taller than a plain row.
+  const notedRows = data?.pieces?.slice(0, MAX_ROWS).filter((p) => p.note).length ?? 0;
+  const bodyHeight = shownRows * ROW_PX + ROW_PX + notedRows * NOTE_PX; // + the column heads
   const noun = (n: number) => (n === 1 ? source.noun.one : source.noun.many);
   // The row editor is a sheet on top: while it is up the pop-up keeps its place behind it.
   const keepOpen = opened != null;

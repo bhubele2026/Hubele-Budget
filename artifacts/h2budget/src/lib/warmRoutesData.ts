@@ -113,6 +113,8 @@ export function warmRouteData(qc: QueryClient, hrefWithHash: string): void {
   } else if (href === "/transactions") {
     lazyWarm(async () => (await import("@/pages/transactions/warm")).warmChase(qc));
     warmCategories(qc);
+  } else if (href === "/amex/back") {
+    lazyWarm(async () => (await import("./warmFeatures")).warmGetItBack(qc));
   } else if (href === "/amex") {
     lazyWarm(async () => (await import("@/pages/amexQueries")).warmAmex(qc));
     warmCategories(qc);

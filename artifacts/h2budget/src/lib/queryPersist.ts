@@ -79,6 +79,7 @@ const ALLOWED_URLS: ReadonlySet<string> = new Set([
   "/api/banking/needs-you",
   "/api/amex/summary",
   "/api/amex/weekly-payoff",
+  "/api/cards/get-it-back",
   "/api/bills/summary",
   "/api/watch",
   "/api/watch/record",

@@ -58,7 +58,7 @@ vi.mock("./lib/routePrefetch", async () => {
     "importAllowances", "importSpendingPeriod", "importMappingRules",
     "importSettings", "importNextForecast",
   ];
-  const out: Record<string, unknown> = { prefetchRoute: () => {}, whenRouteChunkLoaded: () => chunk.wait, importAmex: page, importWatch: page };
+  const out: Record<string, unknown> = { prefetchRoute: () => {}, whenRouteChunkLoaded: () => chunk.wait, importAmex: page, importWatch: page, importGetItBack: page };
   for (const n of names) out[n] = page;
   return out;
 });

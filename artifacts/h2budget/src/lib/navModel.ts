@@ -5,9 +5,9 @@
  *
  * - SIX BUTTONS in the bar, the same on every route: Overview · Banking · Cards ·
  *   Budget · Debt · Forecast. Exactly one is lit (a filled navy pill): the
- *   section the route belongs to. Nine tabs in all: Overview (Overview · Watch), Banking (Reconcile ·
- *   Register) and Forecast (Forecast · Bills) have two; the other four have
- *   one, named like their button.
+ *   section the route belongs to. Ten tabs in all: Overview (Overview · Watch), Banking (Reconcile ·
+ *   Register), Cards (Cards · Get it back) and Forecast (Forecast · Bills) have
+ *   two; the other two have one, named like their button.
  * - `···` on the right opens Rules and Settings (`MORE_ITEMS`) and the account menu.
  * - Each route has ONE owner (`owns`), the longest matching path wins, so
  *   an OLD route
@@ -74,7 +74,11 @@ export const SECTIONS: Section[] = [
     id: "cards",
     name: "Cards",
     href: "/amex",
-    tabs: [{ name: "Cards", href: "/amex" }],
+    // (Get it back) Cards has a second tab: what the cards cost and give back.
+    tabs: [
+      { name: "Cards", href: "/amex" },
+      { name: "Get it back", href: "/amex/back" },
+    ],
   },
   {
     id: "budget",

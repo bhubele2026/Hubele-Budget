@@ -271,3 +271,15 @@ describe("Best cut follows the plan (Polish Q1)", () => {
     expect([...WATCH_FIXES_KEY]).toEqual((await import("@workspace/api-client-react/features")).getGetWatchFixesQueryKey());
   });
 });
+
+describe("(Get it back)", () => {
+  it("marks the page and the rows behind its figures stale after a write", () => {
+    const qc = seeded();
+    const page = ["/api/cards/get-it-back", { year: 2026 }];
+    const rows = ["/api/cards/get-it-back/rows", { key: "summary:credits", year: 2026 }];
+    for (const k of [page, rows]) qc.setQueryData(k, { seeded: true });
+    invalidateAfterWrite(qc);
+    expect(invalidated(qc, page)).toBe(true);
+    expect(invalidated(qc, rows)).toBe(true);
+  });
+});

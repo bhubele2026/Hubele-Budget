@@ -82,6 +82,7 @@ vi.mock("./lib/routePrefetch", () => {
     importForecast: page("forecast"),
     importAvalanche: page("avalanche"),
     importAmex: page("amex"),
+    importGetItBack: page("get-it-back"),
     importWatch: page("watch"),
     importReviewCategories: page("review-categories"),
     importTransactions: page("transactions"),
@@ -144,7 +145,7 @@ const GLOBAL_BAR = [
 const SECTION_TABS: Record<string, string[]> = {
   Overview: ["/home", "/watch"],
   Banking: ["/banking", "/transactions"],
-  Cards: ["/amex"],
+  Cards: ["/amex", "/amex/back"],
   Budget: ["/budget"],
   Debt: ["/debt"],
   Forecast: ["/forecast", "/bills"],
@@ -190,6 +191,8 @@ const OLD_ROUTES: Row[] = [
   { from: "/review/categories", lands: "/banking", page: "command-center", lit: "Banking", tab: "/banking" },
   { from: "/transactions", lands: "/transactions", page: "transactions", lit: "Banking", tab: "/transactions" },
   { from: "/amex", lands: "/amex", page: "amex", lit: "Cards", tab: "/amex" },
+  { from: "/amex/back", lands: "/amex/back", page: "get-it-back", lit: "Cards", tab: "/amex/back" },
+  { from: "/amex?card=ext-card-a", lands: "/amex", page: "amex", lit: "Cards", tab: "/amex" },
   { from: "/watch", lands: "/watch", page: "watch", lit: "Overview", tab: "/watch" },
   // The new route, and the one old route that already has its new home: the payoff plan IS /debt until Stage 6.
   { from: "/debt", lands: "/debt", page: "avalanche", lit: "Debt", tab: "/debt" },

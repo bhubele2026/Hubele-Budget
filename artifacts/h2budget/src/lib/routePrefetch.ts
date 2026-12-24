@@ -42,6 +42,7 @@ export const importAvalanche = () => {
 };
 export const importReviewCategories = () => import("../pages/review-categories");
 export const importAmex = () => import("../pages/amexCards");
+export const importGetItBack = () => import("../pages/getItBack");
 export const importTransactions = () => import("../pages/transactions");
 // (Stage 3) Banking › Register: the account tiles over the account's rows.
 // The register's first screen IS the ledger, a lazy chunk of its own behind the page: asked for with the page.
@@ -81,6 +82,7 @@ export const routeImporters: Record<string, () => Promise<unknown>> = {
   "/debt": importAvalanche,
   "/avalanche": importAvalanche,
   "/amex": importAmex,
+  "/amex/back": importGetItBack,
   "/transactions": importRegister,
   "/budget": importBudget,
   "/settings": importSettings,

@@ -1,0 +1,173 @@
+import React from "react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render as rtlRender, screen, cleanup, within, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { getItBack, getItBackNone, getItBackRows } from "../../theme-guard/api/getItBack.mjs";
+
+// (Get it back) The tab from a mocked client over an invented household at its biggest: four cards, twelve credits and six
+// earn rows on one, long names, one card not linked.
+
+let data: unknown;
+let asked: unknown[] = [];
+const rowKeys: string[] = [];
+const create = vi.fn();
+const remove = vi.fn(async (_v: unknown) => {});
+
+vi.mock("@workspace/api-client-react/features", () => ({
+  useGetGetItBack: (params: unknown) => {
+    asked.push(params);
+    return { data, isLoading: false, isError: false, isPlaceholderData: false, isFetching: false, refetch: () => {} };
+  },
+  getGetGetItBackQueryKey: (p?: unknown) => ["/api/cards/get-it-back", ...(p ? [p] : [])],
+  getGetGetItBackRowsQueryKey: (p: unknown) => ["/api/cards/get-it-back/rows", p],
+  getGetItBackRows: async (p: { key: string; year: number }) => {
+    rowKeys.push(p.key);
+    return getItBackRows(new URLSearchParams({ key: p.key, year: String(p.year) }));
+  },
+  useCreateGetItBackMark: () => ({ mutate: create }),
+  useDeleteGetItBackMark: () => ({ mutateAsync: remove }),
+}));
+
+import GetItBackPage from "./getItBack";
+
+const render = () =>
+  rtlRender(<GetItBackPage />, { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
+
+beforeEach(() => {
+  data = getItBack;
+  asked = [];
+  rowKeys.length = 0;
+  create.mockClear();
+  remove.mockClear();
+  window.history.replaceState(null, "", "/amex/back");
+});
+afterEach(cleanup);
+
+/** Click a figure and wait for its pop-up's rows. */
+async function open(testId: string) {
+  fireEvent.click(screen.getByTestId(testId));
+  return screen.findByTestId("details-pieces", undefined, { timeout: 5000 });
+}
+
+describe("Get it back", () => {
+  it("draws the calm empty page when no rules are loaded: no zeros", () => {
+    data = getItBackNone;
+    render();
+    expect(screen.getByTestId("gib-empty").textContent).toContain("No card rules yet");
+    expect(screen.queryByTestId("gib-band")).toBeNull();
+    expect(screen.getByTestId("get-it-back-page").textContent).not.toContain("$0");
+  });
+
+  it("holds its frame while the answer is on its way", () => {
+    data = undefined;
+    render();
+    for (const id of ["gib-band", "gib-donow", "gib-schedule", "gib-which", "gib-free"]) expect(screen.getByTestId(id)).toBeTruthy();
+  });
+
+  it("draws the biggest case: every section, every row", () => {
+    render();
+    const g = getItBack;
+    for (const r of g.schedule) expect(screen.getByTestId(`gib-row-${r.ref}`)).toBeTruthy();
+    expect(within(screen.getByTestId("gib-earn-table-a")).getAllByRole("row")).toHaveLength(7);
+    expect(screen.getByTestId("gib-renewal-a").textContent).toContain("Keep");
+    expect(screen.getByTestId("gib-renewal-b").textContent).toContain("Use the credits");
+    expect(screen.getByTestId("gib-renewal-c").textContent).toContain("Ask for an offer, else downgrade");
+    expect(screen.getByTestId("gib-renewal-c").textContent).toContain("21 days");
+    expect(screen.getByTestId("gib-donow-dining").querySelector("[data-soon]")?.textContent).toBe("3 days");
+    expect(screen.getByTestId("gib-donow-streaming").textContent).toContain("Enroll");
+    expect(screen.getByTestId("gib-which-w-grocery").textContent).toContain("6%");
+    expect(screen.getByTestId("gib-which-w-dining").textContent).toContain("4x");
+    // A card that is not linked: said, and its figures blank, never zero.
+    const d = screen.getByTestId("gib-card-d");
+    expect(d.textContent).toContain("Not linked");
+    expect(screen.getByTestId("gib-got-d").textContent).toContain("—");
+    expect(d.textContent).not.toContain("$0.00");
+  });
+
+  it("each cell state has its class and says it", () => {
+    render();
+    const cells = Array.from(screen.getByTestId("gib-schedule").querySelectorAll<HTMLElement>("button[data-state]"));
+    const seen = new Set(cells.map((c) => c.dataset["state"]));
+    expect([...seen].sort()).toEqual(["coming", "missed", "not_linked", "open", "partial", "used"]);
+    const word = { used: "Used", partial: "Part used", missed: "Missed", open: "Open", coming: "Coming", not_linked: "Not linked" } as const;
+    for (const c of cells) {
+      const state = c.dataset["state"] as keyof typeof word;
+      expect(c.className).toContain(`gib-${state === "not_linked" ? "not-linked" : state}`);
+      expect(c.getAttribute("aria-label")).toContain(`: ${word[state]}`);
+    }
+    // A half-year cell spans six months.
+    expect((screen.getByTestId("gib-cell-hotel-2026-01-01") as HTMLElement).style.gridColumn).toBe("2 / span 6");
+  });
+
+  it("every figure is a button", () => {
+    render();
+    const ids = ["gib-hero", "gib-of-fees", "gib-meter", "gib-chip-fees", "gib-chip-credits", "gib-chip-cash", "gib-chip-left", "gib-chip-open",
+      "gib-donow-dining", "gib-fee-a", "gib-got-a", "gib-net-a", "gib-spend-a", "gib-meter-a", "gib-renewal-a", "gib-which-w-other", "gib-uses-lounge"];
+    for (const id of ids) expect(screen.getByTestId(id).tagName, id).toBe("BUTTON");
+    // Every money figure in the cards and the band sits inside a button.
+    for (const id of ["gib-band", "gib-card-a", "gib-card-d", "gib-which", "gib-donow"]) {
+      const walker = document.createTreeWalker(screen.getByTestId(id), NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (/\$\d/.test(n.textContent ?? "")) expect(n.parentElement?.closest("button"), n.textContent ?? "").toBeTruthy();
+      }
+    }
+  });
+
+  it.each([
+    ["gib-chip-credits", "summary:credits"],
+    ["gib-chip-cash", "summary:cashBack"],
+    ["gib-chip-left", "summary:leftOnTable"],
+    ["gib-spend-a", "card:a:spend"],
+    ["gib-donow-dining", "credit:dining:2026-11-01"],
+    ["gib-cell-ride-2026-03-01", "credit:ride:2026-03-01"],
+    ["gib-renewal-b", "renewal:b"],
+    ["gib-which-w-dining", "earn:e-dining"],
+  ])("%s opens the rows of %s", async (id, key) => {
+    render();
+    await open(id);
+    expect(rowKeys).toContain(key);
+  });
+
+  it("earn rows open that earn rule's rows", async () => {
+    render();
+    fireEvent.click(within(screen.getByTestId("gib-earn-e-dining")).getAllByRole("button")[0]!);
+    await screen.findByTestId("details-pieces");
+    expect(rowKeys).toContain("earn:e-dining");
+  });
+
+  it("fees open the cards that make them up, adding to the figure", async () => {
+    render();
+    const table = await open("gib-chip-fees");
+    expect(within(table).getAllByRole("row")).toHaveLength(4); // head + three cards with a fee
+    expect(screen.getByTestId("details-total").textContent).toContain("$1,100.00");
+    expect(rowKeys).toEqual([]);
+  });
+
+  it("got back opens its two parts, and a part drills into the card's rows", async () => {
+    render();
+    await open("gib-got-b");
+    fireEvent.click(screen.getByRole("button", { name: "Show the rows behind Credits" }));
+    await waitFor(() => expect(rowKeys).toContain("card:b:credits"));
+  });
+
+  it("the tick marks a use dated today, and a mark can be taken back", () => {
+    vi.useFakeTimers({ now: new Date("2026-11-10T16:00:00Z"), toFake: ["Date"] });
+    try {
+      render();
+      fireEvent.click(screen.getByTestId("gib-tick-lounge"));
+      expect(create).toHaveBeenCalledWith({ data: { ruleRef: "lounge", usedOn: "2026-11-10" } });
+      fireEvent.click(screen.getByRole("button", { name: "Remove the use on Mar 14" }));
+      expect(remove).toHaveBeenCalledWith({ id: "m-1" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("year chips change the query", () => {
+    render();
+    expect(asked.at(-1)).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    expect(asked.at(-1)).toEqual({ year: 2027 });
+    expect(window.location.search).toBe("?year=2027");
+  });
+});

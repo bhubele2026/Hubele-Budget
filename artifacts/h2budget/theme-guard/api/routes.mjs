@@ -11,6 +11,7 @@ import { autoDone, needsYou } from "./needsYou.mjs";
 import * as ci from "./clickIn.mjs";
 import { watchCardPlan, watchCardPlanRows } from "./watchCardPlan.mjs";
 import { mainBank } from "./newBank.mjs";
+import { getItBack, getItBackRows } from "./getItBack.mjs";
 import { onItsWay } from "./onItsWay.mjs";
 import { watch, watchMorning, watchFixes, watchLearned, watchRecord, watchWeekRows } from "./watch.mjs";
 
@@ -74,6 +75,8 @@ export const GET_EXACT = {
   "/api/watch/morning": () => watchMorning(),
   "/api/watch/week-rows": (q) => watchWeekRows(q),
   "/api/watch/card-plan": () => watchCardPlan,
+  "/api/cards/get-it-back": () => getItBack,
+  "/api/cards/get-it-back/rows": (q) => getItBackRows(q),
   "/api/watch/card-plan/rows": (q) => watchCardPlanRows(q),
   "/api/watch/learned": () => watchLearned,
   "/api/watch/fixes": () => watchFixes,

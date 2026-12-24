@@ -155,7 +155,6 @@ const BAR = [
 
 const ONE: Record<string, string> = {
   Overview: "Overview /home",
-  Cards: "Cards /amex",
   Budget: "Budget /budget",
   Debt: "Debt /debt",
 };
@@ -178,7 +177,9 @@ const ROUTES: Array<[string, string | null, string[], string | null]> = [
   ["/watch", "Overview", [ONE.Overview!, "Watch /watch"], "/watch"],
   ["/banking", "Banking", ["Reconcile /banking", "Register /transactions"], "/banking"],
   ["/transactions", "Banking", ["Reconcile /banking", "Register /transactions"], "/transactions"],
-  ["/amex", "Cards", [ONE.Cards!], "/amex"],
+  ["/amex", "Cards", ["Cards /amex", "Get it back /amex/back"], "/amex"],
+  // (Get it back) Cards' second tab.
+  ["/amex/back", "Cards", ["Cards /amex", "Get it back /amex/back"], "/amex/back"],
   ["/budget", "Budget", [ONE.Budget!], "/budget"],
   ["/debt", "Debt", [ONE.Debt!], "/debt"],
   ["/forecast", "Forecast", ["Forecast /forecast", "Bills /bills"], "/forecast"],
@@ -209,14 +210,14 @@ describe("six buttons on every route, one lit", () => {
     expect(litTab()).toBe(tab);
   });
 
-  it("nine tabs in all: two each for Overview, Banking and Forecast, one each for the other three", () => {
+  it("ten tabs in all: two each for Overview, Banking, Cards and Forecast, one each for the other two", () => {
     const all = new Set<string>();
     for (const [path, lit, tabs] of ROUTES) {
       if (lit) tabs.forEach((t) => all.add(t));
       void path;
     }
     expect([...all].sort()).toEqual(
-      ["Overview /home", "Watch /watch", "Reconcile /banking", "Register /transactions", "Cards /amex", "Budget /budget", "Debt /debt", "Forecast /forecast", "Bills /bills"].sort(),
+      ["Overview /home", "Watch /watch", "Reconcile /banking", "Register /transactions", "Cards /amex", "Get it back /amex/back", "Budget /budget", "Debt /debt", "Forecast /forecast", "Bills /bills"].sort(),
     );
   });
 

@@ -52,6 +52,16 @@ export const READ_CLICK_FROM = "2026-10-16";
 /** Newest first. */
 export const WHATS_NEW: readonly WhatsNewUpdate[] = [
   {
+    id: "2026-12-23",
+    headline: "Get it back",
+    items: [
+      {
+        title: "Get it back",
+        body: "A second tab in Cards shows what your cards give back against their fees, what to use next and the free perks.",
+      },
+    ],
+  },
+  {
     id: "2026-12-20",
     headline: "Money on its way, the card plan, more cards",
     items: [

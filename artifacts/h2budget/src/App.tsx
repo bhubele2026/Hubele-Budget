@@ -65,6 +65,7 @@ import {
   importMappingRules,
   importSettings,
   importWatch,
+  importGetItBack,
   prefetchRoute,
   whenRouteChunkLoaded,
 } from "./lib/routePrefetch";
@@ -85,6 +86,7 @@ const AvalanchePage = lazyWithPreload(importAvalanche);
 const ReviewCategoriesPage = lazyWithPreload(importReviewCategories);
 const AmexPage = lazyWithPreload(importAmex);
 const WatchPage = lazyWithPreload(importWatch);
+const GetItBackPage = lazyWithPreload(importGetItBack);
 const RegisterPage = lazyWithPreload(importRegister);
 const BillsPage = lazyWithPreload(importBills);
 const BudgetPage = lazyWithPreload(importBudget);
@@ -633,6 +635,7 @@ function ProtectedShell() {
             <Route path="/review/categories" component={ReviewCategoriesPage} />
             <Route path="/transactions" component={RegisterPage} />
             <Route path="/amex" component={AmexPage} />
+            <Route path="/amex/back" component={GetItBackPage} />
             <Route path="/debt" component={AvalanchePage} />
             <Route path="/avalanche" component={AvalanchePage} />
             <Route path="/bills" component={BillsPage} />

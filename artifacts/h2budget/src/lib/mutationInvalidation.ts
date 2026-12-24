@@ -50,6 +50,9 @@ export const AMEX_SUMMARY_KEY = ["/api/amex/summary"] as const;
 export const AMEX_ROWS_KEY = ["/api/amex/summary/rows"] as const;
 /** (Click-in 2) The rows behind the Budget, calendar, Banking and Cards-needs-you figures: each its own URL, so one pattern covers them. */
 export const CLICK_IN_ROWS_PATTERN = /^\/api\/(budget\/months\/[^/]+\/rows|budget\/picture\/(day-rows|layer-lines)|banking\/(flow-rows|planned-rows)|amex\/needs-you-rows)$/;
+/** (Get it back) The page and the rows behind its figures: card rows, marks and category writes all move them. */
+export const GET_IT_BACK_KEY = ["/api/cards/get-it-back"] as const;
+export const GET_IT_BACK_ROWS_KEY = ["/api/cards/get-it-back/rows"] as const;
 /** (C5) The cash signal: a prefix, so every horizon and dry run is covered. */
 export const CASH_SIGNAL_KEY = ["/api/forecast/cash-signal"] as const;
 /** (2026-11-12) Banking's Needs you list: any category or match write can settle one of its rows. */
@@ -87,6 +90,8 @@ export function invalidateAfterWrite(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: AMEX_SUMMARY_KEY });
   // (Click-in) ... and so do the rows behind its figures, whenever a pop-up has them open.
   void queryClient.invalidateQueries({ queryKey: AMEX_ROWS_KEY });
+  void queryClient.invalidateQueries({ queryKey: GET_IT_BACK_KEY });
+  void queryClient.invalidateQueries({ queryKey: GET_IT_BACK_ROWS_KEY });
   void queryClient.invalidateQueries({ predicate: (q) => CLICK_IN_ROWS_PATTERN.test(String(q.queryKey[0])) });
   // (C5) The forecast's hook reserves move with a plan write (and with any spend).
   void queryClient.invalidateQueries({ queryKey: CASH_SIGNAL_KEY });

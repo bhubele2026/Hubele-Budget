@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { BAR_SECTIONS, MORE_ITEMS, SECTIONS, isAtOrUnder, litTabOf, moreItemOf, sectionFor } from "./navModel";
 
-describe("navModel (Stage 1, Watch W1): six buttons, nine tabs, Rules and Settings", () => {
+describe("navModel (Stage 1, Watch W1): six buttons, ten tabs, Rules and Settings", () => {
   it("the bar is exactly Overview · Banking · Cards · Budget · Debt · Forecast, in that order", () => {
     expect(BAR_SECTIONS.map((s) => [s.name, s.href])).toEqual([
       ["Overview", "/home"],
@@ -13,13 +13,14 @@ describe("navModel (Stage 1, Watch W1): six buttons, nine tabs, Rules and Settin
     ]);
   });
 
-  it("nine tabs across the six buttons: Overview, Banking and Forecast have two, the rest one", () => {
+  it("ten tabs across the six buttons: Overview, Banking, Cards and Forecast have two, the rest one", () => {
     expect(BAR_SECTIONS.flatMap((s) => s.tabs.map((t) => `${s.name}/${t.name} ${t.href}`))).toEqual([
       "Overview/Overview /home",
       "Overview/Watch /watch",
       "Banking/Reconcile /banking",
       "Banking/Register /transactions",
       "Cards/Cards /amex",
+      "Cards/Get it back /amex/back",
       "Budget/Budget /budget",
       "Debt/Debt /debt",
       "Forecast/Forecast /forecast",

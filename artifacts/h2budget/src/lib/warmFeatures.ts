@@ -5,6 +5,8 @@ import {
   getGetAvalancheWeeklyPictureQueryKey,
   getGetAvalancheWeeklyQueryKey,
   getGetOnItsWayQueryKey,
+  getGetGetItBackQueryKey,
+  getGetItBack,
   getGetWatchBrainQueryKey,
   getGetWatchCardPlanQueryKey,
   getGetWatchFixesQueryKey,
@@ -75,4 +77,9 @@ export function warmWatch(qc: QueryClient, params: { from: string; to: string })
   void qc.prefetchQuery({ queryKey: getGetWatchFixesQueryKey(), queryFn: ({ signal }) => getWatchFixes({ signal }), staleTime: 5 * 60_000, gcTime: 30 * 60_000 });
   // The Card plan card (same options as its own hook), so it is there with the page and does not push "This week" down.
   void qc.prefetchQuery({ queryKey: getGetWatchCardPlanQueryKey(), queryFn: ({ signal }) => getWatchCardPlan({ signal }), staleTime: 2 * 60_000, gcTime: 30 * 60_000 });
+}
+
+/** (Get it back) The tab's one read, under the page's own key and cache times. */
+export function warmGetItBack(qc: QueryClient): void {
+  void qc.prefetchQuery({ queryKey: getGetGetItBackQueryKey(), queryFn: () => getGetItBack(), staleTime: 60_000, gcTime: 30 * 60_000 });
 }

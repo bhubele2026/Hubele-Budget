@@ -27,6 +27,8 @@ export const PAGES = [
   { id: "newbank-banks-pick", path: "/settings", household: "pick", ready: ['[data-testid="main-bank-pick"]', '[data-testid="main-bank-list"]'] },
   { id: "newbank-banking-pick", path: "/banking", household: "pick", ready: ['[data-testid="br-pick-main-bank"]', '[data-testid="main-bank-list"]'] },
   { id: "newbank-cards", path: "/amex", household: "newbank", ready: ['[data-testid="cards-owed-total"]', '[data-testid="cards-owed-acc-ext-card-d-9015"]', '[data-testid^="row-amex-"]'] },
+  // (Get it back) Cards' second tab: the band, the schedule grid, the cards and the perks.
+  { id: "get-it-back", path: "/amex/back", ready: ['[data-testid="gib-hero"]', '[data-testid="gib-schedule"] [data-state]', '[data-testid="gib-card-a"]', '[data-testid="gib-free"] li'] },
   // Stage 8: Rules (the counts, the learned names and the ranked categories).
   { id: "rules", path: "/mapping-rules", ready: ['[data-testid="rules-count"]', '[data-testid="learned-rules"]', '[data-testid="rule-category-cards"]'] },
 ];
