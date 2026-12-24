@@ -63,10 +63,10 @@ export interface GibRow {
   category: string | null;
   /** A fee or interest charge: no reward is paid on it. */
   noReward: boolean;
-  /** The merchant's stable name (empty when unreadable), and the linked account the row is on. */
-  signature: string;
+  /** The merchant's names a refund may match on (none when unreadable), and the linked account the row is on. */
+  keys: string[];
   account: string | null;
-  /** The household's records already tie this credit to the purchase it refunds. */
+  /** The household's records or the bank already call this credit a refund. */
   refundLinked: boolean;
 }
 
@@ -141,31 +141,48 @@ export function periodsOfYear(period: GibPeriod | null, year: number): { start: 
 // ── Refunds ─────────────────────────────────────────────────────────────────
 
 const cardOf = (r: GibRow): string => r.accountKey ?? r.account ?? "";
-const purchaseDays = new WeakMap<GibInput, Map<string, string[]>>();
+const targets = new WeakMap<GibInput, Map<string, GibRow>>();
+const REFUND_WORD = /\b(refund|return)\b/i;
 
 /**
- * Is a credit really money back for a purchase? Only with evidence: the stored link to the purchase, or the same merchant
- * name on an earlier purchase on the same card within 120 days. A points redemption, a cash reward or a card benefit has
- * neither: it is neither spend nor a refund.
+ * Which purchase each refund takes money back from, by refund row id. A credit is a refund only of an earlier purchase on
+ * the same card, within 120 days, with at least that much of it not yet refunded, and with a reason to believe it: the same
+ * merchant name, or the records, the bank or the row's own words ("refund", "return") calling it one. The word "credit"
+ * alone is never a reason. A row one of the card's credit rules claims is not a refund.
  */
-export function isProvenRefund(input: GibInput, row: GibRow): boolean {
-  if (row.cents >= 0 || row.money === "payment") return false;
-  if (row.refundLinked) return true;
-  if (!row.signature) return false;
-  let days = purchaseDays.get(input);
-  if (!days) {
-    days = new Map();
-    for (const r of input.rows) {
-      if (r.money !== "purchase" || r.cents <= 0 || !r.signature) continue;
-      const key = `${cardOf(r)}|${r.signature}`;
-      const list = days.get(key);
-      if (list) list.push(r.date);
-      else days.set(key, [r.date]);
-    }
-    purchaseDays.set(input, days);
+export function refundTargets(input: GibInput): Map<string, GibRow> {
+  const known = targets.get(input);
+  if (known) return known;
+  const out = new Map<string, GibRow>();
+  const open = new Map<string, number>();
+  const purchases = new Map<string, GibRow[]>();
+  for (const r of input.rows) {
+    if (r.money !== "purchase" || r.cents <= 0 || r.noReward) continue;
+    const list = purchases.get(cardOf(r));
+    if (list) list.push(r);
+    else purchases.set(cardOf(r), [r]);
+    open.set(r.id, r.cents);
   }
-  const from = addDaysISO(row.date, -REFUND_LOOKBACK_DAYS);
-  return (days.get(`${cardOf(row)}|${row.signature}`) ?? []).some((d) => d <= row.date && d >= from);
+  const claims = input.rules.filter((r) => r.kind === "credit" && r.creditTerms.length > 0);
+  const refunds = input.rows
+    .filter((r) => r.money === "refund" && r.cents < 0 && !r.noReward && r.date <= input.today && !claims.some((c) => c.accountKey === r.accountKey && matchesRule({ terms: c.creditTerms, categoryName: null }, r)))
+    .sort(byDate);
+  // Name matches first, so a credit that only says "refund" never takes the purchase another one names.
+  for (const byName of [true, false]) {
+    for (const refund of refunds) {
+      if (out.has(refund.id) || (!byName && !refund.refundLinked && !REFUND_WORD.test(refund.text))) continue;
+      const need = -refund.cents;
+      const from = addDaysISO(refund.date, -REFUND_LOOKBACK_DAYS);
+      const fits = (purchases.get(cardOf(refund)) ?? []).filter((p) => p.date >= from && p.date <= refund.date && open.get(p.id)! >= need && (!byName || p.keys.some((k) => refund.keys.includes(k))));
+      // The same amount first, then the latest purchase.
+      const hit = fits.sort((a, b) => Number(b.cents === need) - Number(a.cents === need) || byDate(b, a))[0];
+      if (!hit) continue;
+      open.set(hit.id, open.get(hit.id)! - need);
+      out.set(refund.id, hit);
+    }
+  }
+  targets.set(input, out);
+  return out;
 }
 
 // ── Credits and perks ───────────────────────────────────────────────────────
@@ -189,11 +206,18 @@ function creditAllocations(input: GibInput): Map<string, GibItem[]> {
     const own = rules.filter((r) => r.accountKey === account.key);
     if (own.length === 0) continue;
     const rows = input.rows.filter((r) => r.accountKey === account.key && r.date <= input.today && r.cents < 0 && (r.money === "refund" || r.money === "other_credit")).sort(byDate);
-    for (const row of rows) {
-      const hits = own
-        .map((rule) => ({ rule, length: matchLength(rule.creditTerms, row) }))
-        .filter((h) => h.length > 0)
-        .sort((a, b) => b.length - a.length || (a.rule.ref < b.rule.ref ? -1 : 1));
+    // Rows only one rule can take go first, so a row with a choice never strands them; then the most specific match.
+    const matched = rows
+      .map((row) => ({
+        row,
+        hits: own
+          .map((rule) => ({ rule, length: matchLength(rule.creditTerms, row) }))
+          .filter((h) => h.length > 0)
+          .sort((a, b) => b.length - a.length || (a.rule.ref < b.rule.ref ? -1 : 1)),
+      }))
+      .filter((m) => m.hits.length > 0)
+      .sort((a, b) => Number(a.hits.length > 1) - Number(b.hits.length > 1) || (a.hits.length > 1 ? b.hits[0]!.length - a.hits[0]!.length : 0) || byDate(a.row, b.row));
+    for (const { row, hits } of matched) {
       let left = -row.cents;
       for (const { rule } of hits) {
         const period = `${rule.ref}|${periodBounds(rule.period, row.date).start}`;
@@ -374,10 +398,12 @@ export interface GibEarnAccount {
  */
 export function earnForYear(input: GibInput, account: GibAccount, year: number): GibEarnAccount {
   const rules = earnRulesOf(input, account.key);
-  const creditWords = input.rules.filter((r) => r.kind === "credit" && r.accountKey === account.key && r.creditTerms.length > 0);
+  const refunds = refundTargets(input);
+  const inYear = (day: string) => day >= `${year}-01-01` && day <= `${year}-12-31`;
+  // A refund counts in the year of the purchase it refunds, even when it posts after that year ends.
   const rows = input.rows
-    .filter((r) => r.accountKey === account.key && r.date >= `${year}-01-01` && r.date <= `${year}-12-31` && r.date <= input.today && !r.noReward)
-    .filter((r) => (r.money === "purchase" && r.cents > 0) || (r.money === "refund" && !creditWords.some((c) => matchesRule({ terms: c.creditTerms, categoryName: null }, r)) && isProvenRefund(input, r)))
+    .filter((r) => r.accountKey === account.key && r.date <= input.today && !r.noReward)
+    .filter((r) => (r.money === "purchase" && r.cents > 0 && inYear(r.date)) || (refunds.has(r.id) && inYear(refunds.get(r.id)!.date)))
     .sort(byDate);
 
   const used = new Map<string, number>();
@@ -477,14 +503,14 @@ export function leftOnTable(input: GibInput, year: number): GibItem[] {
   const earned = new Map(input.accounts.map((a) => [a.key, earnForYear(input, a, year)] as const));
   const rateOf = new Map(input.rules.filter((r) => r.kind === "earn").map((r) => [r.ref, r.rate ?? 0] as const));
   const diverted = new Map<string, number>();
-  const out: { item: GibItem; rule: GibRule; row: GibRow; lost: number; open: number }[] = [];
+  const out: { item: GibItem; row: GibRow; lost: number; open: number }[] = [];
   const rows = input.rows.filter((r) => r.onAccount && r.money === "purchase" && r.cents > 0 && !r.noReward && r.date >= `${year}-01-01` && r.date <= `${year}-12-31` && r.date <= input.today).sort(byDate);
   for (const row of rows) {
     const hits = merchants.filter((m) => (!m.fromDate || row.date >= m.fromDate) && matchesRule(m, row));
     if (hits.length === 0 || hits.some((m) => m.accountKey === row.accountKey)) continue;
     const landed = input.accounts.find((a) => a.key === row.accountKey);
     const actual = landed ? sum(earned.get(landed.key)!.items.filter((i) => i.id === row.id), (i) => (i.spendCents ?? 0) * (rateOf.get(i.ruleRef ?? "") ?? 0) * unitOf(landed)) : 0;
-    let best: { lost: number; cap: string | null; eligible: number; rule: GibRule } | null = null;
+    let best: { lost: number; cap: string | null; eligible: number } | null = null;
     for (const m of hits) {
       const target = input.accounts.find((a) => a.key === m.accountKey)!;
       const rules = earnRulesOf(input, target.key);
@@ -499,26 +525,19 @@ export function leftOnTable(input: GibInput, year: number): GibItem[] {
         spillRate = nextBase(rules, new Set([rule.ref]))?.rate ?? 0;
       }
       const lost = Math.max(0, Math.round((eligible * rule.rate! + (row.cents - eligible) * spillRate) * unitOf(target) - actual));
-      if (!best || lost > best.lost) best = { lost, cap: capped ? rule.ref : null, eligible, rule: m };
+      if (!best || lost > best.lost) best = { lost, cap: capped ? rule.ref : null, eligible };
     }
     if (!best || best.lost === 0) continue;
     if (best.cap) diverted.set(best.cap, (diverted.get(best.cap) ?? 0) + best.eligible);
-    out.push({ item: { id: row.id, date: row.date, accountKey: row.accountKey, ruleRef: null, cents: best.lost, spendCents: row.cents, kind: "purchase" }, rule: best.rule, row, lost: best.lost, open: row.cents });
+    out.push({ item: { id: row.id, date: row.date, accountKey: row.accountKey, ruleRef: null, cents: best.lost, spendCents: row.cents, kind: "purchase" }, row, lost: best.lost, open: row.cents });
   }
-  const refunds = input.rows.filter((r) => r.onAccount && r.date >= `${year}-01-01` && r.date <= `${year}-12-31` && r.date <= input.today && isProvenRefund(input, r)).sort(byDate);
-  for (const refund of refunds) {
-    let back = -refund.cents;
-    const paid = out
-      .filter((p) => cardOf(p.row) === cardOf(refund) && p.row.date <= refund.date && p.open > 0 && matchesRule(p.rule, refund))
-      .sort((a, b) => Number(b.row.signature === refund.signature) - Number(a.row.signature === refund.signature) || byDate(b.row, a.row));
-    for (const p of paid) {
-      const take = Math.min(back, p.open);
-      p.open -= take;
-      back -= take;
-      p.item.spendCents = p.open;
-      p.item.cents = Math.round((p.lost * p.open) / p.row.cents);
-      if (back === 0) break;
-    }
+  for (const [id, bought] of refundTargets(input)) {
+    const p = out.find((o) => o.row.id === bought.id);
+    const refund = p && input.rows.find((r) => r.id === id)!;
+    if (!p || !refund) continue;
+    p.open = Math.max(0, p.open + refund.cents);
+    p.item.spendCents = p.open;
+    p.item.cents = Math.round((p.lost * p.open) / p.row.cents);
   }
   return out.map((p) => p.item).filter((i) => i.cents > 0);
 }
@@ -555,6 +574,8 @@ export function windowItems(input: GibInput, account: GibAccount, from: string, 
     }
     earned.push(...earnForYear(input, account, year).items.filter((i) => i.ruleRef !== null && inside(i)));
   }
+  // A refund early in the window may belong to the year before it.
+  earned.push(...earnForYear(input, account, Number(from.slice(0, 4)) - 1).items.filter((i) => i.ruleRef !== null && inside(i)));
   return { credits, earned };
 }
 

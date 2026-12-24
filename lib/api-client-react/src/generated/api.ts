@@ -14156,7 +14156,7 @@ export const useReplaceWatchCardPlanRules = <
 };
 
 /**
- * An omitted fee, reward, creditTerms, needsEnroll, how, rate or count keeps its stored value; an explicit null clears it.
+ * Any omitted optional field keeps its stored value; an explicit null (or [] for a list) clears it.
  * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
  */
 export const getUpsertWatchCardPlanRulesUrl = () => {

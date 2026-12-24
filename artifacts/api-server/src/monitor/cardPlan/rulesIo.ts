@@ -62,8 +62,8 @@ const optDay = (v: unknown): boolean => v === undefined || v === null || isDay(v
 type Stored = Awaited<ReturnType<typeof readRules>>;
 export type StoredRules = Pick<Stored, "accounts" | "rules">;
 
-const ACCOUNT_KEEPS = ["annualFee", "feeMonth", "feeDay", "rewardKind", "pointValue"] as const;
-const RULE_KEEPS = ["creditTerms", "needsEnroll", "how", "rate", "count"] as const;
+const ACCOUNT_KEEPS = ["mask", "nameContains", "retiringAfter", "annualFee", "feeMonth", "feeDay", "rewardKind", "pointValue"] as const;
+const RULE_KEEPS = ["accountKey", "terms", "categoryName", "amount", "period", "dueDate", "fromDate", "active", "creditTerms", "needsEnroll", "how", "rate", "count"] as const;
 
 /** `item` with each field it leaves out taken from the stored row: omitted means unchanged, an explicit null clears. */
 function keep(item: unknown, old: object | undefined, fields: readonly string[]): unknown {
@@ -73,7 +73,7 @@ function keep(item: unknown, old: object | undefined, fields: readonly string[])
   return out;
 }
 
-/** An upsert's body merged over what is stored, for the card fee, reward and rule fields an older writer does not send. */
+/** An upsert's body merged over what is stored, for every optional field a writer does not send. */
 export function mergeUpsert(body: unknown, stored: StoredRules): unknown {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
   const b = body as { accounts?: unknown; rules?: unknown };
@@ -161,7 +161,7 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (r.accountKey != null && !keys.has(r.accountKey)) return `${at}.accountKey names no account.`;
     if (r.amount != null && (typeof r.amount !== "number" || !Number.isFinite(r.amount) || Math.abs(r.amount) > 1e9)) return `${at}.amount must be a number.`;
     if (r.period != null && !RULE_PERIODS.includes(r.period)) return `${at}.period must be one of ${RULE_PERIODS.join(", ")}.`;
-    if (r.active !== undefined && typeof r.active !== "boolean") return `${at}.active must be true or false.`;
+    if (r.active != null && typeof r.active !== "boolean") return `${at}.active must be true or false.`;
     if (!optDay(r.dueDate) || !optDay(r.fromDate)) return `${at}.dueDate and fromDate must be YYYY-MM-DD.`;
     const matcher = terms.length > 0 || !!r.categoryName;
     if (r.kind === "merchant_account" && (!r.accountKey || !matcher)) return `${at}: a merchant_account rule needs accountKey and terms or categoryName.`;

@@ -31,7 +31,7 @@ const row = (date: string, dollars: number, text: string, over: Partial<GibRow> 
   text,
   category: null,
   noReward: false,
-  signature: text,
+  keys: [text],
   account: over.accountKey === undefined ? "blue" : over.accountKey,
   refundLinked: false,
   ...over,
@@ -125,11 +125,13 @@ describe("rewards", () => {
     expect([by.base!.spendCents, by.base!.earnedCents]).toEqual([3000, 30]);
     expect(e.spendCents).toBe(13000);
   });
-  it("caps the year's net spend, whichever of a refund and its purchase comes first", () => {
-    const capped = rule({ ref: "capped", kind: "earn", rate: 0.05, terms: ["grocer"], amount: 100 });
-    const data = input({ rules: [base, capped], rows: [row("2026-01-02", -100, "grocer", { refundLinked: true }), row("2026-02-02", 200, "grocer")] });
+  it("counts a refund against the cap in the year of its purchase, though it posts the next year", () => {
+    const base = rule({ ref: "base", kind: "earn", rate: 0.01 });
+    const capped = rule({ ref: "cap", kind: "earn", rate: 0.05, terms: ["grocer"], amount: 100 });
+    const data = input({ rules: [base, capped], rows: [row("2025-12-20", 100, "grocer"), row("2026-01-02", -100, "grocer"), row("2026-02-02", 200, "grocer")] });
+    expect(earnForYear(data, data.accounts[0]!, 2025).spendCents).toBe(0);
     const e = earnForYear(data, data.accounts[0]!, 2026);
-    expect([e.spendCents, e.earnedCents, e.rules.find((r) => r.ref === "capped")!.capUsedCents]).toEqual([10000, 500, 10000]);
+    expect([e.spendCents, e.rules.find((r) => r.ref === "cap")!.capUsedCents]).toEqual([20000, 10000]);
   });
   it("values points at the point value, rounding once per rule with rows that add up", () => {
     const points = account({ key: "blue", rewardKind: "points", pointValue: 0.006 });
@@ -361,5 +363,49 @@ describe("the Watch and existing rules", () => {
     const unlinked = buildCardPlanReport({ ...facts, accounts: [{ ...facts.accounts[0]!, linked: false, plaidAccountIds: [] }], rows: [] });
     expect(unlinked.comingUp.find((l) => l.check === "fee")!.text).toContain("not linked");
     expect(unlinked.comingUp.find((l) => l.check === "fee")!.text).not.toContain("retention");
+  });
+});
+
+describe("what a credit can be a refund of", () => {
+  const base = rule({ ref: "base", kind: "earn", rate: 0.02 });
+  const spend = (rows: GibRow[], year = 2026) => {
+    const data = input({ rules: [base], rows });
+    return earnForYear(data, data.accounts[0]!, year).spendCents;
+  };
+  it("is at least as large as the credit, whatever the proof, and never the word credit", () => {
+    expect(spend([row("2026-02-01", 5, "shop"), row("2026-02-02", -90, "shop")])).toBe(500);
+    expect(spend([row("2026-02-01", 5, "shop"), row("2026-02-02", -90, "shop", { refundLinked: true })])).toBe(500);
+    expect(spend([row("2026-02-01", 90, "shop"), row("2026-02-02", -9, "card credit")])).toBe(9000);
+    expect(spend([row("2026-02-01", 90, "shop"), row("2026-02-02", -9, "store refund")])).toBe(8100);
+  });
+  it("reduces the purchase's year when it posts after year end", () => {
+    const rows = [row("2025-12-20", 80, "shop"), row("2026-01-05", -30, "shop")];
+    expect([spend(rows, 2025), spend(rows, 2026)]).toEqual([5000, 0]);
+    const accounts = [account({ key: "blue" }), account({ key: "plain" })];
+    const rules = [rule({ ref: "m", kind: "merchant_account", terms: ["grocer"] }), rule({ ref: "b", kind: "earn", rate: 0.04 })];
+    const late = input({ accounts, rules, rows: [row("2025-12-20", 100, "grocer", { accountKey: "plain" }), row("2026-01-05", -100, "grocer", { accountKey: "plain" })] });
+    expect(leftOnTable(late, 2025)).toEqual([]);
+  });
+});
+
+describe("credit rows with a choice of rules", () => {
+  it("never strand one that only one rule can take", () => {
+    const wide = rule({ ref: "wide", kind: "credit", amount: 10, period: "monthly", creditTerms: ["airline credit", "bag"] });
+    const narrow = rule({ ref: "other", kind: "credit", amount: 10, period: "monthly", creditTerms: ["credit"] });
+    const data = input({ rules: [wide, narrow], rows: [row("2026-08-01", -10, "airline credit"), row("2026-08-02", -10, "bag fee")] });
+    const { view, itemsFor } = computeGetItBack(data, 2026);
+    expect(view.summary.credits).toBe(20);
+    expect(itemsFor("credit:wide:2026-08-01")!.map((i) => i.cents)).toEqual([1000]);
+    expect(itemsFor("credit:other:2026-08-01")!.map((i) => i.cents)).toEqual([1000]);
+  });
+});
+
+describe("a named refund beats one that only says so", () => {
+  it("whichever is read first", () => {
+    const data = input({
+      rules: [rule({ ref: "base", kind: "earn", rate: 0.02 })],
+      rows: [row("2026-02-01", 70, "other shop", { id: "p1" }), row("2026-02-01", 70, "acme", { id: "p2" }), row("2026-02-03", -70, "store refund", { id: "a-first" }), row("2026-02-03", -70, "acme", { id: "b-second" })],
+    });
+    expect(earnForYear(data, data.accounts[0]!, 2026).spendCents).toBe(0);
   });
 });
