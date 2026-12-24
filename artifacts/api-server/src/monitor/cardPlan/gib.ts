@@ -1,4 +1,4 @@
-import type { GibInput, GibRow } from "@workspace/avalanche-core";
+import { matchesRule, type GibInput, type GibRow } from "@workspace/avalanche-core";
 import { refundSignature } from "../../lib/merchantNameExtract";
 import type { CardPlanFacts, PlanRow } from "./types";
 
@@ -23,6 +23,13 @@ function toGibRow(r: PlanRow): GibRow {
 }
 
 export function toGibInput(facts: CardPlanFacts): GibInput {
+  const feeTerms = new Map(facts.accounts.map((a) => [a.key, a.feeTerms ?? []] as const));
+  // A card's own fee charge earns nothing, whatever words the household gave for it.
+  const row = (r: PlanRow): GibRow => {
+    const out = toGibRow(r);
+    const terms = (out.accountKey && feeTerms.get(out.accountKey)) || [];
+    return out.cents > 0 && matchesRule({ terms, categoryName: null }, out) ? { ...out, noReward: true } : out;
+  };
   return {
     today: facts.today,
     accounts: facts.accounts.map((a) => ({
@@ -35,9 +42,11 @@ export function toGibInput(facts: CardPlanFacts): GibInput {
       feeDay: a.feeDay ?? null,
       rewardKind: a.rewardKind ?? null,
       pointValue: a.pointValue ?? null,
+      feeFrom: a.feeFrom ?? null,
+      feeTerms: a.feeTerms ?? [],
     })),
     rules: facts.rules.map((r) => ({ ...r, creditTerms: r.creditTerms ?? [], needsEnroll: r.needsEnroll ?? false, how: r.how ?? null, rate: r.rate ?? null, count: r.count ?? null })),
-    rows: facts.rows.map(toGibRow),
+    rows: facts.rows.map(row),
     marks: facts.marks ?? [],
     rowsCut: facts.rowsCut ?? false,
   };

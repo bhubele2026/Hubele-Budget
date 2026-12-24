@@ -4,7 +4,7 @@ import { cardPlanAccountsTable, cardPlanRulesTable, db } from "@workspace/db";
 // (Watch: card plan) Reading and writing the household's card-plan rules. The rules are DATA: this file validates their
 // shape and stores them; it knows no merchant, card or figure. A write touches only these two tables.
 
-export const RULE_KINDS = ["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"] as const;
+export const RULE_KINDS = ["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"] as const;
 export const RULE_PERIODS = ["monthly", "quarterly", "halfyear", "yearly", "once"] as const;
 export const REWARD_KINDS = ["cash", "points"] as const;
 export const MAX_ACCOUNTS = 100;
@@ -21,6 +21,8 @@ export interface AccountInput {
   feeDay?: number | null;
   rewardKind?: (typeof REWARD_KINDS)[number] | null;
   pointValue?: number | null;
+  feeFrom?: string | null;
+  feeTerms?: string[] | null;
 }
 export interface RuleInput {
   ref: string;
@@ -62,7 +64,7 @@ const optDay = (v: unknown): boolean => v === undefined || v === null || isDay(v
 type Stored = Awaited<ReturnType<typeof readRules>>;
 export type StoredRules = Pick<Stored, "accounts" | "rules">;
 
-const ACCOUNT_KEEPS = ["mask", "nameContains", "retiringAfter", "annualFee", "feeMonth", "feeDay", "rewardKind", "pointValue"] as const;
+const ACCOUNT_KEEPS = ["mask", "nameContains", "retiringAfter", "annualFee", "feeMonth", "feeDay", "rewardKind", "pointValue", "feeFrom", "feeTerms"] as const;
 const RULE_KEEPS = ["accountKey", "terms", "categoryName", "amount", "period", "dueDate", "fromDate", "active", "creditTerms", "needsEnroll", "how", "rate", "count"] as const;
 
 /** `item` with each field it leaves out taken from the stored row: omitted means unchanged, an explicit null clears. */
@@ -91,11 +93,11 @@ function rewardProblem(accounts: AccountInput[], rules: RuleInput[], stored: Sto
   const earns = [
     ...rules.map((r, i) => ({ at: `rules[${i}]`, kind: r.kind as string, accountKey: r.accountKey })),
     ...(stored?.rules ?? []).filter((r) => !refs.has(r.ref) && !!r.accountKey && touched.has(r.accountKey)).map((r) => ({ at: `rule ${r.ref}`, kind: r.kind, accountKey: r.accountKey })),
-  ].filter((r) => r.kind === "earn");
+  ].filter((r) => r.kind === "earn" || r.kind === "stated_reward");
   for (const rule of earns) {
     const account = accounts.find((a) => a.key === rule.accountKey) ?? stored?.accounts.find((a) => a.key === rule.accountKey);
     if (!account) continue;
-    if (!account.rewardKind) return `${rule.at}: an earn rule needs its account's rewardKind (cash or points).`;
+    if (!account.rewardKind) return `${rule.at}: an earn or stated_reward rule needs its account's rewardKind (cash or points).`;
     if (account.rewardKind === "points" && !(typeof account.pointValue === "number" && account.pointValue > 0)) return `${rule.at}: a points account needs a pointValue above 0.`;
   }
   return null;
@@ -128,6 +130,8 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (!optInt(a.feeDay, 1, 31)) return `${at}.feeDay must be 1 to 31.`;
     if (a.rewardKind != null && !REWARD_KINDS.includes(a.rewardKind)) return `${at}.rewardKind must be cash or points.`;
     if (!optNum(a.pointValue, 0, 100)) return `${at}.pointValue must be dollars per point, 0 to 100.`;
+    if (!optDay(a.feeFrom)) return `${at}.feeFrom must be YYYY-MM-DD.`;
+    if (!wordList(a.feeTerms ?? [])) return `${at}.feeTerms must be a list of up to 20 words.`;
   }
   // Two accounts with the same last digits must each say a name to tell them apart; otherwise neither can be linked.
   const byMask = new Map<string, number[]>();
@@ -141,6 +145,9 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     }
   }
   const seenRefs = new Set<string>();
+  // The account-years that already have the issuer's figure: the stored rules this body leaves alone.
+  const inBody = new Set(rules.map((r) => (r as RuleInput | null)?.ref));
+  const statedYears = new Set((stored?.rules ?? []).filter((r) => r.kind === "stated_reward" && r.active && !inBody.has(r.ref)).map((r) => `${r.accountKey}|${r.fromDate}`));
   for (const [i, r] of rules.entries()) {
     const at = `rules[${i}]`;
     if (typeof r !== "object" || r === null) return `${at} must be an object.`;
@@ -171,6 +178,13 @@ export function validateRules(body: unknown, known: ReadonlySet<string> = new Se
     if (r.kind === "expected_posting" && (!r.accountKey || r.amount == null || r.amount <= 0 || !r.dueDate)) return `${at}: an expected_posting rule needs accountKey, a positive amount and dueDate.`;
     if (r.kind === "earn" && (!r.accountKey || r.rate == null || (r.amount != null && r.amount <= 0))) return `${at}: an earn rule needs accountKey and a rate above 0; amount, when given, is a positive yearly spend cap.`;
     if (r.kind === "perk" && (!r.accountKey || !r.period)) return `${at}: a perk rule needs accountKey and a period.`;
+    if (r.kind === "stated_reward") {
+      if (!r.accountKey || !(r.amount != null && r.amount > 0) || !r.fromDate?.endsWith("-01-01")) return `${at}: a stated_reward rule needs accountKey, a positive amount and fromDate on January 1 of its year.`;
+      if (r.active === false) continue;
+      const year = `${r.accountKey}|${r.fromDate}`;
+      if (statedYears.has(year)) return `${at}: this account already has the issuer's figure for that year.`;
+      statedYears.add(year);
+    }
   }
   return rewardProblem(accounts, rules, stored);
 }
@@ -187,6 +201,8 @@ const accountRow = (householdId: string, a: AccountInput) => ({
   feeDay: a.feeDay ?? null,
   rewardKind: a.rewardKind ?? null,
   pointValue: a.pointValue == null ? null : a.pointValue.toFixed(4),
+  feeFrom: a.feeFrom ?? null,
+  feeTerms: (a.feeTerms ?? []).map((t) => t.trim()),
   updatedAt: new Date(),
 });
 const ruleRow = (householdId: string, r: RuleInput) => ({
@@ -217,7 +233,7 @@ export async function writeRules(householdId: string, body: RulesBody, replace: 
   await db.transaction(async (tx) => {
     for (const a of accounts) {
       const v = accountRow(householdId, a);
-      await tx.insert(cardPlanAccountsTable).values(v).onConflictDoUpdate({ target: [cardPlanAccountsTable.householdId, cardPlanAccountsTable.key], set: { label: v.label, mask: v.mask, nameContains: v.nameContains, retiringAfter: v.retiringAfter, annualFee: v.annualFee, feeMonth: v.feeMonth, feeDay: v.feeDay, rewardKind: v.rewardKind, pointValue: v.pointValue, updatedAt: v.updatedAt } });
+      await tx.insert(cardPlanAccountsTable).values(v).onConflictDoUpdate({ target: [cardPlanAccountsTable.householdId, cardPlanAccountsTable.key], set: { label: v.label, mask: v.mask, nameContains: v.nameContains, retiringAfter: v.retiringAfter, annualFee: v.annualFee, feeMonth: v.feeMonth, feeDay: v.feeDay, rewardKind: v.rewardKind, pointValue: v.pointValue, feeFrom: v.feeFrom, feeTerms: v.feeTerms, updatedAt: v.updatedAt } });
     }
     for (const r of rules) {
       const v = ruleRow(householdId, r);
@@ -239,7 +255,7 @@ export async function readRules(householdId: string) {
     db.select().from(cardPlanRulesTable).where(eq(cardPlanRulesTable.householdId, householdId)).orderBy(cardPlanRulesTable.ref),
   ]);
   return {
-    accounts: accounts.map((a) => ({ key: a.key, label: a.label, mask: a.mask, nameContains: a.nameContains, retiringAfter: a.retiringAfter, annualFee: a.annualFee == null ? null : Number(a.annualFee), feeMonth: a.feeMonth, feeDay: a.feeDay, rewardKind: a.rewardKind, pointValue: a.pointValue == null ? null : Number(a.pointValue) })),
+    accounts: accounts.map((a) => ({ key: a.key, label: a.label, mask: a.mask, nameContains: a.nameContains, retiringAfter: a.retiringAfter, annualFee: a.annualFee == null ? null : Number(a.annualFee), feeMonth: a.feeMonth, feeDay: a.feeDay, rewardKind: a.rewardKind, pointValue: a.pointValue == null ? null : Number(a.pointValue), feeFrom: a.feeFrom, feeTerms: a.feeTerms })),
     rules: rules.map((r) => ({ ref: r.ref, kind: r.kind, label: r.label, accountKey: r.accountKey, terms: r.terms, categoryName: r.categoryName, amount: r.amount == null ? null : Number(r.amount), period: r.period, dueDate: r.dueDate, fromDate: r.fromDate, active: r.active, creditTerms: r.creditTerms, needsEnroll: r.needsEnroll, how: r.how, rate: r.rate == null ? null : Number(r.rate), count: r.count })),
   };
 }

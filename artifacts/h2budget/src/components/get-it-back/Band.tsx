@@ -59,26 +59,13 @@ export function Band({
 }) {
   const s = data?.summary;
   // No card linked: there is nothing read yet, so the figures are blank, never zero.
-  const blank = !!data && data.cards.length > 0 && data.cards.every((c) => !c.linked);
+  const blank = !!data && data.cards.length > 0 && data.cards.every((c) => !c.linked && c.cashBackSource !== "stated");
   const shown = useCountUp(s && !blank ? s.back : null);
   const y = data?.year ?? year ?? 0;
   const money = (n: number | undefined) => (blank || n == null ? DASH : whole(n));
   const rows = (rowKey: string, title: string) => () => rowsSource({ rowKey, year: y, title, cardLabel });
 
-  const feeSource = () =>
-    listSource({
-      id: `fees-${y}`,
-      title: "Annual fees",
-      one: "card",
-      many: "cards",
-      empty: "No fees.",
-      pieces: balanced(
-        data!.cards
-          .filter((c) => (c.annualFee ?? 0) > 0)
-          .map((c) => ({ ...piece(c.key, c.label, c.annualFee!), note: c.feeDate ? `Posts ${shortDate(c.feeDate)}` : undefined })),
-        data!.summary.fees,
-      ),
-    });
+  const feeSource = rows("summary:fees", "Annual fees");
   const backSource = () =>
     listSource({
       id: `back-${y}`,

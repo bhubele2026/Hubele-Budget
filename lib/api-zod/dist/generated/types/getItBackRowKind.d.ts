@@ -11,5 +11,7 @@ export declare const GetItBackRowKind: {
     readonly refund: "refund";
     readonly credit: "credit";
     readonly mark: "mark";
+    readonly scheduled: "scheduled";
+    readonly stated: "stated";
 };
 //# sourceMappingURL=getItBackRowKind.d.ts.map

@@ -5,6 +5,9 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.
+ */
 export type CardPlanRuleInputKind = (typeof CardPlanRuleInputKind)[keyof typeof CardPlanRuleInputKind];
 export declare const CardPlanRuleInputKind: {
     readonly merchant_account: "merchant_account";
@@ -14,5 +17,6 @@ export declare const CardPlanRuleInputKind: {
     readonly expected_posting: "expected_posting";
     readonly earn: "earn";
     readonly perk: "perk";
+    readonly stated_reward: "stated_reward";
 };
 //# sourceMappingURL=cardPlanRuleInputKind.d.ts.map

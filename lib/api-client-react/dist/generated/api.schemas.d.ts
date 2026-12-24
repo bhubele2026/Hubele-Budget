@@ -5898,6 +5898,11 @@ export declare const GetItBackCardRewardKind: {
     readonly cash: "cash";
     readonly points: "points";
 };
+export type GetItBackCardCashBackSource = (typeof GetItBackCardCashBackSource)[keyof typeof GetItBackCardCashBackSource];
+export declare const GetItBackCardCashBackSource: {
+    readonly stated: "stated";
+    readonly estimated: "estimated";
+};
 /**
  * @nullable
  */
@@ -5940,10 +5945,30 @@ export interface GetItBackCard {
     pointValue: number | null;
     /** @nullable */
     annualFee: number | null;
-    /** @nullable */
+    /** The year's fees: those charged, plus the scheduled one not seen as a row. */
+    fee: number;
+    /**
+     * The year's scheduled fee date, when that fee counts.
+     * @nullable
+     */
     feeDate: string | null;
+    /**
+     * The day of the latest fee charged in the year.
+     * @nullable
+     */
+    feePostedOn: string | null;
     credits: number;
+    /** The issuer's figure when there is one, else H2's estimate. Dollars. */
     cashBack: number;
+    /** H2's count: spend x rate over the rows it has. Dollars. */
+    estimated: number;
+    /**
+     * The issuer's own figure for the year, in dollars.
+     * @nullable
+     */
+    stated: number | null;
+    cashBackSource: GetItBackCardCashBackSource;
+    /** The issuer's figure on a points card when there is one, else H2's estimate. */
     points: number;
     back: number;
     net: number;
@@ -6101,10 +6126,13 @@ export declare const GetItBackRowKind: {
     readonly refund: "refund";
     readonly credit: "credit";
     readonly mark: "mark";
+    readonly scheduled: "scheduled";
+    readonly stated: "stated";
 };
 export interface GetItBackRow {
-    /** The transaction id; for kind mark, the mark id. */
+    /** The transaction id; for kind mark, the mark id; scheduled and stated lines are not transactions. */
     id: string;
+    /** YYYY-MM-DD; empty for a line with no day (the issuer's figure, a fee with no month on record). */
     date: string;
     name: string;
     /** @nullable */
@@ -6181,7 +6209,21 @@ export interface CardPlanAccountInput {
      * @nullable
      */
     pointValue?: number | null;
+    /**
+     * YYYY-MM-DD. No fee date before it is charged.
+     * @nullable
+     */
+    feeFrom?: string | null;
+    /**
+     * Words on the card's own fee charge rows.
+     * @maxItems 20
+     * @nullable
+     */
+    feeTerms?: string[] | null;
 }
+/**
+ * stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.
+ */
 export type CardPlanRuleInputKind = (typeof CardPlanRuleInputKind)[keyof typeof CardPlanRuleInputKind];
 export declare const CardPlanRuleInputKind: {
     readonly merchant_account: "merchant_account";
@@ -6191,6 +6233,7 @@ export declare const CardPlanRuleInputKind: {
     readonly expected_posting: "expected_posting";
     readonly earn: "earn";
     readonly perk: "perk";
+    readonly stated_reward: "stated_reward";
 };
 /**
  * @nullable
@@ -6206,6 +6249,7 @@ export declare const CardPlanRuleInputPeriod: {
 export interface CardPlanRuleInput {
     /** @maxLength 60 */
     ref: string;
+    /** stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year. */
     kind: CardPlanRuleInputKind;
     /** @maxLength 160 */
     label: string;

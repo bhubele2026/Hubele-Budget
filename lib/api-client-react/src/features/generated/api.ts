@@ -4157,7 +4157,7 @@ export function useGetGetItBack<
 }
 
 /**
- * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * Keys: `summary:fees`, `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:fees`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:estimated`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. A yearly fee not seen as a row is a `scheduled` line; a card with the issuer's own figure shows one `stated` line in `cashBack` (`estimated` and `earn` keep the rows). The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
  * @summary The rows behind a Get it back figure
  */
 export const getGetGetItBackRowsUrl = (params: GetGetItBackRowsParams) => {

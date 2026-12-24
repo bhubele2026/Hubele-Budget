@@ -3,7 +3,7 @@ import type { GibMark, GibMoney, GibPeriod } from "@workspace/avalanche-core";
 // (Watch: card plan) What the card-plan checks read. Every figure is a stored row's; every rule is a household row
 // (`card_plan_rules`, `card_plan_accounts`). Nothing here names a merchant, a card or a figure.
 
-export type RuleKind = "merchant_account" | "credit" | "cap" | "plan_recurring" | "expected_posting" | "earn" | "perk";
+export type RuleKind = "merchant_account" | "credit" | "cap" | "plan_recurring" | "expected_posting" | "earn" | "perk" | "stated_reward";
 
 export interface PlanAccountFacts {
   key: string;
@@ -20,6 +20,9 @@ export interface PlanAccountFacts {
   feeDay?: number | null;
   rewardKind?: "cash" | "points" | null;
   pointValue?: number | null;
+  feeFrom?: string | null;
+  /** Lower-cased words on the card's own fee charge rows. */
+  feeTerms?: string[];
 }
 
 export interface PlanRuleFacts {

@@ -21,7 +21,7 @@ vi.mock("../middlewares/requireAuth", () => ({
   },
 }));
 
-import { budgetCategoriesTable, db, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
+import { budgetCategoriesTable, db, debtsTable, plaidAccountsTable, plaidItemsTable, transactionsTable } from "@workspace/db";
 import { loadCardPlanFacts } from "../monitor/cardPlan/load";
 import getItBackRouter from "../routes/getItBack";
 import watchCardPlanRouter from "../routes/watchCardPlan";
@@ -251,5 +251,63 @@ describe("get it back", () => {
     expect(res.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ mask: "5678" });
     const cleared = await call("POST", "/watch/card-plan/rules", { rules: [{ ref: "capped", kind: "earn", label: "Capped", terms: [], amount: null }] });
     expect(cleared.body.rules.find((r: any) => r.ref === "capped")).toMatchObject({ terms: [], amount: null, rate: 4 });
+  });
+
+  it("takes a card's charged fee over the scheduled one, and opens both kinds of line", async () => {
+    const res = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold", annualFee: 250, feeMonth: 6, feeTerms: ["Yearly Card Charge"], feeFrom: "2026-01-01" }] });
+    expect(res.status).toBe(200);
+    expect(res.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ feeFrom: "2026-01-01", feeTerms: ["Yearly Card Charge"] });
+    const before = await get();
+    await tx("YEARLY CARD CHARGE", -95, "2026-06-03", "gold");
+    const page = await get();
+    const [blue, gold] = page.cards;
+    expect(gold).toMatchObject({ fee: 95, feeDate: null, feePostedOn: "2026-06-03", annualFee: 250 });
+    expect(gold.spend).toBe(before.cards[1].spend);
+    expect(blue).toMatchObject({ fee: 100, feeDate: "2026-01-15", feePostedOn: null });
+    expect(page.summary.fees).toBe(195);
+    const rows = async (key: string) => (await call("GET", `/cards/get-it-back/rows?key=${key}`)).body;
+    const all = await rows("summary:fees");
+    expect([all.total, all.count]).toEqual([195, 2]);
+    expect(all.rows.map((r: any) => [r.kind, r.name, r.amount, r.date])).toEqual([["purchase", expect.any(String), 95, "2026-06-03"], ["scheduled", "Annual fee", 100, "2026-01-15"]]);
+    expect((await rows("card:gold:fees")).total).toBe(95);
+    expect((await rows("card:blue:fees")).rows).toMatchObject([{ kind: "scheduled", id: "fee:blue:2026" }]);
+    // An upsert that leaves the new fields out keeps them; null clears.
+    const kept = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold" }] });
+    expect(kept.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ feeFrom: "2026-01-01", feeTerms: ["Yearly Card Charge"] });
+    const gone = await call("POST", "/watch/card-plan/rules", { accounts: [{ key: "gold", label: "Pine Gold", feeFrom: null, feeTerms: null }] });
+    expect(gone.body.accounts.find((a: any) => a.key === "gold")).toMatchObject({ feeFrom: null, feeTerms: [] });
+  });
+
+  it("counts a matching credit even when it was filed to a debt and marked a transfer", async () => {
+    const [debt] = await db.insert(debtsTable).values({ userId: OWNER, householdId: HH, name: "Pine Gold", balance: "100.00", apr: "0.2", minPayment: "25.00" }).returning({ id: debtsTable.id });
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [{ ref: "travel", kind: "credit", label: "Travel credit", accountKey: "gold", amount: 30, period: "monthly", creditTerms: ["travel credit"] }] })).status).toBe(200);
+    await tx("TRAVEL CREDIT", 20, "2026-11-03", "gold");
+    await tx("TRAVEL CREDIT", 15, "2026-11-04", "gold", { debtId: debt!.id, isTransfer: true, isTransferUserOverridden: true });
+    const rows = (await call("GET", "/cards/get-it-back/rows?key=credit:travel:2026-11-01")).body;
+    expect([rows.total, rows.count, rows.rows.map((r: any) => r.amount)]).toEqual([30, 2, [10, 20]]);
+    const cell = (await get()).schedule.find((r: any) => r.ref === "travel").cells[10];
+    expect(cell).toMatchObject({ state: "used", got: 30 });
+  });
+
+  it("shows the issuer's own figure, one active per account and year", async () => {
+    const said = { ref: "said", kind: "stated_reward", label: "Issuer's figure", accountKey: "blue", amount: 77.25, fromDate: "2026-01-01" };
+    for (const bad of [{ ...said, fromDate: "2026-02-01" }, { ...said, amount: 0 }, { ...said, accountKey: null }]) {
+      expect((await call("POST", "/watch/card-plan/rules", { rules: [bad] })).status).toBe(400);
+    }
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [said, { ...said, ref: "again" }] })).status).toBe(400);
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [said] })).status).toBe(200);
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [{ ...said, ref: "again" }] })).status).toBe(400);
+    expect((await call("POST", "/watch/card-plan/rules", { rules: [{ ...said, amount: 80 }, { ...said, ref: "old", fromDate: "2025-01-01" }] })).status).toBe(200);
+    const page = await get();
+    const blue = page.cards[0];
+    expect(blue).toMatchObject({ cashBack: 80, stated: 80, estimated: 24, cashBackSource: "stated" });
+    expect(page.summary.cashBack).toBeCloseTo(80 + page.cards[1].cashBack, 2);
+    const rows = async (key: string) => (await call("GET", `/cards/get-it-back/rows?key=${key}`)).body;
+    expect((await rows("card:blue:cashBack")).rows).toMatchObject([{ kind: "stated", name: "Issuer's figure", amount: 80, date: "" }]);
+    const all = await rows("summary:cashBack");
+    expect(all.total).toBe(page.summary.cashBack);
+    expect(all.rows[0]).toMatchObject({ kind: "stated" });
+    expect((await rows("card:blue:estimated")).total).toBe(24);
+    expect((await rows("earn:blue-base")).total).toBe(24);
   });
 });

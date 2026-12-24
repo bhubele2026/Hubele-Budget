@@ -5,6 +5,7 @@
  * H2 Family Budget API
  * OpenAPI spec version: 0.1.0
  */
+import type { GetItBackCardCashBackSource } from "./getItBackCardCashBackSource";
 import type { GetItBackCardRewardKind } from "./getItBackCardRewardKind";
 import type { GetItBackEarn } from "./getItBackEarn";
 import type { GetItBackRenewal } from "./getItBackRenewal";
@@ -19,10 +20,30 @@ export interface GetItBackCard {
   pointValue: number | null;
   /** @nullable */
   annualFee: number | null;
-  /** @nullable */
+  /** The year's fees: those charged, plus the scheduled one not seen as a row. */
+  fee: number;
+  /**
+   * The year's scheduled fee date, when that fee counts.
+   * @nullable
+   */
   feeDate: string | null;
+  /**
+   * The day of the latest fee charged in the year.
+   * @nullable
+   */
+  feePostedOn: string | null;
   credits: number;
+  /** The issuer's figure when there is one, else H2's estimate. Dollars. */
   cashBack: number;
+  /** H2's count: spend x rate over the rows it has. Dollars. */
+  estimated: number;
+  /**
+   * The issuer's own figure for the year, in dollars.
+   * @nullable
+   */
+  stated: number | null;
+  cashBackSource: GetItBackCardCashBackSource;
+  /** The issuer's figure on a points card when there is one, else H2's estimate. */
   points: number;
   back: number;
   net: number;

@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.
+ */
 export type CardPlanRuleInputKind =
   (typeof CardPlanRuleInputKind)[keyof typeof CardPlanRuleInputKind];
 
@@ -17,4 +20,5 @@ export const CardPlanRuleInputKind = {
   expected_posting: "expected_posting",
   earn: "earn",
   perk: "perk",
+  stated_reward: "stated_reward",
 } as const;

@@ -33,9 +33,11 @@ export async function getItBackRows(householdId: string, key: string, year: numb
   const { facts, input, itemsFor } = await load(householdId, year, today);
   const items = itemsFor(key);
   if (!items) return null;
-  const sorted = [...items].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) || a.id.localeCompare(b.id));
+  // A line with no day (a year's total) leads, so the cap never drops it.
+  const day = (i: GibItem) => i.date || "9999-99-99";
+  const sorted = [...items].sort((a, b) => (day(a) < day(b) ? 1 : day(a) > day(b) ? -1 : 0) || a.id.localeCompare(b.id));
   const page = sorted.slice(0, GIB_ROWS_MAX);
-  const ids = [...new Set(page.filter((i) => i.kind !== "mark").map((i) => i.id))];
+  const ids = [...new Set(page.filter((i) => i.kind !== "mark" && i.kind !== "scheduled" && i.kind !== "stated").map((i) => i.id))];
   const [txns, annotated] = await Promise.all([
     ids.length === 0 ? [] : db.select({ id: transactionsTable.id, description: transactionsTable.description }).from(transactionsTable).where(and(eq(transactionsTable.householdId, householdId), inArray(transactionsTable.id, ids))),
     loadAnnotatedRows(householdId, ids),
@@ -54,11 +56,14 @@ export async function getItBackRows(householdId: string, key: string, year: numb
     rows: page.map((i) => {
       const raw = description.get(i.id) ?? "";
       const named = (annotated.get(i.id) as { displayName?: unknown } | undefined)?.displayName;
+      const ruleLabel = input.rules.find((r) => r.ref === i.ruleRef)?.label;
+      const card = input.accounts.find((a) => a.key === i.accountKey)?.label ?? null;
+      const made = i.kind === "mark" || i.kind === "scheduled" || i.kind === "stated";
       return {
         id: i.id,
         date: i.date,
-        name: i.kind === "mark" ? (input.rules.find((r) => r.ref === i.ruleRef)?.label ?? "Marked") : String(named ?? cleanMerchant(raw) ?? raw),
-        accountName: i.kind === "mark" ? (input.accounts.find((a) => a.key === i.accountKey)?.label ?? null) : (planRow.get(i.id)?.accountLabel ?? null),
+        name: i.kind === "scheduled" ? "Annual fee" : made ? (ruleLabel ?? (i.kind === "mark" ? "Marked" : "Issuer's figure")) : String(named ?? cleanMerchant(raw) ?? raw),
+        accountName: made ? card : (planRow.get(i.id)?.accountLabel ?? null),
         cardKey: i.accountKey,
         amount: i.cents / 100,
         spend: i.spendCents === null ? null : i.spendCents / 100,

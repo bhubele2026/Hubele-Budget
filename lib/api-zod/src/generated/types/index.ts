@@ -471,6 +471,7 @@ export * from "./getGetItBackParams";
 export * from "./getGetItBackRowsParams";
 export * from "./getItBack";
 export * from "./getItBackCard";
+export * from "./getItBackCardCashBackSource";
 export * from "./getItBackCardRewardKind";
 export * from "./getItBackCell";
 export * from "./getItBackCellState";

@@ -11,6 +11,7 @@ import type { CardPlanRuleInputPeriod } from "./cardPlanRuleInputPeriod";
 export interface CardPlanRuleInput {
   /** @maxLength 60 */
   ref: string;
+  /** stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year. */
   kind: CardPlanRuleInputKind;
   /** @maxLength 160 */
   label: string;

@@ -13469,10 +13469,38 @@ export const GetGetItBackResponse = zod.object({
         .nullable(),
       pointValue: zod.number().nullable(),
       annualFee: zod.number().nullable(),
-      feeDate: zod.string().nullable(),
+      fee: zod
+        .number()
+        .describe(
+          "The year's fees: those charged, plus the scheduled one not seen as a row.",
+        ),
+      feeDate: zod
+        .string()
+        .nullable()
+        .describe("The year's scheduled fee date, when that fee counts."),
+      feePostedOn: zod
+        .string()
+        .nullable()
+        .describe("The day of the latest fee charged in the year."),
       credits: zod.number(),
-      cashBack: zod.number(),
-      points: zod.number(),
+      cashBack: zod
+        .number()
+        .describe(
+          "The issuer's figure when there is one, else H2's estimate. Dollars.",
+        ),
+      estimated: zod
+        .number()
+        .describe("H2's count: spend x rate over the rows it has. Dollars."),
+      stated: zod
+        .number()
+        .nullable()
+        .describe("The issuer's own figure for the year, in dollars."),
+      cashBackSource: zod.enum(["stated", "estimated"]),
+      points: zod
+        .number()
+        .describe(
+          "The issuer's figure on a points card when there is one, else H2's estimate.",
+        ),
       back: zod.number(),
       net: zod.number(),
       spend: zod.number(),
@@ -13603,7 +13631,7 @@ export const GetGetItBackResponse = zod.object({
 });
 
 /**
- * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * Keys: `summary:fees`, `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:fees`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:estimated`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. A yearly fee not seen as a row is a `scheduled` line; a card with the issuer's own figure shows one `stated` line in `cashBack` (`estimated` and `earn` keep the rows). The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
  * @summary The rows behind a Get it back figure
  */
 export const getGetItBackRowsQueryKeyMax = 160;
@@ -13628,8 +13656,14 @@ export const GetGetItBackRowsResponse = zod.object({
     zod.object({
       id: zod
         .string()
-        .describe("The transaction id; for kind mark, the mark id."),
-      date: zod.string(),
+        .describe(
+          "The transaction id; for kind mark, the mark id; scheduled and stated lines are not transactions.",
+        ),
+      date: zod
+        .string()
+        .describe(
+          "YYYY-MM-DD; empty for a line with no day (the issuer's figure, a fee with no month on record).",
+        ),
       name: zod.string(),
       accountName: zod.string().nullable(),
       cardKey: zod.string().nullable(),
@@ -13640,7 +13674,14 @@ export const GetGetItBackRowsResponse = zod.object({
         .describe(
           "The charge (refunds negative) counted; null when not a spend figure.",
         ),
-      kind: zod.enum(["purchase", "refund", "credit", "mark"]),
+      kind: zod.enum([
+        "purchase",
+        "refund",
+        "credit",
+        "mark",
+        "scheduled",
+        "stated",
+      ]),
     }),
   ),
 });
@@ -13881,6 +13922,10 @@ export const getWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 
 export const getWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 
+export const getWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+
+export const getWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
+
 export const getWatchCardPlanRulesResponseAccountsMax = 100;
 
 export const getWatchCardPlanRulesResponseRulesItemRefMax = 60;
@@ -13940,6 +13985,19 @@ export const GetWatchCardPlanRulesResponse = zod.object({
           .number()
           .nullish()
           .describe("Dollars one point is worth."),
+        feeFrom: zod
+          .string()
+          .nullish()
+          .describe("YYYY-MM-DD. No fee date before it is charged."),
+        feeTerms: zod
+          .array(
+            zod
+              .string()
+              .max(getWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax),
+          )
+          .max(getWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
+          .nullish()
+          .describe("Words on the card's own fee charge rows."),
       }),
     )
     .max(getWatchCardPlanRulesResponseAccountsMax)
@@ -13948,15 +14006,20 @@ export const GetWatchCardPlanRulesResponse = zod.object({
     .array(
       zod.object({
         ref: zod.string().max(getWatchCardPlanRulesResponseRulesItemRefMax),
-        kind: zod.enum([
-          "merchant_account",
-          "credit",
-          "cap",
-          "plan_recurring",
-          "expected_posting",
-          "earn",
-          "perk",
-        ]),
+        kind: zod
+          .enum([
+            "merchant_account",
+            "credit",
+            "cap",
+            "plan_recurring",
+            "expected_posting",
+            "earn",
+            "perk",
+            "stated_reward",
+          ])
+          .describe(
+            "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.",
+          ),
         label: zod.string().max(getWatchCardPlanRulesResponseRulesItemLabelMax),
         accountKey: zod.string().nullish(),
         terms: zod
@@ -14027,6 +14090,10 @@ export const replaceWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
 
 export const replaceWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
 
+export const replaceWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesBodyAccountsItemFeeTermsMax = 20;
+
 export const replaceWatchCardPlanRulesBodyAccountsMax = 100;
 
 export const replaceWatchCardPlanRulesBodyRulesItemRefMax = 60;
@@ -14086,6 +14153,19 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
           .number()
           .nullish()
           .describe("Dollars one point is worth."),
+        feeFrom: zod
+          .string()
+          .nullish()
+          .describe("YYYY-MM-DD. No fee date before it is charged."),
+        feeTerms: zod
+          .array(
+            zod
+              .string()
+              .max(replaceWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax),
+          )
+          .max(replaceWatchCardPlanRulesBodyAccountsItemFeeTermsMax)
+          .nullish()
+          .describe("Words on the card's own fee charge rows."),
       }),
     )
     .max(replaceWatchCardPlanRulesBodyAccountsMax)
@@ -14094,15 +14174,20 @@ export const ReplaceWatchCardPlanRulesBody = zod.object({
     .array(
       zod.object({
         ref: zod.string().max(replaceWatchCardPlanRulesBodyRulesItemRefMax),
-        kind: zod.enum([
-          "merchant_account",
-          "credit",
-          "cap",
-          "plan_recurring",
-          "expected_posting",
-          "earn",
-          "perk",
-        ]),
+        kind: zod
+          .enum([
+            "merchant_account",
+            "credit",
+            "cap",
+            "plan_recurring",
+            "expected_posting",
+            "earn",
+            "perk",
+            "stated_reward",
+          ])
+          .describe(
+            "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.",
+          ),
         label: zod.string().max(replaceWatchCardPlanRulesBodyRulesItemLabelMax),
         accountKey: zod.string().nullish(),
         terms: zod
@@ -14170,6 +14255,10 @@ export const replaceWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 
 export const replaceWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 
+export const replaceWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+
+export const replaceWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
+
 export const replaceWatchCardPlanRulesResponseRulesItemRefMax = 60;
 
 export const replaceWatchCardPlanRulesResponseRulesItemLabelMax = 160;
@@ -14222,20 +14311,38 @@ export const ReplaceWatchCardPlanRulesResponse = zod.object({
         .number()
         .nullish()
         .describe("Dollars one point is worth."),
+      feeFrom: zod
+        .string()
+        .nullish()
+        .describe("YYYY-MM-DD. No fee date before it is charged."),
+      feeTerms: zod
+        .array(
+          zod
+            .string()
+            .max(replaceWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax),
+        )
+        .max(replaceWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
+        .nullish()
+        .describe("Words on the card's own fee charge rows."),
     }),
   ),
   rules: zod.array(
     zod.object({
       ref: zod.string().max(replaceWatchCardPlanRulesResponseRulesItemRefMax),
-      kind: zod.enum([
-        "merchant_account",
-        "credit",
-        "cap",
-        "plan_recurring",
-        "expected_posting",
-        "earn",
-        "perk",
-      ]),
+      kind: zod
+        .enum([
+          "merchant_account",
+          "credit",
+          "cap",
+          "plan_recurring",
+          "expected_posting",
+          "earn",
+          "perk",
+          "stated_reward",
+        ])
+        .describe(
+          "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.",
+        ),
       label: zod
         .string()
         .max(replaceWatchCardPlanRulesResponseRulesItemLabelMax),
@@ -14307,6 +14414,10 @@ export const upsertWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
 
 export const upsertWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
 
+export const upsertWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesBodyAccountsItemFeeTermsMax = 20;
+
 export const upsertWatchCardPlanRulesBodyAccountsMax = 100;
 
 export const upsertWatchCardPlanRulesBodyRulesItemRefMax = 60;
@@ -14366,6 +14477,19 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
           .number()
           .nullish()
           .describe("Dollars one point is worth."),
+        feeFrom: zod
+          .string()
+          .nullish()
+          .describe("YYYY-MM-DD. No fee date before it is charged."),
+        feeTerms: zod
+          .array(
+            zod
+              .string()
+              .max(upsertWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax),
+          )
+          .max(upsertWatchCardPlanRulesBodyAccountsItemFeeTermsMax)
+          .nullish()
+          .describe("Words on the card's own fee charge rows."),
       }),
     )
     .max(upsertWatchCardPlanRulesBodyAccountsMax)
@@ -14374,15 +14498,20 @@ export const UpsertWatchCardPlanRulesBody = zod.object({
     .array(
       zod.object({
         ref: zod.string().max(upsertWatchCardPlanRulesBodyRulesItemRefMax),
-        kind: zod.enum([
-          "merchant_account",
-          "credit",
-          "cap",
-          "plan_recurring",
-          "expected_posting",
-          "earn",
-          "perk",
-        ]),
+        kind: zod
+          .enum([
+            "merchant_account",
+            "credit",
+            "cap",
+            "plan_recurring",
+            "expected_posting",
+            "earn",
+            "perk",
+            "stated_reward",
+          ])
+          .describe(
+            "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.",
+          ),
         label: zod.string().max(upsertWatchCardPlanRulesBodyRulesItemLabelMax),
         accountKey: zod.string().nullish(),
         terms: zod
@@ -14448,6 +14577,10 @@ export const upsertWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 
 export const upsertWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
 
+export const upsertWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+
+export const upsertWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
+
 export const upsertWatchCardPlanRulesResponseRulesItemRefMax = 60;
 
 export const upsertWatchCardPlanRulesResponseRulesItemLabelMax = 160;
@@ -14498,20 +14631,38 @@ export const UpsertWatchCardPlanRulesResponse = zod.object({
         .number()
         .nullish()
         .describe("Dollars one point is worth."),
+      feeFrom: zod
+        .string()
+        .nullish()
+        .describe("YYYY-MM-DD. No fee date before it is charged."),
+      feeTerms: zod
+        .array(
+          zod
+            .string()
+            .max(upsertWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax),
+        )
+        .max(upsertWatchCardPlanRulesResponseAccountsItemFeeTermsMax)
+        .nullish()
+        .describe("Words on the card's own fee charge rows."),
     }),
   ),
   rules: zod.array(
     zod.object({
       ref: zod.string().max(upsertWatchCardPlanRulesResponseRulesItemRefMax),
-      kind: zod.enum([
-        "merchant_account",
-        "credit",
-        "cap",
-        "plan_recurring",
-        "expected_posting",
-        "earn",
-        "perk",
-      ]),
+      kind: zod
+        .enum([
+          "merchant_account",
+          "credit",
+          "cap",
+          "plan_recurring",
+          "expected_posting",
+          "earn",
+          "perk",
+          "stated_reward",
+        ])
+        .describe(
+          "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year.",
+        ),
       label: zod
         .string()
         .max(upsertWatchCardPlanRulesResponseRulesItemLabelMax),

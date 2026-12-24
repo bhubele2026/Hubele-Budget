@@ -93,6 +93,7 @@ of the reinvention owns a range so parallel branches never collide:
 | | | 0276 | Pay first (debts.pay_first: a debt the payoff plan pays ahead of the rate order) |
 | | | 0277 | TWO-BANKS (forecast_settings.retired_checking_ids: unlinked checking accounts, payment evidence only) |
 | | | 0278 | GET IT BACK (card fee and reward columns, earn and perk rules, card_plan_marks) |
+| | | 0279 | GET IT BACK (fee_from, fee_terms, the stated_reward rule kind) |
 
 Packages may merge out of numeric order. The runner applies any file it has not
 recorded, whatever its number, so a lower-numbered file that lands later still

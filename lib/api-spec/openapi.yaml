@@ -3488,8 +3488,11 @@ paths:
       tags: [features]
       summary: The rows behind a Get it back figure
       description: >-
-        Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`,
-        `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to
+        Keys: `summary:fees`, `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:fees`,
+        `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:estimated`, `card:<key>:spend`,
+        `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. A yearly fee not seen as a row is a `scheduled` line;
+        a card with the issuer's own figure shows one `stated` line in `cashBack` (`estimated` and `earn` keep the rows).
+        The rows' `amount` adds up to
         `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
       parameters:
         - in: query
@@ -9967,7 +9970,7 @@ components:
         creditsAvailable: { type: number }
     GetItBackCard:
       type: object
-      required: [key, label, linked, rewardKind, pointValue, annualFee, feeDate, credits, cashBack, points, back, net, spend, renewal, earn]
+      required: [key, label, linked, rewardKind, pointValue, annualFee, fee, feeDate, feePostedOn, credits, cashBack, estimated, stated, cashBackSource, points, back, net, spend, renewal, earn]
       properties:
         key: { type: string }
         label: { type: string }
@@ -9975,10 +9978,15 @@ components:
         rewardKind: { type: [string, "null"], enum: [cash, points, null] }
         pointValue: { type: [number, "null"] }
         annualFee: { type: [number, "null"] }
-        feeDate: { type: [string, "null"] }
+        fee: { type: number, description: "The year's fees: those charged, plus the scheduled one not seen as a row." }
+        feeDate: { type: [string, "null"], description: "The year's scheduled fee date, when that fee counts." }
+        feePostedOn: { type: [string, "null"], description: "The day of the latest fee charged in the year." }
         credits: { type: number }
-        cashBack: { type: number }
-        points: { type: number }
+        cashBack: { type: number, description: "The issuer's figure when there is one, else H2's estimate. Dollars." }
+        estimated: { type: number, description: "H2's count: spend x rate over the rows it has. Dollars." }
+        stated: { type: [number, "null"], description: "The issuer's own figure for the year, in dollars." }
+        cashBackSource: { type: string, enum: [stated, estimated] }
+        points: { type: number, description: "The issuer's figure on a points card when there is one, else H2's estimate." }
         back: { type: number }
         net: { type: number }
         spend: { type: number }
@@ -10109,14 +10117,14 @@ components:
       type: object
       required: [id, date, name, accountName, cardKey, amount, spend, kind]
       properties:
-        id: { type: string, description: "The transaction id; for kind mark, the mark id." }
-        date: { type: string }
+        id: { type: string, description: "The transaction id; for kind mark, the mark id; scheduled and stated lines are not transactions." }
+        date: { type: string, description: "YYYY-MM-DD; empty for a line with no day (the issuer's figure, a fee with no month on record)." }
         name: { type: string }
         accountName: { type: [string, "null"] }
         cardKey: { type: [string, "null"] }
         amount: { type: number, description: "What this row adds to the figure." }
         spend: { type: [number, "null"], description: "The charge (refunds negative) counted; null when not a spend figure." }
-        kind: { type: string, enum: [purchase, refund, credit, mark] }
+        kind: { type: string, enum: [purchase, refund, credit, mark, scheduled, stated] }
     CardPlanAccountInput:
       type: object
       required: [key, label]
@@ -10131,12 +10139,14 @@ components:
         feeDay: { type: [integer, "null"], minimum: 1, maximum: 31 }
         rewardKind: { type: [string, "null"], enum: [cash, points, null] }
         pointValue: { type: [number, "null"], description: Dollars one point is worth. }
+        feeFrom: { type: [string, "null"], description: "YYYY-MM-DD. No fee date before it is charged." }
+        feeTerms: { type: [array, "null"], maxItems: 20, items: { type: string, maxLength: 80 }, description: "Words on the card's own fee charge rows." }
     CardPlanRuleInput:
       type: object
       required: [ref, kind, label]
       properties:
         ref: { type: string, maxLength: 60 }
-        kind: { type: string, enum: [merchant_account, credit, cap, plan_recurring, expected_posting, earn, perk] }
+        kind: { type: string, enum: [merchant_account, credit, cap, plan_recurring, expected_posting, earn, perk, stated_reward], description: "stated_reward: the issuer's own earned-this-year figure; accountKey, amount (points or dollars) and fromDate on January 1; one active per account and year." }
         label: { type: string, maxLength: 160 }
         accountKey: { type: [string, "null"] }
         terms: { type: array, maxItems: 20, items: { type: string, maxLength: 80 } }

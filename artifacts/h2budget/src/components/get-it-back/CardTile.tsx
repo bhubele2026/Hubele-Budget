@@ -67,7 +67,18 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
   const linked = c.linked;
   // A credit marked by hand counts on an unlinked card too.
   const seen = linked || c.back > 0;
-  const fee = c.annualFee;
+  const fee = c.fee;
+  const cashName = c.rewardKind === "points" ? "Points" : "Cash back";
+  const stated = c.cashBackSource === "stated";
+  // "No fee this year" is a card with a yearly fee that none of this year's dates or rows charged.
+  const feeWords =
+    fee > 0
+      ? [`Fee ${whole(fee)}`, c.feePostedOn ? `posted ${shortDate(c.feePostedOn)}` : null, c.feeDate ? `posts ${shortDate(c.feeDate)}` : null].filter(Boolean).join(" · ")
+      : c.annualFee == null
+        ? `Fee ${DASH}`
+        : c.annualFee === 0
+          ? "No fee"
+          : "No fee this year";
   const backSource = () =>
     listSource({
       id: `card-back-${c.key}-${year}`,
@@ -78,20 +89,12 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
       pieces: balanced(
         [
           { ...piece("credits", "Credits", c.credits), drill: rows(`card:${c.key}:credits`, `${c.label}: credits`)() },
-          { ...piece("cash", c.rewardKind === "points" ? "Points" : "Cash back", c.cashBack), drill: rows(`card:${c.key}:cashBack`, `${c.label}: rewards`)() },
+          { ...piece("cash", cashName, c.cashBack), drill: rows(`card:${c.key}:cashBack`, `${c.label}: rewards`)() },
         ],
         c.back,
       ),
     });
-  const feeSource = () =>
-    listSource({
-      id: `card-fee-${c.key}-${year}`,
-      title: `${c.label}: fee`,
-      one: "fee",
-      many: "fees",
-      empty: "No fee.",
-      pieces: fee != null && fee > 0 ? [{ ...piece("fee", "Annual fee", fee), note: c.feeDate ? `Posts ${shortDate(c.feeDate)}` : undefined }] : [],
-    });
+  const feeSource = rows(`card:${c.key}:fees`, `${c.label}: fee`);
   const netSource = () =>
     listSource({
       id: `card-net-${c.key}-${year}`,
@@ -99,11 +102,11 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
       one: "part",
       many: "parts",
       empty: "Nothing yet.",
-      pieces: balanced([{ ...piece("back", "Got back", c.back), drill: backSource() }, piece("fee", "Annual fee", -(fee ?? 0))], c.net),
+      pieces: balanced([{ ...piece("back", "Got back", c.back), drill: backSource() }, { ...piece("fee", "Annual fee", -fee), drill: feeSource() }], c.net),
     });
   const net = !seen ? DASH : c.net > 0 ? `Ahead ${whole(c.net)}` : c.net < 0 ? `Behind ${whole(-c.net)}` : "Even";
-  const past = seen && fee != null && fee > 0 && c.back > fee;
-  const pct = !seen || fee == null || fee <= 0 ? 0 : Math.min(100, (c.back / fee) * 100);
+  const past = seen && fee > 0 && c.back > fee;
+  const pct = !seen || fee <= 0 ? 0 : Math.min(100, (c.back / fee) * 100);
   const r = c.renewal?.show && c.renewal.verdict ? c.renewal : null;
 
   return (
@@ -122,10 +125,7 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
       </div>
 
       <Fig label={`Show the fee for ${c.label}`} source={feeSource} className="-mx-1.5 mt-1 w-fit justify-start px-1.5" data-testid={`gib-fee-${c.key}`}>
-        <span className="fig text-label text-secondary-ink">
-          {fee == null ? `Fee ${DASH}` : fee === 0 ? "No fee" : `Fee ${whole(fee)}`}
-          {c.feeDate && (fee ?? 0) > 0 ? ` · posts ${shortDate(c.feeDate)}` : ""}
-        </span>
+        <span className="fig text-label text-secondary-ink">{feeWords}</span>
       </Fig>
 
       <div className="mt-3 grid grid-cols-3 gap-3">
@@ -133,6 +133,20 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
         <Figure name="Net" value={net} label={`Show ${c.label} net of its fee`} source={netSource} testId={`gib-net-${c.key}`} />
         <Figure name="Spent" value={linked ? whole(c.spend) : DASH} label={`Show the ${c.label} spend`} source={rows(`card:${c.key}:spend`, `${c.label}: spend`)} testId={`gib-spend-${c.key}`} />
       </div>
+
+      {stated ? (
+        <Fig
+          label={`Show the ${c.label} figure from the issuer`}
+          source={rows(`card:${c.key}:cashBack`, `${c.label}: rewards`)}
+          className="-mx-1.5 mt-1 flex w-fit flex-wrap items-center justify-start gap-2 px-1.5"
+          data-testid={`gib-stated-${c.key}`}
+        >
+          <span className="fig text-label font-medium text-foreground">
+            {cashName} {whole(c.cashBack)}
+          </span>
+          <Chip>Issuer's figure</Chip>
+        </Fig>
+      ) : null}
 
       <Fig label={`Show ${c.label} money back against its fee`} source={backSource} className="mt-1 flex w-full min-w-0 hover:bg-transparent" data-testid={`gib-meter-${c.key}`}>
         <span className="block h-1.5 w-full rounded-full bg-track" role="img" aria-label={!seen ? "Not linked" : past ? "Past the fee" : `${Math.round(pct)}% of the fee back`}>
@@ -158,6 +172,16 @@ export function CardTile({ c, ids, data }: { c: GetItBackCard; ids: Map<string, 
         ) : null}
       </div>
 
+      {c.earn.length > 0 && stated ? (
+        <Fig
+          label={`Show H2's count for ${c.label}`}
+          source={rows(`card:${c.key}:estimated`, `${c.label}: H2's count`)}
+          className="-mx-1.5 mt-2 w-fit justify-start px-1.5"
+          data-testid={`gib-estimated-${c.key}`}
+        >
+          <span className="fig text-micro text-secondary-ink">H2's count {linked ? whole(c.estimated) : DASH}</span>
+        </Fig>
+      ) : null}
       {c.earn.length > 0 ? (
         <table className={`${table} mt-2`} data-testid={`gib-earn-table-${c.key}`}>
           <thead>

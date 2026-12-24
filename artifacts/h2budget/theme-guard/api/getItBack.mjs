@@ -93,15 +93,16 @@ const card = (key, label, o) => {
   const cashBack = o.linked ? Math.round(sum(e, (x) => x.earned) * 100) / 100 : 0;
   const back = credits + cashBack;
   return {
-    key, label, linked: o.linked, rewardKind: o.kind, pointValue: o.kind === "points" ? 0.006 : null, annualFee: o.fee, feeDate: o.feeDate,
-    credits, cashBack, points: sum(e, (x) => x.points), back, net: back - (o.fee ?? 0), spend: sum(e, (x) => x.spend),
+    key, label, linked: o.linked, rewardKind: o.kind, pointValue: o.kind === "points" ? 0.006 : null, annualFee: o.fee,
+    fee: o.fee ?? 0, feeDate: o.feePostedOn ? null : o.feeDate, feePostedOn: o.feePostedOn ?? null,
+    credits, cashBack, estimated: cashBack, stated: null, cashBackSource: "estimated", points: sum(e, (x) => x.points), back, net: back - (o.fee ?? 0), spend: sum(e, (x) => x.spend),
     renewal: o.renewal ? { show: true, verdict: o.renewal, daysToFee: o.days, windowStart: "2025-12-01", windowEnd: "2026-11-30", back, fee: o.fee ?? 0, unusedCredits: 40 } : null,
     earn: e,
   };
 };
 
 const cards = [
-  card("a", "Card A with a very long household name", { linked: true, kind: "points", fee: 700, feeDate: "2027-01-15", renewal: "keep", days: 66 }),
+  card("a", "Card A with a very long household name", { linked: true, kind: "points", fee: 700, feeDate: null, feePostedOn: "2026-01-15", renewal: "keep", days: 66 }),
   card("b", "Card B", { linked: true, kind: "cash", fee: 100, feeDate: "2026-12-05", renewal: "use_credits", days: 25 }),
   card("c", "Card C", { linked: true, kind: "points", fee: 300, feeDate: "2026-12-01", renewal: "ask_offer", days: 21 }),
   card("d", "Card D", { linked: false, kind: "cash", fee: 0, feeDate: null }),

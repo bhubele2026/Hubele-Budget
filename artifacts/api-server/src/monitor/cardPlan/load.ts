@@ -144,13 +144,15 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
       feeDay: a.feeDay,
       rewardKind: a.rewardKind === "cash" || a.rewardKind === "points" ? a.rewardKind : null,
       pointValue: a.pointValue == null ? null : Number(a.pointValue),
+      feeFrom: a.feeFrom,
+      feeTerms: (Array.isArray(a.feeTerms) ? a.feeTerms : []).map(low).filter((t) => t !== ""),
     };
   });
   const keyOfPlaid = new Map(accounts.flatMap((a) => a.plaidAccountIds.map((id) => [id, a.key] as const)));
 
   const from = [`${todayISO.slice(0, 4)}-01-01`, addDaysISO(todayISO, -75)].sort()[0]!;
   const feeYears = accounts.flatMap((a) => {
-    const w = feeWindow({ annualFee: a.annualFee ?? null, feeMonth: a.feeMonth ?? null, feeDay: a.feeDay ?? null }, todayISO);
+    const w = feeWindow({ annualFee: a.annualFee ?? null, feeMonth: a.feeMonth ?? null, feeDay: a.feeDay ?? null, feeFrom: a.feeFrom ?? null }, todayISO);
     return w && (opts.page || w.daysToFee <= RENEWAL_SHOW_DAYS) ? [`${w.start.slice(0, 4)}-01-01`] : [];
   });
   const lastYear = `${Number(todayISO.slice(0, 4)) - 1}-01-01`;
@@ -165,8 +167,8 @@ export async function loadCardPlanFacts(householdId: string, todayISO: string, o
     .where(eq(budgetCategoriesTable.householdId, householdId));
   // The page needs only the cards' own rows and the rows a merchant rule names, never every checking row.
   const onlyNeeded = () => {
-    const cardKeys = new Set(rules.filter((r) => (r.kind === "earn" || r.kind === "credit" || r.kind === "perk") && r.accountKey).map((r) => r.accountKey!));
-    const ids = accounts.filter((a) => a.isCard || a.annualFee != null || a.rewardKind != null || cardKeys.has(a.key)).flatMap((a) => a.plaidAccountIds);
+    const cardKeys = new Set(rules.filter((r) => (r.kind === "earn" || r.kind === "credit" || r.kind === "perk" || r.kind === "stated_reward") && r.accountKey).map((r) => r.accountKey!));
+    const ids = accounts.filter((a) => a.isCard || a.annualFee != null || a.rewardKind != null || (a.feeTerms?.length ?? 0) > 0 || cardKeys.has(a.key)).flatMap((a) => a.plaidAccountIds);
     const merchants = rules.filter((r) => r.kind === "merchant_account");
     const words = [...new Set(merchants.flatMap((r) => r.terms.map((t) => t.replace(/^=/, "").trim()).filter((t) => t !== "")))];
     const names = new Set(merchants.flatMap((r) => (r.categoryName ? [r.categoryName] : [])));

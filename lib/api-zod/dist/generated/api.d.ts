@@ -31461,9 +31461,14 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         rewardKind: zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>;
         pointValue: zod.ZodNullable<zod.ZodNumber>;
         annualFee: zod.ZodNullable<zod.ZodNumber>;
+        fee: zod.ZodNumber;
         feeDate: zod.ZodNullable<zod.ZodString>;
+        feePostedOn: zod.ZodNullable<zod.ZodString>;
         credits: zod.ZodNumber;
         cashBack: zod.ZodNumber;
+        estimated: zod.ZodNumber;
+        stated: zod.ZodNullable<zod.ZodNumber>;
+        cashBackSource: zod.ZodEnum<["stated", "estimated"]>;
         points: zod.ZodNumber;
         back: zod.ZodNumber;
         net: zod.ZodNumber;
@@ -31480,20 +31485,20 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         }, "strip", zod.ZodTypeAny, {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         }, {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         }>, zod.ZodNull]>;
         earn: zod.ZodArray<zod.ZodObject<{
@@ -31537,15 +31542,20 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         rewardKind: "cash" | "points" | null;
         pointValue: number | null;
         annualFee: number | null;
+        fee: number;
         feeDate: string | null;
+        feePostedOn: string | null;
+        estimated: number;
+        stated: number | null;
+        cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         } | null;
         earn: {
@@ -31571,15 +31581,20 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         rewardKind: "cash" | "points" | null;
         pointValue: number | null;
         annualFee: number | null;
+        fee: number;
         feeDate: string | null;
+        feePostedOn: string | null;
+        estimated: number;
+        stated: number | null;
+        cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         } | null;
         earn: {
@@ -31817,15 +31832,20 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         rewardKind: "cash" | "points" | null;
         pointValue: number | null;
         annualFee: number | null;
+        fee: number;
         feeDate: string | null;
+        feePostedOn: string | null;
+        estimated: number;
+        stated: number | null;
+        cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         } | null;
         earn: {
@@ -31926,15 +31946,20 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
         rewardKind: "cash" | "points" | null;
         pointValue: number | null;
         annualFee: number | null;
+        fee: number;
         feeDate: string | null;
+        feePostedOn: string | null;
+        estimated: number;
+        stated: number | null;
+        cashBackSource: "estimated" | "stated";
         renewal: {
             verdict: "keep" | "use_credits" | "ask_offer" | null;
             back: number;
+            fee: number;
             show: boolean;
             daysToFee: number;
             windowStart: string;
             windowEnd: string;
-            fee: number;
             unusedCredits: number;
         } | null;
         earn: {
@@ -32023,7 +32048,7 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
     }[];
 }>;
 /**
- * Keys: `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
+ * Keys: `summary:fees`, `summary:credits`, `summary:cashBack`, `summary:leftOnTable`, `card:<key>:fees`, `card:<key>:credits`, `card:<key>:cashBack`, `card:<key>:estimated`, `card:<key>:spend`, `credit:<ref>:<periodStart>`, `earn:<ref>`, `renewal:<key>`. A yearly fee not seen as a row is a `scheduled` line; a card with the issuer's own figure shows one `stated` line in `cashBack` (`estimated` and `earn` keep the rows). The rows' `amount` adds up to `total`, the figure clicked. At most 100 rows, newest first; when `truncated`, `total` still is the whole figure.
  * @summary The rows behind a Get it back figure
  */
 export declare const getGetItBackRowsQueryKeyMax = 160;
@@ -32054,13 +32079,13 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
         cardKey: zod.ZodNullable<zod.ZodString>;
         amount: zod.ZodNumber;
         spend: zod.ZodNullable<zod.ZodNumber>;
-        kind: zod.ZodEnum<["purchase", "refund", "credit", "mark"]>;
+        kind: zod.ZodEnum<["purchase", "refund", "credit", "mark", "scheduled", "stated"]>;
     }, "strip", zod.ZodTypeAny, {
         date: string;
         id: string;
         amount: number;
         name: string;
-        kind: "refund" | "mark" | "credit" | "purchase";
+        kind: "refund" | "stated" | "mark" | "credit" | "purchase" | "scheduled";
         spend: number | null;
         accountName: string | null;
         cardKey: string | null;
@@ -32069,7 +32094,7 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
         id: string;
         amount: number;
         name: string;
-        kind: "refund" | "mark" | "credit" | "purchase";
+        kind: "refund" | "stated" | "mark" | "credit" | "purchase" | "scheduled";
         spend: number | null;
         accountName: string | null;
         cardKey: string | null;
@@ -32083,7 +32108,7 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
         id: string;
         amount: number;
         name: string;
-        kind: "refund" | "mark" | "credit" | "purchase";
+        kind: "refund" | "stated" | "mark" | "credit" | "purchase" | "scheduled";
         spend: number | null;
         accountName: string | null;
         cardKey: string | null;
@@ -32102,7 +32127,7 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
         id: string;
         amount: number;
         name: string;
-        kind: "refund" | "mark" | "credit" | "purchase";
+        kind: "refund" | "stated" | "mark" | "credit" | "purchase" | "scheduled";
         spend: number | null;
         accountName: string | null;
         cardKey: string | null;
@@ -32600,6 +32625,8 @@ export declare const getWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const getWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 export declare const getWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 export declare const getWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+export declare const getWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+export declare const getWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
 export declare const getWatchCardPlanRulesResponseAccountsMax = 100;
 export declare const getWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const getWatchCardPlanRulesResponseRulesItemLabelMax = 160;
@@ -32622,6 +32649,8 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
         pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        feeTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
@@ -32633,6 +32662,8 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }, {
         key: string;
         label: string;
@@ -32644,10 +32675,12 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
@@ -32663,7 +32696,7 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32680,7 +32713,7 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         accountKey?: string | null | undefined;
         creditTerms?: string[] | null | undefined;
     }, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32709,9 +32742,11 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32740,9 +32775,11 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32769,6 +32806,8 @@ export declare const replaceWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
 export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
+export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax = 80;
+export declare const replaceWatchCardPlanRulesBodyAccountsItemFeeTermsMax = 20;
 export declare const replaceWatchCardPlanRulesBodyAccountsMax = 100;
 export declare const replaceWatchCardPlanRulesBodyRulesItemRefMax = 60;
 export declare const replaceWatchCardPlanRulesBodyRulesItemLabelMax = 160;
@@ -32791,6 +32830,8 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
         pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        feeTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
@@ -32802,6 +32843,8 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }, {
         key: string;
         label: string;
@@ -32813,10 +32856,12 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
@@ -32832,7 +32877,7 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32849,7 +32894,7 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         accountKey?: string | null | undefined;
         creditTerms?: string[] | null | undefined;
     }, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32878,9 +32923,11 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32909,9 +32956,11 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -32935,6 +32984,8 @@ export declare const replaceWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+export declare const replaceWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
 export declare const replaceWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const replaceWatchCardPlanRulesResponseRulesItemLabelMax = 160;
 export declare const replaceWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
@@ -32955,6 +33006,8 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
         pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        feeTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
@@ -32966,6 +33019,8 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }, {
         key: string;
         label: string;
@@ -32977,10 +33032,12 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }>, "many">;
     rules: zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
@@ -32996,7 +33053,7 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33013,7 +33070,7 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         accountKey?: string | null | undefined;
         creditTerms?: string[] | null | undefined;
     }, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33042,9 +33099,11 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[];
     rules: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33073,9 +33132,11 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[];
     rules: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33103,6 +33164,8 @@ export declare const upsertWatchCardPlanRulesBodyAccountsItemMaskMax = 8;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemNameContainsMax = 80;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeMonthMax = 12;
 export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeDayMax = 31;
+export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeTermsItemMax = 80;
+export declare const upsertWatchCardPlanRulesBodyAccountsItemFeeTermsMax = 20;
 export declare const upsertWatchCardPlanRulesBodyAccountsMax = 100;
 export declare const upsertWatchCardPlanRulesBodyRulesItemRefMax = 60;
 export declare const upsertWatchCardPlanRulesBodyRulesItemLabelMax = 160;
@@ -33125,6 +33188,8 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
         pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        feeTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
@@ -33136,6 +33201,8 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }, {
         key: string;
         label: string;
@@ -33147,10 +33214,12 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }>, "many">>;
     rules: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
@@ -33166,7 +33235,7 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33183,7 +33252,7 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         accountKey?: string | null | undefined;
         creditTerms?: string[] | null | undefined;
     }, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33212,9 +33281,11 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33243,9 +33314,11 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[] | undefined;
     rules?: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33269,6 +33342,8 @@ export declare const upsertWatchCardPlanRulesResponseAccountsItemMaskMax = 8;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemNameContainsMax = 80;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeMonthMax = 12;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeDayMax = 31;
+export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeTermsItemMax = 80;
+export declare const upsertWatchCardPlanRulesResponseAccountsItemFeeTermsMax = 20;
 export declare const upsertWatchCardPlanRulesResponseRulesItemRefMax = 60;
 export declare const upsertWatchCardPlanRulesResponseRulesItemLabelMax = 160;
 export declare const upsertWatchCardPlanRulesResponseRulesItemTermsItemMax = 80;
@@ -33289,6 +33364,8 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         feeDay: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         rewardKind: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"cash">, zod.ZodLiteral<"points">, zod.ZodLiteral<null>]>>>;
         pointValue: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+        feeFrom: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+        feeTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
     }, "strip", zod.ZodTypeAny, {
         key: string;
         label: string;
@@ -33300,6 +33377,8 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }, {
         key: string;
         label: string;
@@ -33311,10 +33390,12 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }>, "many">;
     rules: zod.ZodArray<zod.ZodObject<{
         ref: zod.ZodString;
-        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk"]>;
+        kind: zod.ZodEnum<["merchant_account", "credit", "cap", "plan_recurring", "expected_posting", "earn", "perk", "stated_reward"]>;
         label: zod.ZodString;
         accountKey: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         terms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
@@ -33330,7 +33411,7 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         active: zod.ZodOptional<zod.ZodBoolean>;
     }, "strip", zod.ZodTypeAny, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33347,7 +33428,7 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         accountKey?: string | null | undefined;
         creditTerms?: string[] | null | undefined;
     }, {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33376,9 +33457,11 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[];
     rules: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;
@@ -33407,9 +33490,11 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         retiringAfter?: string | null | undefined;
         feeMonth?: number | null | undefined;
         feeDay?: number | null | undefined;
+        feeFrom?: string | null | undefined;
+        feeTerms?: string[] | null | undefined;
     }[];
     rules: {
-        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
+        kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting" | "stated_reward";
         label: string;
         ref: string;
         count?: number | null | undefined;

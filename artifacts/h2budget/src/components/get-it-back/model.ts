@@ -115,10 +115,10 @@ export function rowsAnswer(
       key: `${r.id}:${i}`,
       label: r.name,
       note: [
-        shortDate(r.date),
+        r.date ? shortDate(r.date) : null,
         r.accountName ?? (r.cardKey ? cardLabel(r.cardKey) : null),
         r.spend != null && toCents(r.spend) !== toCents(r.amount) ? `${cents(r.spend)} spent` : null,
-        r.kind === "refund" ? "Refund" : r.kind === "mark" ? "Marked by hand" : null,
+        r.kind === "refund" ? "Refund" : r.kind === "mark" ? "Marked by hand" : r.kind === "scheduled" ? "Scheduled" : r.kind === "stated" ? "Issuer's figure" : null,
       ]
         .filter(Boolean)
         .join(" · "),

@@ -4,12 +4,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 
-// (Watch: card plan) lib/db/migrations/0272_card_plan.sql and 0278_get_it_back.sql (run in production by the migration
+// (Watch: card plan) lib/db/migrations/0272_card_plan.sql, 0278_get_it_back.sql and
+// 0279_card_fees_stated_rewards.sql (run in production by the migration
 // runner) and the drizzle schema (pushed in dev and tests) must describe the same card-plan tables. Run the SQL twice in a
 // scratch schema that has the tables it touches, then compare every column, index and constraint with `public`.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SQL_FILES = ["0272_card_plan.sql", "0278_get_it_back.sql"].map((f) => path.resolve(here, "../../../../lib/db/migrations", f));
+const SQL_FILES = ["0272_card_plan.sql", "0278_get_it_back.sql", "0279_card_fees_stated_rewards.sql"].map((f) => path.resolve(here, "../../../../lib/db/migrations", f));
 const SCRATCH = `card_plan_sql_check_${process.pid}`;
 const TABLES = ["card_plan_accounts", "card_plan_rules", "card_plan_marks"];
 
@@ -49,15 +50,14 @@ describe("card plan migration", () => {
         `create table agent_findings (id uuid primary key default gen_random_uuid(), household_id uuid not null, kind text not null,
            constraint agent_findings_kind_check check (kind in ('bill_increase')))`,
       );
-      // In order, and each again after both: a re-run of the older file must not undo the newer one.
-      for (const file of SQL_FILES) await client.query(readFileSync(file, "utf8"));
-      await client.query(readFileSync(SQL_FILES[1]!, "utf8"));
+      // In order, each re-run once: every file is safe to apply twice.
+      for (const file of [SQL_FILES[0]!, SQL_FILES[1]!, SQL_FILES[1]!, SQL_FILES[2]!, SQL_FILES[2]!]) await client.query(readFileSync(file, "utf8"));
       const scratch = await describeSchema(client, SCRATCH);
       const real = await describeSchema(pool, "public");
       expect(scratch.cols).toEqual(real.cols);
       expect(scratch.idx).toEqual(real.idx);
       expect(scratch.cons).toEqual(real.cons);
-      expect(scratch.cols.length).toBe(14 + 20 + 5);
+      expect(scratch.cols.length).toBe(16 + 20 + 5);
       for (const kind of ["fees_interest", "weekly_line", "card_plan"]) {
         await client.query(`insert into agent_findings (household_id, kind) values (gen_random_uuid(), '${kind}')`);
       }

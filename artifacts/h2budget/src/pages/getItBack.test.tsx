@@ -137,12 +137,44 @@ describe("Get it back", () => {
     expect(rowKeys).toContain("earn:e-dining");
   });
 
-  it("fees open the cards that make them up, adding to the figure", async () => {
+  it.each([
+    ["gib-chip-fees", "summary:fees"],
+    ["gib-of-fees", "summary:fees"],
+    ["gib-fee-a", "card:a:fees"],
+  ])("%s opens the fee rows of %s", async (id, key) => {
     render();
-    const table = await open("gib-chip-fees");
-    expect(within(table).getAllByRole("row")).toHaveLength(4); // head + three cards with a fee
-    expect(screen.getByTestId("details-total").textContent).toContain("$1,100.00");
-    expect(rowKeys).toEqual([]);
+    await open(id);
+    expect(rowKeys).toContain(key);
+  });
+
+  it("a card's fee line says charged, coming, or no fee this year", () => {
+    data = { ...getItBack, cards: getItBack.cards.map((c) => (c.key === "c" ? { ...c, fee: 0, feeDate: null } : c)) };
+    render();
+    expect(screen.getByTestId("gib-fee-a").querySelector("span")!.textContent).toBe("Fee $700 · posted Jan 15");
+    expect(screen.getByTestId("gib-fee-b").querySelector("span")!.textContent).toBe("Fee $100 · posts Dec 5");
+    expect(screen.getByTestId("gib-fee-c").querySelector("span")!.textContent).toBe("No fee this year");
+    expect(screen.getByTestId("gib-fee-d").querySelector("span")!.textContent).toBe("No fee");
+  });
+
+  it("an estimated card shows no issuer chip or second count", () => {
+    render();
+    expect(screen.queryByTestId("gib-stated-a")).toBeNull();
+    expect(screen.queryByTestId("gib-estimated-a")).toBeNull();
+    expect(screen.getByTestId("gib-card-a").textContent).not.toContain("Issuer's figure");
+  });
+
+  it("a stated card shows the issuer's figure and H2's count, each opening its own rows", async () => {
+    data = { ...getItBack, cards: getItBack.cards.map((c) => (c.key === "a" ? { ...c, cashBack: 321, stated: 321, estimated: 123, cashBackSource: "stated" } : c)) };
+    render();
+    expect(screen.getByTestId("gib-stated-a").textContent).toContain("$321");
+    expect(screen.getByTestId("gib-stated-a").textContent).toContain("Issuer's figure");
+    expect(screen.getByTestId("gib-estimated-a").querySelector("span")!.textContent).toBe("H2's count $123");
+    await open("gib-stated-a");
+    expect(rowKeys).toContain("card:a:cashBack");
+    cleanup();
+    render();
+    await open("gib-estimated-a");
+    expect(rowKeys).toContain("card:a:estimated");
   });
 
   it("got back opens its two parts, and a part drills into the card's rows", async () => {

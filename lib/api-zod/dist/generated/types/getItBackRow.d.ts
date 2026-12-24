@@ -7,8 +7,9 @@
  */
 import type { GetItBackRowKind } from "./getItBackRowKind";
 export interface GetItBackRow {
-    /** The transaction id; for kind mark, the mark id. */
+    /** The transaction id; for kind mark, the mark id; scheduled and stated lines are not transactions. */
     id: string;
+    /** YYYY-MM-DD; empty for a line with no day (the issuer's figure, a fee with no month on record). */
     date: string;
     name: string;
     /** @nullable */

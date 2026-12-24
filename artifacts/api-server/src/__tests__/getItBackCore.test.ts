@@ -56,7 +56,7 @@ describe("credits", () => {
   it("sums the money-back rows up to the amount, and states partial, missed, open and coming", () => {
     const data = input({
       rules: [dining],
-      rows: [row("2026-05-04", -15, "dining credit"), row("2026-05-09", -15, "dining credit"), row("2026-06-02", -5, "dining credit"), row("2026-08-03", -8, "dining credit"), row("2026-04-02", -20, "payment dining credit", { money: "payment" })],
+      rows: [row("2026-05-04", -15, "dining credit"), row("2026-05-09", -15, "dining credit"), row("2026-06-02", -5, "dining credit"), row("2026-08-03", -8, "dining credit"), row("2026-04-02", -20, "online payment", { money: "payment" })],
     });
     const at = (m: string) => creditPeriod(data, dining, `2026-${m}-01`, periodBounds("monthly", `2026-${m}-01`).end);
     expect([at("05").gotCents, at("05").state, at("05").source]).toEqual([2000, "used", "rows"]);
@@ -407,5 +407,103 @@ describe("a named refund beats one that only says so", () => {
       rows: [row("2026-02-01", 70, "other shop", { id: "p1" }), row("2026-02-01", 70, "acme", { id: "p2" }), row("2026-02-03", -70, "store refund", { id: "a-first" }), row("2026-02-03", -70, "acme", { id: "b-second" })],
     });
     expect(earnForYear(data, data.accounts[0]!, 2026).spendCents).toBe(0);
+  });
+});
+
+describe("fees as charged", () => {
+  const terms = ["membership fee"];
+  const card = (over: Partial<GibAccount> = {}) => account({ key: "blue", annualFee: 100, feeMonth: 1, feeDay: 15, feeTerms: terms, ...over });
+  const fee = (date: string, dollars: number) => row(date, dollars, "annual membership fee", { money: "other_charge", noReward: true });
+  const page = (a: GibAccount, rows: GibRow[] = [], year = 2026, over: Partial<GibInput> = {}) => {
+    const out = computeGetItBack(input({ accounts: [a], rows, ...over }), year);
+    const c = out.view.cards[0]!;
+    // Footing: the card's rows, the summary's rows and both figures are one number, to the cent.
+    const cents = Math.round(c.fee * 100);
+    expect([total(out.itemsFor("card:blue:fees")!), total(out.itemsFor("summary:fees")!), Math.round(out.view.summary.fees * 100)]).toEqual([cents, cents, cents]);
+    expect(Math.round(c.net * 100)).toBe(Math.round(c.back * 100) - cents);
+    return { c, rows: out.itemsFor("card:blue:fees")! };
+  };
+
+  it("shows no fee for a date before feeFrom: a card opened this year", () => {
+    const a = card({ feeFrom: "2027-01-01" });
+    expect(page(a).c).toMatchObject({ fee: 0, feeDate: null, feePostedOn: null, annualFee: 100 });
+    expect(page(a, [], 2027).c).toMatchObject({ fee: 100, feeDate: "2027-01-15" });
+    expect(feeWindow(a, "2026-08-15")).toEqual({ start: "2026-01-15", end: "2027-01-14", next: "2027-01-15", daysToFee: 153 });
+  });
+  it("lets a charged fee take the scheduled one's place, never both", () => {
+    const got = page(card(), [fee("2026-02-20", 95)]);
+    expect(got.c).toMatchObject({ fee: 95, feeDate: null, feePostedOn: "2026-02-20" });
+    expect(got.rows.map((i) => i.kind)).toEqual(["purchase"]);
+    // 45 days either side counts as that date's fee; 46 does not.
+    expect(page(card(), [fee("2026-03-01", 95)]).c.fee).toBe(95);
+    expect(page(card(), [fee("2026-03-02", 95)]).c.fee).toBe(195);
+  });
+  it("counts every fee row, two on one day included", () => {
+    const got = page(card(), [fee("2026-01-16", 95), fee("2026-01-16", 20.5)]);
+    expect(got.c.fee).toBe(115.5);
+    expect(got.rows).toHaveLength(2);
+  });
+  it("shows what was charged when the fee changed mid-year", () => {
+    const a = card({ annualFee: 200 });
+    expect(page(a, [fee("2026-01-15", 95)]).c).toMatchObject({ fee: 95, annualFee: 200 });
+    expect(feeWindow(a, "2026-08-15", ["2026-01-15"])).toMatchObject({ start: "2026-01-15", next: "2027-01-15" });
+  });
+  it("does not warn of a fee already charged early, and starts the fee year there", () => {
+    expect(feeWindow(card(), "2026-01-05", ["2026-01-03"])).toMatchObject({ start: "2026-01-03", next: "2027-01-15" });
+    // A later date that passed with no charge seen starts the year instead of an old charge.
+    expect(feeWindow(card(), "2026-08-15", ["2024-01-15"])).toMatchObject({ start: "2026-01-15" });
+  });
+  it("gives an unlinked card only the scheduled fee", () => {
+    const got = page(card({ linked: false }), [fee("2026-03-20", 95)]);
+    expect(got.c).toMatchObject({ fee: 100, feeDate: "2026-01-15", feePostedOn: null });
+    expect(got.rows).toMatchObject([{ kind: "scheduled", id: "fee:blue:2026", date: "2026-01-15", cents: 10_000 }]);
+  });
+  it("still counts a fee with no month on record, with no day made up", () => {
+    const got = page(card({ feeMonth: null, feeDay: null }));
+    expect(got.c).toMatchObject({ fee: 100, feeDate: null });
+    expect(got.rows).toMatchObject([{ kind: "scheduled", date: "" }]);
+  });
+});
+
+describe("a credit filed as a payment", () => {
+  const credit = rule({ ref: "c", kind: "credit", amount: 30, period: "monthly", creditTerms: ["dining credit"] });
+  it("counts whatever the row was classed as, and leaves other payments alone", () => {
+    const data = input({ rules: [credit], rows: [row("2026-08-02", -10, "dining credit", { money: "payment" }), row("2026-08-03", -25, "dining credit", { money: "other_credit" }), row("2026-08-04", -50, "online payment", { money: "payment" })] });
+    const at = creditPeriod(data, credit, "2026-08-01", "2026-08-31");
+    expect([at.gotCents, total(at.items), at.items.length, at.matchedIds.length]).toEqual([3000, 3000, 2, 2]);
+  });
+});
+
+describe("the issuer's own figure", () => {
+  const points = account({ key: "blue", rewardKind: "points", pointValue: 0.006 });
+  const earn = rule({ ref: "base", kind: "earn", rate: 1 });
+  const stated = rule({ ref: "said", kind: "stated_reward", label: "Issuer's figure", amount: 12_345, fromDate: "2026-01-01" });
+  const rows = [row("2026-02-01", 1000, "x")];
+  const run = (rules: GibRule[], year = 2026, a = points) => computeGetItBack(input({ accounts: [a], rules, rows }), year);
+
+  it("replaces the estimate for its year, footing to the cent, and leaves the earn table alone", () => {
+    const { view, itemsFor } = run([earn, stated]);
+    const c = view.cards[0]!;
+    expect(c).toMatchObject({ cashBack: 74.07, stated: 74.07, estimated: 6, cashBackSource: "stated", points: 12_345, back: 74.07, net: 74.07 });
+    expect(c.earn[0]).toMatchObject({ spend: 1000, earned: 6 });
+    expect(view.summary).toMatchObject({ cashBack: 74.07, back: 74.07, net: 74.07 });
+    for (const key of ["card:blue:cashBack", "summary:cashBack"]) expect(itemsFor(key)).toMatchObject([{ kind: "stated", id: "stated:said", ruleRef: "said", cents: 7407 }]);
+    expect(total(itemsFor("card:blue:estimated")!)).toBe(600);
+    expect(itemsFor("earn:base")!.map((i) => i.kind)).toEqual(["purchase"]);
+  });
+  it("is the estimate for a year with no figure", () => {
+    const { view, itemsFor } = run([earn, stated], 2025);
+    expect(view.cards[0]).toMatchObject({ cashBack: 0, stated: null, cashBackSource: "estimated" });
+    expect(itemsFor("card:blue:cashBack")).toEqual([]);
+  });
+  it("is dollars on a cash card", () => {
+    const cash = account({ key: "blue" });
+    expect(run([earn, rule({ ref: "said", kind: "stated_reward", amount: 41.5, fromDate: "2026-01-01" })], 2026, cash).view.cards[0]).toMatchObject({ cashBack: 41.5, points: 0 });
+  });
+  it("reaches the renewal only when the fee year is the calendar year", () => {
+    const calendar = { ...points, annualFee: 50, feeMonth: 1, feeDay: 1 };
+    expect(renewalOf(input({ accounts: [calendar], rules: [earn, stated], rows }), calendar)).toMatchObject({ backCents: 7407, verdict: "keep" });
+    const spring = { ...points, annualFee: 50, feeMonth: 2, feeDay: 1 };
+    expect(renewalOf(input({ accounts: [spring], rules: [earn, stated], rows }), spring)).toMatchObject({ backCents: 600 });
   });
 });

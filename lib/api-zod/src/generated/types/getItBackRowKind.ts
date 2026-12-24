@@ -14,4 +14,6 @@ export const GetItBackRowKind = {
   refund: "refund",
   credit: "credit",
   mark: "mark",
+  scheduled: "scheduled",
+  stated: "stated",
 } as const;

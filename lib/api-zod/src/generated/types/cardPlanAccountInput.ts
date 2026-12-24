@@ -48,4 +48,15 @@ export interface CardPlanAccountInput {
    * @nullable
    */
   pointValue?: number | null;
+  /**
+   * YYYY-MM-DD. No fee date before it is charged.
+   * @nullable
+   */
+  feeFrom?: string | null;
+  /**
+   * Words on the card's own fee charge rows.
+   * @maxItems 20
+   * @nullable
+   */
+  feeTerms?: string[] | null;
 }
