@@ -10,6 +10,7 @@ import type { GetItBackRow } from "./getItBackRow";
 export interface GetItBackRows {
   key: string;
   year: number;
+  rowsCut: boolean;
   total: number;
   /** What the rows' `spend` adds up to (all of them). */
   spendTotal: number;

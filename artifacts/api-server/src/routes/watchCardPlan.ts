@@ -7,7 +7,7 @@ import { cleanMerchant } from "../lib/merchantNameExtract";
 import { loadAnnotatedRows } from "../lib/bankLedger";
 import { buildCardPlanReport, renderCardPlanText, LINE_ROWS_MAX } from "../monitor/cardPlan/checks";
 import { loadCardPlanFacts } from "../monitor/cardPlan/load";
-import { knownKeys, readRules, validateRules, writeRules, type RulesBody } from "../monitor/cardPlan/rulesIo";
+import { mergeUpsert, readRules, validateRules, writeRules, type RulesBody } from "../monitor/cardPlan/rulesIo";
 import { loadAccountNamer } from "../lib/debtNames";
 import { withBudgetLineNames } from "../lib/budgetLineNames";
 
@@ -37,13 +37,16 @@ router.get("/watch/card-plan/rules", requireAuth, async (req, res): Promise<void
 const write = (replace: boolean) =>
   async (req: Parameters<Parameters<IRouter["put"]>[1]>[0], res: Parameters<Parameters<IRouter["put"]>[1]>[1]): Promise<void> => {
     const householdId = req.householdId!;
-    // A replace names every account it needs; an upsert may also name accounts already stored.
-    const problem = validateRules(req.body, replace ? new Set() : await knownKeys(householdId));
+    // A replace names every account it needs. An upsert may also name accounts already stored, and leaves a stored fee,
+    // reward or rule field alone when the body omits it.
+    const stored = replace ? undefined : await readRules(householdId);
+    const body = stored ? mergeUpsert(req.body, stored) : req.body;
+    const problem = validateRules(body, new Set(stored?.accounts.map((a) => a.key)), stored);
     if (problem) {
       res.status(400).json({ error: problem });
       return;
     }
-    const wrote = await writeRules(householdId, req.body as RulesBody, replace);
+    const wrote = await writeRules(householdId, body as RulesBody, replace);
     res.json({ ...wrote, ...(await readRules(householdId)) });
   };
 /** Replace the household's whole rule set with the body. */

@@ -6800,6 +6800,11 @@ export const GetItBackCellState = {
   not_linked: "not_linked",
 } as const;
 
+export interface GetItBackMarkRef {
+  id: string;
+  usedOn: string;
+}
+
 export interface GetItBackCell {
   periodStart: string;
   periodEnd: string;
@@ -6814,6 +6819,8 @@ export interface GetItBackCell {
   /** @nullable */
   amount: number | null;
   uses: number;
+  /** Marks in this period (a once perk: all), newest first, at most 50. */
+  marks: GetItBackMarkRef[];
 }
 
 export interface GetItBackScheduleRow {
@@ -6864,11 +6871,6 @@ export const GetItBackPerkPeriod = {
   once: "once",
 } as const;
 
-export interface GetItBackMarkRef {
-  id: string;
-  usedOn: string;
-}
-
 export interface GetItBackPerk {
   ref: string;
   label: string;
@@ -6889,6 +6891,8 @@ export interface GetItBackPerk {
 export interface GetItBack {
   asOf: string;
   year: number;
+  /** The read was cut at its cap: figures may be short and no renewal verdict is given. */
+  rowsCut: boolean;
   years: number[];
   summary: GetItBackSummary;
   cards: GetItBackCard[];
@@ -6943,6 +6947,7 @@ export interface GetItBackRow {
 export interface GetItBackRows {
   key: string;
   year: number;
+  rowsCut: boolean;
   total: number;
   /** What the rows' `spend` adds up to (all of them). */
   spendTotal: number;
@@ -7057,9 +7062,11 @@ export interface CardPlanRuleInput {
   /**
    * credit: words on the money-back row.
    * @maxItems 20
+   * @nullable
    */
-  creditTerms?: string[];
-  needsEnroll?: boolean;
+  creditTerms?: string[] | null;
+  /** @nullable */
+  needsEnroll?: boolean | null;
   /**
    * @maxLength 500
    * @nullable

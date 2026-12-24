@@ -4,14 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "@workspace/db";
 
-// (Watch: card plan) lib/db/migrations/0272_card_plan.sql (run in production by the migration runner) and the drizzle schema
-// (pushed in dev and tests) must describe the same `card_plan_accounts` and `card_plan_rules` tables. Run the SQL twice in a
+// (Watch: card plan) lib/db/migrations/0272_card_plan.sql and 0278_get_it_back.sql (run in production by the migration
+// runner) and the drizzle schema (pushed in dev and tests) must describe the same card-plan tables. Run the SQL twice in a
 // scratch schema that has the tables it touches, then compare every column, index and constraint with `public`.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SQL_FILE = path.resolve(here, "../../../../lib/db/migrations/0272_card_plan.sql");
+const SQL_FILES = ["0272_card_plan.sql", "0278_get_it_back.sql"].map((f) => path.resolve(here, "../../../../lib/db/migrations", f));
 const SCRATCH = `card_plan_sql_check_${process.pid}`;
-const TABLES = ["card_plan_accounts", "card_plan_rules"];
+const TABLES = ["card_plan_accounts", "card_plan_rules", "card_plan_marks"];
 
 afterAll(async () => {
   await pool.query(`drop schema if exists ${SCRATCH} cascade`);
@@ -49,15 +49,15 @@ describe("card plan migration", () => {
         `create table agent_findings (id uuid primary key default gen_random_uuid(), household_id uuid not null, kind text not null,
            constraint agent_findings_kind_check check (kind in ('bill_increase')))`,
       );
-      const sqlText = readFileSync(SQL_FILE, "utf8");
-      await client.query(sqlText);
-      await client.query(sqlText);
+      // In order, and each again after both: a re-run of the older file must not undo the newer one.
+      for (const file of SQL_FILES) await client.query(readFileSync(file, "utf8"));
+      await client.query(readFileSync(SQL_FILES[1]!, "utf8"));
       const scratch = await describeSchema(client, SCRATCH);
       const real = await describeSchema(pool, "public");
       expect(scratch.cols).toEqual(real.cols);
       expect(scratch.idx).toEqual(real.idx);
       expect(scratch.cons).toEqual(real.cons);
-      expect(scratch.cols.length).toBe(9 + 15);
+      expect(scratch.cols.length).toBe(14 + 20 + 5);
       for (const kind of ["fees_interest", "weekly_line", "card_plan"]) {
         await client.query(`insert into agent_findings (household_id, kind) values (gen_random_uuid(), '${kind}')`);
       }
@@ -69,7 +69,7 @@ describe("card plan migration", () => {
   });
 
   it("only adds: no drop of a table or column in the file (the one constraint it re-adds is a superset)", () => {
-    const sqlText = readFileSync(SQL_FILE, "utf8").replace(/--.*$/gm, "");
+    const sqlText = SQL_FILES.map((f) => readFileSync(f, "utf8")).join("\n").replace(/--.*$/gm, "");
     expect(sqlText).not.toMatch(/drop\s+table|drop\s+column|truncate|delete\s+from/i);
   });
 });

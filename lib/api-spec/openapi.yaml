@@ -3612,6 +3612,7 @@ paths:
       operationId: upsertWatchCardPlanRules
       tags: [watch, features]
       summary: Add or update card-plan accounts and rules by key / ref (nothing else is touched)
+      description: "An omitted fee, reward, creditTerms, needsEnroll, how, rate or count keeps its stored value; an explicit null clears it."
       requestBody:
         required: true
         content:
@@ -9941,10 +9942,11 @@ components:
         text: { type: string }
     GetItBack:
       type: object
-      required: [asOf, year, years, summary, cards, doNow, schedule, whichCard, perks]
+      required: [asOf, year, rowsCut, years, summary, cards, doNow, schedule, whichCard, perks]
       properties:
         asOf: { type: string }
         year: { type: integer }
+        rowsCut: { type: boolean, description: "The read was cut at its cap: figures may be short and no renewal verdict is given." }
         years: { type: array, items: { type: integer } }
         summary: { $ref: "#/components/schemas/GetItBackSummary" }
         cards: { type: array, items: { $ref: "#/components/schemas/GetItBackCard" } }
@@ -10036,7 +10038,7 @@ components:
         cells: { type: array, items: { $ref: "#/components/schemas/GetItBackCell" } }
     GetItBackCell:
       type: object
-      required: [periodStart, periodEnd, monthStart, monthSpan, state, got, amount, uses]
+      required: [periodStart, periodEnd, monthStart, monthSpan, state, got, amount, uses, marks]
       properties:
         periodStart: { type: string }
         periodEnd: { type: string }
@@ -10046,6 +10048,7 @@ components:
         got: { type: number }
         amount: { type: [number, "null"] }
         uses: { type: integer }
+        marks: { type: array, items: { $ref: "#/components/schemas/GetItBackMarkRef" }, description: "Marks in this period (a once perk: all), newest first, at most 50." }
     GetItBackWhichCard:
       type: object
       required: [ref, label, cardKey, earnRef, rate, rewardKind]
@@ -10091,10 +10094,11 @@ components:
         usedOn: { type: string }
     GetItBackRows:
       type: object
-      required: [key, year, total, spendTotal, count, truncated, limit, rows]
+      required: [key, year, rowsCut, total, spendTotal, count, truncated, limit, rows]
       properties:
         key: { type: string }
         year: { type: integer }
+        rowsCut: { type: boolean }
         total: { type: number }
         spendTotal: { type: number, description: "What the rows' `spend` adds up to (all of them)." }
         count: { type: integer }
@@ -10139,8 +10143,8 @@ components:
         categoryName: { type: [string, "null"], maxLength: 80 }
         amount: { type: [number, "null"] }
         period: { type: [string, "null"], enum: [monthly, quarterly, halfyear, yearly, once, null] }
-        creditTerms: { type: array, maxItems: 20, items: { type: string, maxLength: 80 }, description: "credit: words on the money-back row." }
-        needsEnroll: { type: boolean }
+        creditTerms: { type: [array, "null"], maxItems: 20, items: { type: string, maxLength: 80 }, description: "credit: words on the money-back row." }
+        needsEnroll: { type: [boolean, "null"] }
         how: { type: [string, "null"], maxLength: 500 }
         rate: { type: [number, "null"], description: "earn: dollars back per dollar (cash, 0.02 = 2%) or points per dollar (points)." }
         count: { type: [integer, "null"], description: "perk: uses per period." }

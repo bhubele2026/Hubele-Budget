@@ -14,6 +14,8 @@ import type { GetItBackWhichCard } from "./getItBackWhichCard";
 export interface GetItBack {
     asOf: string;
     year: number;
+    /** The read was cut at its cap: figures may be short and no renewal verdict is given. */
+    rowsCut: boolean;
     years: number[];
     summary: GetItBackSummary;
     cards: GetItBackCard[];

@@ -31427,6 +31427,7 @@ export declare const getGetItBackResponseScheduleItemCellsItemMonthStartMax = 12
 export declare const GetGetItBackResponse: zod.ZodObject<{
     asOf: zod.ZodString;
     year: zod.ZodNumber;
+    rowsCut: zod.ZodBoolean;
     years: zod.ZodArray<zod.ZodNumber, "many">;
     summary: zod.ZodObject<{
         fees: zod.ZodNumber;
@@ -31649,6 +31650,16 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: zod.ZodNumber;
             amount: zod.ZodNullable<zod.ZodNumber>;
             uses: zod.ZodNumber;
+            marks: zod.ZodArray<zod.ZodObject<{
+                id: zod.ZodString;
+                usedOn: zod.ZodString;
+            }, "strip", zod.ZodTypeAny, {
+                id: string;
+                usedOn: string;
+            }, {
+                id: string;
+                usedOn: string;
+            }>, "many">;
         }, "strip", zod.ZodTypeAny, {
             state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
             amount: number | null;
@@ -31658,6 +31669,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }, {
             state: "partial" | "missed" | "open" | "not_linked" | "used" | "coming";
             amount: number | null;
@@ -31667,6 +31682,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }>, "many">;
     }, "strip", zod.ZodTypeAny, {
         count: number | null;
@@ -31685,6 +31704,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }, {
         count: number | null;
@@ -31703,6 +31726,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }>, "many">;
     whichCard: zod.ZodArray<zod.ZodObject<{
@@ -31823,6 +31850,7 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
     };
     asOf: string;
     year: number;
+    rowsCut: boolean;
     years: number[];
     doNow: {
         amount: number;
@@ -31855,6 +31883,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }[];
     whichCard: {
@@ -31927,6 +31959,7 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
     };
     asOf: string;
     year: number;
+    rowsCut: boolean;
     years: number[];
     doNow: {
         amount: number;
@@ -31959,6 +31992,10 @@ export declare const GetGetItBackResponse: zod.ZodObject<{
             got: number;
             monthSpan: number;
             uses: number;
+            marks: {
+                id: string;
+                usedOn: string;
+            }[];
         }[];
     }[];
     whichCard: {
@@ -32003,6 +32040,7 @@ export declare const GetGetItBackRowsQueryParams: zod.ZodObject<{
 export declare const GetGetItBackRowsResponse: zod.ZodObject<{
     key: zod.ZodString;
     year: zod.ZodNumber;
+    rowsCut: zod.ZodBoolean;
     total: zod.ZodNumber;
     spendTotal: zod.ZodNumber;
     count: zod.ZodNumber;
@@ -32053,6 +32091,7 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
     key: string;
     truncated: boolean;
     year: number;
+    rowsCut: boolean;
     spendTotal: number;
 }, {
     count: number;
@@ -32071,6 +32110,7 @@ export declare const GetGetItBackRowsResponse: zod.ZodObject<{
     key: string;
     truncated: boolean;
     year: number;
+    rowsCut: boolean;
     spendTotal: number;
 }>;
 /**
@@ -32614,8 +32654,8 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
-        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
-        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        creditTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
+        needsEnroll: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
         how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
@@ -32635,10 +32675,10 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }, {
         kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
@@ -32652,10 +32692,10 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
@@ -32683,10 +32723,10 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }, {
     accounts?: {
@@ -32714,10 +32754,10 @@ export declare const GetWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }>;
 /**
@@ -32783,8 +32823,8 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
-        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
-        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        creditTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
+        needsEnroll: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
         how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
@@ -32804,10 +32844,10 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }, {
         kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
@@ -32821,10 +32861,10 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
@@ -32852,10 +32892,10 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }, {
     accounts?: {
@@ -32883,10 +32923,10 @@ export declare const ReplaceWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }>;
 export declare const replaceWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
@@ -32947,8 +32987,8 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
-        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
-        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        creditTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
+        needsEnroll: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
         how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
@@ -32968,10 +33008,10 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }, {
         kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
@@ -32985,10 +33025,10 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     accounts: {
@@ -33016,10 +33056,10 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[];
 }, {
     accounts: {
@@ -33047,13 +33087,14 @@ export declare const ReplaceWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[];
 }>;
 /**
+ * An omitted fee, reward, creditTerms, needsEnroll, how, rate or count keeps its stored value; an explicit null clears it.
  * @summary Add or update card-plan accounts and rules by key / ref (nothing else is touched)
  */
 export declare const upsertWatchCardPlanRulesBodyAccountsItemKeyMax = 60;
@@ -33116,8 +33157,8 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
-        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
-        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        creditTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
+        needsEnroll: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
         how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
@@ -33137,10 +33178,10 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }, {
         kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
@@ -33154,10 +33195,10 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }>, "many">>;
 }, "strip", zod.ZodTypeAny, {
     accounts?: {
@@ -33185,10 +33226,10 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }, {
     accounts?: {
@@ -33216,10 +33257,10 @@ export declare const UpsertWatchCardPlanRulesBody: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[] | undefined;
 }>;
 export declare const upsertWatchCardPlanRulesResponseAccountsItemKeyMax = 60;
@@ -33280,8 +33321,8 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         categoryName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         amount: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         period: zod.ZodOptional<zod.ZodNullable<zod.ZodUnion<[zod.ZodLiteral<"monthly">, zod.ZodLiteral<"quarterly">, zod.ZodLiteral<"halfyear">, zod.ZodLiteral<"yearly">, zod.ZodLiteral<"once">, zod.ZodLiteral<null>]>>>;
-        creditTerms: zod.ZodOptional<zod.ZodArray<zod.ZodString, "many">>;
-        needsEnroll: zod.ZodOptional<zod.ZodBoolean>;
+        creditTerms: zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodString, "many">>>;
+        needsEnroll: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
         how: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
         rate: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
         count: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
@@ -33301,10 +33342,10 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }, {
         kind: "earn" | "cap" | "credit" | "perk" | "merchant_account" | "plan_recurring" | "expected_posting";
         label: string;
@@ -33318,10 +33359,10 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }>, "many">;
 }, "strip", zod.ZodTypeAny, {
     accounts: {
@@ -33349,10 +33390,10 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[];
 }, {
     accounts: {
@@ -33380,10 +33421,10 @@ export declare const UpsertWatchCardPlanRulesResponse: zod.ZodObject<{
         fromDate?: string | null | undefined;
         period?: "monthly" | "quarterly" | "halfyear" | "yearly" | "once" | null | undefined;
         rate?: number | null | undefined;
-        needsEnroll?: boolean | undefined;
+        needsEnroll?: boolean | null | undefined;
         how?: string | null | undefined;
         accountKey?: string | null | undefined;
-        creditTerms?: string[] | undefined;
+        creditTerms?: string[] | null | undefined;
     }[];
 }>;
 /**
